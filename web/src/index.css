@@ -783,6 +783,16 @@ html, body, #root {
 [data-native-shell] [data-status-bar-backdrop] {
   background-color: transparent;
 }
+/* Where the phone tab bar and the add button sit (phone-modern-look D1): 8 px above the
+   bottom safe area. In the iPhone app they sit where a system floating tab bar does,
+   13 px into the home indicator's area, never closer than 8 px to the edge
+   (native-shell-edges D2, measured on an iPhone 18 Pro simulator, iOS 27, 2026-12). */
+:root {
+  --tab-bar-bottom: calc(0.5rem + var(--safe-bottom));
+}
+[data-native-shell] {
+  --tab-bar-bottom: max(0.5rem, calc(var(--safe-bottom) - 13px));
+}
 /* Follow the visible viewport on phones (iOS toolbars), where supported. */
 @supports (height: 100dvh) {
   #root { height: 100dvh; }

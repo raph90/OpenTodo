@@ -143,3 +143,12 @@ describe('the status bar strip (native-shell-edges D1)', async () => {
   })
 })
 
+describe('the tab bar offset (native-shell-edges D2)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+
+  it('is 8 px above the safe area in a browser and follows the home indicator in a shell, never below 8 px', () => {
+    expect(css).toMatch(/--tab-bar-bottom: calc\(0\.5rem \+ var\(--safe-bottom\)\);/)
+    expect(css).toMatch(/\[data-native-shell\] \{\s*--tab-bar-bottom: max\(0\.5rem, calc\(var\(--safe-bottom\) - 13px\)\);/)
+  })
+})
