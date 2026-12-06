@@ -1,0 +1,38 @@
+# This fork
+
+`raph90/OpenTodo` runs its own OpenTodo server on Fly.io: upstream's latest release plus this fork's own changes. Nothing in `fork/`, `fly.toml` or the `fork-*.yml` workflows goes upstream.
+
+## How it works
+
+| Step | What happens |
+| --- | --- |
+| Pull request to `main` | `fork-deploy.yml` runs the Go and web tests |
+| Merge to `main` | The same tests, then `flyctl deploy` builds the image on Fly and replaces the Machine. About shows `v1.16.0-raph.N` |
+| Monday 06:00 UTC | `fork-upstream-sync.yml` merges a newer upstream **release** into `sync/vX.Y.Z`, tests it and opens a pull request. A conflict opens an issue instead |
+
+- **Only releases** come from upstream, never upstream's `main`.
+- **Pull requests to upstream** start from `upstream/main` on their own branch, never from this fork's `main`.
+- **The image** is upstream's Dockerfile, generated into `fork/Dockerfile.fly` by `fork/flyfile.sh` with its final `USER` switched to root, because Fly mounts volumes owned by root.
+- **One Machine, one volume**: SQLite can't be shared, so deploys use `--ha=false`.
+
+## One-time setup
+
+1. `brew install flyctl`, then `fly auth login`.
+2. `fly apps create raph-opentodo` (or another name; change `app` and `OPENTODO_BASE_URL` in `fly.toml` to match).
+3. `fly volumes create opentodo_data --region lhr --size 1 --app raph-opentodo`.
+4. `fly tokens create deploy --app raph-opentodo`, and save the token as the `FLY_API_TOKEN` secret of a `production` environment in the fork's **Settings → Environments**.
+5. In the fork's **Actions** tab, enable workflows, then disable every workflow except **Fork deploy** and **Fork upstream sync**.
+6. Merge to `main` (or run **Fork deploy** by hand). Open the app address, read the setup code with `fly logs`, and create the owner account.
+
+## Moving from PikaPods
+
+1. On PikaPods, in **Settings → Server → Backups**, set an S3 or WebDAV destination, **Back up now**, and download the archive.
+2. On the Fly server, **Settings → Server → Backups → Restore from a backup**, and upload it.
+3. On each device, start over (clear the site's data, or reinstall the app) and sign in at the new address. Devices that installed upstream's signed releases otherwise flag this server's builds as unsigned, and once upstream turns refusal on they would refuse them ([Signed updates](../docs/signed-updates.md)).
+4. When everything is there, stop the PikaPods pod.
+
+## Day to day
+
+- `fly logs` and `fly status` for the server, `fly ssh console` for a shell.
+- Keep the server's own S3 or WebDAV backups on: the Fly volume is one disk.
+- An upstream sync with failing tests: fix it on the `sync/` branch before merging.

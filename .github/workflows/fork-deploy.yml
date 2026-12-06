@@ -1,0 +1,70 @@
+# This fork only (fork/README.md): test pull requests to main, and deploy main to Fly.io.
+# Upstream's own workflows are switched off in the fork's Actions settings.
+name: Fork deploy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: fork-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.repository_owner != 'OpenTodoApp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TZ: UTC
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: make web
+      - run: go test ./...
+      - run: npx vitest run
+        working-directory: web
+
+  deploy:
+    if: github.repository_owner != 'OpenTodoApp' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      FLYCTL_VERSION: 0.5.14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install flyctl
+        run: curl -fsSL https://fly.io/install.sh | sh -s "$FLYCTL_VERSION"
+      - name: Generate the Fly Dockerfile
+        run: sh fork/flyfile.sh
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          # The upstream release this build is on, then this fork's commits since it: v1.16.0-raph.3
+          base=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          ahead=$(git rev-list --count "$base"..HEAD)
+          version="$base-raph.$ahead"
+          echo "Deploying $version ($SHA)"
+          "$HOME/.fly/bin/flyctl" deploy --remote-only --ha=false \
+            --build-arg VERSION="$version" --build-arg SOURCE_COMMIT="$SHA"
