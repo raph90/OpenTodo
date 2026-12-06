@@ -46,11 +46,10 @@ function useTabBarRoom(bar: { current: HTMLElement | null }): void {
   }, [bar])
 }
 
-const TABS: { id: string; label: string; icon: IconName; route?: Route }[] = translatedList<{ id: string; label: string; icon: IconName; route?: Route }, 'label'>([
+const TABS: { id: string; label: string; icon: IconName; route: Route }[] = translatedList<{ id: string; label: string; icon: IconName; route: Route }, 'label'>([
   { id: 'inbox', label: msg('Inbox'), icon: 'inbox', route: { view: 'inbox' } },
   { id: 'today', label: msg('Today'), icon: 'sun', route: { view: 'today' } },
   { id: 'upcoming', label: msg('Upcoming'), icon: 'calendar-days', route: { view: 'upcoming' } },
-  { id: 'search', label: msg('Search'), icon: 'search' },
 ], 'label')
 const TAB_BY_ID = Object.fromEntries(TABS.map((item) => [item.id, item]))
 
@@ -89,9 +88,9 @@ function useTabHold() {
  */
 const TAB_LABEL = 'w-[calc(100%+1.5px)] shrink-0 text-center whitespace-normal break-keep text-balance line-clamp-2 text-ellipsis leading-[1.1]'
 
-export function TabBar({ route, onSearch, minimised = false, withAdd = false }: { route: Route; onSearch: () => void; minimised?: boolean; withAdd?: boolean }) {
-  // Search is not a destination: it stays last, whatever order the three lists are in.
-  const tabs = [...tabBarDestinations(useUserPrefsRow()).map((id) => TAB_BY_ID[id]), TAB_BY_ID.search]
+export function TabBar({ route, minimised = false, withAdd = false }: { route: Route; minimised?: boolean; withAdd?: boolean }) {
+  // Three destinations, in the user's order. Search is not a destination: it is the top bar's (fork: three-tabs), so each tab has room.
+  const tabs = tabBarDestinations(useUserPrefsRow()).map((id) => TAB_BY_ID[id])
   const nav = useRef<HTMLElement>(null)
   useTabBarRoom(nav)
   const counts = useTabCounts()
@@ -110,14 +109,13 @@ export function TabBar({ route, onSearch, minimised = false, withAdd = false }: 
     <nav ref={nav} aria-label={t('Primary destinations')} data-tab-bar data-minimised={minimised || undefined}
       className={tabBarFrame(withAdd && !minimised)}>
       {tabs.map((item) => {
-        const active = !!item.route && route.view === item.route.view
-        const tap = item.route ? () => navigate(item.route!) : onSearch
+        const active = route.view === item.route.view
+        const tap = () => navigate(item.route)
         const onClick = () => { if (hold.held.current) { hold.held.current = false; return } tap() }
         // The current tab's screen lists its tasks: no count there (phone-calm D8).
         const count = active ? 0 : item.id === 'inbox' ? counts.inbox : item.id === 'today' ? counts.today : 0
         return (
           <button key={item.id} type="button" onClick={onClick} {...hold.props(holds[item.id])} data-tab={item.id} data-focus-key={`tab-${item.id}`} aria-current={active ? 'page' : undefined}
-            aria-haspopup={item.id === 'search' ? 'dialog' : undefined}
             className={`${TAB_FRAME} text-hint transition-[min-height] duration-(--duration-ui) press-selected select-none [-webkit-touch-callout:none] ${minimised ? 'min-h-10' : TAB_HEIGHT} ${active ? 'bg-selected text-strong' : 'text-muted'}`}>
             <span className="relative flex">
               <Icon name={item.icon} size="md" />

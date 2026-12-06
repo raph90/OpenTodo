@@ -553,7 +553,8 @@ describe('calendar events, Start with Today and the sample offer in the phone li
 describe('the page menu of the phone list, for the lists phoneLists.test.tsx leaves out', () => {
   // Every item of the menu, and the bar's controls, sorted.
   const MENU = ['Help', 'Print…', 'Select tasks']
-  const BAR = ['More actions', 'Open menu']
+  // Search sits in every top bar since it left the tab bar (fork: three-tabs).
+  const BAR = ['More actions', 'Open menu', 'Search']
   const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')].map((el) => el.textContent?.trim() ?? '').filter(Boolean).sort()
   /** Opens the last menu of a bar (the page's own menu) and returns its items; closes it again. */
   async function menuOf(bar: () => Element | null | undefined): Promise<string[]> {

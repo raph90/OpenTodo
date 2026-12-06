@@ -1,3 +1,4 @@
+import { onSearchRequest, requestSearch } from '../lib/searchRequest'
 import { useFeatures } from '../lib/features'
 import { removeItem } from '../lib/deviceStorage'
 import { ROUTE_FEATURES } from './screens'
@@ -354,6 +355,8 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   })
 
   const openPalette = palette.openSearch
+  // The phone's top bars ask for Search through this (fork: three-tabs).
+  useEffect(() => onSearchRequest(openPalette), [openPalette])
   const vim = useVimEnabled(), phoneUi = usePhoneUi()
   const [vimHelp, setVimHelp] = useState<HelpSection | null>(null)
   const helpRequest = useHelpRequest()
@@ -456,7 +459,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
         )}
       </main>
       <PanelBoundary><PanelHost user={user} /></PanelBoundary>
-      {phoneChrome && <TabBar route={route} onSearch={openPalette} minimised={minimised} withAdd={addRoom || addOpen} />}
+      {phoneChrome && <TabBar route={route} minimised={minimised} withAdd={addRoom || addOpen} />}
       {(addRoom || addOpen) && <AddButton ref={addButton} open={addOpen} away={minimised && !addOpen} note={route.view === 'notes' && !addOpen}
         onClick={() => (route.view === 'notes' && !addOpen ? navigate({ view: 'notes', create: true }) : setAddOpen((v) => !v))} />}
       <QuickAddSheet open={addOpen} onClose={() => setAddOpen(false)} anchor={addButton} route={route} userId={user.id} />
@@ -551,6 +554,8 @@ function PhoneBar({ onMenu }: { onMenu: () => void }) {
           : <div className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-meta text-muted" data-phone-subtitle>{bar.subtitle}</div>)}
       </div>
       <TrackingPill />
+      {/* Search, out of the tab bar so its three tabs have room (fork: three-tabs); not on nested pages, which go back. */}
+      {!bar?.back && <IconButton icon="search" label={t('Search')} onClick={() => requestSearch()} aria-haspopup="dialog" className="touch-target" data-phone-search data-focus-key="phone-search" />}
       <div className="flex shrink-0 items-center gap-1" data-page-actions>
         {bar && <PageActions actions={bar.actions} overflow={bar.overflow} menu={bar.menu} help={bar.help} helpInMenu />}
       </div>

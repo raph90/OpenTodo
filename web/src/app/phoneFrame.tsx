@@ -55,7 +55,7 @@ export function PhoneFrameSkeleton({ route, signedIn, children }: { route: Route
       {chrome && (
         <div aria-hidden className={tabBarFrame(true)}>
           {/* Buttons, as the tabs are: the touch rules that size a real tab size these too. */}
-          {[0, 1, 2, 3].map((i) => <button key={i} disabled className={`${TAB_FRAME} ${TAB_HEIGHT}`}>{BLOCK}</button>)}
+          {[0, 1, 2].map((i) => <button key={i} disabled className={`${TAB_FRAME} ${TAB_HEIGHT}`}>{BLOCK}</button>)}
         </div>
       )}
     </div>

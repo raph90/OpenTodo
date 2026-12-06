@@ -19,8 +19,8 @@ describe('the cold-start skeleton on a phone', () => {
     expect(bar.className).toBe(`${PHONE_BAR_FRAME} ${PHONE_BAR_LINE}`)
     // The skeleton holds the place of the bar beside the add button, as on Today and every list.
     expect(tabs.className).toBe(tabBarFrame(true))
-    // Four tabs, each a button in the tab's box, so the touch rules size them as the real ones.
-    expect([...tabs.children].map((tab) => `${tab.tagName} ${tab.className}`)).toEqual(Array(4).fill(`BUTTON ${TAB_FRAME} ${TAB_HEIGHT}`))
+    // Three tabs, each a button in the tab's box, so the touch rules size them as the real ones.
+    expect([...tabs.children].map((tab) => `${tab.tagName} ${tab.className}`)).toEqual(Array(3).fill(`BUTTON ${TAB_FRAME} ${TAB_HEIGHT}`))
     expect([...tabs.querySelectorAll('button')].every((tab) => tab.disabled)).toBe(true)
     expect(container.querySelector('[data-rows]')).not.toBeNull()
     // Nothing in the chrome is announced or named: the rows carry the one status.
@@ -28,10 +28,10 @@ describe('the cold-start skeleton on a phone', () => {
   })
 
   it('draws the same frame as the real tab bar', async () => {
-    const { container } = await render(<TabBar route={{ view: 'inbox' }} onSearch={() => {}} withAdd />)
+    const { container } = await render(<TabBar route={{ view: 'inbox' }} withAdd />)
     const nav = container.querySelector('nav')!
     expect(nav.className).toBe(tabBarFrame(true))
-    expect(nav.children).toHaveLength(4)
+    expect(nav.children).toHaveLength(3)
     for (const tab of nav.children) expect(tab.className.startsWith(`${TAB_FRAME} `)).toBe(true)
     expect(nav.children[0].className).toContain(TAB_HEIGHT)
     expect(TAB_HEIGHT).toBe('min-h-14!')
