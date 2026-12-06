@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The phone tab bar (OpenSpec change ux-overhaul, app-shell "Phone navigation"):
-// Inbox, Today, Upcoming and Search below 768 px (precision-phone D3; the drawer opens
+// Inbox, Today and Upcoming below 768 px, Search in the top bar (fork: three-tabs; precision-phone D3; the drawer opens
 // from the top bar's menu button), two taps to any primary view, hidden while a sheet
 // or the task page is open, 44 px tabs above the bottom safe area.
 import 'fake-indexeddb/auto'
@@ -38,10 +38,10 @@ const bar = () => document.querySelector('[data-tab-bar]')
 const tab = (id: string) => document.querySelector<HTMLButtonElement>(`[data-tab="${id}"]`)!
 
 describe('the tab bar', () => {
-  it('offers Inbox, Today, Upcoming and Search, marks the current view in the strong tone and is at least 44 px tall', async () => {
+  it('offers Inbox, Today and Upcoming, marks the current view in the strong tone and is at least 44 px tall', async () => {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
-    await waitFor(() => document.querySelectorAll('[data-tab]').length === 4, 'the tab bar')
-    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Inbox', 'Today', 'Upcoming', 'Search'])
+    await waitFor(() => document.querySelectorAll('[data-tab]').length === 3, 'the tab bar')
+    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Inbox', 'Today', 'Upcoming'])
     expect(tab('inbox').getAttribute('aria-current')).toBe('page')
     expect(tab('inbox').className).toContain('text-strong')
     expect(tab('inbox').className).not.toContain('text-accent')
@@ -60,15 +60,15 @@ describe('the tab bar', () => {
     await r.unmount()
   })
 
-  it('follows the sidebar destination order, with Search last', async () => {
+  it('follows the sidebar destination order', async () => {
     await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'upcoming,today,inbox,calendar', ts: Date.now(), device: 'laptop' }] as never)
     const r = await render(<Shell user={user} onLogout={() => {}} />)
-    await waitFor(() => [...document.querySelectorAll('[data-tab]')].map((t) => t.getAttribute('data-tab')).join() === 'upcoming,today,inbox,search', 'the reordered tabs')
-    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Upcoming', 'Today', 'Inbox', 'Search'])
+    await waitFor(() => [...document.querySelectorAll('[data-tab]')].map((t) => t.getAttribute('data-tab')).join() === 'upcoming,today,inbox', 'the reordered tabs')
+    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Upcoming', 'Today', 'Inbox'])
     await r.unmount()
   })
 
-  it('Today opens Today without the drawer; the bar\'s menu button opens the sidebar as a drawer; Search opens the palette', async () => {
+  it('Today opens Today without the drawer; the bar\'s menu button opens the sidebar as a drawer; the top bar\'s Search opens the palette', async () => {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!bar(), 'the tab bar')
     await click(tab('today'))
@@ -85,7 +85,12 @@ describe('the tab bar', () => {
     expect(document.querySelector('aside[data-sidebar]')!.className).toContain('translate-x-0')
     await click(document.querySelector<HTMLElement>('.bg-scrim')!)
     await waitFor(() => document.querySelector('aside[data-sidebar]')!.className.includes('-translate-x-full'), 'the drawer closed')
-    await click(tab('search'))
+    expect(tab('search')).toBeNull()
+    const search = () => document.querySelector<HTMLButtonElement>('[data-phone-header] button[data-phone-search]')
+    await waitFor(() => !!search(), 'the top bar\'s Search')
+    expect(search()!.getAttribute('aria-label')).toBe('Search')
+    expect(search()!.getAttribute('aria-haspopup')).toBe('dialog')
+    await click(search()!)
     await waitFor(() => !!document.querySelector('[data-testid="command-palette"]'))
     // A sheet is open: the bar and the add button are gone.
     expect(bar()).toBeNull()

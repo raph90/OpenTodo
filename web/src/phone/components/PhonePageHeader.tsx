@@ -9,6 +9,7 @@ import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../../lib/i18n'
 import { Icon, IconButton, PageActions, type PageHeaderProps } from '../../ui'
 import { BarProgressContext, useOwnBar } from '../chrome'
+import { requestSearch } from '../../lib/searchRequest'
 import { Ring } from './TodayGlance'
 import { PhoneHeader } from './PhoneHeader'
 
@@ -53,7 +54,11 @@ export function PhonePageHeader({ title, meta, subtitle, leading, actions, barAc
           ? <a href={back.href ?? '#'} aria-label={back.label} data-page-back className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-default focus-visible:outline-2 focus-visible:outline-focus"
               onClick={(e) => { e.preventDefault(); back.onClick() }}><Icon name="arrow-left" size="md" /></a>
           : <IconButton icon="menu" label={t('Open menu')} onClick={onMenu} className="touch-target" />}
-        trailing={<PageActions actions={barActions ? actions : undefined} overflow={overflow} menu={menu} help={help} helpInMenu />} />
+        trailing={<>
+          {/* Search, out of the tab bar so its three tabs have room (fork: three-tabs); a nested page goes back instead. */}
+          {!back && <IconButton icon="search" label={t('Search')} onClick={() => requestSearch()} aria-haspopup="dialog" className="touch-target" data-phone-search data-focus-key="phone-search" />}
+          <PageActions actions={barActions ? actions : undefined} overflow={overflow} menu={menu} help={help} helpInMenu />
+        </>} />
       <div className="px-1 pb-4 pt-1" data-phone-head>
         <div ref={head} className="flex min-w-0 items-center gap-2">
           {leading}
