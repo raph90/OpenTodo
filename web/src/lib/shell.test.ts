@@ -1,6 +1,6 @@
 // The native shell bridge (OpenSpec change native-shells, "The bridge is optional and versioned").
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { allowMicrophone, biometricRead, biometricStore, has, needsLightIcons, NO_FOCUS, olderThan, openExternal, publishFocus, publishWidget, scheduleReminders, setSystemBars, shell, shellOutdated, testNotification, type OpenTodoShell } from './shell'
+import { allowMicrophone, biometricRead, biometricStore, has, markNativeShell, needsLightIcons, NO_FOCUS, olderThan, openExternal, publishFocus, publishWidget, scheduleReminders, setSystemBars, shell, shellOutdated, testNotification, type OpenTodoShell } from './shell'
 
 const g = globalThis as unknown as { window?: { opentodoShell?: OpenTodoShell } }
 
@@ -108,5 +108,47 @@ describe('system bars', () => {
     expect(needsLightIcons('#0d0e10')).toBe(true)
     expect(needsLightIcons('#ffffff')).toBe(false)
     expect(needsLightIcons('#88c0d0')).toBe(false)
+  })
+})
+
+// OpenSpec change native-shell-edges, D1: the page marks its root when it runs in a shell.
+describe('markNativeShell', () => {
+  const root = () => {
+    const attrs = new Map<string, string>()
+    return { attrs, documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } } as unknown as Document & { attrs: Map<string, string> }
+  }
+
+  it('sets data-native-shell on <html> when a bridge is present', () => {
+    install({ bridge: 1, capabilities: [] })
+    const doc = root()
+    expect(markNativeShell(doc)).toBe(true)
+    expect(doc.attrs.get('data-native-shell')).toBe('')
+  })
+
+  it('leaves a browser page unmarked', () => {
+    install(undefined)
+    const doc = root()
+    expect(markNativeShell(doc)).toBe(false)
+    expect(doc.attrs.size).toBe(0)
+  })
+})
+
+describe('the status bar strip (native-shell-edges D1)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+
+  it('keeps the canvas strip for the installed web app and clears it in a shell', () => {
+    expect(css).toMatch(/\[data-status-bar-backdrop\] \{[^}]*background-color: var\(--color-canvas\)/)
+    expect(css).toMatch(/\[data-native-shell\] \[data-status-bar-backdrop\] \{[^}]*background-color: transparent/)
+  })
+})
+
+describe('the tab bar offset (native-shell-edges D2)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+
+  it('is 8 px above the safe area in a browser and follows the home indicator in a shell, never below 8 px', () => {
+    expect(css).toMatch(/--tab-bar-bottom: calc\(0\.5rem \+ var\(--safe-bottom\)\);/)
+    expect(css).toMatch(/\[data-native-shell\] \{\s*--tab-bar-bottom: max\(0\.5rem, calc\(var\(--safe-bottom\) - 13px\)\);/)
   })
 })

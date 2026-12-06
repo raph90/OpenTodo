@@ -51,8 +51,9 @@ describe('the tab bar', () => {
     // On touch a tab and the add button show their own pressed colour (touch-pressed-states).
     for (const t of document.querySelectorAll('[data-tab]')) expect(t.className).toContain('press-selected')
     expect(document.querySelector('[data-add-button]')!.className).toContain('press-accent-hover')
-    // It floats 8 px above the bottom safe area (phone-modern-look D1).
-    expect(bar()!.className).toContain('bottom-[calc(0.5rem+var(--safe-bottom))]')
+    // It floats at --tab-bar-bottom: 8 px above the bottom safe area in a browser (phone-modern-look D1),
+    // lower in the iPhone app, where a system tab bar sits (native-shell-edges D2).
+    expect(bar()!.className).toContain('bottom-(--tab-bar-bottom)')
     expect(bar()!.className).toContain('md:hidden')
     // The content column leaves room for the bar.
     expect(document.querySelector('main')!.getAttribute('data-phone-chrome')).toBe('true')

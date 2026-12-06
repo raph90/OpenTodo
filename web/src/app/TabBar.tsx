@@ -22,11 +22,10 @@ import { openTaskPage } from './taskTrail'
 import { navigate, type Route } from './router'
 import { TAB_FRAME, TAB_HEIGHT, tabBarFrame } from './phoneFrame'
 
-/** The bar's height (a 56 px tab and its 4 px padding each side) and the 8 px it floats above the safe area. */
+/** The bar's height (a 56 px tab and its 4 px padding each side); it floats at `--tab-bar-bottom` (index.css). */
 export const TAB_BAR_HEIGHT_REM = 4
-const TAB_BAR_LIFT_REM = 0.5
 /** The room under the content: from the bar's top to the screen's bottom as measured, the full bar until it is. */
-export const TAB_BAR_ROOM = `var(--tab-bar-h, calc(${TAB_BAR_HEIGHT_REM + TAB_BAR_LIFT_REM}rem + var(--safe-bottom)))`
+export const TAB_BAR_ROOM = `var(--tab-bar-h, calc(${TAB_BAR_HEIGHT_REM}rem + var(--tab-bar-bottom)))`
 
 /**
  * Publishes the bar's height, safe area included, as `--tab-bar-h` on the root, frame
@@ -145,7 +144,7 @@ export const AddButton = forwardRef<HTMLButtonElement, { onClick: () => void; op
     <button ref={ref} type="button" onClick={onClick} aria-label={note ? t('New note') : t('Add task')} aria-haspopup={note ? undefined : 'dialog'} aria-expanded={note ? undefined : open} data-add-button data-focus-key="add-button"
       data-away={away || undefined} tabIndex={away ? -1 : undefined} aria-hidden={away || undefined}
       className={`fixed inset-e-[calc(0.75rem+var(--safe-end))] z-bar flex h-16 w-16 items-center justify-center rounded-full bg-accent text-on-accent shadow-3 press-accent-hover transition-transform duration-(--duration-ui) md:hidden ${away ? 'pointer-events-none translate-y-[calc(100%+6rem)]' : ''}`}
-      style={{ bottom: `calc(${TAB_BAR_LIFT_REM}rem + var(--safe-bottom))` }}>
+      style={{ bottom: 'var(--tab-bar-bottom)' }}>
       <Icon name="plus" size="lg" />
     </button>
   )

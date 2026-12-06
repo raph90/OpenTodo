@@ -282,6 +282,17 @@ export function shell(): OpenTodoShell | null {
   return s
 }
 
+/**
+ * Marks `<html>` with `data-native-shell` when the page runs in a native shell
+ * (native-shell-edges D1), before the first render, so CSS can drop what only the
+ * installed web app needs, such as the opaque strip under the status bar.
+ */
+export function markNativeShell(doc: Document): boolean {
+  if (!shell()) return false
+  doc.documentElement.setAttribute('data-native-shell', '')
+  return true
+}
+
 /** Whether the shell is present and lists the capability. */
 export function has(capability: ShellCapability): boolean {
   return !!shell()?.capabilities.includes(capability)

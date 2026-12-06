@@ -9,7 +9,7 @@ import { keepTouchActive } from './lib/touchActive'
 import { bootLanguage, t } from './lib/i18n'
 import { storeCataloguesOnceControlled } from './lib/i18n/catalog'
 import { logUnhandledRejections, watchAppUpdates } from './lib/appUpdate'
-import { announcePainted, has, installShellLinks, shell } from './lib/shell'
+import { announcePainted, has, installShellLinks, markNativeShell, shell } from './lib/shell'
 import { openThemeLinkAtStart } from './app/themeLink'
 
 // Bottom sheets sit above the on-screen keyboard; the focused field stays visible.
@@ -30,6 +30,8 @@ watchAppUpdates()
 storeCataloguesOnceControlled()
 // A rejected promise nobody handled leaves a trace instead of vanishing.
 logUnhandledRejections()
+// In a native shell, the root says so before the first render (native-shell-edges D1).
+markNativeShell(document)
 // In a native shell, links to other origins open in the system browser (native-shells D5).
 installShellLinks(document)
 // A file that could not be saved says so (shell-repairs: saving a file from the app).
