@@ -769,13 +769,19 @@ html, body, #root {
    top edge, whose colour it extends instead. This one (index.html, before the app) is
    that element: the canvas, as tall as the top inset (nothing without one), under the
    side panels, the drawer and every overlay, which pad their own tops by the inset.
-   The safe-area check (topEdge in scripts/ux-audit/measure.mjs) requires it. */
+   The safe-area check (topEdge in scripts/ux-audit/measure.mjs) requires it.
+   In the iPhone app WebKit draws no blur, so there the strip is transparent and the
+   page shows under the clock; the phone header still covers it once a list scrolls
+   (native-shell-edges D1). */
 [data-status-bar-backdrop] {
   position: fixed;
   inset: 0 0 auto;
   height: var(--safe-top);
   @apply z-sticky;
   background-color: var(--color-canvas);
+}
+[data-native-shell] [data-status-bar-backdrop] {
+  background-color: transparent;
 }
 /* Follow the visible viewport on phones (iOS toolbars), where supported. */
 @supports (height: 100dvh) {
