@@ -165,6 +165,15 @@ export function useSlotted(): (task: Pick<Task, 'id' | 'due' | 'deleted_at'>) =>
   return useMemo(() => (task) => slots.length > 0 && !task.due?.time && slotOf(task, slots) !== null, [slots])
 }
 
+/**
+ * For list orders (OpenSpec change slot-list-order D1): the start of the slot that shows a task
+ * without a due time, the same slot as its time column, else null; null when there are no slots.
+ */
+export function useSlotStart(): ((task: Pick<Task, 'id' | 'due' | 'deleted_at'>) => string | null) | undefined {
+  const slots = useSlots()
+  return useMemo(() => (slots.length ? (task) => (task.due?.time ? null : slotOf(task, slots)?.start ?? null) : undefined), [slots])
+}
+
 // ---- batches (design D3, D5) ----
 
 export type SlotBatch = { changes: ProposedChange[]; label: string } | { error: string }
