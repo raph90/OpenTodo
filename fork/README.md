@@ -8,7 +8,7 @@
 | --- | --- |
 | Pull request to `main` | `fork-deploy.yml` runs the Go and web tests |
 | Merge to `main` | The same tests, then `flyctl deploy` builds the image on Fly and replaces the Machine. About shows `v1.16.0-raph.N` |
-| Monday 06:00 UTC | `fork-upstream-sync.yml` merges a newer upstream **release** into `sync/vX.Y.Z`, tests it and opens a pull request. A conflict opens an issue instead |
+| Every 6 hours | `fork-upstream-sync.yml` merges a newer upstream **release** into `sync/vX.Y.Z` and opens a pull request, which Fork deploy tests. A conflict fails the run (GitHub emails you); merge it by hand |
 
 - **Only releases** come from upstream, never upstream's `main`.
 - **Pull requests to upstream** start from `upstream/main` on their own branch, never from this fork's `main`.
@@ -22,7 +22,8 @@
 3. `fly volumes create opentodo_data --region lhr --size 1 --app raph-opentodo`.
 4. `fly tokens create deploy --app raph-opentodo`, and save the token as the `FLY_API_TOKEN` secret of a `production` environment in the fork's **Settings → Environments**.
 5. In the fork's **Actions** tab, enable workflows, then disable every workflow except **Fork deploy** and **Fork upstream sync**.
-6. Merge to `main` (or run **Fork deploy** by hand). Open the app address, read the setup code with `fly logs`, and create the owner account.
+6. Create a fine-grained token (**Settings → Developer settings → Fine-grained tokens**) for this repository only, with **Contents**, **Pull requests** and **Workflows** read and write, and save it as the `SYNC_TOKEN` repository secret. Renew it before it expires.
+7. Merge to `main` (or run **Fork deploy** by hand). Open the app address, read the setup code with `fly logs`, and create the owner account.
 
 ## Moving from PikaPods
 
