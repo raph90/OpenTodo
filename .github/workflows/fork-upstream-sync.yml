@@ -63,6 +63,8 @@ jobs:
         env:
           TAG: ${{ steps.find.outputs.tag }}
         run: |
-          git push origin "sync/$TAG"
+          # The tag too: Fork deploy names the build after the newest release tag it can reach
+          # (v1.17.2-raph.N), and a fork has only the tags it was created with.
+          git push origin "sync/$TAG" "refs/tags/$TAG"
           gh pr create -R "$REPO" --base main --head "sync/$TAG" --title "Upstream $TAG" \
             --body "Merges upstream release [$TAG](https://github.com/OpenTodoApp/OpenTodo/releases/tag/$TAG) into this fork. Fork deploy tests it here; merge once it passes, which deploys it to Fly.io."
