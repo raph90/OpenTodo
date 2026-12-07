@@ -1,0 +1,139 @@
+// Today as one day (OpenSpec change today-timeline): the habits and calendar events
+// that have a place in the day sit among Today's tasks, and Up next looks at all three.
+//
+// Pure and separate from the task grouping on purpose (D1): `listGroups` keeps laying out
+// tasks only, so selection, drags, manual order and counts never meet a row that is not a
+// task; `placeDayEntries` then gives each group the entries that belong in it, each anchored
+// before a task row (or at the group's end). The screen draws an entry where it is anchored.
+import { formatTime, type EventBlock } from './calendar'
+import { localDueOf } from './dates'
+import { dayPartOf, partOfTime, type DayPart } from './dayParts'
+import { todayDayGroup, TODAY_DAY_KEYS, type ListGroup } from './listGroups'
+import type { Task } from './types'
+
+/** A non-task item with a place in the day (D2): a timed calendar event, or a habit with a time or a part of the day. */
+export type DayEntry =
+  | { kind: 'event'; key: string; time: string; end: string; block: EventBlock }
+  | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task }
+
+/** An entry in its group: drawn before the row of task `before`, or after the group's last row when null. */
+export interface PlacedEntry {
+  entry: DayEntry
+  before: string | null
+}
+
+/** Sorts after every time of the day: an untimed task or a habit with only a part (as compareDueWithParts does). */
+const LAST = '99:99'
+
+/**
+ * The habits that join the list (D2): those with a due time today or a part of the day of their
+ * own. The others stay in the strip. `kept` holds the ids of the habits kept today.
+ */
+export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>): DayEntry[] {
+  const out: DayEntry[] = []
+  for (const task of habits) {
+    const time = localDueOf(task.due)?.time ?? null
+    const part = dayPartOf(task)
+    if (time || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time, part, kept: kept.has(task.id), task })
+  }
+  return out
+}
+
+/** Today's timed calendar events as entries (D2); all-day events stay above the list. */
+export function eventEntries(blocks: readonly EventBlock[]): DayEntry[] {
+  return blocks.map((block) => ({ kind: 'event', key: `event:${block.id}`, time: formatTime(block.start), end: formatTime(block.end), block }))
+}
+
+/**
+ * The day group an entry belongs in (D3), as Today places a task: with day parts on, its own
+ * part, else the part of its time; without them, This Evening for an evening habit and the
+ * Today group for everything else.
+ */
+export function entryPart(entry: DayEntry, parts: boolean): DayPart | 'none' {
+  if (entry.kind === 'habit') {
+    if (!parts) return entry.part === 'evening' ? 'evening' : 'none'
+    return entry.part ?? partOfTime(entry.time!)
+  }
+  return parts ? partOfTime(entry.time) : 'none'
+}
+
+/** Entries in day order: by time (a part-only habit after the timed ones), events before habits at the same time, then by title. */
+function compareEntries(a: DayEntry, b: DayEntry): number {
+  const ta = a.time ?? LAST
+  const tb = b.time ?? LAST
+  if (ta !== tb) return ta < tb ? -1 : 1
+  if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1
+  return title(a).localeCompare(title(b))
+}
+
+const title = (e: DayEntry) => (e.kind === 'event' ? e.block.event.summary ?? '' : e.task.title)
+
+/** Today's groups in drawing order; a created group goes before the first existing group that follows it. */
+const GROUP_ORDER = ['focus', 'earlier', 'today', 'morning', 'afternoon', 'evening', 'blocked', 'waiting', 'done']
+const rank = (key: string) => {
+  const i = GROUP_ORDER.indexOf(key)
+  return i < 0 ? GROUP_ORDER.length : i
+}
+
+/**
+ * Gives Today's day groups the entries that belong in them (D3, D4). Within a group an entry is
+ * drawn before the first top-level task whose time is later than its own, so the group reads in
+ * time order; a task's time is `timeOf(task)` (its due time, or its calendar slot's start). A part
+ * with entries and no tasks gets its group, made as Today makes it. Groups that are not day groups
+ * (Earlier, Blocked, Waiting, Done) are left alone. Returns `groups` itself when there is nothing to place.
+ */
+export function placeDayEntries(groups: ListGroup[], entries: readonly DayEntry[], o: { today: string; parts: boolean; timeOf: (task: Task) => string | null }): ListGroup[] {
+  if (entries.length === 0) return groups
+  const byPart = new Map<string, DayEntry[]>()
+  for (const entry of [...entries].sort(compareEntries)) {
+    const key = TODAY_DAY_KEYS[entryPart(entry, o.parts)]
+    byPart.set(key, [...(byPart.get(key) ?? []), entry])
+  }
+  const out = [...groups]
+  for (const [key, list] of byPart) {
+    let i = out.findIndex((g) => g.key === key)
+    if (i < 0) {
+      const part = (Object.keys(TODAY_DAY_KEYS) as (DayPart | 'none')[]).find((p) => TODAY_DAY_KEYS[p] === key)!
+      // The Today group is unnamed only when it is the day's one group.
+      const created = todayDayGroup(part, [], { today: o.today, parts: o.parts, heading: part === 'none' && out.length === 0 ? null : undefined })
+      i = out.findIndex((g) => rank(g.key) > rank(key))
+      if (i < 0) i = out.length
+      out.splice(i, 0, created)
+    }
+    out[i] = { ...out[i], entries: anchor(out[i], list, o.timeOf) }
+  }
+  return out
+}
+
+/** Each entry before the first top-level row that is later in the day, else at the end. */
+function anchor(g: ListGroup, entries: DayEntry[], timeOf: (task: Task) => string | null): PlacedEntry[] {
+  const tops = g.rows.filter((r) => r.depth === 0 && !r.contextual).map((r) => ({ id: r.task.id, time: timeOf(r.task) ?? LAST }))
+  return entries.map((entry) => ({ entry, before: tops.find((r) => r.time > (entry.time ?? LAST))?.id ?? null }))
+}
+
+/** What Up next shows (D5): a task, a habit or an event, with its time (null for an untimed task). */
+export type UpNext =
+  | { kind: 'task'; time: string | null; task: Task }
+  | { kind: 'habit'; time: string; task: Task }
+  | { kind: 'event'; time: string; block: EventBlock }
+
+/**
+ * The next thing of the day (D5): of today's open timed tasks, the habits not yet kept and the
+ * events, the earliest whose time is now or later; when every time has passed, the first of
+ * today's untimed open tasks in the list's order. `now` is the wall time, `HH:MM`.
+ */
+export function upNext(open: readonly Task[], entries: readonly DayEntry[], today: string, now: string): UpNext | null {
+  const candidates: UpNext[] = []
+  for (const task of open) {
+    const due = localDueOf(task.due)
+    if (due?.date === today && due.time) candidates.push({ kind: 'task', time: due.time, task })
+  }
+  for (const e of entries) {
+    if (e.kind === 'event') candidates.push({ kind: 'event', time: e.time, block: e.block })
+    else if (!e.kept && e.time) candidates.push({ kind: 'habit', time: e.time, task: e.task })
+  }
+  const ahead = candidates.filter((c) => c.time! >= now).sort((a, b) => (a.time! < b.time! ? -1 : a.time! > b.time! ? 1 : 0))
+  if (ahead.length) return ahead[0]
+  const untimed = open.find((task) => { const due = localDueOf(task.due); return due?.date === today && !due.time })
+  return untimed ? { kind: 'task', time: null, task: untimed } : null
+}

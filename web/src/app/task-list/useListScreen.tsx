@@ -64,6 +64,7 @@ import { markPendingDone } from '../../lib/pendingDone'
 import { useListShortcuts, type ListUi } from './useListShortcuts'
 import { noteTodayOpened } from '../../lib/firstDay'
 import { useTodayAgenda } from '../calendar/TodayAgenda'
+import { useTodayTimeline } from '../today/useTodayTimeline'
 import { useUpcomingList } from '../calendar/UpcomingAgenda'
 import { closedListMeta } from './useClosedList'
 import { addManyToList, createUnlessReused } from '../reuseAdd'
@@ -230,8 +231,15 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const { rows, groups: taskGroups, columns: dataColumns, board, timeline, projectId, today, taskMap, isReadOnly, collapsedSections, viewMode, sectionMap } = m
   useMarkProjectSeen(route.view === 'project' ? projectId ?? null : null) // a shared project on screen is seen (quiet-unread D2)
   const upcomingCal = useUpcomingList(route.view === 'upcoming', taskGroups, today, m.upcomingThrough, m.zone, m.dt.resolved)
+  // Today as one day (today-timeline): its timed habits and events among its tasks.
+  const todayAgenda = useTodayAgenda(route.view === 'today', today, m.zone)
+  const day = useTodayTimeline({
+    active: route.view === 'today', groups: upcomingCal.groups, display: m.display, today, parts: m.dayParts,
+    habits: m.todayHabits, allTasks: m.allTasks, agenda: todayAgenda,
+  })
+  const agenda = useMemo(() => ({ ...todayAgenda, cal: day.cal }), [todayAgenda, day.cal])
   // Completed rows stay on screen for their sequence (motion-v2); data stays as read.
-  const { groups, columns } = useListMotion(upcomingCal.groups, dataColumns)
+  const { groups, columns } = useListMotion(day.groups, dataColumns)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [currentColumn, setCurrentColumn] = useState<string | null>(null)
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set())
@@ -386,9 +394,9 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const methodSubtitle = useWithMethod(methodMove, undefined)
   const title = listTitle(route.view, currentProject?.name, currentLabel?.name, currentPlace?.name)
 
-  const agenda = useTodayAgenda(route.view === 'today', today, m.zone)
   const { ready, briefing } = useListReady(route, m.loaded, !!currentProject)
   return {
+    dayEntries: day.entries, habitsInList: day.inList,
     m, workspaceName, rows, taskGroups, groups, columns, board, timeline, projectId, today, taskMap, isReadOnly, viewMode,
     upcomingCal, selectedId, setSelectedId, currentColumn, setCurrentColumn, revealed, setRevealed, collapsedGroups, summarised,
     selection, ticked, contextIds, inline, renderInline, editTitle, menuItems, ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, expandedId, rowMenu,
