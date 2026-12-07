@@ -1,4 +1,4 @@
-import { onSearchRequest, requestSearch } from '../lib/searchRequest'
+import { requestSearch, useSearchOpener } from '../lib/searchRequest'
 import { useFeatures } from '../lib/features'
 import { AllWorkspacesEmpty, useAllWorkspacesNone } from './AllWorkspacesEmpty'
 import { removeItem } from '../lib/deviceStorage'
@@ -355,9 +355,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
     },
   })
 
-  const openPalette = palette.openSearch
-  // The phone's top bars ask for Search through this (fork: three-tabs).
-  useEffect(() => onSearchRequest(openPalette), [openPalette])
+  const openPalette = useSearchOpener(palette.openSearch) // the phone's top bars ask for Search through it (fork: three-tabs)
   const vim = useVimEnabled(), phoneUi = usePhoneUi()
   const [vimHelp, setVimHelp] = useState<HelpSection | null>(null)
   const helpRequest = useHelpRequest()
