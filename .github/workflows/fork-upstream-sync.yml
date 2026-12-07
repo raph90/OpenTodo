@@ -1,6 +1,7 @@
 # This fork only (fork/README.md): every six hours, if upstream has published a newer
-# release, merge it into a sync/<tag> branch and open a pull request to main, whose
-# Fork deploy run tests it. Merging that pull request deploys it. A conflict fails the run.
+# release, merge it into a sync/<tag> branch, open a pull request to main and merge it once
+# Fork deploy's tests pass on it, which deploys it. A conflict or a failing test fails the run
+# and leaves the rest to the owner.
 name: Fork upstream sync
 
 on:
@@ -58,11 +59,24 @@ jobs:
             echo "::error::Upstream $TAG doesn't merge cleanly. Merge it by hand: git fetch upstream --tags && git switch -c sync/$TAG origin/main && git merge $TAG, fix the conflicts, then open a pull request to main."
             exit 1
           fi
-      - name: Open the pull request
+      - name: Open the pull request and merge it once tested
         if: steps.find.outputs.tag != ''
         env:
           TAG: ${{ steps.find.outputs.tag }}
         run: |
-          git push origin "sync/$TAG"
-          gh pr create -R "$REPO" --base main --head "sync/$TAG" --title "Upstream $TAG" \
-            --body "Merges upstream release [$TAG](https://github.com/OpenTodoApp/OpenTodo/releases/tag/$TAG) into this fork. Fork deploy tests it here; merge once it passes, which deploys it to Fly.io."
+          # The tag too: Fork deploy names the build after the newest release tag it can reach
+          # (v1.17.2-raph.N), and a fork has only the tags it was created with.
+          git push origin "sync/$TAG" "refs/tags/$TAG"
+          url=$(gh pr create -R "$REPO" --base main --head "sync/$TAG" --title "Upstream $TAG" \
+            --body "Merges upstream release [$TAG](https://github.com/OpenTodoApp/OpenTodo/releases/tag/$TAG) into this fork. The sync merges it once Fork deploy's tests pass here, which deploys it to Fly.io; if they fail, it stays open for you.")
+          # Fork deploy takes a moment to report on a new pull request.
+          for _ in $(seq 30); do
+            [ "$(gh pr view "$url" --json statusCheckRollup -q '.statusCheckRollup | length')" -gt 0 ] && break
+            sleep 10
+          done
+          if ! gh pr checks "$url" --watch --interval 30; then
+            echo "::error::Tests failed on $url. Fix them on sync/$TAG, then merge it with a merge commit."
+            exit 1
+          fi
+          # A merge commit, not a squash, so the release tag stays in main's history.
+          gh pr merge "$url" --merge --delete-branch

@@ -8,7 +8,7 @@
 | --- | --- |
 | Pull request to `main` | `fork-deploy.yml` runs the Go and web tests |
 | Merge to `main` | The same tests, then `flyctl deploy` builds the image on Fly and replaces the Machine. About shows `v1.16.0-raph.N` |
-| Every 6 hours | `fork-upstream-sync.yml` merges a newer upstream **release** into `sync/vX.Y.Z` and opens a pull request, which Fork deploy tests. A conflict fails the run (GitHub emails you); merge it by hand |
+| Every 6 hours | `fork-upstream-sync.yml` merges a newer upstream **release** into `sync/vX.Y.Z`, opens a pull request and merges it once Fork deploy's tests pass, which deploys it. A conflict or a failing test fails the run (GitHub emails you) and leaves it to you |
 
 - **Only releases** come from upstream, never upstream's `main`.
 - **Pull requests to upstream** start from `upstream/main` on their own branch, never from this fork's `main`.
@@ -21,7 +21,7 @@
 2. `fly apps create raph-opentodo` (or another name; change `app` and `OPENTODO_BASE_URL` in `fly.toml` to match).
 3. `fly volumes create opentodo_data --region lhr --size 1 --app raph-opentodo`.
 4. `fly tokens create deploy --app raph-opentodo`, and save the token as the `FLY_API_TOKEN` secret of a `production` environment in the fork's **Settings → Environments**.
-5. In the fork's **Actions** tab, enable workflows, then disable every workflow except **Fork deploy** and **Fork upstream sync**.
+5. In the fork's **Actions** tab, enable workflows, then disable every workflow except **Fork deploy**, **Fork upstream sync**, **CI** and **Security scans**. CI and Security scans check pull requests as upstream's do (CI runs the lint that Fork deploy doesn't), and an upstream sync merges itself only when every check passes.
 6. Create a fine-grained token (**Settings → Developer settings → Fine-grained tokens**) for this repository only, with **Contents**, **Pull requests** and **Workflows** read and write, and save it as the `SYNC_TOKEN` repository secret. Renew it before it expires.
 7. Merge to `main` (or run **Fork deploy** by hand). Open the app address, read the setup code with `fly logs`, and create the owner account.
 
