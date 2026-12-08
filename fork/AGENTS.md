@@ -10,9 +10,9 @@
 | A fork change (`fork/…`) | `origin/main` | A pull request to this fork's `main` | On merge |
 
 - Never base an upstream pull request on this fork's `main`: it carries the fork's own commits.
-- A fix meant for both goes upstream first, then into the fork as a cherry-pick of the same commit.
+- The fork changes whatever its owner wants, whenever they want; nothing waits for upstream. A change worth offering upstream too can land in the fork first, and the upstream pull request then uses the same commit (cherry-picked onto `upstream/main`).
 - A fork-only change (one upstream's specs disagree with) gets a row in `fork/CHANGES.md`: what differs, why, and the upstream issue or proposal. Update the docs it contradicts in the same change, and propose it upstream when it has proved itself.
-- Change upstream's own files only as much as the change needs: every line the fork changes can conflict with the weekly upstream sync.
+- Change upstream's own files only as much as the change needs: every line the fork changes can conflict with the upstream sync. This is advice for keeping syncs clean, not a limit on what the fork may change.
 
 ## Follow the patterns that are there
 
