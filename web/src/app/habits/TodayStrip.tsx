@@ -4,8 +4,9 @@
 // habit kept today stays, filled and tinted, until the day ends. A card's mark is the
 // Habits screen's day mark in the habit's hue and checks in (or takes it back); the
 // rest of the card opens the habit. A wide list shows the mark beside the title and
-// its measure; a narrow one stacks the mark over the title. The cards share one row
-// on an even grid; what does not fit folds into a "+N" card that opens Habits. No
+// its measure; a narrow one stacks the mark over the title. The cards share one row,
+// wide ones as wide as their content up to a maximum (fork: habit-cards-fit), stacked
+// ones on an even grid; what does not fit folds into a "+N" card that opens Habits. No
 // heading, count or fold. On the first load: no thread, no menu, no form.
 import { useTaskFeature } from '../../lib/allWorkspaces'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -46,6 +47,8 @@ const STACKED_REM = 4.5
 const GAP_REM = 0.5
 const MORE_REM = 2.75
 const STACK_BELOW_REM = 30
+/** A wide card's greatest width in rem: past it a long title truncates (fork: habit-cards-fit). */
+const WIDE_MAX_CLASS = 'max-w-64'
 
 /**
  * The row at a list width in px (D2, D3): whether the cards stack, how many columns
@@ -59,6 +62,17 @@ export function stripGrid(width: number, rem: number, count: number): { cols: nu
   if (count <= cols) return { cols, shown: count, stacked }
   const shown = Math.max(1, Math.floor((width - MORE_REM * rem) / step))
   return { cols: shown, shown, stacked }
+}
+
+/**
+ * The row's columns (fork: habit-cards-fit, upstream #2682). Wide cards get one column each
+ * that grows from the least width to the card's content, so a row with room to spare shows
+ * whole titles and counts and leaves the room after them, not in empty columns. Stacked cards
+ * share the row evenly, as in D2. The "+N" cell takes what it needs.
+ */
+export function stripColumns(grid: { cols: number; shown: number; stacked: boolean }, more: number): string {
+  const cols = grid.stacked ? `repeat(${grid.cols}, minmax(0, 1fr))` : `repeat(${grid.shown}, minmax(${WIDE_REM}rem, max-content))`
+  return more > 0 ? `${cols} auto` : cols
 }
 
 /** The root font size in px, which sets the rem of the grid (larger text, fewer cards). */
@@ -104,7 +118,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   const stacked = grid?.stacked ?? false
   // Titles line up: while any shown card has a measure, every wide card keeps its line.
   const measured = !stacked && shown.some((c) => cardMeasure(c.stats, c.task.habit_unit))
-  const columns = grid ? `repeat(${grid.cols}, minmax(0, 1fr))${more > 0 ? ' auto' : ''}` : undefined
+  const columns = grid ? stripColumns(grid, more) : undefined
   const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
   return (
     <>
@@ -148,7 +162,7 @@ function HabitCard({ task, kept, stacked, measured, stats, state, hue }: { task:
   return (
     <li data-strip-chip={task.id} data-hue={hue} data-kept-card={kept || undefined}
       className={`relative flex min-w-0 rounded-card border max-md:rounded-phone-card transition-colors duration-(--duration-moment)
-        ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : 'items-center gap-2 px-2 py-2'}
+        ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
         ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
       <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
