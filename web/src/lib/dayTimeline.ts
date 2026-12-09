@@ -9,12 +9,15 @@ import { formatTime, type EventBlock } from './calendar'
 import { localDueOf } from './dates'
 import { dayPartOf, partOfTime, type DayPart } from './dayParts'
 import { todayDayGroup, TODAY_DAY_KEYS, type ListGroup } from './listGroups'
+import type { SlotView } from './slots'
 import type { Task } from './types'
 
 /** A non-task item with a place in the day (D2): a timed calendar event, or a habit with a time or a part of the day. */
 export type DayEntry =
   | { kind: 'event'; key: string; time: string; end: string; block: EventBlock }
   | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task }
+  /** A calendar slot of the day, its tasks gathered under it (fork: today-slot-rows D2). */
+  | { kind: 'slot'; key: string; time: string; end: string; view: SlotView }
 
 /** An entry in its group: drawn before the row of task `before`, or after the group's last row when null. */
 export interface PlacedEntry {
@@ -81,7 +84,7 @@ function compareEntries(a: DayEntry, b: DayEntry): number {
   return title(a).localeCompare(title(b))
 }
 
-const title = (e: DayEntry) => (e.kind === 'event' ? e.block.event.summary ?? '' : e.task.title)
+const title = (e: DayEntry) => (e.kind === 'event' ? e.block.event.summary ?? '' : e.kind === 'slot' ? e.view.slot.title ?? '' : e.task.title)
 
 /** Today's groups in drawing order; a created group goes before the first existing group that follows it. */
 const GROUP_ORDER = ['focus', 'earlier', 'today', 'morning', 'afternoon', 'evening', 'blocked', 'waiting', 'done']
@@ -115,14 +118,17 @@ export function placeDayEntries(groups: ListGroup[], entries: readonly DayEntry[
       if (i < 0) i = out.length
       out.splice(i, 0, created)
     }
-    out[i] = { ...out[i], entries: anchor(out[i], list, o.timeOf) }
+    out[i] = { ...out[i], entries: [...(out[i].entries ?? []), ...anchor(out[i], list, o.timeOf)] }
   }
   return out
 }
 
 /** Each entry before the first top-level row that is later in the day, else at the end. */
 function anchor(g: ListGroup, entries: DayEntry[], timeOf: (task: Task) => string | null): PlacedEntry[] {
-  const tops = g.rows.filter((r) => r.depth === 0 && !r.contextual).map((r) => ({ id: r.task.id, time: timeOf(r.task) ?? LAST }))
+  // A slot's rows stand at the slot's start: only the first is an anchor, before the slot row (fork: today-slot-rows).
+  const slotStart = new Map((g.entries ?? []).flatMap((e) => (e.entry.kind === 'slot' ? [[e.entry.view.slot.id, e.entry.time] as const] : [])))
+  const tops = g.rows.filter((r, i) => r.depth === 0 && !r.contextual && (!r.slot || g.rows.findIndex((x) => x.slot === r.slot) === i))
+    .map((r) => ({ id: r.task.id, time: (r.slot ? slotStart.get(r.slot) : null) ?? timeOf(r.task) ?? LAST }))
   return entries.map((entry) => ({ entry, before: tops.find((r) => r.time > (entry.time ?? LAST))?.id ?? null }))
 }
 
@@ -145,7 +151,7 @@ export function upNext(open: readonly Task[], entries: readonly DayEntry[], toda
   }
   for (const e of entries) {
     if (e.kind === 'event') candidates.push({ kind: 'event', time: e.time, block: e.block })
-    else if (!e.kept && e.time) candidates.push({ kind: 'habit', time: e.time, task: e.task })
+    else if (e.kind === 'habit' && !e.kept && e.time) candidates.push({ kind: 'habit', time: e.time, task: e.task })
   }
   const ahead = candidates.filter((c) => c.time! >= now).sort((a, b) => (a.time! < b.time! ? -1 : a.time! > b.time! ? 1 : 0))
   if (ahead.length) return ahead[0]

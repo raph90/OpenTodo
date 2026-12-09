@@ -79,7 +79,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing, habitsInList,
   } = s
   const quickAddRow = useRef<HTMLDivElement>(null)
-  const renderEntry = useDayEntryRenderer(route.view === 'today', agenda.cal, m.zone, m.projects, m.slotsOff) // timed habits and events among Today's tasks (fork: today-timeline)
+  const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, m.slotsOff, route.view) // timed habits and events among Today's tasks (fork: today-timeline)
   const fine = useFinePointer()
   const renderRow = useRowRenderer({
     view: route.view, labelId: route.view === 'label' ? route.id : undefined, userId, projectMap: m.projectMap, labelMap: m.labelMap, memberMap: m.memberMap, selectedId, progress: m.progress, blocked: m.blocked, flow: m.flow,

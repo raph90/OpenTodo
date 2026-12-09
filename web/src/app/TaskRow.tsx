@@ -461,6 +461,8 @@ export interface TaskRowProps {
   selected: boolean
   showProject: boolean
   depth?: number
+  /** Gathered under a calendar slot's row (fork: today-slot-rows D3): one step further in, the slot row carrying the time. */
+  inSlot?: boolean
   progress?: Progress
   /** Open blockers (task-dependencies): above 0 the row is dimmed with a lock marker. */
   blockedBy?: number
@@ -765,7 +767,7 @@ function rowDeadline(task: Task, off: boolean, asDate: boolean, resolved: Resolv
   return { deadline: asDate ? { ...countdown, label: formatDate(task.deadline!, 'compact', resolved) } : countdown, deadlineLabel }
 }
 
-function FullRow({ task, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEditTitle, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
+function FullRow({ task, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEditTitle, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
   const card = shape === 'card'
   // The row's layout (row-layouts D1): the list's own choice, else the account's; a card keeps its shape.
   const accountLayout = useAccountRowLayout()
@@ -791,9 +793,9 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   const timeInColumn = column && !!due?.time
   // A task a calendar slot holds shows the slot's start (calendar-slots D8).
   const slotted = useSlotOf(task)
-  const slotInColumn = column && !due?.time && slotted ? { start: formatTime(slotted.start), name: slotName(slotted) } : null
+  const slotInColumn = column && !due?.time && slotted && !inSlot ? { start: formatTime(slotted.start), name: slotName(slotted) } : null
   const part = done ? null : dayPartOf(task)
-  const partInColumn = column && !due?.time && !slotInColumn ? shownPart(part, implied) : null
+  const partInColumn = column && !due?.time && !slotInColumn && !inSlot ? shownPart(part, implied) : null
   // A date does not fit the time column (deadline-dates D1): it stays with the row's facts.
   const deadlineInColumn = column && !due?.time && !slotInColumn && !partInColumn && !!deadline && !deadlineDates
   const comments = useCommentCount(task.id)
@@ -907,7 +909,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
       data-restored={motion === 'restored' || undefined}
       aria-hidden={departing || undefined}
       inert={departing || undefined}
-      data-depth={depth}
+      data-depth={depth} data-in-slot={inSlot ? '' : undefined}
       data-contextual={contextual || undefined}
       data-held={held || undefined}
       data-task-group-separator={groupSeparator && !card && !departing && !dragging && dropIndicator !== 'before' ? '' : undefined}
@@ -929,7 +931,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
         clickRow(e, selectOnClick ? onOpen : () => onOpen())
       }}
       onDoubleClick={onOpenPage && !departing ? doubleClick : undefined} onContextMenu={onContextMenu}
-      style={depth ? { paddingInlineStart: rowIndent(depth) } : undefined}
+      style={depth || inSlot ? { paddingInlineStart: rowIndent(depth + (inSlot ? 1 : 0)) } : undefined}
       data-expanded={showDetails || undefined}
       data-row-layout={detailed ? 'detailed' : undefined} {...(card && edge ? { 'data-hue': edge, 'data-card-edge': '' } : {})}
       className={`group relative flex items-start gap-2 rounded-control px-2 ${showDetails ? 'flex-wrap' : ''} ${card ? '' : '@container/row'} ${card && edge ? 'border-s-3 border-s-hue-solid' : ''} ${swipe ? 'touch-pan-y' : ''} transition-[opacity,transform,box-shadow] duration-(--duration-emphasis) ease-calm ${card ? 'py-2.5 border border-default bg-surface shadow-1 dark:bg-raised' : 'row-pad'} ${card || dragging || dropIndicator || inline || showDetails ? '' : 'row-offscreen'} ${dropIndicator === 'inside' ? feedback.inside : ''} ${ticked ? 'bg-accent-soft' : selected ? (card ? 'ring-1 ring-accent/50' : 'row-selected') : card ? '' : 'row-hover'} ${lift}`}

@@ -8,6 +8,7 @@ import { remindAlsoOf, remindTimeOf } from '../../lib/habitReminders'
 import { amountsOf, habitGoal, habitStep } from '../../lib/habits'
 import { useHabitTallies, useRemindersOf } from '../../lib/localData'
 import { localDueOf } from '../../lib/dates'
+import { followsClock } from '../../lib/slotRows'
 import type { ListDisplay } from '../../lib/listDisplay'
 import type { ListGroup } from '../../lib/listGroups'
 import { useSlotStart } from '../../lib/slots'
@@ -28,13 +29,7 @@ export interface TodayTimeline {
 
 const NONE: ReadonlySet<string> = new Set()
 
-/**
- * Whether Today's layout follows the clock (D1): grouped by Time of day and ordered by Due
- * date, ascending. Any other grouping or order keeps the strip and the agenda as they were.
- */
-export function followsClock(display: Pick<ListDisplay, 'groupBy' | 'sortBy' | 'sortDir'> | undefined): boolean {
-  return (display?.groupBy ?? 'day') === 'day' && (display?.sortBy ?? 'due') === 'due' && display?.sortDir !== 'desc'
-}
+export { followsClock }
 
 export function useTodayTimeline(o: {
   active: boolean
