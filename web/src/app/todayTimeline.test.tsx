@@ -1,0 +1,89 @@
+// @vitest-environment happy-dom
+// Today as one day (fork: today-timeline): a habit with a time of its own is a row among the
+// tasks at that time, with its check-in mark, and leaves the strip; a habit without a time or
+// part stays a card. Checking in from the row records the day.
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../lib/db'
+import { setDateTime } from '../lib/dates'
+import { occurrenceId } from '../lib/ids'
+import { createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { click, render, waitFor } from '../ui/test-utils'
+import { resetPanel } from './panel'
+import { navigate } from './router'
+import { TaskListView } from './TaskListView'
+import { TodayGlance } from '../phone/components/TodayGlance'
+import type { CalendarEvent, Task } from '../lib/types'
+import type { DayEntry } from '../lib/dayTimeline'
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 10, 11, 7, 0)) // Wednesday 11 November 2026, 07:00
+  await db.delete()
+  await db.open()
+  await db.meta.put({ key: 'userId', value: 'u1' })
+  resetDeviceId()
+  resetPanel()
+  setDateTime({ date_format: 'day-month', time_format: '24h', week_start: 'mon' }, { order: 'DM', hour12: false, weekStart: 1 })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  resetPanel()
+})
+
+async function habit(title: string, due: { date: string; time?: string }): Promise<string> {
+  const id = await createTask({ title, due, recurrence: 'every day' })
+  await updateTask(id, { habit: true })
+  return id
+}
+
+describe('timed habits in Today', () => {
+  it('a habit at 09:00 is a row between the 08:00 and 10:00 tasks, out of the strip, and its mark checks in', async () => {
+    const early = await createTask({ title: 'Early call', due: { date: '2026-11-11', time: '08:00' } })
+    const late = await createTask({ title: 'Late review', due: { date: '2026-11-11', time: '10:00' } })
+    const stretch = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    const read = await habit('Read', { date: '2026-11-11' })
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const entry = () => document.querySelector<HTMLElement>(`[data-entry-key="habit:${stretch}"]`)
+    await waitFor(() => !!entry() && !!document.querySelector(`[data-task-id="${late}"]`), 'the habit row')
+    // In time order among the tasks.
+    const order = [...document.querySelectorAll<HTMLElement>(`[data-task-id="${early}"], [data-entry-key="habit:${stretch}"], [data-task-id="${late}"]`)]
+      .map((el) => el.dataset.taskId ?? el.dataset.entryKey)
+    expect(order).toEqual([early, `habit:${stretch}`, late])
+    expect(entry()!.textContent).toContain('09:00')
+    // Out of the strip; the untimed habit stays a card.
+    expect(document.querySelector(`[data-strip-chip="${stretch}"]`)).toBeNull()
+    expect(document.querySelector(`[data-strip-chip="${read}"]`)).not.toBeNull()
+    await click(entry()!.querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(stretch, '2026-11-11')))?.completed_at, 'checked in')
+    await r.unmount()
+  })
+})
+
+describe('Up next', () => {
+  it('on desktop names the habit at 09:00 before an untimed task, and opens the habit', async () => {
+    await createTask({ title: 'Tidy the desk', due: { date: '2026-11-11' } })
+    const stretch = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => document.querySelector('[data-up-next]')?.getAttribute('data-up-next') === 'habit', 'Up next')
+    expect(document.querySelector('[data-up-next]')!.textContent).toBe('Up next09:00Stretch')
+    await click(document.querySelector<HTMLElement>('[data-up-next-open]')!)
+    expect(location.pathname).toBe(`/habits/${stretch}`)
+    await r.unmount()
+  })
+
+  it("on the phone's glance names an event even beside a single open task", async () => {
+    const task = { id: 't1', title: 'Tidy the desk', due: { date: '2026-11-11' }, completed_at: null } as unknown as Task
+    const event = { id: 'e1', subscriptionId: 'work', uid: 'e1', summary: 'Standup', location: '', allDay: false, free: false, start: { date: '2026-11-11', time: '09:30' }, end: { date: '2026-11-11', time: '09:45' } } as CalendarEvent
+    const entries: DayEntry[] = [{ kind: 'event', key: 'event:e1', time: '09:30', end: '09:45', block: { id: 'e1', start: 570, end: 585, event } }]
+    const r = await render(<TodayGlance listed={[task]} all={[task]} late={0} today="2026-11-11" onLate={() => {}} entries={entries} at={new Date(2026, 10, 11, 7, 0).getTime()} />)
+    await waitFor(() => !!document.querySelector('[data-glance="next"]'), 'the card')
+    expect(document.querySelector('[data-glance="next"]')!.getAttribute('data-up-next')).toBe('event')
+    expect(document.querySelector('[data-glance="next"]')!.textContent).toContain('Standup')
+    await r.unmount()
+  })
+})

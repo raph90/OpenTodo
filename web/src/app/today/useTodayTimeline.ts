@@ -63,7 +63,7 @@ export function useTodayTimeline(o: {
       groups: placeDayEntries(groups, entries, { today, parts, timeOf }),
       entries,
       inList: new Set(entries.flatMap((e) => (e.kind === 'habit' ? [e.task.id] : []))),
-      cal: entries.some((e) => e.kind === 'event') ? { ...agenda.cal, timed: [] } : agenda.cal,
+      cal: entries.some((e) => e.kind === 'event') ? { ...agenda.cal, timed: [], listed: agenda.cal.timed.length } : agenda.cal,
     }
   }, [clock, entries, groups, today, parts, slotStart, agenda.cal])
 }

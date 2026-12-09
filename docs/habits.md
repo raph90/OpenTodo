@@ -11,29 +11,29 @@ order: 51
 
 <picture><source srcset="images/habits-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/habits-light.webp" alt="The Habits screen: Run, Stretch and Read by part of the day, each with its last seven days, how many were kept and a check button."></picture>
 
-A habit is a repeating task you want to keep, such as reading every evening. Habits get their own screen, cards at the top of Today, a page each, notes, and [numbers that forgive a bad day](habit-days.md).
+A habit is a repeating task you want to keep, such as reading every evening. Habits get a screen, Today cards, a page each, notes and [numbers that forgive a bad day](habit-days.md).
 
 ## Turn Habits on or off
 
 **Settings → Account → How you work → Habits** turns habits on or off for your account, on every device. Until you choose, **Track as a habit** under a task's repeat rule also turns them on.
 
-**Off means off**: no Habits screen, cards in Today or habit control anywhere, and habits show as plain repeating tasks. Nothing is deleted, and completing a habit still records the day.
+**Off means off**: no Habits screen, Today cards or habit controls; habits show as plain repeating tasks. Nothing is deleted, and completing a habit still records the day.
 
 ## The Habits screen
 
-Open **Habits** from the sidebar's **More** group, with `g` then `Shift+H`, or from the command palette.
+Open **Habits** from the sidebar's **More** group, `g` then `Shift+H`, or the command palette.
 
-Three tiles open the screen: **Today**, **Last 7 days** and your longest **Streak**. Below, the week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier day's sets it done or clears it) and its streak. Graduated habits come last; a narrow window shows rows.
+Three tiles open the screen: **Today**, **Last 7 days** and your longest **Streak**. Below, the week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier day's sets it done or clears it) and its streak. Graduated habits come last; narrow windows show rows.
 
-- **Check in**: today's mark, or `Space` on a focused row, with one Undo. A habit due later has a dashed mark that checks in early.
-- **Take it back**: press a kept habit's mark again.
+- **Check in**: today's mark, or `Space` on a focused row, with one Undo. A habit due later checks in early from its dashed mark.
+- **Take it back**: press a kept mark again.
 - **The tiny version**: the row's menu or `Shift+Space`.
 - **Skip this day**: the row's menu; the streak holds. Not for a target or an amount.
 - **Open the habit**: its title, or `Enter` on a focused row.
 
 ## Habits in Today
 
-While Habits is on, Today starts with a card per habit due today: its ring, title and, when wide, a measure such as **5 of last 7**. The ring checks in (again undoes), the card opens the habit; kept cards take its colour. **+N** opens the rest. They take no [Today limit](today-limit.md) slot.
+While Habits is on, Today starts with a card per habit due today: its ring, title and, when wide, a measure such as **5 of last 7**. The ring checks in (again undoes), the card opens the habit; kept cards take its colour. **+N** opens the rest. None takes a [Today limit](today-limit.md) slot. Habits with their own time or part of day are rows among tasks.
 
 ## A habit's page
 

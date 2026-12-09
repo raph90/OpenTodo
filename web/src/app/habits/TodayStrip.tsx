@@ -80,10 +80,11 @@ function remPx(): number {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 }
 
-export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[]; projects: readonly Project[]; today: string }) {
+export function TodayStrip({ tasks, projects, today, omit }: { tasks: readonly Task[]; projects: readonly Project[]; today: string; omit?: ReadonlySet<string> }) {
   // In All workspaces a habit of a workspace with Habits off stays out (all-workspaces D5).
   const taskOn = useTaskFeature()
-  const habits = useMemo(() => stripHabits(tasks, today).filter((h) => taskOn(h.task, 'habits')), [tasks, today, taskOn])
+  // Habits drawn as rows in Today's list stay out of the strip (fork: today-timeline).
+  const habits = useMemo(() => stripHabits(tasks, today).filter((h) => taskOn(h.task, 'habits') && !omit?.has(h.task.id)), [tasks, today, taskOn, omit])
   const opts = useHabitOptions()
   const rowsOf = useMemo(() => habitRowsOf(tasks), [tasks])
   const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
