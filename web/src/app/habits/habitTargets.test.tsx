@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
-import { changeAmount, checkIn, setPastDay } from '../../lib/habitActions'
+import { changeAmount, checkIn, setPastDay, skipToday } from '../../lib/habitActions'
 import { habitStats } from '../../lib/habits'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
@@ -117,5 +117,15 @@ describe('targets on screen (3.3, 3.4)', () => {
     expect(stripHabits(await db.tasks.toArray(), TODAY).find((h) => h.task.id === gym)?.kept).toBe(true)
     expect(stripHabits(await db.tasks.toArray(), '2026-11-14').map((h) => h.task.id)).not.toContain(gym)
     expect(stripHabits(await db.tasks.toArray(), '2026-11-16').map((h) => h.task.id)).toContain(gym)
+  })
+})
+
+describe('a target habit skipped today (fork: target-habit-skip)', () => {
+  it('leaves the strip and Today for the day, and is offered again tomorrow', async () => {
+    const salad = await habit('Salad', { habit_target: 2, habit_period: 'week' })
+    expect(stripHabits(await db.tasks.toArray(), TODAY).map((h) => h.task.id)).toContain(salad)
+    await skipToday(salad, { today: TODAY })
+    expect(stripHabits(await db.tasks.toArray(), TODAY).map((h) => h.task.id)).not.toContain(salad)
+    expect(stripHabits(await db.tasks.toArray(), '2026-11-14').map((h) => h.task.id)).toContain(salad)
   })
 })
