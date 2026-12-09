@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
 import { occurrenceId } from '../lib/ids'
-import { createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { click, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
 import { navigate } from './router'
@@ -46,6 +46,8 @@ describe('timed habits in Today', () => {
     const late = await createTask({ title: 'Late review', due: { date: '2026-11-11', time: '10:00' } })
     const stretch = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
     const read = await habit('Read', { date: '2026-11-11' })
+    const health = await createProject({ name: 'Health', color: '#16a34a' })
+    await updateTask(stretch, { project_id: health, estimate_minutes: 10 })
     navigate({ view: 'today' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     const entry = () => document.querySelector<HTMLElement>(`[data-entry-key="habit:${stretch}"]`)
@@ -55,6 +57,11 @@ describe('timed habits in Today', () => {
       .map((el) => el.dataset.taskId ?? el.dataset.entryKey)
     expect(order).toEqual([early, `habit:${stretch}`, late])
     expect(entry()!.textContent).toContain('09:00')
+    // A task row's chrome (fork: habit-row-chrome): the divider after a row, then its project and estimate; the next task draws its divider too.
+    expect(entry()!.hasAttribute('data-task-group-separator')).toBe(true)
+    expect(document.querySelector(`[data-task-group-separator][data-task-id="${late}"], [data-task-group-separator] [data-task-id="${late}"]`)).not.toBeNull()
+    expect(entry()!.querySelector('[data-row-cell="project"]')!.textContent).toBe('Health')
+    expect(entry()!.querySelector('[data-estimate]')!.textContent).toContain('10m')
     // Out of the strip; the untimed habit stays a card.
     expect(document.querySelector(`[data-strip-chip="${stretch}"]`)).toBeNull()
     expect(document.querySelector(`[data-strip-chip="${read}"]`)).not.toBeNull()
