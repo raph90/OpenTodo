@@ -148,7 +148,7 @@ export function upNext(open: readonly Task[], entries: readonly DayEntry[], toda
   }
   for (const e of entries) {
     if (e.kind === 'event') candidates.push({ kind: 'event', time: e.time, block: e.block })
-    else if (!e.kept && e.time) candidates.push({ kind: 'habit', time: e.time, task: e.task })
+    else if (e.kind === 'habit' && !e.kept && e.time) candidates.push({ kind: 'habit', time: e.time, task: e.task })
   }
   const ahead = candidates.filter((c) => c.time! >= now).sort((a, b) => (a.time! < b.time! ? -1 : a.time! > b.time! ? 1 : 0))
   if (ahead.length) return ahead[0]

@@ -37,7 +37,7 @@ function sequence(g: ListGroup): string[] {
   for (const r of g.rows) { out.push(...at(r.task.id), r.task.title) }
   return [...out, ...at(null)]
 }
-const label = (e: DayEntry) => (e.kind === 'event' ? e.block.event.summary : e.task.title)
+const label = (e: DayEntry) => (e.kind === 'event' ? e.block.event.summary : e.kind === 'slot' ? e.view.slot.title : e.task.title)
 const shape = (gs: ListGroup[]) => gs.map((g) => [g.key, sequence(g)])
 
 describe('habitEntries', () => {
