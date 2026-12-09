@@ -9,7 +9,8 @@ import { t } from '../../lib/i18n'
 import type { DayEntry } from '../../lib/dayTimeline'
 import { formatMinutes } from '../../lib/duration'
 import type { CalendarSubscription, Project, Task } from '../../lib/types'
-import { ToneText } from '../../ui'
+import { use, type ReactNode } from 'react'
+import { GroupBarContext, Icon, ToneText } from '../../ui'
 import { ProjectMark } from '../ProjectMark'
 import { act } from '../actionError'
 import { TimedEvent } from '../calendar/TodayAgenda'
@@ -48,6 +49,35 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
   const estimate = task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
   // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
   const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
+  const check = () => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
+  const checkName = amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })
+  // The phone screens draw their task rows as PhoneRow (no GroupBarContext bar): the habit row is one too (fork: habit-phone-row).
+  if (!use(GroupBarContext)) {
+    const facts: { id: string; node: ReactNode }[] = []
+    if (time) facts.push({ id: 'time', node: formatWallTime(time) })
+    if (project) facts.push({ id: 'project', node: <>{project.color && <ProjectMark project={project} size="xs" />}{project.name}</> })
+    if (estimate) facts.push({ id: 'estimate', node: <><Icon name="clock" size="xs" />{estimate}</> })
+    return (
+      // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
+      // [data-phone-row] carries no task id, so selection and drags never meet it.
+      <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue} data-phone-row={entryKey}
+        className="relative flex min-w-0 items-start bg-surface">
+        <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check}
+          className="press-selected flex h-(--phone-row) w-12 shrink-0 items-center justify-center rounded-full bg-clip-content px-2 py-(--phone-row-pad) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
+          <DayMark state={kept ? 'done' : 'pending'} later={false} size="md" />
+        </button>
+        <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open
+          className="press-selected flex min-h-(--phone-row)! min-w-0 flex-1 flex-col justify-center py-2 pe-4 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
+          <span data-row-title className={`line-clamp-2 text-prose ${kept ? 'text-muted' : 'text-strong'}`}>{title}</span>
+          {facts.length > 0 && (
+            <span className="mt-0.5 flex min-w-0 items-center gap-x-2 text-meta text-muted" data-phone-facts>
+              {facts.map((f) => <span key={f.id} data-fact={f.id} className={`inline-flex min-w-0 items-center gap-1 ${f.id === 'project' ? 'shrink truncate' : 'shrink-0'}`}>{f.node}</span>)}
+            </span>
+          )}
+        </button>
+      </li>
+    )
+  }
   return (
     // A task row's anatomy and slots (TaskRow): the divider on the lead slot, the 20 px circle, the
     // time column, the title, then the project and estimate in the list's columns (fork: habit-row-chrome).
@@ -56,9 +86,9 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
       className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row">
       <span className="row-lead mt-0.5 flex h-5" data-leading-slot aria-hidden />
       <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
-        <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
+        <button type="button" aria-label={checkName}
           aria-pressed={amount ? undefined : kept} data-entry-check
-          onClick={() => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))}
+          onClick={check}
           className="touch-target flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
           <DayMark state={kept ? 'done' : 'pending'} later={false} size="sm" />
         </button>
