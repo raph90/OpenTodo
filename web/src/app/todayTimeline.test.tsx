@@ -59,6 +59,8 @@ describe('timed habits in Today', () => {
     expect(document.querySelector(`[data-strip-chip="${read}"]`)).not.toBeNull()
     await click(entry()!.querySelector<HTMLElement>('[data-entry-check]')!)
     await waitFor(async () => !!(await db.tasks.get(occurrenceId(stretch, '2026-11-11')))?.completed_at, 'checked in')
+    // Kept, it goes back to the strip as a filled card (fork: kept-habit-card).
+    await waitFor(() => !entry() && !!document.querySelector(`[data-strip-chip="${stretch}"][data-kept-card]`), 'back in the strip, kept')
     await r.unmount()
   })
 })
