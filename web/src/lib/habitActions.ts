@@ -269,12 +269,27 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   // moves): completing its current occurrence then booked that later day (upstream #2648). Record
   // today instead and leave the series (fork: target-habit-log).
   const today = opts.today ?? logicalToday()
+  const now = opts.now ?? Date.now()
   if (series && habitTarget(series) && series.due && series.due.date > today) {
-    const changes = planPastDay(series, await lineageRows(seriesId), today, tiny ? 'tiny' : 'done', opts.now ?? Date.now(), today)
-    const r = changes && await apply(changes, t('Checked in'))
-    return r ? { ...r, recordId: occurrenceId(pieceFor(series, await lineageRows(seriesId), today).id, today) } : null
+    const rows = await lineageRows(seriesId)
+    const recordId = occurrenceId(pieceFor(series, rows, today).id, today)
+    const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
+    const r = changes && await apply([...changes, ...scheduledToday(rows, today, recordId, now)], t('Checked in'))
+    return r ? { ...r, recordId } : null
   }
-  return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) }, opts)
+  return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) },
+    { ...opts, also: async (recordId) => scheduledToday(await lineageRows(seriesId), today, recordId, now) })
+}
+
+/**
+ * The habit's other entries scheduled for today, still open (an occurrence moved to today, the
+ * habit "scheduled as a task"): the check-in stands for them, so they are cleared with it, in its
+ * batch (fork: habit-scheduled-entry).
+ */
+function scheduledToday(rows: readonly Task[], today: string, recordId: string, now: number): Change[] {
+  return rows
+    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && x.due?.date === today)
+    .map((x) => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } }))
 }
 
 /** Add to, subtract from or set a day's amount (habit-targets D2) with an Undo offer. */

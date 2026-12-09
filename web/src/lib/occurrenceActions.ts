@@ -46,7 +46,7 @@ async function plan(seriesId: string, date: string | null, action: OccurrenceAct
  * completion-relative series, no next occurrence to move the series to).
  */
 export async function actOnOccurrenceUndoable(
-  seriesId: string, date: string | null, action: OccurrenceAction, opts: { now?: number; today?: string } = {},
+  seriesId: string, date: string | null, action: OccurrenceAction, opts: { now?: number; today?: string; also?: (recordId: string) => Promise<Change[]> } = {},
 ): Promise<OccurrenceResult | null> {
   const now = opts.now ?? Date.now()
   const today = opts.today ?? logicalToday()
@@ -66,6 +66,11 @@ export async function actOnOccurrenceUndoable(
     const from = local ?? (c.entityId === p.recordId ? p.base : undefined)
     const base = from ? Object.fromEntries(Object.keys(c.patch).map((f) => [f, from[f] ?? null])) : undefined
     proposed.push({ entity: c.entity, entityId: c.entityId, patch: c.patch, ...(base ? { base } : { create: true }) })
+  }
+  // Changes that go with the action, in its batch so one Undo takes them back (fork: habit-scheduled-entry).
+  for (const c of opts.also ? await opts.also(p.recordId) : []) {
+    const local = (await db.tasks.get(c.entityId)) as unknown as Record<string, unknown> | undefined
+    proposed.push({ entity: c.entity, entityId: c.entityId, patch: c.patch, ...(local ? { base: Object.fromEntries(Object.keys(c.patch).map((f) => [f, local[f] ?? null])) } : { create: true }) })
   }
   const label = labelOf(action, !!series.habit)
   const entry = await applyBatch(proposed, { source: 'action', label })

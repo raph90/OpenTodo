@@ -11,7 +11,7 @@ import { useFlowView } from '../../lib/useFlow'
 import { durationPredicate, loadDurationFilter, saveDurationFilter, type DurationFilter } from '../../lib/filters'
 import { UPCOMING_FILTER_KEY, useQueryFilter } from '../calendar/queryFilter'
 import { INBOX_FILTER_KEY, projectFilterKey, TODAY_FILTER_KEY } from '../../lib/deviceFilters'
-import { habitStatsMap, patchHabitStats, type HabitStats } from '../../lib/habits'
+import { belongsToOpenHabit, habitStatsMap, patchHabitStats, type HabitStats } from '../../lib/habits'
 import { boardColumns, requestColumns, completedBySection, completedNewestFirst, completedOpenKey, keepGroups, listGroups, patchCompletedBySection, patchTreeParts, patchViewTasks, siblingPositions, tasksForView, treeParts, type ListGroup, type ListScope, type TreeParts } from '../../lib/listGroups'
 import { useAllLabels, useCollapsedSections, useListColumnsPref, useLiveProjects, useMemberships, useProjectPrefsRow, useProjectSectionRows, useProjectViewMode, useShowCompletedPref } from '../../lib/liveData'
 import { listDisplayOf, type DisplayScope, type ListDisplay } from '../../lib/listDisplay'
@@ -253,9 +253,9 @@ export function useListModel(route: ListRoute, userId?: string) {
   const inbox = route.view === 'inbox'
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
   const tasks = useMemo(() => {
-    const own = todayHabits ? listed.filter((x) => !x.habit) : listed
+    const own = todayHabits ? listed.filter((x) => !belongsToOpenHabit(x, taskMap)) : listed
     return keep ? own.filter(keep) : own
-  }, [listed, keep, todayHabits])
+  }, [listed, keep, todayHabits, taskMap])
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -310,8 +310,8 @@ export function useListModel(route: ListRoute, userId?: string) {
   const todayDisplay = useStableDisplay(upcomingToday ? displayOf({ kind: 'today' }) : undefined)
   const todayContextFilter = useMemo(() => {
     const byDuration = duration && filterKey ? durationPredicate(duration) : null
-    return { me: othersShown ? null : userId ?? null, matches: (task: Task) => (!todayHabits || !task.habit) && (!byDuration || byDuration(task)) && (!queryTest || queryTest(task)) }
-  }, [userId, othersShown, todayHabits, duration, filterKey, queryTest])
+    return { me: othersShown ? null : userId ?? null, matches: (task: Task) => (!todayHabits || !belongsToOpenHabit(task, taskMap)) && (!byDuration || byDuration(task)) && (!queryTest || queryTest(task)) }
+  }, [userId, othersShown, todayHabits, duration, filterKey, queryTest, taskMap])
   // Nest subtasks (D5): the rows are a tree, with the collapse toggle and Left and Right.
   const nested = (route.view === 'today' || route.view === 'upcoming') && !!(display?.subtasks || todayDisplay?.subtasks)
   // The header's display button and the switch to manual order; a project's board and timeline have their own layout.
