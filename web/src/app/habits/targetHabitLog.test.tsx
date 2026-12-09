@@ -13,6 +13,7 @@ import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { resetPanel } from '../panel'
 import { checkStateOf } from './HabitRow'
+import { stripHabits } from './TodayStrip'
 import { HabitHistory } from '../HabitHistory'
 import { render, waitFor } from '../../ui/test-utils'
 
@@ -47,6 +48,11 @@ describe('a times-per-week habit whose series stands later than today', () => {
     const id = await lift()
     const series = (await db.tasks.get(id))!
     expect(checkStateOf(series, await rows(id), TODAY)).toBe('due')
+  })
+
+  it('is in Today\'s strip, though its series stands later', async () => {
+    const id = await lift()
+    expect(stripHabits(await db.tasks.toArray(), TODAY).map((h) => h.task.id)).toEqual([id])
   })
 
   it('checking in records today and leaves the series where it was', async () => {
