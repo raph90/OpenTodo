@@ -185,7 +185,7 @@ function HabitCard({ task, kept, stacked, measured, stats, state, hue }: { task:
           {stacked ? <span className="line-clamp-2 break-words">{title}</span> : title}
         </button>
         {/* Under a title that starts with an emoji, the count steps in by the emoji's side bearing to line up with the title text (fork: habit-count-indent). */}
-        {measure ? <span className={stacked ? 'sr-only' : `truncate text-hint text-muted tabular-nums ${emojiTitle ? 'ps-1' : ''}`} data-strip-measure data-emoji-title={emojiTitle || undefined}>{measure}</span>
+        {measure ? <span className={stacked ? 'sr-only' : `truncate text-hint text-muted tabular-nums ${emojiTitle ? 'ps-1' : ''}`} data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
           : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
       </div>
     </li>
