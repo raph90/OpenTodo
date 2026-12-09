@@ -21,6 +21,9 @@ import { CheckInNoteSlot } from './CheckInNoteSlot'
 import { DayMark } from './DayMark'
 import { useHabitOptions } from './useHabitOptions'
 
+/** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
+const EMOJI_START = /^\p{Extended_Pictographic}/u
+
 const PART_ORDER = (x: Task) => (x.day_part === 'morning' ? 0 : x.day_part === 'afternoon' ? 1 : x.evening ? 2 : 3)
 
 export interface StripHabit { task: Task; kept: boolean }
@@ -160,6 +163,7 @@ function HabitCard({ task, kept, stacked, measured, stats, state, hue }: { task:
   const amount = habitGoal(task) > 0
   const share = amount && stats?.goal ? Math.min(1, (stats.amount ?? 0) / stats.goal) : undefined
   const measure = cardMeasure(stats, task.habit_unit)
+  const emojiTitle = EMOJI_START.test(title)
   const mark: DayState = kept ? state : 'pending'
   return (
     <li data-strip-chip={task.id} data-hue={hue} data-kept-card={kept || undefined}
@@ -180,7 +184,8 @@ function HabitCard({ task, kept, stacked, measured, stats, state, hue }: { task:
           {/* A button does not clamp its own lines: a span inside it does, two lines ending in an ellipsis (state-fixes). */}
           {stacked ? <span className="line-clamp-2 break-words">{title}</span> : title}
         </button>
-        {measure ? <span className={stacked ? 'sr-only' : 'truncate text-hint text-muted tabular-nums'} data-strip-measure>{measure}</span>
+        {/* Under a title that starts with an emoji, the count steps in by the emoji's side bearing to line up with the title text (fork: habit-count-indent). */}
+        {measure ? <span className={stacked ? 'sr-only' : `truncate text-hint text-muted tabular-nums ${emojiTitle ? 'ps-1' : ''}`} data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
           : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
       </div>
     </li>
