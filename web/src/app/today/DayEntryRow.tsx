@@ -9,7 +9,7 @@ import { t } from '../../lib/i18n'
 import type { DayEntry } from '../../lib/dayTimeline'
 import { formatMinutes } from '../../lib/duration'
 import type { CalendarSubscription, Project, Task } from '../../lib/types'
-import { use, type ReactNode } from 'react'
+import { Suspense, use, type ReactNode } from 'react'
 import { GroupBarContext, Icon, ToneText } from '../../ui'
 import { ProjectMark } from '../ProjectMark'
 import { act } from '../actionError'
@@ -18,6 +18,10 @@ import { DayMark } from '../habits/DayMark'
 import { addStepName, habitHue } from '../habits/habitText'
 import { checkInWithUndo, uncheckWithUndo } from '../habits/habitUndo'
 import { navigate } from '../router'
+import { lazy } from '../../lib/lazy'
+
+// The slot row loads on its own, so a day without slots loads what it did (fork: today-slot-rows).
+const SlotEntryRow = lazy(() => import('./SlotEntryRow').then((m) => ({ default: m.SlotEntryRow })))
 
 export interface DayEntryContext {
   subMap: ReadonlyMap<string, CalendarSubscription>
@@ -28,6 +32,8 @@ export interface DayEntryContext {
   projectOf: (projectId: string | null | undefined) => Project | undefined
   /** The list's unused slots (sidebar-brand-and-row-grid D2), so a habit row's columns are as wide as its tasks'. */
   slotsOff?: string
+  /** The list's view, which keys a slot row's fold (fork: today-slot-rows D4). */
+  view: string
 }
 
 export default function DayEntryRow({ entry, ctx, separator = false }: { entry: DayEntry; ctx: DayEntryContext; separator?: boolean }) {
@@ -39,7 +45,7 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
       </li>
     )
   }
-  if (entry.kind === 'slot') return <li data-day-entry="slot" data-entry-key={entry.key}>{entry.view.slot.title}</li>
+  if (entry.kind === 'slot') return <Suspense fallback={null}><SlotEntryRow entryKey={entry.key} view={entry.view} time={entry.time} end={entry.end} listView={ctx.view} separator={separator} /></Suspense>
   const project = ctx.projectOf(entry.task.project_id)
   return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} />
 }

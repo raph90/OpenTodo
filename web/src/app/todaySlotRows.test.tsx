@@ -8,7 +8,9 @@ import { setDateTime } from '../lib/dates'
 import { setListDisplay } from '../lib/listDisplay'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { addTaskToSlot, createSlot } from '../lib/slots'
-import { render, waitFor } from '../ui/test-utils'
+import { click, render, waitFor } from '../ui/test-utils'
+import { GroupBarContext } from '../ui'
+import { resetCollapsedGroups } from './collapsedGroups'
 import { resetPanel } from './panel'
 import { navigate } from './router'
 import { TaskListView } from './TaskListView'
@@ -21,6 +23,7 @@ beforeEach(async () => {
   await db.meta.put({ key: 'userId', value: 'u1' })
   resetDeviceId()
   resetPanel()
+  resetCollapsedGroups()
   setDateTime({ date_format: 'day-month', time_format: '24h', week_start: 'mon' }, { order: 'DM', hour12: false, weekStart: 1 })
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
 })
@@ -34,6 +37,12 @@ afterEach(() => {
 async function slot(title: string, date: string, start: string, minutes: number, tasks: string[]): Promise<string> {
   const { id } = await createSlot({ title, date, start, minutes })
   for (const x of tasks) await addTaskToSlot(id, x)
+  return id
+}
+
+async function habit(title: string, due: { date: string; time?: string }): Promise<string> {
+  const id = await createTask({ title, due, recurrence: 'every day' })
+  await updateTask(id, { habit: true })
   return id
 }
 
@@ -75,5 +84,67 @@ it('a layout that does not follow the clock keeps one row per task and no slot r
   await waitFor(() => !!document.querySelector(`[data-task-id="${a}"]`) && !!document.querySelector(`[data-task-id="${b}"]`), 'both rows')
   expect(document.querySelector('[data-entry-key^="slot:"]')).toBeNull()
   expect(document.querySelector('[data-in-slot]')).toBeNull()
+  await r.unmount()
+})
+
+it('the slot row shows its time and progress, folds its tasks away and remembers it, and opens the slot', async () => {
+  const a = await createTask({ title: 'First', due: { date: '2026-11-11' } })
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [a])
+  navigate({ view: 'today' })
+  let r = await render(<TaskListView route={{ view: 'today' }} />)
+  const head = () => document.querySelector<HTMLElement>(`[data-entry-key="slot:${id}"]`)
+  await waitFor(() => !!head() && !!document.querySelector(`[data-task-id="${a}"]`), 'the slot row')
+  expect(head()!.textContent).toContain('Admin')
+  expect(head()!.textContent).toContain('16:00')
+  expect(head()!.textContent).toContain('16:45')
+  expect(head()!.textContent).toContain('0 of 1 done')
+  const row = document.querySelector<HTMLElement>(`[data-task-id="${a}"]`)!
+  expect(row.hasAttribute('data-in-slot')).toBe(true)
+  expect(row.querySelector('[data-row-time]')?.textContent ?? '').not.toContain('16:00')
+  await click(head()!.querySelector<HTMLElement>('[data-slot-fold]')!)
+  await waitFor(() => !document.querySelector(`[data-task-id="${a}"]`), 'folded')
+  await r.unmount()
+  r = await render(<TaskListView route={{ view: 'today' }} />)
+  await waitFor(() => !!head(), 'the slot row again')
+  expect(document.querySelector(`[data-task-id="${a}"]`)).toBeNull()
+  await click(head()!.querySelector<HTMLElement>('[data-slot-fold]')!)
+  await waitFor(() => !!document.querySelector(`[data-task-id="${a}"]`), 'open again')
+  await click(head()!.querySelector<HTMLElement>('[data-entry-open]')!)
+  await waitFor(() => !!document.querySelector(`[data-slot-details="${id}"]`), 'the slot popover')
+  await r.unmount()
+})
+
+it('an empty slot still has its row, "0 of 0"', async () => {
+  const late = await createTask({ title: 'Late', due: { date: '2026-11-11', time: '18:00' } })
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [])
+  navigate({ view: 'today' })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  await waitFor(() => !!document.querySelector(`[data-entry-key="slot:${id}"]`) && !!document.querySelector(`[data-task-id="${late}"]`), 'the slot row')
+  expect(document.querySelector(`[data-entry-key="slot:${id}"]`)!.textContent).toContain('0 of 0')
+  expect(drawn('[data-entry-key^="slot:"], [data-task-id]')).toEqual([`slot:${id}`, late])
+  await r.unmount()
+})
+
+it('a habit before the slot is drawn before the slot row, never between it and its tasks', async () => {
+  const a = await createTask({ title: 'First', due: { date: '2026-11-11' } })
+  const stretch = await habit('Stretch', { date: '2026-11-11', time: '15:30' })
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [a])
+  navigate({ view: 'today' })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  await waitFor(() => !!document.querySelector(`[data-entry-key="slot:${id}"]`) && !!document.querySelector(`[data-entry-key="habit:${stretch}"]`), 'both entries')
+  expect(drawn('[data-entry-key], [data-task-id]')).toEqual([`habit:${stretch}`, `slot:${id}`, a])
+  await r.unmount()
+})
+
+it('on the phone screens the slot row is a phone row and its tasks are indented', async () => {
+  const a = await createTask({ title: 'First', due: { date: '2026-11-11' } })
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [a])
+  navigate({ view: 'today' })
+  const r = await render(<GroupBarContext value={false}><TaskListView route={{ view: 'today' }} /></GroupBarContext>)
+  const head = () => document.querySelector<HTMLElement>(`[data-entry-key="slot:${id}"]`)
+  await waitFor(() => !!head() && !!document.querySelector(`[data-task-id="${a}"]`), 'the slot and its task')
+  expect(head()!.hasAttribute('data-phone-row')).toBe(true)
+  expect(head()!.hasAttribute('data-task-id')).toBe(false)
+  expect(head()!.querySelector('[data-slot-fold]')).not.toBeNull()
   await r.unmount()
 })

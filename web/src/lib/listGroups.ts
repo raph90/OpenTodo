@@ -1064,7 +1064,7 @@ const sameAdds = (a: ListRow['subtaskAdds'], b: ListRow['subtaskAdds']): boolean
 export const sameRow = (a: ListRow, b: ListRow): boolean =>
   a.task === b.task && a.depth === b.depth && a.parent === b.parent && a.hasChildren === b.hasChildren
   && a.collapsed === b.collapsed && a.breadcrumb === b.breadcrumb && sameImplied(a.implied, b.implied)
-  && a.contextual === b.contextual && sameAdds(a.subtaskAdds, b.subtaskAdds)
+  && a.contextual === b.contextual && sameAdds(a.subtaskAdds, b.subtaskAdds) && a.slot === b.slot
 
 const sameValue = (a: unknown, b: unknown): boolean =>
   Object.is(a, b) || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => Object.is(v, b[i])))

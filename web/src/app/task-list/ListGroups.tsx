@@ -171,7 +171,7 @@ function renderListRows(rows: readonly Row[], render: RenderRow) {
  * or habit row draws its divider after any row before it, so habits and tasks read as one list
  * (fork: habit-row-chrome); events, drawn as blocks, neither draw one nor count.
  */
-export function withEntries(rows: readonly Row[], render: RenderRow, entries: readonly PlacedEntry[] | undefined, renderEntry: ((e: DayEntry, separator: boolean) => ReactNode) | undefined): ReactNode[] {
+export function withEntries(rows: readonly Row[], render: RenderRow, entries: readonly PlacedEntry[] | undefined, renderEntry: ((e: DayEntry, separator: boolean) => ReactNode) | undefined, folded?: (slotKey: string) => boolean): ReactNode[] {
   if (!entries?.length || !renderEntry) return renderListRows(rows, render)
   const before = new Map<string, DayEntry[]>()
   const atEnd: DayEntry[] = []
@@ -179,20 +179,24 @@ export function withEntries(rows: readonly Row[], render: RenderRow, entries: re
     if (p.before === null) atEnd.push(p.entry)
     else before.set(p.before, [...(before.get(p.before) ?? []), p.entry])
   }
+  // Entries at one row in day order, a slot after the others at its time, so its rows follow it (fork: today-slot-rows).
+  const inOrder = (list: DayEntry[]) => [...list].sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || Number(a.kind === 'slot') - Number(b.kind === 'slot'))
   const out: ReactNode[] = []
   let seen = false
   const entry = (e: DayEntry) => {
-    out.push(renderEntry(e, seen && e.kind === 'habit'))
-    if (e.kind === 'habit') seen = true
+    out.push(renderEntry(e, seen && e.kind !== 'event'))
+    if (e.kind !== 'event') seen = true
   }
   for (const r of rows) {
-    if (r.depth === 0) for (const e of before.get(r.task.id) ?? []) entry(e)
+    if (r.depth === 0) for (const e of inOrder(before.get(r.task.id) ?? [])) entry(e)
+    // A folded slot hides its rows from the screen only (D4).
+    if (r.slot && folded?.(`slot:${r.slot}`)) continue
     const starts = r.depth === 0 && !isGhost(r.task)
     const node = render(r, starts && seen)
     out.push(node)
     if (starts && node != null) seen = true
   }
-  for (const e of atEnd) entry(e)
+  for (const e of inOrder(atEnd)) entry(e)
   return out
 }
 
@@ -211,6 +215,7 @@ export function rowRenderer(c: RowContext): RenderRow {
           task={r.task}
           contextual={r.contextual}
           depth={r.depth}
+          inSlot={!!r.slot}
           groupSeparator={groupSeparator}
           breadcrumb={r.breadcrumb}
           hasChildren={r.hasChildren}
@@ -794,7 +799,7 @@ function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, rende
       {g.hint && g.folded === false && <p className="mb-1 px-1 text-meta text-muted" data-group-hint>{g.hint}</p>}
       {g.folded && g.soon?.length ? <WaitingSoonList soon={g.soon} onOpenGroup={() => toggleCollapsed(g.openKey ?? BLOCKED_OPEN_KEY)} /> : null}
       {!(g.heading && g.folded === undefined && collapsed) && events}
-      {!(g.heading && g.folded === undefined && collapsed) && rowList(withEntries(g.rows, renderRow, entries, renderEntry), g.heading ? { 'aria-label': g.heading } : undefined)}
+      {!(g.heading && g.folded === undefined && collapsed) && rowList(withEntries(g.rows, renderRow, entries, renderEntry, (k) => collapsedGroups.has(groupKey(view, k))), g.heading ? { 'aria-label': g.heading } : undefined)}
       {/* Upcoming's projected occurrences after the day's tasks, outside its count (series-occurrences D4). */}
       {!(g.heading && collapsed) && (g.projected?.length || g.projectedNote) ? <Suspense fallback={null}><ProjectedGroupRows g={g} projects={projects} /></Suspense> : null}
     </section>
