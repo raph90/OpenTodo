@@ -12,6 +12,7 @@ import { click, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
 import { navigate } from './router'
 import { TaskListView } from './TaskListView'
+import { habitExtraReminderId, habitReminderId } from '../lib/habitActions'
 import { TodayGlance } from '../phone/components/TodayGlance'
 import type { CalendarEvent, Task } from '../lib/types'
 import type { DayEntry } from '../lib/dayTimeline'
@@ -87,6 +88,43 @@ describe('Up next', () => {
     await waitFor(() => !!document.querySelector('[data-glance="next"]'), 'the card')
     expect(document.querySelector('[data-glance="next"]')!.getAttribute('data-up-next')).toBe('event')
     expect(document.querySelector('[data-glance="next"]')!.textContent).toContain('Standup')
+    await r.unmount()
+  })
+})
+
+/** Reminders as the habit form writes them: one at the due time, more as later offsets. */
+async function remind(taskId: string, offsets: number[]) {
+  const base = { task_id: taskId, kind: 'relative', fire_at: null, delivered_at: null, dismissed_at: null, created_at: 1, deleted_at: null }
+  await db.reminders.put({ ...base, id: habitReminderId(taskId), offset_minutes: 0 } as never)
+  for (const [i, off] of offsets.entries()) await db.reminders.put({ ...base, id: habitExtraReminderId(taskId, i + 1), offset_minutes: off } as never)
+}
+
+describe('a habit with several reminder times (fork: habit-reminder-instances)', () => {
+  it('an amount habit is a row at each time; checking one in adds a step and leaves the later ones', async () => {
+    const water = await createTask({ title: 'Drink water', due: { date: '2026-11-11', time: '10:50' }, recurrence: 'every day' })
+    await updateTask(water, { habit: true, habit_amount: 3, habit_step: 1 })
+    await remind(water, [190, 430])
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const rows = () => [...document.querySelectorAll<HTMLElement>(`[data-entry-key^="habit:${water}@"]`)].map((e) => e.dataset.entryKey)
+    await waitFor(() => rows().length === 3, 'three rows')
+    expect(rows()).toEqual([`habit:${water}@10:50`, `habit:${water}@14:00`, `habit:${water}@18:00`])
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${water}@10:50"] [data-entry-check]`)!)
+    await waitFor(() => rows().length === 2, 'the first done')
+    expect(rows()).toEqual([`habit:${water}@14:00`, `habit:${water}@18:00`])
+    await r.unmount()
+  })
+
+  it('a plain habit is a row at each time, and checking any in completes the day: every row goes', async () => {
+    const meds = await createTask({ title: 'Take medication', due: { date: '2026-11-11', time: '08:00' }, recurrence: 'every day' })
+    await updateTask(meds, { habit: true })
+    await remind(meds, [720])
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const rows = () => document.querySelectorAll(`[data-entry-key^="habit:${meds}@"]`).length
+    await waitFor(() => rows() === 2, 'two rows')
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${meds}@08:00"] [data-entry-check]`)!)
+    await waitFor(() => rows() === 0 && !!document.querySelector(`[data-strip-chip="${meds}"][data-kept-card]`), 'every row gone, the card kept')
     await r.unmount()
   })
 })

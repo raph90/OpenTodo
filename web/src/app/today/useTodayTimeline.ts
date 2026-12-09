@@ -4,6 +4,9 @@
 // stays: habits without a time or part in the strip, all-day events above the list.
 import { useMemo } from 'react'
 import { eventEntries, habitEntries, placeDayEntries, type DayEntry } from '../../lib/dayTimeline'
+import { remindAlsoOf, remindTimeOf } from '../../lib/habitActions'
+import { amountsOf, habitGoal, habitStep } from '../../lib/habits'
+import { useHabitTallies, useRemindersOf } from '../../lib/localData'
 import { localDueOf } from '../../lib/dates'
 import type { ListDisplay } from '../../lib/listDisplay'
 import type { ListGroup } from '../../lib/listGroups'
@@ -48,15 +51,25 @@ export function useTodayTimeline(o: {
 }): TodayTimeline {
   const { active, groups, display, today, parts, habits, allTasks, agenda } = o
   const slotStart = useSlotStart()
+  const strip = useMemo(() => (active && habits ? stripHabits(allTasks, today) : []), [active, habits, allTasks, today])
+  // A habit with several reminder times is a row at each, less those done today (fork: habit-reminder-instances).
+  const reminders = useRemindersOf(useMemo(() => strip.map((h) => h.task.id), [strip]))
+  const tallies = useHabitTallies()
+  const instances = useMemo(() => ({
+    timesOf: (x: Task) => {
+      const own = reminders.filter((r) => r.task_id === x.id)
+      return [remindTimeOf(x, own), ...remindAlsoOf(x, own)].filter(Boolean)
+    },
+    doneOf: (x: Task) => (habitGoal(x) > 0 ? (amountsOf(new Set([x.id]), tallies).get(today) ?? 0) / habitStep(x) : 0),
+  }), [reminders, tallies, today])
   const entries = useMemo(() => {
     if (!active) return []
-    const strip = habits ? stripHabits(allTasks, today) : []
     // A habit kept today goes back to the strip as a filled card: only those still to do are rows (fork: kept-habit-card).
     const toDo = strip.filter((h) => !h.kept).map((h) => h.task)
     // Display options' Calendar events in the list: off keeps the events above the list (fork: today-timeline-polish).
     const inline = display?.eventsInline !== false
-    return [...habitEntries(toDo, new Set()), ...(agenda.toggle && inline ? eventEntries(agenda.cal.timed) : [])]
-  }, [active, habits, allTasks, today, agenda.toggle, agenda.cal.timed, display?.eventsInline])
+    return [...habitEntries(toDo, new Set(), instances), ...(agenda.toggle && inline ? eventEntries(agenda.cal.timed) : [])]
+  }, [active, strip, instances, agenda.toggle, agenda.cal.timed, display?.eventsInline])
   const clock = active && followsClock(display)
   return useMemo(() => {
     if (!clock || entries.length === 0) return { groups, entries, inList: NONE, cal: agenda.cal }

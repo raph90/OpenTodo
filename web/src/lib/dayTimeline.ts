@@ -29,11 +29,26 @@ const LAST = '99:99'
  * The habits that join the list (D2): those with a due time today or a part of the day of their
  * own. The others stay in the strip. `kept` holds the ids of the habits kept today.
  */
-export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>): DayEntry[] {
+/** A habit's reminder times and how many of them today already covers (fork: habit-reminder-instances). */
+export interface HabitInstances {
+  /** The habit's reminder times, "HH:MM", in order; two or more make one entry each. */
+  timesOf: (habit: Task) => readonly string[]
+  /** How many of those times are done today: an amount habit's steps so far; 0 otherwise. */
+  doneOf: (habit: Task) => number
+}
+
+export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>, instances?: HabitInstances): DayEntry[] {
   const out: DayEntry[] = []
   for (const task of habits) {
     const time = localDueOf(task.due)?.time ?? null
     const part = dayPartOf(task)
+    // Several reminder times: an entry at each, less those already done (fork: habit-reminder-instances).
+    const times = instances ? [...instances.timesOf(task)].sort() : []
+    if (times.length >= 2) {
+      const done = Math.max(0, Math.floor(instances!.doneOf(task)))
+      for (const at of times.slice(done)) out.push({ kind: 'habit', key: `habit:${task.id}@${at}`, time: at, part, kept: false, task })
+      continue
+    }
     if (time || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time, part, kept: kept.has(task.id), task })
   }
   return out
