@@ -40,15 +40,20 @@ function HabitEntryRow({ task, kept, time, hue }: { task: Task; kept: boolean; t
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   return (
+    // A task row's anatomy (TaskRow): the lead slot, the 20 px circle, the time column, then the
+    // title, so a habit's mark, time and title line up with the tasks around it.
     <li data-day-entry="habit" data-entry-key={`habit:${task.id}`} data-kept={kept || undefined} data-hue={hue}
-      className="flex min-h-10 items-center gap-2 px-1 py-0.5">
-      <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
-        aria-pressed={amount ? undefined : kept} data-entry-check
-        onClick={() => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))}
-        className="touch-target flex shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        <DayMark state={kept ? 'done' : 'pending'} later={false} />
-      </button>
-      {time && <span className="shrink-0 text-meta text-muted tabular-nums">{formatWallTime(time)}</span>}
+      className="flex min-h-10 items-center gap-2 px-2 py-1">
+      <span className="row-lead flex h-5" aria-hidden />
+      <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+        <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
+          aria-pressed={amount ? undefined : kept} data-entry-check
+          onClick={() => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))}
+          className="touch-target flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+          <DayMark state={kept ? 'done' : 'pending'} later={false} size="sm" />
+        </button>
+      </span>
+      <span data-row-time className="flex h-5 w-(--row-time-w) shrink-0 items-center text-meta text-muted tabular-nums">{time ? formatWallTime(time) : null}</span>
       <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open
         className={`min-w-0 truncate rounded-control text-start text-body ${kept ? 'text-muted' : 'text-default'} focus-visible:outline-2 focus-visible:outline-focus`}>
         {title}

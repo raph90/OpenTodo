@@ -369,6 +369,7 @@
       "today_assignees",
       "today_done",
       "today_events",
+      "today_events_inline",
       "today_group_by",
       "today_hidden_props",
       "today_limit",

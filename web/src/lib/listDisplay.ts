@@ -29,6 +29,8 @@ export interface ListDisplay {
   laterInFull?: boolean
   /** Today's Done today group (today-show-completed D1): the Done today preference; absent where not offered. */
   showCompleted?: boolean
+  /** Today's timed calendar events among its tasks while it follows the clock (fork: today-timeline-polish); on unless turned off; absent where not offered. */
+  eventsInline?: boolean
   /** Show on rows (GitHub issue #2263): the row properties the page leaves out, as a saved view's hidden_props. */
   hidden?: readonly RowProperty[]
 }
@@ -57,6 +59,8 @@ interface DisplayKind {
   sortBy: SortBy
   /** Offers Nest subtasks. */
   nest?: true
+  /** Offers Calendar events in the list (Today). */
+  inline?: true
   /** Offers Later days (Upcoming). */
   later?: true
   /** Offers Completed tasks (Today's Done today group). */
@@ -69,7 +73,7 @@ interface DisplayKind {
 export const DISPLAY_KINDS: Record<DisplayScope['kind'], DisplayKind> = {
   project: { groups: PROJECT_GROUP_OPTIONS, sorts: LIST_SORT_OPTIONS, groupBy: 'section', sortBy: 'position', fields: true },
   label: { groups: LABEL_GROUP_OPTIONS, sorts: LIST_SORT_OPTIONS, groupBy: 'project', sortBy: 'position', fields: true },
-  today: { groups: ['day', 'project', 'deadline', 'priority', 'label', 'none'], sorts: DAY_SORT_OPTIONS, groupBy: 'day', sortBy: 'due', nest: true, done: true, fields: true },
+  today: { groups: ['day', 'project', 'deadline', 'priority', 'label', 'none'], sorts: DAY_SORT_OPTIONS, groupBy: 'day', sortBy: 'due', nest: true, done: true, inline: true, fields: true },
   // Upcoming is its days: no Group by.
   upcoming: { groups: [], sorts: DAY_SORT_OPTIONS, groupBy: 'none', sortBy: 'due', nest: true, later: true, fields: true },
   // The Inbox's own sections first (inbox-sections D2); without any it reads as None.
@@ -96,13 +100,14 @@ function fieldsOf(kind: DisplayScope['kind']) {
     ...(DISPLAY_KINDS[kind].nest ? { subtasks: `${pre}subtasks` } : {}),
     ...(DISPLAY_KINDS[kind].later ? { laterInFull: `${pre}later` } : {}),
     ...(DISPLAY_KINDS[kind].done ? { showCompleted: `${pre}done` } : {}),
+    ...(DISPLAY_KINDS[kind].inline ? { eventsInline: `${pre}events_inline` } : {}),
   } as Record<keyof ListDisplay, string>
 }
 
 /** The defaults: what the page showed before it had options. */
 export function defaultListDisplay(kind: DisplayScope['kind'], rowLayout: RowLayout = 'line'): ListDisplay {
   const k = DISPLAY_KINDS[kind]
-  return { groupBy: k.groupBy, sortBy: k.sortBy, sortDir: 'asc', rowLayout, hidden: [], ...(k.nest ? { subtasks: false } : {}), ...(k.later ? { laterInFull: false } : {}), ...(k.done ? { showCompleted: false } : {}) }
+  return { groupBy: k.groupBy, sortBy: k.sortBy, sortDir: 'asc', rowLayout, hidden: [], ...(k.nest ? { subtasks: false } : {}), ...(k.later ? { laterInFull: false } : {}), ...(k.done ? { showCompleted: false } : {}), ...(k.inline ? { eventsInline: true } : {}) }
 }
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -132,6 +137,8 @@ export function listDisplayOf(kind: DisplayScope['kind'], row: object | null | u
     ...(k.later ? { laterInFull: r[f.laterInFull] === 'full' } : {}),
     // The Done today preference: empty or unknown reads as the method mode's default (today-closed-list D5).
     ...(k.done ? { showCompleted: doneTodayShown(r as Partial<UserPrefs>) } : {}),
+    // On unless turned off: "off" is the only stored value that hides events from the list.
+    ...(k.inline ? { eventsInline: r[f.eventsInline] !== 'off' } : {}),
   }
 }
 
@@ -143,7 +150,7 @@ export function listDisplayOf(kind: DisplayScope['kind'], row: object | null | u
 export function isDefaultDisplay(kind: DisplayScope['kind'], d: ListDisplay, account?: RowLayout): boolean {
   const def = defaultListDisplay(kind)
   const same = d.groupBy === def.groupBy && d.sortBy === def.sortBy && d.sortDir === 'asc'
-  return account === undefined ? same : same && d.rowLayout === account && !d.subtasks && !d.laterInFull && !d.hidden?.length
+  return account === undefined ? same : same && d.rowLayout === account && !d.subtasks && !d.laterInFull && d.eventsInline !== false && !d.hidden?.length
 }
 
 /** The stored value of an option. */
@@ -151,6 +158,7 @@ function stored(key: keyof ListDisplay, value: ListDisplay[keyof ListDisplay]): 
   if (key === 'hidden') return [...(value as readonly RowProperty[])]
   if (key === 'laterInFull') return value ? 'full' : 'summary'
   if (key === 'showCompleted') return value ? 'shown' : 'hidden'
+  if (key === 'eventsInline') return value ? '' : 'off'
   return key === 'subtasks' ? (value ? 'nested' : '') : String(value)
 }
 

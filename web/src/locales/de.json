@@ -7966,5 +7966,6 @@
   "Every “{title}” hidden": "Alle Termine „{title}“ ausgeblendet",
   "Hidden events": "Ausgeblendete Termine",
   "Every time": "Jedes Mal",
-  "No hidden events": "Keine ausgeblendeten Termine"
+  "No hidden events": "Keine ausgeblendeten Termine",
+  "Calendar events in the list": "Kalendertermine in der Liste"
 }

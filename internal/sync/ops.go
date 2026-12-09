@@ -872,7 +872,7 @@ var Schema = map[string]map[string]Field{
 		// The Done today group (today-closed-list D5, D6): "shown" or
 		// "hidden"; empty or unknown reads as shown in the method modes
 		// companion and first and as hidden in lists.
-		"today_done": {Kind: kString, Default: `""`},
+		"today_done": {Kind: kString, Default: `""`}, "today_events_inline": {Kind: kString, Default: `""`}, // today_events_inline: "off" keeps Today's calendar events above its list (fork: today-timeline-polish)
 		// Today's focus style (OpenSpec change bento-daily-check, design D4):
 		// "bento" makes the focus a Large, a Medium and a Small slot; empty or
 		// unknown reads as Three tasks and is kept.

@@ -26,7 +26,7 @@ The item only appears once you have at least one subscribed calendar, which need
 The agenda sits between the quick add and your first task:
 
 - All-day and multi-day events come first, as chips.
-- Timed events follow in the order they start, each with its time, title, the calendar's colour dot and its location; while Today is grouped by time of day and ordered by due date, they sit among your tasks instead.
+- Timed events follow in the order they start, each with its time, title, the calendar's colour dot and its location; while Today is grouped by time of day and ordered by due date, they sit among your tasks instead, unless you turn off **Calendar events in the list** in its Display options.
 - Events marked as *free* in their calendar are drawn as an outline only, as in Day and Week.
 - Events that have already ended today are dimmed.
 

@@ -52,8 +52,10 @@ export function useTodayTimeline(o: {
     if (!active) return []
     const strip = habits ? stripHabits(allTasks, today) : []
     const kept = new Set(strip.filter((h) => h.kept).map((h) => h.task.id))
-    return [...habitEntries(strip.map((h) => h.task), kept), ...(agenda.toggle ? eventEntries(agenda.cal.timed) : [])]
-  }, [active, habits, allTasks, today, agenda.toggle, agenda.cal.timed])
+    // Display options' Calendar events in the list: off keeps the events above the list (fork: today-timeline-polish).
+    const inline = display?.eventsInline !== false
+    return [...habitEntries(strip.map((h) => h.task), kept), ...(agenda.toggle && inline ? eventEntries(agenda.cal.timed) : [])]
+  }, [active, habits, allTasks, today, agenda.toggle, agenda.cal.timed, display?.eventsInline])
   const clock = active && followsClock(display)
   return useMemo(() => {
     if (!clock || entries.length === 0) return { groups, entries, inList: NONE, cal: agenda.cal }

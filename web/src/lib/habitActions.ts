@@ -310,8 +310,13 @@ export async function changeAmount(seriesId: string, how: AmountChange, opts: { 
 export async function setPastDay(seriesId: string, date: string, choice: DayChoice, now = Date.now(), today = logicalToday()) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
-  const changes = planPastDay(series, await lineageRows(seriesId), date, choice, now, today)
-  return changes ? apply(changes, choice === 'clear' ? t('Day cleared') : t('Day changed')) : null
+  const rows = await lineageRows(seriesId)
+  const changes = planPastDay(series, rows, date, choice, now, today)
+  if (!changes) return null
+  // Today set done (or tiny) stands for the habit's entries scheduled for today, as a check-in does (fork: habit-scheduled-entry).
+  const kept = date === today && (choice === 'done' || choice === 'tiny')
+  const also = kept ? scheduledToday(rows, today, occurrenceId(pieceFor(series, rows, today).id, today), now) : []
+  return apply([...changes, ...also], choice === 'clear' ? t('Day cleared') : t('Day changed'))
 }
 
 /**

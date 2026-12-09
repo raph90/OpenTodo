@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
-import { checkIn } from '../../lib/habitActions'
+import { checkIn, setPastDay } from '../../lib/habitActions'
 import { belongsToOpenHabit } from '../../lib/habits'
 import { taskIndexOf } from '../../lib/liveTasks'
 import { occurrenceId } from '../../lib/ids'
@@ -61,6 +61,15 @@ describe('a habit scheduled as a task', () => {
   it('checking in a times-per-week habit whose series stands later clears it too', async () => {
     const { id, entry } = await habitWithMovedEntry({ habit_target: 4, habit_period: 'week' }, '2026-12-14')
     await checkIn(id, false, { today: TODAY })
+    expect((await db.tasks.get(occurrenceId(id, TODAY)))?.completed_at).toBeTruthy()
+    expect((await db.tasks.get(entry))?.deleted_at).toBeTruthy()
+  })
+
+  it('setting today to Done in the month grid clears it too; an earlier day does not', async () => {
+    const { id, entry } = await habitWithMovedEntry({ habit_target: 4, habit_period: 'week' }, '2026-12-14')
+    await setPastDay(id, '2026-12-07', 'done', Date.now(), TODAY)
+    expect((await db.tasks.get(entry))?.deleted_at).toBeFalsy()
+    await setPastDay(id, TODAY, 'done', Date.now(), TODAY)
     expect((await db.tasks.get(occurrenceId(id, TODAY)))?.completed_at).toBeTruthy()
     expect((await db.tasks.get(entry))?.deleted_at).toBeTruthy()
   })
