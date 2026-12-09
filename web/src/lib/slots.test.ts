@@ -8,7 +8,7 @@ import { db, useDatabase } from './db'
 import { createTask, DEFAULTS, resetDeviceId, SLOT_DEFAULTS } from './ops'
 import { planLoad } from './plan'
 import {
-  addChanges, addTaskToSlot, clampSlotMinutes, createSlot, deleteSlot, MAX_SLOT_TASKS, moveChanges, moveSlot, nextFreeStart, resizeSlot,
+  addChanges, addTaskToSlot, clampSlotMinutes, createSlot, deleteSlot, MAX_SLOT_TASKS, moveChanges, moveSlot, nextFreeStart, placeChanges, resizeSlot,
   slotAt, slotCapacity, slotName, slotOf, slotsOnDate, takeOutOfSlot,
 } from './slots'
 import type { Slot, Task } from './types'
@@ -178,5 +178,29 @@ describe('writes with one Undo', () => {
     expect((await db.tasks.get(ids[1]))!.due).toEqual({ date: WED })
     await undoBatch(del.entry!.id)
     expect(await db.slots.get(sid)).toMatchObject({ deleted_at: null, task_ids: [ids[1]] })
+  })
+})
+
+describe('placeChanges (fork: today-slot-rows D5)', () => {
+  const slot = { id: 's', title: 'Admin', date: '2026-11-13', task_ids: ['a', 'b', 'c'], deleted_at: null } as unknown as Slot
+  it('moves a task of the slot before another, as one patch', () => {
+    const r = placeChanges(slot, { id: 'c', due: { date: '2026-11-13' } }, { date: '2026-11-13' }, [slot], true, 'a')
+    expect('changes' in r && r.changes).toEqual([{ entity: 'slot', entityId: 's', patch: { task_ids: ['c', 'a', 'b'] } }])
+  })
+  it('puts a new task at its place, dating it to the slot\'s day', () => {
+    const r = placeChanges(slot, { id: 'x', due: null }, null, [slot], true, 'b')
+    expect('changes' in r && r.changes).toEqual([
+      { entity: 'slot', entityId: 's', patch: { task_ids: ['a', 'x', 'b', 'c'] } },
+      { entity: 'task', entityId: 'x', patch: { due: { date: '2026-11-13' } } },
+    ])
+  })
+  it('at the end without a place; nothing when the place is where it is', () => {
+    const end = placeChanges(slot, { id: 'a', due: { date: '2026-11-13' } }, { date: '2026-11-13' }, [slot], true, null)
+    expect('changes' in end && end.changes[0].patch).toEqual({ task_ids: ['b', 'c', 'a'] })
+    const same = placeChanges(slot, { id: 'a', due: { date: '2026-11-13' } }, { date: '2026-11-13' }, [slot], true, 'b')
+    expect('changes' in same && same.changes).toEqual([])
+  })
+  it('refuses what adding refuses', () => {
+    expect(placeChanges(slot, { id: 'x', due: { date: '2026-11-14' } }, { date: '2026-11-14' }, [slot], false, null)).toHaveProperty('error')
   })
 })

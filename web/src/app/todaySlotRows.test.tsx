@@ -14,6 +14,7 @@ import { resetCollapsedGroups } from './collapsedGroups'
 import { resetPanel } from './panel'
 import { navigate } from './router'
 import { TaskListView } from './TaskListView'
+import { applySlotDrop } from './task-list/slotDrop'
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -147,4 +148,18 @@ it('on the phone screens the slot row is a phone row and its tasks are indented'
   expect(head()!.hasAttribute('data-task-id')).toBe(false)
   expect(head()!.querySelector('[data-slot-fold]')).not.toBeNull()
   await r.unmount()
+})
+
+it('drops write the slot: join at a place, reorder, leave keeping the date; each one Undo', async () => {
+  const [a, b, x] = [await createTask({ title: 'A', due: { date: '2026-11-11' } }), await createTask({ title: 'B', due: { date: '2026-11-11' } }), await createTask({ title: 'X' })]
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [a, b])
+  const list = async () => (await db.slots.get(id))!.task_ids
+  expect(await applySlotDrop(x, { slot: id, before: b })).toBe(x)
+  expect(await list()).toEqual([a, x, b])
+  expect((await db.tasks.get(x))!.due).toEqual({ date: '2026-11-11' })
+  expect(await applySlotDrop(b, { slot: id, before: a })).toBe(b)
+  expect(await list()).toEqual([b, a, x])
+  expect(await applySlotDrop(a, { leave: id })).toBe(a)
+  expect(await list()).toEqual([b, x])
+  expect((await db.tasks.get(a))!.due).toEqual({ date: '2026-11-11' })
 })

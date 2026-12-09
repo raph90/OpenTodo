@@ -15,6 +15,7 @@ import { preferredPlacement, USER_PREFS_ID } from '../../lib/userPrefs'
 import { useMarkProjectSeen } from '../../lib/feed'
 import { dayOrderRows, dayOrderSiblings, isTodayProjectGroup, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
 import { useDayOrderDrop } from './useDayOrderDrop'
+import { withSlotDrops } from './slotDrop'
 import type { TodayListDrop } from './useListDrag'
 import { taskStepEdges, type Step } from '../../lib/move'
 import type { ViewPlacement } from '../../lib/viewOrder'
@@ -192,7 +193,8 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
       canEdit: (group: ListGroup) => isTodayProjectGroup(group) && canEditTasks(roleOf(group.project, memberships)),
     }
   }, [host, today, memberships, nest, todayModule])
-  const todayDrop = projectDrop ?? dayDrop
+  // A calendar slot's rows take their own drops first (fork: today-slot-rows D5).
+  const todayDrop = useMemo(() => withSlotDrops<NonNullable<typeof projectDrop | typeof dayDrop>>(projectDrop ?? dayDrop, () => latest.current.groups), [projectDrop, dayDrop])
   return useMemo(() => (host ? { reorder, step, edges, groupOf, across, todayDrop } : null), [host, reorder, step, edges, groupOf, across, todayDrop])
 }
 

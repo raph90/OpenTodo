@@ -207,6 +207,22 @@ export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue
 }
 
 /**
+ * Placing a task in a slot's list from Today or Upcoming (fork: today-slot-rows D5): as adding
+ * it, but before `before` (at the end when null or not listed); a task already listed moves.
+ */
+export function placeChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean, before: string | null): SlotBatch {
+  const added = addChanges(slot, task, viewedDue, slots, canEdit)
+  if ('error' in added) return added
+  const list = slot.task_ids ?? []
+  const rest = list.filter((id) => id !== task.id)
+  const at = before ? rest.indexOf(before) : -1
+  const next = at < 0 ? [...rest, task.id] : [...rest.slice(0, at), task.id, ...rest.slice(at)]
+  const others = added.changes.filter((c) => !(c.entity === 'slot' && c.entityId === slot.id))
+  const same = next.length === list.length && next.every((id, i) => id === list[i])
+  return { changes: same ? others : [{ entity: 'slot', entityId: slot.id, patch: { task_ids: next } }, ...others], label: t('Moved to {name}', { name: slotName(slot) }) }
+}
+
+/**
  * Moving a slot (design D5): its date and start, and when the date changes each
  * shown task the user may edit is dated to the new day; the others stay on their
  * day and stop being shown.
@@ -254,6 +270,13 @@ export async function addTaskToSlot(slotId: string, taskId: string, zone?: strin
   const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
   if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
   return run(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)))
+}
+
+/** Places a task in a slot's list before another (or at its end) as one undoable batch (fork: today-slot-rows D5). */
+export async function placeTaskInSlot(slotId: string, taskId: string, before: string | null, zone?: string): Promise<SlotResult> {
+  const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
+  if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
+  return run(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before))
 }
 
 /** Moves a slot (and its tasks' dates) as one undoable batch. */

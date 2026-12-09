@@ -20,6 +20,7 @@ import type { ViewPlacement } from '../../lib/viewOrder'
 import { t } from '../../lib/i18n'
 import type { DayDrop, GroupDrop } from '../../lib/viewOrderMove'
 import type { DragDepth } from './projectGroupPlacement'
+import type { SlotDrop } from './slotDrop'
 import { inlineDelta } from '../../lib/direction'
 
 /** A drop Today or Upcoming plans: across project groups, or a line in the day order. */
@@ -63,8 +64,8 @@ export interface DragSource {
    * target is the day (`drop:day:<date>`), so `x` and `y` find the row.
    */
   today?: {
-    resolve: (task: Task, target: string | null, y: number, gesture: DragDepth, x: number) => { indicator?: DropAt; group?: string; drop: TodayListDrop } | null
-    move: (id: string, drop: TodayListDrop) => Promise<string | undefined>
+    resolve: (task: Task, target: string | null, y: number, gesture: DragDepth, x: number) => { indicator?: DropAt; group?: string; drop: TodayListDrop | SlotDrop } | null
+    move: (id: string, drop: TodayListDrop | SlotDrop) => Promise<string | undefined>
   }
   /** The project on screen: a task of one of its open sub-projects dropped on its section header moves into it (subproject-inline D5). */
   project?: string | null

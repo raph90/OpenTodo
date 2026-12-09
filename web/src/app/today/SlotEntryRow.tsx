@@ -40,7 +40,7 @@ export function SlotEntryRow({ entryKey, view, time, end, listView, separator }:
   if (!use(GroupBarContext)) {
     return (
       <li data-day-entry="slot" data-entry-key={entryKey} data-hue={hueFor(view.slot.color)} data-phone-row={entryKey} data-drop-target={drop}
-        className="relative flex min-w-0 items-start bg-surface">
+        className="relative flex min-w-0 items-start bg-surface data-drop-active:ring-2 data-drop-active:ring-accent data-drop-active:ring-inset">
         <button {...foldProps}
           className="press-selected flex h-(--phone-row) w-12 shrink-0 items-center justify-center text-muted focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
           {fold}
@@ -64,7 +64,7 @@ export function SlotEntryRow({ entryKey, view, time, end, listView, separator }:
     // control where the circle stands, the time column, then the name.
     <li data-day-entry="slot" data-entry-key={entryKey} data-hue={hueFor(view.slot.color)} data-drop-target={drop}
       data-task-group-separator={separator ? '' : undefined}
-      className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row">
+      className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row data-drop-active:ring-2 data-drop-active:ring-accent">
       <span className="row-lead mt-0.5 flex h-5" data-leading-slot aria-hidden />
       <button {...foldProps}
         className="touch-target mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-control text-muted hover:text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
