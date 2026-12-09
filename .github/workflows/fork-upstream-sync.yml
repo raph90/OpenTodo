@@ -1,21 +1,24 @@
-# This fork only (fork/README.md): once a week, if upstream has published a newer
-# release, merge it into a sync/<tag> branch, test it and open a pull request to main.
-# Merging that pull request deploys it. A conflict opens an issue instead.
+# This fork only (fork/README.md): every six hours, if upstream has published a newer
+# release, merge it into a sync/<tag> branch, open a pull request to main and merge it once
+# Fork deploy's tests pass on it, which deploys it. A conflict or a failing test fails the run
+# and leaves the rest to the owner.
 name: Fork upstream sync
 
 on:
   schedule:
-    - cron: '0 6 * * 1'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 
 concurrency:
   group: fork-upstream-sync
   cancel-in-progress: false
 
+# Pushes and the pull request use the SYNC_TOKEN secret, a fine-grained token on this
+# repository with Contents, Pull requests and Workflows read and write: the workflow's own
+# token may not push upstream's changes to .github/workflows, and a pull request it opens
+# starts no workflow, so Fork deploy would not test it.
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 jobs:
   sync:
@@ -26,15 +29,17 @@ jobs:
       TZ: UTC
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
       REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
       - name: Find a newer upstream release
         id: find
         run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::Add the SYNC_TOKEN secret (fork/README.md)"; exit 1; }
           git remote add upstream https://github.com/OpenTodoApp/OpenTodo.git
           git fetch --quiet upstream --tags
           tag=$(git tag -l 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
@@ -42,7 +47,6 @@ jobs:
           if git ls-remote --exit-code origin "refs/heads/sync/$tag" >/dev/null; then echo "sync/$tag already open"; exit 0; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Merge it
-        id: merge
         if: steps.find.outputs.tag != ''
         env:
           TAG: ${{ steps.find.outputs.tag }}
@@ -50,41 +54,29 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "sync/$TAG"
-          if git merge --no-ff --no-edit -m "Merge upstream $TAG" "$TAG"; then
-            echo "clean=true" >> "$GITHUB_OUTPUT"
-          else
-            git merge --abort
-            gh issue create -R "$REPO" --title "Upstream $TAG doesn't merge cleanly" \
-              --body "Merge it by hand: \`git fetch upstream --tags && git switch -c sync/$TAG && git merge $TAG\`, fix the conflicts, then open a pull request to main."
-            echo "clean=false" >> "$GITHUB_OUTPUT"
+          if ! git merge --no-ff --no-edit -m "Merge upstream $TAG" "$TAG"; then
+            git diff --name-only --diff-filter=U
+            echo "::error::Upstream $TAG doesn't merge cleanly. Merge it by hand: git fetch upstream --tags && git switch -c sync/$TAG origin/main && git merge $TAG, fix the conflicts, then open a pull request to main."
+            exit 1
           fi
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-        if: steps.merge.outputs.clean == 'true'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.merge.outputs.clean == 'true'
-        with:
-          node-version: 24
-      # A pull request opened with the workflow's own token starts no other workflow,
-      # so the tests run here and their result goes in the pull request.
-      - name: Test
-        id: test
-        if: steps.merge.outputs.clean == 'true'
-        continue-on-error: true
-        run: |
-          (cd web && npm ci --no-audit --no-fund)
-          make web
-          go test ./...
-          (cd web && npx vitest run)
-          sh fork/flyfile.sh
-      - name: Open the pull request
-        if: steps.merge.outputs.clean == 'true'
+      - name: Open the pull request and merge it once tested
+        if: steps.find.outputs.tag != ''
         env:
           TAG: ${{ steps.find.outputs.tag }}
-          OUTCOME: ${{ steps.test.outcome }}
         run: |
-          git push origin "sync/$TAG"
-          if [ "$OUTCOME" = success ]; then result="Tests passed."; else result="**Tests failed**: see the workflow run before merging."; fi
-          gh pr create -R "$REPO" --base main --head "sync/$TAG" --title "Upstream $TAG" \
-            --body "Merges upstream release [$TAG](https://github.com/OpenTodoApp/OpenTodo/releases/tag/$TAG) into this fork. $result Merging deploys it to Fly.io."
+          # The tag too: Fork deploy names the build after the newest release tag it can reach
+          # (v1.17.2-raph.N), and a fork has only the tags it was created with.
+          git push origin "sync/$TAG" "refs/tags/$TAG"
+          url=$(gh pr create -R "$REPO" --base main --head "sync/$TAG" --title "Upstream $TAG" \
+            --body "Merges upstream release [$TAG](https://github.com/OpenTodoApp/OpenTodo/releases/tag/$TAG) into this fork. The sync merges it once Fork deploy's tests pass here, which deploys it to Fly.io; if they fail, it stays open for you.")
+          # Fork deploy takes a moment to report on a new pull request.
+          for _ in $(seq 30); do
+            [ "$(gh pr view "$url" --json statusCheckRollup -q '.statusCheckRollup | length')" -gt 0 ] && break
+            sleep 10
+          done
+          if ! gh pr checks "$url" --watch --interval 30; then
+            echo "::error::Tests failed on $url. Fix them on sync/$TAG, then merge it with a merge commit."
+            exit 1
+          fi
+          # A merge commit, not a squash, so the release tag stays in main's history.
+          gh pr merge "$url" --merge --delete-branch

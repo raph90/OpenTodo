@@ -18,7 +18,7 @@ import { TaskListView } from '../TaskListView'
 import { RecurrenceField } from '../RecurrenceField'
 import { HabitFormDialog } from './HabitForm'
 import HabitsScreen from './HabitsScreen'
-import { stripGrid, stripHabits } from './TodayStrip'
+import { stripColumns, stripGrid, stripHabits } from './TodayStrip'
 
 const user = { id: 'u1', email: 'a@example.com', name: 'Ada', role: 'owner', createdAt: 0 } as User
 const originalMedia = window.matchMedia
@@ -178,6 +178,16 @@ describe('the Today strip', () => {
     // Never only "+N": one column still shows a habit beside it.
     expect(stripGrid(120, 16, 3).shown).toBe(1)
     expect(stripGrid(358, 16, 4)).toEqual({ cols: 4, shown: 4, stacked: true })
+  })
+
+  it('Wide cards are as wide as their content, from the start of the row, with no empty columns (fork: habit-cards-fit)', () => {
+    // Three habits on a laptop list that has room for six: three columns that grow to their card, not six even ones.
+    expect(stripColumns(stripGrid(950, 16, 3), 0)).toBe('repeat(3, minmax(8.5rem, max-content))')
+    // Seven habits: the six that fit at the least width, then the "+1" cell.
+    expect(stripColumns(stripGrid(950, 16, 7), 1)).toBe('repeat(6, minmax(8.5rem, max-content)) auto')
+    // Stacked cards on a phone share the row evenly, as before.
+    expect(stripColumns(stripGrid(358, 16, 7), 4)).toBe('repeat(3, minmax(0, 1fr)) auto')
+    expect(stripColumns(stripGrid(358, 16, 4), 0)).toBe('repeat(4, minmax(0, 1fr))')
   })
 
   it('A card shows the measure and keeps the mark of the day: tinted when kept, an amount filled by its share (today-habits-cards D1)', async () => {
