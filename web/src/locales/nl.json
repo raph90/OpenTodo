@@ -7966,5 +7966,6 @@
   "Every “{title}” hidden": "Elk “{title}” verborgen",
   "Hidden events": "Verborgen agenda-items",
   "Every time": "Elke keer",
-  "No hidden events": "Geen verborgen agenda-items"
+  "No hidden events": "Geen verborgen agenda-items",
+  "Calendar events in the list": "Agenda-items in de lijst"
 }

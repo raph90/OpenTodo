@@ -12,6 +12,7 @@ import { applyOps, createTask, resetDeviceId } from '../lib/ops'
 import type { CalendarEvent, CalendarSubscription } from '../lib/types'
 import { setCurrentUserId } from '../lib/sharing'
 import { setTodayEventsShown, todayEventsShown } from '../lib/userPrefs'
+import { setListDisplay } from '../lib/listDisplay'
 import { click, flush, key, render, waitFor } from '../ui/test-utils'
 import { resetTodayAgendaFetch } from './calendar/TodayAgenda'
 import { resetPanel } from './panel'
@@ -297,6 +298,18 @@ describe('the agenda', () => {
     // The status reads "unavailable" until the cached window has loaded: wait for the stale line.
     await waitFor(() => !!agenda()?.querySelector('[data-calendars-status="stale"]'), 'the cached events')
     expect(agenda()!.querySelector('[data-calendars-status]')!.textContent).toBe('Calendars as of 07:40')
+    await r.unmount()
+  })
+})
+
+describe('Calendar events in the list off (fork: today-timeline-polish)', () => {
+  it('keeps timed events in the agenda above the list', async () => {
+    await seed([standup, review])
+    await setTodayEventsShown(true)
+    await setListDisplay({ kind: 'today' }, { eventsInline: false })
+    const r = await openToday()
+    await waitFor(() => agenda()?.querySelectorAll('[data-agenda-event]').length === 2, 'both events in the agenda')
+    expect(document.querySelector('[data-day-entry="event"]')).toBeNull()
     await r.unmount()
   })
 })

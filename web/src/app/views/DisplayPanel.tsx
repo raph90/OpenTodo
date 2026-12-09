@@ -50,6 +50,8 @@ export interface PanelValue {
   subtasks?: boolean
   /** Upcoming's Later days: In full, else Summarised (sidebar-brand-and-row-grid D8). */
   laterInFull?: boolean
+  /** Today's Calendar events in the list (fork: today-timeline-polish). */
+  eventsInline?: boolean
 }
 
 export const GROUP_LABEL = translatedMap<ListGroupBy>({ project: msg('Project'), due: msg('Due date'), deadline: msg('Deadline'), priority: msg('Priority'), label: msg('Label'), none: msg('None'), section: msg('Section'), day: msg('Time of day') })

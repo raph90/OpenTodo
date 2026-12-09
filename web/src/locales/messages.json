@@ -2832,6 +2832,7 @@
     "web/src/app/calendar/SidebarSchedule.tsx",
     "web/src/app/calendar/TodayAgenda.tsx",
     "web/src/app/calendar/eventActions.ts",
+    "web/src/app/today/UpNext.tsx",
     "web/src/lib/calendarEventEdits.ts"
   ],
   "Busy calendar events add to each day in Day, Week and Month.": [
@@ -2919,6 +2920,9 @@
   ],
   "Calendar events": [
     "web/src/app/calendar/UpcomingAgenda.tsx"
+  ],
+  "Calendar events in the list": [
+    "web/src/app/views/DisplayOptionsBody.tsx"
   ],
   "Calendar events today": [
     "web/src/app/calendar/TodayAgenda.tsx"
@@ -3299,6 +3303,7 @@
   "Check in {title}": [
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/TodayStrip.tsx",
+    "web/src/app/today/DayEntryRow.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
@@ -3326,6 +3331,7 @@
     "web/src/lib/filter/evaluate.ts"
   ],
   "Checked in": [
+    "web/src/lib/habitActions.ts",
     "web/src/lib/occurrenceActions.ts"
   ],
   "Checked {ago}": [
@@ -21545,6 +21551,8 @@
     "web/src/app/task-list/ListGroups.tsx",
     "web/src/app/task-list/WaitingSoon.tsx",
     "web/src/app/task-list/todayGroupDrop.ts",
+    "web/src/app/today/DayEntryRow.tsx",
+    "web/src/app/today/UpNext.tsx",
     "web/src/lib/dependencies.ts",
     "web/src/lib/dnd.ts",
     "web/src/lib/e2ee.ts",
@@ -21633,6 +21641,7 @@
     "web/src/app/palette/BarParts.tsx"
   ],
   "Up next": [
+    "web/src/app/today/UpNext.tsx",
     "web/src/phone/components/TodayGlance.tsx"
   ],
   "Up to 5. Each one chooses the events it receives.": [

@@ -7966,5 +7966,6 @@
   "Every “{title}” hidden": "已隐藏所有“{title}”",
   "Hidden events": "已隐藏的日程",
   "Every time": "每次",
-  "No hidden events": "没有已隐藏的日程"
+  "No hidden events": "没有已隐藏的日程",
+  "Calendar events in the list": "列表中显示日历日程"
 }

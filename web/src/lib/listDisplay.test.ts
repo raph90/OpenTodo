@@ -271,12 +271,12 @@ describe('built-in view options (builtin-view-options)', () => {
   })
 
   it('reads every default, and a missing, unknown or not-offered value as the default, writing nothing', async () => {
-    expect(listDisplayOf('today', null)).toEqual({ groupBy: 'day', sortBy: 'due', sortDir: 'asc', rowLayout: 'line', subtasks: false, showCompleted: false, hidden: [] })
+    expect(listDisplayOf('today', null)).toEqual({ groupBy: 'day', sortBy: 'due', sortDir: 'asc', rowLayout: 'line', subtasks: false, showCompleted: false, eventsInline: true, hidden: [] })
     expect(listDisplayOf('upcoming', undefined, 'detailed')).toEqual({ groupBy: 'none', sortBy: 'due', sortDir: 'asc', rowLayout: 'detailed', subtasks: false, laterInFull: false, hidden: [] })
     expect(listDisplayOf('inbox', {})).toEqual({ groupBy: 'section', sortBy: 'position', sortDir: 'asc', rowLayout: 'line', hidden: [] })
     // A project's grouping on Today, a newer client's value, a custom field in the Inbox.
     expect(listDisplayOf('today', { today_group_by: 'section', today_sort_by: 'urgency', today_sort_dir: 'sideways', today_subtasks: 'tree' }))
-      .toEqual({ groupBy: 'day', sortBy: 'due', sortDir: 'asc', rowLayout: 'line', subtasks: false, showCompleted: false, hidden: [] })
+      .toEqual({ groupBy: 'day', sortBy: 'due', sortDir: 'asc', rowLayout: 'line', subtasks: false, showCompleted: false, eventsInline: true, hidden: [] })
     // The day order (day-manual-order D1): Manual order under every grouping of Today, and in Upcoming.
     expect(listDisplayOf('today', { today_group_by: 'section', today_sort_by: 'position' }).sortBy).toBe('position')
     expect(listDisplayOf('upcoming', { upcoming_sort_by: 'position' }).sortBy).toBe('position')
@@ -286,7 +286,7 @@ describe('built-in view options (builtin-view-options)', () => {
       .toMatchObject({ groupBy: 'section', sortBy: 'position' })
     // Each view reads its own fields.
     const row = { today_group_by: 'project', today_sort_by: 'title', today_sort_dir: 'desc', today_row_layout: 'detailed', today_subtasks: 'nested', inbox_group_by: 'label', upcoming_sort_by: 'priority' }
-    expect(listDisplayOf('today', row)).toEqual({ groupBy: 'project', sortBy: 'title', sortDir: 'desc', rowLayout: 'detailed', subtasks: true, showCompleted: false, hidden: [] })
+    expect(listDisplayOf('today', row)).toEqual({ groupBy: 'project', sortBy: 'title', sortDir: 'desc', rowLayout: 'detailed', subtasks: true, showCompleted: false, eventsInline: true, hidden: [] })
     expect(listDisplayOf('inbox', row)).toMatchObject({ groupBy: 'label', sortBy: 'position' })
     expect(listDisplayOf('upcoming', row)).toMatchObject({ sortBy: 'priority', subtasks: false })
     expect(listDisplayOf('today', { today_sort_by: fieldSortBy('cccccccc-cccc-4ccc-8ccc-cccccccccccc') }).sortBy).toBe(fieldSortBy('cccccccc-cccc-4ccc-8ccc-cccccccccccc'))
@@ -375,5 +375,14 @@ describe('built-in view options (builtin-view-options)', () => {
     useDatabase(`laptop2-${Date.now()}`); resetDeviceId(); await getDeviceId()
     await applyOps(fromLaptop); await applyOps(fromPhone)
     expect(listDisplayOf('inbox', await db.userPrefs.get('me'))).toMatchObject({ groupBy: 'label', sortBy: 'title' })
+  })
+})
+
+describe('Calendar events in the list (fork: today-timeline-polish)', () => {
+  it('is offered on Today only, on unless stored "off"', () => {
+    expect(listDisplayOf('today', {}).eventsInline).toBe(true)
+    expect(listDisplayOf('today', { today_events_inline: 'off' }).eventsInline).toBe(false)
+    expect(listDisplayOf('upcoming', {}).eventsInline).toBeUndefined()
+    expect(isDefaultDisplay('today', { ...listDisplayOf('today', {}), eventsInline: false }, 'line')).toBe(false)
   })
 })

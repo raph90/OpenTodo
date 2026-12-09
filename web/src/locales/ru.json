@@ -7966,5 +7966,6 @@
   "Every “{title}” hidden": "Все «{title}» скрыты",
   "Hidden events": "Скрытые события",
   "Every time": "Каждый раз",
-  "No hidden events": "Нет скрытых событий"
+  "No hidden events": "Нет скрытых событий",
+  "Calendar events in the list": "События календаря в списке"
 }

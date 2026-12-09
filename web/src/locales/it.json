@@ -7966,5 +7966,6 @@
   "Every “{title}” hidden": "Tutti gli eventi «{title}» nascosti",
   "Hidden events": "Eventi nascosti",
   "Every time": "Ogni volta",
-  "No hidden events": "Nessun evento nascosto"
+  "No hidden events": "Nessun evento nascosto",
+  "Calendar events in the list": "Eventi del calendario nella lista"
 }
