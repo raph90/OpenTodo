@@ -47,6 +47,8 @@ export interface ListRow {
   implied?: RowImplied
   /** The parents whose visible subtree ends after this row (quick-subtask-add "Add-subtask line in lists"): their "Add a subtask" line renders here, innermost first. */
   subtaskAdds?: readonly { task: Task; depth: number }[]
+  /** The calendar slot this row is gathered under while the list follows the clock (fork: today-slot-rows D2). */
+  slot?: string
 }
 
 /**

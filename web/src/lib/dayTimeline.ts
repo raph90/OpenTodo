@@ -9,12 +9,15 @@ import { formatTime, type EventBlock } from './calendar'
 import { localDueOf } from './dates'
 import { dayPartOf, partOfTime, type DayPart } from './dayParts'
 import { todayDayGroup, TODAY_DAY_KEYS, type ListGroup } from './listGroups'
+import type { SlotView } from './slots'
 import type { Task } from './types'
 
 /** A non-task item with a place in the day (D2): a timed calendar event, or a habit with a time or a part of the day. */
 export type DayEntry =
   | { kind: 'event'; key: string; time: string; end: string; block: EventBlock }
   | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task }
+  /** A calendar slot of the day, its tasks gathered under it (fork: today-slot-rows D2). */
+  | { kind: 'slot'; key: string; time: string; end: string; view: SlotView }
 
 /** An entry in its group: drawn before the row of task `before`, or after the group's last row when null. */
 export interface PlacedEntry {
@@ -81,7 +84,7 @@ function compareEntries(a: DayEntry, b: DayEntry): number {
   return title(a).localeCompare(title(b))
 }
 
-const title = (e: DayEntry) => (e.kind === 'event' ? e.block.event.summary ?? '' : e.task.title)
+const title = (e: DayEntry) => (e.kind === 'event' ? e.block.event.summary ?? '' : e.kind === 'slot' ? e.view.slot.title ?? '' : e.task.title)
 
 /** Today's groups in drawing order; a created group goes before the first existing group that follows it. */
 const GROUP_ORDER = ['focus', 'earlier', 'today', 'morning', 'afternoon', 'evening', 'blocked', 'waiting', 'done']
