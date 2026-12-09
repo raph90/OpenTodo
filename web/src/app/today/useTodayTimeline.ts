@@ -65,7 +65,8 @@ export function useTodayTimeline(o: {
   const entries = useMemo(() => {
     if (!active) return []
     // A habit kept today goes back to the strip as a filled card: only those still to do are rows (fork: kept-habit-card).
-    const toDo = strip.filter((h) => !h.kept).map((h) => h.task)
+    // Skipped today, it is a card, never a row (fork: habit-skip-card).
+    const toDo = strip.filter((h) => !h.kept && !h.skipped).map((h) => h.task)
     // Display options' Calendar events in the list: off keeps the events above the list (fork: today-timeline-polish).
     const inline = display?.eventsInline !== false
     return [...habitEntries(toDo, new Set(), instances), ...(agenda.toggle && inline ? eventEntries(agenda.cal.timed) : [])]

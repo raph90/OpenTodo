@@ -120,12 +120,17 @@ describe('targets on screen (3.3, 3.4)', () => {
   })
 })
 
-describe('a target habit skipped today (fork: target-habit-skip)', () => {
-  it('leaves the strip and Today for the day, and is offered again tomorrow', async () => {
+describe('a habit skipped today (fork: habit-skip-card)', () => {
+  it('stays in the strip as a skipped card for the day, and is offered again tomorrow', async () => {
     const salad = await habit('Salad', { habit_target: 2, habit_period: 'week' })
-    expect(stripHabits(await db.tasks.toArray(), TODAY).map((h) => h.task.id)).toContain(salad)
+    const walk = await habit('Walk', {})
     await skipToday(salad, { today: TODAY })
-    expect(stripHabits(await db.tasks.toArray(), TODAY).map((h) => h.task.id)).not.toContain(salad)
-    expect(stripHabits(await db.tasks.toArray(), '2026-11-14').map((h) => h.task.id)).toContain(salad)
+    await skipToday(walk, { today: TODAY })
+    const strip = stripHabits(await db.tasks.toArray(), TODAY)
+    // A target habit (offered every day) and a plain one (whose skip moves it to tomorrow) alike.
+    expect(strip.find((h) => h.task.id === salad)).toMatchObject({ kept: false, skipped: true })
+    expect(strip.find((h) => h.task.id === walk)).toMatchObject({ kept: false, skipped: true })
+    const tomorrow = stripHabits(await db.tasks.toArray(), '2026-11-14')
+    expect(tomorrow.find((h) => h.task.id === salad)).toMatchObject({ kept: false, skipped: false })
   })
 })
