@@ -279,6 +279,12 @@ export async function placeTaskInSlot(slotId: string, taskId: string, before: st
   return run(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before))
 }
 
+/** Takes a task out of the slot with id `slotId`, keeping its date (fork: today-slot-rows D5). */
+export async function takeOutOfSlotById(slotId: string, taskId: string): Promise<SlotResult> {
+  const slot = await db.slots.get(slotId)
+  return slot && !slot.deleted_at ? takeOutOfSlot(slot, taskId) : { entry: null, label: '' }
+}
+
 /** Moves a slot (and its tasks' dates) as one undoable batch. */
 export async function moveSlot(view: SlotView, date: string, start: number): Promise<SlotResult> {
   return run(moveChanges(view, date, start, await membershipMap()))

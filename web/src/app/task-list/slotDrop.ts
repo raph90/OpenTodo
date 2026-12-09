@@ -4,8 +4,7 @@
 // when it is the slot's already), and a slot's task dropped anywhere else leaves the slot,
 // keeping its date. Each is one slot batch with Undo.
 import type { ListGroup, ListRow } from '../../lib/listGroups'
-import { db } from '../../lib/db'
-import { placeTaskInSlot, takeOutOfSlot } from '../../lib/slots'
+import { placeTaskInSlot, takeOutOfSlotById } from '../../lib/slots'
 import type { Task } from '../../lib/types'
 import { runSlot } from '../calendar/slotActions'
 import { zoneUnder, type DropAt } from '../listDrop'
@@ -53,10 +52,7 @@ function placeIn(groups: readonly ListGroup[], id: string): { rows: ListRow[]; i
 
 /** Writes a slot drop as one slot batch with Undo; the task's id when it changed anything. */
 export async function applySlotDrop(taskId: string, drop: SlotDrop): Promise<string | undefined> {
-  if ('leave' in drop) {
-    const slot = await db.slots.get(drop.leave)
-    return slot && (await runSlot(takeOutOfSlot(slot, taskId))) ? taskId : undefined
-  }
+  if ('leave' in drop) return (await runSlot(takeOutOfSlotById(drop.leave, taskId))) ? taskId : undefined
   return (await runSlot(placeTaskInSlot(drop.slot, taskId, drop.before))) ? taskId : undefined
 }
 
