@@ -122,6 +122,17 @@ function isoWeekday(z: number): number {
 
 // ---- the schedule ----
 
+/**
+ * A task the habit's card or row stands for while Habits is on: the habit itself, or one of
+ * its occurrence records, such as an entry moved to another day ("scheduled as a task").
+ * Lists leave these out so a habit is not shown twice (fork: habit-scheduled-entry).
+ */
+export function belongsToOpenHabit(task: Task, byId: ReadonlyMap<string, Task>): boolean {
+  if (task.habit) return true
+  const series = task.series_id ? byId.get(task.series_id) : undefined
+  return !!series?.habit && !isGraduated(series)
+}
+
 /** True for a rule a habit can be measured against: a calendar rule, not `after completion`. */
 export function isCalendarRule(rule: Rule | null | undefined): rule is Rule {
   return !!rule && !rule.afterCompletion
