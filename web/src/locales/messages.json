@@ -2828,6 +2828,7 @@
     "web/src/app/CalendarEvents.tsx",
     "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/calendar/EventBlock.tsx",
+    "web/src/app/calendar/HideEvent.tsx",
     "web/src/app/calendar/SidebarSchedule.tsx",
     "web/src/app/calendar/TodayAgenda.tsx",
     "web/src/app/calendar/eventActions.ts",
@@ -6513,6 +6514,9 @@
   "Every task of {project} is billable.": [
     "web/src/app/task-detail/BillingGroup.tsx"
   ],
+  "Every time": [
+    "web/src/app/calendar/HideEvent.tsx"
+  ],
   "Every week": [
     "web/src/app/rules/RuleFields.tsx",
     "web/src/lib/recurrenceWords.ts",
@@ -6564,6 +6568,9 @@
   ],
   "Every {weekday} at {time}": [
     "web/src/lib/backups.ts"
+  ],
+  "Every “{title}” hidden": [
+    "web/src/app/calendar/HideEvent.tsx"
   ],
   "Everyone": [
     "web/src/app/FeedView.tsx",
@@ -8063,6 +8070,9 @@
     "web/src/ui/AccentPicker.tsx",
     "web/src/ui/ColourField.tsx"
   ],
+  "Hidden events": [
+    "web/src/app/calendar/HideEvent.tsx"
+  ],
   "Hide": [
     "web/src/app/FirstDay.tsx",
     "web/src/app/InviteLinksSection.tsx",
@@ -8084,6 +8094,9 @@
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/task-list/RowActionCluster.tsx",
     "web/src/lib/shortcuts.ts"
+  ],
+  "Hide every “{title}”": [
+    "web/src/app/calendar/HideEvent.tsx"
   ],
   "Hide sidebar": [
     "web/src/app/SidebarEdgeToggle.tsx"
@@ -8121,6 +8134,9 @@
   ],
   "Hide the start guide": [
     "web/src/app/FirstDay.tsx"
+  ],
+  "Hide this event": [
+    "web/src/app/calendar/HideEvent.tsx"
   ],
   "Hide what is not now|method": [
     "web/src/lib/method/vocabulary.json"
@@ -11350,6 +11366,9 @@
   ],
   "No groups yet.": [
     "web/src/app/WorkspaceGroups.tsx"
+  ],
+  "No hidden events": [
+    "web/src/app/calendar/HideEvent.tsx"
   ],
   "No history on the server yet": [
     "web/src/app/task-detail/HistoryTab.tsx"
@@ -16027,10 +16046,11 @@
     "web/src/app/TokensSection.tsx"
   ],
   "Search": [
-    "web/src/app/TabBar.tsx",
+    "web/src/app/Shell.tsx",
     "web/src/app/completed/CompletedBar.tsx",
     "web/src/app/palette/modes.ts",
-    "web/src/app/routines/pickers.tsx"
+    "web/src/app/routines/pickers.tsx",
+    "web/src/phone/components/PhonePageHeader.tsx"
   ],
   "Search Help for “{query}”": [
     "web/src/app/palette/registry.ts"
@@ -16699,6 +16719,7 @@
   ],
   "Show": [
     "web/src/app/Sections.tsx",
+    "web/src/app/calendar/HideEvent.tsx",
     "web/src/app/task-list/ListChrome.tsx",
     "web/src/app/task-list/announceAdded.ts",
     "web/src/app/views/DisplayOptionsBody.tsx"
@@ -21250,6 +21271,7 @@
     "web/src/app/assistant/ChangeSetReview.tsx",
     "web/src/app/bulk/UndoToast.tsx",
     "web/src/app/calendar/EventEditor.tsx",
+    "web/src/app/calendar/HideEvent.tsx",
     "web/src/app/calendar/eventActions.ts",
     "web/src/app/focus/startFocus.ts",
     "web/src/app/palette/routineCommand.ts",
@@ -27026,6 +27048,9 @@
   "{title} could not be saved to your calendar": [
     "web/src/app/calendar/eventActions.ts",
     "web/src/lib/calendarEventEdits.ts"
+  ],
+  "{title} hidden": [
+    "web/src/app/calendar/HideEvent.tsx"
   ],
   "{title} is already on the list": [
     "web/src/app/reuseList.ts"

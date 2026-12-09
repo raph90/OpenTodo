@@ -7959,5 +7959,12 @@
   "last used {time}": "laatst gebruikt {time}",
   "“{text}” is not a website address such as https://example.com": "‘{text}’ is geen websiteadres zoals https://example.com",
   "Native channel": "Native kanaal",
-  "Dropped messages: {list}": "Verworpen berichten: {list}"
+  "Dropped messages: {list}": "Verworpen berichten: {list}",
+  "Hide this event": "Dit agenda-item verbergen",
+  "Hide every “{title}”": "Elk “{title}” verbergen",
+  "{title} hidden": "{title} verborgen",
+  "Every “{title}” hidden": "Elk “{title}” verborgen",
+  "Hidden events": "Verborgen agenda-items",
+  "Every time": "Elke keer",
+  "No hidden events": "Geen verborgen agenda-items"
 }

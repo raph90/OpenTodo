@@ -385,3 +385,21 @@ func TestQuickFiltersConverge(t *testing.T) {
 		t.Fatalf("bob sees alice's quick filters: %s", got)
 	}
 }
+
+// TestEventsHiddenIsAPersonalPref (fork: hide-events): the hide-list of calendar
+// events is one string field of user_prefs, applied like any other and kept in its
+// author's scope.
+func TestEventsHiddenIsAPersonalPref(t *testing.T) {
+	f := newSharing(t)
+	f.add("alice", "bob", RoleEditor)
+	value := `"{\"o\":{\"e1\":\"2026-12-08\"},\"s\":[[\"sub-work\",\"uid-1\"]]}"`
+	if res := f.apply("alice", "A", f.op("user_prefs", "me", "events_hidden", value)); res.Applied != 1 || len(res.Rejected) != 0 {
+		t.Fatalf("events_hidden = %+v", res)
+	}
+	if got := f.field("alice", "user_prefs", "me", "events_hidden"); got != value {
+		t.Fatalf("alice reads %s", got)
+	}
+	if got := f.field("bob", "user_prefs", "me", "events_hidden"); got == value {
+		t.Fatalf("bob sees alice's hidden events: %s", got)
+	}
+}

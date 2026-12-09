@@ -7959,5 +7959,12 @@
   "last used {time}": "上次使用 {time}",
   "“{text}” is not a website address such as https://example.com": "“{text}”不是像 https://example.com 这样的网站地址",
   "Native channel": "原生通道",
-  "Dropped messages: {list}": "已丢弃的消息：{list}"
+  "Dropped messages: {list}": "已丢弃的消息：{list}",
+  "Hide this event": "隐藏此日程",
+  "Hide every “{title}”": "隐藏所有“{title}”",
+  "{title} hidden": "已隐藏{title}",
+  "Every “{title}” hidden": "已隐藏所有“{title}”",
+  "Hidden events": "已隐藏的日程",
+  "Every time": "每次",
+  "No hidden events": "没有已隐藏的日程"
 }

@@ -9,6 +9,8 @@ import { db, getMeta } from './db'
 import { cachedWindow, showEvents, type EventsWindow } from './calendarFeeds'
 import { CALENDAR_COMPLETED_META_KEY, DEFAULT_GRID_PREFS, GRID_PREFS_META_KEY, normalizeGridPrefs, type GridPrefs } from './calendar'
 import { hiddenIn, readCalendarsHidden } from './calendarVisibility'
+import { logicalToday } from './dates'
+import { isEventHidden, readEventsHidden } from './eventVisibility'
 import { useUserPrefsRow, useWorkspaceStateLoaded } from './localData'
 import { compareByPosition } from './ordering'
 import { loadCollapsedSections, loadListColumns, loadShowCompleted, loadViewMode, type ProjectViewMode } from './sections'
@@ -110,8 +112,10 @@ export function useHiddenCalendars(): { workspace: string; hidden: ReadonlySet<s
 export interface VisibleCalendarEvents {
   subs: CalendarSubscription[]
   subMap: Map<string, CalendarSubscription>
-  /** Cached events of enabled calendars not hidden in the current workspace; none until that is known. */
+  /** Cached events of enabled calendars not hidden in the current workspace, less the events hidden one by one (fork: hide-events); none until that is known. */
   events: CalendarEvent[]
+  /** The events of those calendars before hiding single events: for telling a repeat and listing what is hidden. */
+  shown: CalendarEvent[]
 }
 
 /**
@@ -122,11 +126,16 @@ export function useVisibleCalendarEvents(): VisibleCalendarEvents {
   const all = useCalendarEvents()
   const subs = useCalendarSubscriptions()
   const { hidden } = useHiddenCalendars()
+  const storedEvents = useUserPrefsRow()?.events_hidden
   return useMemo(() => {
     const subMap = new Map(subs.map((s) => [s.id, s]))
-    const events = hidden ? all.filter((e) => subMap.get(e.subscriptionId)?.enabled !== false && !hidden.has(e.subscriptionId)) : NO_EVENTS
-    return { subs, subMap, events }
-  }, [all, subs, hidden])
+    const shown = hidden ? all.filter((e) => subMap.get(e.subscriptionId)?.enabled !== false && !hidden.has(e.subscriptionId)) : NO_EVENTS
+    // Single events and series hidden by the user (fork: hide-events); read again with the events, so a lapsed hide shows.
+    const hiddenEvents = readEventsHidden({ events_hidden: storedEvents })
+    const today = logicalToday()
+    const events = hiddenEvents.series.length || Object.keys(hiddenEvents.occurrences).length ? shown.filter((e) => !isEventHidden(e, hiddenEvents, today)) : shown
+    return { subs, subMap, events, shown }
+  }, [all, subs, hidden, storedEvents])
 }
 
 /** Whether this device shows subscribed calendars in the grid (on unless turned off). */
