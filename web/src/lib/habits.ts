@@ -596,8 +596,11 @@ export function threadDays(series: Task, tasks: Iterable<Task>, today: string, o
  * Whether a day can be set to Done, Tiny, Skipped or Cleared (habits-home D6): a
  * scheduled day of the habit's history before its current occurrence, up to the
  * logical today. Later days and days before its first scheduled date cannot.
+ * A times-per-week or per-month habit (`target`) logs today and any earlier day,
+ * whatever it shows (fork: target-habit-log, upstream #2648): every day is offered.
  */
-export function editableDay(cell: Pick<DayCell, 'date' | 'state'>, today: string): boolean {
+export function editableDay(cell: Pick<DayCell, 'date' | 'state'>, today: string, target = false): boolean {
+  if (target) return cell.date <= today
   return cell.date <= today && (cell.state === 'done' || cell.state === 'tiny' || cell.state === 'partial' || cell.state === 'skipped' || cell.state === 'missed' || cell.state === 'rest')
 }
 

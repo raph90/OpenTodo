@@ -36,7 +36,8 @@ export function stripHabits(tasks: readonly Task[], today: string): StripHabit[]
     const kept = last?.state === 'done' || last?.state === 'tiny'
     // A target habit whose period is met rests until the next one (habit-targets D1).
     if (!kept && habitTarget(x) && last?.state === 'rest') continue
-    if (kept || x.due.date <= today) out.push({ task: x, kept })
+    // A target habit is offered every day until its period is met, wherever its series stands (fork: target-habit-log).
+    if (kept || x.due.date <= today || habitTarget(x)) out.push({ task: x, kept })
   }
   return out.sort((a, b) => PART_ORDER(a.task) - PART_ORDER(b.task) || (a.task.due?.time ?? '99').localeCompare(b.task.due?.time ?? '99') || a.task.title.localeCompare(b.task.title))
 }

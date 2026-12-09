@@ -4,7 +4,7 @@
 // the day. Today's mark checks in as the check button does; an earlier day's mark sets
 // or clears that day; every write is the one the rows and the habit's page make.
 import { useMemo, type KeyboardEvent } from 'react'
-import { editableDay, habitGoal, habitStats, threadDays, type DayCell, type HabitOptions } from '../../lib/habits'
+import { editableDay, habitGoal, habitStats, habitTarget, threadDays, type DayCell, type HabitOptions } from '../../lib/habits'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
@@ -46,8 +46,10 @@ function Day({ series, cell, today, check, goal, unit, note }: { series: Task; c
   const later = isToday && check === 'later'
   const name = threadDayLabel(cell.date, cell.state, note, goal && cell.amount ? { amount: cell.amount, goal, unit } : undefined)
   const kept = cell.state === 'done' || cell.state === 'tiny'
-  const active = isToday || editableDay(cell, today)
-  if (!active || ((cell.state === 'blank' || cell.state === 'upcoming') && !later)) {
+  // A times-per-week habit offers today and every earlier day (fork: target-habit-log).
+  const target = !!habitTarget(series)
+  const active = isToday || editableDay(cell, today, target)
+  if (!active || (!target && (cell.state === 'blank' || cell.state === 'upcoming') && !later)) {
     return <span role="img" aria-label={name} data-board-cell={cell.date} data-state={cell.state} className="flex justify-center"><span className="h-1.5 w-1.5 rounded-full bg-(--border-color-strong)" /></span>
   }
   const share = goal > 0 ? Math.min(1, (cell.amount ?? 0) / goal) : undefined

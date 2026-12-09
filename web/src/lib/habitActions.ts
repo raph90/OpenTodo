@@ -5,10 +5,10 @@
 // everything works offline and converges as ordinary field operations.
 import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { habitGoal, habitRule, habitStep, isGraduated, scheduled } from './habits'
+import { habitGoal, habitRule, habitStep, habitTarget, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { lineageOf } from './lineage'
-import { pieceId } from './ids'
+import { occurrenceId, pieceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { nextFree } from './occurrences'
 import { actOnOccurrenceUndoable, type OccurrenceResult } from './occurrenceActions'
@@ -264,6 +264,15 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   if (series && habitGoal(series)) {
     const r = await changeAmount(seriesId, { add: habitStep(series) }, opts)
     return r ? { ...r, recordId: null } : null
+  }
+  // A times-per-week habit's series can stand after today (a day with any record is skipped as it
+  // moves): completing its current occurrence then booked that later day (upstream #2648). Record
+  // today instead and leave the series (fork: target-habit-log).
+  const today = opts.today ?? logicalToday()
+  if (series && habitTarget(series) && series.due && series.due.date > today) {
+    const changes = planPastDay(series, await lineageRows(seriesId), today, tiny ? 'tiny' : 'done', opts.now ?? Date.now(), today)
+    const r = changes && await apply(changes, t('Checked in'))
+    return r ? { ...r, recordId: occurrenceId(pieceFor(series, await lineageRows(seriesId), today).id, today) } : null
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) }, opts)
 }

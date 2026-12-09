@@ -2,7 +2,7 @@
 // habits-assistant, design D2): Set a past day (habits-home D6) and the routine
 // step Log a habit on a device, the same writes as the server's log_habit
 // (internal/habits PlanLog). Pure functions of the local rows.
-import { habitDays, habitGoal, habitRule, isOpenHabit, pieceFor, editableDay } from './habits'
+import { habitDays, habitGoal, habitRule, habitTarget, isOpenHabit, pieceFor, editableDay } from './habits'
 import { lineageOf } from './lineage'
 import { occurrenceId } from './ids'
 import type { Change } from './ops'
@@ -52,7 +52,7 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
     return withNote(plan.changes, plan.recordId)
   }
   const [cell] = habitDays(series, tasks, date, date, today)
-  if (!cell || !editableDay(cell, today)) return 'invalid_input'
+  if (!cell || !editableDay(cell, today, !!habitTarget(series))) return 'invalid_input'
   const cs = planPastDay(series, tasks, date, state, now, today) ?? []
   return withNote(cs, occurrenceId(pieceFor(series, tasks, date).id, date))
 }

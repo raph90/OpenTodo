@@ -71,7 +71,7 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue }: { series: Task; 
       </button>
       <button type="button" onClick={() => openHabit(series.id)} data-habit-open
         className="press-selected flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 pe-2 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
-        <span data-habit-title className={`line-clamp-2 text-prose ${past && !editableDay({ date: day, state }, today) ? 'text-muted' : 'text-strong'}`}>{title}</span>
+        <span data-habit-title className={`line-clamp-2 text-prose ${past && !editableDay({ date: day, state }, today, !!habitTarget(series)) ? 'text-muted' : 'text-strong'}`}>{title}</span>
         {facts && <span className={`mt-0.5 truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
       </button>
       <span className="shrink-0 pe-3" data-phone-week>
@@ -102,7 +102,7 @@ export function PhoneHabits({ id }: { id?: string }) {
   const past = day !== today
   // An earlier day lists the habits with that day in their history (D2).
   const groups = past
-    ? model.groups.map((g) => ({ ...g, items: g.items.filter((x) => editableDay({ date: day, state: dayStateOf(x, model.rowsOf(x), day, today, model.opts) }, today)) })).filter((g) => g.items.length > 0)
+    ? model.groups.map((g) => ({ ...g, items: g.items.filter((x) => editableDay({ date: day, state: dayStateOf(x, model.rowsOf(x), day, today, model.opts) }, today, !!habitTarget(x))) })).filter((g) => g.items.length > 0)
     : model.groups
   return (
     <PageBody width="form" data-habits-page data-phone-habits>
