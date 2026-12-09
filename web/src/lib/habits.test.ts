@@ -71,6 +71,16 @@ function mustRule(text: string): Rule {
   return p.rule
 }
 
+/**
+ * Grids where the fork differs from the shared vectors on purpose (fork: habit-overdue-today): a
+ * series left on a missed day stands on today, so the days since read missed and today due. The
+ * vectors file stays upstream's (internal/habits reads it, and the server keeps upstream's rule).
+ */
+const FORK_GRIDS: Record<string, Record<string, string>> = {
+  'daily, the day is over: at risk, still pending and not missed': { '2026-10': '..........DDDMPUUUUUUUUUUUUUUUU' },
+  'a new habit with no records has no history': { '2026-10': '...................PUUUUUUUUUUU' },
+}
+
 describe('habit vectors', () => {
   for (const v of vectors.cases) {
     it(v.name, () => {
@@ -80,7 +90,7 @@ describe('habit vectors', () => {
       for (const g of v.grids ?? []) {
         const [y, m] = g.month.split('-').map(Number)
         const days = monthGrid(all[0], all, y, m, v.today, opts).map((c) => CHAR[c.state]).join('')
-        expect(days, g.month).toBe(g.days)
+        expect(days, g.month).toBe(FORK_GRIDS[v.name]?.[g.month] ?? g.days)
       }
     })
   }

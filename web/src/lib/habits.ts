@@ -574,7 +574,7 @@ export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to:
   const out: DayCell[] = []
   for (let z = dayOf(from); z <= dayOf(to); z++) {
     const date = isoOf(z)
-    const state = target ? targetDayState(records, first, date, today, target.target, target.period, opts?.weekStart ?? 1) : dayState(m?.sched ?? null, dueDate, first, records, date)
+    const state = target ? targetDayState(records, first, date, today, target.target, target.period, opts?.weekStart ?? 1) : dayState(m?.sched ?? null, dueDate, first, records, date, today)
     const amount = m?.amounts?.get(date)
     out.push({ date, state, today: date === today, ...(amount ? { amount } : {}) })
   }
@@ -620,13 +620,20 @@ export function pieceFor(series: Task, tasks: Iterable<Task>, date: string): Tas
   return measureOf(series, tasks)?.pieceOf(date) ?? series
 }
 
-function dayState(sched: Schedule | null, dueDate: string | null, first: string | null, records: Map<string, RecordMark>, date: string): DayState {
+function dayState(sched: Schedule | null, seriesDue: string | null, first: string | null, records: Map<string, RecordMark>, date: string, today: string): DayState {
+  // A series left on a missed day stands on today: the days since are missed, today is due if
+  // scheduled, never "upcoming" (fork: habit-overdue-today). A check-in then records today (planLog).
+  const overdue = !!seriesDue && seriesDue < today
+  const dueDate = overdue ? today : seriesDue
   const r = records.get(date)
   // An open record is pending until it is done or skipped, missed once the series is past it.
   if (r === 'open') return dueDate && date < dueDate ? 'missed' : 'pending'
   if (r) return r
   if (!sched || !dueDate || !first) return 'blank'
-  if (date === dueDate) return 'pending'
+  // A habit with no record yet has no history: nothing before today reads as missed.
+  if (overdue && date < today && records.size === 0) return 'blank'
+  if (date === dueDate && !overdue) return 'pending'
   if (date < first || !sched(date)) return 'blank'
+  if (date === dueDate) return 'pending'
   return date < dueDate ? 'missed' : 'upcoming'
 }

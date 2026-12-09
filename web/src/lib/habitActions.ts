@@ -26,7 +26,7 @@ export { habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, remindAlsoOf, r
 
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
-import { planPastDay, planUncheck } from './habitLog'
+import { planLog, planPastDay, planUncheck } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
@@ -247,6 +247,14 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
     const r = changes && await apply([...changes, ...scheduledToday(rows, today, recordId, now)], t('Checked in'))
     return r ? { ...r, recordId } : null
+  }
+  // A series left on a missed day: record today, not the missed day, and move past today (fork: habit-overdue-today).
+  if (series?.due && series.due.date < today) {
+    const rows = await lineageRows(seriesId)
+    const log = planLog(series, rows, today, tiny ? 'tiny' : 'done', '', now, today)
+    const recordId = occurrenceId(series.id, today)
+    const r = Array.isArray(log) && await apply([...log, ...scheduledToday(rows, today, recordId, now)], t('Checked in'))
+    if (r) return { ...r, recordId }
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) },
     { ...opts, also: async (recordId) => scheduledToday(await lineageRows(seriesId), today, recordId, now) })
