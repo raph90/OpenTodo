@@ -15,6 +15,8 @@ import { adoptProfile, loadEncryptionState, useEncryption } from '../lib/e2ee'
 import { setCurrentUserId } from '../lib/sharing'
 import { onSignOutElsewhere, setSyncAccount, startSync, stopSync, useSyncStatus } from '../lib/sync'
 import { startRelay } from '../lib/relay'
+import { startHiddenEventsTidy } from '../lib/hiddenEventsTidy'
+
 import { RelayConfirm } from './RelayConfirm'
 import { AppBadgeSync } from './AppBadgeSync'
 import { ShellChannelGate } from './ShellChannelGate'
@@ -43,6 +45,9 @@ import { useOauthAuthorizeReturn } from './oauthReturn'
 import { OAuthConsentHost } from './OAuthConsentHost'
 import { clearDeviceData, clearIfDifferentAccount, useSignOut, wipeRevokedDevice } from './signOut'
 import { rememberWipeKey, REVOKED_NOTICE, wipeIfRevoked } from '../lib/revocation'
+
+/** Two stop functions as one. */
+const both = (a: () => void, b: () => void) => () => { a(); b() }
 
 export { DemoBanner }
 
@@ -244,7 +249,7 @@ export function App() {
   }, [syncWanted])
   // The device relay answers AI connectors from the syncing tab while this
   // device is opted in and unlocked (mcp-device-relay).
-  useEffect(() => (syncWanted ? startRelay() : undefined), [syncWanted])
+  useEffect(() => (syncWanted ? both(startRelay(), startHiddenEventsTidy()) : undefined), [syncWanted]) // and the hidden events' daily tidy (fork: hide-events)
 
   // Another tab signed out and cleared the local data: this one reloads to the sign-in screen.
   useEffect(() => onSignOutElsewhere(() => window.location.reload()), [])

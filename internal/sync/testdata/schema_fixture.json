@@ -312,6 +312,7 @@
       "deadline_dates",
       "density",
       "energy",
+      "events_hidden",
       "favourites",
       "first_run",
       "focus_alert",

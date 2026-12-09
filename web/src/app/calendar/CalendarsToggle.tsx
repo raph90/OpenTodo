@@ -4,7 +4,8 @@
 // row per enabled calendar, checked while it shows in the current workspace
 // (calendars-per-workspace). Absent while the user has no calendar. Below 768 px the same
 // items are in the page's menu, so the row under the phone bar holds only the range and
-// the view (phone-calendar-chrome).
+// the view (phone-calendar-chrome). Last, "Hidden events" lists the events hidden one by
+// one (fork: hide-events); its dialog lives on the header's instance, outside any menu.
 import { useMemo } from 'react'
 import { setShowEvents } from '../../lib/calendarFeeds'
 import { setCalendarHidden } from '../../lib/calendarVisibility'
@@ -14,27 +15,37 @@ import { currentUserPrefsRow } from '../../lib/localData'
 import type { CalendarSubscription } from '../../lib/types'
 import { DESKTOP_HEADER_QUERY, hueFor, Icon, Menu, MenuItem, MenuSeparator, useMediaQuery } from '../../ui'
 import { act } from '../actionError'
+import { HiddenEventsDialogHost, HiddenEventsItem } from './HideEvent'
 
 export function CalendarsToggle({ shown, subs, menu = false }: { shown: boolean; subs: readonly CalendarSubscription[]; menu?: boolean }) {
   const desktop = useMediaQuery(DESKTOP_HEADER_QUERY)
-  if (subs.length === 0 || desktop === menu) return null
+  // The header's instance stays mounted on a phone too (it draws nothing there), so it holds the dialog.
+  const host = menu || subs.length === 0 ? null : <HiddenEventsDialogHost />
+  if (subs.length === 0 || desktop === menu) return host
   if (menu) {
     return (
       <>
         <MenuItem label={t('Calendars')} icon="calendar-range" checked={shown} data-calendars-toggle onSelect={() => act(setShowEvents(!shown))} />
         <MenuSeparator />
         <CalendarRows subs={subs} shown={shown} />
+        <MenuSeparator />
+        <HiddenEventsItem />
       </>
     )
   }
   return (
+    <>
+    {host}
     <Menu kind="menu" label={t('Calendars')} namedByContent triggerProps={{ 'data-calendars-menu': true }}
       triggerClassName={`ui-btn ui-btn--ghost ui-btn--sm ${shown ? 'bg-sunken dark:bg-raised' : 'text-muted'}`}
       trigger={<><Icon name="calendar-range" size="sm" />{t('Calendars')}</>}>
       <MenuItem label={t('Show calendar events')} checked={shown} keepOpen data-calendars-toggle onSelect={() => act(setShowEvents(!shown))} />
       <MenuSeparator />
       <CalendarRows subs={subs} shown={shown} />
+      <MenuSeparator />
+      <HiddenEventsItem />
     </Menu>
+    </>
   )
 }
 

@@ -4,7 +4,7 @@
 // calendar the popover holds the editor or says why it cannot be changed (loaded on open,
 // outside the first load). The grid's event blocks are calendar/EventBlock.tsx.
 import { hueFor, Icon, Popover } from '../ui'
-import { Suspense, useRef, useState, type PointerEvent } from 'react'
+import { Suspense, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { lazy } from '../lib/lazy'
 import { formatTime as toHHMM } from '../lib/calendar'
 import { formatShort, formatTime as formatWallTime, localDueOf } from '../lib/dates'
@@ -44,12 +44,18 @@ function EventDetails({ ev, sub, zone, onDone }: { ev: CalendarEvent; sub?: Cale
       {ev.access
         ? <Suspense fallback={null}><EventEditor ev={ev} zone={zone} onDone={onDone} /></Suspense>
         : <p className="text-meta text-faint">{t('From a subscribed calendar. Edit it in its own app.')}</p>}
+      <Suspense fallback={null}><HideEventActions ev={ev} onDone={onDone} /></Suspense>
     </div>
   )
 }
 
 /** The editor of an event of a connected calendar (calendar-event-edits D7), loaded when a popover opens. */
 const EventEditor = lazy(() => import('./calendar/EventEditor'))
+/** Hide this event, or every one of a repeating event (fork: hide-events), loaded when a popover opens. */
+const HideEventActions = lazy(() => import('./calendar/HideEvent').then((m) => ({ default: m.HideEventActions })))
+
+/** How long a touch holds an event before its popover opens (fork: hide-events), as a habit's long press. */
+const LONG_PRESS_MS = 500
 
 /** An event's details popover, anchored to the button that toggles it. */
 export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, zone?: string) {
@@ -61,13 +67,28 @@ export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, z
     </Popover>
   )
   const toggle = () => setOpen((o) => !o)
+  // A long press on a touch screen, or a right-click, opens the same popover with its Hide
+  // actions (fork: hide-events); the click that ends a long press is not a toggle.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const long = useRef(false)
+  const stopPress = () => { if (timer.current) clearTimeout(timer.current); timer.current = null }
+  const press = {
+    onPointerDown: (e: PointerEvent) => {
+      e.stopPropagation()
+      long.current = false
+      if (e.pointerType === 'touch') timer.current = setTimeout(() => { long.current = true; timer.current = null; setOpen(true) }, LONG_PRESS_MS)
+    },
+    onPointerUp: stopPress, onPointerCancel: stopPress, onPointerLeave: stopPress,
+    onContextMenu: (e: MouseEvent) => { e.preventDefault(); stopPress(); setOpen(true) },
+  }
+  const click = () => { if (long.current) { long.current = false; return } toggle() }
   // A block, chip or row: read-only, never a drag source (the grid's pointer handling never sees it).
   const trigger = {
     ref, type: 'button' as const, 'aria-haspopup': 'dialog' as const,
     'data-free': ev.free || undefined, 'data-hue': hueFor(sub?.color),
-    onPointerDown: (e: PointerEvent) => e.stopPropagation(), onClick: toggle,
+    ...press, onClick: click,
   }
-  return { ref, open, toggle, trigger, popover }
+  return { ref, open, toggle, click, press, trigger, popover }
 }
 
 /** One all-day or multi-day event in a day's all-day strip. */
@@ -116,7 +137,7 @@ export function EventRow({ ev, start, end, sub, zone, variant = 'plan' }: { ev: 
         data-plan-event={variant === 'plan' ? ev.id : undefined}
         data-agenda-event={variant === 'agenda' ? ev.id : undefined}
         data-month-event={variant === 'cell' ? ev.id : undefined}
-        onClick={(e) => { e.stopPropagation(); details.toggle() }}
+        onClick={(e) => { e.stopPropagation(); details.click() }}
         className={`flex w-full min-w-0 items-center text-start ${ROW_CLASS[variant]} ${ev.free ? 'rounded-chip border border-dashed border-hue-solid text-hue' : 'ui-block ui-block--row ui-block--event'} focus-visible:outline-2 focus-visible:outline-focus`}
       >
         {/* Named by its visible content (WCAG 2.5.3 Label in Name); the location and calendar are not shown, so they follow as hidden text. */}

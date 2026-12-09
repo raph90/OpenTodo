@@ -7959,5 +7959,12 @@
   "last used {time}": "zuletzt verwendet {time}",
   "“{text}” is not a website address such as https://example.com": "„{text}“ ist keine Website-Adresse wie https://example.com",
   "Native channel": "Nativer Kanal",
-  "Dropped messages: {list}": "Verworfene Nachrichten: {list}"
+  "Dropped messages: {list}": "Verworfene Nachrichten: {list}",
+  "Hide this event": "Diesen Termin ausblenden",
+  "Hide every “{title}”": "Jeden Termin „{title}“ ausblenden",
+  "{title} hidden": "{title} ausgeblendet",
+  "Every “{title}” hidden": "Alle Termine „{title}“ ausgeblendet",
+  "Hidden events": "Ausgeblendete Termine",
+  "Every time": "Jedes Mal",
+  "No hidden events": "Keine ausgeblendeten Termine"
 }
