@@ -167,11 +167,12 @@ function renderListRows(rows: readonly Row[], render: RenderRow) {
 
 /**
  * A group's rows with its non-task entries woven in (fork: today-timeline): each entry before
- * the row of its top-level task, those anchored nowhere after the last row. Rows and their
- * nodes are one to one.
+ * the row of its top-level task, those anchored nowhere after the last row. A top-level task
+ * or habit row draws its divider after any row before it, so habits and tasks read as one list
+ * (fork: habit-row-chrome); events, drawn as blocks, neither draw one nor count.
  */
-export function withEntries(rows: readonly Row[], nodes: readonly ReactNode[], entries: readonly PlacedEntry[] | undefined, render: ((e: DayEntry) => ReactNode) | undefined): ReactNode[] {
-  if (!entries?.length || !render) return [...nodes]
+export function withEntries(rows: readonly Row[], render: RenderRow, entries: readonly PlacedEntry[] | undefined, renderEntry: ((e: DayEntry, separator: boolean) => ReactNode) | undefined): ReactNode[] {
+  if (!entries?.length || !renderEntry) return renderListRows(rows, render)
   const before = new Map<string, DayEntry[]>()
   const atEnd: DayEntry[] = []
   for (const p of entries) {
@@ -179,11 +180,19 @@ export function withEntries(rows: readonly Row[], nodes: readonly ReactNode[], e
     else before.set(p.before, [...(before.get(p.before) ?? []), p.entry])
   }
   const out: ReactNode[] = []
-  rows.forEach((r, i) => {
-    if (r.depth === 0) for (const e of before.get(r.task.id) ?? []) out.push(render(e))
-    out.push(nodes[i])
-  })
-  for (const e of atEnd) out.push(render(e))
+  let seen = false
+  const entry = (e: DayEntry) => {
+    out.push(renderEntry(e, seen && e.kind === 'habit'))
+    if (e.kind === 'habit') seen = true
+  }
+  for (const r of rows) {
+    if (r.depth === 0) for (const e of before.get(r.task.id) ?? []) entry(e)
+    const starts = r.depth === 0 && !isGhost(r.task)
+    const node = render(r, starts && seen)
+    out.push(node)
+    if (starts && node != null) seen = true
+  }
+  for (const e of atEnd) entry(e)
   return out
 }
 
@@ -430,7 +439,7 @@ export interface GroupedListProps {
   editable: boolean
   renderRow: RenderRow
   /** Today's rows that are not tasks: timed habits and events (fork: today-timeline). */
-  renderEntry?: (entry: DayEntry) => ReactNode
+  renderEntry?: (entry: DayEntry, separator: boolean) => ReactNode
   addingTo: string | null
   setAddingTo: (key: string | null) => void
   onToggleSection: (key: string) => void
@@ -785,7 +794,7 @@ function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, rende
       {g.hint && g.folded === false && <p className="mb-1 px-1 text-meta text-muted" data-group-hint>{g.hint}</p>}
       {g.folded && g.soon?.length ? <WaitingSoonList soon={g.soon} onOpenGroup={() => toggleCollapsed(g.openKey ?? BLOCKED_OPEN_KEY)} /> : null}
       {!(g.heading && g.folded === undefined && collapsed) && events}
-      {!(g.heading && g.folded === undefined && collapsed) && rowList(withEntries(g.rows, renderListRows(g.rows, renderRow), entries, renderEntry), g.heading ? { 'aria-label': g.heading } : undefined)}
+      {!(g.heading && g.folded === undefined && collapsed) && rowList(withEntries(g.rows, renderRow, entries, renderEntry), g.heading ? { 'aria-label': g.heading } : undefined)}
       {/* Upcoming's projected occurrences after the day's tasks, outside its count (series-occurrences D4). */}
       {!(g.heading && collapsed) && (g.projected?.length || g.projectedNote) ? <Suspense fallback={null}><ProjectedGroupRows g={g} projects={projects} /></Suspense> : null}
     </section>
