@@ -4,7 +4,7 @@
 // stays: habits without a time or part in the strip, all-day events above the list.
 import { useMemo } from 'react'
 import { eventEntries, habitEntries, placeDayEntries, type DayEntry } from '../../lib/dayTimeline'
-import { remindAlsoOf, remindTimeOf } from '../../lib/habitActions'
+import { remindAlsoOf, remindTimeOf } from '../../lib/habitReminders'
 import { amountsOf, habitGoal, habitStep } from '../../lib/habits'
 import { useHabitTallies, useRemindersOf } from '../../lib/localData'
 import { localDueOf } from '../../lib/dates'
