@@ -48,6 +48,7 @@ describe('timed habits in Today', () => {
     const read = await habit('Read', { date: '2026-11-11' })
     const health = await createProject({ name: 'Health', color: '#16a34a' })
     await updateTask(stretch, { project_id: health, estimate_minutes: 10 })
+    await updateTask(late, { project_id: health, estimate_minutes: 30 })
     navigate({ view: 'today' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     const entry = () => document.querySelector<HTMLElement>(`[data-entry-key="habit:${stretch}"]`)
@@ -62,6 +63,12 @@ describe('timed habits in Today', () => {
     expect(document.querySelector(`[data-task-group-separator][data-task-id="${late}"], [data-task-group-separator] [data-task-id="${late}"]`)).not.toBeNull()
     expect(entry()!.querySelector('[data-row-cell="project"]')!.textContent).toBe('Health')
     expect(entry()!.querySelector('[data-estimate]')!.textContent).toContain('10m')
+    // In the list's columns, as a task's (fork: habit-row-column): the open control is the row grid,
+    // the cells sit in its property column with the list's slot widths, and the row keeps the trailing slot.
+    const task = document.querySelector<HTMLElement>(`[data-task-id="${late}"]`)!
+    expect(entry()!.querySelector('[data-row-open] [data-row-props] [data-row-cell="project"]')).not.toBeNull()
+    expect(entry()!.querySelector('[data-row-props]')!.getAttribute('data-slots-off')).toBe(task.querySelector('[data-row-props]')!.getAttribute('data-slots-off'))
+    expect(!!entry()!.querySelector('[data-row-trailing]')).toBe(!!task.querySelector('[data-row-trailing]'))
     // Out of the strip; the untimed habit stays a card.
     expect(document.querySelector(`[data-strip-chip="${stretch}"]`)).toBeNull()
     expect(document.querySelector(`[data-strip-chip="${read}"]`)).not.toBeNull()

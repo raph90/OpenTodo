@@ -25,6 +25,8 @@ export interface DayEntryContext {
   now: number
   /** A habit's project: its colour gives the hue, as the strip does; its name and mark the row's project cell. */
   projectOf: (projectId: string | null | undefined) => Project | undefined
+  /** The list's unused slots (sidebar-brand-and-row-grid D2), so a habit row's columns are as wide as its tasks'. */
+  slotsOff?: string
 }
 
 export default function DayEntryRow({ entry, ctx, separator = false }: { entry: DayEntry; ctx: DayEntryContext; separator?: boolean }) {
@@ -37,13 +39,15 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
     )
   }
   const project = ctx.projectOf(entry.task.project_id)
-  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} />
+  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} />
 }
 
-function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator }: { entryKey: string; task: Task; kept: boolean; time: string | null; hue: string; project?: Project; separator: boolean }) {
+function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, slotsOff = '' }: { entryKey: string; task: Task; kept: boolean; time: string | null; hue: string; project?: Project; separator: boolean; slotsOff?: string }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   const estimate = task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
+  // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
+  const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
   return (
     // A task row's anatomy and slots (TaskRow): the divider on the lead slot, the 20 px circle, the
     // time column, the title, then the project and estimate in the list's columns (fork: habit-row-chrome).
@@ -60,14 +64,14 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator }: 
         </button>
       </span>
       <span data-row-time className="mt-px flex h-5 w-(--row-time-w) shrink-0 items-center text-meta text-muted tabular-nums">{time ? formatWallTime(time) : null}</span>
-      <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open
+      <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open data-row-open
         className="flex min-w-0 flex-1 flex-col rounded-control text-start focus-visible:outline-2 focus-visible:outline-focus">
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>
           <span className={`min-w-0 truncate text-body ${kept ? 'text-muted' : 'text-default'}`}>{title}</span>
         </span>
         {(project || estimate) && (
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" data-row-meta="row">
-            <span className="contents" data-row-props="project">
+            <span className="contents" data-row-props="project" data-slots-off={off.join(' ') || undefined}>
               {project && (
                 <span data-row-cell="project" data-row-item="" data-project-mark={project.color ? '' : undefined} className="inline-flex min-w-0 items-center gap-1 text-meta text-muted">
                   {project.color && <ProjectMark project={project} size="xs" />}
@@ -79,6 +83,8 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator }: 
           </span>
         )}
       </button>
+      {/* The trailing slot a task row keeps, so the column ends where theirs does (TaskRow's RowTrailing, list-alignment D4). */}
+      {!off.includes('origin') && <span data-row-trailing="" className="ms-auto mt-0.5 flex h-5 min-w-0 items-center justify-end gap-2" />}
     </li>
   )
 }
