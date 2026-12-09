@@ -1345,12 +1345,6 @@ export interface UserPrefsFields {
    * malformed value as none hidden and ignore unknown ids. Not content.
    */
   calendars_hidden?: string
-  /**
-   * Calendar events hidden from Today, Upcoming and the calendar (fork:
-   * hide-events): JSON {"o":{eventId:lastDate},"s":[[calendarId,uid]]}, "" for
-   * none. Occurrences lapse 7 days after their date; clients read a malformed
-   * value as none hidden. Not content.
-   */
   events_hidden?: string
   /**
    * Workspaces left out of All workspaces (all-workspaces D3): a JSON
