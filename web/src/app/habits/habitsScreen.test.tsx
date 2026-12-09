@@ -345,3 +345,17 @@ describe('Habits off (task 3.2)', () => {
     expect((await db.tasks.get(occurrenceId(read, '2026-11-11')))!.completed_at).not.toBeNull()
   })
 })
+
+describe('the card count under an emoji title (fork: habit-count-indent)', () => {
+  it('steps in to line up with the title text when the title starts with an emoji, and not otherwise', async () => {
+    const dinner = await habit('🥘 Eat a home-cooked dinner', 'every day', '2026-11-11')
+    const read = await habit('Read', 'every day', '2026-11-08')
+    for (const d of ['08', '09', '10']) await completeTask(read, { today: `2026-11-${d}` })
+    await completeTask(dinner, { today: '2026-11-10' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => !!document.querySelector(`[data-strip-chip="${read}"] [data-strip-measure]`) && !!document.querySelector(`[data-strip-chip="${dinner}"] [data-strip-measure]`), 'both counts')
+    expect(document.querySelector(`[data-strip-chip="${dinner}"] [data-strip-measure]`)!.hasAttribute('data-emoji-title')).toBe(true)
+    expect(document.querySelector(`[data-strip-chip="${read}"] [data-strip-measure]`)!.hasAttribute('data-emoji-title')).toBe(false)
+    await r.unmount()
+  })
+})
