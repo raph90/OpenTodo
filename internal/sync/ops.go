@@ -999,7 +999,7 @@ var Schema = map[string]map[string]Field{
 		// (subscriptions and calendar sync calendars) hidden there; "" hides none.
 		// A hide-list, so new calendars and workspaces show. Clients read a
 		// malformed value as none hidden and ignore unknown ids. Not content.
-		"calendars_hidden": {Kind: kString, Default: `""`},
+		"calendars_hidden": {Kind: kString, Default: `""`}, "events_hidden": {Kind: kString, Default: `""`}, // events_hidden: calendar events hidden one by one (fork: hide-events, fork/CHANGES.md)
 		// Workspaces left out of All workspaces (all-workspaces D3): a JSON
 		// array of ids, "" for none. Malformed reads as none. Not content.
 		"all_workspaces_hidden": {Kind: kString, Default: `""`},

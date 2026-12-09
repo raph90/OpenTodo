@@ -7959,5 +7959,12 @@
   "last used {time}": "آخر استخدام {time}",
   "“{text}” is not a website address such as https://example.com": "«{text}» ليس عنوان موقع مثل https://example.com",
   "Native channel": "القناة الأصلية",
-  "Dropped messages: {list}": "الرسائل المُسقطة: {list}"
+  "Dropped messages: {list}": "الرسائل المُسقطة: {list}",
+  "Hide this event": "إخفاء هذا الحدث",
+  "Hide every “{title}”": "إخفاء كل «{title}»",
+  "{title} hidden": "تم إخفاء {title}",
+  "Every “{title}” hidden": "تم إخفاء كل «{title}»",
+  "Hidden events": "الأحداث المخفية",
+  "Every time": "في كل مرة",
+  "No hidden events": "لا توجد أحداث مخفية"
 }

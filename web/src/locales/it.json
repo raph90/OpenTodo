@@ -7959,5 +7959,12 @@
   "last used {time}": "ultimo uso {time}",
   "“{text}” is not a website address such as https://example.com": "«{text}» non è un indirizzo di sito come https://example.com",
   "Native channel": "Canale nativo",
-  "Dropped messages: {list}": "Messaggi scartati: {list}"
+  "Dropped messages: {list}": "Messaggi scartati: {list}",
+  "Hide this event": "Nascondi questo evento",
+  "Hide every “{title}”": "Nascondi ogni «{title}»",
+  "{title} hidden": "{title} nascosto",
+  "Every “{title}” hidden": "Tutti gli eventi «{title}» nascosti",
+  "Hidden events": "Eventi nascosti",
+  "Every time": "Ogni volta",
+  "No hidden events": "Nessun evento nascosto"
 }
