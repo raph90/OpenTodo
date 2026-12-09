@@ -28,6 +28,8 @@ export type CheckState = 'kept' | 'due' | 'later'
 export function checkStateOf(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): CheckState {
   const day = threadDays(series, rows, today, opts).at(-1)
   if (day && (day.state === 'done' || day.state === 'tiny')) return 'kept'
+  // A times-per-week habit is offered every day: its check-in records today, wherever its series stands (fork: target-habit-log).
+  if (habitTarget(series)) return 'due'
   // A habit without a due date (made before habits-polish) checks in today, as completing it does;
   // an amount habit's button always adds to today (habit-targets D2).
   return !series.due || series.due.date <= today || habitGoal(series) > 0 ? 'due' : 'later'
