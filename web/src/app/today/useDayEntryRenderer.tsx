@@ -12,10 +12,10 @@ import type { DayEntryContext } from './DayEntryRow'
 const DayEntryRow = lazy(() => import('./DayEntryRow'))
 
 /** The renderer for Today (undefined on other lists). */
-export function useDayEntryRenderer(active: boolean, cal: TodayCalendar, zone: string | undefined, projects: readonly Project[]) {
+export function useDayEntryRenderer(active: boolean, cal: TodayCalendar, zone: string | undefined, projects: readonly Project[], slotsOff?: string) {
   const now = useNowMinutes()
   const byId = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
-  const ctx = useMemo((): DayEntryContext => ({ subMap: cal.subMap, zone, now, projectOf: (id) => (id ? byId.get(id) : undefined) }), [cal.subMap, zone, now, byId])
+  const ctx = useMemo((): DayEntryContext => ({ subMap: cal.subMap, zone, now, projectOf: (id) => (id ? byId.get(id) : undefined), slotsOff }), [cal.subMap, zone, now, byId, slotsOff])
   const render = useCallback((entry: DayEntry, separator: boolean) => <Suspense key={entry.key} fallback={null}><DayEntryRow entry={entry} ctx={ctx} separator={separator} /></Suspense>, [ctx])
   return active ? render : undefined
 }
