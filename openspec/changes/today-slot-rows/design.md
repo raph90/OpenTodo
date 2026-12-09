@@ -32,7 +32,7 @@ The slot row folds its tasks away. The state is per device, in the list's existi
 Today and Upcoming in the time layout already take a drag between groups (a day part, a day). The slot adds three cases, resolved before those:
 - **Onto the slot row:** the task joins the slot (`addTaskToSlot`: the slot's list with the task at its end, the task dated to the slot's day if it isn't, and taken out of the day's other slots).
 - **Within the slot's rows** (a task of the slot): its place in `task_ids` changes, with the same drop line as manual order.
-- **Out of the slot's rows** (a task of the slot dropped anywhere else in the list): it leaves the slot (`takeOutOfSlot`), then the usual drop applies (another part or day).
+- **Out of the slot's rows** (a task of the slot dropped anywhere else in the list): it leaves the slot (`takeOutOfSlot`) and keeps its date and part, one Undo; moving it to another part or day is a second drag.
 A task that is not the slot's, dropped between the slot's rows, joins the slot at that place. Each drag is one Undo, like the calendar's.
 
 ### D6. What stays the same
