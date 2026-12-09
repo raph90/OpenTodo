@@ -41,7 +41,7 @@ import { type ListReorder, type RowMenuItems } from '../bulk/BulkActions'
 import { useDockHold, useInlineEdit, useRowMenuItems } from './useRowEditing'
 import { useRowMenu } from '../bulk/useRowMenu'
 import { useActionsOpen } from '../bulk/useBulkList'
-import { useCollapsedGroups } from '../collapsedGroups'
+import { groupKey, useCollapsedGroups } from '../collapsedGroups'
 import { taskDefaults } from '../listActions'
 import { panelTaskId, usePanelHasTask, setPanelTaskId as setOpenId, sidePanelDocks } from '../panel'
 import { useClickAway } from './useClickAway'
@@ -110,6 +110,11 @@ function useTickedRows(rows: ListRow[], taskMap: Map<string, Task>, isReadOnly: 
 }
 
 const NO_TICKED: ReadonlySet<string> = new Set()
+
+/** The rows the keyboard walks: a folded slot's rows are off screen, so the cursor skips them (fork: today-slot-rows D4). */
+function useUnfoldedRows(rows: ListRow[], view: string, collapsed: ReadonlySet<string>): ListRow[] {
+  return useMemo(() => (rows.some((r) => r.slot && collapsed.has(groupKey(view, `slot:${r.slot}`))) ? rows.filter((r) => !r.slot || !collapsed.has(groupKey(view, `slot:${r.slot}`))) : rows), [rows, view, collapsed])
+}
 
 /** The day order's page (day-manual-order): Today under a grouping other than Project, or Upcoming. */
 interface DayOrderPage { page: 'today' | 'upcoming'; parts: boolean; ticked: ReadonlySet<string> }
@@ -194,7 +199,7 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
     }
   }, [host, today, memberships, nest, todayModule])
   // A calendar slot's rows take their own drops first (fork: today-slot-rows D5).
-  const todayDrop = useMemo(() => withSlotDrops<NonNullable<typeof projectDrop | typeof dayDrop>>(projectDrop ?? dayDrop, () => latest.current.groups), [projectDrop, dayDrop])
+  const todayDrop = useMemo(() => withSlotDrops<NonNullable<typeof projectDrop | typeof dayDrop>>(projectDrop ?? dayDrop, () => latest.current.groups, () => day?.ticked ?? NO_TICKED), [projectDrop, dayDrop, day?.ticked])
   return useMemo(() => (host ? { reorder, step, edges, groupOf, across, todayDrop } : null), [host, reorder, step, edges, groupOf, across, todayDrop])
 }
 
@@ -247,7 +252,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set())
   const collapsedGroups = useCollapsedGroups()
   // Calm Upcoming (sidebar-brand-and-row-grid D8): the later days are closed bars unless Later days is In full.
-  const { summarised, cursorRows } = useCalmUpcoming(route.view === 'upcoming', groups, rows, !!m.display?.laterInFull, collapsedGroups)
+  const { summarised, cursorRows: calmRows } = useCalmUpcoming(route.view === 'upcoming', groups, rows, !!m.display?.laterInFull, collapsedGroups), cursorRows = useUnfoldedRows(calmRows, route.view, collapsedGroups)
   // Bulk selection (bulk-edit D1): ticked rows, separate from the cursor row.
   const { tickRows, selection, ticked, contextIds } = useTickedRows(rows, taskMap, isReadOnly)
   const { dockId, holdDock, releaseDock } = useDockHold(selectedId)

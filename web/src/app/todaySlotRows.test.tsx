@@ -8,7 +8,8 @@ import { setDateTime } from '../lib/dates'
 import { setListDisplay } from '../lib/listDisplay'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { addTaskToSlot, createSlot } from '../lib/slots'
-import { click, render, waitFor } from '../ui/test-utils'
+import { USER_PREFS_ID } from '../lib/userPrefs'
+import { click, key, render, waitFor } from '../ui/test-utils'
 import { GroupBarContext } from '../ui'
 import { resetCollapsedGroups } from './collapsedGroups'
 import { resetPanel } from './panel'
@@ -162,4 +163,48 @@ it('drops write the slot: join at a place, reorder, leave keeping the date; each
   expect(await applySlotDrop(a, { leave: id })).toBe(a)
   expect(await list()).toEqual([b, x])
   expect((await db.tasks.get(a))!.due).toEqual({ date: '2026-11-11' })
+})
+
+it("with day parts, a slot and its tasks go in its start's part even when that part has no tasks of its own", async () => {
+  await db.userPrefs.put({ id: USER_PREFS_ID, day_parts: 'on' } as never)
+  const a = await createTask({ title: 'Late one', due: { date: '2026-11-11' } })
+  await updateTask(a, { evening: true })
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [a])
+  navigate({ view: 'today' })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  const head = () => document.querySelector<HTMLElement>(`[data-entry-key="slot:${id}"]`)
+  await waitFor(() => !!head() && !!document.querySelector(`[data-task-id="${a}"]`), 'the slot row')
+  expect(head()!.closest('[data-group]')?.getAttribute('data-group')).toBe('afternoon')
+  expect(document.querySelector(`[data-task-id="${a}"]`)!.closest('[data-group]')?.getAttribute('data-group')).toBe('afternoon')
+  await r.unmount()
+})
+
+it('an empty slot of today shows when only Earlier is listed', async () => {
+  await db.userPrefs.put({ id: USER_PREFS_ID, day_parts: 'on' } as never)
+  const old = await createTask({ title: 'Overdue', due: { date: '2026-11-09' } })
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [])
+  navigate({ view: 'today' })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  await waitFor(() => !!document.querySelector(`[data-task-id="${old}"]`), 'the overdue task')
+  await waitFor(() => !!document.querySelector(`[data-entry-key="slot:${id}"]`), 'the empty slot row')
+  await r.unmount()
+})
+
+it('the keyboard steps over a folded slot\'s tasks', async () => {
+  const early = await createTask({ title: 'Early', due: { date: '2026-11-11', time: '09:00' } })
+  const a = await createTask({ title: 'In the slot', due: { date: '2026-11-11' } })
+  const late = await createTask({ title: 'Late', due: { date: '2026-11-11', time: '18:00' } })
+  const id = await slot('Admin', '2026-11-11', '16:00', 45, [a])
+  navigate({ view: 'today' })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  const head = () => document.querySelector<HTMLElement>(`[data-entry-key="slot:${id}"]`)
+  await waitFor(() => !!head() && !!document.querySelector(`[data-task-id="${late}"]`), 'the rows')
+  await click(head()!.querySelector<HTMLElement>('[data-slot-fold]')!)
+  await waitFor(() => !document.querySelector(`[data-task-id="${a}"]`), 'folded')
+  const current = () => document.querySelector<HTMLElement>('[data-task-id][aria-current]')?.dataset.taskId
+  await key(document.body, 'j')
+  await waitFor(() => current() === early, 'the first row')
+  await key(document.body, 'j')
+  await waitFor(() => current() === late, 'past the folded slot')
+  await r.unmount()
 })

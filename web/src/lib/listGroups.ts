@@ -705,12 +705,31 @@ export function listGroups(p: GroupInput): ListGroup[] {
   return withSlotRows(groups, p)
 }
 
+/** Today's groups in drawing order, for placing a group Today did not make (as placeDayEntries does). */
+const TODAY_GROUP_ORDER = ['focus', 'earlier', 'today', 'morning', 'afternoon', 'evening', 'blocked', 'waiting', 'done']
+const todayRank = (key: string) => { const i = TODAY_GROUP_ORDER.indexOf(key); return i < 0 ? TODAY_GROUP_ORDER.length : i }
+
+/** Today's day group each of its slots belongs in (its start's part with day parts on), made when Today has none (fork: today-slot-rows D2). */
+function withSlotHomes(groups: ListGroup[], views: readonly SlotView[], p: GroupInput): ListGroup[] {
+  let out = groups
+  for (const v of views) {
+    const part = p.dayParts ? partOfTime(v.slot.start) : 'none'
+    const key = TODAY_DAY_KEYS[part]
+    if (out.some((g) => g.key === key)) continue
+    const made = todayDayGroup(part, [], { today: p.today, parts: !!p.dayParts, heading: part === 'none' && out.length === 0 ? null : undefined })
+    const at = out.findIndex((g) => todayRank(g.key) > todayRank(key))
+    out = at < 0 ? [...out, made] : [...out.slice(0, at), made, ...out.slice(at)]
+  }
+  return out
+}
+
 /** Today and Upcoming, while they follow the clock: each slot of a listed day as one entry with its rows under it (fork: today-slot-rows D1, D2). */
 function withSlotRows(groups: ListGroup[], p: GroupInput): ListGroup[] {
   // Upcoming always groups by day (it offers no grouping), so only its order counts.
   const display = p.view === 'upcoming' && p.display ? { ...p.display, groupBy: 'day' as const } : p.display
   if ((p.view !== 'today' && p.view !== 'upcoming') || !p.slotViews || !followsClock(display)) return groups
   const dateOf = (g: ListGroup) => g.dropDay ?? (p.view === 'today' && Object.values(TODAY_DAY_KEYS).includes(g.key) ? p.today : null)
+  if (p.view === 'today') groups = withSlotHomes(groups, p.slotViews(p.today), p)
   const dates = [...new Set(groups.map(dateOf).filter((d): d is string => !!d))]
   return gatherSlotRows(groups, new Map(dates.map((d) => [d, p.slotViews!(d)])), {
     dateOf,

@@ -20,7 +20,10 @@ export type ZoneOf = (id: string) => 'before' | 'after' | null
 /** The slot drop for a drag of `task` over `target`, or null when the list's own drop applies. */
 export function slotDrop(groups: readonly ListGroup[], task: Task, target: string | null, zoneOf: ZoneOf): { indicator?: DropAt; drop: SlotDrop } | null {
   if (!target || task.completed_at) return null
-  const own = groups.flatMap((g) => g.rows).find((r) => r.task.id === task.id && r.depth === 0)?.slot
+  // As the day order: only a top-level row of the list's own moves (a subtask or a context row never joins a slot).
+  const origin = groups.flatMap((g) => g.rows).find((r) => r.task.id === task.id)
+  if (origin && (origin.depth > 0 || origin.contextual)) return null
+  const own = origin?.slot
   if (target.startsWith('slot:')) return { drop: { slot: target.slice('slot:'.length), before: null } }
   const id = target.startsWith('task:') ? target.slice('task:'.length) : null
   const at = id ? placeIn(groups, id) : null
@@ -60,11 +63,14 @@ type TodayDrops = NonNullable<DragSource['today']>
 type BaseDrops = { resolve: (...a: Parameters<TodayDrops['resolve']>) => { indicator?: DropAt; group?: string; drop: TodayListDrop } | null; move: (id: string, drop: TodayListDrop) => Promise<string | undefined> }
 
 /** Today's or Upcoming's drop with the slot drops in front (D5): a slot drop first, else the list's own. */
-export function withSlotDrops<B extends BaseDrops>(base: B | undefined, groups: () => readonly ListGroup[]): (Omit<B, 'resolve' | 'move'> & TodayDrops) | undefined {
+export function withSlotDrops<B extends BaseDrops>(base: B | undefined, groups: () => readonly ListGroup[], ticked: () => ReadonlySet<string>): (Omit<B, 'resolve' | 'move'> & TodayDrops) | undefined {
   if (!base) return undefined
   return {
     ...base,
     resolve: (task, target, y, gesture, x) => {
+      // Several ticked tasks move together through the list's own drop (manual-ordering).
+      const tick = ticked()
+      if (tick.has(task.id) && tick.size > 1) return base.resolve(task, target, y, gesture, x)
       // Upcoming's days answer as the day: the row under the pointer is the target.
       const row = target?.startsWith('drop:day:') ? document.elementFromPoint?.(x, y)?.closest('[data-task-id]')?.getAttribute('data-task-id') : null
       const slot = slotDrop(groups(), task, row ? `task:${row}` : target, (id) => {
@@ -72,8 +78,10 @@ export function withSlotDrops<B extends BaseDrops>(base: B | undefined, groups: 
         return z === 'before' || z === 'after' ? z : null
       })
       if (!slot) return base.resolve(task, target, y, gesture, x)
-      // Leaving keeps the list's line, so the pointer shows where the row goes.
-      return 'leave' in slot.drop ? { ...base.resolve(task, target, y, gesture, x), drop: slot.drop } : slot
+      if (!('leave' in slot.drop)) return slot
+      // Leaving keeps the list's line, without its note: the task keeps its date and part.
+      const line = base.resolve(task, target, y, gesture, x)?.indicator
+      return { ...(line ? { indicator: { id: line.id, zone: line.zone, ...(line.depth !== undefined ? { depth: line.depth } : {}) } } : {}), drop: slot.drop }
     },
     move: (id, drop) => (isSlotDrop(drop) ? applySlotDrop(id, drop) : base.move(id, drop)),
   }

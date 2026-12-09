@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ListGroup, ListRow } from '../../lib/listGroups'
 import type { Task } from '../../lib/types'
-import { slotDrop } from './slotDrop'
+import { slotDrop, withSlotDrops } from './slotDrop'
 
 const task = (id: string): Task => ({ id, title: id, due: { date: '2026-11-13' }, completed_at: null, deleted_at: null }) as Task
 const row = (id: string, slot?: string, depth = 0): ListRow => ({ task: task(id), depth, parent: null, hasChildren: false, collapsed: false, breadcrumb: null, ...(slot ? { slot } : {}) })
@@ -33,5 +33,25 @@ describe('slotDrop (fork: today-slot-rows D5)', () => {
   it('a free task over a free row is not a slot drop', () => {
     expect(slotDrop(groups, task('loose'), 'task:loose2', upper)).toBeNull()
     expect(slotDrop(groups, task('loose'), null, upper)).toBeNull()
+  })
+})
+
+describe('slot drops keep the day order\'s guards (review)', () => {
+  it('a subtask or a context row is never a slot drop', () => {
+    expect(slotDrop(groups, task('b1'), 'task:a', upper)).toBeNull()
+    expect(slotDrop(groups, task('b1'), 'slot:s', upper)).toBeNull()
+    const ctx: ListGroup[] = [{ ...groups[0], rows: [{ ...row('k'), contextual: true }, ...groups[0].rows] }]
+    expect(slotDrop(ctx, task('k'), 'slot:s', upper)).toBeNull()
+  })
+  it('a drag of several ticked tasks is the list\'s own', () => {
+    const base = { resolve: vi.fn(() => null), move: vi.fn(async () => undefined) }
+    const wrapped = withSlotDrops(base, () => groups, () => new Set(['loose', 'loose2']))!
+    expect(wrapped.resolve(task('loose'), 'slot:s', 0, { start: 0, dx: 0, step: 1 } as never, 0)).toBeNull()
+    expect(base.resolve).toHaveBeenCalled()
+  })
+  it('leaving shows the list\'s line without its note, since the task keeps its date', () => {
+    const base = { resolve: vi.fn(() => ({ indicator: { id: 'loose2', zone: 'before' as const, note: 'Move to Tue' }, drop: { kind: 'day' as const, at: { before: 'loose2' } } })), move: vi.fn(async () => undefined) }
+    const wrapped = withSlotDrops(base, () => groups, () => new Set<string>())!
+    expect(wrapped.resolve(task('a'), 'task:loose2', 0, { start: 0, dx: 0, step: 1 } as never, 0)).toEqual({ indicator: { id: 'loose2', zone: 'before' }, drop: { leave: 's' } })
   })
 })
