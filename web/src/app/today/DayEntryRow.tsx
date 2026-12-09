@@ -3,15 +3,13 @@
 // A habit with a time or a part of the day of its own is a row with its check-in mark, the
 // strip's behaviour (TodayStrip's HabitCard): the mark checks in, or adds a step to an amount;
 // the title opens the habit. Neither takes part in selection, drags, order or counts.
-import { useCallback, useMemo } from 'react'
 import { formatTime as formatWallTime } from '../../lib/dates'
 import { habitGoal, habitStep } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { DayEntry } from '../../lib/dayTimeline'
-import type { CalendarSubscription, Project, Task } from '../../lib/types'
+import type { CalendarSubscription, Task } from '../../lib/types'
 import { act } from '../actionError'
-import { TimedEvent, type TodayCalendar } from '../calendar/TodayAgenda'
-import { useNowMinutes } from '../calendar/useNowMinutes'
+import { TimedEvent } from '../calendar/TodayAgenda'
 import { DayMark } from '../habits/DayMark'
 import { addStepName, habitHue } from '../habits/habitText'
 import { checkInWithUndo, uncheckWithUndo } from '../habits/habitUndo'
@@ -26,16 +24,7 @@ export interface DayEntryContext {
   projectColor: (projectId: string | null | undefined) => string | null
 }
 
-/** Today's entry renderer for the list (undefined on other lists): one keyed row per entry. */
-export function useDayEntryRenderer(active: boolean, cal: TodayCalendar, zone: string | undefined, projects: readonly Project[]) {
-  const now = useNowMinutes()
-  const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
-  const ctx = useMemo((): DayEntryContext => ({ subMap: cal.subMap, zone, now, projectColor: (id) => (id ? colours.get(id) ?? null : null) }), [cal.subMap, zone, now, colours])
-  const render = useCallback((entry: DayEntry) => <DayEntryRow key={entry.key} entry={entry} ctx={ctx} />, [ctx])
-  return active ? render : undefined
-}
-
-export function DayEntryRow({ entry, ctx }: { entry: DayEntry; ctx: DayEntryContext }) {
+export default function DayEntryRow({ entry, ctx }: { entry: DayEntry; ctx: DayEntryContext }) {
   if (entry.kind === 'event') {
     const b = entry.block
     return (

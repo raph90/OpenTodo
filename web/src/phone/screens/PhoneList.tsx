@@ -37,7 +37,7 @@ import { doneToday, glanceOf, TodayGlance } from '../components/TodayGlance'
 import { BarProgressContext } from '../chrome'
 import { useDayClosed } from '../dayClosed'
 import { WeekStrip } from '../components/WeekStrip'
-import { useDayEntryRenderer } from '../../app/today/DayEntryRow'
+import { useDayEntryRenderer } from '../../app/today/useDayEntryRenderer'
 
 
 const NO_DONE = new Map<string, never[]>()

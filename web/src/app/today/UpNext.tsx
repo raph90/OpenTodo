@@ -33,18 +33,23 @@ export function openUpNext(n: UpNext, openTask: (id: string) => void): void {
   row?.querySelector<HTMLElement>('button')?.focus()
 }
 
-/** The desktop line under Today's title: "Up next · 09:00 · Stretch". Nothing when nothing is next. */
-export function UpNextLine({ listed, entries, today, openTask }: { listed: readonly Task[]; entries: readonly DayEntry[]; today: string; openTask: (id: string) => void }) {
+/**
+ * On desktop, Up next joins the date line beside Today's title ("· Up next 09:00 Stretch"), so
+ * the page keeps the header and the quick add as its only rows above the list (header-diet).
+ * Loaded lazily, outside the first load. Nothing when nothing is next.
+ */
+export default function UpNextLead({ listed, entries, today, openTask }: { listed: readonly Task[]; entries: readonly DayEntry[]; today: string; openTask: (id: string) => void }) {
   const next = useUpNext(listed, entries, today)
   if (!next) return null
   return (
-    <p className="-mt-2 mb-3 flex min-w-0 items-center gap-1.5 text-meta" data-up-next={next.kind}>
+    <span className="ms-2 inline-flex min-w-0 max-w-full items-baseline gap-1.5" data-up-next={next.kind}>
+      <span aria-hidden>·</span>
       <span className="shrink-0 font-medium text-accent">{t('Up next')}</span>
       {next.time && <span className="shrink-0 tabular-nums text-muted">{formatWallTime(next.time)}</span>}
       <button type="button" onClick={() => openUpNext(next, openTask)} data-up-next-open
         className="min-w-0 truncate rounded-control text-start text-default hover:underline focus-visible:outline-2 focus-visible:outline-focus">
         {upNextTitle(next)}
       </button>
-    </p>
+    </span>
   )
 }

@@ -4,11 +4,13 @@
 // and phone-lists D1), shared with the phone list; this file draws the header, the add
 // row, the rows (TaskRow) and the bodies for the list, the board and the timeline.
 import { TodayStrip } from './habits/TodayStrip'
-import { useDayEntryRenderer } from './today/DayEntryRow'
-import { UpNextLine } from './today/UpNext'
+import { useDayEntryRenderer } from './today/useDayEntryRenderer'
+
+/** Up next beside Today's date line on desktop (fork: today-timeline), outside the first load. */
+const UpNextLead = lazy(() => import('./today/UpNext'))
 import { CloseDayRow } from './CloseDayRow'
 import { Suspense, useRef, type CSSProperties } from 'react'
-import { preloadable } from '../lib/lazy'
+import { lazy, preloadable } from '../lib/lazy'
 import { ProjectCalendarLayout } from './task-list/listExtras'
 import { t } from '../lib/i18n'
 import { completedOpenKey, flatRow } from '../lib/listGroups'
@@ -110,7 +112,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
               phone={phone ? { slots: phoneActions.slots, groups: phoneGroups(phoneActions.projectItems) } : undefined}
               menuGroups={phoneGroups(phoneActions.projectItems.filter((i) => !i.id.startsWith('layout-') && (i.id !== 'select' || !fine)))} />
           ) : (
-            <ListHeader route={route} title={title} label={currentLabel} meta={meta} subtitle={methodSubtitle} briefing={briefing} actions={pageActions} phone={phone ? phoneActions : null} agenda={agenda.toggle} upcomingEvents={upcomingCal.toggle} />
+            <ListHeader route={route} title={title} label={currentLabel} meta={route.view === 'today' && !phone ? <>{meta}<Suspense fallback={null}><UpNextLead listed={s.listedTasks} entries={s.dayEntries} today={today} openTask={(id) => { setSelectedId(id); setOpenId(id) }} /></Suspense></> : meta} subtitle={methodSubtitle} briefing={briefing} actions={pageActions} phone={phone ? phoneActions : null} agenda={agenda.toggle} upcomingEvents={upcomingCal.toggle} />
           )}
 
           {route.view !== 'completed' && (
@@ -121,7 +123,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
               )}
             </div>
           )}
-          {route.view === 'today' && !phone && <UpNextLine listed={s.listedTasks} entries={s.dayEntries} today={today} openTask={(id) => { setSelectedId(id); setOpenId(id) }} />}{agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} omit={habitsInList} />}
+          {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} omit={habitsInList} />}
 
           <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked}
             onMenuOpenChange={actions.onOpenChange} startPicker={actions.picker} onDone={selectMode ? () => setSelectMode(false) : undefined} />

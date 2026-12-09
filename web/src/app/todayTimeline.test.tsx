@@ -70,7 +70,8 @@ describe('Up next', () => {
     navigate({ view: 'today' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     await waitFor(() => document.querySelector('[data-up-next]')?.getAttribute('data-up-next') === 'habit', 'Up next')
-    expect(document.querySelector('[data-up-next]')!.textContent).toBe('Up next09:00Stretch')
+    // Beside the date line in the header, not a row of its own (header-diet).
+    expect(document.querySelector('[data-page-header] [data-up-next]')!.textContent).toBe('·Up next09:00Stretch')
     await click(document.querySelector<HTMLElement>('[data-up-next-open]')!)
     expect(location.pathname).toBe(`/habits/${stretch}`)
     await r.unmount()
