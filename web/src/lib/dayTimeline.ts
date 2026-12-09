@@ -118,14 +118,17 @@ export function placeDayEntries(groups: ListGroup[], entries: readonly DayEntry[
       if (i < 0) i = out.length
       out.splice(i, 0, created)
     }
-    out[i] = { ...out[i], entries: anchor(out[i], list, o.timeOf) }
+    out[i] = { ...out[i], entries: [...(out[i].entries ?? []), ...anchor(out[i], list, o.timeOf)] }
   }
   return out
 }
 
 /** Each entry before the first top-level row that is later in the day, else at the end. */
 function anchor(g: ListGroup, entries: DayEntry[], timeOf: (task: Task) => string | null): PlacedEntry[] {
-  const tops = g.rows.filter((r) => r.depth === 0 && !r.contextual).map((r) => ({ id: r.task.id, time: timeOf(r.task) ?? LAST }))
+  // A slot's rows stand at the slot's start: only the first is an anchor, before the slot row (fork: today-slot-rows).
+  const slotStart = new Map((g.entries ?? []).flatMap((e) => (e.entry.kind === 'slot' ? [[e.entry.view.slot.id, e.entry.time] as const] : [])))
+  const tops = g.rows.filter((r, i) => r.depth === 0 && !r.contextual && (!r.slot || g.rows.findIndex((x) => x.slot === r.slot) === i))
+    .map((r) => ({ id: r.task.id, time: (r.slot ? slotStart.get(r.slot) : null) ?? timeOf(r.task) ?? LAST }))
   return entries.map((entry) => ({ entry, before: tops.find((r) => r.time > (entry.time ?? LAST))?.id ?? null }))
 }
 

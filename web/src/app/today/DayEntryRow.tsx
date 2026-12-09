@@ -39,7 +39,7 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
       </li>
     )
   }
-  if (entry.kind === 'slot') return null
+  if (entry.kind === 'slot') return <li data-day-entry="slot" data-entry-key={entry.key}>{entry.view.slot.title}</li>
   const project = ctx.projectOf(entry.task.project_id)
   return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} />
 }

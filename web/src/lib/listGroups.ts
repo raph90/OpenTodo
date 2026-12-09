@@ -5,7 +5,7 @@
 // the live data; tests call them directly.
 import { REQUEST_STATUSES, requestStatusOf, type RequestStatus } from './requests'
 import { nextWaiting, waitingTimeSensitive } from './closedList'
-import { formatDateHeading, formatTime, type ResolvedDateTime } from './dates'
+import { formatDateHeading, formatTime, localDueOf, type ResolvedDateTime } from './dates'
 import type { Projection } from './occurrences'
 import type { PlacedEntry } from './dayTimeline'
 import { inboxTasks, isInboxTask, isPlaced, type InboxParentOf } from './inbox'
@@ -22,7 +22,9 @@ import { fieldSortId, type FieldDef, type Label, type Project, type Section, typ
 import { compareTasks, groupTasks, inAnytime, inLater, inToday, inUpcoming, isSomeday, noProjectHeading } from './views'
 import { compareManual } from './viewOrder'
 import type { ListDisplay } from './listDisplay'
-import type { DayPart } from './dayParts'
+import { partOfTime, type DayPart } from './dayParts'
+import { followsClock, gatherSlotRows } from './slotRows'
+import type { SlotView } from './slots'
 import { linkedPlaceId } from './locations'
 import { spanOf } from './span'
 import { locateById, noteChanges, patchOrdered, patchSorted, type TaskChange } from './taskDelta'
@@ -533,6 +535,8 @@ export interface GroupInput {
    * (calendar-slots D8). Today's and Upcoming's Due date order sorts the task at it (slot-list-order D1).
    */
   slotStart?: (task: Task) => string | null
+  /** A day's calendar slots, for gathering their rows while Today or Upcoming follows the clock (fork: today-slot-rows D2). */
+  slotViews?: (date: string) => SlotView[]
 }
 
 /** A project's sub-projects as its list shows them (subproject-inline D1). */
@@ -698,7 +702,21 @@ function markSubtaskAdds(rows: ListRow[]): void {
 export function listGroups(p: GroupInput): ListGroup[] {
   const groups = [...subProjectGroups(p), ...listGroupsInner(p)]
   for (const g of groups) markSubtaskAdds(g.rows)
-  return groups
+  return withSlotRows(groups, p)
+}
+
+/** Today and Upcoming, while they follow the clock: each slot of a listed day as one entry with its rows under it (fork: today-slot-rows D1, D2). */
+function withSlotRows(groups: ListGroup[], p: GroupInput): ListGroup[] {
+  // Upcoming always groups by day (it offers no grouping), so only its order counts.
+  const display = p.view === 'upcoming' && p.display ? { ...p.display, groupBy: 'day' as const } : p.display
+  if ((p.view !== 'today' && p.view !== 'upcoming') || !p.slotViews || !followsClock(display)) return groups
+  const dateOf = (g: ListGroup) => g.dropDay ?? (p.view === 'today' && Object.values(TODAY_DAY_KEYS).includes(g.key) ? p.today : null)
+  const dates = [...new Set(groups.map(dateOf).filter((d): d is string => !!d))]
+  return gatherSlotRows(groups, new Map(dates.map((d) => [d, p.slotViews!(d)])), {
+    dateOf,
+    partKeyOf: p.dayParts ? (start) => TODAY_DAY_KEYS[partOfTime(start)] : null,
+    timeOf: (task) => localDueOf(task.due)?.time ?? p.slotStart?.(task) ?? null,
+  })
 }
 
 function listGroupsInner(p: GroupInput): ListGroup[] {

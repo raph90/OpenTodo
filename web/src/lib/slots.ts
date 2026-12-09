@@ -174,6 +174,12 @@ export function useSlotStart(): ((task: Pick<Task, 'id' | 'due' | 'deleted_at'>)
   return useMemo(() => (slots.length ? (task) => (task.due?.time ? null : slotOf(task, slots)?.start ?? null) : undefined), [slots])
 }
 
+/** A day's slot views for Today's and Upcoming's slot rows (fork: today-slot-rows D2); undefined without slots. */
+export function useSlotViews(tasks: ReadonlyMap<string, Task>): ((date: string) => SlotView[]) | undefined {
+  const slots = useSlots()
+  return useMemo(() => (slots.length ? (date: string) => slotsOnDate(slots, date, tasks) : undefined), [slots, tasks])
+}
+
 // ---- batches (design D3, D5) ----
 
 export type SlotBatch = { changes: ProposedChange[]; label: string } | { error: string }
