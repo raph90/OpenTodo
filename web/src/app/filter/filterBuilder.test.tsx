@@ -185,3 +185,13 @@ describe('conditionText', () => {
     expect(words('no "cost"')).toBe('cost is empty')
   })
 })
+
+describe('a new project condition (fork: project-filter-subprojects)', () => {
+  it('includes sub-projects unless switched off, so filtering Today by a project shows its sub-projects\' tasks', () => {
+    const draft = { ...draftOf(null), kind: 'project' as const, name: 'Home' }
+    expect(draft.descendants).toBe(true)
+    expect(formatQuery(leafOf(draft)!)).toBe('##Home')
+    // An existing condition keeps what it was.
+    expect(draftOf({ kind: 'project', name: 'Home', descendants: false, pos: 0 }).descendants).toBe(false)
+  })
+})

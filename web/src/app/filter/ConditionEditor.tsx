@@ -110,8 +110,10 @@ function dateOf(d: Draft): DateExpr | null {
 }
 
 export function draftOf(leaf: Leaf | null): Draft {
+  // A new project condition includes sub-projects (##), which filtering a list by a project
+  // usually means; the switch turns it off (fork: project-filter-subprojects).
   const d: Draft = {
-    kind: 'label', name: '', descendants: false, priority: 1, op: '<=', when: 'today', n: '3', weekday: 1, iso: '',
+    kind: 'label', name: '', descendants: true, priority: 1, op: '<=', when: 'today', n: '3', weekday: 1, iso: '',
     keyword: 'overdue', text: '', duration: '', value: '', energy: 'deep', request: 'new', assignee: 'me', occurrence: false,
   }
   if (!leaf) return d
