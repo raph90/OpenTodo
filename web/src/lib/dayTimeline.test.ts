@@ -132,3 +132,35 @@ describe('upNext', () => {
     expect(upNext([breakfast, loose], dentist, TODAY, '16:00')).toMatchObject({ kind: 'task', time: null, task: { title: 'Loose' } })
   })
 })
+
+describe('a habit with several reminder times (fork: habit-reminder-instances)', () => {
+  const water = habit('Drink water', { due: { date: TODAY, time: '10:50' }, habit_amount: 3, habit_step: 1 } as Partial<Task>)
+  const meds = habit('Take medication', { due: { date: TODAY, time: '08:00' } })
+  const times = (x: Task) => (x.id === water.id ? ['10:50', '14:00', '18:00'] : x.id === meds.id ? ['08:00', '20:00'] : [])
+
+  it('is one entry per reminder time, in time order', () => {
+    const entries = habitEntries([water, meds], new Set(), { timesOf: times, doneOf: () => 0 })
+    expect(entries.map((e) => [label(e), e.time, e.key])).toEqual([
+      ['Drink water', '10:50', `habit:${water.id}@10:50`],
+      ['Drink water', '14:00', `habit:${water.id}@14:00`],
+      ['Drink water', '18:00', `habit:${water.id}@18:00`],
+      ['Take medication', '08:00', `habit:${meds.id}@08:00`],
+      ['Take medication', '20:00', `habit:${meds.id}@20:00`],
+    ])
+  })
+
+  it('leaves out the instances already done: an amount of 2 covers 10:50 and 14:00', () => {
+    const entries = habitEntries([water], new Set(), { timesOf: times, doneOf: () => 2 })
+    expect(entries.map((e) => e.time)).toEqual(['18:00'])
+  })
+
+  it('a habit with one reminder time or none stays one entry', () => {
+    const run = habit('Run', { due: { date: TODAY, time: '07:00' } })
+    expect(habitEntries([run], new Set(), { timesOf: () => ['07:00'], doneOf: () => 0 }).map((e) => e.key)).toEqual([`habit:${run.id}`])
+  })
+
+  it('Up next names the next open instance', () => {
+    const entries = habitEntries([water], new Set(), { timesOf: times, doneOf: () => 1 })
+    expect(upNext([], entries, TODAY, '12:00')).toMatchObject({ kind: 'habit', time: '14:00' })
+  })
+})

@@ -33,16 +33,16 @@ export default function DayEntryRow({ entry, ctx }: { entry: DayEntry; ctx: DayE
       </li>
     )
   }
-  return <HabitEntryRow task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, ctx.projectColor(entry.task.project_id))} />
+  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, ctx.projectColor(entry.task.project_id))} />
 }
 
-function HabitEntryRow({ task, kept, time, hue }: { task: Task; kept: boolean; time: string | null; hue: string }) {
+function HabitEntryRow({ entryKey, task, kept, time, hue }: { entryKey: string; task: Task; kept: boolean; time: string | null; hue: string }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   return (
     // A task row's anatomy (TaskRow): the lead slot, the 20 px circle, the time column, then the
     // title, so a habit's mark, time and title line up with the tasks around it.
-    <li data-day-entry="habit" data-entry-key={`habit:${task.id}`} data-kept={kept || undefined} data-hue={hue}
+    <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue}
       className="flex min-h-10 items-center gap-2 px-2 py-1">
       <span className="row-lead flex h-5" aria-hidden />
       <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">

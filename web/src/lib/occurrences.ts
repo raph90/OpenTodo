@@ -135,6 +135,36 @@ export function projectedOccurrences(series: readonly Task[], records: readonly 
   return series.flatMap((task) => occurrencesInRange(task, records, today, from, to, zone).projections)
 }
 
+/**
+ * A habit with two or more reminder times on the calendar (fork: habit-reminder-instances): each
+ * of its projections becomes a block at every reminder time, and its own day (the series' block,
+ * at its due time) gains blocks at its other times. They last the habit's estimate and are fixed:
+ * not actionable, so no drag or menu (their ids carry a `~HHMM` suffix). Others are unchanged.
+ */
+export function withReminderInstances(projections: readonly Projection[], series: readonly Task[], timesOf: (habit: Task) => readonly string[], from: string, to: string): Projection[] {
+  const multi = new Map<string, { s: Task; times: string[] }>()
+  for (const s of series) {
+    const times = s.habit ? [...new Set(timesOf(s))].sort() : []
+    if (times.length >= 2) multi.set(s.id, { s, times })
+  }
+  if (multi.size === 0) return [...projections]
+  const instance = (p: Projection, s: Task, time: string): Projection =>
+    ({ ...p, id: `${p.id}~${time.replace(':', '')}`, time, estimate_minutes: s.estimate_minutes ?? null, actionable: false })
+  const out: Projection[] = []
+  for (const p of projections) {
+    const m = multi.get(p.seriesId)
+    if (m) for (const time of m.times) out.push(instance(p, m.s, time))
+    else out.push(p)
+  }
+  for (const { s, times } of multi.values()) {
+    const due = s.due?.date
+    if (!due || due < from || due > to) continue
+    const base: Projection = { id: `proj:${s.id}:${due}`, seriesId: s.id, date: due, occurrence: due, title: s.title, estimate_minutes: s.estimate_minutes ?? null, priority: s.priority, position: s.position, project_id: s.project_id ?? null, habit: true }
+    for (const time of times) if (time !== s.due?.time) out.push(instance(base, s, time))
+  }
+  return out
+}
+
 /** A projection's id is `proj:<series>:<floating date>`. */
 export const isProjectionId = (id: string): boolean => id.startsWith('proj:')
 

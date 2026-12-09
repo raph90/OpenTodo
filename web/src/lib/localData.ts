@@ -459,6 +459,12 @@ export function useSectionPlace(sectionId: string | null | undefined, projectId:
 
 const NO_REMINDERS: Reminder[] = []
 
+/** The live reminders of several tasks, deleted ones left out (fork: habit-reminder-instances). */
+export function useRemindersOf(taskIds: readonly string[]): Reminder[] {
+  const key = taskIds.join()
+  return useLiveQuery(() => (key ? db.reminders.where('task_id').anyOf(key.split(',')).filter((r) => !r.deleted_at).toArray() : NO_REMINDERS), [key], NO_REMINDERS)
+}
+
 /** Every reminder row of a task, deleted ones too. */
 export function useReminderRows(taskId: string | null | undefined): Reminder[] {
   return useLiveQuery(() => (taskId ? db.reminders.where('task_id').equals(taskId).toArray() : NO_REMINDERS), [taskId], NO_REMINDERS)

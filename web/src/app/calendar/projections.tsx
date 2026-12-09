@@ -12,8 +12,9 @@ import { formatDate, formatTime as formatWallTime } from '../../lib/dates'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
-import { useMembershipMap } from '../../lib/localData'
-import { MAX_PROJECTIONS, projectedOccurrences, type Projection } from '../../lib/occurrences'
+import { useMembershipMap, useRemindersOf } from '../../lib/localData'
+import { MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
+import { remindAlsoOf, remindTimeOf } from '../../lib/habitReminders'
 import { planSeries } from '../../lib/plan'
 import { roleOf } from '../../lib/sharing'
 import type { Project, Task } from '../../lib/types'
@@ -31,7 +32,7 @@ const OccurrenceMenu = lazy(() => import('./occurrenceMenu'))
  * none while `on` is false. `raw` are the stored rows (the walk and the record count
  * read them), `viewed` the same rows in the viewer's zone by id.
  */
-export function useProjections({ on, raw, viewed, projects, keeps, today, from, to, zone }: {
+export function useProjections({ on, raw, viewed, projects, keeps, today, from, to, zone, reminderInstances = false }: {
   on: boolean
   raw: readonly Task[]
   viewed: ReadonlyMap<string, Task>
@@ -41,16 +42,26 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
   from: string
   to: string
   zone?: string
+  /** Day and Week: a habit with several reminder times gets a block at each (fork: habit-reminder-instances). */
+  reminderInstances?: boolean
 }): Projection[] {
   const memberships = useMembershipMap()
+  const habitIds = useMemo(() => (on && reminderInstances ? raw.filter((x) => x.habit && !x.deleted_at && !x.completed_at).map((x) => x.id) : []), [on, reminderInstances, raw])
+  const reminders = useRemindersOf(habitIds)
   return useMemo(() => {
     if (!on || from > to) return []
     const series = planSeries(raw, projects).filter((task) => !keeps || keeps(viewed.get(task.id) ?? task))
     const projectOf = new Map(series.map((s) => [s.id, s.project_id]))
     // Who may act on a projection (series-exceptions D4): an editor of a calendar series.
-    return projectedOccurrences(series, raw, today, from, to, zone)
+    const projected = projectedOccurrences(series, raw, today, from, to, zone)
       .map((p) => ({ ...p, actionable: !p.afterCompletion && roleOf(projectOf.get(p.seriesId), memberships) !== 'viewer' }))
-  }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships])
+    if (!reminderInstances) return projected
+    const timesOf = (x: Task) => {
+      const own = reminders.filter((r) => r.task_id === x.id)
+      return [remindTimeOf(x, own), ...remindAlsoOf(x, own)].filter(Boolean)
+    }
+    return withReminderInstances(projected, series, timesOf, from, to)
+  }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships, reminderInstances, reminders])
 }
 
 /**
