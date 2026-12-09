@@ -23,9 +23,9 @@ Every list shows the same tasks, groups and order as on a computer.
 - **Tap, swipe, hold.** Tap a task to open it or its circle to complete it with **Undo**. Swipe right to complete. Swipe left briefly to edit the title in place or farther to schedule. Hold and release for the task menu, or hold and move to reorder a list you order by hand.
 - **The menu.** The bar's menu holds **Display options**, filters, **Select tasks** and the list's own items, such as Today's limit and a project's layout.
 - **Selecting.** **Select tasks** turns the circles into tick boxes. The bar at the bottom acts on the ticked tasks; **Close** ends the selection.
-- **Adding.** The add button adds to the list on screen; a list has no add field of its own. A task's menu has **Add task below** and **Add subtask**.
+- **Adding.** The add button adds to the list on screen; lists have no add field. A task's menu has **Add task below** and **Add subtask**.
 - **Each list's own parts** stay, such as Today's briefing and the Inbox's **Process**.
-- **At a glance.** Today opens with cards for what is up next, done and late; Upcoming with the next seven days. Tap one to go there; **Reschedule** moves every late task at once.
+- **At a glance.** Today opens with cards for what's next (a task, habit or event), done and late; Upcoming with the next seven days. Tap one to go there; **Reschedule** moves every late task at once.
 - **Shortcuts.** Drag a task onto a day of Upcoming's week. Hold **Today** in the tab bar for the day's next task, **Inbox** to add one.
 
 ## The task page

@@ -223,11 +223,15 @@ describe('the agenda', () => {
     const r = await openToday()
     await waitFor(() => !!agenda())
     expect(agenda()!.getAttribute('aria-label')).toBe('Calendar events today')
+    // All-day events stay above the list; timed ones are rows among the tasks, in start order (fork: today-timeline D2).
     const ids = [...agenda()!.querySelectorAll('[data-agenda-event]')].map((e) => e.getAttribute('data-agenda-event'))
     // The disabled "Family" calendar never shows.
-    expect(ids).toEqual(['conf', 'standup', 'review', 'focus'])
+    expect(ids).toEqual(['conf'])
     expect(agenda()!.querySelector('[data-agenda-all-day] [data-agenda-event="conf"]')!.textContent).toContain('Conference')
-    const row = (id: string) => agenda()!.querySelector<HTMLButtonElement>(`[data-agenda-event="${id}"]`)!
+    await waitFor(() => document.querySelectorAll('[data-day-entry="event"]').length === 3, 'three timed events in the list')
+    const timed = [...document.querySelectorAll('[data-day-entry="event"] [data-agenda-event]')].map((e) => e.getAttribute('data-agenda-event'))
+    expect(timed).toEqual(['standup', 'review', 'focus'])
+    const row = (id: string) => document.querySelector<HTMLButtonElement>(`[data-day-entry="event"] [data-agenda-event="${id}"]`)!
     expect(row('standup').textContent).toBe('09:00–09:15Standup, Work, Ended')
     expect(row('standup').hasAttribute('data-past')).toBe(true)
     expect(row('standup').className).toContain('ui-event-past')
@@ -244,9 +248,10 @@ describe('the agenda', () => {
     await seed([review])
     await setTodayEventsShown(true)
     const r = await openToday()
-    await waitFor(() => !!agenda())
+    // A timed event is a row among the tasks (fork: today-timeline D2).
+    await waitFor(() => !!document.querySelector('[data-day-entry="event"] [data-agenda-event="review"]'))
     const before = await db.outbox.count()
-    const button = agenda()!.querySelector<HTMLButtonElement>('[data-agenda-event="review"]')!
+    const button = document.querySelector<HTMLButtonElement>('[data-day-entry="event"] [data-agenda-event="review"]')!
     expect(button.getAttribute('aria-haspopup')).toBe('dialog')
     button.focus()
     await click(button)

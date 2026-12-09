@@ -37,6 +37,7 @@ import { doneToday, glanceOf, TodayGlance } from '../components/TodayGlance'
 import { BarProgressContext } from '../chrome'
 import { useDayClosed } from '../dayClosed'
 import { WeekStrip } from '../components/WeekStrip'
+import { useDayEntryRenderer } from '../../app/today/useDayEntryRenderer'
 
 
 const NO_DONE = new Map<string, never[]>()
@@ -56,7 +57,8 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
   const s = useListScreen(route, userId, userRole)
   const { m, rows, taskGroups, groups, projectId, today, isReadOnly, upcomingCal, selectedId, revealed, setRevealed, collapsedGroups, summarised,
     selection, ticked, contextIds, inline, ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, rowMenu, ownOrder, manual, drag, own, hiddenDone, showCompleted,
-    completedNarrowed, currentProject, currentLabel, currentPlace, phoneActions, agenda } = s
+    completedNarrowed, currentProject, currentLabel, currentPlace, phoneActions, agenda, habitsInList } = s
+  const renderEntry = useDayEntryRenderer(route.view === 'today', agenda.cal, m.zone, m.projects) // timed habits and events among Today's rows (fork: today-timeline)
   const coarse = useMediaQuery('(pointer: coarse)')
   const renderRow = useRowRenderer({
     view: route.view, labelId: route.view === 'label' ? route.id : undefined, userId, projectMap: m.projectMap, labelMap: m.labelMap, memberMap: m.memberMap, selectedId, progress: m.progress, blocked: m.blocked, flow: m.flow,
@@ -101,7 +103,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
             <ListHeader route={route} title={s.title} label={currentLabel} meta={s.meta} subtitle={s.methodSubtitle} briefing={isToday ? withoutLate(s.briefing) : s.briefing} briefBriefing actions={null} phone={phoneActions} agenda={agenda.toggle} upcomingEvents={upcomingCal.toggle} />
           )}
 
-          {route.view === 'today' && <TodayGlance listed={s.listedTasks} all={m.allTasks} late={late} today={today}
+          {route.view === 'today' && <TodayGlance listed={s.listedTasks} all={m.allTasks} late={late} today={today} entries={s.dayEntries}
             onLate={() => s.listRoot.current?.querySelector('[data-group="earlier"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             onDone={!groups.some((g) => g.key === 'done') ? undefined : () => {
               // Open the Done today group, folded by default, then bring it into view (phone-calm D6).
@@ -110,7 +112,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
             }} />}
           {route.view === 'upcoming' && <WeekStrip today={today} counts={new Map(groups.map((g) => [g.key, g.count ?? g.rows.length]))}
             onDay={(date) => s.listRoot.current?.querySelector(`[data-group="${date}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />}
-          {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}
+          {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} omit={habitsInList} />}
 
           {/* Close ends the selection whole (phone-lists "Selecting tasks"): nothing stays ticked behind rows that show their checks again. */}
           <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked}
@@ -134,7 +136,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
             doneBySection={m.showCompleted ? NO_DONE : m.doneBySection} revealed={revealed}
             completed={m.showCompleted && projectId ? { tasks: m.completedTasks, open: m.completedOpen, onToggle: () => m.toggleCollapsed(completedOpenKey(projectId)) } : undefined} toggleCollapsed={m.toggleCollapsed} collapsedGroups={collapsedGroups} projects={m.projects} labels={m.labels}
             earlierActions={route.view === 'today' || m.upcomingToday ? earlierActions : undefined}
-            eventsFor={upcomingCal.eventsFor} summarised={summarised}
+            eventsFor={upcomingCal.eventsFor} summarised={summarised} renderEntry={renderEntry}
             onReveal={(key) => setRevealed((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n })} />
 
           {upcomingCal.hasEvents && <UpcomingEventsNote status={upcomingCal.status} fetchedAt={upcomingCal.fetchedAt} />}

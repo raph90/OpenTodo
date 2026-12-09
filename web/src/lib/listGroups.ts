@@ -7,6 +7,7 @@ import { REQUEST_STATUSES, requestStatusOf, type RequestStatus } from './request
 import { nextWaiting, waitingTimeSensitive } from './closedList'
 import { formatDateHeading, formatTime, type ResolvedDateTime } from './dates'
 import type { Projection } from './occurrences'
+import type { PlacedEntry } from './dayTimeline'
 import { inboxTasks, isInboxTask, isPlaced, type InboxParentOf } from './inbox'
 import { assignedToSomeoneElse, compareDueWithParts, groupToday, partRank, groupUpcoming, projectOpenList, todayList, upcomingList, upcomingWithToday, withoutArchived } from './dayLists'
 import { appendTo, groupBy } from './collections'
@@ -109,6 +110,8 @@ export interface ListGroup {
   laterOf?: string
   /** Upcoming's projected occurrences of the day, after its rows and outside its count (series-occurrences D4). */
   projected?: Projection[]
+  /** Today's timed habits and calendar events in this day group, each anchored to a row, outside its count (today-timeline D3). */
+  entries?: PlacedEntry[]
   /** A sub-project's row in its parent's Sub-projects group (subproject-inline D1); its rows are its own open tasks while it is open. */
   subProject?: string
   /** The sub-project's depth below the group (subproject-inline D3). */
@@ -929,11 +932,6 @@ function todayGroups(p: GroupInput, row: (task: Task) => ListRow, inUpcoming = f
   const context = !inUpcoming && d?.subtasks ? todayContextChildren(p) : undefined
   const dayTree = (list: Task[]) => dayRows(p, list, order, !!d?.subtasks, row, context)
   const g: ListGroup[] = []
-  // In Upcoming the part headings take no drops: a drop there would change the part and leave the date (D3).
-  // In Today a line in a part writes that part (day-manual-order D2).
-  const drop = (part: DayPart | 'none') => (inUpcoming ? {} : {
-    ...(parts ? { dropPart: part } : {}), daySlot: PART_SLOTS[part],
-  })
   if (focus.length) g.push({ key: 'focus', heading: t('Today’s focus'), rows: focus.map(row) })
   // Earlier and Blocked imply nothing: how late a task is stays visible on its row (calm-rows D3, page-rhythm D5).
   if (earlier.length) g.push({ key: 'earlier', heading: t('Earlier'), rows: rows(earlier) })
@@ -946,16 +944,34 @@ function todayGroups(p: GroupInput, row: (task: Task) => ListRow, inUpcoming = f
     const others = focus.length || earlier.length || morning.length || afternoon.length || evening.length
     // With day parts on an empty Today group is left out, unless the list would be empty without it.
     // In Upcoming the group is named, since Tomorrow follows, and left out when empty (D2).
-    if (inUpcoming ? day.length : !parts || day.length || !others) g.push({ key: 'today', heading: others || inUpcoming ? t('Today') : null, rows: withImplied(dayTree(day), { date: p.today }), ...drop('none') })
-    if (morning.length) g.push({ key: 'morning', heading: t('Morning'), rows: withImplied(dayTree(morning), { date: p.today, part: 'morning' }), ...drop('morning') })
-    if (afternoon.length) g.push({ key: 'afternoon', heading: t('Afternoon'), rows: withImplied(dayTree(afternoon), { date: p.today, part: 'afternoon' }), ...drop('afternoon') })
-    if (evening.length) g.push({ key: 'evening', heading: t('This Evening'), rows: withImplied(dayTree(evening), { date: p.today, evening: true }), ...drop('evening') })
+    const part = (key: DayPart | 'none', list: Task[], heading?: string | null) => todayDayGroup(key, dayTree(list), { today: p.today, parts, inUpcoming, heading })
+    if (inUpcoming ? day.length : !parts || day.length || !others) g.push(part('none', day, others || inUpcoming ? t('Today') : null))
+    if (morning.length) g.push(part('morning', morning))
+    if (afternoon.length) g.push(part('afternoon', afternoon))
+    if (evening.length) g.push(part('evening', evening))
   }
   if (waiting.length) {
     const folded = !p.collapsed.has(BLOCKED_OPEN_KEY)
     g.push({ key: 'blocked', heading: t('Blocked'), count: waiting.length, folded, openKey: BLOCKED_OPEN_KEY, rows: folded ? [] : rows(waiting) })
   }
   return [...g, ...closedListGroups(p, row)]
+}
+
+/** Today's day groups in their order, by key (day-parts D3); Upcoming's Today portion uses them too. */
+export const TODAY_DAY_KEYS: Record<DayPart | 'none', string> = { none: 'today', morning: 'morning', afternoon: 'afternoon', evening: 'evening' }
+
+/**
+ * One of Today's day groups (day-parts D3): Today (no part), Morning, Afternoon or This Evening,
+ * with the date and part its rows imply. In Today a line or a heading in a part writes that part
+ * (day-manual-order D2, day-parts D4); in Upcoming the headings take no drops, since a drop there
+ * would change the part and leave the date (upcoming-start-with-today D3). `heading` overrides
+ * the Today group's, which is unnamed when it is the only group.
+ */
+export function todayDayGroup(part: DayPart | 'none', rows: ListRow[], o: { today: string; parts: boolean; inUpcoming?: boolean; heading?: string | null }): ListGroup {
+  const implied: RowImplied = part === 'none' ? { date: o.today } : part === 'evening' ? { date: o.today, evening: true } : { date: o.today, part }
+  const heading = part === 'none' ? (o.heading === undefined ? t('Today') : o.heading) : part === 'morning' ? t('Morning') : part === 'afternoon' ? t('Afternoon') : t('This Evening')
+  const drop = o.inUpcoming ? {} : { ...(o.parts ? { dropPart: part } : {}), daySlot: PART_SLOTS[part] }
+  return { key: TODAY_DAY_KEYS[part], heading, rows: withImplied(rows, implied), ...drop }
 }
 
 /**

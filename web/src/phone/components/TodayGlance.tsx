@@ -13,11 +13,15 @@ import { formatMinutes } from '../../lib/duration'
 import { dayOf } from '../../lib/feed'
 import { t } from '../../lib/i18n'
 import { useMinuteNow } from '../../lib/timeEntries'
+import type { DayEntry } from '../../lib/dayTimeline'
 import type { Task } from '../../lib/types'
+import { openUpNext, upNextTitle, useUpNext } from '../../app/today/UpNext'
 import { Icon } from '../../ui'
 import { openTaskFromList } from '../transition'
 
 const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+
+const NO_ENTRIES: readonly DayEntry[] = []
 
 /** The tasks completed today, a skipped occurrence not counted. */
 export function doneToday(all: readonly Task[], today: string): number {
@@ -80,8 +84,10 @@ function DoneCard({ onClick, className, children }: { onClick?: () => void; clas
     : <div data-glance="done" className={className}>{children}</div>
 }
 
-export function TodayGlance({ listed, all, late, today, onLate, onDone, at }: {
+export function TodayGlance({ listed, all, late, today, onLate, onDone, at, entries = NO_ENTRIES }: {
   listed: readonly Task[]; all: readonly Task[]; late: number; today: string; onLate: () => void
+  /** Today's timed habits and events (fork: today-timeline), which Up next may name. */
+  entries?: readonly DayEntry[]
   /** Opens the Done today group (phone-calm D6); the card is a button while something was done. */
   onDone?: () => void
   /** A fixed time instead of the clock (a story). */
@@ -92,15 +98,17 @@ export function TodayGlance({ listed, all, late, today, onLate, onDone, at }: {
   const { formatTime } = useDateTimeFormat()
   const now = at ?? clock
   const g = useMemo(() => glanceOf(listed, all, late, today, now), [listed, all, late, today, now])
+  const next = useUpNext(listed, entries, today, now)
   if (!g.total && !g.late) return null
-  const time = g.next?.due?.time
+  const time = next?.time
   const soon = time ? minutesUntil(time, now) : null
   const left = Math.max(0, g.total - g.done)
   return (
     <div data-today-glance className="mb-5 grid grid-cols-2 gap-2.5">
       {/* With one open task the row under the cards is the same task (phone-ease D1). */}
-      {g.next && g.open > 1 && (
-        <button type="button" data-glance="next" onClick={() => openTaskFromList(g.next!.id)}
+      {/* A habit or an event is worth the card even beside a single open task (fork: today-timeline D3). */}
+      {next && (next.kind !== 'task' || g.open > 1) && (
+        <button type="button" data-glance="next" data-up-next={next.kind} onClick={() => openUpNext(next, openTaskFromList)}
           className={`${CARD} press-selected col-span-2 items-center gap-4 bg-linear-to-b from-accent-soft via-surface to-surface dark:via-raised dark:to-raised`}>
           <span className="flex shrink-0 flex-col items-start">
             <span className={`${KICKER} text-accent`}>{t('Up next')}</span>
@@ -110,7 +118,7 @@ export function TodayGlance({ listed, all, late, today, onLate, onDone, at }: {
             {soon !== null && soon > 0 && <span className={LABEL}>{t('in {time}', { time: formatMinutes(soon) })}</span>}
           </span>
           <span aria-hidden className="w-0.5 self-stretch rounded-full bg-accent/30" />
-          <span className="line-clamp-2 min-w-0 flex-1 text-title text-strong">{g.next.title}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-title text-strong">{upNextTitle(next)}</span>
           <Icon name="chevron-right" size="sm" className="shrink-0 text-faint" />
         </button>
       )}

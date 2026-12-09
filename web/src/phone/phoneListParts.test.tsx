@@ -153,8 +153,9 @@ describe('Today in the phone list', () => {
     await setTodayEventsShown(true)
     const now = await createTask({ title: 'Write the notes', due: { date: today } })
     const r = await open({ view: 'today' })
-    await waitFor(() => rowIds().includes(now) && !!inList('[data-today-agenda] [data-agenda-event="standup"]'), 'the agenda with the event')
-    const event = inList('[data-today-agenda] [data-agenda-event="standup"]')!
+    // The event is a row of the list at its time, before the untimed task (fork: today-timeline D2).
+    await waitFor(() => rowIds().includes(now) && !!inList('[data-day-entry="event"] [data-agenda-event="standup"]'), 'the event among the rows')
+    const event = inList('[data-day-entry="event"] [data-agenda-event="standup"]')!
     expect(event.textContent).toContain('Standup')
     expect(before(event, inList(`[data-phone-row="${now}"]`)!)).toBe(true)
     await r.unmount()
@@ -539,10 +540,10 @@ describe('calendar events, Start with Today and the sample offer in the phone li
     await setTodayEventsShown(true)
     const now = await createTask({ title: 'Write the notes', due: { date: today } })
     const r = await open({ view: 'today' })
-    const event = () => inList('[data-today-agenda] [data-agenda-event="standup"]')
+    const event = () => inList('[data-agenda-event="standup"]')
     await waitFor(() => rowIds().includes(now) && !!event(), 'the event')
     expect(await choose('data-today-events-toggle')).toContain('Hide calendar events')
-    await waitFor(() => !!list() && !inList('[data-today-agenda]') && rowIds().includes(now), 'the events hidden, the task kept')
+    await waitFor(() => !!list() && !inList('[data-agenda-event]') && rowIds().includes(now), 'the events hidden, the task kept')
     expect(await choose('data-today-events-toggle')).toContain('Show calendar events')
     await waitFor(() => !!event(), 'the event again')
     await r.unmount()

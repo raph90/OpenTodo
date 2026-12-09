@@ -2,6 +2,7 @@
 // with its headers and section groups, and the logbook's "Show more". The board and
 // the timeline have their own bodies (BoardView, TimelineView).
 import { type CSSProperties, Fragment, isValidElement, Suspense, type ReactElement, type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { DayEntry, PlacedEntry } from '../../lib/dayTimeline'
 import { lazy } from '../../lib/lazy'
 import { t, useLanguageVersion } from '../../lib/i18n'
 import { BLOCKED_OPEN_KEY, earlierCollapsed, flatRow, SUB_PROJECTS, type ListGroup, type ListRow as Row } from '../../lib/listGroups'
@@ -162,6 +163,28 @@ type RenderRow = (r: Row, separator?: boolean) => ReactNode
 
 function renderListRows(rows: readonly Row[], render: RenderRow) {
   return mapTaskGroups(rows, (r) => r.depth === 0 && !isGhost(r.task), render)
+}
+
+/**
+ * A group's rows with its non-task entries woven in (fork: today-timeline): each entry before
+ * the row of its top-level task, those anchored nowhere after the last row. Rows and their
+ * nodes are one to one.
+ */
+export function withEntries(rows: readonly Row[], nodes: readonly ReactNode[], entries: readonly PlacedEntry[] | undefined, render: ((e: DayEntry) => ReactNode) | undefined): ReactNode[] {
+  if (!entries?.length || !render) return [...nodes]
+  const before = new Map<string, DayEntry[]>()
+  const atEnd: DayEntry[] = []
+  for (const p of entries) {
+    if (p.before === null) atEnd.push(p.entry)
+    else before.set(p.before, [...(before.get(p.before) ?? []), p.entry])
+  }
+  const out: ReactNode[] = []
+  rows.forEach((r, i) => {
+    if (r.depth === 0) for (const e of before.get(r.task.id) ?? []) out.push(render(e))
+    out.push(nodes[i])
+  })
+  for (const e of atEnd) out.push(render(e))
+  return out
 }
 
 /** One task line (or a board card), inside the columns table when that layout is on (custom-fields). */
@@ -406,6 +429,8 @@ export interface GroupedListProps {
   projectFieldDefs: FieldDef[]
   editable: boolean
   renderRow: RenderRow
+  /** Today's rows that are not tasks: timed habits and events (fork: today-timeline). */
+  renderEntry?: (entry: DayEntry) => ReactNode
   addingTo: string | null
   setAddingTo: (key: string | null) => void
   onToggleSection: (key: string) => void
@@ -715,9 +740,10 @@ function inTable(table: boolean, header: ReactNode): ReactNode {
 }
 
 /** A date, project, Later or Blocked group; collapsible per device. */
-function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, renderRow, earlierActions, projects, fieldColumns, eventsFor, summarised, todayDropTarget, activeTodayDrop, contextualDrag, editable }: GroupedListProps & { g: ListGroup; rowList: RowList }) {
+function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, renderRow, renderEntry, earlierActions, projects, fieldColumns, eventsFor, summarised, todayDropTarget, activeTodayDrop, contextualDrag, editable }: GroupedListProps & { g: ListGroup; rowList: RowList }) {
   const events = view === 'upcoming' ? eventsFor?.(g.key) ?? null : null
-  if (g.rows.length === 0 && g.folded === undefined && !g.projected?.length && !events) return null
+  const entries = renderEntry ? g.entries : undefined
+  if (g.rows.length === 0 && g.folded === undefined && !g.projected?.length && !events && !entries?.length) return null
   const project = g.project ? projects.find((pr) => pr.id === g.project) : undefined
   // Today's Earlier group (page-rhythm D5): folded above five tasks until this device chooses;
   // Upcoming's Start with Today shares the choice (upcoming-start-with-today D2).
@@ -759,7 +785,7 @@ function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, rende
       {g.hint && g.folded === false && <p className="mb-1 px-1 text-meta text-muted" data-group-hint>{g.hint}</p>}
       {g.folded && g.soon?.length ? <WaitingSoonList soon={g.soon} onOpenGroup={() => toggleCollapsed(g.openKey ?? BLOCKED_OPEN_KEY)} /> : null}
       {!(g.heading && g.folded === undefined && collapsed) && events}
-      {!(g.heading && g.folded === undefined && collapsed) && rowList(renderListRows(g.rows, renderRow), g.heading ? { 'aria-label': g.heading } : undefined)}
+      {!(g.heading && g.folded === undefined && collapsed) && rowList(withEntries(g.rows, renderListRows(g.rows, renderRow), entries, renderEntry), g.heading ? { 'aria-label': g.heading } : undefined)}
       {/* Upcoming's projected occurrences after the day's tasks, outside its count (series-occurrences D4). */}
       {!(g.heading && collapsed) && (g.projected?.length || g.projectedNote) ? <Suspense fallback={null}><ProjectedGroupRows g={g} projects={projects} /></Suspense> : null}
     </section>

@@ -1,0 +1,21 @@
+// Today's entry renderer (fork: today-timeline): one keyed row per timed habit or event, for the
+// list's groups. The rows load lazily, outside the first load (bundle budget); until they have,
+// a group shows its tasks only.
+import { Suspense, useCallback, useMemo } from 'react'
+import type { DayEntry } from '../../lib/dayTimeline'
+import { lazy } from '../../lib/lazy'
+import type { Project } from '../../lib/types'
+import type { TodayCalendar } from '../calendar/TodayAgenda'
+import { useNowMinutes } from '../calendar/useNowMinutes'
+import type { DayEntryContext } from './DayEntryRow'
+
+const DayEntryRow = lazy(() => import('./DayEntryRow'))
+
+/** The renderer for Today (undefined on other lists). */
+export function useDayEntryRenderer(active: boolean, cal: TodayCalendar, zone: string | undefined, projects: readonly Project[]) {
+  const now = useNowMinutes()
+  const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
+  const ctx = useMemo((): DayEntryContext => ({ subMap: cal.subMap, zone, now, projectColor: (id) => (id ? colours.get(id) ?? null : null) }), [cal.subMap, zone, now, colours])
+  const render = useCallback((entry: DayEntry) => <Suspense key={entry.key} fallback={null}><DayEntryRow entry={entry} ctx={ctx} /></Suspense>, [ctx])
+  return active ? render : undefined
+}
