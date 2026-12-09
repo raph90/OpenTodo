@@ -26,7 +26,8 @@ const EMOJI_START = /^\p{Extended_Pictographic}/u
 
 const PART_ORDER = (x: Task) => (x.day_part === 'morning' ? 0 : x.day_part === 'afternoon' ? 1 : x.evening ? 2 : 3)
 
-export interface StripHabit { task: Task; kept: boolean }
+/** `skipped`: skipped today, a card that shows the skip until the day ends (fork: habit-skip-card). */
+export interface StripHabit { task: Task; kept: boolean; skipped: boolean }
 
 /** The strip's habits (D3): due today or earlier and open, or kept today, a met target habit left out; in part-of-the-day order, then time and title. */
 export function stripHabits(tasks: readonly Task[], today: string): StripHabit[] {
@@ -37,12 +38,12 @@ export function stripHabits(tasks: readonly Task[], today: string): StripHabit[]
     if (!isOpenHabit(x) || isGraduated(x) || continued.has(x.id) || !x.due) continue
     const last = threadDays(x, rowsOf(x), today).at(-1)
     const kept = last?.state === 'done' || last?.state === 'tiny'
+    // Skipped today, it stays a card showing the skip, as a kept one stays filled, whichever day its series stands on (fork: habit-skip-card).
+    if (last?.date === today && last.state === 'skipped') { out.push({ task: x, kept: false, skipped: true }); continue }
     // A target habit whose period is met rests until the next one (habit-targets D1).
     if (!kept && habitTarget(x) && last?.state === 'rest') continue
-    // Skipped today, it rests until tomorrow, though a target habit is otherwise offered every day (fork: target-habit-skip).
-    if (last?.date === today && last.state === 'skipped') continue
     // A target habit is offered every day until its period is met, wherever its series stands (fork: target-habit-log).
-    if (kept || x.due.date <= today || habitTarget(x)) out.push({ task: x, kept })
+    if (kept || x.due.date <= today || habitTarget(x)) out.push({ task: x, kept, skipped: false })
   }
   return out.sort((a, b) => PART_ORDER(a.task) - PART_ORDER(b.task) || (a.task.due?.time ?? '99').localeCompare(b.task.due?.time ?? '99') || a.task.title.localeCompare(b.task.title))
 }
@@ -111,8 +112,8 @@ export function TodayStrip({ tasks, projects, today, omit }: { tasks: readonly T
     ro.observe(el)
     return () => ro.disconnect()
   }, [any])
-  const cards = useMemo(() => habits.map(({ task, kept }) => ({
-    task, kept,
+  const cards = useMemo(() => habits.map(({ task, kept, skipped }) => ({
+    task, kept, skipped,
     stats: habitStats(task, rowsOf(task), today, opts),
     state: threadDays(task, rowsOf(task), today, opts).at(-1)?.state ?? 'pending' as DayState,
     hue: habitHue(task, task.project_id ? colours.get(task.project_id) : null),
@@ -160,24 +161,27 @@ function cardMeasure(stats: HabitStats | null, unit?: string): string | null {
  * the check-in back (habits-complete D4); an amount habit's mark keeps adding and fills
  * by its share. The title's button covers the rest of the card and opens the habit.
  */
-function HabitCard({ task, kept, stacked, measured, stats, state, hue }: { task: Task; kept: boolean; stacked: boolean; measured: boolean; stats: HabitStats | null; state: DayState; hue: string }) {
+function HabitCard({ task, kept, skipped, stacked, measured, stats, state, hue }: { task: Task; kept: boolean; skipped: boolean; stacked: boolean; measured: boolean; stats: HabitStats | null; state: DayState; hue: string }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   const share = amount && stats?.goal ? Math.min(1, (stats.amount ?? 0) / stats.goal) : undefined
   const measure = cardMeasure(stats, task.habit_unit)
   const emojiTitle = EMOJI_START.test(title)
-  const mark: DayState = kept ? state : 'pending'
+  const mark: DayState = kept || skipped ? state : 'pending'
   return (
-    <li data-strip-chip={task.id} data-hue={hue} data-kept-card={kept || undefined}
+    <li data-strip-chip={task.id} data-hue={hue} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
       className={`relative flex min-w-0 rounded-card border max-md:rounded-phone-card transition-colors duration-(--duration-moment)
         ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
         ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
+      {/* A skip has no check-in to take back here: the mark only shows it; Undo or the habit's page changes it (fork: habit-skip-card). */}
+      {skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size="lg" /><span className="sr-only">{t('Skipped')}</span></span> : (
       <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
         onClick={() => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))}
         className={`touch-target relative z-1 flex shrink-0 items-center justify-center rounded-full ${kept ? '[&>span]:ring-2 [&>span]:ring-surface' : ''} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&>[data-ring=due]]:hover:bg-hue-soft`}>
         <DayMark state={mark} later={false} share={share} size="lg" />
       </button>
+      )}
       <div className={`flex min-w-0 flex-col ${stacked ? 'w-full items-center text-center' : 'flex-1'}`}>
         {/* The card's own target: the title's button stretches over it (the mark sits above). */}
         <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-strip-open

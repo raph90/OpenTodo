@@ -12,7 +12,8 @@ import { click, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
 import { navigate } from './router'
 import { TaskListView } from './TaskListView'
-import { habitExtraReminderId, habitReminderId } from '../lib/habitActions'
+import { habitExtraReminderId, habitReminderId, skipToday } from '../lib/habitActions'
+import { GroupBarContext } from '../ui'
 import { TodayGlance } from '../phone/components/TodayGlance'
 import type { CalendarEvent, Task } from '../lib/types'
 import type { DayEntry } from '../lib/dayTimeline'
@@ -76,6 +77,45 @@ describe('timed habits in Today', () => {
     await waitFor(async () => !!(await db.tasks.get(occurrenceId(stretch, '2026-11-11')))?.completed_at, 'checked in')
     // Kept, it goes back to the strip as a filled card (fork: kept-habit-card).
     await waitFor(() => !entry() && !!document.querySelector(`[data-strip-chip="${stretch}"][data-kept-card]`), 'back in the strip, kept')
+    await r.unmount()
+  })
+})
+
+describe('habit rows on a phone and skipped habits (fork: habit-phone-row, habit-skip-card)', () => {
+  it('on the phone screens a habit row is a phone row: in the card, its mark in the check column, its time and project on the facts line', async () => {
+    const late = await createTask({ title: 'Late review', due: { date: '2026-11-11', time: '10:00' } })
+    const stretch = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    const health = await createProject({ name: 'Health', color: '#16a34a' })
+    await updateTask(stretch, { project_id: health })
+    navigate({ view: 'today' })
+    const r = await render(<GroupBarContext value={false}><TaskListView route={{ view: 'today' }} /></GroupBarContext>)
+    const entry = () => document.querySelector<HTMLElement>(`[data-entry-key="habit:${stretch}"]`)
+    await waitFor(() => !!entry() && !!document.querySelector(`[data-task-id="${late}"]`), 'the habit row')
+    const row = entry()!
+    // In the list's card, with its hairline (the phone row's [data-phone-row] + [data-phone-row] rule), never a task row.
+    expect(row.hasAttribute('data-phone-row')).toBe(true)
+    expect(row.hasAttribute('data-task-id')).toBe(false)
+    expect(row.className).toContain('bg-surface')
+    expect(row.querySelector('[data-entry-check] [data-ring]')).not.toBeNull()
+    // No desktop anatomy: no lead slot, time column or property column.
+    expect(row.querySelector('[data-leading-slot], [data-row-time], [data-row-props]')).toBeNull()
+    expect([...row.querySelectorAll('[data-fact]')].map((f) => f.textContent)).toEqual(['09:00', 'Health'])
+    await r.unmount()
+  })
+
+  it('a timed habit skipped today is no row; its card in the strip shows the skip', async () => {
+    const stretch = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    await createTask({ title: 'Late review', due: { date: '2026-11-11', time: '10:00' } })
+    await skipToday(stretch, { today: '2026-11-11' })
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const card = () => document.querySelector<HTMLElement>(`[data-strip-chip="${stretch}"]`)
+    await waitFor(() => !!card(), 'the skipped card')
+    expect(document.querySelector(`[data-entry-key="habit:${stretch}"]`)).toBeNull()
+    expect(card()!.hasAttribute('data-skipped-card')).toBe(true)
+    expect(card()!.querySelector('[data-ring="skipped"]')).not.toBeNull()
+    // Its mark is no check-in: a skip is taken back with Undo or on the habit's page.
+    expect(card()!.querySelector('[data-strip-check]')).toBeNull()
     await r.unmount()
   })
 })
