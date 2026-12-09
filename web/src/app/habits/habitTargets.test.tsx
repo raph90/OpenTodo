@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { changeAmount, checkIn, setPastDay, skipToday } from '../../lib/habitActions'
-import { habitStats } from '../../lib/habits'
+import { habitStats, threadDays } from '../../lib/habits'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { click, render, type, waitFor } from '../../ui/test-utils'
@@ -134,3 +134,39 @@ describe('a habit skipped today (fork: habit-skip-card)', () => {
     expect(tomorrow.find((h) => h.task.id === salad)).toMatchObject({ kept: false, skipped: false })
   })
 })
+
+describe('a habit whose series stands on a missed day (fork: habit-overdue-today)', () => {
+  // Kept Tuesday 10, so due Wednesday 11; not kept Wednesday or Thursday; today is Friday 13.
+  const overdue = async (title: string, extra: Record<string, unknown> = {}) => {
+    const id = await habit(title, extra)
+    await updateTask(id, { due: { date: '2026-11-10' } })
+    if (extra.habit_amount) await changeAmount(id, { add: Number(extra.habit_amount) }, { today: '2026-11-10' })
+    else await checkIn(id, false, { today: '2026-11-10' })
+    expect((await water(id)).due?.date).toBe('2026-11-11')
+    return id
+  }
+  const states = async (id: string) => threadDays(await water(id), await rows(id), TODAY, { tallies: await db.habitTallies.toArray() }).slice(-3).map((c) => c.state)
+
+  it('shows the days since as missed and today as due, not upcoming', async () => {
+    const read = await overdue('Read')
+    expect(await states(read)).toEqual(['missed', 'missed', 'pending'])
+  })
+
+  it('a check-in records today, not the missed day, and the series moves past today', async () => {
+    const read = await overdue('Read')
+    await checkIn(read, false, { today: TODAY })
+    expect((await db.tasks.get(occurrenceId(read, TODAY)))?.completed_at).toBeTruthy()
+    expect(await db.tasks.get(occurrenceId(read, '2026-11-11'))).toBeUndefined()
+    expect((await water(read)).due?.date).toBe('2026-11-14')
+    expect(await states(read)).toEqual(['missed', 'missed', 'done'])
+  })
+
+  it('an amount habit reaching its goal today records today, not the missed day', async () => {
+    const drink = await overdue('Drink', { habit_amount: 2 })
+    await changeAmount(drink, { add: 2 }, { today: TODAY })
+    expect((await db.tasks.get(occurrenceId(drink, TODAY)))?.completed_at).toBeTruthy()
+    expect(await db.tasks.get(occurrenceId(drink, '2026-11-11'))).toBeUndefined()
+    expect((await water(drink)).due?.date).toBe('2026-11-14')
+  })
+})
+

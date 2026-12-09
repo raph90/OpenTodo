@@ -6,7 +6,7 @@ import { habitDays, habitGoal, habitRule, habitTarget, isOpenHabit, pieceFor, ed
 import { lineageOf } from './lineage'
 import { occurrenceId } from './ids'
 import type { Change } from './ops'
-import { moveDates, occurrenceFields, recordDate } from './recurring'
+import { moveDates, occurrenceFields, recordDate, standOn } from './recurring'
 import { planActOn } from './seriesPlan'
 import type { Task } from './types'
 
@@ -34,8 +34,10 @@ export type LogRefusal = 'not_a_habit' | 'invalid_input'
 
 /**
  * Logs `date` of a habit as `state`, with an optional note (log_habit): its own
- * date, or today while it is overdue, completes or skips the current occurrence
- * and moves the series; an earlier scheduled day writes its record alone.
+ * date completes or skips the current occurrence and moves the series; today while
+ * it is overdue does the same with the series stood on today, so today is recorded
+ * and the missed days stay missed (fork: habit-overdue-today; the server's PlanLog
+ * keeps upstream's rule); an earlier scheduled day writes its record alone.
  */
 export function planLog(series: Task, tasks: readonly Task[], date: string, state: Exclude<DayChoice, 'clear'>, note: string, now: number, today: string): Change[] | LogRefusal {
   if (!isOpenHabit(series) || !habitRule(series)) return 'not_a_habit'
@@ -46,7 +48,7 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
     return cs
   }
   if (due && (date === due || (date === today && due < today))) {
-    const plan = planActOn(series, null, state === 'skipped' ? { kind: 'skip' } : { kind: 'complete', tiny: state === 'tiny' }, tasks, now, today)
+    const plan = planActOn(due < today ? standOn(series, today, today) : series, null, state === 'skipped' ? { kind: 'skip' } : { kind: 'complete', tiny: state === 'tiny' }, tasks, now, today)
     if (!plan) return 'invalid_input'
     if (plan.end) return [{ entity: 'task', entityId: series.id, patch: { completed_at: now } }]
     return withNote(plan.changes, plan.recordId)
