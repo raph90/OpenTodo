@@ -39,8 +39,8 @@ export type ProjectionHue = (p: Projection) => HueName | undefined
 
 /** A day's drawn projections, timed and date-only: the capacity counts these (series-occurrences D5). */
 export const dayProjections = (day: DayData): Projection[] => [...[...day.projected.values()].map((x) => x.projection), ...day.laneProjected]
-/** The projections a day's capacity counts: its drawn ones and the span projections due that day (multi-day-tasks D3). */
-export const dayLoadProjections = (day: DayData): Projection[] => [...dayProjections(day), ...day.spans.flatMap((x) => (x.kind === 'projected' && x.projection.date === day.date ? [x.projection] : []))]
+/** The projections a day's capacity counts: its drawn ones (a habit instance only while pending, habit-times D6) and the span projections due that day (multi-day-tasks D3). */
+export const dayLoadProjections = (day: DayData): Projection[] => [...dayProjections(day).filter((p) => !p.done && !p.skipped), ...day.spans.flatMap((x) => (x.kind === 'projected' && x.projection.date === day.date ? [x.projection] : []))]
 /** Adding with the pointer (calendar-clarity D2): the dialog and the menu of the view. */
 export type AddGestures = Pick<AddHere, 'add' | 'menuAt'>
 

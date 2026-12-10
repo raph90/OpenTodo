@@ -27,6 +27,7 @@
     "web/src/app/calendar/MonthRow.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
+    "web/src/app/calendar/projections.tsx",
     "web/src/app/task-detail/TaskHead.tsx"
   ],
   "(deleted)": [
@@ -3358,6 +3359,7 @@
     "web/src/app/IssueEditor.tsx"
   ],
   "Check in": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
@@ -10139,6 +10141,7 @@
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Log the tiny version": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
@@ -10150,6 +10153,7 @@
     "web/src/app/habits/HabitRow.tsx"
   ],
   "Log the tiny version: {tiny}": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
@@ -17556,6 +17560,9 @@
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
+  ],
+  "Skip this instance": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
   ],
   "Skip this occurrence": [
     "web/src/app/calendar/occurrenceMenu.tsx"
@@ -25087,6 +25094,7 @@
     "web/src/app/settingsSections.ts"
   ],
   "skipped": [
+    "web/src/app/calendar/projections.tsx",
     "web/src/app/habits/habitText.ts",
     "web/src/app/routines/words.tsx"
   ],

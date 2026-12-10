@@ -8081,5 +8081,6 @@
   "Check in next": "Volgende afvinken",
   "Log the tiny version (next)": "Mini-versie noteren (volgende)",
   "Skip next": "Volgende overslaan",
-  "Log the tiny version (next): {tiny}": "Mini-versie noteren (volgende): {tiny}"
+  "Log the tiny version (next): {tiny}": "Mini-versie noteren (volgende): {tiny}",
+  "Skip this instance": "Deze keer overslaan"
 }

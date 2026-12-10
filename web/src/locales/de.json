@@ -8081,5 +8081,6 @@
   "Check in next": "Nächstes abhaken",
   "Log the tiny version (next)": "Mini-Version eintragen (nächstes)",
   "Skip next": "Nächstes überspringen",
-  "Log the tiny version (next): {tiny}": "Mini-Version eintragen (nächstes): {tiny}"
+  "Log the tiny version (next): {tiny}": "Mini-Version eintragen (nächstes): {tiny}",
+  "Skip this instance": "Diese Instanz überspringen"
 }

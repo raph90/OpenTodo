@@ -8,10 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
 import { occurrenceId } from '../lib/ids'
+import { instanceId } from '../lib/habitInstances'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { click, flush, render, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
+import { PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
 import { openedTask, resetTaskPage } from './taskPage.testkit'
 
@@ -167,5 +169,116 @@ describe('A projected habit day', () => {
     await waitFor(() => item('skip') !== null, 'the menu')
     expect(items()).toEqual(['open', 'skip', 'move', 'end-from'])
     await r.unmount()
+  })
+})
+
+// A habit made of instances (habit-times D6, D4): a block per instance; today's act on their own instance.
+describe('A habit\'s instance blocks', () => {
+  const T = '2026-10-12'
+  const block = (id: string, time: string, date = T) => document.querySelector<HTMLElement>(`[data-projected="proj:${id}:${date}~${time.replace(':', '')}"]`)
+  const record = (id: string, time: string) => db.habitInstances.get(instanceId(id, T, time))
+
+  async function instanceHabit(mode: 'week' | 'day' = 'week') {
+    const id = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day', estimate_minutes: 30 })
+    await updateTask(id, { habit: true, habit_times: ['09:00', '13:00'] })
+    const r = await render(<CalendarView mode={mode} date={T} />)
+    await waitFor(() => !!block(id, '13:00') && !!block(id, '09:00'), 'the instance blocks')
+    return { id, r }
+  }
+
+  it('draws a block per instance in place of the habit\'s own block; later days at the set times', async () => {
+    const { id, r } = await instanceHabit()
+    expect(r.container.querySelector(`[data-block="${id}"]`)).toBeNull()
+    expect(block(id, '09:00', '2026-10-13')).not.toBeNull()
+    expect(block(id, '13:00', '2026-10-13')).not.toBeNull()
+    await r.unmount()
+  })
+
+  it('right-click: Check in checks in that instance alone, and its block is drawn completed', async () => {
+    const { id, r } = await instanceHabit()
+    await rightClick(block(id, '13:00')!)
+    await waitFor(() => item('done') !== null, 'the menu')
+    expect(items()).toEqual(['done', 'tiny', 'skip', 'open', 'move'])
+    await click(item('done')!)
+    await waitFor(async () => (await record(id, '13:00'))?.outcome === 'done', 'the instance checked in')
+    expect(await record(id, '09:00')).toBeUndefined()
+    await waitFor(() => block(id, '13:00')?.hasAttribute('data-instance-done') === true, 'a completed block')
+    await r.unmount()
+  })
+
+  it('Log the tiny version and Skip this instance act on that instance; a skipped block is struck through', async () => {
+    const { id, r } = await instanceHabit()
+    await rightClick(block(id, '09:00')!)
+    await waitFor(() => item('tiny') !== null, 'the menu')
+    await click(item('tiny')!)
+    await waitFor(async () => (await record(id, '09:00'))?.outcome === 'tiny', 'a tiny instance')
+    await rightClick(block(id, '13:00')!)
+    await waitFor(() => item('skip')?.textContent?.includes('Skip this instance') === true, 'the menu')
+    await click(item('skip')!)
+    await waitFor(async () => (await record(id, '13:00'))?.outcome === 'skipped', 'a skipped instance')
+    await waitFor(() => block(id, '13:00')?.hasAttribute('data-instance-skipped') === true, 'a struck-through block')
+    await r.unmount()
+  })
+
+  it('Move to… picks a time on the same day only', async () => {
+    const { id, r } = await instanceHabit()
+    await rightClick(block(id, '13:00')!)
+    await waitFor(() => item('move') !== null, 'the menu')
+    await click(item('move')!)
+    await waitFor(() => document.querySelector('[data-move-occurrence]') !== null, 'the dialog')
+    const form = document.querySelector<HTMLFormElement>('[data-move-occurrence]')!
+    expect(form.querySelector<HTMLInputElement>('input[type="date"]')?.disabled).toBe(true)
+    const time = form.querySelector<HTMLInputElement>('input[type="time"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(time, '15:00')
+      time.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { form.requestSubmit() })
+    await waitFor(async () => (await record(id, '13:00'))?.moved_to === '15:00', 'the moved instance')
+    await waitFor(() => block(id, '13:00')?.style.top === `${15 * 60 * PX_PER_MIN}px`, 'the block at its new time')
+    await r.unmount()
+  })
+
+  describe('a drag', () => {
+    const y = (minutes: number) => minutes * PX_PER_MIN
+    function layout(start: number, over: string) {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+        if (this.hasAttribute('data-projected')) return box(y(start), y(30))
+        return box(0, y(24 * 60))
+      })
+      document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${over}"]`)
+    }
+    async function drag(el: Element, fromY: number, toY: number) {
+      const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 50 }
+      await act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientY: fromY })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: fromY + 6 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: toY })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: toY })) })
+    }
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('moves that instance within its day', async () => {
+      const { id, r } = await instanceHabit('day')
+      layout(13 * 60, T)
+      await drag(block(id, '13:00')!, y(13 * 60) + 1, y(16 * 60 + 30) + 1)
+      await waitFor(async () => (await record(id, '13:00'))?.moved_to === '16:30', 'the moved instance')
+      expect((await db.tasks.get(id))?.due).toEqual({ date: T, time: '09:00' })
+      await r.unmount()
+    })
+
+    it('dropped on another day it snaps back and writes nothing', async () => {
+      const { id, r } = await instanceHabit()
+      layout(13 * 60, '2026-10-14')
+      await drag(block(id, '13:00')!, y(13 * 60) + 1, y(16 * 60) + 1)
+      // The same drag on its own day lands (the control): the refused one never wrote 16:00.
+      layout(13 * 60, T)
+      await drag(block(id, '13:00')!, y(13 * 60) + 1, y(16 * 60 + 30) + 1)
+      await waitFor(async () => (await record(id, '13:00'))?.moved_to === '16:30', 'the same-day move')
+      const moves = (await db.outbox.toArray()).filter((o) => o.entity === 'habit_instance' && o.field === 'moved_to').map((o) => o.value)
+      expect(moves).not.toContain('16:00')
+      expect(await db.tasks.where('series_id').equals(id).count()).toBe(0)
+      await r.unmount()
+    })
   })
 })

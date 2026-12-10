@@ -8081,5 +8081,6 @@
   "Check in next": "Sonrakini işaretle",
   "Log the tiny version (next)": "Küçük sürümü kaydet (sonraki)",
   "Skip next": "Sonrakini atla",
-  "Log the tiny version (next): {tiny}": "Küçük sürümü kaydet (sonraki): {tiny}"
+  "Log the tiny version (next): {tiny}": "Küçük sürümü kaydet (sonraki): {tiny}",
+  "Skip this instance": "Bu seferi atla"
 }

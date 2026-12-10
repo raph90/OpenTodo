@@ -8081,5 +8081,6 @@
   "Check in next": "Zkontrolovat další",
   "Log the tiny version (next)": "Zaznamenat malou verzi (další)",
   "Skip next": "Přeskočit další",
-  "Log the tiny version (next): {tiny}": "Zaznamenat malou verzi (další): {tiny}"
+  "Log the tiny version (next): {tiny}": "Zaznamenat malou verzi (další): {tiny}",
+  "Skip this instance": "Přeskočit tento výskyt"
 }

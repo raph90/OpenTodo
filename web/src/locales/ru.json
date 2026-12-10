@@ -8081,5 +8081,6 @@
   "Check in next": "Отметить следующий",
   "Log the tiny version (next)": "Записать минимальную версию (следующий)",
   "Skip next": "Пропустить следующий",
-  "Log the tiny version (next): {tiny}": "Записать минимальную версию (следующий): {tiny}"
+  "Log the tiny version (next): {tiny}": "Записать минимальную версию (следующий): {tiny}",
+  "Skip this instance": "Пропустить этот раз"
 }

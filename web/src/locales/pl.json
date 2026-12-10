@@ -8081,5 +8081,6 @@
   "Check in next": "Odhacz następny",
   "Log the tiny version (next)": "Zapisz wersję mini (następny)",
   "Skip next": "Pomiń następny",
-  "Log the tiny version (next): {tiny}": "Zapisz wersję mini (następny): {tiny}"
+  "Log the tiny version (next): {tiny}": "Zapisz wersję mini (następny): {tiny}",
+  "Skip this instance": "Pomiń to wystąpienie"
 }

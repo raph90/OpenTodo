@@ -1,20 +1,46 @@
 // The menu of a habit's own block on the calendar (fork: habit-calendar-menu): what
 // its check button offers (Check in, the tiny version, Skip this day; an amount
 // habit's Add, Subtract and Set amount), then Open and Move to… for the current
-// occurrence alone. Loaded on first use, so the calendar's first load carries none of it.
+// occurrence alone. The block of one of today's instances (habit-times D6, D4) offers
+// the same for that instance alone, Skip this instance, and Move to… a time that day.
+// Loaded on first use, so the calendar's first load carries none of it.
 import { useRef, useState } from 'react'
+import { habitTarget } from '../../lib/habits'
 import { t } from '../../lib/i18n'
-import { useMembershipMap, useSeriesRecords } from '../../lib/localData'
+import type { Projection } from '../../lib/occurrences'
+import { useMembershipMap, useSeriesRecords, useTask } from '../../lib/localData'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import type { Task } from '../../lib/types'
-import { Menu, MenuGroup, MenuItem } from '../../ui'
+import { Menu, MenuGroup, MenuItem, type ActionItem } from '../../ui'
+import { act } from '../actionError'
 import { checkInItems, checkStateOf } from '../habits/HabitRow'
+import { checkInInstanceWithUndo, moveInstanceWithUndo, skipInstanceWithUndo } from '../habits/habitUndo'
 import { useHabitOptions } from '../habits/useHabitOptions'
 import { setPanelTaskId } from '../panel'
 import { useToday } from '../useViews'
 import { MoveOccurrenceDialog } from './occurrenceMenu'
 
-export default function HabitBlockMenu({ task, x, y, onClose }: { task: Task; x: number; y: number; onClose: () => void }) {
+type Instance = NonNullable<Projection['instance']>
+
+/** A pending instance's ways: Check in, the tiny version and (no target, as the day's Skip) Skip this instance. */
+function instanceItems(task: Task, i: Instance): ActionItem[] {
+  if (i.state !== 'pending') return []
+  return [
+    { kind: 'action', id: 'done', label: t('Check in'), icon: 'check', onSelect: () => act(checkInInstanceWithUndo(task.id, i.time)) },
+    { kind: 'action', id: 'tiny', label: task.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: task.habit_tiny }) : t('Log the tiny version'), icon: 'circle', onSelect: () => act(checkInInstanceWithUndo(task.id, i.time, true)) },
+    ...(habitTarget(task) ? [] : [{ kind: 'action' as const, id: 'skip', label: t('Skip this instance'), icon: 'arrow-right' as const, onSelect: () => act(skipInstanceWithUndo(task.id, i.time)) }]),
+  ]
+}
+
+export default function HabitBlockMenu({ task, instance, at, x, y, onClose }: {
+  task: Task
+  /** One of today's instances, standing at `at` (habit-times D6). */
+  instance?: Instance
+  at?: string
+  x: number
+  y: number
+  onClose: () => void
+}) {
   const rows = useSeriesRecords(task.id)
   const opts = useHabitOptions()
   const today = useToday()
@@ -23,8 +49,14 @@ export default function HabitBlockMenu({ task, x, y, onClose }: { task: Task; x:
   // Move to… closes the menu as it opens the dialog: the close must not end both.
   const movingRef = useRef(false)
   const canAct = canEditTasks(roleOf(task.project_id, memberships))
-  const checks = canAct ? checkInItems(task, checkStateOf(task, rows, today, opts), today) : []
+  const checks = !canAct ? [] : instance ? instanceItems(task, instance) : checkInItems(task, checkStateOf(task, rows, today, opts), today)
   const due = task.due
+  const canMove = canAct && (instance ? instance.state === 'pending' : !!due)
+  if (moving && instance) {
+    // The same day only (D4): the day is shown, not changed.
+    return <MoveOccurrenceDialog p={{ seriesId: task.id, occurrence: instance.date, date: instance.date, time: at ?? instance.time }} onClose={onClose}
+      onMoveTime={(to) => act(moveInstanceWithUndo(task.id, instance.time, to))} />
+  }
   if (moving && due) {
     return <MoveOccurrenceDialog p={{ seriesId: task.id, occurrence: due.date, date: due.date, time: due.time }} onClose={onClose} />
   }
@@ -38,8 +70,15 @@ export default function HabitBlockMenu({ task, x, y, onClose }: { task: Task; x:
           <MenuItem key={c.id} label={c.label} icon={c.icon} data-occurrence-action={c.id} onSelect={c.onSelect} />
         ))}
         <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => setPanelTaskId(task.id)} />
-        {canAct && due && <MenuItem label={t('Move to…')} icon="calendar-days" data-occurrence-action="move" onSelect={() => { movingRef.current = true; setMoving(true) }} />}
+        {canMove && <MenuItem label={t('Move to…')} icon="calendar-days" data-occurrence-action="move" onSelect={() => { movingRef.current = true; setMoving(true) }} />}
       </MenuGroup>
     </Menu>
   )
+}
+
+/** The menu of one of today's instance blocks (a projection carrying `instance`): the habit's menu on that instance. */
+export function InstanceBlockMenu({ p, x, y, onClose }: { p: Projection; x: number; y: number; onClose: () => void }) {
+  const task = useTask(p.seriesId)
+  if (!task || !p.instance) return null
+  return <HabitBlockMenu task={task} instance={p.instance} at={p.time} x={x} y={y} onClose={onClose} />
 }

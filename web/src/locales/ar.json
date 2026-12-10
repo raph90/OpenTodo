@@ -8081,5 +8081,6 @@
   "Check in next": "تسجيل الحضور التالي",
   "Log the tiny version (next)": "تسجيل النسخة المصغّرة (التالي)",
   "Skip next": "تخطي التالي",
-  "Log the tiny version (next): {tiny}": "تسجيل النسخة المصغّرة (التالي): {tiny}"
+  "Log the tiny version (next): {tiny}": "تسجيل النسخة المصغّرة (التالي): {tiny}",
+  "Skip this instance": "تخطي هذه المرة"
 }
