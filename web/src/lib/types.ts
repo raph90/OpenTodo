@@ -1032,7 +1032,7 @@ export interface HabitInstance extends HabitInstanceFields {
   time: string
   /** The time it was moved to that day, when moved. */
   moved_to: string | null
-  state: 'open' | 'done' | 'tiny' | 'skipped'
+  outcome: 'open' | 'done' | 'tiny' | 'skipped'
   completed_at: number | null
   created_at: number
   deleted_at: number | null

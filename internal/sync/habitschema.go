@@ -15,13 +15,13 @@ var habitSchemas = map[string]map[string]Field{
 	},
 	// habit_instance: one time of one day of a habit with two or more times (habit-times D2),
 	// id NameID(series_id:date:time), time the set time; series_id, date and time never change.
-	// state is open (moved, not done), done, tiny or skipped; moved_to the time it was moved to that day.
+	// outcome is open (moved, not done), done, tiny or skipped; moved_to the time it was moved to that day.
 	"habit_instance": {
 		"series_id":    {Kind: kID, Default: `""`},
 		"date":         {Kind: kDate, Default: `null`},
 		"time":         {Kind: kString, Default: `""`},
 		"moved_to":     {Kind: kNullableString, Default: `null`},
-		"state":        {Kind: kString, Default: `"open"`},
+		"outcome":      {Kind: kString, Default: `"open"`},
 		"completed_at": {Kind: kNullableNumber, Default: `null`},
 		"created_at":   {Kind: kNumber, Default: `0`},
 		"deleted_at":   {Kind: kNullableNumber, Default: `null`},

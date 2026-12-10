@@ -3,12 +3,12 @@ package sync
 import "testing"
 
 // instanceOps builds the ops of one instance record of a habit day (habit-times D2).
-func (f *sharingFixture) instanceOps(id, series, date, at, state string) []Op {
+func (f *sharingFixture) instanceOps(id, series, date, at, outcome string) []Op {
 	return []Op{
 		f.op("habit_instance", id, "series_id", `"`+series+`"`),
 		f.op("habit_instance", id, "date", `"`+date+`"`),
 		f.op("habit_instance", id, "time", `"`+at+`"`),
-		f.op("habit_instance", id, "state", `"`+state+`"`),
+		f.op("habit_instance", id, "outcome", `"`+outcome+`"`),
 		f.op("habit_instance", id, "created_at", `1`),
 	}
 }
@@ -37,7 +37,7 @@ func TestHabitInstances(t *testing.T) {
 	if res := f.apply("bob", "B", f.op("habit_instance", "i1", "time", `"10:00"`), f.op("habit_instance", "i1", "date", `"2026-11-15"`)); len(res.Rejected) != 2 {
 		t.Fatalf("re-keyed instance = %+v", res)
 	}
-	if res := f.apply("bob", "B", f.op("habit_instance", "i1", "moved_to", `"16:30"`), f.op("habit_instance", "i1", "state", `"open"`)); len(res.Rejected) != 0 {
+	if res := f.apply("bob", "B", f.op("habit_instance", "i1", "moved_to", `"16:30"`), f.op("habit_instance", "i1", "outcome", `"open"`)); len(res.Rejected) != 0 {
 		t.Fatalf("move = %+v", res)
 	}
 	if tasks, _ := f.s.List(f.ctx, "alice", "task", false); len(tasks) != 3 { // the fixture holds inbox, t1 and t2

@@ -3,8 +3,8 @@ import { completesDay, dayInstances, dayShare, instanceId, nextPending, planInst
 import type { HabitInstance } from './types'
 
 const D = '2026-11-14'
-const rec = (time: string, state: HabitInstance['state'], moved_to: string | null = null): HabitInstance =>
-  ({ id: instanceId('h', D, time), series_id: 'h', date: D, time, moved_to, state, completed_at: state === 'open' ? null : 1, created_at: 1, deleted_at: null } as HabitInstance)
+const rec = (time: string, outcome: HabitInstance['outcome'], moved_to: string | null = null): HabitInstance =>
+  ({ id: instanceId('h', D, time), series_id: 'h', date: D, time, moved_to, outcome, completed_at: outcome === 'open' ? null : 1, created_at: 1, deleted_at: null } as HabitInstance)
 
 describe('a habit day\'s instances (habit-times D3)', () => {
   const times = ['09:00', '13:00', '18:00']
@@ -43,11 +43,11 @@ describe('a habit day\'s instances (habit-times D3)', () => {
 
   it('plans a record write with the fixed id and its keys on create', () => {
     const [i] = dayInstances('h', D, times, [])
-    expect(planInstance(i, 'h', D, { state: 'done', completed_at: 5 }, 5)).toEqual({
+    expect(planInstance(i, 'h', D, { outcome: 'done', completed_at: 5 }, 5)).toEqual({
       entity: 'habit_instance', entityId: instanceId('h', D, '09:00'),
-      patch: { series_id: 'h', date: D, time: '09:00', moved_to: null, state: 'done', completed_at: 5, created_at: 5, deleted_at: null },
+      patch: { series_id: 'h', date: D, time: '09:00', moved_to: null, outcome: 'done', completed_at: 5, created_at: 5, deleted_at: null },
     })
     const [r] = dayInstances('h', D, times, [rec('09:00', 'open', '10:00')])
-    expect(planInstance(r, 'h', D, { state: 'done', completed_at: 6 }, 6).patch).toEqual({ state: 'done', completed_at: 6 })
+    expect(planInstance(r, 'h', D, { outcome: 'done', completed_at: 6 }, 6).patch).toEqual({ outcome: 'done', completed_at: 6 })
   })
 })

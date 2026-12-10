@@ -20,7 +20,7 @@ export interface DayInstance {
 export const instanceId = (seriesId: string, date: string, time: string): string => nameId('habit-instance', `${seriesId}:${date}:${time}`)
 
 const stateOf = (r: HabitInstance | null): InstanceState =>
-  !r || r.deleted_at || r.state === 'open' ? 'pending' : r.state
+  !r || r.deleted_at || r.outcome === 'open' ? 'pending' : r.outcome
 
 const minutesOf = (hhmm: string): number => {
   const [h, m] = hhmm.split(':').map(Number)
@@ -80,7 +80,7 @@ export function completesDay(list: readonly DayInstance[], changing: DayInstance
 }
 
 /** The write of one instance's record: the whole row on create, else the patch. */
-export function planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance, 'state' | 'moved_to' | 'completed_at'>>, now: number): Change {
+export function planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance, 'outcome' | 'moved_to' | 'completed_at'>>, now: number): Change {
   if (i.record && !i.record.deleted_at) return { entity: 'habit_instance', entityId: i.id, patch }
-  return { entity: 'habit_instance', entityId: i.id, patch: { series_id: seriesId, date, time: i.time, moved_to: null, state: 'open', completed_at: null, created_at: now, deleted_at: null, ...patch } }
+  return { entity: 'habit_instance', entityId: i.id, patch: { series_id: seriesId, date, time: i.time, moved_to: null, outcome: 'open', completed_at: null, created_at: now, deleted_at: null, ...patch } }
 }

@@ -111,8 +111,8 @@
       "date",
       "deleted_at",
       "moved_to",
+      "outcome",
       "series_id",
-      "state",
       "time"
     ],
     "habit_tally": [

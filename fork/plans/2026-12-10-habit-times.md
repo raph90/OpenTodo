@@ -75,7 +75,7 @@ Web:
 - Regenerate: `web/src/generated/opSchema.ts`, `internal/sync/testdata/schema_fixture.json`, `internal/httpapi/testdata/v1_surface.json`, `docs/openapi.json` (follow each generator's `UPDATE_*` env var named in its test failure message)
 
 **Interfaces:**
-- Produces: entity `habit_instance` with fields `series_id` (kID), `date` (kDate), `time` (kString), `moved_to` (kNullableString), `state` (kString, default `"open"`), `completed_at` (kNullableNumber), `created_at` (kNumber), `deleted_at` (kNullableNumber); task field `habit_times` (kStringList or the kind `tags`-like lists use — check `kinds.go` for a string-list kind; use it, default `[]`).
+- Produces: entity `habit_instance` with fields `series_id` (kID), `date` (kDate), `time` (kString), `moved_to` (kNullableString), `outcome` (kString, default `"open"`), `completed_at` (kNullableNumber), `created_at` (kNumber), `deleted_at` (kNullableNumber); task field `habit_times` (kStringList or the kind `tags`-like lists use — check `kinds.go` for a string-list kind; use it, default `[]`).
 
 - [ ] **Step 1: Write the failing Go test** `internal/sync/habitinstance_test.go`:
 
@@ -85,12 +85,12 @@ package sync
 import "testing"
 
 // instanceOps builds the ops of one instance record of a habit day (habit-times D2).
-func (f *sharingFixture) instanceOps(id, series, date, at, state string) []Op {
+func (f *sharingFixture) instanceOps(id, series, date, at, outcome string) []Op {
 	return []Op{
 		f.op("habit_instance", id, "series_id", `"`+series+`"`),
 		f.op("habit_instance", id, "date", `"`+date+`"`),
 		f.op("habit_instance", id, "time", `"`+at+`"`),
-		f.op("habit_instance", id, "state", `"`+state+`"`),
+		f.op("habit_instance", id, "outcome", `"`+outcome+`"`),
 		f.op("habit_instance", id, "created_at", `1`),
 	}
 }
@@ -119,7 +119,7 @@ func TestHabitInstances(t *testing.T) {
 	if res := f.apply("bob", "B", f.op("habit_instance", "i1", "time", `"10:00"`), f.op("habit_instance", "i1", "date", `"2026-11-15"`)); len(res.Rejected) != 2 {
 		t.Fatalf("re-keyed instance = %+v", res)
 	}
-	if res := f.apply("bob", "B", f.op("habit_instance", "i1", "moved_to", `"16:30"`), f.op("habit_instance", "i1", "state", `"open"`)); len(res.Rejected) != 0 {
+	if res := f.apply("bob", "B", f.op("habit_instance", "i1", "moved_to", `"16:30"`), f.op("habit_instance", "i1", "outcome", `"open"`)); len(res.Rejected) != 0 {
 		t.Fatalf("move = %+v", res)
 	}
 	if tasks, _ := f.s.List(f.ctx, "alice", "task", false); len(tasks) != 1 {
@@ -177,13 +177,13 @@ func init() {
 	}
 	// habit_instance: one time of one day of a habit with two or more times (habit-times D2),
 	// id NameID(series_id:date:time), time the set time; series_id, date and time never change.
-	// state is open (moved, not done), done, tiny or skipped; moved_to the time it was moved to that day.
+	// outcome is open (moved, not done), done, tiny or skipped; moved_to the time it was moved to that day.
 	Schema["habit_instance"] = map[string]Field{
 		"series_id":    {Kind: kID, Default: `""`},
 		"date":         {Kind: kDate, Default: `null`},
 		"time":         {Kind: kString, Default: `""`},
 		"moved_to":     {Kind: kNullableString, Default: `null`},
-		"state":        {Kind: kString, Default: `"open"`},
+		"outcome":      {Kind: kString, Default: `"open"`},
 		"completed_at": {Kind: kNullableNumber, Default: `null`},
 		"created_at":   {Kind: kNumber, Default: `0`},
 		"deleted_at":   {Kind: kNullableNumber, Default: `null`},
@@ -244,7 +244,7 @@ git commit -m "feat(sync): habit_times field and habit_instance entity (habit-ti
 **Interfaces:**
 - Consumes: Task 1's generated `HabitInstanceFields`, `TaskFields.habit_times`.
 - Produces:
-  - `interface HabitInstance extends HabitInstanceFields { id: string; series_id: string; date: string; time: string; moved_to: string | null; state: 'open' | 'done' | 'tiny' | 'skipped'; completed_at: number | null; created_at: number; deleted_at: number | null; _clock: Clock }`
+  - `interface HabitInstance extends HabitInstanceFields { id: string; series_id: string; date: string; time: string; moved_to: string | null; outcome: 'open' | 'done' | 'tiny' | 'skipped'; completed_at: number | null; created_at: number; deleted_at: number | null; _clock: Clock }`
   - `db.habitInstances: Table<HabitInstance, string>` (index `'id, series_id, date'`)
   - `useHabitInstances(): HabitInstance[]` (localData)
   - `MAX_HABIT_TIMES = 6`
@@ -339,7 +339,7 @@ Then the entity wiring, mirroring `habit_tally` exactly at each place listed und
   - `dayInstances(seriesId: string, date: string, times: readonly string[], records: readonly HabitInstance[]): DayInstance[]` — sorted by `at`
   - `dayShare(list: readonly DayInstance[]): { done: number; total: number; tiny: boolean; skipped: boolean }`
   - `nextPending(list: readonly DayInstance[]): DayInstance | null`
-  - `planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance,'state'|'moved_to'|'completed_at'>>, now: number): Change`
+  - `planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance,'outcome'|'moved_to'|'completed_at'>>, now: number): Change`
   - `completesDay(list: readonly DayInstance[], changing: DayInstance, to: InstanceState): boolean`
 
 - [ ] **Step 1: Write the failing tests** `web/src/lib/habitInstances.test.ts`:
@@ -350,8 +350,8 @@ import { completesDay, dayInstances, dayShare, instanceId, nextPending, planInst
 import type { HabitInstance } from './types'
 
 const D = '2026-11-14'
-const rec = (time: string, state: HabitInstance['state'], moved_to: string | null = null): HabitInstance =>
-  ({ id: instanceId('h', D, time), series_id: 'h', date: D, time, moved_to, state, completed_at: state === 'open' ? null : 1, created_at: 1, deleted_at: null } as HabitInstance)
+const rec = (time: string, outcome: HabitInstance['outcome'], moved_to: string | null = null): HabitInstance =>
+  ({ id: instanceId('h', D, time), series_id: 'h', date: D, time, moved_to, outcome, completed_at: outcome === 'open' ? null : 1, created_at: 1, deleted_at: null } as HabitInstance)
 
 describe('a habit day\'s instances (habit-times D3)', () => {
   const times = ['09:00', '13:00', '18:00']
@@ -385,12 +385,12 @@ describe('a habit day\'s instances (habit-times D3)', () => {
 
   it('plans a record write with the fixed id and its keys on create', () => {
     const [i] = dayInstances('h', D, times, [])
-    expect(planInstance(i, 'h', D, { state: 'done', completed_at: 5 }, 5)).toEqual({
+    expect(planInstance(i, 'h', D, { outcome: 'done', completed_at: 5 }, 5)).toEqual({
       entity: 'habit_instance', entityId: instanceId('h', D, '09:00'),
-      patch: { series_id: 'h', date: D, time: '09:00', moved_to: null, state: 'done', completed_at: 5, created_at: 5, deleted_at: null },
+      patch: { series_id: 'h', date: D, time: '09:00', moved_to: null, outcome: 'done', completed_at: 5, created_at: 5, deleted_at: null },
     })
     const [r] = dayInstances('h', D, times, [rec('09:00', 'open', '10:00')])
-    expect(planInstance(r, 'h', D, { state: 'done', completed_at: 6 }, 6).patch).toEqual({ state: 'done', completed_at: 6 })
+    expect(planInstance(r, 'h', D, { outcome: 'done', completed_at: 6 }, 6).patch).toEqual({ outcome: 'done', completed_at: 6 })
   })
 })
 ```
@@ -422,7 +422,7 @@ export interface DayInstance {
 export const instanceId = (seriesId: string, date: string, time: string): string => nameId('habit-instance', `${seriesId}:${date}:${time}`)
 
 const stateOf = (r: HabitInstance | null): InstanceState =>
-  !r || r.deleted_at || r.state === 'open' ? 'pending' : r.state
+  !r || r.deleted_at || r.outcome === 'open' ? 'pending' : r.outcome
 
 /**
  * The day's instances, sorted by the time each stands at. A done or moved record of a time
@@ -464,9 +464,9 @@ export function completesDay(list: readonly DayInstance[], changing: DayInstance
 }
 
 /** The write of one instance's record: the whole row on create, else the patch. */
-export function planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance, 'state' | 'moved_to' | 'completed_at'>>, now: number): Change {
+export function planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance, 'outcome' | 'moved_to' | 'completed_at'>>, now: number): Change {
   if (i.record && !i.record.deleted_at) return { entity: 'habit_instance', entityId: i.id, patch }
-  return { entity: 'habit_instance', entityId: i.id, patch: { series_id: seriesId, date, time: i.time, moved_to: null, state: 'open', completed_at: null, created_at: now, deleted_at: null, ...patch } }
+  return { entity: 'habit_instance', entityId: i.id, patch: { series_id: seriesId, date, time: i.time, moved_to: null, outcome: 'open', completed_at: null, created_at: now, deleted_at: null, ...patch } }
 }
 ```
 
@@ -525,7 +525,7 @@ async function threeTimes(): Promise<string> {
 it('each check-in writes its instance; the last writes the day record; Undo takes both back (RF3)', async () => {
   const h = await threeTimes()
   await checkInInstance(h, null, false, { today: T })
-  expect((await db.habitInstances.get(instanceId(h, T, '09:00')))!.state).toBe('done')
+  expect((await db.habitInstances.get(instanceId(h, T, '09:00')))!.outcome).toBe('done')
   expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
   await checkInInstance(h, '13:00', true, { today: T })
   await checkInInstance(h, null, false, { today: T })
@@ -533,7 +533,7 @@ it('each check-in writes its instance; the last writes the day record; Undo take
   expect(day?.completed_at).toBeTruthy()
   expect(day?.tiny).toBe(true)
   await undoLast()
-  expect((await db.habitInstances.get(instanceId(h, T, '18:00')))?.deleted_at ?? (await db.habitInstances.get(instanceId(h, T, '18:00')))?.state === 'open').toBeTruthy()
+  expect((await db.habitInstances.get(instanceId(h, T, '18:00')))?.deleted_at ?? (await db.habitInstances.get(instanceId(h, T, '18:00')))?.outcome === 'open').toBeTruthy()
   expect((await db.tasks.get(occurrenceId(h, T)))?.completed_at ?? null).toBeNull()
   expect((await db.tasks.get(h))!.due!.date).toBe(T)
 })
@@ -550,7 +550,7 @@ it('a move keeps the set time as the key and the day as the day', async () => {
   const h = await threeTimes()
   await moveInstance(h, '13:00', '16:30', { today: T })
   const r = await db.habitInstances.get(instanceId(h, T, '13:00'))
-  expect([r!.state, r!.moved_to, r!.date]).toEqual(['open', '16:30', T])
+  expect([r!.outcome, r!.moved_to, r!.date]).toEqual(['open', '16:30', T])
   await moveInstance(h, '13:00', '13:00', { today: T })
   expect((await db.habitInstances.get(instanceId(h, T, '13:00')))!.moved_to).toBeNull()
 })
@@ -601,7 +601,7 @@ async function setState(seriesId: string, time: string | null, to: InstanceState
   if (!hasInstances(s.series, s.times)) return to === 'skipped' ? null : checkIn(seriesId, tiny, { today, now })
   const target: DayInstance | null = time ? s.list.find((i) => i.time === time) ?? null : nextPending(s.list)
   if (!target) return null
-  const write = planInstance(target, seriesId, today, { state: to === 'pending' ? 'open' : to, completed_at: to === 'pending' ? null : now }, now)
+  const write = planInstance(target, seriesId, today, { outcome: to === 'pending' ? 'open' : to, completed_at: to === 'pending' ? null : now }, now)
   if (completesDay(s.list, target, to)) {
     const anyTiny = to === 'tiny' || s.list.some((i) => i.state === 'tiny')
     return checkIn(seriesId, anyTiny, { today, now, extra: [write] })
@@ -624,7 +624,7 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
 
 Export the existing `apply` from `habitActions.ts` as `applyChanges` (it returns `{ entry, label }` and the callers show the Undo toast the same way `checkInWithUndo` in `app/habits/habitUndo.ts` does — move the toast there: callers in `app/` use `habitUndo.ts`-style wrappers `checkInInstanceWithUndo` etc. that call these and `showUndoToast(r.label, r.entry.id)`). Add strings `Checked in {time}`, `Skipped {time}` to every catalog (`node scripts/i18n-check.mjs` lists the missing ones).
 
-- [ ] **Step 5: Whole-day choices** — in `setPastDay` (habitActions.ts:286): when the habit has instances (`hasInstances` with `habitTimesOf`), Done/Tiny append `planInstance(i, …, { state: choice, completed_at: now })` for every instance not already done; Clear appends `{ entity: 'habit_instance', entityId: i.id, patch: { deleted_at: now } }` for every instance with a record. Add a test to `habitInstances.test.tsx`:
+- [ ] **Step 5: Whole-day choices** — in `setPastDay` (habitActions.ts:286): when the habit has instances (`hasInstances` with `habitTimesOf`), Done/Tiny append `planInstance(i, …, { outcome: choice, completed_at: now })` for every instance not already done; Clear appends `{ entity: 'habit_instance', entityId: i.id, patch: { deleted_at: now } }` for every instance with a record. Add a test to `habitInstances.test.tsx`:
 
 ```tsx
 it('Done on a past day fills every instance; Clear removes them', async () => {
@@ -632,7 +632,7 @@ it('Done on a past day fills every instance; Clear removes them', async () => {
   const { setPastDay } = await import('../../lib/habitActions')
   await setPastDay(h, '2026-11-10', 'done', Date.now(), T)
   const day = await db.habitInstances.where('date').equals('2026-11-10').toArray()
-  expect(day.map((r) => r.state).sort()).toEqual(['done', 'done', 'done'])
+  expect(day.map((r) => r.outcome).sort()).toEqual(['done', 'done', 'done'])
   await setPastDay(h, '2026-11-10', 'clear', Date.now(), T)
   expect((await db.habitInstances.where('date').equals('2026-11-10').toArray()).every((r) => r.deleted_at)).toBe(true)
 })
@@ -725,9 +725,9 @@ export const instanceReminderId = (instanceId: string): string => nameId('habit-
 
 - [ ] **Step 5: Failing Go test** `internal/push/instance_test.go` — use the push fixture helpers in `fixture_test.go` (read it first: it builds a store with a user, a task and a reminder, and calls `dueReminders`). Cases, each asserting whether `dueReminders` returns the reminder:
   1. habit `habit_times ["09:00","13:00"]`, reminder id `ids.NameID("habit-reminder", taskID+":1")` (the 13:00 one, `habitExtraReminderId` n=1) due; no instance record → returned.
-  2. same, instance record `NameID("habit-instance", task+":"+date+":13:00")` with `state "done"` → not returned (and recorded dismissed).
-  3. `state "skipped"` → not returned.
-  4. `state "open"`, `moved_to "16:30"` → not returned.
+  2. same, instance record `NameID("habit-instance", task+":"+date+":13:00")` with `outcome "done"` → not returned (and recorded dismissed).
+  3. `outcome "skipped"` → not returned.
+  4. `outcome "open"`, `moved_to "16:30"` → not returned.
   5. a task with one time → returned regardless.
   The record's `date` is the user's local date of `FireAt` (use `s.zone(ctx, uid)`, default UTC in the fixture).
 
@@ -770,8 +770,8 @@ func (s *Service) instanceQuiet(ctx context.Context, uid string, t opsync.Entity
 	if err != nil || rec == nil || rec.Deleted() {
 		return false, err
 	}
-	state := opsync.StringOf(rec["state"])
-	return state == "done" || state == "tiny" || state == "skipped" || !opsync.IsNull(rec["moved_to"]), nil
+	outcome := opsync.StringOf(rec["outcome"])
+	return outcome == "done" || outcome == "tiny" || outcome == "skipped" || !opsync.IsNull(rec["moved_to"]), nil
 }
 ```
 
@@ -853,7 +853,7 @@ it('a moved instance stands at its new time in the list', async () => {
 
 - [ ] **Step 1: Failing tests**
   - `occurrences.test.ts`: `withReminderInstances(projections, [habit], () => ['09:00','13:00'], from, to, (s, d) => dayInstances(s.id, d, ['09:00','13:00'], [rec('09:00','done')]))` yields for today two projections with `instance.state` `done` and `pending`, the pending one `actionable: true`, the moved one's `time` its `moved_to`.
-  - `habitCalendarMenu.test.tsx`: right-click the 13:00 instance block → `Check in` → `db.habitInstances.get(instanceId(h, T, '13:00')).state === 'done'`; drag the 13:00 block (use the test's existing drag helper) to 16:30 → record `moved_to: '16:30'`; Skip this instance → `state: 'skipped'`.
+  - `habitCalendarMenu.test.tsx`: right-click the 13:00 instance block → `Check in` → `db.habitInstances.get(instanceId(h, T, '13:00')).outcome === 'done'`; drag the 13:00 block (use the test's existing drag helper) to 16:30 → record `moved_to: '16:30'`; Skip this instance → `state: 'skipped'`.
 
 - [ ] **Step 2: Run** — FAIL.
 
@@ -922,7 +922,7 @@ describe('a habit with times on the board (habit-times D6)', () => {
     expect(cell(h, '2026-11-10')!.dataset.state).toBe('missed')
     expect(cell(h, '2026-11-10')!.getAttribute('aria-label')).toContain('2 of 3')
     await click(cell(h, '2026-11-11')!)
-    await waitFor(async () => (await db.habitInstances.get(instanceId(h, '2026-11-11', '09:00')))?.state === 'done', 'next instance')
+    await waitFor(async () => (await db.habitInstances.get(instanceId(h, '2026-11-11', '09:00')))?.outcome === 'done', 'next instance')
     await r.unmount()
   })
 })

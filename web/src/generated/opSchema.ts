@@ -1544,7 +1544,7 @@ export interface HabitTallyFields {
 /**
  * habit_instance: one time of one day of a habit with two or more times (habit-times D2),
  * id NameID(series_id:date:time), time the set time; series_id, date and time never change.
- * state is open (moved, not done), done, tiny or skipped; moved_to the time it was moved to that day.
+ * outcome is open (moved, not done), done, tiny or skipped; moved_to the time it was moved to that day.
  * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
  */
 export interface HabitInstanceFields {
@@ -1552,7 +1552,7 @@ export interface HabitInstanceFields {
   date?: string | null
   time?: string
   moved_to?: string | null
-  state?: string
+  outcome?: string
   completed_at?: number | null
   created_at?: number
   deleted_at?: number | null
@@ -1639,7 +1639,7 @@ export const OP_DEFAULTS = {
     series_id: '', date: null, device: '', count: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<HabitTally, 'id' | '_clock'>,
   habit_instance: {
-    series_id: '', date: null, time: '', moved_to: null, state: 'open', completed_at: null, created_at: 0, deleted_at: null,
+    series_id: '', date: null, time: '', moved_to: null, outcome: 'open', completed_at: null, created_at: 0, deleted_at: null,
   } satisfies Omit<HabitInstance, 'id' | '_clock'>,
 }
 

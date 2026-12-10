@@ -24,7 +24,7 @@ A new synced entity, beside `habit_tally`, never a task:
 | `date` | the day |
 | `time` | the set time it stands for, "HH:MM" |
 | `moved_to` | "HH:MM" or null: the time it was moved to that day |
-| `state` | `open`, `done`, `tiny` or `skipped` |
+| `outcome` | `open`, `done`, `tiny` or `skipped` |
 | `completed_at` | when it was done, tiny or skipped (Unix ms) or null |
 | `created_at`, `deleted_at` | as `habit_tally` |
 
@@ -33,7 +33,7 @@ Its id is `NameID('habit-instance', series_id:date:time)`, the same on every dev
 The two habit record schemas (`habit_tally` and `habit_instance`) move out of `internal/sync/ops.go` into `internal/sync/habitschema.go`, merged into `Schema`, so `ops.go` stays within its line limit. The generated op schema is regenerated (`UPDATE_OP_SCHEMA=1`).
 
 ### D3. A day's instances and its state
-For a habit with two or more times, a day's instances are its set times; each has an instance record or not. An instance is *pending* without a record or with state `open` (moved), *done* with `done` or `tiny`, *skipped* with `skipped`.
+For a habit with two or more times, a day's instances are its set times; each has an instance record or not. An instance is *pending* without a record or with outcome `open` (moved), *done* with `done` or `tiny`, *skipped* with `skipped`.
 
 - Check in an instance: write its record `done` (or `tiny`). When every set time of the day has a done instance, the day record is written in the same batch, `tiny` when any instance was tiny, else done; the habit then moves on as a check-in does.
 - Skip an instance: write it `skipped`. The day can no longer be kept; no day record is written, so the day ends missed. (Skipping is how the user says "failed"; the data model has no failed state.)
@@ -45,7 +45,7 @@ For a habit with two or more times, a day's instances are its set times; each ha
 An amount habit keeps its tally rules: its times only place its rows and reminders, its check-in adds a step, and no instance records are written for it.
 
 ### D4. Moving and slotting an instance
-Moving an instance (dragging its row or calendar block, or its menu's Move to…) writes its record with `moved_to` and state `open`, same day only. Undo, or moving it back to its set time, clears `moved_to`. Putting an instance in a slot adds its instance id to the slot's `task_ids` (writing an `open` record first so the id exists), as adding a task does; taking it out removes it. A slotted instance is drawn under the slot (today-slot-rows, habits-in-slots) and counts when checked in there. Instances nobody placed still join a slot by their time (habits-in-slots). An amount habit writes no instance records (D3), so its rows are not moved or slotted one by one; they still join a slot by their time.
+Moving an instance (dragging its row or calendar block, or its menu's Move to…) writes its record with `moved_to` and outcome `open`, same day only. Undo, or moving it back to its set time, clears `moved_to`. Putting an instance in a slot adds its instance id to the slot's `task_ids` (writing an `open` record first so the id exists), as adding a task does; taking it out removes it. A slotted instance is drawn under the slot (today-slot-rows, habits-in-slots) and counts when checked in there. Instances nobody placed still join a slot by their time (habits-in-slots). An amount habit writes no instance records (D3), so its rows are not moved or slotted one by one; they still join a slot by their time.
 
 ### D5. Reminders
 The form's one Remind setting (off, at the time, 5, 10, 15, 30 minutes before) writes one relative reminder per time with the existing fixed ids: the first at the due time's offset (`habitReminderId`), the others `habitExtraReminderId(task, n)` with offset `(time − due) − before`; removed times delete their rows. The setting is read back from those rows, so it needs no field. The push service, before firing a habit's reminder for time *n* on a day, looks up that day's instance record for the time: done, tiny or skipped → not fired (recorded as delivered); moved → fired at `moved_to − before` instead. Nothing else in the push service changes.
