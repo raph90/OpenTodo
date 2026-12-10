@@ -11,6 +11,7 @@ import type { FieldDef } from '../../lib/types'
 import { act } from '../actionError'
 import { DisplayPanel, DisplayPopover } from '../views/DisplayPanel'
 import { useDisplayKeys } from '../views/useDisplayKeys'
+import { setFoldWaiting, useFoldWaitingOn } from './waitingFoldStore'
 
 export function useListDisplay(display: ListDisplay | undefined, scope: DisplayScope | null, shown: boolean, sortFields: readonly FieldDef[], account: RowLayout, todayChanged = false): { control: ReactNode; panel: (lead: ReactNode, trigger?: ReactNode) => ReactNode; onReorder: () => void } {
   const kind = scope ? DISPLAY_KINDS[scope.kind] : null
@@ -20,11 +21,14 @@ export function useListDisplay(display: ListDisplay | undefined, scope: DisplayS
     if (otherOrder && scope) act(setListDisplay(scope, { sortBy: 'position', sortDir: 'asc' }))
   }, [otherOrder, scope])
   const on = display && scope && kind && shown
+  // Collapse waiting steps lives on this device, not in the synced options (fork: hide-dependents).
+  const foldWaiting = useFoldWaitingOn(scope)
   const fields = kind?.fields ? sortFields : []
   useDisplayKeys(on ? { value: display, groupOptions: kind.groups, sortOptions: sorts, sortFields: fields, set: (patch) => setListDisplay(scope, patch) } : null)
   // A project's layout (and the timeline's scale, the columns) opens the panel: every layout has the button (header-diet).
   const panel = (lead?: ReactNode, trigger?: ReactNode) => on ? (
-    <DisplayPanel<ListDisplay> lead={lead} trigger={trigger} value={display} onChange={(patch) => act(setListDisplay(scope, patch))}
+    <DisplayPanel<ListDisplay & { foldWaiting?: boolean }> lead={lead} trigger={trigger} value={{ ...display, foldWaiting }}
+      onChange={({ foldWaiting: fold, ...patch }) => (fold !== undefined ? setFoldWaiting(scope, fold) : act(setListDisplay(scope, patch)))}
       groupOptions={kind.groups} sortOptions={sorts} sortFields={fields}
       onReset={isBuiltinScope(scope) && (todayChanged || !isDefaultDisplay(scope.kind, display, account)) ? () => act(resetListDisplay(scope)) : undefined} />
   ) : lead ? <DisplayPopover lead={lead} trigger={trigger} /> : null

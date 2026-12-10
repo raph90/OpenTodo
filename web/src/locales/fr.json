@@ -7967,5 +7967,11 @@
   "Hidden events": "Événements masqués",
   "Every time": "À chaque fois",
   "No hidden events": "Aucun événement masqué",
-  "Calendar events in the list": "Événements du calendrier dans la liste"
+  "Calendar events in the list": "Événements du calendrier dans la liste",
+  "Tab bar": "Barre d’onglets",
+  "Tab {n}": "Onglet {n}",
+  "The three destinations at the bottom of a phone screen. This device only.": "Les trois destinations en bas de l’écran d’un téléphone. Cet appareil uniquement.",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# étape de plus} other {+# étapes de plus}}",
+  "+{n} blocked": "+{n} bloquées",
+  "Collapse waiting steps": "Replier les étapes en attente"
 }

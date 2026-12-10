@@ -57,7 +57,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
   const s = useListScreen(route, userId, userRole)
   const { m, rows, taskGroups, groups, projectId, today, isReadOnly, upcomingCal, selectedId, revealed, setRevealed, collapsedGroups, summarised,
     selection, ticked, contextIds, inline, ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, rowMenu, ownOrder, manual, drag, own, hiddenDone, showCompleted,
-    completedNarrowed, currentProject, currentLabel, currentPlace, phoneActions, agenda, habitsInList } = s
+    completedNarrowed, currentProject, currentLabel, currentPlace, phoneActions, agenda } = s
   const renderEntry = useDayEntryRenderer(route.view === 'today', agenda.cal, m.zone, m.projects) // timed habits and events among Today's rows (fork: today-timeline)
   const coarse = useMediaQuery('(pointer: coarse)')
   const renderRow = useRowRenderer({
@@ -112,7 +112,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
             }} />}
           {route.view === 'upcoming' && <WeekStrip today={today} counts={new Map(groups.map((g) => [g.key, g.count ?? g.rows.length]))}
             onDay={(date) => s.listRoot.current?.querySelector(`[data-group="${date}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />}
-          {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} omit={habitsInList} />}
+          {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}
 
           {/* Close ends the selection whole (phone-lists "Selecting tasks"): nothing stays ticked behind rows that show their checks again. */}
           <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked}

@@ -95,6 +95,9 @@
     "web/src/app/calendar/DayMarks.tsx",
     "web/src/app/connections/ConnectionsGraph.tsx"
   ],
+  "+{n} blocked": [
+    "web/src/app/task-list/WaitingFoldRow.tsx"
+  ],
   "+{n} min": [
     "web/src/app/focus/FocusView.tsx"
   ],
@@ -1970,6 +1973,7 @@
     "web/src/app/PreferencesPanels.tsx",
     "web/src/app/method/MethodListView.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/app/task-list/useListScreen.tsx",
     "web/src/lib/shortcuts.ts"
   ],
@@ -2872,6 +2876,7 @@
     "web/src/app/assistant/ChangeSetReview.tsx",
     "web/src/app/shortcuts/Spotlight.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/app/task-list/ListChrome.tsx",
     "web/src/lib/features.ts",
     "web/src/lib/settingsCopy.ts",
@@ -3762,10 +3767,14 @@
     "web/src/app/TaskRow.tsx",
     "web/src/phone/components/PhoneRow.tsx"
   ],
+  "Collapse waiting steps": [
+    "web/src/app/views/DisplayOptionsBody.tsx"
+  ],
   "Collapse {name}": [
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
-    "web/src/app/SubProjects.tsx"
+    "web/src/app/SubProjects.tsx",
+    "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Collection URL": [
     "web/src/app/BackupsPanel.tsx"
@@ -6352,7 +6361,8 @@
     "web/src/lib/assistant.ts"
   ],
   "Estimate {minutes}": [
-    "web/src/app/TaskRow.tsx"
+    "web/src/app/TaskRow.tsx",
+    "web/src/app/today/DayEntryRow.tsx"
   ],
   "Estimate {to} min": [
     "web/src/lib/assistant.ts",
@@ -6663,7 +6673,8 @@
   "Expand {name}": [
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
-    "web/src/app/SubProjects.tsx"
+    "web/src/app/SubProjects.tsx",
+    "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Expected \"&\" or \"|\" before \"{before}\" at position {pos}": [
     "web/src/lib/filter/parse.ts"
@@ -7223,6 +7234,7 @@
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/focus/FocusView.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/lib/features.ts",
     "web/src/lib/settingsCopy.ts",
     "web/src/lib/shortcuts.ts"
@@ -7946,6 +7958,7 @@
     "web/src/lib/rules/sentence.ts"
   ],
   "Habit actions": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/HabitPage.tsx"
   ],
   "Habit created": [
@@ -7968,6 +7981,7 @@
     "web/src/app/method/HowYouWorkSection.tsx",
     "web/src/app/review/ReviewHabits.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/lib/features.ts",
     "web/src/lib/rules/sentence.ts",
     "web/src/lib/settingsCopy.ts",
@@ -8702,7 +8716,6 @@
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/SampleNotice.tsx",
     "web/src/app/SyncScopeField.tsx",
-    "web/src/app/TabBar.tsx",
     "web/src/app/TriageView.tsx",
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/assistant/AssistantPanel.tsx",
@@ -8714,6 +8727,7 @@
     "web/src/app/palette/index.ts",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/app/task-detail/ActivityTab.tsx",
     "web/src/app/task-detail/HistoryTab.tsx",
     "web/src/app/task-detail/TaskDetail.tsx",
@@ -9950,6 +9964,7 @@
     "web/src/app/palette/BarParts.tsx"
   ],
   "Log the tiny version": [
+    "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
@@ -10657,6 +10672,7 @@
     "web/src/app/views/useViewOrderDrag.ts"
   ],
   "Move to…": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
@@ -10776,7 +10792,8 @@
     "web/src/lib/undoActions.ts"
   ],
   "Moved to {name}": [
-    "web/src/app/task-list/useListShortcuts.ts"
+    "web/src/app/task-list/useListShortcuts.ts",
+    "web/src/lib/slots.ts"
   ],
   "Moved to {part}": [
     "web/src/lib/undoActions.ts",
@@ -12920,6 +12937,7 @@
     "web/src/app/AppLinkConfirm.tsx",
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/TriageBar.tsx",
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitBoard.tsx",
     "web/src/app/palette/addFromBar.ts",
@@ -16827,7 +16845,8 @@
     "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/calendar/MonthWeek.tsx",
     "web/src/app/routines/wordPicker.tsx",
-    "web/src/app/task-list/RowDetails.tsx"
+    "web/src/app/task-list/RowDetails.tsx",
+    "web/src/app/task-list/WaitingFoldRow.tsx"
   ],
   "Show maps and address search": [
     "web/src/app/locations/MapsSettings.tsx"
@@ -17257,6 +17276,7 @@
   "Skipped": [
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
+    "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/routines/RunHistory.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
@@ -18064,6 +18084,12 @@
   ],
   "TLS on port 465, STARTTLS on others. Plain is only for a relay without a password.": [
     "web/src/app/OutgoingEmailPanel.tsx"
+  ],
+  "Tab bar": [
+    "web/src/app/TabBarSection.tsx"
+  ],
+  "Tab {n}": [
+    "web/src/app/TabBarSection.tsx"
   ],
   "Table": [
     "web/src/app/EditorChrome.tsx",
@@ -19469,6 +19495,9 @@
   "The theme was made with a newer version of OpenTodo.": [
     "web/src/lib/theme/files.ts"
   ],
+  "The three destinations at the bottom of a phone screen. This device only.": [
+    "web/src/app/TabBarSection.tsx"
+  ],
   "The time entry could not be started; this session is not being tracked. ({detail})": [
     "web/src/app/ToastActionHost.tsx"
   ],
@@ -20734,6 +20763,7 @@
     "web/src/app/routines/words.tsx",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/app/task-list/EarlierActions.tsx",
     "web/src/app/task-list/RowSwipe.tsx",
     "web/src/app/task-list/useListScreen.tsx",
@@ -21667,10 +21697,10 @@
   "Upcoming": [
     "web/src/app/AppearanceSection.tsx",
     "web/src/app/PreferencesPanels.tsx",
-    "web/src/app/TabBar.tsx",
     "web/src/app/assistant/AssistantPanel.tsx",
     "web/src/app/display/DisplayScreen.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/app/task-list/useListScreen.tsx",
     "web/src/lib/shortcuts.ts"
   ],
@@ -21975,6 +22005,7 @@
     "web/src/app/palette/entries.ts",
     "web/src/app/shortcuts/Spotlight.tsx",
     "web/src/app/sidebarDestinations.tsx",
+    "web/src/app/tabBarTabs.ts",
     "web/src/app/views/ViewsCrumb.tsx",
     "web/src/lib/shortcuts.ts"
   ],
@@ -26290,6 +26321,9 @@
   ],
   "{n, plural, one {+# more reminder} other {+# more reminders}}": [
     "web/src/app/ReminderToasts.tsx"
+  ],
+  "{n, plural, one {+# more step} other {+# more steps}}": [
+    "web/src/app/task-list/WaitingFoldRow.tsx"
   ],
   "{n, plural, one {Add # subtask, one per line?} other {Add # subtasks, one per line?}}": [
     "web/src/app/quickadd/PasteOffer.tsx"

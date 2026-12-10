@@ -1,6 +1,6 @@
 // The phone navigation (OpenSpec change ux-overhaul, app-shell "Phone navigation"):
-// below 768 px a bottom tab bar with Inbox, Today and Upcoming in the user's
-// destination order, then Search, and a floating add button that opens quick add as a
+// below 768 px a bottom tab bar with three destinations (by default Inbox, Today and Upcoming
+// in the user's destination order; each device may choose others, fork: tab-bar-choice), and a floating add button that opens quick add as a
 // bottom sheet; the drawer opens from the top bar's menu button (precision-phone D3).
 // Both hide while a sheet is open and on the task page; tabs are 56 px tall (`TAB_HEIGHT`)
 // and sit above the bottom safe area. While the list scrolls down the bar drops its
@@ -8,11 +8,9 @@
 // is marked in the strong text tone, not the accent, as the sidebar marks its current
 // page (precision-phone D3). The room the shell keeps under the content follows the
 // bar's real height as it minimises and returns (`--tab-bar-h`, issue #1908).
-import { Icon, type IconName } from '../ui'
+import { Icon } from '../ui'
 import { forwardRef, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import { tabBarDestinations } from '../lib/appearance'
-import { t, msg, translatedList } from '../lib/i18n'
-import { useUserPrefsRow } from '../lib/localData'
+import { t } from '../lib/i18n'
 import { playHaptic } from '../lib/haptics'
 import { useOpenTasks } from '../lib/liveTasks'
 import { logicalToday } from '../lib/dates'
@@ -21,6 +19,7 @@ import { nextTimedToday, useTabCounts } from './tabCounts'
 import { openTaskPage } from './taskTrail'
 import { navigate, type Route } from './router'
 import { TAB_FRAME, TAB_HEIGHT, tabBarFrame } from './phoneFrame'
+import { TAB_META, tabActive, tabLabel, useTabBarTabs } from './tabBarTabs'
 
 /** The bar's height (a 56 px tab and its 4 px padding each side); it floats at `--tab-bar-bottom` (index.css). */
 export const TAB_BAR_HEIGHT_REM = 4
@@ -45,13 +44,6 @@ function useTabBarRoom(bar: { current: HTMLElement | null }): void {
     return () => { observer?.disconnect(); root.removeProperty('--tab-bar-h') }
   }, [bar])
 }
-
-const TABS: { id: string; label: string; icon: IconName; route: Route }[] = translatedList<{ id: string; label: string; icon: IconName; route: Route }, 'label'>([
-  { id: 'inbox', label: msg('Inbox'), icon: 'inbox', route: { view: 'inbox' } },
-  { id: 'today', label: msg('Today'), icon: 'sun', route: { view: 'today' } },
-  { id: 'upcoming', label: msg('Upcoming'), icon: 'calendar-days', route: { view: 'upcoming' } },
-], 'label')
-const TAB_BY_ID = Object.fromEntries(TABS.map((item) => [item.id, item]))
 
 /** How long a press on a tab is held before it does the tab's hold (phone-delight D7). */
 export const TAB_HOLD_MS = 450
@@ -89,8 +81,9 @@ function useTabHold() {
 const TAB_LABEL = 'w-[calc(100%+1.5px)] shrink-0 text-center whitespace-normal break-keep text-balance line-clamp-2 text-ellipsis leading-[1.1]'
 
 export function TabBar({ route, minimised = false, withAdd = false }: { route: Route; minimised?: boolean; withAdd?: boolean }) {
-  // Three destinations, in the user's order. Search is not a destination: it is the top bar's (fork: three-tabs), so each tab has room.
-  const tabs = tabBarDestinations(useUserPrefsRow()).map((id) => TAB_BY_ID[id])
+  // Three destinations: this device's choice, else Inbox, Today and Upcoming in the user's order (fork: tab-bar-choice).
+  // Search is not a destination: it is the top bar's (fork: three-tabs), so each tab has room.
+  const tabs = useTabBarTabs().map((id) => ({ id, label: tabLabel(id), icon: TAB_META[id].icon }))
   const nav = useRef<HTMLElement>(null)
   useTabBarRoom(nav)
   const counts = useTabCounts()
@@ -109,8 +102,8 @@ export function TabBar({ route, minimised = false, withAdd = false }: { route: R
     <nav ref={nav} aria-label={t('Primary destinations')} data-tab-bar data-minimised={minimised || undefined}
       className={tabBarFrame(withAdd && !minimised)}>
       {tabs.map((item) => {
-        const active = route.view === item.route.view
-        const tap = () => navigate(item.route)
+        const active = tabActive(item.id, route)
+        const tap = () => navigate(TAB_META[item.id].route())
         const onClick = () => { if (hold.held.current) { hold.held.current = false; return } tap() }
         // The current tab's screen lists its tasks: no count there (phone-calm D8).
         const count = active ? 0 : item.id === 'inbox' ? counts.inbox : item.id === 'today' ? counts.today : 0

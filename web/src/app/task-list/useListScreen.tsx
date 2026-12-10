@@ -403,7 +403,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
 
   const { ready, briefing } = useListReady(route, m.loaded, !!currentProject)
   return {
-    dayEntries: day.entries, habitsInList: day.inList,
+    dayEntries: day.entries,
     m, workspaceName, rows, taskGroups, groups, columns, board, timeline, projectId, today, taskMap, isReadOnly, viewMode,
     upcomingCal, selectedId, setSelectedId, currentColumn, setCurrentColumn, revealed, setRevealed, collapsedGroups, summarised,
     selection, ticked, contextIds, inline, renderInline, editTitle, menuItems, ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, expandedId, rowMenu,

@@ -7967,5 +7967,11 @@
   "Hidden events": "Eventos ocultos",
   "Every time": "Siempre",
   "No hidden events": "No hay eventos ocultos",
-  "Calendar events in the list": "Eventos del calendario en la lista"
+  "Calendar events in the list": "Eventos del calendario en la lista",
+  "Tab bar": "Barra de pestañas",
+  "Tab {n}": "Pestaña {n}",
+  "The three destinations at the bottom of a phone screen. This device only.": "Los tres destinos de la parte inferior de la pantalla del móvil. Solo este dispositivo.",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# paso más} other {+# pasos más}}",
+  "+{n} blocked": "+{n} bloqueadas",
+  "Collapse waiting steps": "Contraer pasos en espera"
 }

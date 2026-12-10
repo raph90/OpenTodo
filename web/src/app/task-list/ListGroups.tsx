@@ -16,6 +16,8 @@ import { Button, GroupBarContext, ListGroupHeader, type HueName } from '../../ui
 
 // Upcoming's projected rows load with their switch (series-occurrences D4).
 const ProjectedGroupRows = lazy(() => import('./ProjectedGroupRows'))
+// Collapse waiting steps (fork: hide-dependents): loads with the first folded group.
+const WaitingFoldRow = lazy(() => import('./WaitingFoldRow'))
 import { logWinRequest } from '../signals'
 import { sectionTarget, type BoardColumn } from '../BoardView'
 import { groupKey, setGroupCollapsed } from '../collapsedGroups'
@@ -730,6 +732,7 @@ function SectionGroup({ g, later, first, last, rowList, project, ...p }: Omit<Gr
       )}
       {/* Named by its section, so a screen reader says which list of how many tasks it entered (accessibility-aa). */}
       {rowList(renderListRows(g.rows, p.renderRow), { 'aria-label': g.heading ?? t('No section') })}
+      {g.waitingFold && !g.sectionCollapsed && <Suspense fallback={null}><WaitingFoldRow fold={g.waitingFold} /></Suspense>}
       {g.count === 0 && p.revealed.has(g.key) && rowList(
         renderListRows((p.doneBySection.get(key) ?? []).map((task) => flatRow(task)), p.renderRow),
         { 'data-revealed-completed': '' },
@@ -810,6 +813,7 @@ function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, rende
       {g.folded && g.soon?.length ? <WaitingSoonList soon={g.soon} onOpenGroup={() => toggleCollapsed(g.openKey ?? BLOCKED_OPEN_KEY)} /> : null}
       {!(g.heading && g.folded === undefined && collapsed) && events}
       {!(g.heading && g.folded === undefined && collapsed) && rowList(withEntries(g.rows, renderRow, entries, renderEntry, (k) => collapsedGroups.has(groupKey(view, k))), g.heading ? { 'aria-label': g.heading } : undefined)}
+      {g.waitingFold && !(g.heading && g.folded === undefined && collapsed) && <Suspense fallback={null}><WaitingFoldRow fold={g.waitingFold} /></Suspense>}
       {/* Upcoming's projected occurrences after the day's tasks, outside its count (series-occurrences D4). */}
       {!(g.heading && collapsed) && (g.projected?.length || g.projectedNote) ? <Suspense fallback={null}><ProjectedGroupRows g={g} projects={projects} /></Suspense> : null}
     </section>

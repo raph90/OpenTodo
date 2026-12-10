@@ -212,6 +212,12 @@ export const SETTINGS_COPY = {
       zoom: { label: msg('Allow pinch zoom'), description: msg('Pinch to zoom the app on this device. Turn it off for a more app-like feel.') },
     },
   },
+  // Settings → Appearance → Sidebar → Tab bar (fork: tab-bar-choice)
+  'tab-bar': {
+    title: msg('Tab bar'),
+    icon: 'list-ordered',
+    description: msg('The three destinations at the bottom of a phone screen. This device only.'),
+  },
   sidebar: {
     title: msg('Sidebar'),
     icon: 'panel-left-open',
