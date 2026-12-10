@@ -576,11 +576,10 @@ it('an amount habit writes no instance records', async () => {
 // per action; the instance that keeps the day writes the day record in the same batch (checkIn's extra).
 import { t } from './i18n'
 import { db } from './db'
-import { checkIn, checkInWithUndoOf } from './habitActions'
+import { applyChanges, checkIn } from './habitActions'
 import { completesDay, dayInstances, nextPending, planInstance, type DayInstance, type InstanceState } from './habitInstances'
 import { habitTimesOf, hasInstances } from './habitTimes'
 import { logicalToday } from './dates'
-import { applyChanges } from './habitApply'
 
 type Opts = { today?: string; now?: number }
 
@@ -599,7 +598,7 @@ async function setState(seriesId: string, time: string | null, to: InstanceState
   const s = await load(seriesId, today)
   if (!s) return null
   // A habit without instances (one time, or an amount habit) checks in as before.
-  if (!hasInstances(s.series, s.times)) return to === 'skipped' ? null : checkInWithUndoOf(seriesId, tiny)
+  if (!hasInstances(s.series, s.times)) return to === 'skipped' ? null : checkIn(seriesId, tiny, { today, now })
   const target: DayInstance | null = time ? s.list.find((i) => i.time === time) ?? null : nextPending(s.list)
   if (!target) return null
   const write = planInstance(target, seriesId, today, { state: to === 'pending' ? 'open' : to, completed_at: to === 'pending' ? null : now }, now)
@@ -623,7 +622,7 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
 }
 ```
 
-Where `checkInWithUndoOf` / `applyChanges` don't exist, export the existing `apply` from `habitActions.ts` as `applyChanges` (it returns `{ entry, label }` and the callers show the Undo toast the same way `checkInWithUndo` in `app/habits/habitUndo.ts` does — move the toast there: callers in `app/` use `habitUndo.ts`-style wrappers `checkInInstanceWithUndo` etc. that call these and `showUndoToast(r.label, r.entry.id)`). For the no-instances path call `checkIn(seriesId, tiny, { today, now })`. Add strings `Checked in {time}`, `Skipped {time}` to every catalog (`node scripts/i18n-check.mjs` lists the missing ones).
+Export the existing `apply` from `habitActions.ts` as `applyChanges` (it returns `{ entry, label }` and the callers show the Undo toast the same way `checkInWithUndo` in `app/habits/habitUndo.ts` does — move the toast there: callers in `app/` use `habitUndo.ts`-style wrappers `checkInInstanceWithUndo` etc. that call these and `showUndoToast(r.label, r.entry.id)`). Add strings `Checked in {time}`, `Skipped {time}` to every catalog (`node scripts/i18n-check.mjs` lists the missing ones).
 
 - [ ] **Step 5: Whole-day choices** — in `setPastDay` (habitActions.ts:286): when the habit has instances (`hasInstances` with `habitTimesOf`), Done/Tiny append `planInstance(i, …, { state: choice, completed_at: now })` for every instance not already done; Clear appends `{ entity: 'habit_instance', entityId: i.id, patch: { deleted_at: now } }` for every instance with a record. Add a test to `habitInstances.test.tsx`:
 
