@@ -8,6 +8,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { api, ApiError, isNetworkError } from './api'
 import { db } from './db'
+import { uuid } from './ids'
 import { resettable } from './moduleState'
 import { refreshEvents } from './calendarFeeds'
 import { t } from './i18n'
@@ -71,7 +72,7 @@ export function useCreatableCalendars(): CalendarSubscription[] {
  * Create an event: a pending row shows at once and one create command holds it until it is sent
  * (offline it waits). The UID is made here, so a create sent again is the same create (D2).
  */
-export async function createEvent(sub: CalendarSubscription, input: NewEventInput, uid: string = crypto.randomUUID()): Promise<CalendarEvent> {
+export async function createEvent(sub: CalendarSubscription, input: NewEventInput, uid: string = uuid()): Promise<CalendarEvent> {
   const { connectionId, calendarUrl } = sub
   if (!connectionId || !calendarUrl) throw new Error('calendar_not_creatable')
   const row: CalendarEvent = { id: PENDING + uid, subscriptionId: sub.id, uid, summary: input.summary, location: '', start: input.start, end: input.end, allDay: input.allDay, free: false, access: { update: true, delete: true } }

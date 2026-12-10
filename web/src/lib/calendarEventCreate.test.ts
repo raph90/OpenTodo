@@ -24,7 +24,7 @@ vi.mock('./api', () => ({
   },
 }))
 
-import { commandKey, createEvent, creatableCalendars, discardEventEdit, flushEventEdits, onEventNotice } from './calendarEventEdits'
+import { commandKey, createEvent, creatableCalendars, discardEventEdit, flushEventEdits, onEventNotice, retryEventEdit } from './calendarEventEdits'
 import { db, useDatabase } from './db'
 import type { CalendarEvent, CalendarSubscription } from './types'
 
@@ -96,6 +96,21 @@ describe('creating events (calendar-event-create D5)', () => {
     expect(await db.calendarEvents.get(row.id)).toBeDefined()
     await discardEventEdit(key)
     expect(await db.calendarEvents.get(row.id)).toBeUndefined()
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+
+  it('a lost answer while online keeps the create, and Retry sends the same UID again', async () => {
+    online = true
+    createCalendarEvent.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const row = await createEvent(sub, input, UID)
+    await flushEventEdits()
+    const key = commandKey('c1', row.id)
+    expect((await db.eventOutbox.get(key))!.failed).toBe('unreachable')
+    createCalendarEvent.mockResolvedValue({ event: served() })
+    await retryEventEdit(key)
+    expect(createCalendarEvent).toHaveBeenCalledTimes(2)
+    expect(createCalendarEvent.mock.calls[1]).toEqual(createCalendarEvent.mock.calls[0])
+    expect(createCalendarEvent.mock.calls[1][1]).toMatchObject({ uid: UID })
     expect(await db.eventOutbox.count()).toBe(0)
   })
 })
