@@ -20,6 +20,8 @@ import { openTaskPage } from './taskTrail'
 import { navigate, type Route } from './router'
 import { TAB_FRAME, TAB_HEIGHT, tabBarFrame } from './phoneFrame'
 import { TAB_META, tabActive, tabLabel, useTabBarTabs } from './tabBarTabs'
+import type { TabChoice } from '../lib/tabBar'
+import { type FrameChrome, reportChrome, setFrameActions } from './nativeFrame'
 
 /** The bar's height (a 56 px tab and its 4 px padding each side); it floats at `--tab-bar-bottom` (index.css). */
 export const TAB_BAR_HEIGHT_REM = 4
@@ -80,6 +82,23 @@ function useTabHold() {
  */
 const TAB_LABEL = 'w-[calc(100%+1.5px)] shrink-0 text-center whitespace-normal break-keep text-balance line-clamp-2 text-ellipsis leading-[1.1]'
 
+/**
+ * What each tab does (app-shell "Phone navigation"): a tap opens its destination or Search, a hold
+ * on Today opens the day's next timed task (else Today) and on Inbox opens the Inbox with
+ * quick add. The web tab bar and the native frame's (native-chrome-android D4) share it.
+ * The fork's web bar has no Search tab (fork: three-tabs), so it passes no `onSearch`.
+ */
+export function useTabActions(onSearch?: () => void): { tap: (id: string) => void; holds: Record<string, (() => void) | undefined> } {
+  const open = useOpenTasks()
+  return {
+    tap: (id) => { if (id in TAB_META) navigate(TAB_META[id as TabChoice].route()); else onSearch?.() },
+    holds: {
+      today: () => { const next = nextTimedToday(open, logicalToday(), new Date()); if (next) openTaskPage(next.id, { from: '/today', label: t('Today') }); else navigate({ view: 'today' }) },
+      inbox: () => { navigate({ view: 'inbox' }); setTimeout(() => requestQuickAddSheet(), 0) },
+    },
+  }
+}
+
 export function TabBar({ route, minimised = false, withAdd = false }: { route: Route; minimised?: boolean; withAdd?: boolean }) {
   // Three destinations: this device's choice, else Inbox, Today and Upcoming in the user's order (fork: tab-bar-choice).
   // Search is not a destination: it is the top bar's (fork: three-tabs), so each tab has room.
@@ -87,14 +106,8 @@ export function TabBar({ route, minimised = false, withAdd = false }: { route: R
   const nav = useRef<HTMLElement>(null)
   useTabBarRoom(nav)
   const counts = useTabCounts()
-  const open = useOpenTasks()
   const hold = useTabHold()
-  const holds: Record<string, (() => void) | undefined> = {
-    // Today: the day's next timed task, else Today itself.
-    today: () => { const next = nextTimedToday(open, logicalToday(), new Date()); if (next) openTaskPage(next.id, { from: '/today', label: t('Today') }); else navigate({ view: 'today' }) },
-    // Inbox: the Inbox, with quick add open to add to it.
-    inbox: () => { navigate({ view: 'inbox' }); setTimeout(() => requestQuickAddSheet(), 0) },
-  }
+  const { tap: tapTab, holds } = useTabActions()
   return (
     <>
     {/* The content fades into the page under the bar, so a row's text does not show through it (phone-calm D8). */}
@@ -103,8 +116,7 @@ export function TabBar({ route, minimised = false, withAdd = false }: { route: R
       className={tabBarFrame(withAdd && !minimised)}>
       {tabs.map((item) => {
         const active = tabActive(item.id, route)
-        const tap = () => navigate(TAB_META[item.id].route())
-        const onClick = () => { if (hold.held.current) { hold.held.current = false; return } tap() }
+        const onClick = () => { if (hold.held.current) { hold.held.current = false; return } tapTab(item.id) }
         // The current tab's screen lists its tasks: no count there (phone-calm D8).
         const count = active ? 0 : item.id === 'inbox' ? counts.inbox : item.id === 'today' ? counts.today : 0
         return (
@@ -140,3 +152,28 @@ export const AddButton = forwardRef<HTMLButtonElement, { onClick: () => void; op
     </button>
   )
 })
+
+/**
+ * In the native frame (native-chrome-android D3, D4) the app draws the tab bar and the add
+ * button: this hands it what the web ones do, reports the bar's minimising from the page's
+ * scroll, and keeps the room the native bar takes under the last row (`--tab-bar-h`).
+ */
+export function FramedChrome({ onSearch, onDrawer, onQuickAdd, chrome, insetBottom }: { onSearch: () => void; onDrawer: () => void; onQuickAdd: () => void; chrome: FrameChrome; insetBottom: number }) {
+  const { tap, holds } = useTabActions(onSearch)
+  const latest = useRef({ tap, holds, onDrawer, onQuickAdd })
+  latest.current = { tap, holds, onDrawer, onQuickAdd }
+  useLayoutEffect(() => setFrameActions({
+    tab: (id, hold) => { const l = latest.current; const act = hold ? l.holds[id] : undefined; if (act) act(); else l.tap(id) },
+    openDrawer: () => latest.current.onDrawer(),
+    openQuickAdd: () => latest.current.onQuickAdd(),
+  }), [])
+  const { shown, minimised, add, addTask = false } = chrome
+  useLayoutEffect(() => { reportChrome({ shown, minimised, add, addTask }) }, [shown, minimised, add, addTask])
+  // The room under the last row: the native bar's, where it is shown.
+  useLayoutEffect(() => {
+    const root = document.documentElement.style
+    root.setProperty('--tab-bar-h', `${shown ? insetBottom : 0}px`)
+    return () => void root.removeProperty('--tab-bar-h')
+  }, [shown, insetBottom])
+  return null
+}

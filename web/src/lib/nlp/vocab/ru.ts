@@ -93,10 +93,12 @@ export const ru: Vocabulary = {
   everyOther: ['каждый второй', 'каждую вторую', 'каждое второе', 'каждые две', 'через один'],
   everyOtherAround: { before: [], after: [] },
   weekOnWords: ['по', 'в'],
+  monthDayAfter: ['числа', 'число'],
   repeatWords: ['и повторять', 'повторять', 'повтор', 'и затем', 'затем', 'и'],
   startWords: ['начиная с', 'начать с', 'с'],
   monthTextBefore: ['с', 'из', 'для', 'про'],
   remindWords: ['напомнить мне', 'напомни мне', 'напомнить', 'напомни'],
   beforeWords: ['заранее'],
   afterWords: [],
+  dueTimeWords: ['в срок'],
 }

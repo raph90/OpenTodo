@@ -11,7 +11,7 @@ order: 62
 
 <picture><source srcset="images/sidebar-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/sidebar-light.webp" alt="The sidebar with Inbox, Today, Upcoming and Calendar at the top, counts only next to Inbox and Today, then the Projects, Labels and Filters groups and one footer row with your name."></picture>
 
-Both choices are in **Settings → Appearance → Sidebar**. They follow your account to every device, also offline.
+Both choices are in **Settings → Appearance → Layout**. They follow your account to every device, also offline.
 
 ## Counts on every list
 
@@ -36,7 +36,7 @@ A folded project counts its sub-projects too; unfolded, each shows its own. A pr
 
 Switch a More destination on to show it next to Inbox and Today; it takes its place in the list.
 
-On a phone the tab bar shows Inbox, Today and Upcoming in this same order; Search is the magnifier in the top bar. The drawer lists the other destinations in that order and does not repeat the three. With nothing reordered, the bar is Inbox, Today, Upcoming, and the drawer lists Anytime, Calendar and Views. To put other destinations there (Anytime, Calendar, Habits, Views or Focus), choose them under **Settings › Appearance › Sidebar › Tab bar**; that choice is for this device only. The order is the same in every [How you work](method/set-up.md) choice. When two devices change the order offline, the one written last wins, whole.
+On a phone the tab bar shows Inbox, Today and Upcoming in this same order; Search is the magnifier in the top bar. The drawer lists the other destinations in that order and does not repeat the three. With nothing reordered, the bar is Inbox, Today, Upcoming, and the drawer lists Anytime, Calendar and Views. To put other destinations there (Anytime, Calendar, Habits, Views or Focus), choose them under **Settings → Appearance → Layout → Tab bar**; that choice is for this device only. The order is the same in every [How you work](method/set-up.md) choice. When two devices change the order offline, the one written last wins, whole.
 
 ## Fold the sidebar to icons
 
