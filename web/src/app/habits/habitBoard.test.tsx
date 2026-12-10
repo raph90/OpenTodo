@@ -131,6 +131,43 @@ describe('the board\'s right-click menu', () => {
     await r.unmount()
   })
 
+  it('a times-per-week habit\'s today offers Skip this day and Note…; skipping leaves the series alone', async () => {
+    const lift = await habit('Lift', 'every day', '2026-11-11', { habit_target: 3, habit_period: 'week' })
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(lift, '2026-11-11'), 'the board')
+    rightClick(cell(lift, '2026-11-11')!)
+    await waitFor(() => !!item('Skip this day'), 'the menu')
+    expect(item('Check in')).not.toBeNull()
+    expect(item('Note…')).not.toBeNull()
+    await click(item('Skip this day')!)
+    await waitFor(() => cell(lift, '2026-11-11')!.dataset.state === 'skipped', 'skipped')
+    expect((await db.tasks.get(lift))!.due?.date).toBe('2026-11-11')
+    await r.unmount()
+  })
+
+  it('a kept day\'s right-click offers Note…, which opens the day\'s note', async () => {
+    const stretch = await habit('Stretch', 'every day', '2026-11-11')
+    await completeTask(stretch, { today: '2026-11-11' })
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => cell(stretch, '2026-11-11')?.dataset.state === 'done', 'kept')
+    expect(rightClick(cell(stretch, '2026-11-11')!).defaultPrevented).toBe(true)
+    await waitFor(() => !!item('Note…'), 'the menu')
+    expect(item('Skip this day')).toBeNull()
+    await click(item('Note…')!)
+    await waitFor(() => !!document.querySelector('[data-testid="day-note"]'), 'the note')
+    await r.unmount()
+  })
+
+  it('an unchecked plain habit\'s today offers Skip this day but not Note…', async () => {
+    const stretch = await habit('Stretch', 'every day', '2026-11-11')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(stretch, '2026-11-11'), 'the board')
+    rightClick(cell(stretch, '2026-11-11')!)
+    await waitFor(() => !!item('Skip this day'), 'the menu')
+    expect(item('Note…')).toBeNull()
+    await r.unmount()
+  })
+
   it('an earlier day\'s mark offers Done, Tiny version, Skipped and Clear; a dot has no menu', async () => {
     const stretch = await habit('Stretch', 'every day', '2026-11-09')
     await completeTask(stretch, { today: '2026-11-09' })
