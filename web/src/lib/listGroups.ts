@@ -25,6 +25,7 @@ import type { ListDisplay } from './listDisplay'
 import { partOfTime, type DayPart } from './dayParts'
 import { followsClock, gatherSlotRows } from './slotRows'
 import type { SlotView } from './slots'
+import type { WaitingFold } from './waitingFold'
 import { linkedPlaceId } from './locations'
 import { spanOf } from './span'
 import { locateById, noteChanges, patchOrdered, patchSorted, type TaskChange } from './taskDelta'
@@ -114,6 +115,8 @@ export interface ListGroup {
   laterOf?: string
   /** Upcoming's projected occurrences of the day, after its rows and outside its count (series-occurrences D4). */
   projected?: Projection[]
+  /** Collapse waiting steps (fork: hide-dependents): what the group folds, drawn as one row after its rows. */
+  waitingFold?: WaitingFold
   /** Today's timed habits and calendar events in this day group, each anchored to a row, outside its count (today-timeline D3). */
   entries?: PlacedEntry[]
   /** A sub-project's row in its parent's Sub-projects group (subproject-inline D1); its rows are its own open tasks while it is open. */

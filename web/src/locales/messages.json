@@ -95,6 +95,9 @@
     "web/src/app/calendar/DayMarks.tsx",
     "web/src/app/connections/ConnectionsGraph.tsx"
   ],
+  "+{n} blocked": [
+    "web/src/app/task-list/WaitingFoldRow.tsx"
+  ],
   "+{n} min": [
     "web/src/app/focus/FocusView.tsx"
   ],
@@ -3762,10 +3765,14 @@
     "web/src/app/TaskRow.tsx",
     "web/src/phone/components/PhoneRow.tsx"
   ],
+  "Collapse waiting steps": [
+    "web/src/app/views/DisplayOptionsBody.tsx"
+  ],
   "Collapse {name}": [
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
-    "web/src/app/SubProjects.tsx"
+    "web/src/app/SubProjects.tsx",
+    "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Collection URL": [
     "web/src/app/BackupsPanel.tsx"
@@ -6352,7 +6359,8 @@
     "web/src/lib/assistant.ts"
   ],
   "Estimate {minutes}": [
-    "web/src/app/TaskRow.tsx"
+    "web/src/app/TaskRow.tsx",
+    "web/src/app/today/DayEntryRow.tsx"
   ],
   "Estimate {to} min": [
     "web/src/lib/assistant.ts",
@@ -6663,7 +6671,8 @@
   "Expand {name}": [
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
-    "web/src/app/SubProjects.tsx"
+    "web/src/app/SubProjects.tsx",
+    "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Expected \"&\" or \"|\" before \"{before}\" at position {pos}": [
     "web/src/lib/filter/parse.ts"
@@ -7946,6 +7955,7 @@
     "web/src/lib/rules/sentence.ts"
   ],
   "Habit actions": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/HabitPage.tsx"
   ],
   "Habit created": [
@@ -9950,6 +9960,7 @@
     "web/src/app/palette/BarParts.tsx"
   ],
   "Log the tiny version": [
+    "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
@@ -10657,6 +10668,7 @@
     "web/src/app/views/useViewOrderDrag.ts"
   ],
   "Move to…": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
@@ -10776,7 +10788,8 @@
     "web/src/lib/undoActions.ts"
   ],
   "Moved to {name}": [
-    "web/src/app/task-list/useListShortcuts.ts"
+    "web/src/app/task-list/useListShortcuts.ts",
+    "web/src/lib/slots.ts"
   ],
   "Moved to {part}": [
     "web/src/lib/undoActions.ts",
@@ -12920,6 +12933,7 @@
     "web/src/app/AppLinkConfirm.tsx",
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/TriageBar.tsx",
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitBoard.tsx",
     "web/src/app/palette/addFromBar.ts",
@@ -16827,7 +16841,8 @@
     "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/calendar/MonthWeek.tsx",
     "web/src/app/routines/wordPicker.tsx",
-    "web/src/app/task-list/RowDetails.tsx"
+    "web/src/app/task-list/RowDetails.tsx",
+    "web/src/app/task-list/WaitingFoldRow.tsx"
   ],
   "Show maps and address search": [
     "web/src/app/locations/MapsSettings.tsx"
@@ -17257,6 +17272,7 @@
   "Skipped": [
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
+    "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/routines/RunHistory.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
@@ -26290,6 +26306,9 @@
   ],
   "{n, plural, one {+# more reminder} other {+# more reminders}}": [
     "web/src/app/ReminderToasts.tsx"
+  ],
+  "{n, plural, one {+# more step} other {+# more steps}}": [
+    "web/src/app/task-list/WaitingFoldRow.tsx"
   ],
   "{n, plural, one {Add # subtask, one per line?} other {Add # subtasks, one per line?}}": [
     "web/src/app/quickadd/PasteOffer.tsx"

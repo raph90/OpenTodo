@@ -7967,5 +7967,8 @@
   "Hidden events": "Eventi nascosti",
   "Every time": "Ogni volta",
   "No hidden events": "Nessun evento nascosto",
-  "Calendar events in the list": "Eventi del calendario nella lista"
+  "Calendar events in the list": "Eventi del calendario nella lista",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# altro passaggio} other {+# altri passaggi}}",
+  "+{n} blocked": "+{n} bloccate",
+  "Collapse waiting steps": "Comprimi i passaggi in attesa"
 }

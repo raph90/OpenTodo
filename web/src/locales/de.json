@@ -7967,5 +7967,8 @@
   "Hidden events": "Ausgeblendete Termine",
   "Every time": "Jedes Mal",
   "No hidden events": "Keine ausgeblendeten Termine",
-  "Calendar events in the list": "Kalendertermine in der Liste"
+  "Calendar events in the list": "Kalendertermine in der Liste",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# weiterer Schritt} other {+# weitere Schritte}}",
+  "+{n} blocked": "+{n} blockiert",
+  "Collapse waiting steps": "Wartende Schritte einklappen"
 }

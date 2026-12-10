@@ -88,6 +88,11 @@ export function DisplayOptionsBody<V extends PanelValue = ViewDisplay>({ value, 
             <Switch checked={value.eventsInline} onChange={(on) => onChange({ eventsInline: on })} label={t('Calendar events in the list')} />
           </div>
         )}
+        {value.foldWaiting !== undefined && (
+          <div className="pt-1" data-display-fold-waiting>
+            <Switch checked={value.foldWaiting} onChange={(on) => onChange({ foldWaiting: on })} label={t('Collapse waiting steps')} />
+          </div>
+        )}
         {value.subtasks !== undefined && (
           <div className="pt-1" data-display-subtasks>
             <Switch checked={value.subtasks} onChange={(on) => onChange({ subtasks: on })} label={t('Nest subtasks')} />

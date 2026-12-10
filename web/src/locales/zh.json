@@ -7967,5 +7967,8 @@
   "Hidden events": "已隐藏的日程",
   "Every time": "每次",
   "No hidden events": "没有已隐藏的日程",
-  "Calendar events in the list": "列表中显示日历日程"
+  "Calendar events in the list": "列表中显示日历日程",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, other {另外 # 个步骤}}",
+  "+{n} blocked": "+{n} 个被阻止",
+  "Collapse waiting steps": "折叠等待中的步骤"
 }

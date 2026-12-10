@@ -7967,5 +7967,8 @@
   "Hidden events": "Скрытые события",
   "Every time": "Каждый раз",
   "No hidden events": "Нет скрытых событий",
-  "Calendar events in the list": "События календаря в списке"
+  "Calendar events in the list": "События календаря в списке",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+ещё # шаг} few {+ещё # шага} many {+ещё # шагов} other {+ещё # шага}}",
+  "+{n} blocked": "+{n} заблокировано",
+  "Collapse waiting steps": "Свернуть ожидающие шаги"
 }
