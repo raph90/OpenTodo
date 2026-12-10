@@ -25,8 +25,6 @@ const choice = createStoredValue<TabChoice[] | null>(TAB_BAR_KEY, {
   serialize: (ids) => (ids ? ids.join(',') : null),
 }, { crossTab: true, server: null })
 
-/** The saved choice on this device, or null for the default. */
-export const readTabChoice = choice.get
 /** Saves the three tabs (null goes back to the default); the bar follows at once. */
 export const setTabChoice = choice.set
 export const useTabChoice = choice.use
