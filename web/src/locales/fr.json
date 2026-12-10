@@ -7967,5 +7967,8 @@
   "Hidden events": "Événements masqués",
   "Every time": "À chaque fois",
   "No hidden events": "Aucun événement masqué",
-  "Calendar events in the list": "Événements du calendrier dans la liste"
+  "Calendar events in the list": "Événements du calendrier dans la liste",
+  "Tab bar": "Barre d’onglets",
+  "Tab {n}": "Onglet {n}",
+  "The three destinations at the bottom of a phone screen. This device only.": "Les trois destinations en bas de l’écran d’un téléphone. Cet appareil uniquement."
 }
