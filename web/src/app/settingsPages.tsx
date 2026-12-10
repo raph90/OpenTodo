@@ -15,6 +15,7 @@ import { ProfileSection } from './profile/ProfileSection'
 import { DateTimeSection } from './DateTimeSettings'
 import { AssistantsPanel } from './AssistantsPanel'
 import { AppearanceSection, SidebarSection, TaskDetailsSection } from './AppearanceSection'
+import { TabBarSection } from './TabBarSection'
 import { BackupsPanel } from './BackupsPanel'
 import { AddPositionSection, QuickAddSettingsSection } from './QuickAddSettings'
 import { QuickAddNotificationSection } from './QuickAddNotificationSettings'
@@ -109,7 +110,8 @@ const PAGES: Record<string, (p: PageProps) => ReactNode> = {
   'language/calendar': () => <CalendarSettingsSection />,
   // The phone UI's switch sits with how the app looks; it shows only on a phone (phone-ui-trial D3).
   'appearance/theme': ({ user }) => <AppearanceSection author={user.name || user.email} />,
-  'appearance/sidebar': () => <SidebarSection />,
+  // The phone tab bar's destinations sit with the sidebar's (fork: tab-bar-choice).
+  'appearance/sidebar': () => <><SidebarSection /><TabBarSection /></>,
   'appearance/task-details': () => <TaskDetailsSection />,
   // Default reminders touch no server feature, so they stay usable on the demo (default-reminders D8).
   'notifications/reminders': () => <DefaultRemindersSection />,

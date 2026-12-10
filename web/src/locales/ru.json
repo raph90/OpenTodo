@@ -7967,5 +7967,8 @@
   "Hidden events": "Скрытые события",
   "Every time": "Каждый раз",
   "No hidden events": "Нет скрытых событий",
-  "Calendar events in the list": "События календаря в списке"
+  "Calendar events in the list": "События календаря в списке",
+  "Tab bar": "Панель вкладок",
+  "Tab {n}": "Вкладка {n}",
+  "The three destinations at the bottom of a phone screen. This device only.": "Три раздела внизу экрана телефона. Только на этом устройстве."
 }

@@ -7967,5 +7967,8 @@
   "Hidden events": "已隐藏的日程",
   "Every time": "每次",
   "No hidden events": "没有已隐藏的日程",
-  "Calendar events in the list": "列表中显示日历日程"
+  "Calendar events in the list": "列表中显示日历日程",
+  "Tab bar": "标签栏",
+  "Tab {n}": "标签 {n}",
+  "The three destinations at the bottom of a phone screen. This device only.": "手机屏幕底部的三个目的地。仅限此设备。"
 }

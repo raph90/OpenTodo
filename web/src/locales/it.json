@@ -7967,5 +7967,8 @@
   "Hidden events": "Eventi nascosti",
   "Every time": "Ogni volta",
   "No hidden events": "Nessun evento nascosto",
-  "Calendar events in the list": "Eventi del calendario nella lista"
+  "Calendar events in the list": "Eventi del calendario nella lista",
+  "Tab bar": "Barra delle schede",
+  "Tab {n}": "Scheda {n}",
+  "The three destinations at the bottom of a phone screen. This device only.": "Le tre destinazioni in fondo allo schermo del telefono. Solo questo dispositivo."
 }

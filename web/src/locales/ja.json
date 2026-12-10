@@ -7967,5 +7967,8 @@
   "Hidden events": "非表示の予定",
   "Every time": "毎回",
   "No hidden events": "非表示の予定はありません",
-  "Calendar events in the list": "カレンダーの予定をリストに表示"
+  "Calendar events in the list": "カレンダーの予定をリストに表示",
+  "Tab bar": "タブバー",
+  "Tab {n}": "タブ {n}",
+  "The three destinations at the bottom of a phone screen. This device only.": "スマートフォン画面の下部にある3つの移動先。このデバイスのみ。"
 }
