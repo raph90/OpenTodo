@@ -41,6 +41,12 @@ type CreateRequest struct {
 // CreateEvent writes a new event into a shown calendar of one of the user's
 // connections and caches it.
 func (w *Worker) CreateEvent(ctx context.Context, req CreateRequest) (*EventResult, error) {
+	switch {
+	case !ValidUID(req.Event.UID):
+		return nil, refuse(CodeInvalid, "uid: send a lower-case UUID")
+	case req.Event.When.Start.T.IsZero() || req.Event.When.End.T.IsZero():
+		return nil, refuse(CodeInvalid, "start: send when the event starts and ends")
+	}
 	release, err := w.gate.Enter(ctx, InFlight, req.ConnID)
 	if err != nil {
 		return nil, err

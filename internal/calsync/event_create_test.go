@@ -231,3 +231,24 @@ func TestCreateEventStaysAnEvent(t *testing.T) {
 		t.Fatalf("the next cycle touched the created event: %+v", counts)
 	}
 }
+
+// CreateEvent checks its own input too (defence in depth): a bad UID or an
+// unset When is refused before any calendar is contacted.
+func TestCreateEventRefusesBadInput(t *testing.T) {
+	f := newEditFix(t)
+	f.shown()
+	home := f.srv.CalendarURL("home")
+	w := *when(t, "2026-11-20", "14:00", "15:00", "UTC")
+	puts := f.srv.Count(http.MethodPut)
+	for _, uid := range []string{"", "standup", strings.ToUpper(newUID), "../" + newUID} {
+		if _, err := f.create(home, uid, "Dentist", w); code(err) != CodeInvalid+":uid: send a lower-case UUID" {
+			t.Errorf("uid %q = %v", uid, err)
+		}
+	}
+	if _, err := f.create(home, newUID, "Dentist", EventWhen{}); code(err) != CodeInvalid+":start: send when the event starts and ends" {
+		t.Errorf("zero when = %v", err)
+	}
+	if f.srv.Count(http.MethodPut) != puts {
+		t.Fatal("a refusal contacted the calendar")
+	}
+}

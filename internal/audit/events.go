@@ -297,7 +297,7 @@ var allowedDetailKeys = map[string]bool{
 	"connection_id":     true, // id of an issue or calendar connection (never its host, username or secret)
 	"delegation_id":     true, // id of an A2A delegation (its message id; never the task text)
 	"state":             true, // end state of an A2A delegation, or a reason code
-	"event_action":      true, // updated | deleted | undone, for an event of a connected calendar (calendar-event-edits)
+	"event_action":      true, // updated | deleted | undone | created, for an event of a connected calendar (calendar-event-edits, calendar-event-create)
 	// OAuth clients (mcp-oauth): the client's id, never its secret or a token it
 	// was given, and never a client name it chose for itself.
 	"oauth_client_id": true,
