@@ -24,6 +24,7 @@ import { useCalendarProjectionsOn } from './projectionSwitches'
 import { act } from '../actionError'
 import { setPanelTaskId } from '../panel'
 import { startHold } from './hold'
+import { byTouch, tapTask } from './doubleTap'
 
 const OccurrenceMenu = lazy(() => import('./occurrenceMenu'))
 const InstanceBlockMenu = lazy(() => import('./habitBlockMenu').then((m) => ({ default: m.InstanceBlockMenu })))
@@ -160,9 +161,17 @@ const movable = (p: Projection): boolean => !!p.actionable && !p.done && !p.skip
  * A projection's gestures (series-exceptions D4): its menu at a right-click, a long
  * press, Shift+F10 or the menu key; with `onDrag`, a mouse or pen drag for those who
  * may act on it (a finger's press is the long press, so it scrolls or opens the menu).
+ * One of today's habit instances follows the habit block instead (fork habit-calendar-menu,
+ * ruling R12): a finger's long press drags it and a double tap opens its menu, one tap selects.
  */
-export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void) {
+export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void, onSelect?: (id: string) => void) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const habit = !!p.instance && !!p.actionable
+  // Click, tap or Enter opens the occurrence panel; see above for a habit instance's finger.
+  const onClick = (e: React.MouseEvent) => {
+    if (habit && byTouch(e)) tapTask(e, p.id, onSelect ?? (() => {}), () => setAt({ x: e.clientX, y: e.clientY }))
+    else openProjection(p)
+  }
   const handlers = {
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setAt({ x: e.clientX, y: e.clientY }) },
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
@@ -173,7 +182,7 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
       setAt({ x: r.left, y: r.bottom })
     },
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.pointerType === 'touch') {
+      if (e.pointerType === 'touch' && !habit) {
         startHold(e, (x, y) => {
           // The release that follows is not a tap.
           window.addEventListener('pointerup', () => swallowNextClick(), { capture: true, once: true })
@@ -190,7 +199,7 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
   // One of today's habit instances (habit-times D6): the habit's menu on that instance.
   const Menu = p.instance && p.actionable ? InstanceBlockMenu : OccurrenceMenu
   const menu = at ? <Suspense fallback={null}><Menu p={p} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
-  return { handlers, menu }
+  return { handlers, menu, onClick }
 }
 
 /**
@@ -199,15 +208,17 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
  * reaches it, click, tap or Enter opens the occurrence panel; its menu and, with
  * `onDrag`, a drag act on this occurrence alone (series-exceptions D4).
  */
-export function ProjectedItem({ p, hue, variant, style, className = '', onDrag }: {
+export function ProjectedItem({ p, hue, variant, style, className = '', onDrag, onSelect }: {
   p: Projection
   hue?: HueName
   variant: 'block' | 'row' | 'large'
   style?: React.CSSProperties
   className?: string
   onDrag?: (e: React.PointerEvent) => void
+  /** A finger's single tap on one of today's habit instances selects it (as a habit block's does). */
+  onSelect?: (id: string) => void
 }) {
-  const { handlers, menu } = useProjectionMenu(p, onDrag)
+  const { handlers, menu, onClick } = useProjectionMenu(p, onDrag, onSelect)
   const block = variant === 'block'
   const size = variant === 'large' ? 'title-phone-row min-h-11 px-2 py-1 text-body' : block ? 'px-1.5 py-0.5 text-meta' : 'min-h-6 px-1.5 py-0.5 text-meta'
   const note = cappedNote(p)
@@ -215,7 +226,7 @@ export function ProjectedItem({ p, hue, variant, style, className = '', onDrag }
     <button type="button" data-projected={p.id} data-hue={hue} style={style} aria-haspopup="menu" aria-keyshortcuts="Shift+F10"
       data-projection-movable={onDrag && movable(p) ? '' : undefined}
       data-instance-done={p.done ? '' : undefined} data-instance-skipped={p.skipped ? '' : undefined}
-      onClick={() => openProjection(p)} {...handlers}
+      onClick={onClick} {...handlers}
       className={`ui-block ui-block--projected ${p.done || p.skipped ? 'ui-block--past' : ''} ${block ? 'absolute z-raised flex flex-col overflow-hidden' : 'ui-block--row flex w-full items-center'} touch-manipulation gap-1 text-start ${size} ${className}`}>
       <span className="sr-only">{[projectionLabel(p), p.done ? t('(completed)') : p.skipped ? t('skipped') : '', note].filter(Boolean).join(', ')}</span>
       <span aria-hidden className={`flex min-w-0 ${variant === 'large' ? 'flex-1 items-baseline gap-2' : block ? 'items-center gap-1' : 'flex-1 items-center gap-1'}`}>

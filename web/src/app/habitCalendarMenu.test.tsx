@@ -239,6 +239,22 @@ describe('A habit\'s instance blocks', () => {
     await r.unmount()
   })
 
+  it('a finger\'s double tap opens the instance menu, not the panel; one tap only selects', async () => {
+    const { id, r } = await instanceHabit()
+    const tap = () => act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+    await tap()
+    await flush()
+    expect(items()).toEqual([])
+    expect(openedTask()).toBeNull()
+    await tap()
+    await waitFor(() => item('done') !== null, 'the menu')
+    expect(items()).toEqual(['done', 'tiny', 'skip', 'open', 'move'])
+    expect(openedTask()).toBeNull()
+    await click(item('done')!)
+    await waitFor(async () => (await record(id, '13:00'))?.outcome === 'done', 'the instance checked in')
+    await r.unmount()
+  })
+
   describe('a drag', () => {
     const y = (minutes: number) => minutes * PX_PER_MIN
     function layout(start: number, over: string) {
@@ -257,6 +273,22 @@ describe('A habit\'s instance blocks', () => {
       await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: toY })) })
     }
     afterEach(() => { vi.restoreAllMocks() })
+
+    // Ruling R12 (fork habit-calendar-menu): on touch a long press drags an instance block, a double tap opens its menu.
+    it('a finger\'s long press lifts the block and moves that instance; no menu opens', async () => {
+      const { id, r } = await instanceHabit('day')
+      layout(13 * 60, T)
+      const init = { bubbles: true, button: 0, pointerId: 4, pointerType: 'touch', clientX: 50 }
+      await act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientY: y(13 * 60) + 1 })) })
+      // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the long press (350 ms) and the menu's hold (500 ms): the lift, not the menu, is under test
+      await act(async () => { await new Promise((res) => setTimeout(res, 600)) })
+      expect(items()).toEqual([])
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: y(16 * 60 + 30) + 1 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: y(16 * 60 + 30) + 1 })) })
+      await waitFor(async () => (await record(id, '13:00'))?.moved_to === '16:30', 'the moved instance')
+      expect(items()).toEqual([])
+      await r.unmount()
+    })
 
     it('moves that instance within its day', async () => {
       const { id, r } = await instanceHabit('day')

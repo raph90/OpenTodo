@@ -282,7 +282,8 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         if (pj) {
           // A projected occurrence (series-occurrences D3): read-only, in the overlap layout like an event.
           // Dragged by an editor, it moves this occurrence alone (series-exceptions D4).
-          return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block"
+          return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block" onSelect={onSelect}
+            className={selectedId === b.id ? 'ring-2 ring-accent' : ''}
             onDrag={(e) => onDragStart(e, { taskId: pj.projection.id, kind: 'move', grabOffset: e.clientY - e.currentTarget.getBoundingClientRect().top })} style={{
             top: b.start * PX_PER_MIN, height: Math.max(MIN_BLOCK_MINUTES * PX_PER_MIN, (b.end - b.start) * PX_PER_MIN),
             insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`,
