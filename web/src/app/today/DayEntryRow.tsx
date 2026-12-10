@@ -12,6 +12,7 @@ import type { CalendarSubscription, Project, Task } from '../../lib/types'
 import { Suspense, use, type ReactNode } from 'react'
 import { GroupBarContext, Icon, ToneText } from '../../ui'
 import { ProjectMark } from '../ProjectMark'
+import { rowIndent } from '../TaskRow'
 import { act } from '../actionError'
 import { TimedEvent } from '../calendar/TodayAgenda'
 import { DayMark } from '../habits/DayMark'
@@ -47,10 +48,13 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
   }
   if (entry.kind === 'slot') return <Suspense fallback={null}><SlotEntryRow entryKey={entry.key} view={entry.view} time={entry.time} end={entry.end} listView={ctx.view} separator={separator} /></Suspense>
   const project = ctx.projectOf(entry.task.project_id)
-  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} />
+  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} inSlot={!!entry.slot} />
 }
 
-function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, slotsOff = '' }: { entryKey: string; task: Task; kept: boolean; time: string | null; hue: string; project?: Project; separator: boolean; slotsOff?: string }) {
+/** PhoneRow's indent for one level (its INDENT_REM), as a slot's tasks have; only Shell imports the phone UI. */
+const PHONE_INDENT = '1.5rem'
+
+function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, slotsOff = '', inSlot }: { entryKey: string; task: Task; kept: boolean; time: string | null; hue: string; project?: Project; separator: boolean; slotsOff?: string; inSlot: boolean }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   const estimate = task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
@@ -68,6 +72,7 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
       // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
       // [data-phone-row] carries no task id, so selection and drags never meet it.
       <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue} data-phone-row={entryKey}
+        data-in-slot={inSlot ? '' : undefined} style={inSlot ? { paddingInlineStart: PHONE_INDENT } : undefined}
         className="relative flex min-w-0 items-start bg-surface">
         <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check}
           className="press-selected flex h-(--phone-row) w-12 shrink-0 items-center justify-center rounded-full bg-clip-content px-2 py-(--phone-row-pad) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
@@ -89,7 +94,8 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
     // A task row's anatomy and slots (TaskRow): the divider on the lead slot, the 20 px circle, the
     // time column, the title, then the project and estimate in the list's columns (fork: habit-row-chrome).
     <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue}
-      data-task-group-separator={separator ? '' : undefined}
+      data-task-group-separator={separator ? '' : undefined} data-in-slot={inSlot ? '' : undefined}
+      style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined}
       className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row">
       <span className="row-lead mt-0.5 flex h-5" data-leading-slot aria-hidden />
       <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">

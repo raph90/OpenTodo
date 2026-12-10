@@ -179,11 +179,21 @@ export function withEntries(rows: readonly Row[], render: RenderRow, entries: re
     if (p.before === null) atEnd.push(p.entry)
     else before.set(p.before, [...(before.get(p.before) ?? []), p.entry])
   }
-  // Entries at one row in day order, a slot after the others at its time, so its rows follow it (fork: today-slot-rows).
-  const inOrder = (list: DayEntry[]) => [...list].sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || Number(a.kind === 'slot') - Number(b.kind === 'slot'))
+  // Entries at one row in day order, a slot after the others at its time, so its rows follow it (fork: today-slot-rows),
+  // and the habits it holds straight after it, before its tasks (fork: habits-in-slots).
+  const byTime = (a: DayEntry, b: DayEntry) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99') || Number(a.kind === 'slot') - Number(b.kind === 'slot')
+  const slotOf = (e: DayEntry) => (e.kind === 'habit' ? e.slot : undefined)
+  const inOrder = (list: DayEntry[]) => {
+    const slots = new Set(list.flatMap((e) => (e.kind === 'slot' ? [e.view.slot.id] : [])))
+    const held = (e: DayEntry) => !!slotOf(e) && slots.has(slotOf(e)!)
+    return list.filter((e) => !held(e)).sort(byTime)
+      .flatMap((e) => (e.kind === 'slot' ? [e, ...list.filter((h) => held(h) && slotOf(h) === e.view.slot.id).sort(byTime)] : [e]))
+  }
   const out: ReactNode[] = []
   let seen = false
   const entry = (e: DayEntry) => {
+    const slot = slotOf(e)
+    if (slot && folded?.(`slot:${slot}`)) return
     out.push(renderEntry(e, seen && e.kind !== 'event'))
     if (e.kind !== 'event') seen = true
   }
