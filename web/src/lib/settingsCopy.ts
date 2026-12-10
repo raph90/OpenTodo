@@ -215,6 +215,7 @@ export const SETTINGS_COPY = {
   // Settings → Appearance → Sidebar → Tab bar (fork: tab-bar-choice)
   'tab-bar': {
     title: msg('Tab bar'),
+    icon: 'list-ordered',
     description: msg('The three destinations at the bottom of a phone screen. This device only.'),
   },
   sidebar: {
