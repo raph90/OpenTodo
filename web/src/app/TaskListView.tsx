@@ -76,7 +76,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     selection, ticked, contextIds, inline, renderInline, ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, expandedId, rowMenu,
     quickAddRef, listRoot, toggleViewMode, chooseViewMode, toggleSection, dayOrderIds, ownOrder, manual, drag, onAdd, onAddMany,
     setPrompt, acceptPrompt, rowActions, edgeOf, boardGroups, queryFilter, cardNotes, own, hiddenDone, showCompleted,
-    displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing, habitsInList,
+    displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing,
   } = s
   const quickAddRow = useRef<HTMLDivElement>(null)
   const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, m.slotsOff, route.view) // timed habits and events among Today's tasks (fork: today-timeline)
@@ -123,7 +123,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
               )}
             </div>
           )}
-          {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} omit={habitsInList} />}
+          {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}
 
           <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked}
             onMenuOpenChange={actions.onOpenChange} startPicker={actions.picker} onDone={selectMode ? () => setSelectMode(false) : undefined} />
