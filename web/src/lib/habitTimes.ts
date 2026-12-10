@@ -2,8 +2,11 @@
 // reminders give (Remind at + Also at, as before this change). Pure and small: read by Today,
 // the calendar and the Habits page.
 import { habitGoal } from './habits'
-import { MAX_REMIND_ALSO, remindAlsoOf, remindTimeOf } from './habitReminders'
-import type { Reminder, Task } from './types'
+import { habitExtraReminderId, habitReminderId, hhmmOf, MAX_REMIND_ALSO, minutesOf, remindAlsoOf, remindTimeOf } from './habitReminders'
+import { nameId } from './ids'
+import type { Change } from './ops'
+import { relativeFireAt } from './reminderTime'
+import type { Due, Reminder, Task } from './types'
 
 export const MAX_HABIT_TIMES = 1 + MAX_REMIND_ALSO
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -24,3 +27,43 @@ export function habitTimesOf(task: Pick<Task, 'id' | 'due'> & { habit_times?: re
 export function hasInstances(task: Pick<Task, 'habit_amount'>, times: readonly string[]): boolean {
   return times.length >= 2 && habitGoal(task) === 0
 }
+
+/** How long before each time a habit reminds (null: off). */
+export type RemindBefore = null | 0 | 5 | 10 | 15 | 30
+const BEFORE = [0, 5, 10, 15, 30] as const
+const reminderIds = (taskId: string) => [habitReminderId(taskId), ...Array.from({ length: MAX_REMIND_ALSO }, (_, n) => habitExtraReminderId(taskId, n + 1))]
+
+/** One reminder per time, all the same minutes before it (habit-times D5): the first time's is the habit's own reminder. */
+export function planTimesReminders(taskId: string, due: Due, times: readonly string[], before: RemindBefore, reminders: readonly Reminder[], now: number): Change[] {
+  const base = due.time ? minutesOf(due.time) : null
+  const out: Change[] = []
+  reminderIds(taskId).forEach((id, k) => {
+    const own = reminders.find((r) => r.id === id)
+    const time = times[k]
+    if (before === null || base === null || time === undefined) {
+      if (own && !own.deleted_at) out.push({ entity: 'reminder', entityId: id, patch: { deleted_at: now } })
+      return
+    }
+    const off = minutesOf(time) - base - before
+    const fire = relativeFireAt(due, off)
+    if (own && !own.deleted_at && own.kind === 'relative' && own.offset_minutes === off && own.fire_at === fire) return
+    out.push({ entity: 'reminder', entityId: id, patch: own
+      ? { kind: 'relative', offset_minutes: off, fire_at: fire, delivered_at: null, dismissed_at: null, deleted_at: null }
+      : { task_id: taskId, kind: 'relative', offset_minutes: off, fire_at: fire, delivered_at: null, dismissed_at: null, created_at: now, deleted_at: null } })
+  })
+  return out
+}
+
+/** The minutes before each time the habit reminds, read from its first reminder (null: none). */
+export function remindBeforeOf(task: Pick<Task, 'id'>, reminders: readonly Reminder[]): RemindBefore {
+  const r = reminders.find((x) => x.id === habitReminderId(task.id) && !x.deleted_at && x.kind === 'relative')
+  if (!r) return null
+  const b = -(r.offset_minutes ?? 0)
+  return (BEFORE as readonly number[]).includes(b) ? (b as RemindBefore) : 0
+}
+
+/** The id of the one-off reminder of a moved instance. */
+export const instanceReminderId = (instanceId: string): string => nameId('habit-instance-reminder', instanceId)
+
+/** The time a one-off reminder fires for an instance moved to `to`: `before` minutes ahead, never before midnight. */
+export const movedReminderTime = (to: string, before: number): string => hhmmOf(Math.max(0, minutesOf(to) - before))

@@ -4,8 +4,10 @@ import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
 import { completesDay, dayInstances, nextPending, planInstance, type DayInstance, type InstanceState } from './habitInstances'
-import { habitTimesOf, hasInstances } from './habitTimes'
-import type { Task } from './types'
+import { habitTimesOf, hasInstances, instanceReminderId, movedReminderTime, remindBeforeOf } from './habitTimes'
+import { dueInstant } from './reminderTime'
+import type { Change } from './ops'
+import type { Reminder, Task } from './types'
 import { logicalToday } from './dates'
 import { habitTarget, pieceFor } from './habits'
 import { occurrenceId } from './ids'
@@ -19,7 +21,18 @@ async function load(seriesId: string, date: string) {
   const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
   const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
   const records = await db.habitInstances.where('series_id').equals(seriesId).toArray()
-  return { series, times, list: dayInstances(seriesId, date, times, records) }
+  return { series, times, reminders, list: dayInstances(seriesId, date, times, records) }
+}
+
+/** The one-off reminder of a moved instance (D5): set at its new time when the habit reminds, taken back with the move. */
+function movedReminder(seriesId: string, today: string, target: DayInstance, to: string | null, series: Task, reminders: readonly Reminder[], now: number): Change[] {
+  const id = instanceReminderId(target.id)
+  const own = reminders.find((r) => r.id === id && !r.deleted_at)
+  const before = remindBeforeOf(series, reminders.filter((r) => !r.deleted_at))
+  if (to === null || before === null) return own ? [{ entity: 'reminder', entityId: id, patch: { deleted_at: now } }] : []
+  const fire_at = dueInstant({ date: today, time: movedReminderTime(to, before) })
+  const live = { kind: 'absolute', offset_minutes: null, fire_at, delivered_at: null, dismissed_at: null, deleted_at: null }
+  return [{ entity: 'reminder', entityId: id, patch: own ? live : { task_id: seriesId, created_at: now, ...live } }]
 }
 
 const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
@@ -43,15 +56,16 @@ async function setState(seriesId: string, time: string | null, to: Exclude<Insta
   const target: DayInstance | null = time ? s.list.find((i) => i.time === time) ?? null : nextPending(s.list)
   if (!target) return null
   const write = planInstance(target, seriesId, today, { outcome: to, completed_at: now }, now)
+  const quiet = movedReminder(seriesId, today, target, null, s.series, s.reminders, now)
   // The instance that keeps the day writes the day record with it; one already kept never
   // checks in again (the series has moved on by then), nor does a day already kept as a whole
   // (Check in, log_habit, another device) or a series standing past today: checkIn would
   // complete the next occurrence.
   if (!kept(target.state) && completesDay(s.list, target, to) && !(await dayKept(s.series, today))) {
     const anyTiny = to === 'tiny' || s.list.some((i) => i.state === 'tiny')
-    return checkIn(seriesId, anyTiny, { today, now, extra: [write] })
+    return checkIn(seriesId, anyTiny, { today, now, extra: [write, ...quiet] })
   }
-  return applyChanges([write], to === 'skipped' ? t('Skipped {time}', { time: target.at }) : t('Checked in {time}', { time: target.at }))
+  return applyChanges([write, ...quiet], to === 'skipped' ? t('Skipped {time}', { time: target.at }) : t('Checked in {time}', { time: target.at }))
 }
 
 /** Check in one instance (`time` null: the next pending one), or the tiny version. */
@@ -67,5 +81,7 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   const s = await load(seriesId, today)
   const target = s?.list.find((i) => i.time === time)
   if (!s || !target || !hasInstances(s.series, s.times)) return null
-  return applyChanges([planInstance(target, seriesId, today, { moved_to: to === time ? null : to }, now)], t('Moved to {time}', { time: to }))
+  const back = to === time
+  const changes = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
+  return applyChanges(changes, t('Moved to {time}', { time: to }))
 }

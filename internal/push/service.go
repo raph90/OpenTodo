@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -520,6 +521,11 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 	if !opsync.IsNull(t["completed_at"]) || !recurrence.Available(t["habit_graduated_at"]) {
 		return false, true, nil
 	}
+	if q, err := s.instanceQuiet(ctx, d.UserID, d.TaskID, t, d.ID, d.FireAt); err != nil {
+		return false, false, err
+	} else if q {
+		return false, true, nil
+	}
 	waits, err := s.inQuietProject(ctx, d.UserID, opsync.StringOf(t["project_id"]), quiet)
 	if err != nil {
 		return false, false, err
@@ -545,6 +551,45 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 		d.Due = pushedDue(t["due"])
 	}
 	return true, false, nil
+}
+
+// instanceQuiet reports a habit time's reminder whose instance is done, skipped or moved that
+// day (habit-times D5). The first time's reminder has id NameID("habit-reminder", task), the
+// n-th (from 1) NameID("habit-reminder", task:n); the instance record is
+// NameID("habit-instance", task:date:time) with the date of the firing in the user's zone.
+func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsync.Entity, reminderID string, fireAt int64) (bool, error) {
+	var times []string
+	if err := json.Unmarshal(t["habit_times"], &times); err != nil || len(times) < 2 || !t.Bool("habit") || t.Number("habit_amount") > 0 {
+		return false, nil
+	}
+	k := -1
+	if reminderID == ids.NameID("habit-reminder", taskID) {
+		k = 0
+	}
+	for n := 1; n < len(times) && k < 0; n++ {
+		if reminderID == ids.NameID("habit-reminder", taskID+":"+strconv.Itoa(n)) {
+			k = n
+		}
+	}
+	if k < 0 {
+		return false, nil
+	}
+	loc := time.UTC
+	if s.zone != nil {
+		if z := s.zone(ctx, uid); z != nil {
+			loc = z
+		}
+	}
+	date := time.UnixMilli(fireAt).In(loc).Format("2006-01-02")
+	rec, err := s.sync.Get(ctx, uid, "habit_instance", ids.NameID("habit-instance", taskID+":"+date+":"+times[k]))
+	if err != nil || rec == nil || rec.Deleted() {
+		return false, err
+	}
+	switch opsync.StringOf(rec["outcome"]) {
+	case "done", "tiny", "skipped":
+		return true, nil
+	}
+	return !opsync.IsNull(rec["moved_to"]), nil
 }
 
 // keptTask reports whether t is a kept subtask, reading its ancestors.

@@ -9,6 +9,8 @@ import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { checkIn, setPastDay } from '../../lib/habitActions'
 import { checkInInstance, moveInstance, skipInstance } from '../../lib/habitInstanceActions'
 import { instanceId } from '../../lib/habitInstances'
+import { instanceReminderId, planTimesReminders } from '../../lib/habitTimes'
+import { mutateMany } from '../../lib/ops'
 import { undoBatch } from '../../lib/undo'
 
 beforeEach(async () => {
@@ -117,4 +119,31 @@ it('a target habit standing past an unkept today: its last instance still writes
   await updateTask(id, { habit: true, habit_target: 3, habit_period: 'week', habit_times: ['09:00', '13:00', '18:00'] })
   for (const time of ['09:00', '13:00', '18:00']) await checkInInstance(id, time, false, { today: T })
   expect((await db.tasks.get(occurrenceId(id, T)))?.completed_at).toBeTruthy()
+})
+
+it('a moved instance gets a one-off reminder; checking it in takes it back (habit-times D5)', async () => {
+  const h = await threeTimes()
+  const series = (await db.tasks.get(h))!
+  await mutateMany(planTimesReminders(h, series.due!, ['09:00', '13:00', '18:00'], 10, [], 1))
+  const rid = instanceReminderId(instanceId(h, T, '13:00'))
+  await moveInstance(h, '13:00', '16:30', { today: T })
+  const r = await db.reminders.get(rid)
+  expect(r?.kind).toBe('absolute')
+  expect(r?.deleted_at ?? null).toBeNull()
+  expect(r?.fire_at).toBe(new Date(2026, 10, 11, 16, 20).getTime())
+  await checkInInstance(h, '13:00', false, { today: T })
+  expect((await db.reminders.get(rid))?.deleted_at).toBeTruthy()
+})
+
+it('moving back takes the one-off reminder back; no reminders set, no one-off', async () => {
+  const h = await threeTimes()
+  await moveInstance(h, '13:00', '16:30', { today: T })
+  expect(await db.reminders.get(instanceReminderId(instanceId(h, T, '13:00')))).toBeUndefined()
+  const series = (await db.tasks.get(h))!
+  await mutateMany(planTimesReminders(h, series.due!, ['09:00', '13:00', '18:00'], 0, [], 1))
+  await moveInstance(h, '18:00', '19:00', { today: T })
+  const rid = instanceReminderId(instanceId(h, T, '18:00'))
+  expect((await db.reminders.get(rid))?.deleted_at ?? null).toBeNull()
+  await moveInstance(h, '18:00', '18:00', { today: T })
+  expect((await db.reminders.get(rid))?.deleted_at).toBeTruthy()
 })
