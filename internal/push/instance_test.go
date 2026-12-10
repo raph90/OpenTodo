@@ -17,16 +17,22 @@ func TestInstanceReminderQuiet(t *testing.T) {
 		times  []string
 		rec    map[string]any // the 13:00 instance record, nil for none
 		remind string         // reminder name: "task" for the first time, else "task:1"
+		at     string         // the record's time, "" for the last of times
 		fires  bool
 	}{
-		{"no record", []string{"09:00", "13:00"}, nil, "h:1", true},
-		{"done", []string{"09:00", "13:00"}, map[string]any{"outcome": "done"}, "h:1", false},
-		{"tiny", []string{"09:00", "13:00"}, map[string]any{"outcome": "tiny"}, "h:1", false},
-		{"skipped", []string{"09:00", "13:00"}, map[string]any{"outcome": "skipped"}, "h:1", false},
-		{"moved", []string{"09:00", "13:00"}, map[string]any{"outcome": "open", "moved_to": "16:30"}, "h:1", false},
-		{"open", []string{"09:00", "13:00"}, map[string]any{"outcome": "open"}, "h:1", true},
-		{"deleted record", []string{"09:00", "13:00"}, map[string]any{"outcome": "done", "deleted_at": 1}, "h:1", true},
-		{"one time", []string{"13:00"}, map[string]any{"outcome": "done"}, "h", true},
+		{"no record", []string{"09:00", "13:00"}, nil, "h:1", "", true},
+		{"done", []string{"09:00", "13:00"}, map[string]any{"outcome": "done"}, "h:1", "", false},
+		{"tiny", []string{"09:00", "13:00"}, map[string]any{"outcome": "tiny"}, "h:1", "", false},
+		{"skipped", []string{"09:00", "13:00"}, map[string]any{"outcome": "skipped"}, "h:1", "", false},
+		{"moved", []string{"09:00", "13:00"}, map[string]any{"outcome": "open", "moved_to": "16:30"}, "h:1", "", false},
+		{"open", []string{"09:00", "13:00"}, map[string]any{"outcome": "open"}, "h:1", "", true},
+		{"deleted record", []string{"09:00", "13:00"}, map[string]any{"outcome": "done", "deleted_at": 1}, "h:1", "", true},
+		{"first time's reminder, done", []string{"09:00", "13:00"}, map[string]any{"outcome": "done"}, "h", "09:00", false},
+		{"unsorted times", []string{"18:00", "09:00"}, map[string]any{"outcome": "done"}, "h", "09:00", false},
+		{"unsorted times, other instance open", []string{"18:00", "09:00"}, map[string]any{"outcome": "done"}, "h:1", "09:00", true},
+		{"duplicate times are one time", []string{"09:00", "09:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
+		{"invalid times dropped", []string{"9:00", "09:00", "25:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
+		{"one time", []string{"13:00"}, map[string]any{"outcome": "done"}, "h", "", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -35,7 +41,10 @@ func TestInstanceReminderQuiet(t *testing.T) {
 			*e.clock = time.Date(2026, 11, 26, 14, 0, 0, 0, time.UTC)
 			at := time.Date(2026, 11, 26, 13, 0, 0, 0, time.UTC).UnixMilli()
 			// The reminder of the first time (id "h") is that of "13:00" only when it is the sole time.
-			time13 := c.times[len(c.times)-1]
+			time13 := c.at
+			if time13 == "" {
+				time13 = c.times[len(c.times)-1]
+			}
 			e.apply(t, "u1", map[string]map[string]any{
 				"task:h": {"title": "Stretch", "habit": true, "habit_times": c.times, "completed_at": nil, "deleted_at": nil},
 			})

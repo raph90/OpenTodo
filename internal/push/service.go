@@ -12,6 +12,8 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -558,8 +560,12 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 // n-th (from 1) NameID("habit-reminder", task:n); the instance record is
 // NameID("habit-instance", task:date:time) with the date of the firing in the user's zone.
 func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsync.Entity, reminderID string, fireAt int64) (bool, error) {
-	var times []string
-	if err := json.Unmarshal(t["habit_times"], &times); err != nil || len(times) < 2 || !t.Bool("habit") || t.Number("habit_amount") > 0 {
+	var raw []string
+	if err := json.Unmarshal(t["habit_times"], &raw); err != nil {
+		return false, nil
+	}
+	times := normaliseHabitTimes(raw)
+	if len(times) < 2 || !t.Bool("habit") || t.Number("habit_amount") > 0 {
 		return false, nil
 	}
 	k := -1
@@ -590,6 +596,26 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 		return true, nil
 	}
 	return !opsync.IsNull(rec["moved_to"]), nil
+}
+
+var habitTimeRE = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+
+// normaliseHabitTimes mirrors the web's normaliseTimes (web/src/lib/habitTimes.ts): valid "HH:MM"
+// only, distinct, sorted, at most 6, so reminder n maps to the same time on both sides.
+func normaliseHabitTimes(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, x := range in {
+		if habitTimeRE.MatchString(x) && !seen[x] {
+			seen[x] = true
+			out = append(out, x)
+		}
+	}
+	sort.Strings(out)
+	if len(out) > 6 {
+		out = out[:6]
+	}
+	return out
 }
 
 // keptTask reports whether t is a kept subtask, reading its ancestors.
