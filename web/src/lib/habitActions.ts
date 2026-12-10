@@ -308,17 +308,18 @@ export async function setPastDay(seriesId: string, date: string, choice: DayChoi
 }
 
 /**
- * A whole-day choice on a habit made of instances (habit-times D3): Done or Tiny fills every
- * instance not yet kept, Clear removes every instance's record. None for any other habit.
+ * A whole-day choice on a habit made of instances (habit-times D3): Done or Tiny sets every
+ * instance to it, Clear removes every instance record of the day. None for any other habit.
  */
 async function dayInstanceChanges(series: Task, date: string, choice: DayChoice, now: number): Promise<Change[]> {
   if (choice !== 'done' && choice !== 'tiny' && choice !== 'clear') return []
   const reminders = await db.reminders.where('task_id').equals(series.id).toArray()
   const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
   if (!hasInstances(series, times)) return []
-  const list = dayInstances(series.id, date, times, await db.habitInstances.where('series_id').equals(series.id).toArray())
-  if (choice === 'clear') return list.filter((i) => i.record).map((i) => ({ entity: 'habit_instance', entityId: i.id, patch: { deleted_at: now } }))
-  return list.filter((i) => i.state !== 'done' && i.state !== 'tiny').map((i) => planInstance(i, series.id, date, { outcome: choice, completed_at: now }, now))
+  const records = (await db.habitInstances.where('series_id').equals(series.id).toArray()).filter((r) => r.date === date && !r.deleted_at)
+  // Clear: every live record of the day, a stand-in or dropped orphan included.
+  if (choice === 'clear') return records.map((r) => ({ entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } }))
+  return dayInstances(series.id, date, times, records).filter((i) => i.state !== choice).map((i) => planInstance(i, series.id, date, { outcome: choice, completed_at: now }, now))
 }
 
 /**

@@ -6,6 +6,7 @@ import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { checkIn, setPastDay } from '../../lib/habitActions'
 import { checkInInstance, moveInstance, skipInstance } from '../../lib/habitInstanceActions'
 import { instanceId } from '../../lib/habitInstances'
 import { undoBatch } from '../../lib/undo'
@@ -41,7 +42,7 @@ it('each check-in writes its instance; the last writes the day record; Undo take
   expect(last?.entry).toBeTruthy()
   await undoBatch(last!.entry!.id)
   const evening = await db.habitInstances.get(instanceId(h, T, '18:00'))
-  expect(evening?.deleted_at ?? evening?.outcome === 'open').toBeTruthy()
+  expect(evening?.deleted_at).toBeTruthy()
   expect((await db.tasks.get(occurrenceId(h, T)))?.completed_at ?? null).toBeNull()
   expect((await db.tasks.get(h))!.due!.date).toBe(T)
 })
@@ -78,4 +79,35 @@ it('Done on a past day fills every instance; Clear removes them', async () => {
   expect(day.map((r) => r.outcome).sort()).toEqual(['done', 'done', 'done'])
   await setPastDay(h, '2026-11-10', 'clear', Date.now(), T)
   expect((await db.habitInstances.where('date').equals('2026-11-10').toArray()).every((r) => r.deleted_at)).toBe(true)
+})
+
+it('a day kept as a whole never checks in again from its instances (the series stays on tomorrow)', async () => {
+  const h = await threeTimes()
+  await checkIn(h, false, { today: T })
+  expect((await db.tasks.get(h))!.due!.date).toBe('2026-11-12')
+  for (const time of ['09:00', '13:00', '18:00']) await checkInInstance(h, time, false, { today: T })
+  expect((await db.tasks.get(h))!.due!.date).toBe('2026-11-12')
+  expect(await db.tasks.get(occurrenceId(h, '2026-11-12'))).toBeUndefined()
+  expect((await db.habitInstances.get(instanceId(h, T, '18:00')))!.outcome).toBe('done')
+})
+
+it('whole-day Done sets every instance done, Tiny every instance tiny', async () => {
+  const h = await threeTimes()
+  const D = '2026-11-10'
+  await setPastDay(h, D, 'tiny', Date.now(), T)
+  await setPastDay(h, D, 'done', Date.now(), T)
+  expect((await db.habitInstances.where('date').equals(D).toArray()).map((r) => r.outcome)).toEqual(['done', 'done', 'done'])
+  await setPastDay(h, D, 'tiny', Date.now(), T)
+  expect((await db.habitInstances.where('date').equals(D).toArray()).map((r) => r.outcome)).toEqual(['tiny', 'tiny', 'tiny'])
+})
+
+it('Clear removes every live instance record of the day, orphans included', async () => {
+  const h = await threeTimes()
+  const D = '2026-11-10'
+  await setPastDay(h, D, 'done', Date.now(), T)
+  await db.habitInstances.put({ id: 'orphan', series_id: h, date: D, time: '07:00', moved_to: null, outcome: 'done', completed_at: 1, created_at: 1, deleted_at: null, _clock: {} })
+  await setPastDay(h, D, 'clear', Date.now(), T)
+  const left = await db.habitInstances.where('date').equals(D).toArray()
+  expect(left).toHaveLength(4)
+  expect(left.every((r) => r.deleted_at)).toBe(true)
 })

@@ -5,7 +5,11 @@ import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
 import { completesDay, dayInstances, nextPending, planInstance, type DayInstance, type InstanceState } from './habitInstances'
 import { habitTimesOf, hasInstances } from './habitTimes'
+import type { Task } from './types'
 import { logicalToday } from './dates'
+import { pieceFor } from './habits'
+import { occurrenceId } from './ids'
+import { lineageRows } from './lineageRows'
 
 type Opts = { today?: string; now?: number }
 
@@ -20,6 +24,14 @@ async function load(seriesId: string, date: string) {
 
 const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
 
+/** Whether today is kept outside its instances: its record done, or the series already past today. */
+async function dayKept(series: Task, today: string): Promise<boolean> {
+  if (series.due && series.due.date > today) return true
+  const rows = await lineageRows(series.id)
+  const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, today).id, today))
+  return !!record && !record.deleted_at && !!record.completed_at
+}
+
 async function setState(seriesId: string, time: string | null, to: Exclude<InstanceState, 'pending'>, tiny: boolean, o: Opts) {
   const today = o.today ?? logicalToday()
   const now = o.now ?? Date.now()
@@ -31,8 +43,10 @@ async function setState(seriesId: string, time: string | null, to: Exclude<Insta
   if (!target) return null
   const write = planInstance(target, seriesId, today, { outcome: to, completed_at: now }, now)
   // The instance that keeps the day writes the day record with it; one already kept never
-  // checks in again (the series has moved on by then).
-  if (!kept(target.state) && completesDay(s.list, target, to)) {
+  // checks in again (the series has moved on by then), nor does a day already kept as a whole
+  // (Check in, log_habit, another device) or a series standing past today: checkIn would
+  // complete the next occurrence.
+  if (!kept(target.state) && completesDay(s.list, target, to) && !(await dayKept(s.series, today))) {
     const anyTiny = to === 'tiny' || s.list.some((i) => i.state === 'tiny')
     return checkIn(seriesId, anyTiny, { today, now, extra: [write] })
   }
