@@ -47,7 +47,7 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 		// from this line (scripts/site-bundle.mjs), and streamExport writes them.
 		"format": "opentodo-export", "version": 1, "exportedAt": "", "userId": "",
 		"comments": []opsync.Entity(nil), "attachments": []opsync.Entity(nil),
-		"time_entries": []opsync.Entity(nil), "habit_tallies": []opsync.Entity(nil),
+		"time_entries": []opsync.Entity(nil), "habit_tallies": []opsync.Entity(nil), "habit_instances": []opsync.Entity(nil),
 		"places": []opsync.Entity(nil), "themes": []opsync.Entity(nil),
 		"memory": []opsync.Entity(nil), "user_prefs": []opsync.Entity(nil),
 		"review": []opsync.Entity(nil), "project_prefs": []opsync.Entity(nil), "forms": []opsync.Entity(nil),
@@ -143,8 +143,8 @@ func (s *Server) streamExport(ctx context.Context, r *http.Request, w io.Writer,
 		// Time entries the caller can read, every member's on shared tasks and the
 		// deleted ones included (time-tracking D11).
 		{key: "time_entries", entity: "time_entry", prep: identity},
-		// Each device's count toward a day of an amount habit (habit-targets D2).
-		{key: "habit_tallies", entity: "habit_tally", prep: identity},
+		// A habit's tallies (habit-targets D2) and instances (habit-times D2).
+		{key: "habit_tallies", entity: "habit_tally", prep: identity}, {key: "habit_instances", entity: "habit_instance", prep: identity},
 		// The caller's places (task-locations D1): personal like labels, deleted
 		// ones included; tasks link to them by id in location.place_id.
 		{key: "places", entity: "place", prep: identity},

@@ -199,6 +199,8 @@ var Schema = map[string]map[string]Field{
 		"habit_amount": {Kind: kNumber, Default: `0`},
 		"habit_step":   {Kind: kNumber, Default: `1`},
 		"habit_unit":   {Kind: kString, Default: `""`, Content: true},
+		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
+		"habit_times": {Kind: kStringList, Default: `[]`},
 		// An occurrence record logged as the habit's tiny version (habits-home
 		// D5): set in the completion batch, never copied from the series; a
 		// full completion writes false. Not content; additive.
@@ -520,17 +522,6 @@ var Schema = map[string]map[string]Field{
 		// planned_end_at is when the work stretch ends if nothing changes (Unix
 		// ms), null for Flowtime and other entries. Never before started_at.
 		"planned_end_at": {Kind: kInstant, Default: `null`},
-	},
-	// habit_tally: one device's count toward a day of an amount habit
-	// (habit-targets D2), id NameID(series_id:date:device), in its series'
-	// scope; series_id, date and device never change (habittally.go).
-	"habit_tally": {
-		"series_id":  {Kind: kID, Default: `""`},
-		"date":       {Kind: kDate, Default: `null`},
-		"device":     {Kind: kString, Default: `""`},
-		"count":      {Kind: kNumber, Default: `0`},
-		"created_at": {Kind: kNumber, Default: `0`},
-		"deleted_at": {Kind: kNullableNumber, Default: `null`},
 	},
 	// place: a location the user keeps for reuse (OpenSpec change task-locations,
 	// design D1). Like a label it is personal: it resolves to the author's

@@ -1078,6 +1078,13 @@
             "description": "habit-targets D1: check-ins a period needs (0 none, at most 31) and the period (\"\", \"week\", \"month\"). Not content.",
             "type": "number"
           },
+          "habit_times": {
+            "description": "habit-times D1: the habit's times of day, sorted \"HH:MM\"; not content.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "habit_tiny": {
             "description": "The habit's tiny version and anchor (OpenSpec change habits-home, design D5): the two-minute version that still counts (\"One page\") and the moment it follows (\"After dinner\"). User-written text, so content; additive. Records copy them with the series' other fields, harmlessly.",
             "type": "string"
@@ -12013,6 +12020,9 @@
                   "forms": [
                     {}
                   ],
+                  "habit_instances": [
+                    {}
+                  ],
                   "habit_tallies": [
                     {}
                   ],
@@ -12111,6 +12121,12 @@
                       },
                       "type": "array"
                     },
+                    "habit_instances": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "habit_tallies": {
                       "items": {
                         "type": "object"
@@ -12179,6 +12195,7 @@
                     "exportedAt",
                     "format",
                     "forms",
+                    "habit_instances",
                     "habit_tallies",
                     "memory",
                     "places",
@@ -46650,6 +46667,12 @@
                   "habit_target": {
                     "type": "number"
                   },
+                  "habit_times": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "habit_tiny": {
                     "type": "string"
                   },
@@ -47171,6 +47194,12 @@
                   },
                   "habit_target": {
                     "type": "number"
+                  },
+                  "habit_times": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   },
                   "habit_tiny": {
                     "type": "string"
