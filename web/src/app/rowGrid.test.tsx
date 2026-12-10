@@ -182,6 +182,24 @@ describe('the part of the day in the time column (D4)', () => {
     expect(hasTimeColumn([task({ evening: true, completed_at: 1 })])).toBe(false)
     expect(hasTimeColumn([task({})])).toBe(false)
   })
+
+  // A project list keeps its titles beside their circles (fork: project-time-column).
+  it('Without parts, only a due time or a deadline gives a list its column', () => {
+    expect(hasTimeColumn([task({ evening: true }), task({ day_part: 'afternoon' })], undefined, { parts: false })).toBe(false)
+    expect(hasTimeColumn([task({ day_part: 'morning' }), task({ due: { date: '2026-10-16', time: '09:00' } })], undefined, { parts: false })).toBe(true)
+    expect(hasTimeColumn([task({ deadline: '2026-10-20' })], undefined, { parts: false })).toBe(true)
+  })
+
+  it('A project list whose tasks only have a part of the day has no column; the part is a word after the date', () => atNoon(async () => {
+    const p = await createProject({ name: 'Study' })
+    await createTask({ title: 'Plan', project_id: p, due: { date: '2026-10-16' }, day_part: 'afternoon' })
+    await createTask({ title: 'Buy skirting', project_id: p })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelectorAll('[data-task-id]').length === 2, 'two rows')
+    expect(r.container.querySelector('[data-row-time]')).toBeNull()
+    expect(r.container.querySelector('[data-date]')!.textContent).toMatch(/afternoon/i)
+    await r.unmount()
+  }))
 })
 
 describe('Project at the row\'s end', () => {
