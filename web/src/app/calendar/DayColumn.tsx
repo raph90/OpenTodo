@@ -26,6 +26,7 @@ import { DeadlineDiamond, deadlineMark, DeadlineMarker } from './DeadlineMarker'
 import { FrameBands } from './FrameBand'
 import { SlotBlock } from './SlotBlock'
 import { ProjectedItem } from './projections'
+import { useHabitBlockMenu } from './habitBlock'
 import type { Projection } from '../../lib/occurrences'
 import type { DayMeetings } from './meetingCapacity'
 import { formatTime, GRID_HEIGHT, PX_PER_MIN, resizeZone, type Preview } from './grid'
@@ -355,7 +356,10 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
   const ghost = dragging ? 'opacity-40' : '' // tone-lint-allow: the dragged block's ghost
   // Title lines the block holds: 16 px each, after its padding and, from 30 px, the time line.
   const lines = Math.max(1, Math.floor((height - 4 - (height >= 30 ? 16 : 0)) / 16))
+  // A habit's block: its menu (fork: habit-calendar-menu); a finger's press opens it rather than lifting the block.
+  const habit = useHabitBlockMenu(task)
   return (
+    <>
     <div data-drag-id="calendar-block"
       data-cal-id={b.id}
       data-block={b.id}
@@ -365,8 +369,11 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
       data-replan-from={movesTo === undefined ? undefined : formatTime(movesTo)}
       role="button"
       tabIndex={-1}
+      onContextMenu={habit.handlers?.onContextMenu}
+      onKeyDown={habit.handlers?.onKeyDown}
+      aria-haspopup={habit.handlers ? 'menu' : undefined}
       onPointerDown={(e) => {
-        if (task.completed_at) return
+        if (task.completed_at || habit.handlers?.touch(e)) return
         // The lowest few pixels resize the end, the highest few the start (GitHub issue 355); the rest moves the block.
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
         const zone = resizeZone(rect.height, e.pointerType)
@@ -410,6 +417,8 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
         className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize touch-none hover:bg-accent/30"
       />}
     </div>
+    {habit.menu}
+    </>
   )
 }
 
