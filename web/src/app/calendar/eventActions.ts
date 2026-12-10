@@ -3,13 +3,13 @@
 // sent. Loaded with the calendar view.
 import { useCallback, useMemo } from 'react'
 import { ApiError } from '../../lib/api'
-import { DELETE_DELAY_MS, editEventUndoable, onEventNotice, refusalText, undoAssistantEdit, useEventCommands, type EventChange } from '../../lib/calendarEventEdits'
+import { DELETE_DELAY_MS, createEventUndoable, editEventUndoable, onEventNotice, refusalText, undoAssistantEdit, useEventCommands, type EventChange, type NewEventInput } from '../../lib/calendarEventEdits'
 import { refreshEvents } from '../../lib/calendarFeeds'
 import { t } from '../../lib/i18n'
 import { DAY_MINUTES, formatTime as toHHMM } from '../../lib/calendar'
 import type { DayData } from '../../lib/calendarDays'
 import { addDaysISO, daysBetweenISO, eventPointIn, viewerZone } from '../../lib/dates'
-import type { CalendarEvent, CalendarEventPatch, CalendarWhen } from '../../lib/types'
+import type { CalendarEvent, CalendarEventPatch, CalendarSubscription, CalendarWhen } from '../../lib/types'
 import type { DropTarget } from '../calendarDrag'
 import { showActionToast, showBulkToast } from '../bulk/toastStore'
 import { gridEvents, withEvents } from './eventGrid'
@@ -81,6 +81,16 @@ export async function editEventWithUndo(ev: CalendarEvent, change: EventChange, 
     showBulkToast(label, null, { ...('delete' in change ? { ttl: DELETE_DELAY_MS } : {}), action: { label: t('Undo'), run: () => void undo() } })
   } catch {
     showActionToast(t('This event cannot be changed from OpenTodo'))
+  }
+}
+
+/** Create an event (calendar-event-create D8) with the toast and its Undo. */
+export async function createEventWithUndo(sub: CalendarSubscription, input: NewEventInput): Promise<void> {
+  try {
+    const undo = await createEventUndoable(sub, input)
+    showBulkToast(t('Created {title}', { title: input.summary }), null, { action: { label: t('Undo'), run: () => void undo() } })
+  } catch {
+    showActionToast(t('This calendar did not accept the event'))
   }
 }
 

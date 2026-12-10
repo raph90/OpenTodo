@@ -8075,5 +8075,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "Telefon ekranının altındaki üç hedef. Yalnızca bu cihaz.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# adım daha} other {+# adım daha}}",
   "+{n} blocked": "+{n} engellendi",
-  "Collapse waiting steps": "Bekleyen adımları daralt"
+  "Collapse waiting steps": "Bekleyen adımları daralt",
+  "New event": "Yeni etkinlik",
+  "New event here…": "Buraya etkinlik ekle…",
+  "Created {title}": "{title} oluşturuldu"
 }

@@ -8075,5 +8075,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "Die drei Ziele unten auf einem Handybildschirm. Nur dieses Gerät.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# weiterer Schritt} other {+# weitere Schritte}}",
   "+{n} blocked": "+{n} blockiert",
-  "Collapse waiting steps": "Wartende Schritte einklappen"
+  "Collapse waiting steps": "Wartende Schritte einklappen",
+  "New event": "Neuer Termin",
+  "New event here…": "Termin hier hinzufügen…",
+  "Created {title}": "{title} erstellt"
 }

@@ -8075,5 +8075,8 @@
   "Tab {n}": "Karta {n}",
   "The three destinations at the bottom of a phone screen. This device only.": "Tři cíle v dolní části obrazovky telefonu. Jen toto zařízení.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# další krok} few {+# další kroky} many {+# dalšího kroku} other {+# dalších kroků}}",
-  "{title} hidden": "{title} skryto"
+  "{title} hidden": "{title} skryto",
+  "New event": "Nová událost",
+  "New event here…": "Přidat událost sem…",
+  "Created {title}": "Vytvořeno: {title}"
 }

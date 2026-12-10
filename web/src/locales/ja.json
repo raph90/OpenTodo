@@ -8075,5 +8075,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "スマートフォン画面の下部にある3つの移動先。このデバイスのみ。",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, other {あと#ステップ}}",
   "+{n} blocked": "+{n}件ブロック中",
-  "Collapse waiting steps": "待機中のステップを折りたたむ"
+  "Collapse waiting steps": "待機中のステップを折りたたむ",
+  "New event": "新しい予定",
+  "New event here…": "ここに予定を追加…",
+  "Created {title}": "{title} を作成しました"
 }
