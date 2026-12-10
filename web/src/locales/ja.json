@@ -7970,5 +7970,8 @@
   "Calendar events in the list": "カレンダーの予定をリストに表示",
   "Tab bar": "タブバー",
   "Tab {n}": "タブ {n}",
-  "The three destinations at the bottom of a phone screen. This device only.": "スマートフォン画面の下部にある3つの移動先。このデバイスのみ。"
+  "The three destinations at the bottom of a phone screen. This device only.": "スマートフォン画面の下部にある3つの移動先。このデバイスのみ。",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, other {あと#ステップ}}",
+  "+{n} blocked": "+{n}件ブロック中",
+  "Collapse waiting steps": "待機中のステップを折りたたむ"
 }

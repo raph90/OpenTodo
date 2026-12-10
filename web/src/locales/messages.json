@@ -95,6 +95,9 @@
     "web/src/app/calendar/DayMarks.tsx",
     "web/src/app/connections/ConnectionsGraph.tsx"
   ],
+  "+{n} blocked": [
+    "web/src/app/task-list/WaitingFoldRow.tsx"
+  ],
   "+{n} min": [
     "web/src/app/focus/FocusView.tsx"
   ],
@@ -3763,6 +3766,9 @@
   "Collapse subtasks": [
     "web/src/app/TaskRow.tsx",
     "web/src/phone/components/PhoneRow.tsx"
+  ],
+  "Collapse waiting steps": [
+    "web/src/app/views/DisplayOptionsBody.tsx"
   ],
   "Collapse {name}": [
     "web/src/app/ProjectsTable.tsx",
@@ -16839,7 +16845,8 @@
     "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/calendar/MonthWeek.tsx",
     "web/src/app/routines/wordPicker.tsx",
-    "web/src/app/task-list/RowDetails.tsx"
+    "web/src/app/task-list/RowDetails.tsx",
+    "web/src/app/task-list/WaitingFoldRow.tsx"
   ],
   "Show maps and address search": [
     "web/src/app/locations/MapsSettings.tsx"
@@ -26314,6 +26321,9 @@
   ],
   "{n, plural, one {+# more reminder} other {+# more reminders}}": [
     "web/src/app/ReminderToasts.tsx"
+  ],
+  "{n, plural, one {+# more step} other {+# more steps}}": [
+    "web/src/app/task-list/WaitingFoldRow.tsx"
   ],
   "{n, plural, one {Add # subtask, one per line?} other {Add # subtasks, one per line?}}": [
     "web/src/app/quickadd/PasteOffer.tsx"

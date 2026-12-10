@@ -7970,5 +7970,8 @@
   "Calendar events in the list": "أحداث التقويم في القائمة",
   "Tab bar": "شريط التبويبات",
   "Tab {n}": "التبويب {n}",
-  "The three destinations at the bottom of a phone screen. This device only.": "الوجهات الثلاث أسفل شاشة الهاتف. هذا الجهاز فقط."
+  "The three destinations at the bottom of a phone screen. This device only.": "الوجهات الثلاث أسفل شاشة الهاتف. هذا الجهاز فقط.",
+  "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, zero {+# خطوات أخرى} one {+خطوة أخرى} two {+خطوتان أخريان} few {+# خطوات أخرى} many {+# خطوة أخرى} other {+# خطوة أخرى}}",
+  "+{n} blocked": "+{n} محظورة",
+  "Collapse waiting steps": "طي الخطوات المنتظرة"
 }

@@ -52,6 +52,8 @@ export interface PanelValue {
   laterInFull?: boolean
   /** Today's Calendar events in the list (fork: today-timeline-polish). */
   eventsInline?: boolean
+  /** Collapse waiting steps, on this device (fork: hide-dependents); project, label and Inbox pages. */
+  foldWaiting?: boolean
 }
 
 export const GROUP_LABEL = translatedMap<ListGroupBy>({ project: msg('Project'), due: msg('Due date'), deadline: msg('Deadline'), priority: msg('Priority'), label: msg('Label'), none: msg('None'), section: msg('Section'), day: msg('Time of day') })

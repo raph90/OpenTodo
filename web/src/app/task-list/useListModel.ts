@@ -41,6 +41,7 @@ import { useUnusedSlots } from '../../lib/rowSlots'
 import { useRowLinks } from '../useCommentCounts'
 import { localDueOf } from '../../lib/dates'
 import { useSlotStart, useSlotted, useSlotViews } from '../../lib/slots'
+import { useWaitingFold } from './waitingFoldStore'
 import type { Route } from '../router'
 import { useApplicableFields, useFieldDefs, useFieldPlacement } from '../useFields'
 import { useToday, useViewerZone } from '../useViews'
@@ -366,13 +367,13 @@ export function useListModel(route: ListRoute, userId?: string) {
   const subProjects = sub.has
   const keptGroups = useRef<ListGroup[] | null>(null)
   // Today and Upcoming sort a slotted task at its slot's start (slot-list-order D1); other lists ignore it.
-  const slotStart = useSlotStart(), slotViews = useSlotViews(taskMap)
-  const groups = useMemo<ListGroup[]>(() => (keptGroups.current = keepGroups(keptGroups.current, listGroups({
+  const slotStart = useSlotStart(), slotViews = useSlotViews(taskMap), fold = useWaitingFold(displayScope, flow, blocked, board || layout.timeline) // fork: hide-dependents
+  const groups = useMemo<ListGroup[]>(() => (keptGroups.current = keepGroups(keptGroups.current, fold(listGroups({
     view: route.view, tasks, laterTasks, projectId, timeline: layout.timeline, tree, subProjects, today, resolved: dt.resolved, collapsed, blocked: held, taskMap,
     projects, projectMap, fields: sortFields, fieldPlacement, score, board, columns, buckets, sectionCount: liveSections.length, collapsedSections, logbook, display, labels, manualOrder, dayParts, closedList, doneToday, focus,
     upcomingToday, todayDisplay, todayContextFilter, subProjectList: sub.list, slotStart, slotViews,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zone: a zone change re-groups zoned dues (absolute-datetimes)
-  }))), [dt.resolved, fieldPlacement, tree, subProjects, tasks, laterTasks, projectId, layout.timeline, route.view, today, zone, collapsed, held, taskMap, projects, projectMap, score, board, columns, buckets, liveSections, collapsedSections, logbook, display, labels, manualOrder, dayParts, closedList, doneToday, focus, upcomingToday, todayDisplay, todayContextFilter, sub.list, slotStart, slotViews])
+  })))), [dt.resolved, fieldPlacement, tree, subProjects, tasks, laterTasks, projectId, layout.timeline, route.view, today, zone, collapsed, held, taskMap, projects, projectMap, score, board, columns, buckets, liveSections, collapsedSections, logbook, display, labels, manualOrder, dayParts, closedList, doneToday, focus, upcomingToday, todayDisplay, todayContextFilter, sub.list, slotStart, slotViews, fold])
   // Upcoming's projected occurrences (series-occurrences D4): off by default, per device; never rows.
   const projectedGroups = useUpcomingGroups(route.view === 'upcoming', groups, { allTasks, projects, today, zone, duration: filterKey ? duration : null, queryTest, resolved: dt.resolved })
   const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups])
