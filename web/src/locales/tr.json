@@ -8080,5 +8080,6 @@
   "Moved to {time}": "{time} saatine taşındı",
   "Check in next": "Sonrakini işaretle",
   "Log the tiny version (next)": "Küçük sürümü kaydet (sonraki)",
-  "Skip next": "Sonrakini atla"
+  "Skip next": "Sonrakini atla",
+  "Log the tiny version (next): {tiny}": "Küçük sürümü kaydet (sonraki): {tiny}"
 }

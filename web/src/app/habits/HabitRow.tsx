@@ -56,7 +56,7 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
     ]
   }
   if (state === 'kept') return []
-  if (o.instances) return instanceItems(series)
+  if (o.instances) return instanceItems(series, state)
   return [
     { kind: 'action', id: 'done', label: t('Check in'), icon: 'check', shortcut: 'Space', onSelect: () => checkInWithUndo(series.id, false) },
     { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInWithUndo(series.id, true) },
@@ -65,11 +65,12 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
 }
 
 /** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */
-function instanceItems(series: Task): ActionItem[] {
+function instanceItems(series: Task, state: CheckState): ActionItem[] {
   return [
     { kind: 'action', id: 'done', label: t('Check in next'), icon: 'check', shortcut: 'Space', onSelect: () => checkInInstanceWithUndo(series.id, null) },
-    { kind: 'action', id: 'tiny', label: t('Log the tiny version (next)'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInInstanceWithUndo(series.id, null, true) },
-    { kind: 'action', id: 'skip', label: t('Skip next'), icon: 'arrow-right', onSelect: () => skipInstanceWithUndo(series.id, null) },
+    { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version (next): {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version (next)'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInInstanceWithUndo(series.id, null, true) },
+    // Skip as the plain branch offers it: due today or earlier, no target.
+    ...(state === 'due' && !habitTarget(series) ? [{ kind: 'action' as const, id: 'skip', label: t('Skip next'), icon: 'arrow-right' as const, onSelect: () => skipInstanceWithUndo(series.id, null) }] : []),
   ]
 }
 

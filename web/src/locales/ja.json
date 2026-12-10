@@ -8080,5 +8080,6 @@
   "Moved to {time}": "{time} へ移動しました",
   "Check in next": "次をチェックイン",
   "Log the tiny version (next)": "小さな一歩を記録（次）",
-  "Skip next": "次をスキップ"
+  "Skip next": "次をスキップ",
+  "Log the tiny version (next): {tiny}": "小さな一歩を記録（次）：{tiny}"
 }

@@ -379,7 +379,26 @@ export async function uncheckToday(seriesId: string, now = Date.now(), today = l
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const changes = planUncheck(series, await lineageRows(seriesId), today, now)
-  return changes ? apply(changes, t('Check-in taken back')) : null
+  return changes ? apply([...changes, ...(await reopenLastInstance(series, today, now))], t('Check-in taken back')) : null
+}
+
+/**
+ * Taking back a kept habit made of instances (habit-times ruling R10) also reopens the
+ * instance completed last (latest completed_at, then latest set time): its record goes, or a
+ * moved one turns open and keeps its moved_to. None for any other habit.
+ */
+async function reopenLastInstance(series: Task, today: string, now: number): Promise<Change[]> {
+  const reminders = await db.reminders.where('task_id').equals(series.id).toArray()
+  const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
+  if (!hasInstances(series, times)) return []
+  const records = (await db.habitInstances.where('series_id').equals(series.id).toArray()).filter((r) => r.date === today && !r.deleted_at)
+  const last = dayInstances(series.id, today, times, records)
+    .filter((i) => i.record && (i.state === 'done' || i.state === 'tiny'))
+    .sort((a, b) => (a.record!.completed_at ?? 0) - (b.record!.completed_at ?? 0) || (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
+    .at(-1)
+  if (!last) return []
+  const patch = last.record!.moved_to ? { outcome: 'open' as const, completed_at: null } : { deleted_at: now }
+  return [{ entity: 'habit_instance', entityId: last.id, patch }]
 }
 
 /** Skip today (habits-complete D5): the current occurrence skipped as a repeating task's Skip does, with an Undo offer. */

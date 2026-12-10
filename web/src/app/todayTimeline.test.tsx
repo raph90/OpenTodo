@@ -14,6 +14,8 @@ import { navigate } from './router'
 import { TaskListView } from './TaskListView'
 import { habitExtraReminderId, habitReminderId, skipToday } from '../lib/habitActions'
 import { GroupBarContext } from '../ui'
+import { bulkToast } from './bulk/toastStore'
+import { undoBatch } from '../lib/undo'
 import { TodayGlance } from '../phone/components/TodayGlance'
 import type { CalendarEvent, Task } from '../lib/types'
 import type { DayEntry } from '../lib/dayTimeline'
@@ -262,14 +264,44 @@ describe('a plain habit with several times (habit-times D6)', () => {
     await r.unmount()
   })
 
+  // Ruling R10: taking back a kept habit made of instances reopens its last instance, with the day record, in one Undo.
+  it('the kept card takes back the last instance with the day; Undo keeps the day again', async () => {
+    const h = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    await updateTask(h, { habit_times: ['09:00', '13:00', '18:00'] })
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const card = () => document.querySelector<HTMLElement>(`[data-strip-chip="${h}"]`)
+    await waitFor(() => rowKeys(h).length === 3, 'three rows')
+    for (const at of ['09:00', '13:00', '18:00']) {
+      vi.setSystemTime(new Date(2026, 10, 11, Number(at.slice(0, 2)), 5))
+      await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@${at}"] [data-entry-check]`)!)
+      await waitFor(() => !document.querySelector(`[data-entry-key="habit:${h}@${at}"]`), `${at} done`)
+    }
+    const record = () => db.tasks.get(occurrenceId(h, '2026-11-11'))
+    await waitFor(() => !!card()?.hasAttribute('data-kept-card'), 'kept')
+    await click(card()!.querySelector<HTMLElement>('[data-strip-check]')!)
+    await waitFor(() => rowKeys(h).join() === `habit:${h}@18:00` && card()!.querySelector('[data-strip-measure]')?.textContent === '2/3', 'the last one back, 2/3')
+    expect(card()!.hasAttribute('data-kept-card')).toBe(false)
+    const rec = await record()
+    expect(!rec || !!rec.deleted_at).toBe(true)
+    await undoBatch(bulkToast()!.undoId!)
+    await waitFor(() => rowKeys(h).length === 0 && !!card()?.hasAttribute('data-kept-card'), 'kept again')
+    expect((await record())?.deleted_at ?? null).toBeNull()
+    await r.unmount()
+  })
+
   it("the check-in menu's instance option acts on the next instance", async () => {
     const h = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
-    await updateTask(h, { habit_times: ['09:00', '13:00'] })
+    await updateTask(h, { habit_times: ['09:00', '13:00'], habit_tiny: 'one stretch' })
     const { checkInItems } = await import('./habits/HabitRow')
     const series = (await db.tasks.get(h))!
     const items = checkInItems(series, 'due', '2026-11-11', { instances: true })
     expect(items.map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny', 'skip'])
-    expect(items.map((i) => i.kind === 'action' && i.label)).toEqual(['Check in next', 'Log the tiny version (next)', 'Skip next'])
+    expect(items.map((i) => i.kind === 'action' && i.label)).toEqual(['Check in next', 'Log the tiny version (next): one stretch', 'Skip next'])
+    // As the plain branch: no Skip for a habit due later, nor for a target habit.
+    expect(checkInItems(series, 'later', '2026-11-11', { instances: true }).map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny'])
+    const target = { ...series, habit_target: 3, habit_period: 'week' } as typeof series
+    expect(checkInItems(target, 'due', '2026-11-11', { instances: true }).map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny'])
     const skip = items.find((i) => i.kind === 'action' && i.id === 'skip')!
     if (skip.kind === 'action') await skip.onSelect()
     await waitFor(async () => (await db.habitInstances.toArray()).some((x) => x.series_id === h && x.time === '09:00' && x.outcome === 'skipped'), 'the first skipped')

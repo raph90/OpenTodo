@@ -8080,5 +8080,6 @@
   "Moved to {time}": "Movido para as {time}",
   "Check in next": "Marcar o próximo",
   "Log the tiny version (next)": "Registar a versão mínima (próximo)",
-  "Skip next": "Pular o próximo"
+  "Skip next": "Pular o próximo",
+  "Log the tiny version (next): {tiny}": "Registar a versão mínima (próximo): {tiny}"
 }

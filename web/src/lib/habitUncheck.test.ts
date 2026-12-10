@@ -142,3 +142,40 @@ describe('Remind me at (task 1.3)', () => {
     expect(await db.reminders.get(habitReminderId(r!.id))).toBeTruthy()
   })
 })
+
+describe('taking back a habit made of instances (habit-times ruling R10)', () => {
+  it('reopens the instance checked in last; a moved one turns open and keeps its time; a plain habit is untouched', async () => {
+    const { checkInInstance, moveInstance } = await import('./habitInstanceActions')
+    const id = await habit('Stretch', 'every day', TODAY, { habit_times: ['09:00', '13:00', '18:00'] } as Partial<Task>)
+    await moveInstance(id, '09:00', '19:00', { today: TODAY, now: NOW })
+    // Checked in out of order: the moved 09:00 last.
+    await checkInInstance(id, '13:00', false, { today: TODAY, now: NOW + 1 })
+    await checkInInstance(id, '18:00', false, { today: TODAY, now: NOW + 2 })
+    await checkInInstance(id, '09:00', false, { today: TODAY, now: NOW + 3 })
+    const recs = async () => (await db.habitInstances.toArray()).filter((r) => !r.deleted_at)
+    expect((await recs()).every((r) => r.outcome === 'done')).toBe(true)
+    const r = await uncheckToday(id, NOW + 4, TODAY)
+    expect((await db.tasks.get(occurrenceId(id, TODAY)))?.deleted_at).toBeTruthy()
+    const moved = (await recs()).find((x) => x.time === '09:00')!
+    expect([moved.outcome, moved.moved_to]).toEqual(['open', '19:00'])
+    expect((await recs()).filter((x) => x.outcome === 'done').map((x) => x.time).sort()).toEqual(['13:00', '18:00'])
+    await undoBatch(r!.entry.id)
+    expect((await recs()).find((x) => x.time === '09:00')!.outcome).toBe('done')
+    const plain = await habit('Read', 'every day', TODAY)
+    await checkIn(plain, false, { now: NOW, today: TODAY })
+    const before = (await db.habitInstances.toArray()).length
+    await uncheckToday(plain, NOW + 1, TODAY)
+    expect((await db.habitInstances.toArray()).length).toBe(before)
+  })
+
+  it('an unmoved last instance loses its record', async () => {
+    const { checkInInstance } = await import('./habitInstanceActions')
+    const id = await habit('Stretch', 'every day', TODAY, { habit_times: ['09:00', '13:00'] } as Partial<Task>)
+    await checkInInstance(id, '13:00', false, { today: TODAY, now: NOW + 1 })
+    await checkInInstance(id, '09:00', false, { today: TODAY, now: NOW + 1 })
+    // Same completed_at: the later set time (13:00) reopens.
+    await uncheckToday(id, NOW + 2, TODAY)
+    const live = (await db.habitInstances.toArray()).filter((r) => !r.deleted_at).map((r) => r.time)
+    expect(live).toEqual(['09:00'])
+  })
+})

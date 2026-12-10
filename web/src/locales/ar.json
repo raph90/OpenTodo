@@ -8080,5 +8080,6 @@
   "Moved to {time}": "نُقل إلى {time}",
   "Check in next": "تسجيل الحضور التالي",
   "Log the tiny version (next)": "تسجيل النسخة المصغّرة (التالي)",
-  "Skip next": "تخطي التالي"
+  "Skip next": "تخطي التالي",
+  "Log the tiny version (next): {tiny}": "تسجيل النسخة المصغّرة (التالي): {tiny}"
 }

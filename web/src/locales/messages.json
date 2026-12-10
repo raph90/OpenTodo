@@ -10146,6 +10146,9 @@
   "Log the tiny version (next)": [
     "web/src/app/habits/HabitRow.tsx"
   ],
+  "Log the tiny version (next): {tiny}": [
+    "web/src/app/habits/HabitRow.tsx"
+  ],
   "Log the tiny version: {tiny}": [
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"

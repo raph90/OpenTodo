@@ -8080,5 +8080,6 @@
   "Moved to {time}": "Перемещено на {time}",
   "Check in next": "Отметить следующий",
   "Log the tiny version (next)": "Записать минимальную версию (следующий)",
-  "Skip next": "Пропустить следующий"
+  "Skip next": "Пропустить следующий",
+  "Log the tiny version (next): {tiny}": "Записать минимальную версию (следующий): {tiny}"
 }
