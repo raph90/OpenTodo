@@ -7638,6 +7638,7 @@
   "Shorten / lengthen the selected task or event by 15 minutes": "Skróć / wydłuż zaznaczone zadanie lub wydarzenie o 15 minut",
   "Someone else organised this event": "To wydarzenie zorganizował ktoś inny",
   "Start the selected task or event 15 minutes earlier / later, keeping the end": "Zacznij zaznaczone zadanie lub wydarzenie o 15 minut wcześniej / później, z tym samym końcem",
+  "This calendar did not accept the event": "Ten kalendarz nie przyjął wydarzenia",
   "This calendar is read-only": "Ten kalendarz jest tylko do odczytu",
   "This event can be changed after the next sync": "To wydarzenie będzie można zmienić po następnej synchronizacji",
   "This event cannot be changed from OpenTodo": "Tego wydarzenia nie można zmienić w OpenTodo",

@@ -20066,6 +20066,9 @@
   "This browser refused the push subscription ({detail}). Private windows and some browsers cannot receive push; reminders still appear inside the app.": [
     "web/src/lib/push.ts"
   ],
+  "This calendar did not accept the event": [
+    "web/src/lib/calendarEventEdits.ts"
+  ],
   "This calendar is read-only": [
     "web/src/lib/calendarEventEdits.ts",
     "web/src/lib/i18n/errors.ts"

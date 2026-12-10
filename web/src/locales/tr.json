@@ -7638,6 +7638,7 @@
   "Shorten / lengthen the selected task or event by 15 minutes": "Seçili görevi veya etkinliği 15 dakika kısalt / uzat",
   "Someone else organised this event": "Bu etkinliği başka biri düzenledi",
   "Start the selected task or event 15 minutes earlier / later, keeping the end": "Seçili görevi veya etkinliği 15 dakika önce / sonra başlat, bitişi koru",
+  "This calendar did not accept the event": "Bu takvim etkinliği kabul etmedi",
   "This calendar is read-only": "Bu takvim salt okunur",
   "This event can be changed after the next sync": "Bu etkinlik bir sonraki eşitlemeden sonra değiştirilebilir",
   "This event cannot be changed from OpenTodo": "Bu etkinlik OpenTodo’dan değiştirilemez",

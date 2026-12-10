@@ -7638,6 +7638,7 @@
   "Shorten / lengthen the selected task or event by 15 minutes": "De geselecteerde taak of afspraak 15 minuten korter / langer maken",
   "Someone else organised this event": "Iemand anders heeft deze afspraak georganiseerd",
   "Start the selected task or event 15 minutes earlier / later, keeping the end": "De geselecteerde taak of afspraak 15 minuten eerder / later laten beginnen, het einde blijft",
+  "This calendar did not accept the event": "Deze agenda heeft de afspraak niet geaccepteerd",
   "This calendar is read-only": "Deze agenda is alleen-lezen",
   "This event can be changed after the next sync": "Deze afspraak kan na de volgende synchronisatie worden gewijzigd",
   "This event cannot be changed from OpenTodo": "Deze afspraak kan niet in OpenTodo worden gewijzigd",
