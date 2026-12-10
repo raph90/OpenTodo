@@ -1,4 +1,4 @@
-# This fork only (fork/README.md): every six hours, if upstream has published a newer
+# This fork only (fork/README.md): every hour, if upstream has published a newer
 # release, merge it into a sync/<tag> branch, open a pull request to main and merge it once
 # Fork deploy's tests pass on it, which deploys it. A conflict or a failing test fails the run
 # and leaves the rest to the owner.
@@ -6,7 +6,7 @@ name: Fork upstream sync
 
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 concurrency:
