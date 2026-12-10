@@ -385,7 +385,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   // A task a calendar slot holds shows the slot's start there (calendar-slots D8).
   const slotted = useSlotted()
   const rowTasks = useMemo(() => rows.map((r) => r.task), [rows])
-  const timeColumn = useMemo(() => !board && hasTimeColumn(rowTasks, slotted), [board, rowTasks, slotted])
+  const timeColumn = useMemo(() => !board && hasTimeColumn(rowTasks, slotted, { parts: route.view !== 'project' }), [board, rowTasks, slotted, route.view])
   // The property column's slots no row uses (sidebar-brand-and-row-grid D2): one fact of the whole list, like the time column.
   // A row under a heading that names its day shows no date words (Upcoming's days): its date slot stays empty.
   const dateShown = useMemo(() => dateShownOf(rows, timeColumn), [rows, timeColumn])
