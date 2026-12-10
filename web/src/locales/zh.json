@@ -8077,5 +8077,8 @@
   "Collapse waiting steps": "折叠等待中的步骤",
   "Checked in {time}": "已打卡 {time}",
   "Skipped {time}": "已跳过 {time}",
-  "Moved to {time}": "已移至 {time}"
+  "Moved to {time}": "已移至 {time}",
+  "Check in next": "打卡下一次",
+  "Log the tiny version (next)": "记录迷你版本（下一次）",
+  "Skip next": "跳过下一次"
 }

@@ -8077,5 +8077,8 @@
   "Collapse waiting steps": "Replier les étapes en attente",
   "Checked in {time}": "Pointé à {time}",
   "Skipped {time}": "Ignoré à {time}",
-  "Moved to {time}": "Déplacé à {time}"
+  "Moved to {time}": "Déplacé à {time}",
+  "Check in next": "Cocher le suivant",
+  "Log the tiny version (next)": "Noter la version mini (suivant)",
+  "Skip next": "Passer le suivant"
 }

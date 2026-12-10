@@ -8077,5 +8077,8 @@
   "Collapse waiting steps": "Wachtende stappen inklappen",
   "Checked in {time}": "Afgevinkt om {time}",
   "Skipped {time}": "Overgeslagen om {time}",
-  "Moved to {time}": "Verplaatst naar {time}"
+  "Moved to {time}": "Verplaatst naar {time}",
+  "Check in next": "Volgende afvinken",
+  "Log the tiny version (next)": "Mini-versie noteren (volgende)",
+  "Skip next": "Volgende overslaan"
 }

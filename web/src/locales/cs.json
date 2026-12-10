@@ -8077,5 +8077,8 @@
   "{title} hidden": "{title} skryto",
   "Checked in {time}": "Odškrtnuto v {time}",
   "Skipped {time}": "Přeskočeno v {time}",
-  "Moved to {time}": "Přesunuto na {time}"
+  "Moved to {time}": "Přesunuto na {time}",
+  "Check in next": "Zkontrolovat další",
+  "Log the tiny version (next)": "Zaznamenat malou verzi (další)",
+  "Skip next": "Přeskočit další"
 }

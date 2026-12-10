@@ -16,7 +16,8 @@ import type { Task } from './types'
 export type DayEntry =
   | { kind: 'event'; key: string; time: string; end: string; block: EventBlock }
   /** `slot`: the calendar slot whose time range holds the habit's time, drawn under its row (fork: habits-in-slots). */
-  | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task; slot?: string }
+  /** `instanceTime`: the set time of the habit instance it stands for (habit-times D6); `time` is where it stands (moved or set). */
+  | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task; slot?: string; instanceTime?: string }
   /** A calendar slot of the day, its tasks gathered under it (fork: today-slot-rows D2). */
   | { kind: 'slot'; key: string; time: string; end: string; view: SlotView }
 
@@ -39,6 +40,11 @@ export interface HabitInstances {
   timesOf: (habit: Task) => readonly string[]
   /** How many of those times are done today: an amount habit's steps so far; 0 otherwise. */
   doneOf: (habit: Task) => number
+  /**
+   * A habit made of instances (habit-times D3): today's pending ones, each its set time and the
+   * time it stands at (moved or set), in day order; undefined for any other habit.
+   */
+  pendingOf?: (habit: Task) => readonly { time: string; at: string }[] | undefined
 }
 
 export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>, instances?: HabitInstances): DayEntry[] {
@@ -46,6 +52,12 @@ export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>,
   for (const task of habits) {
     const time = localDueOf(task.due)?.time ?? null
     const part = dayPartOf(task)
+    // A habit made of instances: an entry per pending one at its time, keyed by its set time (habit-times D6).
+    const pending = instances?.pendingOf?.(task)
+    if (pending) {
+      for (const p of pending) out.push({ kind: 'habit', key: `habit:${task.id}@${p.time}`, time: p.at, part, kept: false, task, instanceTime: p.time })
+      continue
+    }
     // Several reminder times: an entry at each, less those already done (fork: habit-reminder-instances).
     const times = instances ? [...instances.timesOf(task)].sort() : []
     if (times.length >= 2) {

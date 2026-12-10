@@ -8077,5 +8077,8 @@
   "Collapse waiting steps": "待機中のステップを折りたたむ",
   "Checked in {time}": "{time} にチェックインしました",
   "Skipped {time}": "{time} をスキップしました",
-  "Moved to {time}": "{time} へ移動しました"
+  "Moved to {time}": "{time} へ移動しました",
+  "Check in next": "次をチェックイン",
+  "Log the tiny version (next)": "小さな一歩を記録（次）",
+  "Skip next": "次をスキップ"
 }

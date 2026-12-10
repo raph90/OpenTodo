@@ -17,7 +17,7 @@ import { act } from '../actionError'
 import { TimedEvent } from '../calendar/TodayAgenda'
 import { DayMark } from '../habits/DayMark'
 import { addStepName, habitHue } from '../habits/habitText'
-import { checkInWithUndo, uncheckWithUndo } from '../habits/habitUndo'
+import { checkInInstanceWithUndo, checkInWithUndo, uncheckWithUndo } from '../habits/habitUndo'
 import { navigate } from '../router'
 import { lazy } from '../../lib/lazy'
 
@@ -48,19 +48,20 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
   }
   if (entry.kind === 'slot') return <Suspense fallback={null}><SlotEntryRow entryKey={entry.key} view={entry.view} time={entry.time} end={entry.end} listView={ctx.view} separator={separator} /></Suspense>
   const project = ctx.projectOf(entry.task.project_id)
-  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} inSlot={!!entry.slot} />
+  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} instanceTime={entry.instanceTime} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} inSlot={!!entry.slot} />
 }
 
 /** PhoneRow's indent for one level (its INDENT_REM), as a slot's tasks have; only Shell imports the phone UI. */
 const PHONE_INDENT = '1.5rem'
 
-function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, slotsOff = '', inSlot }: { entryKey: string; task: Task; kept: boolean; time: string | null; hue: string; project?: Project; separator: boolean; slotsOff?: string; inSlot: boolean }) {
+function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project, separator, slotsOff = '', inSlot }: { entryKey: string; task: Task; kept: boolean; time: string | null; instanceTime?: string; hue: string; project?: Project; separator: boolean; slotsOff?: string; inSlot: boolean }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   const estimate = task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
   // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
   const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
-  const check = () => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
+  // An instance's row checks in that instance, by its set time (habit-times D6); only pending ones are rows.
+  const check = () => act(instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
   const checkName = amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })
   // The phone screens draw their task rows as PhoneRow (no GroupBarContext bar): the habit row is one too (fork: habit-phone-row).
   if (!use(GroupBarContext)) {

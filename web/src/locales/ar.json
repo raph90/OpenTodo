@@ -8077,5 +8077,8 @@
   "Collapse waiting steps": "طي الخطوات المنتظرة",
   "Checked in {time}": "تم التسجيل {time}",
   "Skipped {time}": "تم تخطّي {time}",
-  "Moved to {time}": "نُقل إلى {time}"
+  "Moved to {time}": "نُقل إلى {time}",
+  "Check in next": "تسجيل الحضور التالي",
+  "Log the tiny version (next)": "تسجيل النسخة المصغّرة (التالي)",
+  "Skip next": "تخطي التالي"
 }

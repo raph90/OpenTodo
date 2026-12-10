@@ -8077,5 +8077,8 @@
   "Collapse waiting steps": "Bekleyen adımları daralt",
   "Checked in {time}": "{time} işaretlendi",
   "Skipped {time}": "{time} atlandı",
-  "Moved to {time}": "{time} saatine taşındı"
+  "Moved to {time}": "{time} saatine taşındı",
+  "Check in next": "Sonrakini işaretle",
+  "Log the tiny version (next)": "Küçük sürümü kaydet (sonraki)",
+  "Skip next": "Sonrakini atla"
 }

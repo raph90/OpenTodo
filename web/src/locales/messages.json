@@ -3364,6 +3364,9 @@
   "Check in early": [
     "web/src/app/habits/HabitPage.tsx"
   ],
+  "Check in next": [
+    "web/src/app/habits/HabitRow.tsx"
+  ],
   "Check in {title}": [
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -10138,6 +10141,9 @@
   "Log the tiny version": [
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/HabitRow.tsx"
+  ],
+  "Log the tiny version (next)": [
     "web/src/app/habits/HabitRow.tsx"
   ],
   "Log the tiny version: {tiny}": [
@@ -17528,6 +17534,9 @@
   ],
   "Skip all": [
     "web/src/app/FirstRun.tsx"
+  ],
+  "Skip next": [
+    "web/src/app/habits/HabitRow.tsx"
   ],
   "Skip the current occurrence of the open recurring task": [
     "web/src/lib/shortcuts.ts"

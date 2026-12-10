@@ -163,4 +163,11 @@ describe('a habit with several reminder times (fork: habit-reminder-instances)',
     const entries = habitEntries([water], new Set(), { timesOf: times, doneOf: () => 1 })
     expect(upNext([], entries, TODAY, '12:00')).toMatchObject({ kind: 'habit', time: '14:00' })
   })
+  it('a habit made of instances is an entry per pending one, at the time it stands, keyed by its set time (habit-times D6)', () => {
+    const pendingOf = (x: Task) => (x.id === meds.id ? [{ time: '20:00', at: '17:30' }] : undefined)
+    const entries = habitEntries([water, meds], new Set(), { timesOf: times, doneOf: () => 0, pendingOf })
+    expect(entries.filter((e) => e.kind === 'habit' && e.task.id === meds.id)).toMatchObject([{ key: `habit:${meds.id}@20:00`, time: '17:30', instanceTime: '20:00', kept: false }])
+    // The amount habit (no pendingOf) keeps its rows per time.
+    expect(entries.filter((e) => e.kind === 'habit' && e.task.id === water.id)).toHaveLength(3)
+  })
 })

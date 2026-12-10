@@ -13,7 +13,7 @@ import type { Task } from '../../lib/types'
 import { Icon, Tooltip, type HueName, ActionMenu, type ActionItem } from '../../ui'
 import { formatDate } from '../../lib/dates'
 import { act } from '../actionError'
-import { checkInWithUndo, pickDay, skipWithUndo, stepAmount, uncheckWithUndo } from './habitUndo'
+import { checkInInstanceWithUndo, checkInWithUndo, pickDay, skipInstanceWithUndo, skipWithUndo, stepAmount, uncheckWithUndo } from './habitUndo'
 import { navigate } from '../router'
 import { addStepName, measureText } from './habitText'
 import { Thread } from './Thread'
@@ -43,9 +43,10 @@ export function openHabit(id: string): void {
 /**
  * The other ways to check in (habits-home D5, habit-targets D2, habits-complete D5): an
  * amount habit's Add, Subtract and Set amount; any other habit's Check in, the tiny
- * version and Skip, the last for a habit due today or earlier without a target.
+ * version and Skip, the last for a habit due today or earlier without a target. With
+ * `instances` (a habit made of instances, habit-times D6) each acts on the next pending instance.
  */
-export function checkInItems(series: Task, state: CheckState, today: string): ActionItem[] {
+export function checkInItems(series: Task, state: CheckState, today: string, o: { instances?: boolean } = {}): ActionItem[] {
   const step = habitStep(series)
   if (habitGoal(series) > 0) {
     return [
@@ -55,10 +56,20 @@ export function checkInItems(series: Task, state: CheckState, today: string): Ac
     ]
   }
   if (state === 'kept') return []
+  if (o.instances) return instanceItems(series)
   return [
     { kind: 'action', id: 'done', label: t('Check in'), icon: 'check', shortcut: 'Space', onSelect: () => checkInWithUndo(series.id, false) },
     { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInWithUndo(series.id, true) },
     ...(state === 'due' && !habitTarget(series) ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => skipWithUndo(series.id) }] : []),
+  ]
+}
+
+/** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */
+function instanceItems(series: Task): ActionItem[] {
+  return [
+    { kind: 'action', id: 'done', label: t('Check in next'), icon: 'check', shortcut: 'Space', onSelect: () => checkInInstanceWithUndo(series.id, null) },
+    { kind: 'action', id: 'tiny', label: t('Log the tiny version (next)'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInInstanceWithUndo(series.id, null, true) },
+    { kind: 'action', id: 'skip', label: t('Skip next'), icon: 'arrow-right', onSelect: () => skipInstanceWithUndo(series.id, null) },
   ]
 }
 

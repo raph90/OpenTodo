@@ -193,7 +193,8 @@ describe('a habit with several reminder times (fork: habit-reminder-instances)',
     await r.unmount()
   })
 
-  it('a plain habit is a row at each time, and checking any in completes the day: every row goes', async () => {
+  // A plain habit with two or more times is made of instances (habit-times D3, D6): each row checks in its own; the last keeps the day.
+  it('a plain habit is a row at each time; checking one in leaves the other, and the last keeps the day', async () => {
     const meds = await createTask({ title: 'Take medication', due: { date: '2026-11-11', time: '08:00' }, recurrence: 'every day' })
     await updateTask(meds, { habit: true })
     await remind(meds, [720])
@@ -202,7 +203,75 @@ describe('a habit with several reminder times (fork: habit-reminder-instances)',
     const rows = () => document.querySelectorAll(`[data-entry-key^="habit:${meds}@"]`).length
     await waitFor(() => rows() === 2 && !!document.querySelector(`[data-strip-chip="${meds}"]`), 'two rows and the card')
     await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${meds}@08:00"] [data-entry-check]`)!)
+    await waitFor(() => rows() === 1 && !!document.querySelector(`[data-entry-key="habit:${meds}@20:00"]`), 'the other row left')
+    expect(document.querySelector(`[data-strip-chip="${meds}"][data-kept-card]`)).toBeNull()
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${meds}@20:00"] [data-entry-check]`)!)
     await waitFor(() => rows() === 0 && !!document.querySelector(`[data-strip-chip="${meds}"][data-kept-card]`), 'every row gone, the card kept')
     await r.unmount()
+  })
+})
+
+describe('a plain habit with several times (habit-times D6)', () => {
+  const rowKeys = (h: string) => [...document.querySelectorAll<HTMLElement>(`[data-entry-key^="habit:${h}@"]`)].map((e) => e.dataset.entryKey)
+
+  it('a habit with three times lists a row per pending instance and its card shows the share (habit-times D6)', async () => {
+    const h = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    await updateTask(h, { habit_times: ['09:00', '13:00', '18:00'] })
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const rows = () => rowKeys(h)
+    await waitFor(() => rows().length === 3, 'three rows')
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@09:00"] [data-entry-check]`)!)
+    await waitFor(() => rows().length === 2, 'two left')
+    const card = () => document.querySelector<HTMLElement>(`[data-strip-chip="${h}"]`)!
+    await waitFor(() => card().querySelector('[data-strip-measure]')?.textContent === '1/3', 'the share in words')
+    // A third filled: DayMark draws a share as a conic fill.
+    expect(card().querySelector<HTMLElement>('[style*="conic-gradient"]')!.style.backgroundImage).toContain('120deg')
+    expect(card().hasAttribute('data-kept-card')).toBe(false)
+    // The card checks in the next pending instance (13:00).
+    await click(card().querySelector<HTMLElement>('[data-strip-check]')!)
+    await waitFor(() => rows().join() === `habit:${h}@18:00`, 'one left')
+    // The last one keeps the day: no row, the card kept.
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@18:00"] [data-entry-check]`)!)
+    await waitFor(() => rows().length === 0 && !!document.querySelector(`[data-strip-chip="${h}"][data-kept-card]`), 'kept')
+    await r.unmount()
+  })
+
+  it('a moved instance stands at its new time in the list', async () => {
+    const h = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    await updateTask(h, { habit_times: ['09:00', '13:00'] })
+    const { moveInstance } = await import('../lib/habitInstanceActions')
+    await moveInstance(h, '09:00', '15:00', { today: '2026-11-11' })
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => !!document.querySelector(`[data-entry-key="habit:${h}@09:00"]`), 'the row')
+    expect(rowKeys(h)).toEqual([`habit:${h}@13:00`, `habit:${h}@09:00`])
+    expect(document.querySelector(`[data-entry-key="habit:${h}@09:00"]`)!.textContent).toContain('15:00')
+    await r.unmount()
+  })
+
+  it('on the phone screens each pending instance is a phone row at its time', async () => {
+    const h = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    await updateTask(h, { habit_times: ['09:00', '13:00'] })
+    navigate({ view: 'today' })
+    const r = await render(<GroupBarContext value={false}><TaskListView route={{ view: 'today' }} /></GroupBarContext>)
+    await waitFor(() => rowKeys(h).length === 2, 'two rows')
+    const row = document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@13:00"]`)!
+    expect(row.hasAttribute('data-phone-row')).toBe(true)
+    expect(row.querySelector('[data-fact="time"]')!.textContent).toBe('13:00')
+    await r.unmount()
+  })
+
+  it("the check-in menu's instance option acts on the next instance", async () => {
+    const h = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+    await updateTask(h, { habit_times: ['09:00', '13:00'] })
+    const { checkInItems } = await import('./habits/HabitRow')
+    const series = (await db.tasks.get(h))!
+    const items = checkInItems(series, 'due', '2026-11-11', { instances: true })
+    expect(items.map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny', 'skip'])
+    expect(items.map((i) => i.kind === 'action' && i.label)).toEqual(['Check in next', 'Log the tiny version (next)', 'Skip next'])
+    const skip = items.find((i) => i.kind === 'action' && i.id === 'skip')!
+    if (skip.kind === 'action') await skip.onSelect()
+    await waitFor(async () => (await db.habitInstances.toArray()).some((x) => x.series_id === h && x.time === '09:00' && x.outcome === 'skipped'), 'the first skipped')
   })
 })

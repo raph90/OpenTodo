@@ -8077,5 +8077,8 @@
   "Collapse waiting steps": "Свернуть ожидающие шаги",
   "Checked in {time}": "Отмечено в {time}",
   "Skipped {time}": "Пропущено в {time}",
-  "Moved to {time}": "Перемещено на {time}"
+  "Moved to {time}": "Перемещено на {time}",
+  "Check in next": "Отметить следующий",
+  "Log the tiny version (next)": "Записать минимальную версию (следующий)",
+  "Skip next": "Пропустить следующий"
 }

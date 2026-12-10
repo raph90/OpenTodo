@@ -12,11 +12,14 @@ import { useTaskFeature } from '../../lib/allWorkspaces'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, isGraduated, isOpenHabit, threadDays, type DayState, type HabitStats } from '../../lib/habits'
 import { t } from '../../lib/i18n'
-import type { Project, Task } from '../../lib/types'
+import type { HabitInstance, Project, Reminder, Task } from '../../lib/types'
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { addStepName, habitHue, measureText } from './habitText'
-import { checkInWithUndo, uncheckWithUndo } from './habitUndo'
+import { checkInInstanceWithUndo, checkInWithUndo, uncheckWithUndo } from './habitUndo'
+import { dayInstances, dayShare } from '../../lib/habitInstances'
+import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
+import { useHabitInstances, useRemindersOf } from '../../lib/localData'
 import { CheckInNoteSlot } from './CheckInNoteSlot'
 import { DayMark } from './DayMark'
 import { useHabitOptions } from './useHabitOptions'
@@ -112,12 +115,16 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
     ro.observe(el)
     return () => ro.disconnect()
   }, [any])
+  // A habit made of instances shows the day's share until it is kept (habit-times D6).
+  const reminders = useRemindersOf(useMemo(() => habits.map((h) => h.task.id), [habits]))
+  const records = useHabitInstances()
   const cards = useMemo(() => habits.map(({ task, kept, skipped }) => ({
     task, kept, skipped,
+    day: kept || skipped ? null : instanceShare(task, today, reminders, records),
     stats: habitStats(task, rowsOf(task), today, opts),
     state: threadDays(task, rowsOf(task), today, opts).at(-1)?.state ?? 'pending' as DayState,
     hue: habitHue(task, task.project_id ? colours.get(task.project_id) : null),
-  })), [habits, rowsOf, today, opts, colours])
+  })), [habits, rowsOf, today, opts, colours, reminders, records])
   if (!any) return null
   // Before the first measure (and in tests without layout) every card is drawn, wide.
   const grid = size.width > 0 ? stripGrid(size.width, size.rem, cards.length) : null
@@ -150,6 +157,17 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   )
 }
 
+/** Instances done of a habit's set times today. */
+interface DayShare { done: number; total: number }
+
+/** The day's share of a habit made of instances (habit-times D6): instances done of its times; null for any other habit. */
+function instanceShare(task: Task, today: string, reminders: readonly Reminder[], records: readonly HabitInstance[]): DayShare | null {
+  const times = habitTimesOf(task, reminders)
+  if (!hasInstances(task, times)) return null
+  const { done, total } = dayShare(dayInstances(task.id, today, times, records))
+  return { done, total }
+}
+
 /** The card's measure (D1): the Habits screen's, a plain habit's kept count with its span ("4 of last 7"). */
 function cardMeasure(stats: HabitStats | null, unit?: string): string | null {
   if (stats && !stats.backOnTrack && !stats.period && !stats.goal && stats.keptOf > 0) return t('{kept} of last {of}', { kept: stats.kept, of: stats.keptOf })
@@ -161,11 +179,13 @@ function cardMeasure(stats: HabitStats | null, unit?: string): string | null {
  * the check-in back (habits-complete D4); an amount habit's mark keeps adding and fills
  * by its share. The title's button covers the rest of the card and opens the habit.
  */
-function HabitCard({ task, kept, skipped, stacked, measured, stats, state, hue }: { task: Task; kept: boolean; skipped: boolean; stacked: boolean; measured: boolean; stats: HabitStats | null; state: DayState; hue: string }) {
+function HabitCard({ task, kept, skipped, day, stacked, measured, stats, state, hue }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; state: DayState; hue: string }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
-  const share = amount && stats?.goal ? Math.min(1, (stats.amount ?? 0) / stats.goal) : undefined
-  const measure = cardMeasure(stats, task.habit_unit)
+  // A habit made of instances fills by the share done and reads "1/3"; its mark checks in the next pending one (habit-times D6).
+  const share = amount && stats?.goal ? Math.min(1, (stats.amount ?? 0) / stats.goal) : day?.done ? day.done / day.total : undefined
+  const measure = day ? `${day.done}/${day.total}` : cardMeasure(stats, task.habit_unit)
+  const check = () => act(day ? checkInInstanceWithUndo(task.id, null) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
   const emojiTitle = EMOJI_START.test(title)
   const mark: DayState = kept || skipped ? state : 'pending'
   return (
@@ -177,7 +197,7 @@ function HabitCard({ task, kept, skipped, stacked, measured, stats, state, hue }
       {skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size="lg" /><span className="sr-only">{t('Skipped')}</span></span> : (
       <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
-        onClick={() => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))}
+        onClick={check}
         className={`touch-target relative z-1 flex shrink-0 items-center justify-center rounded-full ${kept ? '[&>span]:ring-2 [&>span]:ring-surface' : ''} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&>[data-ring=due]]:hover:bg-hue-soft`}>
         <DayMark state={mark} later={false} share={share} size="lg" />
       </button>
