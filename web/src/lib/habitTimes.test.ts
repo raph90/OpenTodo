@@ -21,9 +21,15 @@ describe('a habit\'s times (habit-times D1, D8)', () => {
     expect(habitTimesOf(t, [])).toEqual(['08:00', '09:00', '10:00', '11:00', '12:00', '13:00'])
   })
   it('an amount habit and a one-time habit have no instances', () => {
-    expect(hasInstances({ habit_amount: 3 } as unknown as Task, ['09:00', '13:00'])).toBe(false)
-    expect(hasInstances({ habit_amount: 0 } as unknown as Task, ['09:00'])).toBe(false)
-    expect(hasInstances({ habit_amount: 0 } as unknown as Task, ['09:00', '13:00'])).toBe(true)
+    expect(hasInstances({ habit_amount: 3, habit_times: ['09:00', '13:00'] } as unknown as Task, ['09:00', '13:00'])).toBe(false)
+    expect(hasInstances({ habit_amount: 0, habit_times: ['09:00'] } as unknown as Task, ['09:00'])).toBe(false)
+    expect(hasInstances({ habit_amount: 0, habit_times: ['09:00', '13:00'] } as unknown as Task, ['09:00', '13:00'])).toBe(true)
+  })
+  it('a habit has instances only once habit_times is set: reminder times alone do not make them (D8)', () => {
+    const three = ['09:00', '13:00', '18:00']
+    expect(hasInstances({ habit_amount: 0, habit_times: [] } as unknown as Task, three)).toBe(false)
+    expect(hasInstances({ habit_amount: 0 } as unknown as Task, three)).toBe(false)
+    expect(hasInstances({ habit_amount: 0, habit_times: three } as unknown as Task, three)).toBe(true)
   })
 })
 

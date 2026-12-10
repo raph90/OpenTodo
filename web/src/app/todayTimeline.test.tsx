@@ -195,11 +195,24 @@ describe('a habit with several reminder times (fork: habit-reminder-instances)',
     await r.unmount()
   })
 
-  // A plain habit with two or more times is made of instances (habit-times D3, D6): each row checks in its own; the last keeps the day.
-  it('a plain habit is a row at each time; checking one in leaves the other, and the last keeps the day', async () => {
+  // A habit without habit_times keeps the old meaning: its reminder times are rows, one check-in keeps the whole day (fork: habit-reminder-instances; habit-times D8).
+  it('a plain habit with reminder times only: one check-in clears every row and keeps the day', async () => {
     const meds = await createTask({ title: 'Take medication', due: { date: '2026-11-11', time: '08:00' }, recurrence: 'every day' })
     await updateTask(meds, { habit: true })
     await remind(meds, [720])
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const rows = () => document.querySelectorAll(`[data-entry-key^="habit:${meds}@"]`).length
+    await waitFor(() => rows() === 2 && !!document.querySelector(`[data-strip-chip="${meds}"]`), 'two rows and the card')
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${meds}@08:00"] [data-entry-check]`)!)
+    await waitFor(() => rows() === 0 && !!document.querySelector(`[data-strip-chip="${meds}"][data-kept-card]`), 'every row gone, the card kept')
+    await r.unmount()
+  })
+
+  // A habit with habit_times is made of instances (habit-times D3, D6): each row checks in its own; the last keeps the day.
+  it('a habit with habit_times is a row at each time; checking one in leaves the other, and the last keeps the day', async () => {
+    const meds = await createTask({ title: 'Take medication', due: { date: '2026-11-11', time: '08:00' }, recurrence: 'every day' })
+    await updateTask(meds, { habit: true, habit_times: ['08:00', '20:00'] })
     navigate({ view: 'today' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     const rows = () => document.querySelectorAll(`[data-entry-key^="habit:${meds}@"]`).length

@@ -13,7 +13,7 @@ Non-goals: moving an instance to another day; a reminder setting per time; nudge
 ## Decisions
 
 ### D1. `habit_times`
-A new synced task field `habit_times`: a sorted list of distinct "HH:MM" times, at most 6 (1 + `MAX_REMIND_ALSO`), plaintext like `due` (not content). When set, its first time is the habit's due time. Empty means "not set": the times are read from the habit's reminders as now (D8). A habit with zero or one time behaves exactly as before this change; everything below applies from two times.
+A new synced task field `habit_times`: a sorted list of distinct "HH:MM" times, at most 6 (1 + `MAX_REMIND_ALSO`), plaintext like `due` (not content). When set, its first time is the habit's due time. Empty means "not set": the habit has no instances, and its reminder times keep their old meaning (D8). A habit with zero or one time behaves exactly as before this change; everything below applies from two times.
 
 ### D2. `habit_instance` entity
 A new synced entity, beside `habit_tally`, never a task:
@@ -59,8 +59,8 @@ The form's one Remind setting (off, at the time, 5, 10, 15, 30 minutes before) w
 ### D7. The form
 "Remind at" and "Also at" become **Times** (add, edit, remove; sorted; distinct; at most 6) and **Remind** (D5). No time keeps the part-of-day and anytime choices. Saving writes `habit_times`, the due time (the first time) and the reminder rows in one batch.
 
-### D8. Migration
-None up front. Reading a habit's times: `habit_times` when set, else the times worked out from its reminders as now (`remindTimeOf` + `remindAlsoOf`). The first save in the form writes `habit_times`. An older device that knows no `habit_times` keeps showing the same times. The owner's one habit with several times (an amount habit) behaves as before.
+### D8. No migration
+A habit gains instances only when its form saves Times (`habit_times`, two or more). Until then its reminder times keep their old meaning: nudges that give Today rows and calendar blocks, and one check-in keeps the whole day (fork: habit-reminder-instances). `habitTimesOf` still reads the reminder-derived times for display; `hasInstances` is true only when `habit_times` is set (and the habit has no daily amount), and every place that acts on instances (Today rows and card, instance check-in, move, whole-day choices, taking back) goes through it. The server's instance check (D5) reads only `habit_times`. An older device that knows no `habit_times` keeps showing the same times.
 
 ### D9. Server
 `internal/sync`: the field and the entity (D1, D2) with its resolver. `internal/push`: the instance check (D5). `internal/habits`: unchanged (it reads day records). MCP and `ot`: unchanged.

@@ -147,3 +147,12 @@ it('moving back takes the one-off reminder back; no reminders set, no one-off', 
   await moveInstance(h, '18:00', '18:00', { today: T })
   expect((await db.reminders.get(rid))?.deleted_at).toBeTruthy()
 })
+
+it('a habit without habit_times is no instance habit: checkInInstance is a plain check-in and writes no records (D8)', async () => {
+  const h = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day' })
+  await updateTask(h, { habit: true })
+  await mutateMany(planTimesReminders(h, { date: T, time: '09:00' }, ['09:00', '13:00'], 0, [], Date.now()))
+  await checkInInstance(h, '13:00', false, { today: T })
+  expect(await db.habitInstances.toArray()).toEqual([])
+  expect((await db.tasks.get(occurrenceId(h, T)))?.completed_at).toBeTruthy()
+})
