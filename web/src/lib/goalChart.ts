@@ -1,0 +1,209 @@
+// A goal's progress chart against its target line (fork: goal-target-line): pure
+// chart data for GoalPage's GoalChart. Kept out of goals.ts, which the eager Today
+// trackers load, so it only ships in the lazy Goals page chunk.
+import { addDaysISO, daysBetweenISO as daysBetween } from './dates'
+import type { GoalEvaluation } from './goals'
+import type { Goal, GoalMetricEntry } from './types'
+
+const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
+
+export interface GoalChartPoint {
+  date: string
+  value: number
+}
+
+export interface GoalChart {
+  /** The x axis, inclusive calendar dates. */
+  start: string
+  end: string
+  /** Today, when it falls inside the axis (the "today" marker). */
+  today: string | null
+  /** A metric goal is drawn in its unit; any other goal in percent (0..100). */
+  percent: boolean
+  unit: string
+  yMin: number
+  yMax: number
+  ticks: number[]
+  /** The on-pace line: what the goal needs to track against (two points, or none). */
+  target: GoalChartPoint[]
+  /** The line is level at the target (no target date, or a running average): there is no pace, only the target. */
+  level: boolean
+  /** The target's value and date for the label at the right edge. */
+  targetValue: number | null
+  targetDate: string | null
+  /** Real data only: metric entries (latest values, running sum, weekly averages), or progress now. */
+  actual: GoalChartPoint[]
+  status: {
+    now: number | null
+    pace: number | null
+    /** now - pace, signed in the unit. */
+    delta: number | null
+    state: 'empty' | 'on' | 'ahead' | 'behind' | 'reached'
+  }
+}
+
+/** A round step giving about `count` intervals over `span`. */
+function niceStep(span: number, count = 4): number {
+  const raw = span / count
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const f = raw / mag
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag
+}
+
+const tidy = (n: number) => Number(n.toPrecision(12))
+
+function niceAxis(lo: number, hi: number): { yMin: number; yMax: number; ticks: number[] } {
+  if (!(hi > lo)) {
+    const pad = lo === 0 ? 1 : Math.abs(lo) * 0.1
+    lo -= pad
+    hi += pad
+  }
+  const step = niceStep(hi - lo)
+  const yMin = tidy(Math.floor(lo / step) * step)
+  const yMax = tidy(Math.ceil(hi / step) * step)
+  const ticks: number[] = []
+  for (let v = yMin; v <= yMax + step / 2; v += step) ticks.push(tidy(v))
+  return { yMin, yMax: ticks[ticks.length - 1], ticks }
+}
+
+/** The value of a two-point line on `date`, held level outside its ends. */
+function lineAt(line: readonly GoalChartPoint[], date: string): number | null {
+  if (line.length === 0) return null
+  const [a, b] = [line[0], line[line.length - 1]]
+  const span = daysBetween(a.date, b.date)
+  if (span <= 0 || date <= a.date) return a.value
+  if (date >= b.date) return b.value
+  return a.value + ((b.value - a.value) * daysBetween(a.date, date)) / span
+}
+
+/**
+ * Chart data for a goal's page: the axis from the goal's (or period's) start to
+ * its target date, a dashed on-pace line, the real data as points, and a status
+ * comparing now with the pace. `ev` is the goal's evaluation for the period shown.
+ */
+export function goalChart(
+  goal: Goal,
+  entries: readonly GoalMetricEntry[],
+  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd'>,
+  today: string,
+): GoalChart {
+  const start = ev.windowStart
+  const dated = !!goal.target_date
+  const metric = goal.metric_kind === 'latest' || goal.metric_kind === 'total' || goal.metric_kind === 'running_average'
+  const live = metric
+    ? entries
+      .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && (!dated || e.date <= ev.windowEnd))
+      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
+    : []
+
+  // Without a target date the axis runs to today or the last entry, at least a week wide.
+  let end = ev.windowEnd
+  if (!dated) {
+    const last = live.length ? live[live.length - 1].date! : start
+    for (const d of [today, last, addDaysISO(start, 6)]) if (d > end) end = d
+  }
+  const inWindow = today >= start && today <= end ? today : null
+  const now = today < end ? (today < start ? start : today) : end
+
+  const actual: GoalChartPoint[] = []
+  const target: GoalChartPoint[] = []
+  let higherIsBetter = true
+  let finalTarget: number | null = null
+
+  if (metric) {
+    const mStart = goal.metric_start ?? 0
+    const mTarget = goal.metric_target
+    const kind = goal.metric_kind
+    if (kind === 'latest') {
+      for (const e of live) {
+        const prev = actual[actual.length - 1]
+        if (prev && prev.date === e.date) prev.value = e.value
+        else actual.push({ date: e.date!, value: e.value })
+      }
+    } else if (kind === 'total') {
+      let sum = 0
+      if (live.length && live[0].date! > start) actual.push({ date: start, value: 0 })
+      for (const e of live) {
+        sum += e.value
+        const prev = actual[actual.length - 1]
+        if (prev && prev.date === e.date) prev.value = sum
+        else actual.push({ date: e.date!, value: sum })
+      }
+    } else {
+      // Weekly averages (Monday weeks, as scored), each at its week's last entry.
+      const weeks = new Map<string, { date: string; sum: number; n: number }>()
+      for (const e of live) {
+        const dow = (new Date(`${e.date}T00:00:00Z`).getUTCDay() + 6) % 7
+        const mon = addDaysISO(e.date!, -dow)
+        const w = weeks.get(mon) ?? { date: e.date!, sum: 0, n: 0 }
+        w.date = e.date!
+        w.sum += e.value
+        w.n++
+        weeks.set(mon, w)
+      }
+      for (const w of weeks.values()) actual.push({ date: w.date, value: w.sum / w.n })
+    }
+
+    if (mTarget !== null) {
+      finalTarget = mTarget
+      if (kind === 'running_average') higherIsBetter = goal.metric_direction !== 'below'
+      else higherIsBetter = mTarget >= mStart
+      if (kind === 'running_average' || !dated) {
+        target.push({ date: start, value: mTarget }, { date: end, value: mTarget })
+      } else if (kind === 'latest') {
+        // The goal's own line from start to target, cut to the period shown.
+        const whole = [{ date: goal.start_date ?? start, value: mStart }, { date: goal.target_date!, value: mTarget }]
+        target.push({ date: start, value: lineAt(whole, start)! }, { date: end, value: lineAt(whole, end)! })
+      } else {
+        target.push({ date: start, value: mStart }, { date: end, value: mTarget })
+      }
+    }
+  } else {
+    const pct = Math.round(clamp01(ev.progress) * 1000) / 10
+    if (now > start) actual.push({ date: start, value: 0 })
+    actual.push({ date: now, value: pct })
+    finalTarget = 100
+    if (dated) target.push({ date: start, value: 0 }, { date: end, value: 100 })
+    else target.push({ date: start, value: 100 }, { date: end, value: 100 })
+  }
+
+  const axis = metric
+    ? (() => {
+      const vals = [...actual.map((p) => p.value), ...target.map((p) => p.value)]
+      if (goal.metric_start !== null && goal.metric_kind !== 'running_average') vals.push(goal.metric_start)
+      return vals.length ? niceAxis(Math.min(...vals), Math.max(...vals)) : niceAxis(0, 1)
+    })()
+    : { yMin: 0, yMax: 100, ticks: [0, 25, 50, 75, 100] }
+
+  const level = target.length === 2 && target[0].value === target[1].value
+  const last = actual[actual.length - 1]
+  const nowValue = metric ? (last?.value ?? null) : last.value
+  const pace = lineAt(target, now)
+  let state: GoalChart['status']['state'] = 'empty'
+  let delta: number | null = null
+  if (nowValue !== null && pace !== null) {
+    delta = nowValue - pace
+    const better = (d: number) => (higherIsBetter ? d : -d)
+    const eps = metric ? Math.abs((finalTarget ?? 0) - (goal.metric_kind === 'running_average' ? 0 : goal.metric_start ?? 0)) * 0.01 : 0.5
+    if (finalTarget !== null && better(nowValue - finalTarget) >= 0 && goal.metric_kind !== 'running_average') state = 'reached'
+    else if (Math.abs(delta) <= eps || (level && better(delta) > 0)) state = 'on'
+    else state = better(delta) > 0 ? 'ahead' : 'behind'
+  } else if (nowValue !== null) {
+    state = 'on'
+  }
+
+  return {
+    start,
+    end,
+    today: inWindow,
+    percent: !metric,
+    unit: metric ? goal.metric_unit : '%',
+    ...axis,
+    target,
+    level,
+    targetValue: target.length ? target[target.length - 1].value : null,
+    targetDate: dated ? end : null,
+    actual,
+    status: { now: nowValue, pace, delta, state },
+  }
+}

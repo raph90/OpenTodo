@@ -1,0 +1,168 @@
+// A goal's progress chart against its target line (fork: goal-target-line). Hand-made
+// SVG on the chart tokens, like the Statistics line chart: the real data solid in the
+// chart hue over a faint wash, the on-pace line dashed in the neutral, hairline
+// gridlines, a quiet "today" marker, the target's value and date at the right edge and
+// a one-line status under the drawing. The drawing is an image named by its summary;
+// its points are one roving tab stop (arrow keys, Home, End) and show a tooltip on
+// hover, focus or a tap. Nothing is animated, so reduced motion needs nothing more.
+// physical-file: a time axis drawn from computed left offsets, kept left to right in a dir="ltr" box (arabic-rtl D8).
+import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from 'react'
+import { daysBetweenISO, formatShort } from '../../lib/dates'
+import type { GoalChart as Chart } from '../../lib/goalChart'
+import { currentLocale, t } from '../../lib/i18n'
+
+const num = (v: number, compact = false) =>
+  new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1, ...(compact && Math.abs(v) >= 10_000 ? { notation: 'compact' } : {}) }).format(v)
+
+/** A value in the chart's unit: "67 kg", "40 %" (the locale's percent). */
+function chartValue(c: Pick<Chart, 'percent' | 'unit'>, v: number, compact = false): string {
+  if (c.percent) return new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(v / 100)
+  return c.unit ? `${num(v, compact)} ${c.unit}` : num(v, compact)
+}
+
+/** The line under the chart: "Today 67 kg · on pace 66 kg · 1 kg behind pace", or against a level line "Today 9,000 steps · target 10,000 steps · 1,000 steps off target". */
+function chartStatus(c: Chart): string {
+  const { now, pace, delta, state } = c.status
+  const parts: string[] = []
+  parts.push(now === null ? t('No entries yet') : t('Today {value}', { value: chartValue(c, now) }))
+  if (pace !== null && state !== 'reached') parts.push(c.level ? t('target {value}', { value: chartValue(c, pace) }) : t('on pace {value}', { value: chartValue(c, pace) }))
+  if (state === 'reached') parts.push(t('target reached'))
+  else if (state === 'on') parts.push(t('on target'))
+  else if (delta !== null && state === 'behind' && c.level) parts.push(t('{value} off target', { value: chartValue(c, Math.abs(delta)) }))
+  else if (delta !== null && state === 'behind') parts.push(t('{value} behind pace', { value: chartValue(c, Math.abs(delta)) }))
+  else if (delta !== null && state === 'ahead') parts.push(t('{value} ahead of pace', { value: chartValue(c, Math.abs(delta)) }))
+  return parts.join(' · ')
+}
+
+function targetText(c: Chart): string | null {
+  if (c.targetValue === null) return null
+  const v = chartValue(c, c.targetValue)
+  return c.targetDate ? `${v} · ${formatShort(c.targetDate)}` : v
+}
+
+export function GoalChart({ chart: c }: { chart: Chart }) {
+  const gradient = `goal-area-${useId().replace(/[^\w-]/g, '')}`
+  const box = useRef<HTMLDivElement>(null)
+  const points = useRef(new Map<number, HTMLButtonElement>())
+  const [active, setActive] = useState<number | null>(null)
+  const [cursor, setCursor] = useState(Math.max(0, c.actual.length - 1))
+
+  const span = Math.max(1, daysBetweenISO(c.start, c.end))
+  const x = (date: string) => Math.max(0, Math.min(100, (daysBetweenISO(c.start, date) / span) * 100))
+  const range = c.yMax - c.yMin || 1
+  const y = (v: number) => ((c.yMax - v) / range) * 100
+  const line = (pts: Chart['actual']) => pts.map((p) => `${x(p.date).toFixed(2)},${y(p.value).toFixed(2)}`).join(' ')
+
+  const n = c.actual.length
+  const first = c.actual[0]
+  const last = c.actual[n - 1]
+  const status = chartStatus(c)
+  const target = targetText(c)
+  const summary = [status, target && t('Target {value}', { value: target })].filter(Boolean).join('. ')
+  const tip = (i: number) => `${formatShort(c.actual[i].date)} · ${chartValue(c, c.actual[i].value)}`
+  const dotsAll = n <= 40
+
+  // The pointer finds the nearest point by date, anywhere over the plot.
+  const nearest = (e: PointerEvent<HTMLDivElement>) => {
+    const r = box.current?.getBoundingClientRect()
+    if (!r || n === 0 || r.width === 0) return
+    const at = ((e.clientX - r.left) / r.width) * 100
+    let best = 0
+    for (let i = 1; i < n; i++) if (Math.abs(x(c.actual[i].date) - at) < Math.abs(x(c.actual[best].date) - at)) best = i
+    setActive(best)
+    setCursor(best)
+  }
+  const move = (e: KeyboardEvent) => {
+    const to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? cursor + 1
+      : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? cursor - 1
+        : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null
+    if (e.key === 'Escape') { setActive(null); return }
+    if (to === null) return
+    e.preventDefault()
+    const i = Math.max(0, Math.min(n - 1, to))
+    setCursor(i)
+    setActive(i)
+    points.current.get(i)?.focus()
+  }
+
+  const todayX = c.today ? x(c.today) : null
+  const paceY = c.status.pace !== null && c.today ? y(c.status.pace) : null
+  const targetY = c.targetValue !== null ? y(c.targetValue) : null
+  const activeX = active !== null && c.actual[active] ? x(c.actual[active].date) : null
+
+  return (
+    <div className="flex flex-col" dir="ltr" data-goal-chart>
+      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted" aria-hidden="true" data-goal-legend>
+        <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-chart-base" strokeWidth="2" strokeLinecap="round" /></svg>{t('Progress')}</li>
+        {c.target.length > 0 && <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" /></svg>{c.level ? t('Target') : t('On pace')}</li>}
+      </ul>
+      <div className="flex gap-2">
+        {/* Y ticks in text tokens; the top one carries the unit. */}
+        <div className="relative w-12 shrink-0 text-end text-hint tabular-nums text-muted" aria-hidden="true" data-goal-y>
+          {c.ticks.map((v, i) => (
+            <span key={v} className="absolute inset-e-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${y(v)}%` }}>
+              {i === c.ticks.length - 1 ? chartValue(c, v, true) : c.percent ? num(v) : num(v, true)}
+            </span>
+          ))}
+        </div>
+        <div ref={box} className="relative h-44 min-w-0 flex-1 touch-pan-y sm:h-52"
+          onPointerMove={nearest} onPointerDown={nearest} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null) }}>
+          <svg role="img" aria-label={summary} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" data-goal-svg>
+            <defs>
+              <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor="var(--ot-chart-base)" stopOpacity="0.18" />
+                <stop offset="1" stopColor="var(--ot-chart-base)" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+            {c.ticks.map((v) => <line key={v} x1="0" x2="100" y1={y(v)} y2={y(v)} className="stroke-(--ot-border-soft)" strokeWidth="1" vectorEffect="non-scaling-stroke" data-goal-grid />)}
+            {todayX !== null && <line x1={todayX} x2={todayX} y1="0" y2="100" className="stroke-(--ot-border)" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" data-goal-today />}
+            {n > 1 && <polygon points={`${x(first.date)},100 ${line(c.actual)} ${x(last.date)},100`} fill={`url(#${gradient})`} data-goal-area />}
+            {c.target.length > 0 && <polyline points={line(c.target)} fill="none" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="6 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-target />}
+            {n > 1 && <polyline points={line(c.actual)} fill="none" className="stroke-chart-base" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-actual />}
+          </svg>
+          {/* Markers as HTML so they stay round at any width. */}
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            {activeX !== null && <span className="absolute inset-y-0 w-px -translate-x-1/2 bg-(--ot-border-input)" style={{ left: `${activeX}%` }} />}
+            {todayX !== null && paceY !== null && (
+              <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-(--ot-border-input) bg-surface" style={{ left: `${todayX}%`, top: `${paceY}%` }} data-goal-pace-dot />
+            )}
+            {target && targetY !== null && (
+              <span className={`absolute inset-e-0 whitespace-nowrap rounded-chip bg-surface/85 px-1.5 text-hint font-medium tabular-nums text-default ${targetY < 14 ? 'translate-y-1' : '-translate-y-[calc(100%+4px)]'}`}
+                style={{ top: `${targetY}%` }} data-goal-target-label>{target}</span>
+            )}
+          </div>
+          <div className="absolute inset-0" onKeyDown={move}>
+            {c.actual.map((p, i) => {
+              const on = active === i
+              const shown = dotsAll || i === n - 1 || on
+              return (
+                <button key={p.date} type="button" ref={(el) => { if (el) points.current.set(i, el); else points.current.delete(i) }}
+                  tabIndex={i === cursor ? 0 : -1} aria-label={tip(i)}
+                  onFocus={() => { setCursor(i); setActive(i) }} onClick={() => { setCursor(i); setActive(i) }} onBlur={() => setActive(null)}
+                  className="touch-target absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"
+                  style={{ left: `${x(p.date)}%`, top: `${y(p.value)}%` }} data-goal-point={i}>
+                  {shown && <span className={`block rounded-full bg-chart-base ring-2 ring-(--ot-surface) ${on || i === n - 1 ? 'size-2.5' : 'size-1.5'}`} />}
+                </button>
+              )
+            })}
+          </div>
+          {active !== null && c.actual[active] && (
+            <div aria-hidden="true" data-goal-tooltip
+              className={`pointer-events-none absolute z-raised whitespace-nowrap rounded-control bg-raised px-2 py-1 text-meta tabular-nums text-default shadow-2 ${activeX! < 18 ? '' : activeX! > 82 ? '-translate-x-full' : '-translate-x-1/2'}`}
+              style={{ left: `${activeX}%`, top: `calc(${y(c.actual[active].value)}% - 2.25rem)` }}>
+              {tip(active)}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="ms-14 mt-1.5 flex h-4 text-hint text-muted" aria-hidden="true" data-goal-x>
+        <div className="relative min-w-0 flex-1">
+          <span className="absolute inset-s-0 whitespace-nowrap">{formatShort(c.start)}</span>
+          {todayX !== null && todayX > 14 && todayX < 70 && <span className="absolute -translate-x-1/2 whitespace-nowrap font-medium text-default" style={{ left: `${todayX}%` }}>{t('Today')}</span>}
+          <span className="absolute inset-e-0 whitespace-nowrap">{formatShort(c.end)}</span>
+        </div>
+      </div>
+      <p className="mt-3 text-meta tabular-nums text-default" data-goal-status={c.status.state}>{status}</p>
+    </div>
+  )
+}

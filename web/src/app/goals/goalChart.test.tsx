@@ -1,0 +1,65 @@
+// @vitest-environment happy-dom
+// A goal's page charts its real entries against a target line (fork: goal-target-line).
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../../lib/db'
+import { setDateTime } from '../../lib/dates'
+import { createGoal, logGoalMetric } from '../../lib/goalActions'
+import { resetDeviceId } from '../../lib/ops'
+import { click, render, waitFor } from '../../ui/test-utils'
+import { GoalPage } from './GoalPage'
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 1, 1, 12, 0)) // Sunday 1 February 2026
+  await db.delete()
+  await db.open()
+  await db.meta.put({ key: 'userId', value: 'u1' })
+  resetDeviceId()
+  localStorage.clear()
+  setDateTime({ date_format: 'day-month', time_format: '24h', week_start: 'mon' }, { order: 'DM', hour12: false, weekStart: 1 })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('the goal chart', () => {
+  it('draws the entries against the target line, labels the target and says where it stands', async () => {
+    const id = await createGoal({ title: 'Lose weight', start_date: '2026-01-01', target_date: '2026-03-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
+    await logGoalMetric(id, '2026-01-01', 90)
+    await logGoalMetric(id, '2026-01-15', 88)
+    await logGoalMetric(id, '2026-02-01', 86)
+    const r = await render(<GoalPage id={id} />)
+    await waitFor(() => document.querySelectorAll('[data-goal-point]').length === 3, 'three points')
+
+    expect(document.querySelector('[data-goal-target]')).not.toBeNull()
+    expect(document.querySelector('[data-goal-actual]')).not.toBeNull()
+    expect(document.querySelector('[data-goal-today]')).not.toBeNull()
+    expect(document.querySelector('[data-goal-target-label]')?.textContent).toBe('80 kg · 1 Mar')
+    const status = document.querySelector('[data-goal-status]')!
+    expect(status.getAttribute('data-goal-status')).toBe('behind')
+    expect(status.textContent).toBe('Today 86 kg · on pace 84.7 kg · 1.3 kg behind pace')
+    // The drawing is an image named by the same summary.
+    expect(document.querySelector('[data-goal-svg]')?.getAttribute('role')).toBe('img')
+    expect(document.querySelector('[data-goal-svg]')?.getAttribute('aria-label')).toContain('Target 80 kg · 1 Mar')
+    // A point says its date and value, on focus as on hover.
+    const pts = document.querySelectorAll<HTMLButtonElement>('[data-goal-point]')
+    expect(pts[1].getAttribute('aria-label')).toBe('15 Jan · 88 kg')
+    expect([...pts].filter((p) => p.tabIndex === 0)).toHaveLength(1)
+    await click(pts[1])
+    expect(document.querySelector('[data-goal-tooltip]')?.textContent).toBe('15 Jan · 88 kg')
+    await r.unmount()
+  })
+
+  it('charts a goal without a metric in percent from 0 against the pace line', async () => {
+    const id = await createGoal({ title: 'Read more', start_date: '2026-01-01', target_date: '2026-03-01' })
+    const r = await render(<GoalPage id={id} />)
+    await waitFor(() => document.querySelector('[data-goal-status]') !== null, 'status')
+    expect(document.querySelectorAll('[data-goal-point]')).toHaveLength(2)
+    expect(document.querySelector('[data-goal-target-label]')?.textContent).toMatch(/^100\s?% · 1 Mar$/)
+    expect(document.querySelector('[data-goal-status]')?.getAttribute('data-goal-status')).toBe('behind')
+    await r.unmount()
+  })
+})

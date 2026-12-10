@@ -11583,6 +11583,9 @@
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/filter/conditionText.ts"
   ],
+  "No entries yet": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "No estimate yet": [
     "web/src/lib/filters.ts"
   ],
@@ -12929,6 +12932,7 @@
     "web/src/lib/push.ts"
   ],
   "On pace": [
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
     "web/src/app/goals/GoalsScreen.tsx"
@@ -14431,15 +14435,13 @@
   ],
   "Progress": [
     "web/src/app/ProjectsTable.tsx",
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress over time": [
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress vs pace": [
-    "web/src/app/goals/GoalPage.tsx"
-  ],
-  "Progress {pct}% against expected {exp}%": [
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Project": [
@@ -18437,6 +18439,9 @@
   "Target date must be on or after start date.": [
     "web/src/app/goals/GoalForm.tsx"
   ],
+  "Target {value}": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "Task": [
     "web/src/app/FieldColumns.tsx",
     "web/src/app/TimelineView.tsx",
@@ -21029,6 +21034,7 @@
     "web/src/app/display/DisplayScreen.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusPicker.tsx",
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/habits/HabitsOverview.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/app/palette/registry.ts",
@@ -21066,6 +21072,9 @@
   ],
   "Today limit": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Today {value}": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "Today's note": [
     "web/src/app/Sidebar.tsx",
@@ -24718,6 +24727,12 @@
   "on or before": [
     "web/src/app/filter/ConditionEditor.tsx"
   ],
+  "on pace {value}": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
+  "on target": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "on the timeline filter": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -25098,6 +25113,12 @@
   ],
   "takes turns": [
     "web/src/app/AssigneePicker.tsx"
+  ],
+  "target reached": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
+  "target {value}": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "task": [
     "web/src/app/calendar/CalendarStatus.tsx"
@@ -27525,8 +27546,17 @@
   "{used} used (no total)": [
     "web/src/app/DataSettings.tsx"
   ],
+  "{value} ahead of pace": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
+  "{value} behind pace": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "{value} min": [
     "web/src/lib/history.ts"
+  ],
+  "{value} off target": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "{what} is no longer on this device, so its change was left out.": [
     "web/src/lib/assistant.ts"

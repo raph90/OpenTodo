@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { goalChart } from './goalChart'
 import { evaluateGoal, periodWindow, scoreMetricForGoal, scoreTasksForGoal } from './goals'
 import { planSubGoalDateClamps } from './goalActions'
 import { goalsEnabled } from './goalPrefs'
@@ -82,5 +83,101 @@ describe('goals scoring & actions', () => {
   it('periodWindow clamps month window inside goal dates', () => {
     const g = mkGoal({ start_date: '2026-03-10', target_date: '2026-03-20' })
     expect(periodWindow(g, 'month', '2026-03-15')).toEqual({ start: '2026-03-10', end: '2026-03-20' })
+  })
+})
+
+const entry = (date: string, value: number, created_at = 1): GoalMetricEntry => ({
+  id: `e-${date}-${created_at}`, goal_id: 'g1', date, value, note: '', position: 0, created_at, deleted_at: null, _clock: {},
+})
+const win = (g: Goal, today: string, progress = 0) => {
+  const w = periodWindow(g, 'whole', today)
+  return { progress, windowStart: w.start, windowEnd: w.end }
+}
+
+describe('goalChart: the progress chart against its target line', () => {
+  it('latest: real entries against a straight line from start to target, lower is better', () => {
+    const g = mkGoal({ start_date: '2026-01-01', target_date: '2026-03-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
+    const entries = [entry('2026-01-01', 90), entry('2026-01-15', 89), entry('2026-01-15', 88, 2), entry('2026-02-01', 86), entry('2026-04-01', 70)]
+    const c = goalChart(g, entries, win(g, '2026-02-01'), '2026-02-01')
+    expect(c).toMatchObject({ start: '2026-01-01', end: '2026-03-01', today: '2026-02-01', unit: 'kg', percent: false, targetValue: 80, targetDate: '2026-03-01' })
+    expect(c.target).toEqual([{ date: '2026-01-01', value: 90 }, { date: '2026-03-01', value: 80 }])
+    // One point a day (the last entry of the day), nothing outside the window, no synthetic ramp.
+    expect(c.actual).toEqual([{ date: '2026-01-01', value: 90 }, { date: '2026-01-15', value: 88 }, { date: '2026-02-01', value: 86 }])
+    expect(c.status.now).toBe(86)
+    expect(c.status.pace).toBeCloseTo(90 - (10 * 31) / 59)
+    expect(c.status.state).toBe('behind')
+    expect(c.status.delta).toBeCloseTo(86 - (90 - (10 * 31) / 59))
+    expect(c.yMin).toBeLessThanOrEqual(80)
+    expect(c.yMax).toBeGreaterThanOrEqual(90)
+    expect(c.ticks[0]).toBe(c.yMin)
+    expect(c.ticks[c.ticks.length - 1]).toBe(c.yMax)
+    expect(c.ticks.length).toBeGreaterThanOrEqual(3)
+    expect(c.ticks.length).toBeLessThanOrEqual(7)
+  })
+
+  it('total: a running sum from zero against a cumulative line', () => {
+    const g = mkGoal({ metric_kind: 'total', metric_start: 0, metric_target: 1000, metric_unit: 'EUR' })
+    const c = goalChart(g, [entry('2026-02-01', 400), entry('2026-03-01', 350)], win(g, '2026-04-01'), '2026-04-01')
+    expect(c.target).toEqual([{ date: '2026-01-01', value: 0 }, { date: '2026-06-30', value: 1000 }])
+    expect(c.actual).toEqual([{ date: '2026-01-01', value: 0 }, { date: '2026-02-01', value: 400 }, { date: '2026-03-01', value: 750 }])
+    expect(c.status.pace).toBeCloseTo((1000 * 90) / 180)
+    expect(c.status.state).toBe('ahead')
+    expect(c.yMin).toBe(0)
+    expect(c.yMax).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('running_average: weekly averages against a level line at the target', () => {
+    const g = mkGoal({ metric_kind: 'running_average', metric_target: 10000, metric_unit: 'steps', metric_direction: 'above' })
+    const entries = [entry('2026-01-05', 8000), entry('2026-01-07', 12000), entry('2026-01-13', 9000)]
+    const c = goalChart(g, entries, win(g, '2026-01-14'), '2026-01-14')
+    expect(c.target).toEqual([{ date: '2026-01-01', value: 10000 }, { date: '2026-06-30', value: 10000 }])
+    expect(c.actual).toEqual([{ date: '2026-01-07', value: 10000 }, { date: '2026-01-13', value: 9000 }])
+    expect(c.status).toMatchObject({ now: 9000, pace: 10000, state: 'behind', delta: -1000 })
+    expect(c.level).toBe(true)
+    // Beating a level target is on target, not ahead of a pace.
+    expect(goalChart(g, [entry('2026-01-13', 12000)], win(g, '2026-01-14'), '2026-01-14').status.state).toBe('on')
+  })
+
+  it('no target date: start to today or the last entry, a level target line', () => {
+    const g = mkGoal({ start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
+    const c = goalChart(g, [entry('2026-01-10', 84), entry('2026-02-12', 81)], win(g, '2026-02-10'), '2026-02-10')
+    expect(c.start).toBe('2026-01-01')
+    expect(c.end).toBe('2026-02-12')
+    expect(c.targetDate).toBeNull()
+    expect(c.target).toEqual([{ date: '2026-01-01', value: 80 }, { date: '2026-02-12', value: 80 }])
+    expect(c.actual.map((p) => p.value)).toEqual([84, 81])
+    expect(c.status.state).toBe('behind')
+  })
+
+  it('non-metric: progress today from 0 at the start, against 0 to 100% across the window', () => {
+    const g = mkGoal()
+    const c = goalChart(g, [], win(g, '2026-04-01', 0.4), '2026-04-01')
+    expect(c).toMatchObject({ percent: true, unit: '%', yMin: 0, yMax: 100, targetValue: 100, targetDate: '2026-06-30' })
+    expect(c.target).toEqual([{ date: '2026-01-01', value: 0 }, { date: '2026-06-30', value: 100 }])
+    expect(c.actual).toEqual([{ date: '2026-01-01', value: 0 }, { date: '2026-04-01', value: 40 }])
+    expect(c.status).toMatchObject({ now: 40, pace: 50, state: 'behind', delta: -10 })
+    expect(c.level).toBe(false)
+  })
+
+  it('started today: a week-wide window, one point now, and a level 100% line without a target date', () => {
+    const g = mkGoal({ start_date: '2026-04-01', target_date: null })
+    const c = goalChart(g, [], win(g, '2026-04-01', 0.25), '2026-04-01')
+    expect(c.start).toBe('2026-04-01')
+    expect(c.end).toBe('2026-04-07')
+    expect(c.today).toBe('2026-04-01')
+    expect(c.actual).toEqual([{ date: '2026-04-01', value: 25 }])
+    expect(c.target).toEqual([{ date: '2026-04-01', value: 100 }, { date: '2026-04-07', value: 100 }])
+    expect(c.level).toBe(true)
+  })
+
+  it('says on pace within a hair, and empty with no entries', () => {
+    const g = mkGoal({ start_date: '2026-01-01', target_date: '2026-01-11', metric_kind: 'latest', metric_start: 0, metric_target: 10 })
+    expect(goalChart(g, [entry('2026-01-06', 5)], win(g, '2026-01-06'), '2026-01-06').status.state).toBe('on')
+    expect(goalChart(g, [entry('2026-01-06', 10)], win(g, '2026-01-06'), '2026-01-06').status.state).toBe('reached')
+    expect(goalChart(g, [], win(g, '2026-01-06'), '2026-01-06').status).toMatchObject({ now: null, state: 'empty' })
+    // A goal that ended: the today marker is off the window, pace is the target.
+    const past = goalChart(g, [entry('2026-01-06', 5)], win(g, '2026-02-01'), '2026-02-01')
+    expect(past.today).toBeNull()
+    expect(past.status.pace).toBe(10)
   })
 })
