@@ -21,13 +21,9 @@ export interface TodayTimeline {
   groups: ListGroup[]
   /** Every timed habit and event of the day, for Up next, whatever the layout. */
   entries: DayEntry[]
-  /** The habits shown in the list, which the strip leaves out. */
-  inList: ReadonlySet<string>
   /** The agenda above the list: its timed events leave it while they are in the list. */
   cal: TodayCalendar
 }
-
-const NONE: ReadonlySet<string> = new Set()
 
 export { followsClock }
 
@@ -68,13 +64,12 @@ export function useTodayTimeline(o: {
   }, [active, strip, instances, agenda.toggle, agenda.cal.timed, display?.eventsInline])
   const clock = active && followsClock(display)
   return useMemo(() => {
-    if (!clock || entries.length === 0) return { groups, entries, inList: NONE, cal: agenda.cal }
+    if (!clock || entries.length === 0) return { groups, entries, cal: agenda.cal }
     // A task's place in the day: its due time, else its calendar slot's start (slot-list-order D1).
     const timeOf = (task: Task) => localDueOf(task.due)?.time ?? slotStart?.(task) ?? null
     return {
       groups: placeDayEntries(groups, entries, { today, parts, timeOf }),
       entries,
-      inList: new Set(entries.flatMap((e) => (e.kind === 'habit' ? [e.task.id] : []))),
       cal: entries.some((e) => e.kind === 'event') ? { ...agenda.cal, timed: [], listed: agenda.cal.timed.length } : agenda.cal,
     }
   }, [clock, entries, groups, today, parts, slotStart, agenda.cal])

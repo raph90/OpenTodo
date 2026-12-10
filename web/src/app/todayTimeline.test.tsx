@@ -70,8 +70,9 @@ describe('timed habits in Today', () => {
     expect(entry()!.querySelector('[data-row-open] [data-row-props] [data-row-cell="project"]')).not.toBeNull()
     expect(entry()!.querySelector('[data-row-props]')!.getAttribute('data-slots-off')).toBe(task.querySelector('[data-row-props]')!.getAttribute('data-slots-off'))
     expect(!!entry()!.querySelector('[data-row-trailing]')).toBe(!!task.querySelector('[data-row-trailing]'))
-    // Out of the strip; the untimed habit stays a card.
-    expect(document.querySelector(`[data-strip-chip="${stretch}"]`)).toBeNull()
+    // A card at the top too, beside its row (fork: today-habit-cards); the untimed habit is a card.
+    expect(document.querySelector(`[data-strip-chip="${stretch}"]`)).not.toBeNull()
+    expect(document.querySelector(`[data-strip-chip="${stretch}"][data-kept-card]`)).toBeNull()
     expect(document.querySelector(`[data-strip-chip="${read}"]`)).not.toBeNull()
     await click(entry()!.querySelector<HTMLElement>('[data-entry-check]')!)
     await waitFor(async () => !!(await db.tasks.get(occurrenceId(stretch, '2026-11-11')))?.completed_at, 'checked in')
@@ -169,6 +170,29 @@ describe('a habit with several reminder times (fork: habit-reminder-instances)',
     await r.unmount()
   })
 
+  // Every habit of the day keeps its card (fork: today-habit-cards): an amount habit's card follows its rows.
+  it('an amount habit with four times has its card; two check-ins leave half its share and two rows; the card checks one in', async () => {
+    const water = await createTask({ title: 'Drink water', due: { date: '2026-11-11', time: '08:00' }, recurrence: 'every day' })
+    await updateTask(water, { habit: true, habit_amount: 4, habit_step: 1 })
+    await remind(water, [240, 480, 720])
+    navigate({ view: 'today' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const rows = () => [...document.querySelectorAll<HTMLElement>(`[data-entry-key^="habit:${water}@"]`)].map((e) => e.dataset.entryKey)
+    const card = () => document.querySelector<HTMLElement>(`[data-strip-chip="${water}"]`)
+    await waitFor(() => rows().length === 4 && !!card(), 'four rows and the card')
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${water}@08:00"] [data-entry-check]`)!)
+    await waitFor(() => rows().length === 3, 'one done')
+    await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${water}@12:00"] [data-entry-check]`)!)
+    await waitFor(() => rows().length === 2, 'two done')
+    expect(rows()).toEqual([`habit:${water}@16:00`, `habit:${water}@20:00`])
+    // DayMark draws an amount's share as a conic fill: half is 180deg.
+    await waitFor(() => !!card()!.querySelector<HTMLElement>('[style*="conic-gradient"]')?.style.backgroundImage.includes('180deg'), 'half its share')
+    await click(card()!.querySelector<HTMLElement>('[data-strip-check]')!)
+    await waitFor(() => rows().length === 1, 'the card checked one in')
+    expect(rows()).toEqual([`habit:${water}@20:00`])
+    await r.unmount()
+  })
+
   it('a plain habit is a row at each time, and checking any in completes the day: every row goes', async () => {
     const meds = await createTask({ title: 'Take medication', due: { date: '2026-11-11', time: '08:00' }, recurrence: 'every day' })
     await updateTask(meds, { habit: true })
@@ -176,7 +200,7 @@ describe('a habit with several reminder times (fork: habit-reminder-instances)',
     navigate({ view: 'today' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     const rows = () => document.querySelectorAll(`[data-entry-key^="habit:${meds}@"]`).length
-    await waitFor(() => rows() === 2, 'two rows')
+    await waitFor(() => rows() === 2 && !!document.querySelector(`[data-strip-chip="${meds}"]`), 'two rows and the card')
     await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${meds}@08:00"] [data-entry-check]`)!)
     await waitFor(() => rows() === 0 && !!document.querySelector(`[data-strip-chip="${meds}"][data-kept-card]`), 'every row gone, the card kept')
     await r.unmount()
