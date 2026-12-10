@@ -7,6 +7,7 @@ import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { occurrenceId } from '../../lib/ids'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { act } from 'react'
 import { click, minWidthPx, render, waitFor } from '../../ui/test-utils'
 import { resetPanel } from '../panel'
 import { HabitPage } from './HabitPage'
@@ -103,6 +104,47 @@ describe('the habit\'s dashboard', () => {
     const days = [...document.querySelectorAll('[data-weekday-chart] li .sr-only')].map((x) => x.textContent)
     expect(days[0]).toBe('Monday, 2 of 2')
     expect(days[1]).toBe('Tuesday, 0 of 0')
+    await r.unmount()
+  })
+})
+
+// Right-click a day's mark on the board (fork: habit-board-menu): today's check-in menu, an earlier day's menu.
+describe('the board\'s right-click menu', () => {
+  const rightClick = (el: Element): MouseEvent => {
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    act(() => { el.dispatchEvent(e) })
+    return e
+  }
+  const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')]
+  const item = (label: string) => items().find((m) => m.textContent?.includes(label)) ?? null
+
+  it('today\'s mark offers the check-in menu; the tiny version logs it', async () => {
+    const stretch = await habit('Stretch', 'every day', '2026-11-11')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(stretch, '2026-11-11'), 'the board')
+    expect(rightClick(cell(stretch, '2026-11-11')!).defaultPrevented).toBe(true)
+    await waitFor(() => !!item('Log the tiny version'), 'the menu')
+    expect(item('Check in')).not.toBeNull()
+    expect(item('Skip this day')).not.toBeNull()
+    await click(item('Log the tiny version')!)
+    await waitFor(() => cell(stretch, '2026-11-11')!.dataset.state === 'tiny', 'tiny logged')
+    await r.unmount()
+  })
+
+  it('an earlier day\'s mark offers Done, Tiny version, Skipped and Clear; a dot has no menu', async () => {
+    const stretch = await habit('Stretch', 'every day', '2026-11-09')
+    await completeTask(stretch, { today: '2026-11-09' })
+    await updateTask(stretch, { due: { date: '2026-11-11' } }) // the 10th missed
+    const run = await habit('Run', 'every mon, wed, fri', '2026-11-09')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(stretch, '2026-11-10'), 'the board')
+    expect(rightClick(cell(run, '2026-11-10')!).defaultPrevented).toBe(false)
+    rightClick(cell(stretch, '2026-11-10')!)
+    await waitFor(() => !!item('Skipped'), 'the menu')
+    expect(item('Done')).not.toBeNull()
+    expect(item('Tiny version')).not.toBeNull()
+    await click(item('Skipped')!)
+    await waitFor(() => cell(stretch, '2026-11-10')!.dataset.state === 'skipped', 'skipped')
     await r.unmount()
   })
 })
