@@ -26,6 +26,7 @@ import { DeadlineDiamond, deadlineMark, DeadlineMarker } from './DeadlineMarker'
 import { FrameBands } from './FrameBand'
 import { SlotBlock } from './SlotBlock'
 import { ProjectedItem } from './projections'
+import { useHabitBlockMenu } from './habitBlock'
 import type { Projection } from '../../lib/occurrences'
 import type { DayMeetings } from './meetingCapacity'
 import { formatTime, GRID_HEIGHT, PX_PER_MIN, resizeZone, type Preview } from './grid'
@@ -355,7 +356,10 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
   const ghost = dragging ? 'opacity-40' : '' // tone-lint-allow: the dragged block's ghost
   // Title lines the block holds: 16 px each, after its padding and, from 30 px, the time line.
   const lines = Math.max(1, Math.floor((height - 4 - (height >= 30 ? 16 : 0)) / 16))
+  // A habit's block: its menu (fork: habit-calendar-menu); a finger's double tap opens it rather than the habit.
+  const habit = useHabitBlockMenu(task)
   return (
+    <>
     <div data-drag-id="calendar-block"
       data-cal-id={b.id}
       data-block={b.id}
@@ -365,6 +369,9 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
       data-replan-from={movesTo === undefined ? undefined : formatTime(movesTo)}
       role="button"
       tabIndex={-1}
+      onContextMenu={habit.handlers?.onContextMenu}
+      onKeyDown={habit.handlers?.onKeyDown}
+      aria-haspopup={habit.handlers ? 'menu' : undefined}
       onPointerDown={(e) => {
         if (task.completed_at) return
         // The lowest few pixels resize the end, the highest few the start (GitHub issue 355); the rest moves the block.
@@ -374,7 +381,7 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
         else if (e.clientY <= rect.top + zone) onDragStart(e, { taskId: b.id, kind: 'resize-start', blockEnd: block.start + (task.estimate_minutes || DEFAULT_BLOCK_MINUTES), blockDate: date })
         else onDragStart(e, { taskId: b.id, kind: 'move', grabOffset: e.clientY - rect.top })
       }}
-      onClick={(e) => tapTask(e, b.id, onSelect, onOpen)}
+      onClick={(e) => tapTask(e, b.id, onSelect, habit.handlers ? () => habit.handlers.openAt(e.clientX, e.clientY) : onOpen)}
       onDoubleClick={() => onOpen(b.id)}
       // Filled, not outlined (surfaces-v2 D1): the project's soft fill, a hue edge, strong text; dashed edge without an estimate.
       className={`ui-block absolute z-raised ${task.completed_at ? '' : 'cursor-grab'} touch-manipulation overflow-hidden px-1.5 ${height < 20 ? 'py-0 text-hint leading-[10px]' : 'py-0.5 text-meta'} ${block.estimated ? '' : 'ui-block--dashed'} ${past || task.completed_at || movesTo !== undefined ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${ghost}`}
@@ -410,6 +417,8 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
         className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize touch-none hover:bg-accent/30"
       />}
     </div>
+    {habit.menu}
+    </>
   )
 }
 

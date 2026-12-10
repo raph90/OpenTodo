@@ -15,7 +15,8 @@ import type { Task } from './types'
 /** A non-task item with a place in the day (D2): a timed calendar event, or a habit with a time or a part of the day. */
 export type DayEntry =
   | { kind: 'event'; key: string; time: string; end: string; block: EventBlock }
-  | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task }
+  /** `slot`: the calendar slot whose time range holds the habit's time, drawn under its row (fork: habits-in-slots). */
+  | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task; slot?: string }
   /** A calendar slot of the day, its tasks gathered under it (fork: today-slot-rows D2). */
   | { kind: 'slot'; key: string; time: string; end: string; view: SlotView }
 
@@ -129,7 +130,17 @@ function anchor(g: ListGroup, entries: DayEntry[], timeOf: (task: Task) => strin
   const slotStart = new Map((g.entries ?? []).flatMap((e) => (e.entry.kind === 'slot' ? [[e.entry.view.slot.id, e.entry.time] as const] : [])))
   const tops = g.rows.filter((r, i) => r.depth === 0 && !r.contextual && (!r.slot || g.rows.findIndex((x) => x.slot === r.slot) === i))
     .map((r) => ({ id: r.task.id, time: (r.slot ? slotStart.get(r.slot) : null) ?? timeOf(r.task) ?? LAST }))
-  return entries.map((entry) => ({ entry, before: tops.find((r) => r.time > (entry.time ?? LAST))?.id ?? null }))
+  return entries.map((entry) => {
+    const home = entry.kind === 'habit' ? slotHolding(g, entry.time) : undefined
+    if (home && home.entry.kind === 'slot') return { entry: { ...entry, slot: home.entry.view.slot.id }, before: home.before }
+    return { entry, before: tops.find((r) => r.time > (entry.time ?? LAST))?.id ?? null }
+  })
+}
+
+/** The group's slot whose range holds `time`, from its start up to its end (fork: habits-in-slots); a slot ending at midnight runs to the day's end. */
+function slotHolding(g: ListGroup, time: string | null): PlacedEntry | undefined {
+  if (!time) return undefined
+  return g.entries?.find(({ entry: e }) => e.kind === 'slot' && e.time <= time && (e.end <= e.time || time < e.end))
 }
 
 /** What Up next shows (D5): a task, a habit or an event, with its time (null for an untimed task). */
