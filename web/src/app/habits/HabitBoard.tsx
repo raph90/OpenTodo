@@ -3,7 +3,7 @@
 // facts, a mark per day to tick, its streak and its menu, in the groups of the part of
 // the day. Today's mark checks in as the check button does; an earlier day's mark sets
 // or clears that day; every write is the one the rows and the habit's page make.
-import { useMemo, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { editableDay, habitGoal, habitStats, habitTarget, threadDays, type DayCell, type HabitOptions } from '../../lib/habits'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
@@ -14,6 +14,8 @@ import { act } from '../actionError'
 import { openSetAmount } from './amountStore'
 import { CheckInNote } from './CheckInNote'
 import { DayMark } from './DayMark'
+import { dayMenuItems } from './DayMenu'
+import { openDayNote } from './dayNoteStore'
 import { openHabitForm } from './habitFormStore'
 import { checkInItems, checkStateOf, onCheck, openHabit, type CheckState } from './HabitRow'
 import { measureText, threadDayLabel } from './habitText'
@@ -44,6 +46,8 @@ function Header({ days, today }: { days: readonly string[]; today: string }) {
 function Day({ series, cell, today, check, goal, unit, note }: { series: Task; cell: DayCell; today: string; check: CheckState; goal: number; unit?: string; note: boolean }) {
   const isToday = cell.date === today
   const later = isToday && check === 'later'
+  const ref = useRef<HTMLButtonElement>(null)
+  const [menu, setMenu] = useState(false)
   const name = threadDayLabel(cell.date, cell.state, note, goal && cell.amount ? { amount: cell.amount, goal, unit } : undefined)
   const kept = cell.state === 'done' || cell.state === 'tiny'
   // A times-per-week habit offers today and every earlier day (fork: target-habit-log).
@@ -58,13 +62,24 @@ function Day({ series, cell, today, check, goal, unit, note }: { series: Task; c
     if (goal > 0) return openSetAmount(series.id, cell.date)
     act(pickDay(series.id, cell.date, kept ? 'clear' : 'done'))
   }
+  // Right-click (a long press on touch): today's check-in menu, or an earlier day's Done / Tiny / Skipped / Clear (fork: habit-board-menu).
+  const items = isToday ? checkInItems(series, check, today)
+    : goal > 0 ? [] : dayMenuItems(cell, (c) => act(pickDay(series.id, cell.date, c)), () => openDayNote(series.id, cell.date))
+  const onMenu = (e: MouseEvent) => {
+    if (!items.length) return
+    e.preventDefault()
+    setMenu(true)
+  }
   return (
-    <button type="button" onClick={tap} aria-label={name} aria-pressed={goal > 0 ? undefined : kept} tabIndex={isToday ? 0 : -1}
+    <>
+    <button ref={ref} type="button" onClick={tap} onContextMenu={onMenu} aria-label={name} aria-pressed={goal > 0 ? undefined : kept} tabIndex={isToday ? 0 : -1}
       data-board-cell={cell.date} data-state={cell.state} data-check-in={isToday ? series.id : undefined} data-kept={kept || undefined}
       className="touch-target relative flex h-9 w-9 @[44rem]:h-11 @[44rem]:w-11 items-center justify-center rounded-full hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus dark:hover:bg-raised">
       <DayMark state={later ? 'pending' : cell.state} later={later} share={share} size="lg" />
       {note && <span aria-hidden className="absolute bottom-1 h-1 w-1 rounded-full bg-accent" data-note-mark={cell.date} />}
     </button>
+    {menu && <ActionMenu label={name} title={name} groups={[{ items }]} headless open onOpenChange={setMenu} anchor={ref} align="start" width="sm:w-56" />}
+    </>
   )
 }
 
