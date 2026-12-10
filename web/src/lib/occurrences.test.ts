@@ -140,6 +140,26 @@ describe('withReminderInstances with instances', () => {
     expect(out.filter((p) => p.date === '2026-12-11').map((p) => p.time)).toEqual(['09:00', '13:00'])
   })
 
+  // Review fix: a day kept or skipped as a whole (its day record, no instance records) is still drawn, in its state.
+  it('a day record without instance records draws today\'s instances at the set times in its state', () => {
+    const kept = { ...h, due: { date: '2026-12-11', time: '09:00' } } as Task
+    for (const state of ['skipped', 'done'] as const) {
+      const out = withReminderInstances(projectedOccurrences([kept], [], TODAY, TODAY, '2026-12-11'), [kept], () => TIMES, TODAY, '2026-12-11',
+        (s, d) => dayInstances(s.id, d, TIMES, []), TODAY, (_s, d) => (d === TODAY ? state : null))
+      const today = out.filter((p) => p.date === TODAY)
+      expect(today.map((p) => [p.time, p.instance?.state])).toEqual([['09:00', state], ['13:00', state]])
+      expect(today.every((p) => (state === 'skipped' ? p.skipped : p.done))).toBe(true)
+      expect(out.filter((p) => p.date === '2026-12-11').every((p) => p.instance?.state === 'pending')).toBe(true)
+    }
+  })
+
+  it('a series left on yesterday still gets today\'s actionable instances', () => {
+    const overdue = { ...h, due: { date: '2026-12-09', time: '09:00' } } as Task
+    const out = withReminderInstances(projectedOccurrences([overdue], [], TODAY, TODAY, '2026-12-11'), [overdue], () => TIMES, TODAY, '2026-12-11',
+      (s, d) => dayInstances(s.id, d, TIMES, []), TODAY)
+    expect(out.filter((p) => p.date === TODAY).map((p) => [p.time, p.actionable])).toEqual([['09:00', true], ['13:00', true]])
+  })
+
   it('a habit without habit_times, or an amount habit, keeps the fixed reminder blocks', () => {
     const legacy = { ...h, habit_times: undefined } as Task
     const amount = { ...h, habit_amount: 3 } as Task

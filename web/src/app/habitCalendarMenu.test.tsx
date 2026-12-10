@@ -10,6 +10,7 @@ import { setDateTime } from '../lib/dates'
 import { occurrenceId } from '../lib/ids'
 import { instanceId } from '../lib/habitInstances'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { checkIn, skipToday } from '../lib/habitActions'
 import { click, flush, render, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
@@ -236,6 +237,34 @@ describe('A habit\'s instance blocks', () => {
     await act(async () => { form.requestSubmit() })
     await waitFor(async () => (await record(id, '13:00'))?.moved_to === '15:00', 'the moved instance')
     await waitFor(() => block(id, '13:00')?.style.top === `${15 * 60 * PX_PER_MIN}px`, 'the block at its new time')
+    await r.unmount()
+  })
+
+  // Review fix: a day kept or skipped as a whole writes no instance records; its blocks are still drawn, in its state.
+  it('Skip this day (the whole day) draws every instance struck through', async () => {
+    const { id, r } = await instanceHabit('day')
+    await act(async () => { await skipToday(id) })
+    await waitFor(() => block(id, '09:00')?.hasAttribute('data-instance-skipped') === true && block(id, '13:00')?.hasAttribute('data-instance-skipped') === true, 'two struck-through blocks')
+    expect(await db.habitInstances.count()).toBe(0)
+    await r.unmount()
+  })
+
+  it('a whole-day check-in without instance records (an older device) draws every instance completed', async () => {
+    const id = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day', estimate_minutes: 30 })
+    await updateTask(id, { habit: true })
+    await checkIn(id, false)
+    await updateTask(id, { habit_times: ['09:00', '13:00'] })
+    const r = await render(<CalendarView mode="day" date={T} />)
+    await waitFor(() => block(id, '09:00')?.hasAttribute('data-instance-done') === true && block(id, '13:00')?.hasAttribute('data-instance-done') === true, 'two completed blocks')
+    expect(await db.habitInstances.count()).toBe(0)
+    await r.unmount()
+  })
+
+  it('a series left on yesterday still draws today\'s instances, movable', async () => {
+    const id = await createTask({ title: 'Stretch', due: { date: '2026-10-11', time: '09:00' }, recurrence: 'every day', estimate_minutes: 30 })
+    await updateTask(id, { habit: true, habit_times: ['09:00', '13:00'] })
+    const r = await render(<CalendarView mode="day" date={T} />)
+    await waitFor(() => block(id, '09:00')?.hasAttribute('data-projection-movable') === true && block(id, '13:00')?.hasAttribute('data-projection-movable') === true, 'today\'s actionable blocks')
     await r.unmount()
   })
 

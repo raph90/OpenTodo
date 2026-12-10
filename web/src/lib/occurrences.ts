@@ -156,6 +156,7 @@ export function projectedOccurrences(series: readonly Task[], records: readonly 
 export function withReminderInstances(
   projections: readonly Projection[], series: readonly Task[], timesOf: (habit: Task) => readonly string[], from: string, to: string,
   instancesOf?: (habit: Task, date: string) => readonly DayInstance[], today?: string,
+  dayStateOf?: (habit: Task, date: string) => Exclude<InstanceState, 'pending'> | null,
 ): Projection[] {
   const multi = new Map<string, { s: Task; times: string[]; own: boolean }>()
   for (const s of series) {
@@ -165,7 +166,14 @@ export function withReminderInstances(
   if (multi.size === 0) return [...projections]
   const instance = (p: Projection, s: Task, time: string): Projection =>
     ({ ...p, id: `${p.id}~${time.replace(':', '')}`, time, estimate_minutes: s.estimate_minutes ?? null, actionable: false })
-  const ofDay = (p: Projection, s: Task, list = instancesOf!(s, p.date)): Projection[] => list.map((i) => ({
+  // A day kept or skipped as a whole (its day record, no instance records: Skip this day, an older
+  // device) draws every instance in the day's state.
+  const listOf = (s: Task, date: string): readonly DayInstance[] => {
+    const list = instancesOf!(s, date)
+    const whole = list.some((i) => i.record) ? null : dayStateOf?.(s, date)
+    return whole ? list.map((i) => ({ ...i, state: whole })) : list
+  }
+  const ofDay = (p: Projection, s: Task, list = listOf(s, p.date)): Projection[] => list.map((i) => ({
     // Today's only, and never where the view already ruled it out (a viewer, a completion-relative series).
     ...instance(p, s, i.time), time: i.at, actionable: p.date === today && p.actionable !== false,
     instance: { seriesId: s.id, date: p.date, time: i.time, state: i.state },
@@ -192,8 +200,8 @@ export function withReminderInstances(
     if (inRange(due) && !drawn.has(`${s.id}:${due}`)) { out.push(...ofDay(dayOf(s, due), s)); drawn.add(`${s.id}:${due}`) }
     // Today kept or acted on stands before the series (now on a later day): still drawn while it has records.
     if (!inRange(today) || drawn.has(`${s.id}:${today}`)) continue
-    const list = instancesOf!(s, today)
-    if (list.some((i) => i.record)) out.push(...ofDay(dayOf(s, today), s, list))
+    const list = listOf(s, today)
+    if (list.some((i) => i.record || i.state !== 'pending')) out.push(...ofDay(dayOf(s, today), s, list))
   }
   return out
 }

@@ -16,6 +16,7 @@ import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/l
 import { instanceSeriesIds, MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
 import { dayInstances } from '../../lib/habitInstances'
 import { habitTimesOf } from '../../lib/habitTimes'
+import { occurrenceId } from '../../lib/ids'
 import { planSeries } from '../../lib/plan'
 import { roleOf } from '../../lib/sharing'
 import type { Project, Task } from '../../lib/types'
@@ -65,8 +66,14 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
     if (!reminderInstances) return projected
     const timesOf = (x: Task) => habitTimesOf(x, reminders)
     const instancesOf = (x: Task, date: string) => dayInstances(x.id, date, timesOf(x), records)
+    // The day record (Skip this day, a whole-day check-in from an older device) for a day without instance records.
+    const rows = new Map(raw.map((x) => [x.id, x]))
+    const dayStateOf = (x: Task, date: string) => {
+      const r = rows.get(occurrenceId(x.id, date))
+      return !r || r.deleted_at || !r.completed_at ? null : r.skipped ? 'skipped' as const : r.tiny ? 'tiny' as const : 'done' as const
+    }
     // Today's instances are acted on by an editor of the habit (series-exceptions D4's rule).
-    return withReminderInstances(projected, series, timesOf, from, to, instancesOf, today)
+    return withReminderInstances(projected, series, timesOf, from, to, instancesOf, today, dayStateOf)
       .map((p) => (p.instance && p.actionable && roleOf(projectOf.get(p.seriesId), memberships) === 'viewer' ? { ...p, actionable: false } : p))
   }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships, reminderInstances, reminders, records])
 }
