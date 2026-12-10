@@ -13,8 +13,10 @@ import { click, flush, render, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
 import { resetPanel } from './panel'
+import { openedTask, resetTaskPage } from './taskPage.testkit'
 
 beforeEach(async () => {
+  resetTaskPage()
   vi.useFakeTimers({ toFake: ['Date'] })
   // Monday 12 October 2026.
   vi.setSystemTime(new Date(2026, 9, 12, 9, 0))
@@ -100,13 +102,38 @@ describe('The habit\'s own block', () => {
     await r.unmount()
   })
 
-  it('a finger\'s long press opens the menu', async () => {
+  it('a finger\'s long press lifts the block to drag, never opens the menu', async () => {
     const id = await habit()
     const r = await week(id)
     const block = r.container.querySelector(`[data-block="${id}"]`)!
     await act(async () => { block.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, pointerType: 'touch', button: 0, clientX: 10, clientY: 10 })) })
-    await waitFor(() => item('done') !== null, 'the menu', 2000)
-    await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 3, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+    await waitFor(() => r.container.querySelector(`[data-block="${id}"]`)!.className.includes('opacity-40'), 'the lifted block', 2000)
+    // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the menu's hold time (500 ms): the absence of the menu is the behaviour under test
+    await act(async () => { await new Promise((res) => setTimeout(res, 300)) })
+    expect(items()).toEqual([])
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 3, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+    await r.unmount()
+  })
+
+  it('a finger\'s double tap opens the menu, not the panel; one tap only selects', async () => {
+    const id = await habit()
+    const r = await week(id)
+    const tap = () => act(async () => { r.container.querySelector(`[data-block="${id}"]`)!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+    await tap()
+    await flush()
+    expect(items()).toEqual([])
+    await tap()
+    await waitFor(() => item('done') !== null, 'the menu')
+    expect(openedTask()).toBeNull()
+    await r.unmount()
+  })
+
+  it('a mouse double-click still opens the habit', async () => {
+    const id = await habit()
+    const r = await week(id)
+    await act(async () => { r.container.querySelector(`[data-block="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })) })
+    await waitFor(() => openedTask() === id, 'the habit opened')
+    expect(items()).toEqual([])
     await r.unmount()
   })
 

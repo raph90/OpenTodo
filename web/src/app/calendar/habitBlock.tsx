@@ -1,11 +1,9 @@
 // A habit's own block on the calendar (fork: habit-calendar-menu): its menu at a
-// right-click, Shift+F10, the menu key or a finger's long press. A mouse or pen still
-// drags the block; a finger's press opens the menu instead, as on a projection.
+// right-click, Shift+F10, the menu key or a finger's double tap (where a task's double
+// tap opens it; Open is in the menu). A long press still lifts the block to drag.
 import { Suspense, useState } from 'react'
-import { swallowNextClick } from '../../lib/dnd'
 import { lazy } from '../../lib/lazy'
 import type { Task } from '../../lib/types'
-import { startHold } from './hold'
 
 const HabitBlockMenu = lazy(() => import('./habitBlockMenu'))
 
@@ -22,16 +20,8 @@ export function useHabitBlockMenu(task: Task) {
       const r = e.currentTarget.getBoundingClientRect()
       setAt({ x: r.left, y: r.bottom })
     },
-    /** A finger's press: the long press opens the menu (no touch drag). Returns whether it took the press. */
-    touch: (e: React.PointerEvent) => {
-      if (e.pointerType !== 'touch') return false
-      startHold(e, (x, y) => {
-        // The release that follows is not a tap.
-        window.addEventListener('pointerup', () => swallowNextClick(), { capture: true, once: true })
-        setAt({ x, y })
-      })
-      return true
-    },
+    /** A finger's double tap (doubleTap.ts) opens the menu at the tap. */
+    openAt: (x: number, y: number) => setAt({ x, y }),
   }
   const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
   return { handlers, menu }
