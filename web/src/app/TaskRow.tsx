@@ -9,7 +9,7 @@
 // One row language (OpenSpec change rows-v2, design D1 to D9): the row leaves out what
 // the view or the group heading already says (`implied`, `omitLabel`) and colours only
 // what needs attention. The time column holds the due time, else the deadline
-// countdown (`timeColumn`, a fact of the whole list); the metadata line is one run of
+// countdown (`timeColumn`, a fact of the whole list; a row with no value for it has no cell); the metadata line is one run of
 // muted text separated by CSS middle dots; labels are the only chips (LabelChips);
 // the project, the counts and the origin form the trailing group, in whose place the
 // revealed actions (RowActionCluster) appear on a fine pointer.
@@ -796,8 +796,8 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   const slotInColumn = column && !due?.time && slotted && !inSlot ? { start: formatTime(slotted.start), name: slotName(slotted) } : null
   const part = done ? null : dayPartOf(task)
   const partInColumn = column && !due?.time && !slotInColumn && !inSlot ? shownPart(part, implied) : null
-  // A date does not fit the time column (deadline-dates D1): it stays with the row's facts.
-  const deadlineInColumn = column && !due?.time && !slotInColumn && !partInColumn && !!deadline && !deadlineDates
+  const deadlineInColumn = column && !due?.time && !slotInColumn && !partInColumn && !!deadline && !deadlineDates // a date does not fit the column (deadline-dates D1)
+  const cell = timeInColumn || !!slotInColumn || !!partInColumn || deadlineInColumn // no value, no cell and no gap; the cells that exist share one width
   const comments = useCommentCount(task.id)
   const attachments = useAttachmentCount(task.id)
   // End-to-end encryption (OpenSpec e2ee): content the server still holds in
@@ -973,7 +973,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
         </button>
         {onTick && !readOnly && <RowTick name={name} ticked={ticked} showCheckbox={showCheckbox} onTick={onTick} />}
       </span>
-      {column && <TimeCell time={due?.time ?? null} slot={slotInColumn} part={partInColumn} timeTone={dueDay ? ladderTone(dueDay, logicalToday()) : 'muted'} deadline={deadlineInColumn ? deadline : null} deadlineLabel={deadlineLabel} />}
+      {cell && <TimeCell time={due?.time ?? null} slot={slotInColumn} part={partInColumn} timeTone={dueDay ? ladderTone(dueDay, logicalToday()) : 'muted'} deadline={deadlineInColumn ? deadline : null} deadlineLabel={deadlineLabel} />}
       {inline ?? <button type="button" className="flex min-w-0 flex-1 flex-col text-start pointer-fine:-my-px pointer-fine:py-px" data-row-open
         aria-description={contextual ? t('Subtask shown for context') : undefined}
         aria-expanded={canExpand ? showDetails : undefined} aria-controls={showDetails ? detailsId : undefined}
@@ -1007,7 +1007,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
       {showDetails && (
         // Indented under the title column: past the leading slot, the checkbox and the time column (row-expand D3).
         // The id lives here, so `aria-controls` names an element while the lazy details still load.
-        <div id={detailsId} role="group" aria-label={t('Details of {title}', { title: name })} className={`min-w-0 basis-full ps-[calc(var(--row-lead)+1.75rem)] ${column ? 'md:ps-[calc(var(--row-lead)+2.25rem+var(--row-time-w))]' : ''}`}>
+        <div id={detailsId} role="group" aria-label={t('Details of {title}', { title: name })} className={`min-w-0 basis-full ps-[calc(var(--row-lead)+1.75rem)] ${cell ? 'md:ps-[calc(var(--row-lead)+2.25rem+var(--row-time-w))]' : ''}`}>
           <Suspense fallback={null}>
             <RowDetails task={task} readOnly={readOnly} childrenShown={!!onToggleCollapse && hasChildren && !collapsed} onOpen={() => onOpen()} />
           </Suspense>

@@ -9,7 +9,7 @@ import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { weekday } from '../../lib/dates'
-import { Icon, ListGroupHeader, Tooltip, type HueName, ActionMenu } from '../../ui'
+import { Icon, ListGroupHeader, Tooltip, type HueName, ActionMenu, type ActionItem } from '../../ui'
 import { act } from '../actionError'
 import { openSetAmount } from './amountStore'
 import { CheckInNote } from './CheckInNote'
@@ -63,7 +63,13 @@ function Day({ series, cell, today, check, goal, unit, note }: { series: Task; c
     act(pickDay(series.id, cell.date, kept ? 'clear' : 'done'))
   }
   // Right-click (a long press on touch): today's check-in menu, or an earlier day's Done / Tiny / Skipped / Clear (fork: habit-board-menu).
-  const items = isToday ? checkInItems(series, check, today)
+  // Today also offers Skip this day on a times-per-week habit (a skipped record, the series untouched) and Note… once the day has a record (any day of a target habit).
+  const recorded = kept || cell.state === 'skipped' || cell.state === 'partial'
+  const todayExtra: ActionItem[] = [
+    ...(target && goal === 0 && check === 'due' && cell.state !== 'skipped' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => act(pickDay(series.id, today, 'skipped')) }] : []),
+    ...(recorded || target ? [{ kind: 'action' as const, id: 'note', label: t('Note…'), icon: 'pencil' as const, onSelect: () => openDayNote(series.id, today) }] : []),
+  ]
+  const items = isToday ? [...checkInItems(series, check, today), ...todayExtra]
     : goal > 0 ? [] : dayMenuItems(cell, (c) => act(pickDay(series.id, cell.date, c)), () => openDayNote(series.id, cell.date))
   const onMenu = (e: MouseEvent) => {
     if (!items.length) return
