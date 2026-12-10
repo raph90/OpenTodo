@@ -1,0 +1,86 @@
+// A habit day's instances (OpenSpec change habit-times D3): one per set time, each with its
+// record (habit_instance) or none. Pure: Today, the calendar, slots and the Habits page read it;
+// habitInstanceActions writes through planInstance.
+import { nameId } from './ids'
+import type { Change } from './ops'
+import type { HabitInstance } from './types'
+
+export type InstanceState = 'pending' | 'done' | 'tiny' | 'skipped'
+
+export interface DayInstance {
+  id: string
+  /** The set time it stands for (its record's key). */
+  time: string
+  /** Where it stands that day: moved_to, else its set time. */
+  at: string
+  state: InstanceState
+  record: HabitInstance | null
+}
+
+export const instanceId = (seriesId: string, date: string, time: string): string => nameId('habit-instance', `${seriesId}:${date}:${time}`)
+
+const stateOf = (r: HabitInstance | null): InstanceState =>
+  !r || r.deleted_at || r.state === 'open' ? 'pending' : r.state
+
+const minutesOf = (hhmm: string): number => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+/**
+ * The day's instances, sorted by the time each stands at. A done or moved record of a time
+ * that is no longer set stands in for the free set time nearest its own time (D3): each orphan,
+ * in time order, takes the nearest set time without a record (ties go to the earlier one).
+ * Orphans beyond the free times are dropped, so editing times mid-day never asks for more
+ * instances than there are times.
+ */
+export function dayInstances(seriesId: string, date: string, times: readonly string[], records: readonly HabitInstance[]): DayInstance[] {
+  const mine = records.filter((r) => r.series_id === seriesId && r.date === date && !r.deleted_at)
+  const byTime = new Map(mine.map((r) => [r.time, r]))
+  const orphans = mine.filter((r) => !times.includes(r.time)).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
+  const free = times.filter((t) => !byTime.has(t)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  // Each orphan, in time order, takes the nearest remaining free set time (ties: the earlier).
+  const replaced = new Set<string>()
+  const standIn = new Map<HabitInstance, true>()
+  for (const r of orphans) {
+    let best: string | null = null
+    for (const t of free) {
+      if (replaced.has(t)) continue
+      if (best === null || Math.abs(minutesOf(t) - minutesOf(r.time)) < Math.abs(minutesOf(best) - minutesOf(r.time))) best = t
+    }
+    if (best === null) break
+    replaced.add(best)
+    standIn.set(r, true)
+  }
+  const out: DayInstance[] = []
+  for (const time of times) {
+    if (replaced.has(time)) continue
+    const record = byTime.get(time) ?? null
+    out.push({ id: instanceId(seriesId, date, time), time, at: record?.moved_to ?? time, state: stateOf(record), record })
+  }
+  for (const r of orphans.filter((o) => standIn.has(o))) out.push({ id: r.id, time: r.time, at: r.moved_to ?? r.time, state: stateOf(r), record: r })
+  return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+}
+
+export function dayShare(list: readonly DayInstance[]): { done: number; total: number; tiny: boolean; skipped: boolean } {
+  return {
+    done: list.filter((i) => i.state === 'done' || i.state === 'tiny').length,
+    total: list.length,
+    tiny: list.some((i) => i.state === 'tiny'),
+    skipped: list.some((i) => i.state === 'skipped'),
+  }
+}
+
+export const nextPending = (list: readonly DayInstance[]): DayInstance | null => list.find((i) => i.state === 'pending') ?? null
+
+/** Whether setting `changing` to `to` keeps the day: every other instance done, none skipped (D3). */
+export function completesDay(list: readonly DayInstance[], changing: DayInstance, to: InstanceState): boolean {
+  if (to !== 'done' && to !== 'tiny') return false
+  return list.every((i) => i.id === changing.id || i.state === 'done' || i.state === 'tiny')
+}
+
+/** The write of one instance's record: the whole row on create, else the patch. */
+export function planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance, 'state' | 'moved_to' | 'completed_at'>>, now: number): Change {
+  if (i.record && !i.record.deleted_at) return { entity: 'habit_instance', entityId: i.id, patch }
+  return { entity: 'habit_instance', entityId: i.id, patch: { series_id: seriesId, date, time: i.time, moved_to: null, state: 'open', completed_at: null, created_at: now, deleted_at: null, ...patch } }
+}
