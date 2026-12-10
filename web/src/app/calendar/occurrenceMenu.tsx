@@ -9,6 +9,7 @@ import { useMembershipMap, useTask } from '../../lib/localData'
 import { actOnOccurrenceUndoable, moveOccurrenceFromView } from '../../lib/occurrenceActions'
 import { MAX_PROJECTIONS, type Projection } from '../../lib/occurrences'
 import type { OccurrenceAction } from '../../lib/seriesPlan'
+import { habitGoal } from '../../lib/habits'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { Button, Dialog, DialogFooter, Field, Input, Menu, MenuGroup, MenuItem } from '../../ui'
 import { act } from '../actionError'
@@ -39,14 +40,15 @@ async function endFromProjection(p: Pick<Projection, 'seriesId' | 'occurrence'>)
 }
 
 /** Whether the signed-in person may act on the series' occurrences (not a viewer, a calendar rule). */
-function useCanAct(p: Projection): boolean {
+function useCanAct(p: Projection): { canAct: boolean; amount: boolean } {
   const series = useTask(p.seriesId)
   const memberships = useMembershipMap()
-  return !p.afterCompletion && !!series && canEditTasks(roleOf(series.project_id, memberships))
+  // An amount habit's day is logged by amount, never completed outright (fork: habit-calendar-menu).
+  return { canAct: !p.afterCompletion && !!series && canEditTasks(roleOf(series.project_id, memberships)), amount: !!series && habitGoal(series) > 0 }
 }
 
 export default function OccurrenceMenu({ p, x, y, onClose }: { p: Projection; x: number; y: number; onClose: () => void }) {
-  const canAct = useCanAct(p)
+  const { canAct, amount } = useCanAct(p)
   const [moving, setMoving] = useState(false)
   return (
     <>
@@ -60,7 +62,10 @@ export default function OccurrenceMenu({ p, x, y, onClose }: { p: Projection; x:
             <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => setPanelTaskId(p.seriesId, p.occurrence)} />
             {canAct && (
               <>
-                <MenuItem label={t('Complete this occurrence')} icon="check" data-occurrence-action="complete" onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'complete' }))} />
+                {!amount && <MenuItem label={t('Complete this occurrence')} icon="check" data-occurrence-action="complete" onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'complete' }))} />}
+                {/* A habit's day kept as its tiny version (fork: habit-calendar-menu). */}
+                {p.habit && !amount && <MenuItem label={t('Log the tiny version')} icon="circle" data-occurrence-action="tiny"
+                  onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'complete', tiny: true }))} />}
                 <MenuItem label={p.habit ? t('Skip this day') : t('Skip this occurrence')} icon="arrow-right" data-occurrence-action="skip"
                   onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'skip' }))} />
                 <MenuItem label={t('Move to…')} icon="calendar-days" data-occurrence-action="move" onSelect={() => setMoving(true)} />
