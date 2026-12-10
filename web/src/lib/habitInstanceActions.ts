@@ -7,7 +7,7 @@ import { completesDay, dayInstances, nextPending, planInstance, type DayInstance
 import { habitTimesOf, hasInstances } from './habitTimes'
 import type { Task } from './types'
 import { logicalToday } from './dates'
-import { pieceFor } from './habits'
+import { habitTarget, pieceFor } from './habits'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 
@@ -24,9 +24,10 @@ async function load(seriesId: string, date: string) {
 
 const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
 
-/** Whether today is kept outside its instances: its record done, or the series already past today. */
+/** Whether today is kept outside its instances: its record done, or (not a target habit) the series already past today. */
 async function dayKept(series: Task, today: string): Promise<boolean> {
-  if (series.due && series.due.date > today) return true
+  // A target habit's series can stand past an unkept today (#2648): checkIn then records today.
+  if (!habitTarget(series) && series.due && series.due.date > today) return true
   const rows = await lineageRows(series.id)
   const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, today).id, today))
   return !!record && !record.deleted_at && !!record.completed_at

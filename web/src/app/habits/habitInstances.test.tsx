@@ -111,3 +111,10 @@ it('Clear removes every live instance record of the day, orphans included', asyn
   expect(left).toHaveLength(4)
   expect(left.every((r) => r.deleted_at)).toBe(true)
 })
+
+it('a target habit standing past an unkept today: its last instance still writes today\'s record', async () => {
+  const id = await createTask({ title: 'Gym', due: { date: '2026-11-13', time: '09:00' }, recurrence: 'every day' })
+  await updateTask(id, { habit: true, habit_target: 3, habit_period: 'week', habit_times: ['09:00', '13:00', '18:00'] })
+  for (const time of ['09:00', '13:00', '18:00']) await checkInInstance(id, time, false, { today: T })
+  expect((await db.tasks.get(occurrenceId(id, T)))?.completed_at).toBeTruthy()
+})
