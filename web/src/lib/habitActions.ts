@@ -28,6 +28,8 @@ export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
 import { planLog, planPastDay, planUncheck } from './habitLog'
 import { relativeFireAt } from './reminderTime'
+import { dayInstances, planInstance } from './habitInstances'
+import { habitTimesOf, hasInstances } from './habitTimes'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
 function lastScheduledBefore(series: Task, today: string): string | null {
@@ -226,11 +228,14 @@ async function apply(changes: Change[], label: string) {
   return entry ? { entry, label } : null
 }
 
+/** One batch of changes with an Undo offer (habit-times D4: an instance's own write). */
+export { apply as applyChanges }
+
 /**
  * Check in the current occurrence (D5): completes it exactly as completing the task does; `tiny` logs the tiny version.
  * An amount habit adds its step to today instead (habit-targets D2), checking in once the amount is reached.
  */
-export async function checkIn(seriesId: string, tiny = false, opts: { now?: number; today?: string } = {}): Promise<OccurrenceResult | null> {
+export async function checkIn(seriesId: string, tiny = false, opts: { now?: number; today?: string; extra?: Change[] } = {}): Promise<OccurrenceResult | null> {
   const series = await db.tasks.get(seriesId)
   if (series && habitGoal(series)) {
     const r = await changeAmount(seriesId, { add: habitStep(series) }, opts)
@@ -241,12 +246,14 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   // Its entries scheduled for today go in the same batch (fork: habit-scheduled-entry).
   const today = opts.today ?? logicalToday()
   const now = opts.now ?? Date.now()
+  // Changes that go with the check-in, in its batch (habit-times D3: the instance that keeps the day).
+  const extra = opts.extra ?? []
   if (series && habitTarget(series) && series.due && series.due.date !== today) {
     const rows = await lineageRows(seriesId)
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
     if (!changes) return null
     const recordId = changes[0].entityId
-    const r = await apply([...changes, ...scheduledToday(rows, today, recordId, now)], t('Checked in'))
+    const r = await apply([...changes, ...scheduledToday(rows, today, recordId, now), ...extra], t('Checked in'))
     return r ? { ...r, recordId } : null
   }
   // A series left on a missed day: record today, not the missed day, and move past today (fork: habit-overdue-today).
@@ -254,11 +261,11 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const rows = await lineageRows(seriesId)
     const log = planLog(series, rows, today, tiny ? 'tiny' : 'done', '', now, today)
     const recordId = occurrenceId(series.id, today)
-    const r = Array.isArray(log) && await apply([...log, ...scheduledToday(rows, today, recordId, now)], t('Checked in'))
+    const r = Array.isArray(log) && await apply([...log, ...scheduledToday(rows, today, recordId, now), ...extra], t('Checked in'))
     if (r) return { ...r, recordId }
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) },
-    { ...opts, also: async (recordId) => scheduledToday(await lineageRows(seriesId), today, recordId, now) })
+    { ...opts, also: async (recordId) => [...scheduledToday(await lineageRows(seriesId), today, recordId, now), ...extra] })
 }
 
 /**
@@ -291,12 +298,27 @@ export async function setPastDay(seriesId: string, date: string, choice: DayChoi
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const rows = await lineageRows(seriesId)
-  const changes = planPastDay(series, rows, date, choice, now, today)
+  const instances = await dayInstanceChanges(series, date, choice, now)
+  const changes = planPastDay(series, rows, date, choice, now, today) ?? (instances.length ? [] : null)
   if (!changes) return null
   // Today set done (or tiny) stands for the habit's entries scheduled for today, as a check-in does (fork: habit-scheduled-entry).
   const kept = date === today && (choice === 'done' || choice === 'tiny')
   const also = kept ? scheduledToday(rows, today, occurrenceId(pieceFor(series, rows, today).id, today), now) : []
-  return apply([...changes, ...also], choice === 'clear' ? t('Day cleared') : t('Day changed'))
+  return apply([...changes, ...also, ...instances], choice === 'clear' ? t('Day cleared') : t('Day changed'))
+}
+
+/**
+ * A whole-day choice on a habit made of instances (habit-times D3): Done or Tiny fills every
+ * instance not yet kept, Clear removes every instance's record. None for any other habit.
+ */
+async function dayInstanceChanges(series: Task, date: string, choice: DayChoice, now: number): Promise<Change[]> {
+  if (choice !== 'done' && choice !== 'tiny' && choice !== 'clear') return []
+  const reminders = await db.reminders.where('task_id').equals(series.id).toArray()
+  const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
+  if (!hasInstances(series, times)) return []
+  const list = dayInstances(series.id, date, times, await db.habitInstances.where('series_id').equals(series.id).toArray())
+  if (choice === 'clear') return list.filter((i) => i.record).map((i) => ({ entity: 'habit_instance', entityId: i.id, patch: { deleted_at: now } }))
+  return list.filter((i) => i.state !== 'done' && i.state !== 'tiny').map((i) => planInstance(i, series.id, date, { outcome: choice, completed_at: now }, now))
 }
 
 /**

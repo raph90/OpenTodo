@@ -1,0 +1,56 @@
+// Writing a habit day's instances (OpenSpec change habit-times D3, D4): one batch and one Undo
+// per action; the instance that keeps the day writes the day record in the same batch (checkIn's extra).
+import { t } from './i18n'
+import { db } from './db'
+import { applyChanges, checkIn } from './habitActions'
+import { completesDay, dayInstances, nextPending, planInstance, type DayInstance, type InstanceState } from './habitInstances'
+import { habitTimesOf, hasInstances } from './habitTimes'
+import { logicalToday } from './dates'
+
+type Opts = { today?: string; now?: number }
+
+async function load(seriesId: string, date: string) {
+  const series = await db.tasks.get(seriesId)
+  if (!series) return null
+  const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
+  const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
+  const records = await db.habitInstances.where('series_id').equals(seriesId).toArray()
+  return { series, times, list: dayInstances(seriesId, date, times, records) }
+}
+
+const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
+
+async function setState(seriesId: string, time: string | null, to: Exclude<InstanceState, 'pending'>, tiny: boolean, o: Opts) {
+  const today = o.today ?? logicalToday()
+  const now = o.now ?? Date.now()
+  const s = await load(seriesId, today)
+  if (!s) return null
+  // A habit without instances (one time, or an amount habit) checks in as before.
+  if (!hasInstances(s.series, s.times)) return to === 'skipped' ? null : checkIn(seriesId, tiny, { today, now })
+  const target: DayInstance | null = time ? s.list.find((i) => i.time === time) ?? null : nextPending(s.list)
+  if (!target) return null
+  const write = planInstance(target, seriesId, today, { outcome: to, completed_at: now }, now)
+  // The instance that keeps the day writes the day record with it; one already kept never
+  // checks in again (the series has moved on by then).
+  if (!kept(target.state) && completesDay(s.list, target, to)) {
+    const anyTiny = to === 'tiny' || s.list.some((i) => i.state === 'tiny')
+    return checkIn(seriesId, anyTiny, { today, now, extra: [write] })
+  }
+  return applyChanges([write], to === 'skipped' ? t('Skipped {time}', { time: target.at }) : t('Checked in {time}', { time: target.at }))
+}
+
+/** Check in one instance (`time` null: the next pending one), or the tiny version. */
+export const checkInInstance = (seriesId: string, time: string | null, tiny = false, o: Opts = {}) => setState(seriesId, time, tiny ? 'tiny' : 'done', tiny, o)
+
+/** Skip one instance (`time` null: the next pending one); a skipped instance means the day is not kept. */
+export const skipInstance = (seriesId: string, time: string | null, o: Opts = {}) => setState(seriesId, time, 'skipped', false, o)
+
+/** Move one instance within its day: its set time stays its key; `to === time` moves it back. */
+export async function moveInstance(seriesId: string, time: string, to: string, o: Opts = {}) {
+  const today = o.today ?? logicalToday()
+  const now = o.now ?? Date.now()
+  const s = await load(seriesId, today)
+  const target = s?.list.find((i) => i.time === time)
+  if (!s || !target || !hasInstances(s.series, s.times)) return null
+  return applyChanges([planInstance(target, seriesId, today, { moved_to: to === time ? null : to }, now)], t('Moved to {time}', { time: to }))
+}

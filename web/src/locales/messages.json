@@ -3398,6 +3398,9 @@
     "web/src/lib/habitActions.ts",
     "web/src/lib/occurrenceActions.ts"
   ],
+  "Checked in {time}": [
+    "web/src/lib/habitInstanceActions.ts"
+  ],
   "Checked {ago}": [
     "web/src/app/IssuesPanel.tsx"
   ],
@@ -11010,6 +11013,9 @@
     "web/src/lib/undoActions.ts",
     "web/src/lib/viewOrderMove.ts"
   ],
+  "Moved to {time}": [
+    "web/src/lib/habitInstanceActions.ts"
+  ],
   "Moved up: {step}": [
     "web/src/app/routines/RoutineEditor.tsx"
   ],
@@ -17567,6 +17573,9 @@
   ],
   "Skipped {day}: the mail server could not be reached for six hours": [
     "web/src/app/DigestCard.tsx"
+  ],
+  "Skipped {time}": [
+    "web/src/lib/habitInstanceActions.ts"
   ],
   "Skipped: {title}.": [
     "web/src/app/TriageView.tsx"

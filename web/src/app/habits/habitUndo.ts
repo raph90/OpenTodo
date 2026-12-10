@@ -45,3 +45,27 @@ export async function skipWithUndo(seriesId: string): Promise<void> {
   const r = await skipToday(seriesId)
   if (r?.entry) showUndoToast(r.label, r.entry.id)
 }
+
+/** Check in one of the day's instances (habit-times D3; null: the next pending one) with the Undo toast. */
+export async function checkInInstanceWithUndo(seriesId: string, time: string | null, tiny = false): Promise<void> {
+  const { checkInInstance } = await import('../../lib/habitInstanceActions')
+  const r = await checkInInstance(seriesId, time, tiny)
+  if (r?.entry) { success(); showUndoToast(r.label, r.entry.id) }
+  // The instance that kept the day checked it in: "How did it go?" as after any check-in (habit-notes D2).
+  const recordId = r && 'recordId' in r ? r.recordId : null
+  if (recordId && recordId !== seriesId) (await import('./checkInNoteStore')).offerNote(seriesId, recordId)
+}
+
+/** Skip one of the day's instances (habit-times D3) with the Undo toast. */
+export async function skipInstanceWithUndo(seriesId: string, time: string | null): Promise<void> {
+  const { skipInstance } = await import('../../lib/habitInstanceActions')
+  const r = await skipInstance(seriesId, time)
+  if (r?.entry) showUndoToast(r.label, r.entry.id)
+}
+
+/** Move one of the day's instances within its day (habit-times D3) with the Undo toast. */
+export async function moveInstanceWithUndo(seriesId: string, time: string, to: string): Promise<void> {
+  const { moveInstance } = await import('../../lib/habitInstanceActions')
+  const r = await moveInstance(seriesId, time, to)
+  if (r?.entry) showUndoToast(r.label, r.entry.id)
+}

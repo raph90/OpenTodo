@@ -8074,5 +8074,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "De drie bestemmingen onderaan een telefoonscherm. Alleen dit apparaat.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# stap meer} other {+# stappen meer}}",
   "+{n} blocked": "+{n} geblokkeerd",
-  "Collapse waiting steps": "Wachtende stappen inklappen"
+  "Collapse waiting steps": "Wachtende stappen inklappen",
+  "Checked in {time}": "Afgevinkt om {time}",
+  "Skipped {time}": "Overgeslagen om {time}",
+  "Moved to {time}": "Verplaatst naar {time}"
 }

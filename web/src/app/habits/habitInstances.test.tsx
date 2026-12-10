@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+// A habit day's instances written one by one (OpenSpec change habit-times D3, D4): one batch and one Undo each.
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { db } from '../../lib/db'
+import { setDateTime } from '../../lib/dates'
+import { occurrenceId } from '../../lib/ids'
+import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { checkInInstance, moveInstance, skipInstance } from '../../lib/habitInstanceActions'
+import { instanceId } from '../../lib/habitInstances'
+import { undoBatch } from '../../lib/undo'
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 10, 11, 7, 0))
+  await db.delete(); await db.open()
+  await db.meta.put({ key: 'userId', value: 'u1' })
+  resetDeviceId()
+  setDateTime({ date_format: 'day-month', time_format: '24h', week_start: 'mon' }, { order: 'DM', hour12: false, weekStart: 1 })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+})
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+const T = '2026-11-11'
+async function threeTimes(): Promise<string> {
+  const id = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day' })
+  await updateTask(id, { habit: true, habit_times: ['09:00', '13:00', '18:00'] })
+  return id
+}
+
+it('each check-in writes its instance; the last writes the day record; Undo takes both back (RF3)', async () => {
+  const h = await threeTimes()
+  await checkInInstance(h, null, false, { today: T })
+  expect((await db.habitInstances.get(instanceId(h, T, '09:00')))!.outcome).toBe('done')
+  expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
+  await checkInInstance(h, '13:00', true, { today: T })
+  const last = await checkInInstance(h, null, false, { today: T })
+  const day = await db.tasks.get(occurrenceId(h, T))
+  expect(day?.completed_at).toBeTruthy()
+  expect(day?.tiny).toBe(true)
+  expect(last?.entry).toBeTruthy()
+  await undoBatch(last!.entry!.id)
+  const evening = await db.habitInstances.get(instanceId(h, T, '18:00'))
+  expect(evening?.deleted_at ?? evening?.outcome === 'open').toBeTruthy()
+  expect((await db.tasks.get(occurrenceId(h, T)))?.completed_at ?? null).toBeNull()
+  expect((await db.tasks.get(h))!.due!.date).toBe(T)
+})
+
+it('a skipped instance means no day record however the rest go', async () => {
+  const h = await threeTimes()
+  await skipInstance(h, '13:00', { today: T })
+  await checkInInstance(h, '09:00', false, { today: T })
+  await checkInInstance(h, '18:00', false, { today: T })
+  expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
+})
+
+it('a move keeps the set time as the key and the day as the day', async () => {
+  const h = await threeTimes()
+  await moveInstance(h, '13:00', '16:30', { today: T })
+  const r = await db.habitInstances.get(instanceId(h, T, '13:00'))
+  expect([r!.outcome, r!.moved_to, r!.date]).toEqual(['open', '16:30', T])
+  await moveInstance(h, '13:00', '13:00', { today: T })
+  expect((await db.habitInstances.get(instanceId(h, T, '13:00')))!.moved_to).toBeNull()
+})
+
+it('an amount habit writes no instance records', async () => {
+  const id = await createTask({ title: 'Water', due: { date: T, time: '10:50' }, recurrence: 'every day' })
+  await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1, habit_times: ['10:50', '14:00', '18:00'] })
+  expect(await checkInInstance(id, null, false, { today: T })).not.toBeNull()
+  expect(await db.habitInstances.count()).toBe(0)
+})
+
+it('Done on a past day fills every instance; Clear removes them', async () => {
+  const h = await threeTimes()
+  const { setPastDay } = await import('../../lib/habitActions')
+  await setPastDay(h, '2026-11-10', 'done', Date.now(), T)
+  const day = await db.habitInstances.where('date').equals('2026-11-10').toArray()
+  expect(day.map((r) => r.outcome).sort()).toEqual(['done', 'done', 'done'])
+  await setPastDay(h, '2026-11-10', 'clear', Date.now(), T)
+  expect((await db.habitInstances.where('date').equals('2026-11-10').toArray()).every((r) => r.deleted_at)).toBe(true)
+})

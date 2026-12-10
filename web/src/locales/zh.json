@@ -8074,5 +8074,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "手机屏幕底部的三个目的地。仅限此设备。",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, other {另外 # 个步骤}}",
   "+{n} blocked": "+{n} 个被阻止",
-  "Collapse waiting steps": "折叠等待中的步骤"
+  "Collapse waiting steps": "折叠等待中的步骤",
+  "Checked in {time}": "已打卡 {time}",
+  "Skipped {time}": "已跳过 {time}",
+  "Moved to {time}": "已移至 {time}"
 }
