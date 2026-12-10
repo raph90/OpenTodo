@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Choosing the phone tab bar's destinations (fork: tab-bar-choice): Settings › Appearance › Sidebar › Tab bar,
+// Choosing the phone tab bar's destinations (fork: tab-bar-choice): Settings › Appearance › Layout › Tab bar,
 // three tabs from Inbox, Today, Upcoming, Anytime, Calendar, Habits (while on), Views and Focus; per device.
 import 'fake-indexeddb/auto'
 import { act } from 'react'

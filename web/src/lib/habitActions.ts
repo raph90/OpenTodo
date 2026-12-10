@@ -236,16 +236,17 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const r = await changeAmount(seriesId, { add: habitStep(series) }, opts)
     return r ? { ...r, recordId: null } : null
   }
-  // A times-per-week habit's series can stand after today (a day with any record is skipped as it
-  // moves): completing its current occurrence then booked that later day (upstream #2648). Record
-  // today instead and leave the series (fork: target-habit-log).
+  // A target habit's series moves past dates that only hold records, so it can stand on
+  // another day than today (#2648): the check-in then records today and leaves the series.
+  // Its entries scheduled for today go in the same batch (fork: habit-scheduled-entry).
   const today = opts.today ?? logicalToday()
   const now = opts.now ?? Date.now()
-  if (series && habitTarget(series) && series.due && series.due.date > today) {
+  if (series && habitTarget(series) && series.due && series.due.date !== today) {
     const rows = await lineageRows(seriesId)
-    const recordId = occurrenceId(pieceFor(series, rows, today).id, today)
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
-    const r = changes && await apply([...changes, ...scheduledToday(rows, today, recordId, now)], t('Checked in'))
+    if (!changes) return null
+    const recordId = changes[0].entityId
+    const r = await apply([...changes, ...scheduledToday(rows, today, recordId, now)], t('Checked in'))
     return r ? { ...r, recordId } : null
   }
   // A series left on a missed day: record today, not the missed day, and move past today (fork: habit-overdue-today).

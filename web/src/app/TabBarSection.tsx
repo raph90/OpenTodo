@@ -1,4 +1,4 @@
-// Settings › Appearance › Sidebar › Tab bar (fork: tab-bar-choice): the phone tab bar's three
+// Settings › Appearance › Layout › Tab bar (fork: tab-bar-choice): the phone tab bar's three
 // destinations, on this device only. Choosing one another tab holds swaps the two.
 import { t } from '../lib/i18n'
 import { cardCopy } from '../lib/settingsCopy'

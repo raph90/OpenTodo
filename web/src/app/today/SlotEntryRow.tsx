@@ -65,12 +65,12 @@ export function SlotEntryRow({ entryKey, view, time, end, listView, separator }:
     <li data-day-entry="slot" data-entry-key={entryKey} data-hue={hueFor(view.slot.color)} data-drop-target={drop}
       data-task-group-separator={separator ? '' : undefined}
       className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row data-drop-active:ring-2 data-drop-active:ring-accent">
-      <span className="row-lead mt-0.5 flex h-5" data-leading-slot aria-hidden />
+      <span className="row-lead flex h-5" data-leading-slot aria-hidden />
       <button {...foldProps}
-        className="touch-target mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-control text-muted hover:text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        className="touch-target flex h-5 w-5 shrink-0 items-center justify-center rounded-control text-muted hover:text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         {fold}
       </button>
-      <span data-row-time className="mt-px flex h-5 w-(--row-time-w) shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>
+      <span data-row-time className="flex h-5 w-(--row-time-w) shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>
       <button ref={anchor} type="button" onClick={() => setOpen(true)} data-entry-open aria-haspopup="dialog" aria-expanded={open}
         className="flex min-w-0 flex-1 items-baseline gap-2 rounded-control text-start focus-visible:outline-2 focus-visible:outline-focus">
         <span className="flex min-w-0 items-center gap-1.5 self-center text-body font-medium text-default">

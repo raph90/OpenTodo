@@ -7,7 +7,7 @@
 | Step | What happens |
 | --- | --- |
 | Pull request to `main` | `fork-deploy.yml` runs the Go and web tests |
-| Merge to `main` | The same tests, then `flyctl deploy` builds the image on Fly and replaces the Machine. About shows `v1.16.0-raph.N` |
+| Merge to `main` | The same tests, then `flyctl deploy` builds the image on Fly and replaces the Machine. About shows `v1.18.0-raph.N` |
 | Every hour | `fork-upstream-sync.yml` merges a newer upstream **release** into `sync/vX.Y.Z`, opens a pull request and merges it once Fork deploy's tests pass, which deploys it. A conflict or a failing test fails the run (GitHub emails you) and leaves it to you |
 
 - **Only releases** come from upstream, never upstream's `main`.

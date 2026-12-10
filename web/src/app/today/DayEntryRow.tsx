@@ -97,8 +97,8 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
       data-task-group-separator={separator ? '' : undefined} data-in-slot={inSlot ? '' : undefined}
       style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined}
       className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row">
-      <span className="row-lead mt-0.5 flex h-5" data-leading-slot aria-hidden />
-      <span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+      <span className="row-lead flex h-5" data-leading-slot aria-hidden />
+      <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
         <button type="button" aria-label={checkName}
           aria-pressed={amount ? undefined : kept} data-entry-check
           onClick={check}
@@ -106,7 +106,7 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
           <DayMark state={kept ? 'done' : 'pending'} later={false} size="sm" />
         </button>
       </span>
-      {time && <span data-row-time className="mt-px flex h-5 w-(--row-time-w) shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>}
+      {time && <span data-row-time className="flex h-5 w-(--row-time-w) shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>}
       <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open data-row-open
         className="flex min-w-0 flex-1 flex-col rounded-control text-start focus-visible:outline-2 focus-visible:outline-focus">
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>
@@ -127,7 +127,7 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
         )}
       </button>
       {/* The trailing slot a task row keeps, so the column ends where theirs does (TaskRow's RowTrailing, list-alignment D4). */}
-      {!off.includes('origin') && <span data-row-trailing="" className="ms-auto mt-0.5 flex h-5 min-w-0 items-center justify-end gap-2" />}
+      {!off.includes('origin') && <span data-row-trailing="" className="ms-auto flex h-5 min-w-0 items-center justify-end gap-2" />}
     </li>
   )
 }
