@@ -187,3 +187,36 @@ func TestGraphPointZones(t *testing.T) {
 	}
 	t.Skip("every zone tried has a Windows id")
 }
+
+func TestGraphCreateEvent(t *testing.T) {
+	f := newGraphFix(t)
+	f.cycle(f.conn(f.c.ID))
+	w := *when(t, "2026-11-20", "14:00", "15:00", "Europe/Berlin")
+	req := CreateRequest{UserID: "alice", ConnID: f.c.ID, Calendar: "cal-work", Event: NewEvent{UID: newUID, Summary: "Dentist", When: w}}
+	res, err := f.w.CreateEvent(f.ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := f.w.CreateEvent(f.ctx, req)
+	if err != nil || again.Event.ID != res.Event.ID {
+		t.Fatalf("retry = %+v %v", again, err)
+	}
+	e := f.ms.ByTask("")
+	if len(e) != 1 || e[0].Subject != "Dentist" || e[0].TransactionID != "opentodo-"+f.c.ID+"-ev-"+newUID || len(e[0].Attendees) != 0 ||
+		e[0].Start.DateTime != "2026-11-20T14:00:00" || e[0].Start.TimeZone != "W. Europe Standard Time" {
+		t.Fatalf("stored = %+v", e)
+	}
+	if res.Provider != ProviderMicrosoft || f.row("Dentist").ID != res.Event.ID {
+		t.Fatalf("result = %+v", res)
+	}
+}
+
+func TestGraphCreateEventRefused(t *testing.T) {
+	f := newGraphFix(t)
+	f.cycle(f.conn(f.c.ID))
+	f.ms.SetCanEdit("cal-work", false)
+	w := *when(t, "2026-11-20", "14:00", "15:00", "UTC")
+	if _, err := f.w.CreateEvent(f.ctx, CreateRequest{UserID: "alice", ConnID: f.c.ID, Calendar: "cal-work", Event: NewEvent{UID: newUID, Summary: "x", When: w}}); code(err) != CodeReadOnly+":" {
+		t.Fatalf("403 = %v", err)
+	}
+}
