@@ -118,8 +118,9 @@ export async function refreshEvents(range?: DayRange): Promise<boolean> {
       let queued = 0
       await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.meta, db.eventOutbox], async () => {
         const commands = await db.eventOutbox.toArray()
-        queued = commands.length
-        applyQueued(events, commands)
+        const landed = applyQueued(events, commands)
+        if (landed.length) await db.eventOutbox.bulkDelete(landed)
+        queued = commands.length - landed.length
         await db.calendarEvents.clear()
         await db.calendarSubscriptions.clear()
         await db.calendarEvents.bulkPut([...events.values()])
@@ -140,15 +141,27 @@ export async function refreshEvents(range?: DayRange): Promise<boolean> {
 
 /**
  * Draws the user's queued edits over fetched events (calendar-event-edits D6), so a refresh in
- * the middle of an offline edit does not undo it: a queued delete hides the event.
+ * the middle of an offline edit does not undo it: a queued delete hides the event. A queued
+ * create (calendar-event-create D5) is drawn again until the calendar holds its UID; it returns
+ * the keys of creates that landed, for the caller to drop. A create in flight is never redrawn.
  */
-export function applyQueued(events: Map<string, CalendarEvent>, commands: readonly EventCommand[]): void {
+export function applyQueued(events: Map<string, CalendarEvent>, commands: readonly EventCommand[]): string[] {
+  const landed: string[] = []
   for (const c of commands) {
+    if (c.create) {
+      const uid = c.create.uid
+      const arrived = [...events.values()].some((e) => e.subscriptionId === c.base.subscriptionId && e.uid === uid)
+      if (arrived) {
+        if (!c.sending) landed.push(c.key)
+      } else if (!c.sending && !('delete' in c.patch)) events.set(c.eventId, c.base)
+      continue
+    }
     const ev = events.get(c.eventId)
     if (!ev) continue
     if ('delete' in c.patch) events.delete(c.eventId)
     else events.set(c.eventId, { ...ev, ...c.patch, ...c.next })
   }
+  return landed
 }
 
 /**

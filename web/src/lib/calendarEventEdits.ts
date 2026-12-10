@@ -95,6 +95,10 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
   await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.eventOutbox], async () => {
     const sub = await db.calendarSubscriptions.get(ev.subscriptionId)
     const current = (await db.calendarEvents.get(ev.id)) ?? ev
+    if (current.id.startsWith(PENDING)) {
+      inverse = await changePending(sub?.connectionId, current, change)
+      return
+    }
     if (!sub?.connectionId || !current.rev) throw new Error('event_not_editable')
     const key = commandKey(sub.connectionId, current.id)
     const existing = await db.eventOutbox.get(key)
@@ -118,6 +122,60 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
   if (wait) setTimeout(() => void flushEventEdits(), wait + 50)
   else void flushEventEdits()
   return inverse
+}
+
+/**
+ * A change of an event not yet in the calendar (calendar-event-create D5): merged into its create
+ * before it is sent (a delete cancels it for good); once in flight, it waits and follows the swap.
+ */
+async function changePending(connectionId: string | undefined, current: CalendarEvent, change: EventChange): Promise<CalendarEventPatch | null> {
+  const cmd = connectionId ? await db.eventOutbox.get(commandKey(connectionId, current.id)) : undefined
+  if (!cmd?.create) throw new Error('event_not_editable')
+  if ('delete' in change) {
+    if (cmd.sending) await db.eventOutbox.put({ ...cmd, patch: { delete: true }, next: undefined })
+    else await db.eventOutbox.delete(cmd.key)
+    await db.calendarEvents.delete(current.id)
+    return null
+  }
+  const row = { ...current, ...change }
+  if (cmd.sending) await db.eventOutbox.put({ ...cmd, next: { ...(cmd.next ?? {}), ...change } })
+  else await db.eventOutbox.put({ ...cmd, base: row, create: { ...cmd.create, ...change } })
+  await db.calendarEvents.put(row)
+  return inverseOf(current, change)
+}
+
+/** Cancel a create not yet sent: its command and pending row go. False once it is in flight. */
+async function cancelCreate(key: string): Promise<boolean> {
+  return db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+    const cmd = await db.eventOutbox.get(key)
+    if (!cmd?.create || cmd.sending) return false
+    await db.eventOutbox.delete(key)
+    await db.calendarEvents.delete(cmd.eventId)
+    return true
+  })
+}
+
+/** Create an event and return its Undo: it cancels the create before it is sent, and deletes the event after. */
+export async function createEventUndoable(sub: CalendarSubscription, input: NewEventInput): Promise<() => Promise<void>> {
+  const row = await createEvent(sub, input)
+  const key = commandKey(sub.connectionId!, row.id)
+  return async () => {
+    if (await cancelCreate(key)) return
+    if ((await db.eventOutbox.get(key))?.create) {
+      try {
+        await editEvent(row, { delete: true }) // in flight: the delete follows against the answered id
+        return
+      } catch {
+        // answered in the meantime: delete the event it became, below
+      }
+    }
+    const id = createdIds.get(row.uid)
+    const now = (id ? await db.calendarEvents.get(id) : undefined)
+      ?? await db.calendarEvents.where('subscriptionId').equals(row.subscriptionId).filter((r) => r.uid === row.uid && !r.id.startsWith(PENDING)).first()
+    if (!now) return
+    await editEvent(now, { delete: true }, Date.now() - DELETE_DELAY_MS) // Undo itself was the wait
+    await flushEventEdits()
+  }
 }
 
 /**
@@ -270,6 +328,8 @@ async function sendOne(cmd: EventCommand): Promise<boolean> {
       await db.eventOutbox.delete(cmd.key)
       await db.calendarEvents.delete(res.replaces)
       await db.calendarEvents.put(res.event)
+      // A created event moved by its first edit: its Undo finds the new id.
+      if (createdIds.get(res.event.uid) === res.replaces) createdIds.set(res.event.uid, res.event.id)
       if (latest && 'delete' in latest.patch) {
         // Deleted while the edit was in flight: the delete follows against the new id.
         await db.eventOutbox.put({ ...latest, key: commandKey(cmd.connectionId, res.event.id), eventId: res.event.id, rev: res.event.rev ?? '', base: res.event, sending: false })
