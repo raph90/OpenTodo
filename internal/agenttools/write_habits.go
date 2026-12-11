@@ -211,6 +211,18 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 		return r.planLogAmount(ctx, c, snap, id, t, date, today, *amount)
 	}
 	writes, err := habits.PlanLog(id, t, snap.tasks, date, state, note, stamp(), today)
+	// Clear on an amount habit also zeroes the day's tallies, in the same change set: the day
+	// reads from them, and they can make it a day the records alone do not show.
+	var tallies []opsync.Entity
+	if state == habits.LogClear && habits.Goal(t) > 0 && (err == nil || errors.Is(err, habits.ErrNotADay)) {
+		var lerr error
+		if tallies, lerr = r.list(ctx, c.UserID, "habit_tally", false); lerr != nil {
+			return Plan{}, lerr
+		}
+		if more := habits.PlanClearTallies(id, t, snap.tasks, tallies, date); len(more) > 0 {
+			writes, err = append(writes, more...), nil
+		}
+	}
 	switch {
 	case errors.Is(err, habits.ErrFuture):
 		return Plan{}, toolErr("invalid_input", "date: a day after today cannot be logged; nothing was changed")
@@ -221,10 +233,18 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	case err != nil:
 		return Plan{}, err
 	}
+	byID := map[string]opsync.Entity{}
+	for _, x := range tallies {
+		byID[x.String("id")] = x
+	}
 	var cs ChangeSet
 	for _, w := range writes {
 		ch := Change{Entity: "task", EntityID: w.ID, Create: w.Create, Patch: w.Patch}
-		if cur := snap.task(w.ID); cur != nil && !w.Create {
+		cur := snap.task(w.ID)
+		if w.Entity != "" {
+			ch.Entity, cur = w.Entity, byID[w.ID]
+		}
+		if cur != nil && !w.Create {
 			ch.Base = base(cur, w.Patch)
 		}
 		cs = append(cs, ch)

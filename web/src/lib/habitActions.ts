@@ -291,7 +291,10 @@ export async function setPastDay(seriesId: string, date: string, choice: DayChoi
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const rows = await lineageRows(seriesId)
-  const changes = planPastDay(series, rows, date, choice, now, today)
+  // An amount habit's Clear also zeroes the day's tallies (they are what the day reads from).
+  const ids = lineageOf(series, rows).map((p) => p.task.id)
+  const tallies = choice === 'clear' && habitGoal(series) > 0 ? await db.habitTallies.where('series_id').anyOf(ids).toArray() : []
+  const changes = planPastDay(series, rows, date, choice, now, today, tallies)
   if (!changes) return null
   // Today set done (or tiny) stands for the habit's entries scheduled for today, as a check-in does (fork: habit-scheduled-entry).
   const kept = date === today && (choice === 'done' || choice === 'tiny')
