@@ -235,4 +235,14 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     expect(document.querySelector('[data-reveal-completed]')).toBeNull()
     await r.unmount()
   })
+
+  it('a habit with habit_times fills by its share and reads "1 of 3" (habit-times D6)', async () => {
+    const { project, habit } = await projectWithHabit({ due: { date: TODAY, time: '09:00' }, habit_times: ['09:00', '13:00', '18:00'] } as Partial<Task>)
+    await checkInInstance(habit, null, false, { today: TODAY })
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await waitFor(() => check().querySelector('[data-ring]')?.getAttribute('data-ring') === 'partial', 'the share')
+    expect(check().getAttribute('aria-label')).toContain('1 of 3')
+    await r.unmount()
+  })
 })

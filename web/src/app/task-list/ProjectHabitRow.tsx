@@ -10,8 +10,9 @@ import { NO_TASKS, useLiveTasks } from '../../lib/liveTasks'
 import { useHabitTallies } from '../../lib/localData'
 import { habitTodayMark } from '../../lib/projectHabits'
 import { hasInstances } from '../../lib/habitTimes'
+import { t } from '../../lib/i18n'
 import type { Project, Task } from '../../lib/types'
-import { checkInName, checkStateOf, onCheck } from '../habits/HabitRow'
+import { checkInName, checkStateOf, onCheck, threadDaysOf } from '../habits/HabitRow'
 import { habitHue } from '../habits/habitText'
 import { checkInInstanceWithUndo } from '../habits/habitUndo'
 import { useHabitOptions } from '../habits/useHabitOptions'
@@ -35,10 +36,14 @@ export default function ProjectHabitRow({ task, project, stats, separator, slots
   // An amount habit's circle fills by today's share, as its strip card does (habit-targets D2).
   const tallies = useHabitTallies()
   const goal = habitGoal(task)
-  const share = useMemo(() => (goal > 0 ? Math.min(1, (amountsOf(new Set([task.id]), tallies).get(today) ?? 0) / goal) : undefined), [goal, task.id, tallies, today])
+  const amountShare = useMemo(() => (goal > 0 ? Math.min(1, (amountsOf(new Set([task.id]), tallies).get(today) ?? 0) / goal) : undefined), [goal, task.id, tallies, today])
+  // A habit made of instances fills by today's share and reads "2 of 3", as the board's today (withShares, habit-times D6).
+  const part = useMemo(() => threadDaysOf(task, rows, today, opts, instances).at(-1)?.share, [task, rows, today, opts, instances])
+  const share = amountShare ?? (part && mark !== 'kept' ? part.done / part.total : undefined)
+  const name = checkInName(task, state, today)
   // The time shows in the list's time column only, so the titles line up with the task rows'.
   const time = timeColumn ? localDueOf(task.due)?.time ?? null : null
-  const board = { onCheck: () => (multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state)), checkName: checkInName(task, state, today), later: state === 'later' }
+  const board = { onCheck: () => (multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state)), checkName: part ? `${name}, ${t('{done} of {total}', part)}` : name, later: state === 'later' }
   return (
     <HabitEntryRow entryKey={`habit:${task.id}`} task={task} kept={mark === 'kept'} skipped={mark === 'skipped'} share={share} time={time}
       hue={habitHue(task, project?.color ?? null)} project={project} separator={separator} slotsOff={slotsOff} streak={stats} bind={{ ...bind, ...board }} />
