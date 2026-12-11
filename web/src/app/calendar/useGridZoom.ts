@@ -7,7 +7,7 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
   const [scale, setScale] = useState(DEFAULT_SCALE)
   const live = useRef(scale)
   live.current = scale
-  const pending = useRef<{ minute: number; old: number } | null>(null)
+  const pending = useRef<{ minute: number; old: number; top: number } | null>(null)
 
   const zoomTo = useCallback((next: number, clientY?: number) => {
     const el = scroller.current
@@ -19,7 +19,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
       const box = el.getBoundingClientRect()
       const y = clientY ?? box.top + el.clientHeight / 2
       // Keep a burst's first anchor: only it was measured against the scale the DOM is really drawn at.
-      if (!pending.current) pending.current = { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, old), old }
+      // Its scrollTop too: a grid that shrinks near the bottom clamps the live one before the layout effect reads it.
+      if (!pending.current) pending.current = { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, old), old, top: el.scrollTop }
     }
     live.current = s // several wheel events can arrive before a render: let them compound
     // Back on the scale the DOM shows: React will not re-render, so no anchor may be left for the next zoom.
@@ -32,7 +33,7 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     const el = scroller.current, p = pending.current
     if (!el || !p) return
     pending.current = null
-    el.scrollTop = anchoredScrollTop(el.scrollTop, p.minute, p.old, scale)
+    el.scrollTop = anchoredScrollTop(p.top, p.minute, p.old, scale)
   }, [scale, scroller])
 
   useEffect(() => {

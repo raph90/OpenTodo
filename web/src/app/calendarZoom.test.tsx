@@ -240,6 +240,29 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     expect(scroller().scrollTop).toBeCloseTo(anchoredScrollTop(500, (400 - 100) / MIN_SCALE, MIN_SCALE, next), 6)
     await r.unmount()
   })
+  it('zooming out near the bottom anchors on the scrollTop read before the grid shrank, not the clamped one', async () => {
+    const r = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const el = scroller()
+    const gutter = document.querySelector<HTMLElement>('[data-hour-gutter]')!
+    vi.spyOn(gutter, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 100, height: 0, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON() {} } as DOMRect)
+    // A browser clamps scrollTop to what the grid's height allows: a shorter grid lowers it on its own.
+    let stored = 0
+    const set: number[] = []
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => Math.min(stored, parseFloat(document.querySelector<HTMLElement>('[data-hour-gutter]')!.style.height)),
+      set: (v: number) => { stored = v; set.push(v) },
+    })
+    el.scrollTop = 1000 // near the bottom of the 1152 px grid
+    const e = new WheelEvent('wheel', { deltaY: 10000, bubbles: true, cancelable: true })
+    Object.defineProperty(e, 'ctrlKey', { value: true })
+    Object.defineProperty(e, 'clientY', { value: 300 })
+    act(() => { el.dispatchEvent(e) }) // to the smallest scale: the grid becomes 576 px
+    await waitFor(() => hourTop() === `${MIN_SCALE * 60}px`, 'at the smallest')
+    expect(set.at(-1)).toBeCloseTo(anchoredScrollTop(1000, (300 - 100) / PX_PER_MIN, PX_PER_MIN, MIN_SCALE), 6)
+    await r.unmount()
+  })
   it('a drag at 1.6 px a minute drops at old + px / 1.6, snapped to the quarter hour (Review Focus 1)', async () => {
     const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
     const r = await render(<CalendarView mode="day" date={DATE} />)
