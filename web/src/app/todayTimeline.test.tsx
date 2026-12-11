@@ -242,7 +242,7 @@ describe('a plain habit with several times (habit-times D6)', () => {
     const card = () => document.querySelector<HTMLElement>(`[data-strip-chip="${h}"]`)!
     await waitFor(() => card().querySelector('[data-strip-measure]')?.textContent === '1/3', 'the share in words')
     // A third filled: DayMark draws a share as a conic fill.
-    expect(card().querySelector<HTMLElement>('[style*="conic-gradient"]')!.style.backgroundImage).toContain('120deg')
+    expect(card().querySelector<HTMLElement>('[data-ring="partial"]')!.style.getPropertyValue('--share')).toBe('120deg')
     expect(card().hasAttribute('data-kept-card')).toBe(false)
     // The card checks in the next pending instance (13:00).
     await click(card().querySelector<HTMLElement>('[data-strip-check]')!)
