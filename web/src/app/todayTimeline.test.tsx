@@ -298,7 +298,11 @@ describe('a plain habit with several times (habit-times D6)', () => {
     expect(card()!.hasAttribute('data-kept-card')).toBe(false)
     const rec = await record()
     expect(!rec || !!rec.deleted_at).toBe(true)
-    await undoBatch(bulkToast()!.undoId!)
+    // The rows change when the batch is written; its Undo entry and offer come a few awaits later
+    // (applyBatch, then uncheckWithUndo). Undo the take-back's own offer, not the 18:00 check-in's.
+    await waitFor(() => bulkToast()?.label === 'Check-in taken back', 'the take-back offer')
+    const undone = await undoBatch(bulkToast()!.undoId!)
+    expect(undone).toMatchObject({ label: 'Check-in taken back', skipped: [] })
     await waitFor(() => rowKeys(h).length === 0 && !!card()?.hasAttribute('data-kept-card'), 'kept again')
     expect((await record())?.deleted_at ?? null).toBeNull()
     await r.unmount()
