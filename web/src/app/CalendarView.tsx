@@ -167,7 +167,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const [expanded, setExpanded] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // Below 640 px the Week is a vertical agenda grouped by day (time-blocking "Week on a phone").
-  const wide = useWide(), zoom = useGridZoom(scroller, mode === 'day' || wide) // the time grid's zoom (fork: calendar-zoom)
+  const dragBusy = useRef(() => false), wide = useWide(), zoom = useGridZoom(scroller, mode === 'day' || wide, dragBusy) // the time grid's zoom, held during a drag (fork: calendar-zoom)
   // The Calendar destination remembers Day or Week on this device (ux-overhaul).
   useEffect(() => rememberCalendarMode(mode), [mode])
 
@@ -216,7 +216,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // After a placement from the list: focus back on it, or for a tap placement the list itself back (D2).
   usePlacementReturn(placing, placeFrom, scroller, tap.end)
 
-  const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, onDrop: (id, target) => {
+  const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, busy: dragBusy, onDrop: (id, target) => {
     if (isEventDrag(id)) commitEvent(id, target)
     else if (!commitProjectionDrop(id, target, toHHMM)) commit(id, target)
   } })

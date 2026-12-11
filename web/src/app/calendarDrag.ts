@@ -69,7 +69,7 @@ export interface StartOptions {
  * `onDrop` receives the final target; the caller turns it into one `updateTask` call.
  * `scroller` is the scrollable grid container, scrolled when the pointer nears its edge.
  */
-export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; onDrop: (taskId: string, target: DropTarget) => void }) {
+export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; busy?: React.RefObject<() => boolean>; onDrop: (taskId: string, target: DropTarget) => void }) {
   const [drag, setDragState] = useState<DragState | null>(null)
   /** The latest target, read on drop (state updaters must stay free of side effects). */
   const targetRef = useRef<DropTarget | null>(null)
@@ -78,6 +78,8 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     setDragState(d)
   }, [])
   const pending = useRef<Pending | null>(null)
+  // A press or drag under way (lifted or not) holds the grid's zoom: `grabOffset` is in pixels of its scale (fork: calendar-zoom).
+  if (opts.busy) opts.busy.current = () => pending.current !== null
   const optsRef = useRef(opts)
   optsRef.current = opts
   /** A drag just ended: swallow the click the browser fires next so it does not also open the task. */

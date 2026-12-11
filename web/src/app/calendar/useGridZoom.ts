@@ -4,7 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { setPinching } from './hold'
 import { anchoredScrollTop, clampScale, DEFAULT_SCALE, minuteAtPointer, pinchScale, wheelScale } from '../../lib/gridScale'
 
-export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled: boolean) {
+/** `busy` says a calendar drag is under way: its grab offset is in pixels of the scale it began at, so nothing zooms. */
+export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled: boolean, busy?: RefObject<() => boolean>) {
   const [scale, setScale] = useState(DEFAULT_SCALE)
   const live = useRef(scale)
   live.current = scale
@@ -14,7 +15,7 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     const el = scroller.current
     const old = live.current
     const s = clampScale(next)
-    if (s === old) return
+    if (s === old || busy?.current()) return
     const gutter = el?.querySelector<HTMLElement>('[data-hour-gutter]')
     if (el && gutter) {
       const box = el.getBoundingClientRect()
@@ -27,7 +28,7 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     // Back on the scale the DOM shows: React will not re-render, so no anchor may be left for the next zoom.
     if (pending.current && s === pending.current.old) pending.current = null
     setScale(s)
-  }, [scroller])
+  }, [scroller, busy])
 
   // After the grid has redrawn at the new scale, move the scroll so the anchored minute is where it was.
   useLayoutEffect(() => {

@@ -326,6 +326,32 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     expect((await getTask(id))?.due).toEqual({ date: DATE, time: '13:00' })
     await r.unmount()
   })
+  it('Ctrl + wheel during a mouse drag does not zoom, and the drop lands where the pointer is', async () => {
+    const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
+    const y = (minutes: number) => minutes * PX_PER_MIN
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+      if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
+      return box(0, y(24 * 60))
+    })
+    document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)
+    const mouse = (target: EventTarget, type: string, clientY: number) =>
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 50, clientY })) })
+    const grab = y(10 * 60 + 30), px = y(3 * 60) // three hours down: 13:00
+    await mouse(r.container.querySelector(`[data-block="${id}"]`)!, 'pointerdown', grab)
+    await mouse(window, 'pointermove', grab + px / 2)
+    const e = wheel(scroller(), -100 * Math.log(2) / Math.log(1.1), { ctrlKey: true })
+    expect(e.defaultPrevented).toBe(true) // still no page zoom
+    await act(async () => {})
+    expect(hourTop()).toBe('48px')
+    await mouse(window, 'pointermove', grab + px)
+    await mouse(window, 'pointerup', grab + px)
+    await waitFor(async () => (await getTask(id))?.due?.time !== '10:00', 'dropped')
+    expect((await getTask(id))?.due).toEqual({ date: DATE, time: '13:00' })
+    await r.unmount()
+  })
   it('the menu makes time slots larger, smaller and back to default; limits disable their item (Z7)', async () => {
     const r = await render(<CalendarView mode="week" date={DATE} />)
     await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
