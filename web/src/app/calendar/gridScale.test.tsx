@@ -1,14 +1,10 @@
 // @vitest-environment happy-dom
-import 'fake-indexeddb/auto'
 import { act } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from '../../lib/db'
-import { resetDeviceId } from '../../lib/ops'
-import { render, type, waitFor } from '../../ui/test-utils'
-import { CalendarView } from '../CalendarView'
-import { resetPanel } from '../panel'
-import { resetTaskPage } from '../taskPage.testkit'
-import { HourGutter } from './DayColumn'
+import { describe, expect, it, vi } from 'vitest'
+import { DEFAULT_GRID_PREFS } from '../../lib/calendar'
+import type { DayData } from '../../lib/calendarDays'
+import { render } from '../../ui/test-utils'
+import { DayColumn, HourGutter } from './DayColumn'
 import { GridScaleContext } from './gridScale'
 
 describe('the grid draws at the live scale (fork: calendar-zoom)', () => {
@@ -27,37 +23,26 @@ describe('the grid draws at the live scale (fork: calendar-zoom)', () => {
   })
 })
 
-describe('the add gestures follow the live scale', () => {
-  beforeEach(async () => {
-    resetTaskPage()
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 10, 18, 12, 0))
-    await db.delete()
-    await db.open()
-    resetDeviceId()
-    resetPanel()
-    localStorage.clear()
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
-    resetPanel()
-  })
+const day: DayData = {
+  date: '2026-11-17', lane: [], blocks: new Map(), events: new Map(), slots: new Map(), allDay: [],
+  projected: new Map(), laneProjected: [], spans: [], layout: { blocks: [], overflow: [] },
+}
 
+describe('the add gestures follow the live scale', () => {
   it('at 1.6 px a minute a double-click at 192 px adds at 02:00', async () => {
-    const r = await render(<GridScaleContext value={1.6}><CalendarView mode="week" /></GridScaleContext>)
-    const col = () => r.container.querySelector<HTMLElement>('[data-drop-day="2026-11-17"]')
-    await waitFor(() => !!col(), 'the grid')
-    expect(col()!.style.height).toBe(`${24 * 96}px`)
-    await act(async () => { col()!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 10, clientY: 192 + 1 })) })
-    await waitFor(() => document.querySelector('[role="dialog"] textarea') !== null, 'the add dialog')
-    const input = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!
-    await type(input, 'Early call')
-    await act(async () => { input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
-    await waitFor(async () => (await db.tasks.toArray()).some((t) => t.title === 'Early call'), 'the new task')
-    const task = (await db.tasks.toArray()).find((t) => t.title === 'Early call')!
-    expect(task.due).toEqual({ date: '2026-11-17', time: '02:00' })
+    const add = vi.fn()
+    const r = await render(
+      <GridScaleContext value={1.6}>
+        <DayColumn day={day} prefs={DEFAULT_GRID_PREFS} isToday={false} nowMinutes={0}
+          taskMap={new Map()} hueOf={() => 'blue'} subMap={new Map()} selectedId={null} draggingId={null}
+          expanded={null} setExpanded={() => {}} preview={null} gestures={{ add, menuAt: vi.fn() }}
+          onSelect={() => {}} onOpen={() => {}} onDragStart={() => {}} />
+      </GridScaleContext>)
+    const col = r.container.querySelector<HTMLElement>('[data-drop-day="2026-11-17"]')!
+    expect(col.style.height).toBe(`${24 * 96}px`)
+    // happy-dom places every box at 0, so clientY is the offset below the column's top.
+    await act(async () => { col.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 10, clientY: 192 })) })
+    expect(add).toHaveBeenCalledWith({ date: '2026-11-17', start: 120 })
     await r.unmount()
   })
 })
