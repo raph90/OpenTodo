@@ -30,7 +30,7 @@ export function HabitTimesField({ times, onTimes, before, onBefore, error, expla
               <IconButton icon="x" size="sm" label={time ? t('Remove {time}', { time: formatTime(time, resolved) }) : t('Remove this time')} onClick={() => onTimes(times.filter((_, j) => j !== i))} />
             </div>
           ))}
-          <Button type="button" variant="ghost" size="sm" icon="plus" disabled={times.length >= MAX_HABIT_TIMES} onClick={() => onTimes([...times, null])} data-habit-time-add>{t('Add time')}</Button>
+          <Button type="button" variant="ghost" size="sm" icon="plus" disabled={times.length >= MAX_HABIT_TIMES} onClick={() => onTimes([...times, null])} data-habit-time-add>{t('Add a time')}</Button>
         </div>
       </Field>
       {times.some(Boolean) && (

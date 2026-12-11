@@ -173,6 +173,8 @@ describe('Remind me in the form', () => {
 // habit-times D5, D7: the form's Times and its one Remind setting.
 const timeInputs = () => [...document.querySelectorAll<HTMLInputElement>('[data-habit-time-list] [data-habit-time] input')]
 async function addTime(text: string) {
+  // Its own key (T10.1): "Add time" elsewhere means adding a duration.
+  expect(document.querySelector('[data-habit-time-add]')!.textContent).toBe('Add a time')
   await click(document.querySelector<HTMLElement>('[data-habit-time-add]')!)
   const input = timeInputs().at(-1)!
   await type(input, text)
