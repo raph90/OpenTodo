@@ -18,6 +18,8 @@ type graphEvents struct {
 	g *Graph
 	// zone is the mailbox's zone (IANA, "" for UTC).
 	zone string
+	// conn is the connection's id, for a create's transactionId.
+	conn string
 }
 
 const graphEventSelect = "id,subject,start,end,isAllDay,showAs,type,isOrganizer,attendees,location,lastModifiedDateTime"

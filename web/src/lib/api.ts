@@ -21,7 +21,7 @@ import type {
   AccountRole, ActivityPage, AttachmentLimits, AttachmentSettings, StorageStatus, CalendarEvent, CalendarFeed, CalendarSubscription, AdminUser, AppNotification, AuditEvent, AuditFilters, AuditSettings, AuthStatus, LinkedIdentity, OidcSettings, OidcSettingsInput, OidcStatus, OidcTestResult, BackupSecretFlags, BackupSecretUpdate, BackupSettings, BackupStatus, RestoreArchive, RestoreSource, RestoreState, StagedRestore, ImportItem, ImportJob, ImportOptions, ImportPreview, Invitation, InvitationPreview, LoginResult, HistoryPage, PendingSignup, SmtpSettings, SmtpSettingsInput, SmtpTestResult, Membership, MfaPolicy, ProjectInvite, ProjectInvitePreview, MfaStatus, Op, Passkey, ProjectRole, PurgeCounts, PushNotify, PushSubscriptionStatus, PushTestResponse, ResetPreview, SyncResponse, TrustedDevice, User, PublicLink, PublicList,
   MemberInvitation, PendingAnswer, SubprojectsResult,
   Webhook, WebhookDelivery, WebhookEvent, WebhookInput, IssueActionResult, IssueConnection, IssueConnectionInput,
-  CalendarConnection, CalendarConnectionPatch, CalendarEventPatch, CalendarSyncRun, SyncScope, GoogleClientSetting, MicrosoftClientSetting,
+  CalendarConnection, CalendarConnectionPatch, CalendarEventPatch, NewCalendarEvent, CalendarSyncRun, SyncScope, GoogleClientSetting, MicrosoftClientSetting,
   OwnTaskPage, PublishTaskPageInput, TaskPageCreated, TaskPageStatus,
   AutomationsSetting, RuleRun, RulesStatus, RoutineCatalogueEntry, RoutineInboxRun, RoutineRun, RoutineTestResult, RoutineStep, RuleCondition, RuleTrigger,
   RoutineAIUsage, RoutineProposal, RoutineProposalApplied,
@@ -626,6 +626,8 @@ export const api = {
     request<void>('DELETE', `${eventPath(connectionId, eventId)}?rev=${encodeURIComponent(rev)}`),
   undoCalendarEvent: (connectionId: string, eventId: string) =>
     request<{ event: CalendarEvent; replaces: string }>('POST', `${eventPath(connectionId, eventId)}/undo`),
+  createCalendarEvent: (connectionId: string, body: NewCalendarEvent) =>
+    request<{ event: CalendarEvent }>('POST', `/api/v1/calendar-sync/connections/${encodeURIComponent(connectionId)}/events`, body),
   calendarFeed: () => request<{ feed: CalendarFeed | null }>('GET', '/api/v1/calendar-feeds/feed'),
   rotateCalendarFeed: () => request<{ feed: CalendarFeed; url: string }>('POST', '/api/v1/calendar-feeds/feed'),
   revokeCalendarFeed: () => request<void>('DELETE', '/api/v1/calendar-feeds/feed'),

@@ -7631,6 +7631,7 @@
   "Shorten / lengthen the selected task or event by 15 minutes": "選択中のタスクまたは予定を15分短く／長くする",
   "Someone else organised this event": "この予定は他の人が主催しています",
   "Start the selected task or event 15 minutes earlier / later, keeping the end": "選択中のタスクまたは予定の開始を15分前／後にずらす（終了はそのまま）",
+  "This calendar did not accept the event": "このカレンダーはイベントを受け付けませんでした",
   "This calendar is read-only": "このカレンダーは読み取り専用です",
   "This event can be changed after the next sync": "この予定は次の同期の後に変更できます",
   "This event cannot be changed from OpenTodo": "この予定は OpenTodo からは変更できません",
@@ -8074,5 +8075,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "スマートフォン画面の下部にある3つの移動先。このデバイスのみ。",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, other {あと#ステップ}}",
   "+{n} blocked": "+{n}件ブロック中",
-  "Collapse waiting steps": "待機中のステップを折りたたむ"
+  "Collapse waiting steps": "待機中のステップを折りたたむ",
+  "New event": "新しい予定",
+  "New event here…": "ここに予定を追加…",
+  "Created {title}": "{title} を作成しました"
 }

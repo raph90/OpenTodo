@@ -54,6 +54,8 @@ type EventResult struct {
 	Event    calfeed.EventRow
 	Replaces string
 	Provider string
+	// Existed: a create found the event already written (200, not 201).
+	Existed bool
 }
 
 // Rev is the opaque version served for an ETag.

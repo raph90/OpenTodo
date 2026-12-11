@@ -149,6 +149,8 @@ type EventState struct {
 	Ref    EventRef
 	Events []calfeed.Event
 	Locked string
+	// Existed: a create found the same event already written (a retry, calendar-event-create D2).
+	Existed bool
 }
 
 // EventWriter changes events of one connection's calendars. Every write is
@@ -159,6 +161,9 @@ type EventWriter interface {
 	Update(ctx context.Context, ref EventRef, edit EventEdit, now time.Time) (EventState, error)
 	// Delete removes the event while it still has ref.ETag.
 	Delete(ctx context.Context, ref EventRef) error
+	// Create writes a new single event into calendar once, never over an
+	// existing object (calendar-event-create D2, D4).
+	Create(ctx context.Context, calendar string, ev NewEvent, now time.Time) (EventState, error)
 }
 
 // Errors of an EventWriter.
@@ -182,7 +187,7 @@ func (w *Worker) eventWriter(ctx context.Context, c *Connection) (EventWriter, e
 		if err != nil {
 			return nil, err
 		}
-		return &graphEvents{g: g, zone: c.mailboxZone()}, nil
+		return &graphEvents{g: g, zone: c.mailboxZone(), conn: c.ID}, nil
 	}
 	dav, err := w.Client(ctx, c)
 	if err != nil {

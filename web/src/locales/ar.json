@@ -5513,6 +5513,7 @@
   "This browser does not support push notifications.": "لا يدعم هذا المتصفح الإشعارات الفورية.",
   "This browser has no speech recognition, so voice capture is not available here.": "لا يملك هذا المتصفح تعرّفًا على الكلام، لذا التقاط الصوت غير متاح هنا.",
   "This browser refused the push subscription ({detail}). Private windows and some browsers cannot receive push; reminders still appear inside the app.": "رفض هذا المتصفح الاشتراك في الإشعارات الفورية ({detail}). لا تستطيع النوافذ الخاصة وبعض المتصفحات تلقي الإشعارات الفورية؛ تظل التذكيرات تظهر داخل التطبيق.",
+  "This calendar did not accept the event": "لم يقبل هذا التقويم الحدث",
   "This calendar is read-only": "هذا التقويم للقراءة فقط",
   "This change could not be saved.": "تعذّر حفظ هذا التغيير.",
   "This change needs a recent sign-in. Enter your current code from your authenticator app to continue.": "يحتاج هذا التغيير إلى تسجيل دخول حديث. أدخل رمزك الحالي من تطبيق المصادقة للمتابعة.",
@@ -8074,5 +8075,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "الوجهات الثلاث أسفل شاشة الهاتف. هذا الجهاز فقط.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, zero {+# خطوات أخرى} one {+خطوة أخرى} two {+خطوتان أخريان} few {+# خطوات أخرى} many {+# خطوة أخرى} other {+# خطوة أخرى}}",
   "+{n} blocked": "+{n} محظورة",
-  "Collapse waiting steps": "طي الخطوات المنتظرة"
+  "Collapse waiting steps": "طي الخطوات المنتظرة",
+  "New event": "حدث جديد",
+  "New event here…": "إضافة حدث هنا…",
+  "Created {title}": "تم إنشاء {title}"
 }

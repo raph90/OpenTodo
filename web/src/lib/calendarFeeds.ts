@@ -118,8 +118,10 @@ export async function refreshEvents(range?: DayRange): Promise<boolean> {
       let queued = 0
       await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.meta, db.eventOutbox], async () => {
         const commands = await db.eventOutbox.toArray()
-        queued = commands.length
-        applyQueued(events, commands)
+        const { landed, follow } = applyQueued(events, commands)
+        if (landed.length) await db.eventOutbox.bulkDelete(landed)
+        if (follow.length) await db.eventOutbox.bulkPut(follow)
+        queued = commands.length - landed.length + follow.length
         await db.calendarEvents.clear()
         await db.calendarSubscriptions.clear()
         await db.calendarEvents.bulkPut([...events.values()])
@@ -140,15 +142,39 @@ export async function refreshEvents(range?: DayRange): Promise<boolean> {
 
 /**
  * Draws the user's queued edits over fetched events (calendar-event-edits D6), so a refresh in
- * the middle of an offline edit does not undo it: a queued delete hides the event.
+ * the middle of an offline edit does not undo it: a queued delete hides the event. A queued
+ * create (calendar-event-create D5) is drawn again until the calendar holds its UID. Then it
+ * landed: its key is returned for the caller to drop, and a change or delete made after it was
+ * sent becomes a follow-up command against the calendar's id, returned for the caller to put
+ * (final review I1). A create in flight is never redrawn; its answer does that.
  */
-export function applyQueued(events: Map<string, CalendarEvent>, commands: readonly EventCommand[]): void {
+export function applyQueued(events: Map<string, CalendarEvent>, commands: readonly EventCommand[]): { landed: string[]; follow: EventCommand[] } {
+  const landed: string[] = []
+  const follow: EventCommand[] = []
   for (const c of commands) {
+    if (c.create) {
+      if (c.sending) continue
+      const uid = c.create.uid
+      const del = 'delete' in c.patch
+      const arrived = [...events.values()].find((e) => e.subscriptionId === c.base.subscriptionId && e.uid === uid)
+      if (!arrived) {
+        if (!del) events.set(c.eventId, { ...c.base, ...c.next })
+        continue
+      }
+      landed.push(c.key)
+      if (!del && !c.next) continue
+      const patch = del ? { delete: true as const } : c.next!
+      follow.push({ key: `${c.connectionId}:${arrived.id}`, connectionId: c.connectionId, eventId: arrived.id, rev: arrived.rev ?? '', base: arrived, patch, notBefore: del ? c.notBefore : Date.now() })
+      if (del) events.delete(arrived.id)
+      else events.set(arrived.id, { ...arrived, ...c.next })
+      continue
+    }
     const ev = events.get(c.eventId)
     if (!ev) continue
     if ('delete' in c.patch) events.delete(c.eventId)
     else events.set(c.eventId, { ...ev, ...c.patch, ...c.next })
   }
+  return { landed, follow }
 }
 
 /**
