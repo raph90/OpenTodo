@@ -7,7 +7,7 @@ import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
-import { checkIn, setPastDay, skipToday } from '../../lib/habitActions'
+import { checkIn, makeHabit, setPastDay, skipToday } from '../../lib/habitActions'
 import { habitExtraReminderId, habitReminderId } from '../../lib/habitReminders'
 import { applyReminderAction } from '../../lib/shellActions'
 import { checkInInstance, moveInstance, skipInstance } from '../../lib/habitInstanceActions'
@@ -285,4 +285,21 @@ it('Move to… from a moved instance\'s Today row prefills its moved time; confi
   await flush()
   expect((await db.habitInstances.get(instanceId(h, T, '09:00')))?.moved_to).toBe('15:00')
   await r.unmount()
+})
+
+// C10/C18: saving the form answers the moved instances' one-off reminders in the same batch (D5).
+it('saving Remind Off deletes a moved instance\'s one-off reminder; a new lead time moves its fire time; one Undo', async () => {
+  const h = await reminding()
+  await moveInstance(h, '13:00', '16:30', { today: T })
+  const rid = instanceReminderId(instanceId(h, T, '13:00'))
+  expect((await db.reminders.get(rid))?.fire_at).toBe(at(16, 30))
+  const form = { title: 'Stretch', rule: 'every day', tiny: '', anchor: '', part: null, times: ['09:00', '13:00', '18:00'] }
+  await makeHabit(h, { ...form, remindBefore: 15 }, T)
+  expect((await db.reminders.get(rid))?.fire_at).toBe(at(16, 15))
+  expect((await db.reminders.get(rid))?.deleted_at ?? null).toBeNull()
+  const off = await makeHabit(h, { ...form, remindBefore: null }, T)
+  expect((await db.reminders.get(rid))?.deleted_at).toBeTruthy()
+  expect((await db.reminders.get(habitReminderId(h)))?.deleted_at).toBeTruthy()
+  await undoBatch(off!.entry!.id)
+  expect((await db.reminders.get(rid))?.deleted_at ?? null).toBeNull()
 })

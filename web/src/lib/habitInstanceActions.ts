@@ -4,8 +4,7 @@ import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
 import { completesDay, dayInstances, nextPending, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
-import { habitTimesOf, hasInstances, instanceReminderId, movedReminderTime, remindBeforeOf } from './habitTimes'
-import { dueInstant } from './reminderTime'
+import { habitTimesOf, hasInstances, instanceReminderId, planMovedReminder, remindBeforeOf } from './habitTimes'
 import type { Change } from './ops'
 import type { Reminder, Task } from './types'
 import { logicalToday } from './dates'
@@ -26,14 +25,8 @@ async function load(seriesId: string, date: string) {
 
 /** The one-off reminder of a moved instance (D5): set at its new time when the habit reminds, taken back with the move. */
 function movedReminder(seriesId: string, today: string, target: DayInstance, to: string | null, series: Task, reminders: readonly Reminder[], now: number): Change[] {
-  const id = instanceReminderId(target.id)
-  const own = reminders.find((r) => r.id === id && !r.deleted_at)
-  const before = remindBeforeOf(series, reminders.filter((r) => !r.deleted_at))
-  // None when the habit does not remind, or the new time is already past (it would fire at once).
-  const fire_at = to === null || before === null ? null : dueInstant({ date: today, time: movedReminderTime(to, before) })
-  if (fire_at === null || fire_at <= now) return own ? [{ entity: 'reminder', entityId: id, patch: { deleted_at: now } }] : []
-  const live = { kind: 'absolute', offset_minutes: null, fire_at, delivered_at: null, dismissed_at: null, deleted_at: null }
-  return [{ entity: 'reminder', entityId: id, patch: own ? live : { task_id: seriesId, created_at: now, ...live } }]
+  const own = reminders.find((r) => r.id === instanceReminderId(target.id))
+  return planMovedReminder(seriesId, today, target.id, to, remindBeforeOf(series, reminders.filter((r) => !r.deleted_at)), own, now)
 }
 
 const kept = (s: InstanceState) => s === 'done' || s === 'tiny'

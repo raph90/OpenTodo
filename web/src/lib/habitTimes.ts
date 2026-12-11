@@ -5,7 +5,7 @@ import { habitGoal } from './habits'
 import { habitExtraReminderId, habitReminderId, hhmmOf, MAX_REMIND_ALSO, minutesOf, remindAlsoOf, remindTimeOf } from './habitReminders'
 import { nameId } from './ids'
 import type { Change } from './ops'
-import { relativeFireAt } from './reminderTime'
+import { dueInstant, relativeFireAt } from './reminderTime'
 import type { Due, Reminder, Task } from './types'
 
 export const MAX_HABIT_TIMES = 1 + MAX_REMIND_ALSO
@@ -74,3 +74,18 @@ export const instanceReminderId = (instanceId: string): string => nameId('habit-
 
 /** The time a one-off reminder fires for an instance moved to `to`: `before` minutes ahead, never before midnight. */
 export const movedReminderTime = (to: string, before: number): string => hhmmOf(Math.max(0, minutesOf(to) - before))
+
+/**
+ * The writes of a moved instance's one-off reminder (D5): set `before` minutes ahead of `to` on
+ * `date` while the habit reminds (`before` not null) and that is still ahead, else taken back.
+ * None when the reminder already stands so. `own`: the instance's one-off, when it has one.
+ */
+export function planMovedReminder(seriesId: string, date: string, instanceId: string, to: string | null, before: RemindBefore, own: Reminder | undefined, now: number): Change[] {
+  const id = instanceReminderId(instanceId)
+  const live = own && !own.deleted_at ? own : undefined
+  const fire_at = to === null || before === null ? null : dueInstant({ date, time: movedReminderTime(to, before) })
+  if (fire_at === null || fire_at <= now) return live ? [{ entity: 'reminder', entityId: id, patch: { deleted_at: now } }] : []
+  if (live && live.kind === 'absolute' && live.fire_at === fire_at && live.delivered_at == null && live.dismissed_at == null) return []
+  const patch = { kind: 'absolute', offset_minutes: null, fire_at, delivered_at: null, dismissed_at: null, deleted_at: null }
+  return [{ entity: 'reminder', entityId: id, patch: own ? patch : { task_id: seriesId, created_at: now, ...patch } }]
+}

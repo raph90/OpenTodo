@@ -17,7 +17,7 @@ import { canonicalOf, compatibleRule, firstOccurrence, parseRule } from './recur
 import { recordFields, seriesBudget } from './recurring'
 import { copyReminders } from './seriesPlan'
 import { endedRule } from './seriesSplit'
-import type { Due, Reminder, Task } from './types'
+import type { Due, HabitInstance, Reminder, Task } from './types'
 import { applyBatch } from './undo'
 import type { ProposedChange } from './assistantTypes'
 import { t } from './i18n'
@@ -28,7 +28,7 @@ import type { DayChoice } from './habitLog'
 import { planLog, planPastDay, planUncheck } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 import { dayInstances, planInstance } from './habitInstances'
-import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
+import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
 function lastScheduledBefore(series: Task, today: string): string | null {
@@ -171,13 +171,25 @@ export function planRemind(taskId: string, due: Due, remindAt: string | null, re
  * The writes of the form's Times (habit-times D5, D7) for a habit whose due is `due`:
  * `habit_times`, the due time at the first time (none without times) and one reminder per time.
  */
-function planTimes(taskId: string, due: Due, input: HabitInput & { times: string[] }, reminders: readonly Reminder[], now: number): { patch: Record<string, unknown>; changes: Change[] } {
+function planTimes(taskId: string, due: Due, input: HabitInput & { times: string[] }, reminders: readonly Reminder[], now: number): { patch: Record<string, unknown>; changes: Change[]; times: string[]; before: RemindBefore } {
   const times = normaliseTimes(input.times)
   const { time: _time, ...date } = due
   const next: Due = times.length ? { ...due, time: times[0] } : date
   const before = input.remindBefore !== undefined ? input.remindBefore : remindBeforeOf({ id: taskId }, reminders)
   const patch: Record<string, unknown> = { habit_times: times, ...(next.time !== due.time ? { due: next } : {}) }
-  return { patch, changes: planTimesReminders(taskId, next, times, before, reminders, now) }
+  return { patch, changes: planTimesReminders(taskId, next, times, before, reminders, now), times, before }
+}
+
+/**
+ * The one-off reminders of today's moved instances after a form save (D5): each follows the
+ * saved lead time, and goes with Remind Off, once the instance is answered, or when the habit
+ * is no longer made of instances.
+ */
+function planMovedReminders(taskId: string, today: string, instances: boolean, before: RemindBefore, records: readonly HabitInstance[], reminders: readonly Reminder[], now: number): Change[] {
+  return records.filter((r) => r.series_id === taskId && r.date === today && !r.deleted_at && r.moved_to).flatMap((r) => {
+    const to = instances && r.outcome === 'open' ? r.moved_to : null
+    return planMovedReminder(taskId, today, r.id, to, before, reminders.find((x) => x.id === instanceReminderId(r.id)), now)
+  })
 }
 
 /** Why a habit cannot be made from a rule: none (ok), not a valid rule, or a completion-relative rule. */
@@ -206,7 +218,7 @@ function habitPatch(input: HabitInput): Record<string, unknown> {
  * tiny version, anchor and part of the day in the same batch. Null for a
  * completion-relative or invalid rule (the form asks for a calendar rule first).
  */
-export function planMakeHabit(task: Task, input: HabitInput, today: string, reminders: readonly Reminder[] = [], now = Date.now()): Change[] | null {
+export function planMakeHabit(task: Task, input: HabitInput, today: string, reminders: readonly Reminder[] = [], now = Date.now(), records: readonly HabitInstance[] = []): Change[] | null {
   if (habitRuleProblem(input.rule)) return null
   const p = parseRule(input.rule)
   if (!p.ok) return null
@@ -219,7 +231,9 @@ export function planMakeHabit(task: Task, input: HabitInput, today: string, remi
   const own = reminders.filter((r) => r.task_id === task.id)
   if (input.times !== undefined) {
     const timed = planTimes(task.id, due, { ...input, times: input.times }, own, now)
-    return [{ entity: 'task', entityId: task.id, patch: { ...patch, ...timed.patch } }, ...timed.changes]
+    const instances = hasInstances({ habit_times: timed.times, habit_amount: (patch.habit_amount as number | undefined) ?? task.habit_amount }, timed.times)
+    const moved = planMovedReminders(task.id, today, instances, timed.before, records, own, now)
+    return [{ entity: 'task', entityId: task.id, patch: { ...patch, ...timed.patch } }, ...timed.changes, ...moved]
   }
   if (input.remindAt === undefined && input.remindAlso === undefined) return [{ entity: 'task', entityId: task.id, patch }]
   const remind = input.remindAt === undefined ? { due: undefined, changes: [] as Change[] } : planRemind(task.id, due, input.remindAt, own, now)
@@ -415,7 +429,9 @@ export async function createHabit(input: HabitInput) {
 export async function makeHabit(taskId: string, input: HabitInput, today = logicalToday()) {
   const task = await db.tasks.get(taskId)
   const reminders = input.remindAt !== undefined || input.remindAlso !== undefined || input.times !== undefined ? await db.reminders.where('task_id').equals(taskId).toArray() : []
-  const changes = task ? planMakeHabit(task, input, today, reminders) : null
+  // Today's instance records, whose moved one-off reminders the Times follow (habit-times D5).
+  const records = input.times !== undefined ? await db.habitInstances.where('series_id').equals(taskId).toArray() : []
+  const changes = task ? planMakeHabit(task, input, today, reminders, Date.now(), records) : null
   return changes ? apply(changes, task?.habit ? t('Habit saved') : t('Habit created')) : null
 }
 
