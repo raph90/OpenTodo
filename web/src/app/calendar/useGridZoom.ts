@@ -1,6 +1,7 @@
 // Ctrl/⌘ + wheel and a two-finger pinch over the Day/Week grid change its hour height, keeping
 // the minute under the pointer in place (fork: calendar-zoom Z4–Z6). State only: leaving resets it (Z2).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { setPinching } from './hold'
 import { anchoredScrollTop, clampScale, DEFAULT_SCALE, minuteAtPointer, pinchScale, wheelScale } from '../../lib/gridScale'
 
 export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled: boolean) {
@@ -50,7 +51,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     const down = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-      if (touches.size === 2) start = { dist: dist(), scale: live.current }
+      // A pinch: the first finger's long press must not open "Add here" mid-gesture (Z8).
+      if (touches.size === 2) { start = { dist: dist(), scale: live.current }; setPinching(true) }
     }
     const move = (e: PointerEvent) => {
       if (!touches.has(e.pointerId)) return
@@ -60,13 +62,17 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
         zoomTo(pinchScale(start.scale, start.dist, dist()), (a.y + b.y) / 2)
       }
     }
-    const up = (e: PointerEvent) => { touches.delete(e.pointerId); if (touches.size < 2) start = null }
+    const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId)
+      if (touches.size < 2 && start) { start = null; setPinching(false) }
+    }
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
     return () => {
+      if (start) setPinching(false)
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)

@@ -11,6 +11,7 @@ import { createSlot } from '../lib/slots'
 import { click, render, waitFor } from '../ui/test-utils'
 import { anchoredScrollTop, MIN_SCALE, wheelScale } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
+import { HOLD_MS } from './calendar/hold'
 import { GRID_HEIGHT, PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
 import { resetTaskPage } from './taskPage.testkit'
@@ -261,6 +262,26 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     act(() => { el.dispatchEvent(e) }) // to the smallest scale: the grid becomes 576 px
     await waitFor(() => hourTop() === `${MIN_SCALE * 60}px`, 'at the smallest')
     expect(set.at(-1)).toBeCloseTo(anchoredScrollTop(1000, (300 - 100) / PX_PER_MIN, PX_PER_MIN, MIN_SCALE), 6)
+    await r.unmount()
+  })
+  it('a pinch on empty grid never opens "Add here": the first finger\'s long press ends when the second lands', async () => {
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => !!document.querySelector(`[data-drop-day="${DATE}"]`), 'the grid')
+    const col = document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)!
+    const touch = (type: string, pointerId: number, clientY: number) =>
+      act(() => { col.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX: 10, clientY })) })
+    const menuItem = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent?.includes(name))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    touch('pointerdown', 1, 400)
+    touch('pointerdown', 2, 500)
+    act(() => { vi.advanceTimersByTime(HOLD_MS + 100) }) // both fingers held still past a long press
+    vi.useRealTimers()
+    // The menu loads lazily: give it the time it would take to show.
+    const t0 = performance.now()
+    await waitFor(() => performance.now() - t0 > 300, 'time for a menu to load')
+    expect(menuItem('Add task here')).toBeUndefined()
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, pointerType: 'touch' }))
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true }))
     await r.unmount()
   })
   it('a drag at 1.6 px a minute drops at old + px / 1.6, snapped to the quarter hour (Review Focus 1)', async () => {
