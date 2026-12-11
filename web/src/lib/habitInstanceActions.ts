@@ -76,8 +76,9 @@ export const checkInInstance = (seriesId: string, time: string | null, tiny = fa
 /**
  * Done on a reminder notification (I1, D3/D8): on a habit made of instances it checks in the
  * instance that reminder serves (the habit's reminder the first time, its n-th later reminder the
- * n-th time, a moved instance's one-off that instance), else the next pending one; an instance
- * already checked in or skipped is left alone. Any other habit checks in as before.
+ * n-th time, or the record standing in for that time; a moved instance's one-off that instance).
+ * A time's reminder that serves nothing does nothing; any other reminder checks in the next
+ * pending one. An instance already checked in or skipped is left alone. Any other habit checks in as before.
  */
 export async function checkInFromReminder(seriesId: string, reminderId: string, o: Opts = {}) {
   const today = o.today ?? logicalToday()
@@ -85,7 +86,10 @@ export async function checkInFromReminder(seriesId: string, reminderId: string, 
   if (!s) return null
   if (!hasInstances(s.series, s.times)) return checkIn(seriesId, false, { today, now: o.now })
   const k = [habitReminderId(seriesId), ...s.times.slice(1).map((_, n) => habitExtraReminderId(seriesId, n + 1))].indexOf(reminderId)
-  const target = k >= 0 ? s.list.find((i) => i.time === s.times[k]) : s.list.find((i) => instanceReminderId(i.id) === reminderId)
+  // A time's reminder acts on its instance, else on the record standing in for it since a Times edit; neither: nothing.
+  const target = k >= 0
+    ? s.list.find((i) => i.time === s.times[k]) ?? s.list.find((i) => i.standsFor === s.times[k])
+    : s.list.find((i) => instanceReminderId(i.id) === reminderId)
   if ((k >= 0 && !target) || (target && target.state !== 'pending')) return null
   return checkInInstance(seriesId, target?.time ?? null, false, { today, now: o.now })
 }

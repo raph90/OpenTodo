@@ -247,3 +247,19 @@ it('moving an instance to a time already past sets no one-off reminder', async (
   expect((await db.habitInstances.get(instanceId(h, T, '13:00')))?.moved_to).toBe('08:00')
   expect(await db.reminders.get(instanceReminderId(instanceId(h, T, '13:00')))).toBeUndefined()
 })
+
+// C2: after a Times edit, a reminder whose time has no literal instance acts on its stand-in (dayInstances' matching), never another instance.
+it('Done on a reminder whose time a stand-in now serves acts on that stand-in, or on nothing', async () => {
+  const h = await reminding()
+  await checkInInstance(h, '09:00', false, { today: T })
+  await moveInstance(h, '13:00', '13:30', { today: T })
+  // 09:00 (done) stands in for 10:00, 13:00 (moved, pending) for 14:00.
+  await updateTask(h, { habit_times: ['10:00', '14:00', '18:00'] })
+  expect(await applyReminderAction(habitReminderId(h), 'done', at(10, 1))).toBe(true)
+  expect(await db.habitInstances.get(instanceId(h, T, '18:00'))).toBeUndefined()
+  expect(await db.habitInstances.get(instanceId(h, T, '10:00'))).toBeUndefined()
+  await applyReminderAction(habitExtraReminderId(h, 1), 'done', at(14, 1))
+  expect((await db.habitInstances.get(instanceId(h, T, '13:00')))?.outcome).toBe('done')
+  expect(await db.habitInstances.get(instanceId(h, T, '14:00'))).toBeUndefined()
+  expect(await db.habitInstances.get(instanceId(h, T, '18:00'))).toBeUndefined()
+})

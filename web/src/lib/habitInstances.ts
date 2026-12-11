@@ -17,6 +17,8 @@ export interface DayInstance {
   at: string
   state: InstanceState
   record: HabitInstance | null
+  /** A stand-in's only: the set time it serves (D3), the time a reminder of that time acts on. */
+  standsFor?: string
 }
 
 export const instanceId = (seriesId: string, date: string, time: string): string => nameId('habit-instance', `${seriesId}:${date}:${time}`)
@@ -43,7 +45,7 @@ export function dayInstances(seriesId: string, date: string, times: readonly str
   const free = times.filter((t) => !byTime.has(t)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   // Each orphan, in time order, takes the nearest remaining free set time (ties: the earlier).
   const replaced = new Set<string>()
-  const standIn = new Map<HabitInstance, true>()
+  const standIn = new Map<HabitInstance, string>()
   for (const r of orphans) {
     let best: string | null = null
     for (const t of free) {
@@ -52,7 +54,7 @@ export function dayInstances(seriesId: string, date: string, times: readonly str
     }
     if (best === null) break
     replaced.add(best)
-    standIn.set(r, true)
+    standIn.set(r, best)
   }
   const out: DayInstance[] = []
   for (const time of times) {
@@ -60,7 +62,7 @@ export function dayInstances(seriesId: string, date: string, times: readonly str
     const record = byTime.get(time) ?? null
     out.push({ id: instanceId(seriesId, date, time), time, at: record?.moved_to ?? time, state: stateOf(record), record })
   }
-  for (const r of orphans.filter((o) => standIn.has(o))) out.push({ id: r.id, time: r.time, at: r.moved_to ?? r.time, state: stateOf(r), record: r })
+  for (const r of orphans.filter((o) => standIn.has(o))) out.push({ id: r.id, time: r.time, at: r.moved_to ?? r.time, state: stateOf(r), record: r, standsFor: standIn.get(r) })
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
 }
 
