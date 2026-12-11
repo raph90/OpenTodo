@@ -185,8 +185,8 @@ describe('a habit with several reminder times (fork: habit-reminder-instances)',
     await click(document.querySelector<HTMLElement>(`[data-entry-key="habit:${water}@12:00"] [data-entry-check]`)!)
     await waitFor(() => rows().length === 2, 'two done')
     expect(rows()).toEqual([`habit:${water}@16:00`, `habit:${water}@20:00`])
-    // DayMark draws an amount's share as a conic fill: half is 180deg.
-    await waitFor(() => !!card()!.querySelector<HTMLElement>('[style*="conic-gradient"]')?.style.backgroundImage.includes('180deg'), 'half its share')
+    // DayMark draws an amount's share as the --share angle of its conic fill: half is 180deg.
+    await waitFor(() => card()!.querySelector<HTMLElement>('[data-ring="partial"]')?.style.getPropertyValue('--share') === '180deg', 'half its share')
     await click(card()!.querySelector<HTMLElement>('[data-strip-check]')!)
     await waitFor(() => rows().length === 1, 'the card checked one in')
     expect(rows()).toEqual([`habit:${water}@20:00`])
