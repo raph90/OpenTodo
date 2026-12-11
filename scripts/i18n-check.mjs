@@ -27,6 +27,15 @@ import { checkObsidianCatalogs, checkObsidianSource, obsidianDir, obsidianMessag
 import { repo, ts } from './i18n/source.mjs'
 import { androidSurface, shippedLanguages } from './i18n/status.mjs'
 
+/**
+ * FORK ONLY (fork/AGENTS.md, fork/CHANGES.md "English-only strings"): the fork writes English
+ * strings only, so a message missing from a shipped web catalog is reported as a count
+ * ("de: 1200 of 1480") instead of failing, and the app shows the English source for it.
+ * Every other check still fails. Set it to false to get upstream's rules back. Upstream
+ * pull requests never rely on this: they follow upstream's rules, every catalog.
+ */
+export const FORK_ENGLISH_ONLY = true
+
 /** The share of the web catalog a community language needs (design D4). */
 export const COMMUNITY_THRESHOLD = 0.9
 
@@ -66,6 +75,17 @@ export function communityCoverage(lang, missing, total, { maintained = true, fir
     summary.push(`${lang}: ${shown} (community)${missing.length ? `, missing ${missing.slice(0, first).map((m) => JSON.stringify(m)).join(', ')}${more}` : ''}`)
   }
   return { problems, summary }
+}
+
+/**
+ * A shipped web catalog under FORK_ENGLISH_ONLY: the problems `found` without the missing
+ * messages, and a count line for them. A community language still needs its maintainer.
+ */
+export function englishOnlyCoverage(lang, found, catalog, total, { community = false, maintained = true } = {}) {
+  const problems = found.filter((p) => !p.startsWith(`${lang}: missing "`))
+  if (community && !maintained) problems.push(`${lang}: community language without a maintainer in docs/translating.md`)
+  const done = Object.keys(catalog).length - found.filter((p) => p.startsWith(`${lang}: unused "`)).length
+  return { problems, summary: [`${lang}: ${done} of ${total} (the rest shows English)`] }
 }
 
 /** The formatter's parser, compiled from web/src/lib/i18n/format.ts with the TypeScript API. */
@@ -202,7 +222,11 @@ export async function check(root = repo) {
   problems.push(...copiedProblems(Object.fromEntries(Object.entries(catalogs).filter(([lang]) => shipped.includes(lang)))))
   for (const [lang, catalog] of Object.entries(catalogs)) {
     const found = checkCatalog(lang, catalog, messages, fmt)
-    if (community.includes(lang)) {
+    if (FORK_ENGLISH_ONLY && shipped.includes(lang)) {
+      const c = englishOnlyCoverage(lang, found, catalog, messages.length, { community: community.includes(lang), maintained: guide.includes(lang) })
+      problems.push(...c.problems)
+      summary.push(...c.summary)
+    } else if (community.includes(lang)) {
       // Missing messages are shown in English; every other problem still fails.
       problems.push(...found.filter((p) => !p.startsWith(`${lang}: missing "`)))
       const c = communityCoverage(lang, messages.filter((m) => !(m in catalog)), messages.length, { maintained: guide.includes(lang) })
@@ -246,6 +270,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error(`i18n-check: ${problems.length} problem(s)\n${problems.map((p) => `  - ${p}`).join('\n')}`)
     process.exit(1)
   }
-  console.log(`i18n-check: ok (${count} messages, every shipped catalog complete)`)
+  console.log(`i18n-check: ok (${count} messages${FORK_ENGLISH_ONLY ? ', fork: missing translations show English' : ', every shipped catalog complete'})`)
 }
 
