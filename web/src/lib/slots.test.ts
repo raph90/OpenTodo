@@ -5,13 +5,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { dayLoad } from './calendar'
 import { calendarDays } from './calendarDays'
 import { db, useDatabase } from './db'
-import { createTask, DEFAULTS, resetDeviceId, SLOT_DEFAULTS } from './ops'
+import { instanceId } from './habitInstances'
+import { createTask, DEFAULTS, resetDeviceId, SLOT_DEFAULTS, updateTask } from './ops'
 import { planLoad } from './plan'
 import {
   addChanges, addTaskToSlot, clampSlotMinutes, createSlot, deleteSlot, MAX_SLOT_TASKS, moveChanges, moveSlot, nextFreeStart, placeChanges, resizeSlot,
-  slotAt, slotCapacity, slotName, slotOf, slotsOnDate, takeOutOfSlot,
+  addInstanceToSlot, slotAt, slotCapacity, slotCount, slotName, slotOf, slotsOnDate, takeInstanceOutOfSlot, takeOutOfSlot,
 } from './slots'
-import type { Slot, Task } from './types'
+import type { HabitInstance, Slot, Task } from './types'
 import { undoBatch } from './undo'
 
 const slot = (over: Partial<Slot>): Slot => ({ ...SLOT_DEFAULTS, id: 's1', date: '2026-11-04', start: '16:00', minutes: 45, _clock: {}, ...over } as Slot)
@@ -202,5 +203,63 @@ describe('placeChanges (fork: today-slot-rows D5)', () => {
   })
   it('refuses what adding refuses', () => {
     expect(placeChanges(slot, { id: 'x', due: { date: '2026-11-14' } }, { date: '2026-11-14' }, [slot], false, null)).toHaveProperty('error')
+  })
+})
+
+// A habit instance in a slot (habit-times D4, RF5): its id sits in task_ids beside the tasks'.
+describe('habit instances in a slot (habit-times D4)', () => {
+  const record = (over: Partial<HabitInstance>): HabitInstance => ({ id: 'i1', series_id: 'h', date: WED, time: '09:00', moved_to: null, outcome: 'open', completed_at: null, created_at: 1, deleted_at: null, _clock: {}, ...over } as HabitInstance)
+
+  it('a listed id that is no task is a candidate instance id; the slot counts an instance done only when its record is', () => {
+    const s = slot({ task_ids: ['a', 'i1'] })
+    const [v] = slotsOnDate([s], WED, byId(task({ id: 'a' })))
+    expect(v.open.map((x) => x.id)).toEqual(['a'])
+    expect(v.instanceIds).toEqual(['i1'])
+    // Without its record the id is not counted (an unknown id, or a record not yet synced).
+    expect(slotCount(v)).toBe('0 of 1 done')
+    expect(slotCount(slotsOnDate([s], WED, byId(task({ id: 'a' })), [record({})])[0])).toBe('0 of 2 done')
+    expect(slotCount(slotsOnDate([s], WED, byId(task({ id: 'a' })), [record({ outcome: 'done' })])[0])).toBe('1 of 2 done')
+    // A record of another day (the slot moved) is not this slot's.
+    expect(slotCount(slotsOnDate([s], WED, byId(task({ id: 'a' })), [record({ date: '2026-11-05', outcome: 'done' })])[0])).toBe('0 of 1 done')
+  })
+
+  it('an instance listed by two slots of the day is the first-created slot\'s', () => {
+    const views = slotsOnDate([slot({ id: 'late', created_at: 20, task_ids: ['i1'] }), slot({ id: 'early', created_at: 10, start: '09:00', task_ids: ['i1'] })], WED, new Map())
+    expect(views.find((v) => v.slot.id === 'early')!.instanceIds).toEqual(['i1'])
+    expect(views.find((v) => v.slot.id === 'late')!.instanceIds).toEqual([])
+  })
+
+  describe('writes', () => {
+    beforeEach(() => {
+      useDatabase(`slot-instances-${Date.now()}-${n++}`)
+      resetDeviceId()
+    })
+
+    it('adding writes an open record and lists its id, one Undo takes both back; taking out unlists it', async () => {
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      const r = await addInstanceToSlot(sid, h, '09:00')
+      expect(r.error).toBeUndefined()
+      expect(await db.habitInstances.get(id)).toMatchObject({ series_id: h, date: WED, time: '09:00', outcome: 'open' })
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+      await undoBatch(r.entry!.id)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+      await addInstanceToSlot(sid, h, '09:00')
+      await takeInstanceOutOfSlot(sid, id)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+      expect((await db.habitInstances.get(id))!.outcome).toBe('open')
+    })
+
+    it('a habit without instances, or a time it does not have, is not slotted', async () => {
+      const h = await createTask({ title: 'Read', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      expect((await addInstanceToSlot(sid, h, '09:00')).entry).toBeNull()
+      await updateTask(h, { habit_times: ['09:00', '16:30'] })
+      expect((await addInstanceToSlot(sid, h, '12:00')).entry).toBeNull()
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+    })
   })
 })

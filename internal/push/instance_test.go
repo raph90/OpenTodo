@@ -1,0 +1,72 @@
+package push
+
+import (
+	"context"
+	"maps"
+	"testing"
+	"time"
+
+	"github.com/OpenTodoApp/opentodo/internal/ids"
+)
+
+// A habit time's reminder stays quiet for an instance that is done, skipped or moved that
+// day (habit-times D5); the n-th time's reminder id is NameID("habit-reminder", task:n).
+func TestInstanceReminderQuiet(t *testing.T) {
+	const date = "2026-11-26"
+	cases := []struct {
+		name   string
+		times  []string
+		rec    map[string]any // the 13:00 instance record, nil for none
+		remind string         // reminder name: "task" for the first time, else "task:1"
+		at     string         // the record's time, "" for the last of times
+		fires  bool
+	}{
+		{"no record", []string{"09:00", "13:00"}, nil, "h:1", "", true},
+		{"done", []string{"09:00", "13:00"}, map[string]any{"outcome": "done"}, "h:1", "", false},
+		{"tiny", []string{"09:00", "13:00"}, map[string]any{"outcome": "tiny"}, "h:1", "", false},
+		{"skipped", []string{"09:00", "13:00"}, map[string]any{"outcome": "skipped"}, "h:1", "", false},
+		{"moved", []string{"09:00", "13:00"}, map[string]any{"outcome": "open", "moved_to": "16:30"}, "h:1", "", false},
+		{"open", []string{"09:00", "13:00"}, map[string]any{"outcome": "open"}, "h:1", "", true},
+		{"deleted record", []string{"09:00", "13:00"}, map[string]any{"outcome": "done", "deleted_at": 1}, "h:1", "", true},
+		{"first time's reminder, done", []string{"09:00", "13:00"}, map[string]any{"outcome": "done"}, "h", "09:00", false},
+		{"unsorted times", []string{"18:00", "09:00"}, map[string]any{"outcome": "done"}, "h", "09:00", false},
+		{"unsorted times, other instance open", []string{"18:00", "09:00"}, map[string]any{"outcome": "done"}, "h:1", "09:00", true},
+		{"duplicate times are one time", []string{"09:00", "09:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
+		{"invalid times dropped", []string{"9:00", "09:00", "25:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
+		{"one time", []string{"13:00"}, map[string]any{"outcome": "done"}, "h", "", true},
+		// Every time removed in the form writes habit_times as [] (no times): nothing is quiet.
+		{"empty times", []string{}, map[string]any{"outcome": "done"}, "h", "13:00", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newTestEnv(t)
+			s := e.service()
+			*e.clock = time.Date(2026, 11, 26, 14, 0, 0, 0, time.UTC)
+			at := time.Date(2026, 11, 26, 13, 0, 0, 0, time.UTC).UnixMilli()
+			// The reminder of the first time (id "h") is that of "13:00" only when it is the sole time.
+			time13 := c.at
+			if time13 == "" {
+				time13 = c.times[len(c.times)-1]
+			}
+			e.apply(t, "u1", map[string]map[string]any{
+				"task:h": {"title": "Stretch", "habit": true, "habit_times": c.times, "completed_at": nil, "deleted_at": nil},
+			})
+			if c.rec != nil {
+				rec := map[string]any{"series_id": "h", "date": date, "time": time13, "created_at": 1}
+				maps.Copy(rec, c.rec)
+				e.apply(t, "u1", map[string]map[string]any{"habit_instance:" + ids.NameID("habit-instance", "h:"+date+":"+time13): rec})
+			}
+			rid := ids.NameID("habit-reminder", c.remind)
+			e.apply(t, "u1", map[string]map[string]any{
+				"reminder:" + rid: {"task_id": "h", "kind": "relative", "fire_at": at, "delivered_at": nil, "dismissed_at": nil, "deleted_at": nil},
+			})
+			got, err := s.dueReminders(context.Background(), e.clock.UnixMilli())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fired := len(got) == 1; fired != c.fires {
+				t.Fatalf("fires = %v, want %v (%+v)", fired, c.fires, got)
+			}
+		})
+	}
+}

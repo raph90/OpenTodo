@@ -6,7 +6,7 @@
 // exception and a later action on it is never lost to a purge.
 import type { ProposedChange } from './assistantTypes'
 import { completeUndoable, type UndoableResult } from './undoActions'
-import { db } from './db'
+import { db, tableOf } from './db'
 import { memberSet } from './rotation'
 import { lineageRows } from './lineageRows'
 import { dueFromView, logicalToday } from './dates'
@@ -69,7 +69,7 @@ export async function actOnOccurrenceUndoable(
   }
   // Changes that go with the action, in its batch so one Undo takes them back (fork: habit-scheduled-entry).
   for (const c of opts.also ? await opts.also(p.recordId) : []) {
-    const local = (await db.tasks.get(c.entityId)) as unknown as Record<string, unknown> | undefined
+    const local = (await tableOf(c.entity).get(c.entityId)) as unknown as Record<string, unknown> | undefined
     proposed.push({ entity: c.entity, entityId: c.entityId, patch: c.patch, ...(local ? { base: Object.fromEntries(Object.keys(c.patch).map((f) => [f, local[f] ?? null])) } : { create: true }) })
   }
   const label = labelOf(action, !!series.habit)

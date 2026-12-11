@@ -6,7 +6,7 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
-import { habitExtraReminderId, habitReminderId } from '../lib/habitActions'
+import { habitExtraReminderId, habitReminderId } from '../lib/habitReminders'
 import { amountsOf } from '../lib/habits'
 import { occurrenceId } from '../lib/ids'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
@@ -96,7 +96,7 @@ describe('a habit in its project list', () => {
     await r.unmount()
   })
 
-  it('a habit with several times checks in the next one', async () => {
+  it('an amount habit with several reminder times adds a step per check-in, as one row', async () => {
     const { project, habit } = await projectWithHabit({ due: { date: TODAY, time: '10:50' }, habit_amount: 3, habit_step: 1 } as Partial<Task>)
     const base = { task_id: habit, kind: 'relative', fire_at: null, delivered_at: null, dismissed_at: null, created_at: 1, deleted_at: null }
     await db.reminders.put({ ...base, id: habitReminderId(habit), offset_minutes: 0 } as never)

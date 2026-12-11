@@ -144,7 +144,7 @@ func workspaceOf(p *Partition, entity string, e Entity) string {
 		return p.Own(e.String("workspace_id"))
 	case "reminder", "comment", "attachment", "time_entry":
 		return p.Task(e.String("task_id"))
-	case "habit_tally":
+	case "habit_tally", "habit_instance":
 		return p.Task(e.String("series_id"))
 	}
 	return ""

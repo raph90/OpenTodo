@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useDatabase } from './db'
-import { createTask, resetDeviceId, setTaskCompleted } from './ops'
+import { db, useDatabase } from './db'
+import { checkInInstance, moveInstance } from './habitInstanceActions'
+import { planTimesReminders } from './habitTimes'
+import { createTask, mutateMany, resetDeviceId, setTaskCompleted, updateTask } from './ops'
 import { addReminder, dismissReminder, snoozeReminder } from './reminders'
 import { checkReminders, inQuietProject, markShown, startReminderWatcher, type DueReminder, type ProjectLink } from './reminderWatcher'
 import vectors from './reminderProjects.vectors.json'
@@ -152,5 +154,27 @@ describe('reminder watcher', () => {
     await restoreProject(work)
     await restoreProject(home)
     expect((await checkReminders(now + 60_000)).map((d) => d.task.title).sort()).toEqual(['In Garden', 'In Work'])
+  })
+
+  // C4/C19: the in-app delivery keeps a habit time quiet once its instance is done or moved (habit-times D5).
+  it('a habit time checked in early or moved does not show; the moved one\'s one-off does, and a check-in elsewhere takes the card away', async () => {
+    const T = '2026-11-11'
+    const h = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true, habit_times: ['09:00', '13:00', '18:00'] })
+    const series = (await db.tasks.get(h))!
+    await mutateMany(planTimesReminders(h, series.due!, ['09:00', '13:00', '18:00'], 0, [], 1))
+    const at = (hh: number, mm: number) => new Date(2026, 10, 11, hh, mm).getTime()
+    const shown = async (now: number) => (await checkReminders(now)).map((d) => new Date(d.reminder.fire_at!).getHours())
+    expect(await shown(at(9, 1))).toEqual([9])
+    await checkInInstance(h, '13:00', false, { today: T, now: at(9, 2) })
+    await moveInstance(h, '18:00', '18:30', { today: T, now: at(9, 3) })
+    expect(await shown(at(18, 31))).toEqual([9, 18])
+    expect((await checkReminders(at(18, 31))).map((d) => d.reminder.kind)).toEqual(['relative', 'absolute'])
+    const seen: DueReminder[][] = []
+    const w = startReminderWatcher((d) => seen.push(d), { intervalMs: 3_600_000, now: () => at(9, 5) })
+    await vi.waitFor(() => expect(seen.at(-1)?.length).toBe(1))
+    await checkInInstance(h, '09:00', false, { today: T, now: at(9, 6) })
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([]), { timeout: 2_000 })
+    w.stop()
   })
 })

@@ -6,6 +6,7 @@ import { useMemo } from 'react'
 import { formatTime as toHHMM } from '../../lib/calendar'
 import type { DayData } from '../../lib/calendarDays'
 import { dueFromView } from '../../lib/dates'
+import { useHabitInstances } from '../../lib/localData'
 import { addTaskToSlot, isSlotKey, moveSlot, resizeSlot, slotsByDate, takeOutOfSlot, useSlots, type SlotView } from '../../lib/slots'
 import type { Due, Task } from '../../lib/types'
 import type { DropTarget } from '../calendarDrag'
@@ -14,8 +15,10 @@ import { newSlotOn, runSlot } from './slotActions'
 /** The shown days' slots by date, and today's slot intervals for re-planning. */
 export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<string, Task>, today: string, loaded = true) {
   const rows = useSlots()
+  // The habit instances put in a slot count in its progress (habit-times D4).
+  const records = useHabitInstances()
   // A slot waits for the tasks it shows: before they are read it would say "0 of 0 done" (state-fixes).
-  const slotViews = useMemo(() => (loaded ? slotsByDate(rows, dates, taskMap) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, loaded])
+  const slotViews = useMemo(() => (loaded ? slotsByDate(rows, dates, taskMap, records) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, records, loaded])
   const obstacles = useMemo(() => (slotViews.get(today) ?? []).map((v) => ({ start: v.start, end: v.end })), [slotViews, today])
   return { slotViews, obstacles }
 }

@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installShellLinks, type OpenTodoShell } from './shell'
 import { inboxUrgency, shellCalendar, shellCompleted, shellInbox, shellProjects, shellReminders, shellUpcoming, shellWidget, widgetTasks } from './shellPublish'
 import { progressMap } from './subtasks'
-import type { Reminder, Task, Workspace } from './types'
+import type { HabitInstance, Reminder, Task, Workspace } from './types'
+import { instanceId } from './habitInstances'
+import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import type { WorkspaceState } from './workspaces'
 
 const NOW = Date.UTC(2026, 9, 22, 12, 0)
@@ -83,6 +85,17 @@ describe('reminders handed to the shell', () => {
   it('a snoozed reminder that was dismissed before is scheduled again', () => {
     const r = reminder('r1', 'a', NOW + 10 * 60 * 1000, { dismissed_at: NOW - HOUR })
     expect(shellReminders([r], tasks, NOW, { titles: false, encrypted: false })).toHaveLength(1)
+  })
+
+  // C4/C19: a habit time's reminder whose instance is done, skipped or moved is not scheduled (habit-times D5).
+  it('leaves out a habit time whose instance that day is done or moved; the moved one\'s one-off stays', () => {
+    const date = new Date(NOW).toISOString().slice(0, 10)
+    const habit = task('h', { habit: true, habit_times: ['13:00', '15:00', '18:00'] } as Partial<Task>)
+    const rec = (time: string, outcome: HabitInstance['outcome'], moved_to: string | null = null) =>
+      ({ id: instanceId('h', date, time), series_id: 'h', date, time, moved_to, outcome, completed_at: null, created_at: 0, deleted_at: null }) as HabitInstance
+    const rs = [reminder(habitReminderId('h'), 'h', NOW + HOUR), reminder(habitExtraReminderId('h', 1), 'h', NOW + 3 * HOUR), reminder(habitExtraReminderId('h', 2), 'h', NOW + 6 * HOUR), reminder('one-off', 'h', NOW + 4 * HOUR)]
+    const list = shellReminders(rs, [habit], NOW, { titles: false, encrypted: false }, [], [rec('13:00', 'done'), rec('15:00', 'open', '16:00')])
+    expect(list.map((r) => r.id)).toEqual(['one-off', habitExtraReminderId('h', 2)])
   })
 })
 

@@ -43,7 +43,9 @@ function Mark({ cell, x, goal, step }: { cell: DayCell; x: number; goal?: number
   const y = step / 2
   const R = radius(step)
   const common = 'transition-[fill,stroke,opacity] duration-(--duration-moment)'
-  switch (cell.state) {
+  // A partly done day of a habit made of instances (habit-times D6): its share filled, missed or pending all the same.
+  const share = cell.share && (cell.state === 'missed' || cell.state === 'pending') ? cell.share.done / cell.share.total : null
+  switch (share === null ? cell.state : 'partial') {
     case 'done':
       return <circle cx={x} cy={y} r={R} className={`fill-hue-solid stroke-hue-solid ${common}`} data-mark="done" />
     case 'tiny':
@@ -58,7 +60,7 @@ function Mark({ cell, x, goal, step }: { cell: DayCell; x: number; goal?: number
       // Part of an amount (habit-targets D3): a wedge for the share reached, the ring whole.
       return (
         <g data-mark="partial">
-          <path d={wedge(x, y, R, goal ? (cell.amount ?? 0) / goal : 0.5)} className={`fill-hue-solid ${common}`} />
+          <path d={wedge(x, y, R, share ?? (goal ? (cell.amount ?? 0) / goal : 0.5))} className={`fill-hue-solid ${common}`} />
           <circle cx={x} cy={y} r={R - 0.75} fill="none" strokeWidth={1.5} className="stroke-hue-solid" />
         </g>
       )
@@ -115,7 +117,7 @@ export function Thread({ days, today, onPick, onNote, notes, label, goal, unit, 
       </svg>
       <div className="absolute inset-0 flex">
         {days.map((d) => {
-          const name = threadDayLabel(d.date, d.state, !!notes?.has(d.date), goal && d.amount ? { amount: d.amount, goal, unit } : undefined)
+          const name = threadDayLabel(d.date, d.state, !!notes?.has(d.date), goal && d.amount ? { amount: d.amount, goal, unit } : undefined, d.share)
           const editable = !!onPick && editableDay(d, today)
           return editable ? (
             <DayMenu key={d.date} cell={d} label={name} onPick={(c) => onPick!(d.date, c)} onNote={onNote ? () => onNote(d.date) : undefined}

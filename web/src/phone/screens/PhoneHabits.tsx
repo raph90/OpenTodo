@@ -8,7 +8,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDaysISO } from '../../lib/dates'
 import { dayProgress, dayStateOf } from '../../lib/habitDay'
-import { editableDay, habitGoal, habitStats, habitTarget, threadDays, type DayState, type HabitOptions } from '../../lib/habits'
+import { editableDay, habitGoal, habitStats, habitTarget, type DayState, type HabitOptions } from '../../lib/habits'
+import { hasInstances } from '../../lib/habitTimes'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { targetThread } from '../../lib/habitTargets'
@@ -16,7 +17,7 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Button, EmptyState, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, DayMark, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, useHabitsModel, type ActionItem, type CheckState } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, DayMark, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInInstanceWithUndo, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
 
@@ -32,29 +33,33 @@ function pastItems(series: Task, date: string, state: DayState): ActionItem[] {
   ]
 }
 
-function PhoneHabitRow({ series, rows, day, today, opts, hue }: { series: Task; rows: readonly Task[]; day: string; today: string; opts: HabitOptions; hue: HueName }) {
+function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { series: Task; rows: readonly Task[]; day: string; today: string; opts: HabitOptions; hue: HueName; instances: InstancesView }) {
   const [menu, setMenu] = useState(false)
   const row = useRef<HTMLLIElement>(null)
   const title = series.title || t('Untitled')
   const past = day !== today
-  const days = useMemo(() => threadDays(series, rows, today, opts), [series, rows, today, opts])
+  // A habit made of instances (habit-times D6): a partly done day fills by its share; today's ring and menu act on the next instance.
+  const days = useMemo(() => threadDaysOf(series, rows, today, opts, instances), [series, rows, today, opts, instances])
   const stats = useMemo(() => habitStats(series, rows, today, opts), [series, rows, today, opts])
   const check: CheckState = checkStateOf(series, rows, today, opts)
+  // Today's next instance only when the habit is due today; one due later checks in early, as before.
+  const next = check === 'due' && hasInstances(series, instances.timesOf(series))
   const state = past ? dayStateOf(series, rows, day, today, opts) : days.at(-1)?.state ?? 'blank'
   const goal = habitGoal(series)
   const amount = past ? days.find((d) => d.date === day)?.amount : stats?.amount
-  const share = goal > 0 ? Math.min(1, (amount ?? 0) / goal) : undefined
   const kept = state === 'done' || state === 'tiny'
+  const part = days.find((d) => d.date === day)?.share
+  const share = goal > 0 ? Math.min(1, (amount ?? 0) / goal) : part && !kept ? part.done / part.total : undefined
   const bar = habitTarget(series) ? targetThread(series, rows, today, opts) : null
   const notes = useMemo(() => noteDatesOf(series, rows), [series, rows])
   // Today: check in or take back, as the desktop button does (D3). An earlier day: kept is cleared, anything else is done; an amount opens Set amount.
   const tap = () => {
-    if (!past) return act(onCheck(series, check))
+    if (!past) return act(next ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check))
     if (goal > 0) return openSetAmount(series.id, day)
     act(pickDay(series.id, day, kept ? 'clear' : 'done'))
   }
   const items: ActionItem[] = [
-    ...(past ? pastItems(series, day, state) : checkInItems(series, check, today)),
+    ...(past ? pastItems(series, day, state) : checkInItems(series, check, today, { instances: next })),
     { kind: 'action', id: 'open', label: t('Open'), icon: 'panel-right', onSelect: () => openHabit(series.id) },
     { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: series.id }) },
   ]
@@ -95,6 +100,7 @@ export function PhoneHabits({ id }: { id?: string }) {
   useEffect(() => { setChosen(today) }, [today])
   const day = chosen > today ? today : chosen
   const model = useHabitsModel(day, today)
+  const instances = useInstancesView(model.open)
   const strip = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - 6)), [today])
   const progress = useMemo(() => new Map(strip.map((d) => [d, dayProgress(model.open, model.rowsOf, d, today, model.opts)])), [strip, model.open, model.rowsOf, today, model.opts])
   if (!on) return model.loaded ? <HabitsOff /> : null
@@ -122,7 +128,7 @@ export function PhoneHabits({ id }: { id?: string }) {
           <ListGroupHeader title={GROUP_TITLE[g]()} />
           <ul>
             {items.map((x) => (
-              <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} />
+              <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances} />
             ))}
           </ul>
         </section>

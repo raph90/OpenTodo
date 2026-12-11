@@ -27,6 +27,6 @@ export default function ProjectHabitRow({ task, project, stats, separator, slots
   const time = timeColumn ? localDueOf(task.due)?.time ?? null : null
   return (
     <HabitEntryRow entryKey={`habit:${task.id}`} task={task} kept={mark === 'kept'} skipped={mark === 'skipped'} share={share} time={time}
-      hue={habitHue(task, project?.color ?? null)} project={project} separator={separator} slotsOff={slotsOff} inSlot={false} streak={stats} bind={bind} />
+      hue={habitHue(task, project?.color ?? null)} project={project} separator={separator} slotsOff={slotsOff} streak={stats} bind={bind} />
   )
 }

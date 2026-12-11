@@ -5,15 +5,17 @@
 // the focused row checks in and Shift+Space logs the tiny version; a long press on the
 // button logs it too, and the button's menu offers both. The title opens the habit page.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { habitGoal, habitStep, habitTarget, threadDays, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitGoal, habitStep, habitTarget, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { targetThread } from '../../lib/habitTargets'
+import { withShares } from '../../lib/habitInstances'
+import { hasInstances } from '../../lib/habitTimes'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Icon, Tooltip, type HueName, ActionMenu, type ActionItem } from '../../ui'
 import { formatDate } from '../../lib/dates'
 import { act } from '../actionError'
-import { checkInWithUndo, pickDay, skipWithUndo, stepAmount, uncheckWithUndo } from './habitUndo'
+import { checkInInstanceWithUndo, checkInWithUndo, pickDay, skipInstanceWithUndo, skipWithUndo, stepAmount, uncheckWithUndo } from './habitUndo'
 import { navigate } from '../router'
 import { addStepName, measureText } from './habitText'
 import { Thread } from './Thread'
@@ -21,6 +23,7 @@ import { TargetBar } from './TargetBar'
 import { openSetAmount } from './amountStore'
 import { CheckInNote } from './CheckInNote'
 import { openDayNote } from './dayNoteStore'
+import type { InstancesView } from './useHabitsModel'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
 export type CheckState = 'kept' | 'due' | 'later'
@@ -43,9 +46,10 @@ export function openHabit(id: string): void {
 /**
  * The other ways to check in (habits-home D5, habit-targets D2, habits-complete D5): an
  * amount habit's Add, Subtract and Set amount; any other habit's Check in, the tiny
- * version and Skip, the last for a habit due today or earlier without a target.
+ * version and Skip, the last for a habit due today or earlier without a target. With
+ * `instances` (a habit made of instances, habit-times D6) each acts on the next pending instance.
  */
-export function checkInItems(series: Task, state: CheckState, today: string): ActionItem[] {
+export function checkInItems(series: Task, state: CheckState, today: string, o: { instances?: boolean } = {}): ActionItem[] {
   const step = habitStep(series)
   if (habitGoal(series) > 0) {
     return [
@@ -55,10 +59,21 @@ export function checkInItems(series: Task, state: CheckState, today: string): Ac
     ]
   }
   if (state === 'kept') return []
+  if (o.instances) return instanceItems(series, state)
   return [
     { kind: 'action', id: 'done', label: t('Check in'), icon: 'check', shortcut: 'Space', onSelect: () => checkInWithUndo(series.id, false) },
     { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInWithUndo(series.id, true) },
     ...(state === 'due' && !habitTarget(series) ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => skipWithUndo(series.id) }] : []),
+  ]
+}
+
+/** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */
+function instanceItems(series: Task, state: CheckState): ActionItem[] {
+  return [
+    { kind: 'action', id: 'done', label: t('Check in next'), icon: 'check', shortcut: 'Space', onSelect: () => checkInInstanceWithUndo(series.id, null) },
+    { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version (next): {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version (next)'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInInstanceWithUndo(series.id, null, true) },
+    // Skip as the plain branch offers it: due today or earlier, no target.
+    ...(state === 'due' && !habitTarget(series) ? [{ kind: 'action' as const, id: 'skip', label: t('Skip next'), icon: 'arrow-right' as const, onSelect: () => skipInstanceWithUndo(series.id, null) }] : []),
   ]
 }
 
@@ -71,7 +86,8 @@ export function onCheck(series: Task, state: CheckState): Promise<void> {
   return checkInWithUndo(series.id, false)
 }
 
-export function CheckButton({ series, state, today, compact = false }: { series: Task; state: CheckState; today: string; compact?: boolean }) {
+/** The check button; a habit made of instances (`instances`), due today, checks in the day's next one, the tiny version on a long press (habit-times D6). */
+export function CheckButton({ series, state, today, compact = false, instances = false }: { series: Task; state: CheckState; today: string; compact?: boolean; instances?: boolean }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const long = useRef(false)
   const title = series.title || t('Untitled')
@@ -87,16 +103,16 @@ export function CheckButton({ series, state, today, compact = false }: { series:
   const down = (e: PointerEvent) => {
     if (kept || e.button !== 0) return
     long.current = false
-    timer.current = setTimeout(() => { long.current = true; act(checkInWithUndo(series.id, true)) }, LONG_PRESS_MS)
+    timer.current = setTimeout(() => { long.current = true; act(instances && state === 'due' ? checkInInstanceWithUndo(series.id, null, true) : checkInWithUndo(series.id, true)) }, LONG_PRESS_MS)
   }
   const up = () => { if (timer.current) clearTimeout(timer.current); timer.current = null }
-  const items = checkInItems(series, state, today)
+  const items = checkInItems(series, state, today, { instances: instances && state === 'due' })
   return (
     <span className="flex shrink-0 items-center">
       <button type="button" data-check-in={series.id} data-kept={kept || undefined}
         aria-label={name} aria-pressed={amount ? undefined : kept} data-later={state === 'later' || undefined}
         onPointerDown={down} onPointerUp={up} onPointerLeave={up}
-        onClick={() => { if (long.current) { long.current = false; return } act(onCheck(series, state)) }}
+        onClick={() => { if (long.current) { long.current = false; return } act(instances && state === 'due' ? checkInInstanceWithUndo(series.id, null) : onCheck(series, state)) }}
         className={`touch-target flex ${compact ? 'h-6 w-6' : 'h-8 w-8'} items-center justify-center rounded-full border-2 border-hue-solid transition-colors duration-(--duration-moment)
           ${kept ? 'bg-hue-solid text-surface' : state === 'later' ? 'border-dashed text-hue hover:bg-hue-soft' : 'text-hue hover:bg-hue-soft'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}>
         <Icon name="check" size="sm" className={kept ? '' : 'opacity-0'} />
@@ -111,13 +127,21 @@ export function CheckButton({ series, state, today, compact = false }: { series:
   )
 }
 
-export function HabitRow({ series, rows, stats, hue, today, opts }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions }) {
+/** The thread's days, each partly done day of a habit made of instances with its share (habit-times D6). */
+export function threadDaysOf(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions, instances?: InstancesView): DayCell[] {
+  const days = threadDays(series, rows, today, opts)
+  return instances ? withShares(days, series, instances.timesOf(series), instances.records) : days
+}
+
+export function HabitRow({ series, rows, stats, hue, today, opts, instances }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions; instances?: InstancesView }) {
   const state = checkStateOf(series, rows, today, opts)
   const measure = measureText(stats, series.habit_unit)
   const title = series.title || t('Untitled')
   // A target habit's thread is its period's bar (habit-targets D5).
   const bar = habitTarget(series) ? targetThread(series, rows, today, opts) : null
-  const thread = bar ? <TargetBar thread={bar} /> : <Thread days={threadDays(series, rows, today, opts)} today={today} notes={noteDatesOf(series, rows)}
+  // Only a habit due today acts on today's next instance; one due later checks in early, as before.
+  const multi = state === 'due' && !!instances && hasInstances(series, instances.timesOf(series))
+  const thread = bar ? <TargetBar thread={bar} /> : <Thread days={threadDaysOf(series, rows, today, opts, instances)} today={today} notes={noteDatesOf(series, rows)}
     goal={habitGoal(series) || undefined} unit={series.habit_unit}
     onPick={(date, c) => act(pickDay(series.id, date, c))} onNote={(date) => openDayNote(series.id, date)} />
   const onKey = (e: KeyboardEvent<HTMLLIElement>) => {
@@ -125,6 +149,8 @@ export function HabitRow({ series, rows, stats, hue, today, opts }: { series: Ta
     if (e.key === 'Enter') { e.preventDefault(); openHabit(series.id); return }
     if (e.key !== ' ') return
     e.preventDefault()
+    // A habit made of instances checks in the next one (habit-times D6).
+    if (multi) return act(checkInInstanceWithUndo(series.id, null, e.shiftKey))
     // Space on a kept row takes the check-in back, as the button does (habits-complete D4).
     act(state === 'kept' && !e.shiftKey ? onCheck(series, state) : state === 'kept' ? Promise.resolve() : checkInWithUndo(series.id, e.shiftKey))
   }
@@ -136,7 +162,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts }: { series: Ta
       <HabitTitle title={title} anchor={series.habit_anchor} onOpen={() => openHabit(series.id)} />
       <span className="hidden sm:block">{thread}</span>
       <span className={`shrink-0 text-end text-meta tabular-nums sm:w-24 ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{measure}</span>
-      <CheckButton series={series} state={state} today={today} />
+      <CheckButton series={series} state={state} today={today} instances={multi} />
       <span className="col-start-2 col-end-[-1] sm:hidden">{thread}</span>
       <CheckInNote seriesId={series.id} title={title} className="col-start-2 col-end-[-1] pb-1" />
     </li>
