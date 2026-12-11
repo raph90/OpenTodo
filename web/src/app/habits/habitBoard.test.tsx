@@ -245,4 +245,29 @@ describe('a habit with times on the board (habit-times D6)', () => {
     expect((await db.tasks.get(occurrenceId(h, '2026-11-11')))?.completed_at ?? null).toBeNull()
     await r.unmount()
   })
+
+  it('a habit with times not due today checks in early from the board and the row, writing no instance for today', async () => {
+    const h = await habit('Stretch', 'every mon', '2026-11-16', { habit_times: ['09:00', '13:00', '18:00'] })
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(h, '2026-11-11'), 'the board')
+    await click(cell(h, '2026-11-11')!)
+    await waitFor(async () => (await db.tasks.get(h))!.due?.date !== '2026-11-16', 'checked in early')
+    expect(await db.habitInstances.count()).toBe(0)
+    await r.unmount()
+  })
+
+  it('below 640 px a habit with times not due today checks in early from the button and Space', async () => {
+    width = 600
+    const h = await habit('Stretch', 'every mon', '2026-11-16', { habit_times: ['09:00', '13:00', '18:00'] })
+    const r = await render(<HabitsScreen />)
+    const button = () => document.querySelector<HTMLElement>(`[data-habit-row="${h}"] [data-check-in]`)
+    await waitFor(() => !!button(), 'the row')
+    await click(button()!)
+    await waitFor(async () => (await db.tasks.get(h))!.due?.date === '2026-11-23', 'checked in early')
+    const row = document.querySelector<HTMLElement>(`[data-habit-row="${h}"]`)!
+    act(() => { row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })) })
+    await waitFor(async () => (await db.tasks.get(h))!.due?.date === '2026-11-30', 'again early')
+    expect(await db.habitInstances.count()).toBe(0)
+    await r.unmount()
+  })
 })

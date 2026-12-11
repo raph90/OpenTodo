@@ -86,7 +86,7 @@ export function onCheck(series: Task, state: CheckState): Promise<void> {
   return checkInWithUndo(series.id, false)
 }
 
-/** The check button; a habit made of instances (`instances`) checks in the day's next one, the tiny version on a long press (habit-times D6). */
+/** The check button; a habit made of instances (`instances`), due today, checks in the day's next one, the tiny version on a long press (habit-times D6). */
 export function CheckButton({ series, state, today, compact = false, instances = false }: { series: Task; state: CheckState; today: string; compact?: boolean; instances?: boolean }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const long = useRef(false)
@@ -103,16 +103,16 @@ export function CheckButton({ series, state, today, compact = false, instances =
   const down = (e: PointerEvent) => {
     if (kept || e.button !== 0) return
     long.current = false
-    timer.current = setTimeout(() => { long.current = true; act(instances ? checkInInstanceWithUndo(series.id, null, true) : checkInWithUndo(series.id, true)) }, LONG_PRESS_MS)
+    timer.current = setTimeout(() => { long.current = true; act(instances && state === 'due' ? checkInInstanceWithUndo(series.id, null, true) : checkInWithUndo(series.id, true)) }, LONG_PRESS_MS)
   }
   const up = () => { if (timer.current) clearTimeout(timer.current); timer.current = null }
-  const items = checkInItems(series, state, today, { instances })
+  const items = checkInItems(series, state, today, { instances: instances && state === 'due' })
   return (
     <span className="flex shrink-0 items-center">
       <button type="button" data-check-in={series.id} data-kept={kept || undefined}
         aria-label={name} aria-pressed={amount ? undefined : kept} data-later={state === 'later' || undefined}
         onPointerDown={down} onPointerUp={up} onPointerLeave={up}
-        onClick={() => { if (long.current) { long.current = false; return } act(instances && !kept ? checkInInstanceWithUndo(series.id, null) : onCheck(series, state)) }}
+        onClick={() => { if (long.current) { long.current = false; return } act(instances && state === 'due' ? checkInInstanceWithUndo(series.id, null) : onCheck(series, state)) }}
         className={`touch-target flex ${compact ? 'h-6 w-6' : 'h-8 w-8'} items-center justify-center rounded-full border-2 border-hue-solid transition-colors duration-(--duration-moment)
           ${kept ? 'bg-hue-solid text-surface' : state === 'later' ? 'border-dashed text-hue hover:bg-hue-soft' : 'text-hue hover:bg-hue-soft'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}>
         <Icon name="check" size="sm" className={kept ? '' : 'opacity-0'} />
@@ -139,7 +139,8 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
   const title = series.title || t('Untitled')
   // A target habit's thread is its period's bar (habit-targets D5).
   const bar = habitTarget(series) ? targetThread(series, rows, today, opts) : null
-  const multi = !!instances && hasInstances(series, instances.timesOf(series))
+  // Only a habit due today acts on today's next instance; one due later checks in early, as before.
+  const multi = state === 'due' && !!instances && hasInstances(series, instances.timesOf(series))
   const thread = bar ? <TargetBar thread={bar} /> : <Thread days={threadDaysOf(series, rows, today, opts, instances)} today={today} notes={noteDatesOf(series, rows)}
     goal={habitGoal(series) || undefined} unit={series.habit_unit}
     onPick={(date, c) => act(pickDay(series.id, date, c))} onNote={(date) => openDayNote(series.id, date)} />
@@ -149,7 +150,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
     if (e.key !== ' ') return
     e.preventDefault()
     // A habit made of instances checks in the next one (habit-times D6).
-    if (multi && state !== 'kept') return act(checkInInstanceWithUndo(series.id, null, e.shiftKey))
+    if (multi) return act(checkInInstanceWithUndo(series.id, null, e.shiftKey))
     // Space on a kept row takes the check-in back, as the button does (habits-complete D4).
     act(state === 'kept' && !e.shiftKey ? onCheck(series, state) : state === 'kept' ? Promise.resolve() : checkInWithUndo(series.id, e.shiftKey))
   }

@@ -69,4 +69,10 @@ describe('the thread\'s shares (habit-times D6)', () => {
     const legacy = { id: 'h' } as unknown as Task
     expect(withShares(cells, legacy, times, [rec('09:00', 'done')])).toBe(cells)
   })
+
+  it('sets no share on a skipped or rest day', () => {
+    const days: DayCell[] = [{ date: D, state: 'skipped', today: false }, { date: D, state: 'rest', today: false }]
+    const out = withShares(days, series, times, [rec('09:00', 'done')])
+    expect(out.map((c) => c.share)).toEqual([undefined, undefined])
+  })
 })

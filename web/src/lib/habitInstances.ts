@@ -95,7 +95,8 @@ export function planInstance(i: DayInstance, seriesId: string, date: string, pat
 export function withShares(cells: DayCell[], series: Task, times: readonly string[], records: readonly HabitInstance[]): DayCell[] {
   if (!hasInstances(series, times)) return cells
   return cells.map((c) => {
-    if (c.state === 'upcoming') return c
+    // Only a day still open or missed takes a share: kept, skipped, rest and later days keep their own mark.
+    if (c.state !== 'pending' && c.state !== 'missed' && c.state !== 'blank') return c
     const { done, total } = dayShare(dayInstances(series.id, c.date, times, records))
     if (done === 0 || done >= total) return c
     return { ...c, share: { done, total }, ...(c.state === 'blank' && !c.today ? { state: 'missed' as const } : {}) }

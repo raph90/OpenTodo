@@ -38,11 +38,12 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   const row = useRef<HTMLLIElement>(null)
   const title = series.title || t('Untitled')
   const past = day !== today
-  const days = useMemo(() => threadDaysOf(series, rows, today, opts, instances), [series, rows, today, opts, instances])
   // A habit made of instances (habit-times D6): a partly done day fills by its share; today's ring and menu act on the next instance.
-  const multi = hasInstances(series, instances.timesOf(series))
+  const days = useMemo(() => threadDaysOf(series, rows, today, opts, instances), [series, rows, today, opts, instances])
   const stats = useMemo(() => habitStats(series, rows, today, opts), [series, rows, today, opts])
   const check: CheckState = checkStateOf(series, rows, today, opts)
+  // Today's next instance only when the habit is due today; one due later checks in early, as before.
+  const next = check === 'due' && hasInstances(series, instances.timesOf(series))
   const state = past ? dayStateOf(series, rows, day, today, opts) : days.at(-1)?.state ?? 'blank'
   const goal = habitGoal(series)
   const amount = past ? days.find((d) => d.date === day)?.amount : stats?.amount
@@ -53,12 +54,12 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   const notes = useMemo(() => noteDatesOf(series, rows), [series, rows])
   // Today: check in or take back, as the desktop button does (D3). An earlier day: kept is cleared, anything else is done; an amount opens Set amount.
   const tap = () => {
-    if (!past) return act(multi && check !== 'kept' ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check))
+    if (!past) return act(next ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check))
     if (goal > 0) return openSetAmount(series.id, day)
     act(pickDay(series.id, day, kept ? 'clear' : 'done'))
   }
   const items: ActionItem[] = [
-    ...(past ? pastItems(series, day, state) : checkInItems(series, check, today, { instances: multi })),
+    ...(past ? pastItems(series, day, state) : checkInItems(series, check, today, { instances: next })),
     { kind: 'action', id: 'open', label: t('Open'), icon: 'panel-right', onSelect: () => openHabit(series.id) },
     { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: series.id }) },
   ]

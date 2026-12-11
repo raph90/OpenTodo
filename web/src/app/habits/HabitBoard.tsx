@@ -45,7 +45,7 @@ function Header({ days, today }: { days: readonly string[]; today: string }) {
 
 /**
  * One day of one habit: a toggle where the day can change, a quiet dot where the habit does not repeat.
- * A habit made of instances (`instances`) fills a partly done day by its share; today's mark and menu act on the next instance (habit-times D6).
+ * A habit made of instances and due today (`instances`) fills a partly done day by its share; today's mark and menu act on the next instance (habit-times D6).
  */
 function Day({ series, cell, today, check, goal, unit, note, instances }: { series: Task; cell: DayCell; today: string; check: CheckState; goal: number; unit?: string; note: boolean; instances: boolean }) {
   const isToday = cell.date === today
@@ -61,7 +61,7 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
     return <span role="img" aria-label={name} data-board-cell={cell.date} data-state={cell.state} className="flex justify-center"><span className="h-1.5 w-1.5 rounded-full bg-(--border-color-strong)" /></span>
   }
   const share = goal > 0 ? Math.min(1, (cell.amount ?? 0) / goal) : cell.share && !kept ? cell.share.done / cell.share.total : undefined
-  const next = isToday && instances && check !== 'kept'
+  const next = isToday && instances && check === 'due'
   const tap = () => {
     if (next) return act(checkInInstanceWithUndo(series.id, null))
     if (isToday) return act(onCheck(series, check))
@@ -98,10 +98,11 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
 function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task; rows: readonly Task[]; today: string; opts?: HabitOptions; hue: HueName; instances?: InstancesView }) {
   const title = series.title || t('Untitled')
   const days = useMemo(() => threadDaysOf(series, rows, today, opts, instances), [series, rows, today, opts, instances])
-  const multi = !!instances && hasInstances(series, instances.timesOf(series))
   const stats = useMemo(() => habitStats(series, rows, today, opts), [series, rows, today, opts])
   const notes = useMemo(() => noteDatesOf(series, rows), [series, rows])
   const check = checkStateOf(series, rows, today, opts)
+  // Only a habit due today acts on today's next instance; one due later checks in early, as before.
+  const multi = check === 'due' && !!instances && hasInstances(series, instances.timesOf(series))
   const goal = habitGoal(series)
   const facts = [series.habit_anchor, measureText(stats, series.habit_unit)].filter(Boolean).join(' · ')
   const streak = stats?.current ?? 0
@@ -118,7 +119,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
     e.preventDefault()
     if (check === 'kept' && e.shiftKey) return
     // A habit made of instances checks in the next one (habit-times D6).
-    if (multi && check !== 'kept') return act(checkInInstanceWithUndo(series.id, null, e.shiftKey))
+    if (multi) return act(checkInInstanceWithUndo(series.id, null, e.shiftKey))
     act(check === 'kept' || !e.shiftKey ? onCheck(series, check) : checkInWithUndo(series.id, true))
   }
   return (

@@ -135,4 +135,14 @@ describe('a habit with times on a phone (habit-times D6)', () => {
     await waitFor(() => !!item('Check in next'), 'the instance menu')
     await r.unmount()
   })
+
+  it('a habit with times not due today checks in early from the ring, writing no instance', async () => {
+    const h = await habit('Stretch', 'every mon', '2026-11-16', { habit_times: ['09:00', '13:00', '18:00'] })
+    const r = await open()
+    await waitFor(() => !!ring(h), 'the row')
+    await click(ring(h)!)
+    await waitFor(async () => (await db.tasks.get(h))!.due?.date !== '2026-11-16', 'checked in early')
+    expect(await db.habitInstances.count()).toBe(0)
+    await r.unmount()
+  })
 })
