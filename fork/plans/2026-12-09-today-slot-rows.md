@@ -18,7 +18,7 @@
 - Slot task rows stay task rows (selection, counts, Today limit); the slot row is never selectable.
 - Fold state: per device, `collapsedGroups` key `groupKey(view, 'slot:<id>')`, slots start open.
 - `useListModel` is at 249 of 250 lines (`max-lines-per-function`): change existing lines only, add none.
-- No new i18n strings unless unavoidable: reuse `slotCount` ("2 of 5 done" / "50m in 45m"), `slotName`, `t('Collapse subtasks')`/`t('Expand subtasks')` style existing labels; any new string goes into every catalog (`node scripts/i18n-check.mjs`).
+- No new i18n strings unless unavoidable: reuse `slotCount` ("2 of 5 done" / "50m in 45m"), `slotName`, `t('Collapse subtasks')`/`t('Expand subtasks')` style existing labels; a new string is English only (`fork/AGENTS.md`, "Strings are English only"): `t()` and `node scripts/i18n/extract.mjs --write`, no other catalog.
 - Tests run as CI does: `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8 npx vitest run <files>` from `web/`. Known local-only failures: the PullToSync case clash (`src/phone/**`), `generated/help.json` (calendarSyncSettings).
 - Every commit ends with the session's `Co-Authored-By` / `Claude-Session` lines.
 

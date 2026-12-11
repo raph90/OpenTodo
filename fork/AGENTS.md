@@ -14,6 +14,16 @@
 - A fork-only change (one upstream's specs disagree with) gets a row in `fork/CHANGES.md`: what differs, why, and the upstream issue or proposal. Update the docs it contradicts in the same change, and propose it upstream when it has proved itself.
 - Change upstream's own files only as much as the change needs: every line the fork changes can conflict with the upstream sync. This is advice for keeping syncs clean, not a limit on what the fork may change.
 
+## Strings are English only
+
+The fork never needs localization, so a fork change writes English strings and nothing else. This replaces upstream's "into every catalog" rule (`CONTRIBUTING.md`, `docs/translating.md`) for fork branches.
+
+- A new user-visible string still goes through `t()` (`t.rich()`, `msg()`) as usual; the English text is the message id.
+- Run `node scripts/i18n/extract.mjs --write` when the string list changes, so `web/src/locales/messages.json` lists the new messages.
+- Add nothing to the other catalogs in `web/src/locales/`, and no translations anywhere (iOS, Android, extension, Obsidian, server mail). Other languages show the English text: a message a catalog lacks falls back to its source text (`lookup` in `web/src/lib/i18n/catalog.ts`, tested in `i18n.test.ts`).
+- `make i18n-check` agrees: with `FORK_ENGLISH_ONLY = true` in `scripts/i18n-check.mjs`, a message missing from a shipped web catalog is a count line (`de: 1200 of 1480 (the rest shows English)`), not a failure. Malformed messages, placeholder and tag mismatches, plural categories, ellipses, copied translations and stale entries still fail.
+- **Upstream pull requests keep upstream's rules.** A branch based on `upstream/main` has none of the above: its new strings go into every catalog, `make i18n-check` there does not have the switch, and the pull request is not ready until it passes. A change cherry-picked from the fork to upstream gets its translations added on the upstream branch first.
+
 ## Follow the patterns that are there
 
 Before adding a mechanism, find how the codebase already does it and use that.
