@@ -66,7 +66,12 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
       touches.delete(e.pointerId)
       if (touches.size < 2 && start) { start = null; setPinching(false) }
     }
+    // `pan-x pan-y` still lets a pinch that pans become a native scroll, which cancels its pointers.
+    // Installed before any gesture (iOS reads the listeners at touchstart, as edgeSwipe.ts) and
+    // preventing only while two fingers are down, so one finger still scrolls.
+    const hold = (e: TouchEvent) => { if (touches.size >= 2) e.preventDefault() }
     el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('touchmove', hold, { passive: false })
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
@@ -74,6 +79,7 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     return () => {
       if (start) setPinching(false)
       el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('touchmove', hold)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)

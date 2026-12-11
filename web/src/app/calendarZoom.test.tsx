@@ -284,6 +284,22 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', isPrimary: true }))
     await r.unmount()
   })
+  it('while two fingers are down the grid holds the page still; one finger still scrolls it (Z5)', async () => {
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const el = scroller()
+    const p = (type: string, id: number, y: number) => act(() => { el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: 100, clientY: y, bubbles: true })) })
+    const touchmove = () => { const e = new TouchEvent('touchmove', { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e }
+    p('pointerdown', 1, 200)
+    expect(touchmove().defaultPrevented).toBe(false)
+    p('pointerdown', 2, 300)
+    // A pinch that also pans must not become a native scroll, which would cancel its pointers.
+    expect(touchmove().defaultPrevented).toBe(true)
+    p('pointerup', 2, 300)
+    expect(touchmove().defaultPrevented).toBe(false)
+    p('pointerup', 1, 200)
+    await r.unmount()
+  })
   it('a drag at 1.6 px a minute drops at old + px / 1.6, snapped to the quarter hour (Review Focus 1)', async () => {
     const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
     const r = await render(<CalendarView mode="day" date={DATE} />)
