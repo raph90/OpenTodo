@@ -230,4 +230,19 @@ describe('a habit with times on the board (habit-times D6)', () => {
     expect(document.querySelector(`[data-habit-row="${h}"] [data-thread] [data-mark="partial"]`)).not.toBeNull()
     await r.unmount()
   })
+
+  it('below 640 px the row\'s check button and Space check in the next instance', async () => {
+    width = 600
+    const h = await habit('Stretch', 'every day', '2026-11-11', { habit_times: ['09:00', '13:00', '18:00'] })
+    const r = await render(<HabitsScreen />)
+    const button = () => document.querySelector<HTMLElement>(`[data-habit-row="${h}"] [data-check-in]`)
+    await waitFor(() => !!button(), 'the row')
+    await click(button()!)
+    await waitFor(async () => (await db.habitInstances.get(instanceId(h, '2026-11-11', '09:00')))?.outcome === 'done', '09:00')
+    const row = document.querySelector<HTMLElement>(`[data-habit-row="${h}"]`)!
+    act(() => { row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })) })
+    await waitFor(async () => (await db.habitInstances.get(instanceId(h, '2026-11-11', '13:00')))?.outcome === 'done', '13:00')
+    expect((await db.tasks.get(occurrenceId(h, '2026-11-11')))?.completed_at ?? null).toBeNull()
+    await r.unmount()
+  })
 })
