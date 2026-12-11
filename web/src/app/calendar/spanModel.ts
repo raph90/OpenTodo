@@ -68,7 +68,8 @@ export function startExtend(e: React.PointerEvent, task: Task, onDrop: (patch: P
   if (!task.due) return
   const opts = { task, mode: 'extend' as const, grab: task.due.date, onDrop }
   if (drag) { drag.startSpanDrag(e, opts); return }
-  const press = { pointerId: e.pointerId, pointerType: e.pointerType, button: e.button, clientX: e.clientX, clientY: e.clientY, stopPropagation: () => {} }
+  // Everything startSpanDrag reads, isPrimary included: it turns away a pinch's second finger.
+  const press = { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, clientX: e.clientX, clientY: e.clientY, stopPropagation: () => {} }
   let released = false
   const up = (u: PointerEvent) => { if (u.pointerId === press.pointerId) released = true }
   window.addEventListener('pointerup', up, true)
