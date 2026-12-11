@@ -86,7 +86,7 @@ export async function checkInFromReminder(seriesId: string, reminderId: string, 
   if (!hasInstances(s.series, s.times)) return checkIn(seriesId, false, { today, now: o.now })
   const k = [habitReminderId(seriesId), ...s.times.slice(1).map((_, n) => habitExtraReminderId(seriesId, n + 1))].indexOf(reminderId)
   const target = k >= 0 ? s.list.find((i) => i.time === s.times[k]) : s.list.find((i) => instanceReminderId(i.id) === reminderId)
-  if (target && target.state !== 'pending') return null
+  if ((k >= 0 && !target) || (target && target.state !== 'pending')) return null
   return checkInInstance(seriesId, target?.time ?? null, false, { today, now: o.now })
 }
 
