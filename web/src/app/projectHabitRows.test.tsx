@@ -180,6 +180,17 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await r.unmount()
   })
 
+  it('cannot be checked in by a viewer of a shared project (4892162093)', async () => {
+    const { project, habit } = await projectWithHabit()
+    await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    expect(check().disabled).toBe(true)
+    await click(check())
+    expect(await db.tasks.get(occurrenceId(habit, TODAY))).toBeUndefined()
+    await r.unmount()
+  })
+
   it('is a task row, with its fold, while the habit has subtasks (4892162142)', async () => {
     const { project, habit } = await projectWithHabit()
     await createTask({ title: 'Warm up', project_id: project, parent_id: habit })

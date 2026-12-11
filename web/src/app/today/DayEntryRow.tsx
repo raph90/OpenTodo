@@ -73,6 +73,8 @@ export interface HabitRowBinding {
   dropKey?: string
   dropIndicator?: 'before' | 'after' | 'inside' | null
   dragging?: boolean
+  /** A viewer's row (a shared project's read-only role): its check-in is disabled, as TaskRow's circle is. */
+  readOnly?: boolean
 }
 
 /** The li attributes and handlers a binding gives, the same on the desktop and phone rows. */
@@ -127,7 +129,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
   const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
   // An instance's row checks in that instance, by its set time (habit-times D6); only pending ones are rows.
   // A project list's row is the whole series: it checks in the next pending instance (null), a plain check-in without them.
-  const check = () => act(instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : bind ? checkInInstanceWithUndo(task.id, null) : checkInWithUndo(task.id, false))
+  const check = () => bind?.readOnly ? undefined : act(instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : bind ? checkInInstanceWithUndo(task.id, null) : checkInWithUndo(task.id, false))
   const checkName = amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })
   const mark = kept ? 'done' : skipped ? 'skipped' : 'pending'
   const row = boundRow(task, bind)
@@ -148,7 +150,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         className={`relative flex min-w-0 items-start bg-surface ${lift}`}>
         <DropLine zone={bind?.dropIndicator} />
         {skipped ? <span className="flex h-(--phone-row) w-12 shrink-0 items-center justify-center" data-entry-skipped><DayMark state={mark} later={false} size="md" /><span className="sr-only">{t('Skipped')}</span></span> : (
-        <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check}
+        <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check} disabled={bind?.readOnly}
           className="press-selected flex h-(--phone-row) w-12 shrink-0 items-center justify-center rounded-full bg-clip-content px-2 py-(--phone-row-pad) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
           <DayMark state={mark} later={false} share={share} size="md" />
         </button>
@@ -180,7 +182,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         {skipped ? <span className="flex items-center justify-center" data-entry-skipped><DayMark state={mark} later={false} size="sm" /><span className="sr-only">{t('Skipped')}</span></span> : (
         <button type="button" aria-label={checkName}
           aria-pressed={amount ? undefined : kept} data-entry-check
-          onClick={check}
+          onClick={check} disabled={bind?.readOnly}
           className="touch-target flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
           <DayMark state={mark} later={false} share={share} size="sm" />
         </button>

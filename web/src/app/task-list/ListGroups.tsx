@@ -233,18 +233,19 @@ export function rowRenderer(c: RowContext): RenderRow {
     const selecting = c.selectMode || c.showCheckbox
     // A habit with subtasks keeps the task row and its fold, so its children stay reachable.
     if (c.habitRows && !selecting && !r.hasChildren && !c.board && !c.fieldColumns && !ghost && !editing && r.depth === 0 && !r.contextual && drawsAsHabitRow(r.task)) {
-      const draggable = !c.isReadOnly(r.task)
+      const readOnly = c.isReadOnly(r.task)
       return (
         <Suspense key={r.task.id} fallback={null}>
           <ProjectHabitRow task={r.task} project={r.task.project_id ? c.projectMap.get(r.task.project_id) : undefined} stats={c.habits.get(r.task.id)}
             separator={!!groupSeparator} slotsOff={c.slotsOff} timeColumn={c.timeColumn}
             bind={{
-              onPointerDown: draggable ? (e) => c.actions.drag(e, r.task) : undefined,
+              onPointerDown: readOnly ? undefined : (e) => c.actions.drag(e, r.task),
               onContextMenu: (e) => c.actions.context(e, r.task),
               onRowMenu: (x, y, row) => c.actions.contextAt(r.task, x, y, row),
               dropKey: c.manual ? `task:${r.task.id}` : undefined,
               dropIndicator: c.dropAt?.id === r.task.id ? c.dropAt.zone : null,
               dragging: c.draggingId === r.task.id,
+              readOnly,
             }} />
         </Suspense>
       )
