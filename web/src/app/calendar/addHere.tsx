@@ -1,10 +1,13 @@
 // Adding with the pointer (OpenSpec change calendar-clarity, design D2; GitHub issue
 // 555): a double-click on an empty place of Day, Week or Month opens the add dialog for
 // that day (and, on the grid, that quarter hour); a right-click, or a 500 ms long press
-// on touch, opens a small menu there: Add task here…, and on the grid New frame here…
+// on touch, opens a small menu there: Add task here…, New event here… when a connected
+// calendar can take one (calendar-event-create), and on the grid New frame here…
 // (calendar-frames) and New slot here… (calendar-slots). Below 640 px the menu is a
 // bottom sheet, like every menu. The keyboard has `q` for the same dialog.
-import { useCallback, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useState, type ReactNode } from 'react'
+import { useCreatableCalendars } from '../../lib/calendarEventEdits'
+import { lazy } from '../../lib/lazy'
 import { isoWeekday } from '../../lib/frames'
 import { t } from '../../lib/i18n'
 import type { ProjectRef } from '../../lib/nlp'
@@ -48,12 +51,17 @@ export interface AddHere {
   element: ReactNode
 }
 
+const NewEventDialog = lazy(() => import('./NewEventDialog'))
+
 /** The add dialog and the add menu of one calendar view. */
 export function useAddHere(projects: readonly ProjectRef[]): AddHere {
   const [adding, setAdding] = useState<AddPlace | null>(null)
   const [menu, setMenu] = useState<(AddPlace & { x: number; y: number }) | null>(null)
   const add = useCallback((place: AddPlace) => { setMenu(null); setAdding(place) }, [])
   const menuAt = useCallback((place: AddPlace, x: number, y: number) => setMenu({ ...place, x, y }), [])
+  const [eventAt, setEventAt] = useState<AddPlace | null>(null)
+  const calendars = useCreatableCalendars()
+  const newEvent = useCallback((place: AddPlace) => { setMenu(null); setEventAt(place) }, [])
   const element = (
     <>
       {menu && (
@@ -61,21 +69,27 @@ export function useAddHere(projects: readonly ProjectRef[]): AddHere {
         <Menu kind="menu" label={t('Add here')} trigger={<span className="sr-only" />} triggerClassName="sr-only"
           triggerProps={{ style: { /* physical: at the pointer */ position: 'fixed', left: menu.x, top: menu.y } }} align="start" width="sm:w-60" open
           onOpenChange={(open) => { if (!open) setMenu(null) }}>
-          <AddHereItems place={menu} onAdd={add} />
+          <AddHereItems place={menu} onAdd={add} onEvent={calendars.length ? newEvent : undefined} />
         </Menu>
       )}
       {adding && <AddOnDayDialog date={adding.date} time={adding.start} projects={projects} onClose={() => setAdding(null)} />}
+      {eventAt && calendars.length > 0 && (
+        <Suspense fallback={null}>
+          <NewEventDialog place={eventAt} calendars={calendars} onClose={() => setEventAt(null)} />
+        </Suspense>
+      )}
     </>
   )
   return { add, menuAt, element }
 }
 
-/** The menu's items: Add task here…, and on the grid the frame and the slot of that quarter hour. */
-export function AddHereItems({ place, onAdd }: { place: AddPlace; onAdd: (place: AddPlace) => void }) {
+/** The menu's items: Add task here…, New event here… when a calendar can take one, and on the grid the frame and the slot of that quarter hour. */
+export function AddHereItems({ place, onAdd, onEvent }: { place: AddPlace; onAdd: (place: AddPlace) => void; onEvent?: (place: AddPlace) => void }) {
   const timed = place.start !== undefined
   return (
     <>
       <MenuItem label={t('Add task here…')} icon="plus" data-add-here="task" onSelect={() => onAdd(place)} />
+      {onEvent && <MenuItem label={t('New event here…')} icon="calendar-clock" data-add-here="event" onSelect={() => onEvent(place)} />}
       {timed && <MenuItem label={t('New frame here…')} icon="rows-2" data-add-here="frame" onSelect={() => requestFrameAt(isoWeekday(place.date), place.start!)} />}
       {timed && <MenuItem label={t('New slot here…')} icon="layers" data-add-here="slot" onSelect={() => newSlotAt(place.date, place.start!)} />}
     </>

@@ -1,4 +1,4 @@
-// Pure device-side goal progress, pace, chart series and period windowing
+// Pure device-side goal progress, pace, chart data and period windowing
 // (OpenSpec change goals, design D2). Works 100% offline from local rows.
 import { addDaysISO } from './dates'
 import { dayStateOf } from './habitDay'
@@ -26,12 +26,6 @@ export interface GoalItemScore {
   detail: string
 }
 
-export interface GoalPoint {
-  date: string
-  progress: number
-  expected: number
-}
-
 export interface GoalEvaluation {
   progress: number // 0..1
   expectedPace: number // 0..1
@@ -39,7 +33,6 @@ export interface GoalEvaluation {
   windowStart: string
   windowEnd: string
   items: GoalItemScore[]
-  series: GoalPoint[]
 }
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
@@ -226,7 +219,7 @@ export function evaluateGoal(
   const expectedPace = today < start ? 0 : today >= end ? 1 : clamp01(elapsed / totalDays)
 
   if (visited.has(goal.id)) {
-    return { progress: 0, expectedPace, onPace: true, windowStart: start, windowEnd: end, items: [], series: [] }
+    return { progress: 0, expectedPace, onPace: true, windowStart: start, windowEnd: end, items: [] }
   }
   const nextVisited = new Set(visited)
   nextVisited.add(goal.id)
@@ -276,20 +269,5 @@ export function evaluateGoal(
 
   const onPace = goal.done_at > 0 || progress >= expectedPace - 0.001
 
-  // Build up to 8 sample points across [start, min(end, today)] for the progress-vs-pace chart.
-  const series: GoalPoint[] = []
-  const sampleEnd = today < end ? today : end
-  if (sampleEnd >= start) {
-    const span = daysBetween(start, sampleEnd)
-    const steps = Math.min(8, Math.max(2, span + 1))
-    for (let i = 0; i < steps; i++) {
-      const offset = steps === 1 ? 0 : Math.round((span * i) / (steps - 1))
-      const date = addDaysISO(start, offset)
-      const exp = clamp01(daysBetween(start, date) / totalDays)
-      const prog = i === steps - 1 ? progress : clamp01(progress * (offset / Math.max(1, span)))
-      series.push({ date, progress: prog, expected: exp })
-    }
-  }
-
-  return { progress, expectedPace, onPace, windowStart: start, windowEnd: end, items, series }
+  return { progress, expectedPace, onPace, windowStart: start, windowEnd: end, items }
 }

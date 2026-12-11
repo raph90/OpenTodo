@@ -94,6 +94,22 @@ describe('Day and Week', () => {
     await r.unmount()
   })
 
+  it('the add menu offers New event here… only when a calendar can take a new event', async () => {
+    const r = await render(<CalendarView mode="week" />)
+    await waitFor(() => !!column(r.container, '2026-11-18'), 'the grid')
+    await act(async () => { column(r.container, '2026-11-18').dispatchEvent(new MouseEvent('contextmenu', at(9 * 60))) })
+    await waitFor(() => !!menuItem('Add task here'), 'the menu')
+    expect(menuItem('New event here')).toBeUndefined()
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await db.calendarSubscriptions.put({ id: 's1', name: 'Work', color: '', enabled: true, lastSuccessAt: 1, managed: true, connectionId: 'c1', calendarUrl: 'https://x/cal/', editEvents: true, caps: { create: true, update: true, delete: true } })
+    await act(async () => { column(r.container, '2026-11-18').dispatchEvent(new MouseEvent('contextmenu', at(14 * 60))) })
+    await waitFor(() => !!menuItem('New event here'), 'the event item')
+    await click(menuItem('New event here')!)
+    await waitFor(() => !!document.querySelector('[data-new-event]'), 'the new event dialog')
+    expect(document.querySelector<HTMLInputElement>('[data-new-event] input[type="time"]')!.value).toBe('14:00')
+    await r.unmount()
+  })
+
   it('a long press on an empty slot opens the menu; on a task block it does not', async () => {
     const id = await createTask({ title: 'Block', due: { date: '2026-11-18', time: '10:00' }, estimate_minutes: 60 })
     const r = await render(<CalendarView mode="day" />)

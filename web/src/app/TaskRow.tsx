@@ -174,7 +174,7 @@ const PART_ICON: Record<DayPart, IconName> = { morning: 'sunrise', afternoon: 's
  */
 function TimeCell({ time, timeTone, slot, part, deadline, deadlineLabel }: { time: string | null; timeTone: Tone; slot: { start: string; name: string } | null; part: DayPart | null; deadline: { label: string; tone: 'overdue' | 'soon' | 'later' } | null; deadlineLabel: string }) {
   return (
-    <span data-row-time="" className="flex h-5 w-(--row-time-w) shrink-0 items-center">
+    <span data-row-time="" className="flex h-5 shrink-0 items-center">
       {time ? <ToneText tone={timeTone} data-time="">{time}</ToneText>
         : slot ? (
           <Tooltip label={t('In the slot {slot}', { slot: slot.name })}>
@@ -1019,7 +1019,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
       {showDetails && (
         // Indented under the title column: past the leading slot, the checkbox and the time column (row-expand D3).
         // The id lives here, so `aria-controls` names an element while the lazy details still load.
-        <div id={detailsId} role="group" aria-label={t('Details of {title}', { title: name })} className={`min-w-0 basis-full ps-[calc(var(--row-lead)+1.75rem)] ${cell ? 'md:ps-[calc(var(--row-lead)+2.25rem+var(--row-time-w))]' : ''}`}>
+        <div id={detailsId} role="group" aria-label={t('Details of {title}', { title: name })} className="min-w-0 basis-full ps-[calc(var(--row-lead)+1.75rem)]">
           <Suspense fallback={null}>
             <RowDetails task={task} readOnly={readOnly} childrenShown={!!onToggleCollapse && hasChildren && !collapsed} onOpen={() => onOpen()} />
           </Suspense>
