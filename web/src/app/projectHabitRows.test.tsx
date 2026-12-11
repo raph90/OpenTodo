@@ -179,4 +179,18 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     expect(habitRows()).toHaveLength(0)
     await r.unmount()
   })
+
+  it("an empty section does not count or reveal the habit's done records (4892162293)", async () => {
+    const { project, habit } = await projectWithHabit()
+    const old = await createSection(project, 'Old place')
+    const series = await task(habit)
+    const done = occurrenceId(habit, '2026-12-07')
+    await db.tasks.put({ ...series, id: done, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-07', due: { date: '2026-12-07' }, section_id: old, completed_at: Date.now() - 86_400_000 } as never)
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1 && document.body.textContent!.includes('Old place'), 'the rows and the section')
+    const header = [...document.querySelectorAll<HTMLElement>('[data-group-note]')].map((n) => n.textContent ?? '')
+    expect(header.some((x) => x.includes('completed'))).toBe(false)
+    expect(document.querySelector('[data-reveal-completed]')).toBeNull()
+    await r.unmount()
+  })
 })

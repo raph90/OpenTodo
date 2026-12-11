@@ -87,6 +87,17 @@ function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, tod
 
 const shownOf = <T extends Task>(tasks: T[], hidden: HiddenRecord): T[] => (hidden ? tasks.filter((x) => !hidden(x)) : tasks)
 
+/** Each section's completed tasks less the hidden records; a section left with none is dropped. */
+function doneShown(done: Map<string, Task[]>, hidden: HiddenRecord): Map<string, Task[]> {
+  if (!hidden) return done
+  const out = new Map<string, Task[]>()
+  for (const [key, list] of done) {
+    const shown = shownOf(list, hidden)
+    if (shown.length) out.set(key, shown)
+  }
+  return out
+}
+
 /**
  * The fork's inputs to the list's groups: Today and Upcoming sort a slotted task at its slot's
  * start (slot-list-order D1) and draw slot rows (today-slot-rows); other lists ignore both.
@@ -328,12 +339,14 @@ export function useListModel(route: ListRoute, userId?: string) {
   // Sections with only completed tasks keep a header with "n completed" and Show
   // (task-list-presentation "Empty groups").
   const doneOf = useRef(new Derived<Map<string, Task[]>, [string | null, Map<string, Section>]>(completedBySection, patchCompletedBySection)).current
-  const doneBySection = inPlace ? NO_DONE : doneOf.get(allTasks, projectId, layout.sectionMap)
+  const allDone = inPlace ? NO_DONE : doneOf.get(allTasks, projectId, layout.sectionMap)
+  // An empty section's count and Show leave out the habit's records too (fork: project-habit-rows).
+  const doneBySection = useMemo(() => doneShown(allDone, hiddenRecord), [allDone, hiddenRecord])
   // With "Show completed tasks" on (project-completed-section), the list layout
   // keeps them in one Completed group at the end, newest first, closed by default.
   // A reusable list always ends with its ticked items, under Completed, on every device (reusable-lists D7, reusable-completed D1).
   const showCompleted = !!projectId && (showCompletedPref || reusable) && !board && !layout.timeline && !inPlace
-  const completedTasks = useMemo(() => (showCompleted ? shownOf(completedNewestFirst(doneBySection), hiddenRecord) : NO_TASKS), [showCompleted, doneBySection, hiddenRecord])
+  const completedTasks = useMemo(() => (showCompleted ? completedNewestFirst(doneBySection) : NO_TASKS), [showCompleted, doneBySection])
   // The board shows them in a Completed column at its end (board-completed-column), not in a reusable list.
   const boardDone = useMemo(() => (board && !!projectId && showCompletedPref && !reusable ? completedNewestFirst(doneBySection) : null), [board, projectId, showCompletedPref, reusable, doneBySection])
   // A desk's board can show its requests by status instead of by section, on this device (desk-forms D2).
