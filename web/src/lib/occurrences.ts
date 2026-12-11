@@ -171,8 +171,8 @@ export function withReminderInstances(
   // device) draws every instance in the day's state.
   const listOf = (s: Task, date: string): readonly DayInstance[] => {
     const list = instancesOf!(s, date)
-    const whole = list.some((i) => i.record) ? null : dayStateOf?.(s, date)
-    return whole ? list.map((i) => ({ ...i, state: whole })) : list
+    const whole = dayStateOf?.(s, date)
+    return whole && (whole === 'skipped' || !list.some((i) => i.record)) ? list.map((i) => ({ ...i, state: whole })) : list
   }
   const ofDay = (p: Projection, s: Task, list = listOf(s, p.date)): Projection[] => list.map((i) => ({
     // Today's only, and never where the view already ruled it out (a viewer, a completion-relative series).
