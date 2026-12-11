@@ -41,10 +41,23 @@ Before adding a mechanism, find how the codebase already does it and use that.
 2. Read the whole staged diff (`git diff --staged --stat`, then the diff). Every file in it is meant to be there, and nothing meant is missing.
 3. Never commit a local workaround. On macOS: the `PullToSync` case clash (upstream #2585) needs the import pointed at `./PullToSync.tsx` to run the web app or its tests; edit only that line back afterwards, never `git checkout` the whole file.
 4. Run tests as CI does: `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8`. Without them about 40 date tests fail on a Mac whatever the change.
-5. Run the checks for what changed: `npx vitest run <files>`, `npx eslint <files>`, `make ui-lint` for screens, `make docs-check` for docs, `node --test scripts/repo-checks.test.mjs` for workflows. CI runs the rest.
+5. Run the checks for what changed while you work: `npx vitest run <files>`, `npx eslint <files>`, `make ui-lint` for screens, `make docs-check` for docs, `node --test scripts/repo-checks.test.mjs` for workflows. The full run comes before the pull request (below).
+
+## Before a pull request
+
+Run everything CI runs, locally, before `gh pr create`. A pull request is never the place to find out that a check fails.
+
+1. Bring the branch up to date: `git fetch origin && git merge origin/main`. Resolve conflicts (`fork/CHANGES.md`: keep every row), then run the checks below on the merged result.
+2. Repository checks, from the root: `make ci-checks` (gofmt, ui-lint, i18n-check, templates, news, OpenSpec, deploy templates, repo-check) and `make docs-check`.
+3. Web, from `web/`: `npm run typecheck`, `npm run lint` (eslint with no warnings, then knip), and the **whole** suite: `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8 npx vitest run`.
+4. Server, from the root: `go vet ./...`, `make staticcheck`, `go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...`, `TZ=UTC go test ./... -count=1`.
+5. When web imports or entry code changed: build and run `make bundle-budget` (712 KB first load, `web/bundle-budget.json` for the entry). When an op schema changed: `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, and commit the result.
+6. Every check passes. A failure is acceptable only if the same test fails on an unchanged `origin/main` checkout, run the same way. Check it, never assume it, and name each one in the pull request body ("fails on main too: …"). Known macOS-only cases (the `PullToSync` case clash) still count: show that they fail on main.
+7. Put the commands you ran and their results in the pull request body.
 
 ## Merging
 
-- Merge only when the pull request's `test` check passes; a merge deploys within about 20 minutes.
+- `main` requires the `CI result` and `test` checks (ruleset "main: CI must pass"). Open the pull request, then `gh pr merge <n> --auto --merge`: it merges itself once both pass, and a merge deploys within about 20 minutes.
+- When pull requests both add rows to `fork/CHANGES.md`, put a new row in the middle of the table, not at the end, so they do not conflict.
 - A deploy that fails on Fly's builder (`error reading from server: EOF`) is rerun with `gh run rerun <id> --failed`; any other failure is investigated first.
 - After a merge, check the live version: `curl -s https://raph-opentodo.fly.dev/api/v1/auth/status`.
