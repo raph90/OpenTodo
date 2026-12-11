@@ -8,7 +8,7 @@ import { db } from '../lib/db'
 import { getTask } from '../lib/localData'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { click, render, waitFor } from '../ui/test-utils'
-import { wheelScale } from '../lib/gridScale'
+import { anchoredScrollTop, wheelScale } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
 import { GRID_HEIGHT, PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
@@ -142,12 +142,19 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     const fire = () => {
       const e = new WheelEvent('wheel', { deltaY: -100, clientY: 300, bubbles: true, cancelable: true })
       Object.defineProperty(e, 'ctrlKey', { value: true })
+      Object.defineProperty(e, 'clientY', { value: 300 }) // happy-dom drops it from the init too
       scroller().dispatchEvent(e)
     }
+    // The gutter sits 100 px above the pointer (y 300) at the original scale; the scroller starts at 500.
+    const gutter = document.querySelector<HTMLElement>('[data-hour-gutter]')!
+    vi.spyOn(gutter, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 100, height: 0, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON() {} } as DOMRect)
+    scroller().scrollTop = 500
     act(() => { fire(); fire() }) // both before React renders
     const once = wheelScale(PX_PER_MIN, -100)
     const twice = wheelScale(once, -100)
     await waitFor(() => Math.abs(parseFloat(hourTop()) - twice * 60) < 1e-6, 'two steps')
+    // The anchor is the minute under the pointer at the DOM's real (original) scale, kept across the burst.
+    expect(scroller().scrollTop).toBeCloseTo(anchoredScrollTop(500, (300 - 100) / PX_PER_MIN, PX_PER_MIN, twice), 6)
     await r.unmount()
   })
   it('the menu makes time slots larger, smaller and back to default; limits disable their item (Z7)', async () => {

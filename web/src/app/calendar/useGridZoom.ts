@@ -18,7 +18,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     if (el && gutter) {
       const box = el.getBoundingClientRect()
       const y = clientY ?? box.top + el.clientHeight / 2
-      pending.current = { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, old), old }
+      // Keep a burst's first anchor: only it was measured against the scale the DOM is really drawn at.
+      if (!pending.current) pending.current = { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, old), old }
     }
     live.current = s // several wheel events can arrive before a render: let them compound
     setScale(s)
