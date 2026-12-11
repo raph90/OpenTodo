@@ -26,7 +26,8 @@ import { openHabitForm } from './habitFormStore'
 import { habitFacts } from './habitRule'
 import { habitHue, measureText } from './habitText'
 import { checkStateOf, onCheck, type CheckState } from './HabitRow'
-import { checkInWithUndo, pickDay, skipWithUndo, stepAmount } from './habitUndo'
+import { checkInInstanceWithUndo, checkInWithUndo, pickDay, skipWithUndo, stepAmount } from './habitUndo'
+import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
 import { HabitYear } from './HabitYear'
 import { WeekdayChart } from './WeekdayChart'
 import { recentKept } from '../../lib/habitDay'
@@ -88,15 +89,18 @@ function LogToday({ task, state }: { task: Task; state: CheckState }) {
   const tiny = !kept && !step
   // Skip this day (habits-complete D5): not for a target habit, which rests, or an amount habit.
   const skip = state === 'due' && !step && !habitTarget(task)
+  // A habit made of instances checks in the next one, as its row does (habit-times D6, D8); its own
+  // habit_times is all hasInstances reads. Skip this day stays whole-day (D3).
+  const multi = state === 'due' && hasInstances(task, habitTimesOf(task, []))
   return (
     <div className="flex flex-wrap items-center gap-2" data-habit-log>
       <Button size="sm" variant={kept && !step ? 'ghost' : 'secondary'} icon={step ? 'plus' : 'check'} aria-pressed={step ? undefined : kept}
-        onClick={() => act(onCheck(task, state))} data-check-in={task.id} data-kept={kept || undefined}>
+        onClick={() => act(multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state))} data-check-in={task.id} data-kept={kept || undefined}>
         {kept ? t('Done today') : step ? t('Add {step}', { step }) : state === 'later' ? t('Check in early') : t('Check in')}
       </Button>
       {tiny && (
         <Tooltip label={task.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: task.habit_tiny }) : t('Log the tiny version')}>
-          <Button size="sm" variant="ghost" icon="circle" onClick={() => act(checkInWithUndo(task.id, true))} data-log-tiny>{t('Tiny version')}</Button>
+          <Button size="sm" variant="ghost" icon="circle" onClick={() => act(multi ? checkInInstanceWithUndo(task.id, null, true) : checkInWithUndo(task.id, true))} data-log-tiny>{t('Tiny version')}</Button>
         </Tooltip>
       )}
       {/* "Skip", named in full in its tooltip, so the three share one line on a 360 px phone. */}

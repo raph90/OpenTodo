@@ -10,6 +10,7 @@ import type { Change } from './ops'
 import type { Reminder, Task } from './types'
 import { logicalToday } from './dates'
 import { habitTarget, pieceFor } from './habits'
+import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 
@@ -70,6 +71,23 @@ async function setState(seriesId: string, time: string | null, to: Exclude<Insta
 
 /** Check in one instance (`time` null: the next pending one), or the tiny version. */
 export const checkInInstance = (seriesId: string, time: string | null, tiny = false, o: Opts = {}) => setState(seriesId, time, tiny ? 'tiny' : 'done', tiny, o)
+
+/**
+ * Done on a reminder notification (I1, D3/D8): on a habit made of instances it checks in the
+ * instance that reminder serves (the habit's reminder the first time, its n-th later reminder the
+ * n-th time, a moved instance's one-off that instance), else the next pending one; an instance
+ * already checked in or skipped is left alone. Any other habit checks in as before.
+ */
+export async function checkInFromReminder(seriesId: string, reminderId: string, o: Opts = {}) {
+  const today = o.today ?? logicalToday()
+  const s = await load(seriesId, today)
+  if (!s) return null
+  if (!hasInstances(s.series, s.times)) return checkIn(seriesId, false, { today, now: o.now })
+  const k = [habitReminderId(seriesId), ...s.times.slice(1).map((_, n) => habitExtraReminderId(seriesId, n + 1))].indexOf(reminderId)
+  const target = k >= 0 ? s.list.find((i) => i.time === s.times[k]) : s.list.find((i) => instanceReminderId(i.id) === reminderId)
+  if (target && target.state !== 'pending') return null
+  return checkInInstance(seriesId, target?.time ?? null, false, { today, now: o.now })
+}
 
 /** Skip one instance (`time` null: the next pending one); a skipped instance means the day is not kept. */
 export const skipInstance = (seriesId: string, time: string | null, o: Opts = {}) => setState(seriesId, time, 'skipped', false, o)

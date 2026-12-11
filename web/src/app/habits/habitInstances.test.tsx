@@ -6,17 +6,20 @@ import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
-import { checkIn, setPastDay } from '../../lib/habitActions'
+import { checkIn, setPastDay, skipToday } from '../../lib/habitActions'
+import { habitExtraReminderId, habitReminderId } from '../../lib/habitReminders'
+import { applyReminderAction } from '../../lib/shellActions'
 import { checkInInstance, moveInstance, skipInstance } from '../../lib/habitInstanceActions'
 import { instanceId } from '../../lib/habitInstances'
 import { instanceReminderId, planTimesReminders } from '../../lib/habitTimes'
 import { mutateMany } from '../../lib/ops'
 import { undoBatch } from '../../lib/undo'
-import { render, waitFor } from '../../ui/test-utils'
+import { click, render, waitFor } from '../../ui/test-utils'
 import { GroupBarContext } from '../../ui'
 import { resetPanel } from '../panel'
 import { navigate } from '../router'
 import { TaskListView } from '../TaskListView'
+import { HabitPage } from './HabitPage'
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -171,5 +174,51 @@ it('on the phone Today draws each instance as a phone row keyed by its time', as
   const row = (t: string) => document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@${t}"]`)
   await waitFor(() => !!row('09:00') && !!row('13:00') && !!row('18:00'), 'the three instance rows')
   for (const t of ['09:00', '13:00', '18:00']) expect(row(t)!.hasAttribute('data-phone-row')).toBe(true)
+  await r.unmount()
+})
+
+// I1: the notification's Done and the habit page act on instances, never the whole day at once (D3, D8).
+async function reminding(): Promise<string> {
+  const h = await threeTimes()
+  const series = (await db.tasks.get(h))!
+  await mutateMany(planTimesReminders(h, series.due!, ['09:00', '13:00', '18:00'], 0, [], 1))
+  return h
+}
+const at = (h: number, m: number) => new Date(2026, 10, 11, h, m).getTime()
+
+it('Done on a time\'s reminder notification checks in that time\'s instance only', async () => {
+  const h = await reminding()
+  expect(await applyReminderAction(habitExtraReminderId(h, 1), 'done', at(13, 1))).toBe(true)
+  expect((await db.habitInstances.get(instanceId(h, T, '13:00')))?.outcome).toBe('done')
+  expect(await db.habitInstances.get(instanceId(h, T, '09:00'))).toBeUndefined()
+  expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
+  expect((await db.tasks.get(h))!.due!.date).toBe(T)
+  await applyReminderAction(habitReminderId(h), 'done', at(13, 2))
+  expect((await db.habitInstances.get(instanceId(h, T, '09:00')))?.outcome).toBe('done')
+  expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
+})
+
+it('Done on a moved instance\'s one-off reminder checks in that instance; Done on an instance already done writes nothing', async () => {
+  const h = await reminding()
+  await moveInstance(h, '18:00', '19:00', { today: T })
+  const rid = instanceReminderId(instanceId(h, T, '18:00'))
+  await applyReminderAction(rid, 'done', at(19, 1))
+  expect((await db.habitInstances.get(instanceId(h, T, '18:00')))?.outcome).toBe('done')
+  expect(await db.habitInstances.get(instanceId(h, T, '09:00'))).toBeUndefined()
+  await applyReminderAction(habitExtraReminderId(h, 2), 'done', at(19, 2))
+  expect(await db.habitInstances.get(instanceId(h, T, '13:00'))).toBeUndefined()
+  expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
+})
+
+it('the habit page\'s Check in and Tiny version act on the next instance', async () => {
+  const h = await threeTimes()
+  const r = await render(<HabitPage id={h} />)
+  await waitFor(() => !!document.querySelector('[data-habit-log] [data-check-in]'), 'the log row')
+  await click(document.querySelector<HTMLElement>('[data-habit-log] [data-check-in]')!)
+  await waitFor(async () => (await db.habitInstances.get(instanceId(h, T, '09:00')))?.outcome === 'done', '09:00 done')
+  await click(document.querySelector<HTMLElement>('[data-habit-log] [data-log-tiny]')!)
+  await waitFor(async () => (await db.habitInstances.get(instanceId(h, T, '13:00')))?.outcome === 'tiny', '13:00 tiny')
+  expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
+  expect((await db.tasks.get(h))!.due!.date).toBe(T)
   await r.unmount()
 })
