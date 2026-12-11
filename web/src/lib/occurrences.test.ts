@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_PROJECTIONS, nextFree, occurrencesInRange, projectedOccurrences, walkOccurrences } from './occurrences'
+import { MAX_PROJECTIONS, nextFree, occurrencesInRange, projectedOccurrences, walkOccurrences, withReminderInstances } from './occurrences'
 import { parseRule } from './recurrence'
 import { occurrenceId } from './ids'
 import type { Task } from './types'
@@ -96,5 +96,14 @@ describe('performance guard (design Risks)', () => {
     }
     expect(n).toBeGreaterThan(3000)
     expect(took).toBeLessThan(50)
+  })
+})
+
+describe('withReminderInstances: a recorded day (fork: calendar-habit-record)', () => {
+  const series = task({ id: 's', habit: true, title: 'Salad', due: { date: '2026-12-11', time: '12:00' } })
+  const times = () => ['12:00', '18:00']
+  it('adds the other reminder times on the series day, none once that day has a record', () => {
+    expect(withReminderInstances([], [series], times, '2026-12-11', '2026-12-11').map((p) => p.time)).toEqual(['18:00'])
+    expect(withReminderInstances([], [series], times, '2026-12-11', '2026-12-11', () => true)).toEqual([])
   })
 })

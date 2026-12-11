@@ -141,7 +141,7 @@ export function projectedOccurrences(series: readonly Task[], records: readonly 
  * at its due time) gains blocks at its other times. They last the habit's estimate and are fixed:
  * not actionable, so no drag or menu (their ids carry a `~HHMM` suffix). Others are unchanged.
  */
-export function withReminderInstances(projections: readonly Projection[], series: readonly Task[], timesOf: (habit: Task) => readonly string[], from: string, to: string): Projection[] {
+export function withReminderInstances(projections: readonly Projection[], series: readonly Task[], timesOf: (habit: Task) => readonly string[], from: string, to: string, recorded?: (series: Task, date: string) => boolean): Projection[] {
   const multi = new Map<string, { s: Task; times: string[] }>()
   for (const s of series) {
     const times = s.habit ? [...new Set(timesOf(s))].sort() : []
@@ -158,7 +158,7 @@ export function withReminderInstances(projections: readonly Projection[], series
   }
   for (const { s, times } of multi.values()) {
     const due = s.due?.date
-    if (!due || due < from || due > to) continue
+    if (!due || due < from || due > to || recorded?.(s, due)) continue // a day with a record draws the record (fork: calendar-habit-record)
     const base: Projection = { id: `proj:${s.id}:${due}`, seriesId: s.id, date: due, occurrence: due, title: s.title, estimate_minutes: s.estimate_minutes ?? null, priority: s.priority, position: s.position, project_id: s.project_id ?? null, habit: true }
     for (const time of times) if (time !== s.due?.time) out.push(instance(base, s, time))
   }

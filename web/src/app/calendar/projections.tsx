@@ -13,6 +13,7 @@ import { beginDrag, swallowNextClick } from '../../lib/dnd'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import { useMembershipMap, useRemindersOf } from '../../lib/localData'
+import { recordedOn } from '../../lib/habits'
 import { MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
 import { remindAlsoOf, remindTimeOf } from '../../lib/habitReminders'
 import { planSeries } from '../../lib/plan'
@@ -60,7 +61,7 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
       const own = reminders.filter((r) => r.task_id === x.id)
       return [remindTimeOf(x, own), ...remindAlsoOf(x, own)].filter(Boolean)
     }
-    return withReminderInstances(projected, series, timesOf, from, to)
+    return withReminderInstances(projected, series, timesOf, from, to, recordedOn(raw))
   }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships, reminderInstances, reminders])
 }
 
