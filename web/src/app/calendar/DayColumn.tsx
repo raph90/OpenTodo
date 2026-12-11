@@ -29,7 +29,8 @@ import { ProjectedItem } from './projections'
 import { useHabitBlockMenu } from './habitBlock'
 import type { Projection } from '../../lib/occurrences'
 import type { DayMeetings } from './meetingCapacity'
-import { formatTime, GRID_HEIGHT, PX_PER_MIN, resizeZone, type Preview } from './grid'
+import { formatTime, resizeZone, type Preview } from './grid'
+import { gridHeight, useGridScale } from './gridScale'
 
 type DragStart = ReturnType<typeof useCalendarDrag>['start']
 /** The hue of a task under the device's Colour by (calendar-clarity D3). */
@@ -63,10 +64,11 @@ export function addHandlers(gestures: AddGestures | undefined, at: (e: React.Mou
 }
 
 export function HourGutter() {
+  const pxm = useGridScale()
   return (
-    <div className="relative w-12 shrink-0" style={{ height: GRID_HEIGHT }} aria-hidden>
+    <div data-hour-gutter className="relative w-12 shrink-0" style={{ height: gridHeight(pxm) }} aria-hidden>
       {Array.from({ length: 24 }, (_, h) => (
-        <div key={h} className="absolute inset-e-1 -translate-y-1/2 text-hint tabular-nums text-faint" data-hour-label style={{ top: h * 60 * PX_PER_MIN }}>
+        <div key={h} className="absolute inset-e-1 -translate-y-1/2 text-hint tabular-nums text-faint" data-hour-label style={{ top: h * 60 * pxm }}>
           {h === 0 ? '' : formatHour(h)}
         </div>
       ))}
@@ -234,18 +236,19 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
   onOpen: (id: string) => void
   onDragStart: DragStart
 }) {
-  const startPx = prefs.startHour * 60 * PX_PER_MIN
-  const endPx = prefs.endHour * 60 * PX_PER_MIN
+  const pxm = useGridScale()
+  const startPx = prefs.startHour * 60 * pxm
+  const endPx = prefs.endHour * 60 * pxm
   const hover = useRef<HTMLDivElement>(null)
   /** The quarter hour under the pointer. */
-  const slotOf = (e: React.MouseEvent | React.PointerEvent, el: HTMLElement) => slotFromOffset(e.clientY - el.getBoundingClientRect().top, PX_PER_MIN)
+  const slotOf = (e: React.MouseEvent | React.PointerEvent, el: HTMLElement) => slotFromOffset(e.clientY - el.getBoundingClientRect().top, pxm)
   // A faint highlight of the quarter hour under a fine pointer (calendar-clarity D2), moved without a re-render.
   const track = (e: React.PointerEvent<HTMLDivElement>) => {
     const h = hover.current
     if (!h) return
     const show = e.pointerType === 'mouse' && isEmptyPlace(e.target, e.currentTarget)
     h.hidden = !show
-    if (show) h.style.top = `${slotOf(e, e.currentTarget) * PX_PER_MIN}px`
+    if (show) h.style.top = `${slotOf(e, e.currentTarget) * pxm}px`
   }
   return (
     <div
@@ -259,23 +262,23 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
       } : undefined}
       className="relative min-w-0 flex-1 border-s border-default"
       style={{
-        height: GRID_HEIGHT,
+        height: gridHeight(pxm),
         // Hour lines, fainter 15-minute lines, in the theme's border colour.
         backgroundImage: 'linear-gradient(to bottom, var(--ot-border) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--ot-border) 45%, transparent) 1px, transparent 1px)',
-        backgroundSize: `100% ${60 * PX_PER_MIN}px, 100% ${SLOT_MINUTES * PX_PER_MIN}px`,
+        backgroundSize: `100% ${60 * pxm}px, 100% ${SLOT_MINUTES * pxm}px`,
       }}
     >
       {/* Outside the configured hours: shaded but still usable. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 bg-sunken" style={{ height: startPx }} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-sunken" style={{ top: endPx }} />
       {frames && frames.length > 0 && <FrameBands frames={frames} past={isPast} />}
-      {gestures && <div ref={hover} hidden aria-hidden data-slot-hover className="pointer-events-none absolute inset-x-0 bg-hover" style={{ height: SLOT_MINUTES * PX_PER_MIN }} />}
+      {gestures && <div ref={hover} hidden aria-hidden data-slot-hover className="pointer-events-none absolute inset-x-0 bg-hover" style={{ height: SLOT_MINUTES * pxm }} />}
 
       {day.layout.blocks.filter((b) => !b.hidden).map((b) => {
         const ev = day.events.get(b.id)
         if (ev) {
-          return <EventBlockView key={b.id} block={ev} date={day.date} lane={b.lane} lanes={b.lanes} overlap={b.overlap} pxPerMinute={PX_PER_MIN}
-            minHeight={MIN_BLOCK_MINUTES * PX_PER_MIN} sub={subMap.get(ev.event.subscriptionId)} zone={zone} selected={selectedId === b.id}
+          return <EventBlockView key={b.id} block={ev} date={day.date} lane={b.lane} lanes={b.lanes} overlap={b.overlap} pxPerMinute={pxm}
+            minHeight={MIN_BLOCK_MINUTES * pxm} sub={subMap.get(ev.event.subscriptionId)} zone={zone} selected={selectedId === b.id}
             dragging={draggingId === b.id} command={eventCommands?.get(ev.event.id)} onDragStart={onDragStart} onSelect={onSelect} />
         }
         const pj = day.projected.get(b.id)
@@ -284,7 +287,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
           // Dragged by an editor, it moves this occurrence alone (series-exceptions D4).
           return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block"
             onDrag={(e) => onDragStart(e, { taskId: pj.projection.id, kind: 'move', grabOffset: e.clientY - e.currentTarget.getBoundingClientRect().top })} style={{
-            top: b.start * PX_PER_MIN, height: Math.max(MIN_BLOCK_MINUTES * PX_PER_MIN, (b.end - b.start) * PX_PER_MIN),
+            top: b.start * pxm, height: Math.max(MIN_BLOCK_MINUTES * pxm, (b.end - b.start) * pxm),
             insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`,
           }} />
         }
@@ -303,7 +306,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
       {replan?.ghosts.map((g) => (
         <div key={g.id} data-replan-ghost={g.id} data-hue={g.hue} aria-hidden
           className="ui-block ui-block--ghost pointer-events-none absolute inset-x-0.5 z-panel overflow-hidden px-1.5 py-0.5 text-meta"
-          style={{ top: g.start * PX_PER_MIN, height: Math.max(MIN_BLOCK_MINUTES, Math.min(g.length, DAY_MINUTES - g.start)) * PX_PER_MIN }}>
+          style={{ top: g.start * pxm, height: Math.max(MIN_BLOCK_MINUTES, Math.min(g.length, DAY_MINUTES - g.start)) * pxm }}>
           <span className="text-hint tabular-nums">{formatTime(g.start)}</span> <span dir="auto" className="truncate font-medium">{g.title || t('Untitled')}</span>
         </div>
       ))}
@@ -318,14 +321,14 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
           data-cal-id={preview.id}
           data-ghost
           className="pointer-events-none absolute inset-x-0.5 z-panel rounded-control border-2 border-dashed border-accent bg-accent/15 px-1.5 py-0.5 text-meta text-strong"
-          style={{ top: preview.start * PX_PER_MIN, height: Math.max(SLOT_MINUTES, Math.min(preview.length, DAY_MINUTES - preview.start)) * PX_PER_MIN }}
+          style={{ top: preview.start * pxm, height: Math.max(SLOT_MINUTES, Math.min(preview.length, DAY_MINUTES - preview.start)) * pxm }}
         >
           <span className="text-hint tabular-nums">{formatTime(preview.start)}</span> <span className="truncate">{preview.title || t('Untitled')}</span>
         </div>
       )}
 
       {isToday && nowMinutes < DAY_MINUTES && (
-        <div data-now-line className="pointer-events-none absolute inset-x-0 z-sticky border-t-2 border-danger" style={{ top: nowMinutes * PX_PER_MIN }}>
+        <div data-now-line className="pointer-events-none absolute inset-x-0 z-sticky border-t-2 border-danger" style={{ top: nowMinutes * pxm }}>
           <span className="absolute -inset-s-1 -top-1.5 h-3 w-3 rounded-full bg-danger" />
         </div>
       )}
@@ -350,9 +353,10 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
   onOpen: (id: string) => void
   onDragStart: DragStart
 }) {
-  const top = b.start * PX_PER_MIN
+  const pxm = useGridScale()
+  const top = b.start * pxm
   // At least one title line tall; the layout gives such blocks their own lane (issue 526).
-  const height = Math.max(MIN_BLOCK_MINUTES * PX_PER_MIN, (b.end - b.start) * PX_PER_MIN)
+  const height = Math.max(MIN_BLOCK_MINUTES * pxm, (b.end - b.start) * pxm)
   const ghost = dragging ? 'opacity-40' : '' // tone-lint-allow: the dragged block's ghost
   // Title lines the block holds: 16 px each, after its padding and, from 30 px, the time line.
   const lines = Math.max(1, Math.floor((height - 4 - (height >= 30 ? 16 : 0)) / 16))
@@ -434,10 +438,11 @@ function OverflowStack({ o, day, taskMap, selectedId, expanded, setExpanded, onS
   onOpen: (id: string) => void
   onDragStart: DragStart
 }) {
+  const pxm = useGridScale()
   const key = `${day.date}:${o.start}`
   const open = expanded === key
   return (
-    <div className="absolute z-sticky" style={{ top: o.start * PX_PER_MIN, insetInlineStart: `calc(${(o.lane / o.lanes) * 100}% + 2px)`, width: `calc(${100 / o.lanes}% - 4px)` }}>
+    <div className="absolute z-sticky" style={{ top: o.start * pxm, insetInlineStart: `calc(${(o.lane / o.lanes) * 100}% + 2px)`, width: `calc(${100 / o.lanes}% - 4px)` }}>
       <Tooltip label={t('{count} more overlapping items', { count: o.ids.length })}>
         <button
           type="button"
