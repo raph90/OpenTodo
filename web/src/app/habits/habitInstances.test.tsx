@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // A habit day's instances written one by one (OpenSpec change habit-times D3, D4): one batch and one Undo each.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
@@ -14,7 +15,7 @@ import { instanceId } from '../../lib/habitInstances'
 import { instanceReminderId, planTimesReminders } from '../../lib/habitTimes'
 import { mutateMany } from '../../lib/ops'
 import { undoBatch } from '../../lib/undo'
-import { click, render, waitFor } from '../../ui/test-utils'
+import { click, flush, render, waitFor } from '../../ui/test-utils'
 import { GroupBarContext } from '../../ui'
 import { resetPanel } from '../panel'
 import { navigate } from '../router'
@@ -262,4 +263,26 @@ it('Done on a reminder whose time a stand-in now serves acts on that stand-in, o
   expect((await db.habitInstances.get(instanceId(h, T, '13:00')))?.outcome).toBe('done')
   expect(await db.habitInstances.get(instanceId(h, T, '14:00'))).toBeUndefined()
   expect(await db.habitInstances.get(instanceId(h, T, '18:00'))).toBeUndefined()
+})
+
+// C8: Move to… from a Today row opens at the time the row shows, the moved one when moved.
+it('Move to… from a moved instance\'s Today row prefills its moved time; confirming keeps the move', async () => {
+  const h = await threeTimes()
+  await moveInstance(h, '09:00', '15:00', { today: T })
+  resetPanel()
+  navigate({ view: 'today' })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  const row = () => document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@09:00"]`)
+  const item = (a: string) => document.querySelector<HTMLElement>(`[data-occurrence-action="${a}"]`)
+  await waitFor(() => !!row(), 'the moved instance row')
+  await act(async () => { row()!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
+  await waitFor(() => !!item('move'), 'Move to…')
+  await click(item('move')!)
+  await waitFor(() => !!document.querySelector('[data-move-occurrence]'), 'the dialog')
+  const form = document.querySelector<HTMLFormElement>('[data-move-occurrence]')!
+  expect(form.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('15:00')
+  await act(async () => { form.requestSubmit() })
+  await flush()
+  expect((await db.habitInstances.get(instanceId(h, T, '09:00')))?.moved_to).toBe('15:00')
+  await r.unmount()
 })
