@@ -328,17 +328,11 @@ export async function addInstanceToSlot(slotId: string, seriesId: string, time: 
     ? dayInstances(seriesId, slot.date, times, await db.habitInstances.where('series_id').equals(seriesId).toArray()).find((i) => i.time === time)
     : undefined
   if (!target) return { entry: null, label: '' }
-  const id = target.id
-  const list = slot.task_ids ?? []
-  if (!list.includes(id) && list.length >= MAX_SLOT_TASKS) return { error: t('A slot holds up to {n} tasks.', { n: MAX_SLOT_TASKS }) }
-  const changes: ProposedChange[] = []
-  if (!target.record || target.record.deleted_at) changes.push({ ...planInstance(target, seriesId, slot.date, {}, Date.now()), create: !target.record })
-  if (!list.includes(id)) changes.push({ entity: 'slot', entityId: slot.id, patch: { task_ids: [...list, id] } })
-  for (const other of slots) {
-    if (other.id === slot.id || other.deleted_at || other.date !== slot.date || !other.task_ids?.includes(id)) continue
-    changes.push({ entity: 'slot', entityId: other.id, patch: { task_ids: other.task_ids.filter((x) => x !== id) } })
-  }
-  return run({ changes, label: t('Added to {slot}', { slot: slotName(slot) }) })
+  // The slot-list write of adding a task; dated on the slot's day already, it writes no task change.
+  const added = addChanges(slot, { id: target.id, due: { date: slot.date } }, { date: slot.date }, slots, true)
+  if ('error' in added) return added
+  const record: ProposedChange[] = !target.record || target.record.deleted_at ? [{ ...planInstance(target, seriesId, slot.date, {}, Date.now()), create: !target.record }] : []
+  return run({ changes: [...record, ...added.changes], label: added.label })
 }
 
 /** Takes a habit instance out of a slot (habit-times D4); its record stays, the instance goes back to its time. */
