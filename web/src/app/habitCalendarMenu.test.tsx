@@ -11,6 +11,7 @@ import { occurrenceId } from '../lib/ids'
 import { instanceId } from '../lib/habitInstances'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { checkIn, skipToday } from '../lib/habitActions'
+import { checkInInstance } from '../lib/habitInstanceActions'
 import { click, flush, render, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
@@ -247,6 +248,21 @@ describe('A habit\'s instance blocks', () => {
     await act(async () => { await skipToday(id) })
     await waitFor(() => block(id, '09:00')?.hasAttribute('data-instance-skipped') === true && block(id, '13:00')?.hasAttribute('data-instance-skipped') === true, 'two struck-through blocks')
     expect(await db.habitInstances.count()).toBe(0)
+    await r.unmount()
+  })
+
+  // C11: a whole-day skip after a partial check-in strikes through the remaining instances; the one checked in stays done.
+  it('Skip this day after one instance is checked in draws the rest struck through and not actionable', async () => {
+    const { id, r } = await instanceHabit('day')
+    await act(async () => { await checkInInstance(id, '09:00') })
+    await act(async () => { await skipToday(id) })
+    await waitFor(() => block(id, '13:00')?.hasAttribute('data-instance-skipped') === true, 'the rest struck through')
+    expect(block(id, '13:00')!.hasAttribute('data-projection-movable')).toBe(false)
+    expect(block(id, '09:00')!.hasAttribute('data-instance-done')).toBe(true)
+    expect(block(id, '09:00')!.hasAttribute('data-instance-skipped')).toBe(false)
+    await rightClick(block(id, '13:00')!)
+    await waitFor(() => item('open') !== null, 'the menu')
+    expect(items()).toEqual(['open'])
     await r.unmount()
   })
 

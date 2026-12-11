@@ -168,11 +168,14 @@ export function withReminderInstances(
   const instance = (p: Projection, s: Task, time: string): Projection =>
     ({ ...p, id: `${p.id}~${time.replace(':', '')}`, time, estimate_minutes: s.estimate_minutes ?? null, actionable: false })
   // A day kept or skipped as a whole (its day record, no instance records: Skip this day, an older
-  // device) draws every instance in the day's state.
+  // device) draws every instance in the day's state. A day skipped after some instances were
+  // answered draws the rest skipped; those answered keep their own state.
   const listOf = (s: Task, date: string): readonly DayInstance[] => {
     const list = instancesOf!(s, date)
     const whole = dayStateOf?.(s, date)
-    return whole && (whole === 'skipped' || !list.some((i) => i.record)) ? list.map((i) => ({ ...i, state: whole })) : list
+    if (!whole) return list
+    if (!list.some((i) => i.record)) return list.map((i) => ({ ...i, state: whole }))
+    return whole === 'skipped' ? list.map((i) => (i.state === 'pending' ? { ...i, state: whole } : i)) : list
   }
   const ofDay = (p: Projection, s: Task, list = listOf(s, p.date)): Projection[] => list.map((i) => ({
     // Today's only, and never where the view already ruled it out (a viewer, a completion-relative series).
