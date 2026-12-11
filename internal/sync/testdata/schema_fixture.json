@@ -105,6 +105,16 @@
       "position",
       "value"
     ],
+    "habit_instance": [
+      "completed_at",
+      "created_at",
+      "date",
+      "deleted_at",
+      "moved_to",
+      "outcome",
+      "series_id",
+      "time"
+    ],
     "habit_tally": [
       "count",
       "created_at",
@@ -281,6 +291,7 @@
       "habit_period",
       "habit_step",
       "habit_target",
+      "habit_times",
       "habit_tiny",
       "habit_unit",
       "ical_extra",

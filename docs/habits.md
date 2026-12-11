@@ -11,7 +11,7 @@ order: 51
 
 <picture><source srcset="images/habits-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/habits-light.webp" alt="The Habits screen: Run, Stretch and Read by part of the day, each with its last seven days, how many were kept and a check button."></picture>
 
-A habit is a repeating task you want to keep, such as reading every evening. Habits get a screen, Today cards, a page each, notes and [numbers that forgive a bad day](habit-days.md).
+A habit is a repeating task you want to keep, such as reading every evening. [Numbers forgive a bad day](habit-days.md).
 
 ## Turn Habits on or off
 
@@ -21,11 +21,11 @@ A habit is a repeating task you want to keep, such as reading every evening. Hab
 
 ## Open Habits from the space switch
 
-Choose the leaf at the top of the sidebar, press `g` then `Shift+H` or use the command palette. The sidebar lists your habits, each ring filled once done today.
+Choose the leaf at the top of the sidebar, press `g` then `Shift+H` or use the command palette.
 
 ## The Habits screen
 
-Three tiles open the screen: **Today**, **Last 7 days** and your longest **Streak**. Below, the week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier one toggles done) and its streak. Graduated habits come last; a narrow window shows rows.
+The week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier one toggles done) and its streak.
 
 - **Check in**: today's mark, or `Space` on a focused row, with one Undo. A habit due later checks in early from its dashed mark.
 - **Take it back**: press a kept mark again.
@@ -35,23 +35,25 @@ Three tiles open the screen: **Today**, **Last 7 days** and your longest **Strea
 
 ## Habits in Today
 
-While Habits is on, Today starts with a card per habit due today: its ring, title and, when wide, a measure such as **5 of last 7**. The ring checks in (again undoes), the card opens the habit; kept cards take its colour. **+N** opens the rest. None takes a [Today limit](today-limit.md) slot. Habits with their own time or part of day are rows among tasks.
+While Habits is on, Today starts with a card per habit due today: its ring, title and, when wide, a measure such as **5 of last 7**. The ring checks in (again undoes), the card opens the habit. **+N** opens the rest. None takes a [Today limit](today-limit.md) slot. Habits with their own time or part of day are rows among tasks.
+
+A habit can have several times a day. Each time is done on its own; the day counts when all of them are done. Drag a time in Today or the calendar to move it for that day, or drop it on a slot. Reminders come at each time, or a few minutes before.
 
 ## A habit's page
 
-A habit opens a page of its own: **Check in**, its streak, best, strength and last 30 days, the month, **By weekday**, its last 53 weeks, its note and tiny version, and **Check-ins**. Its menu has **Edit**, **Graduate**, **Open as a task**, **Stop tracking as a habit** and **Delete**.
+A habit opens a page of its own: **Check in**, its streak, best, strength and last 30 days, its note and tiny version, and **Check-ins**. Its menu has **Edit**, **Graduate**, **Open as a task**, **Stop tracking as a habit** and **Delete**.
 
 ## Notes
 
 - **The habit's note** is its task note: why you keep it. Days don't copy it.
 - **How did it go?** After a check-in, one line opens under it. `Enter` keeps it as that day's note; `Escape` writes nothing. On a touch screen it is **Add a note** first.
 - **A past day**: choose it in the month history, then **Note**.
-- A day with a note has a small mark, read out as "with a note"; **Check-ins** lists them newest first.
+- A day with a note has a small mark; **Check-ins** lists them newest first.
 
-A day's note is an ordinary task note: formatted, [linked](note-links.md), searchable and editable offline.
+A day's note is an ordinary task note: [linked](note-links.md), searchable, editable offline.
 
 ## Start a habit
 
-**New habit**, **Make it a habit** (in a task's menu) and **Edit** (on a habit's page) open one side panel: the title, how often (any rule as under **Repeat**), the tiny version, the routine trigger, the part of the day, **Remind me** (up to six times a day; a reminder's **Done** checks in) and the colour. A task without a rule gets `every day`; one repeating after completion asks for a calendar rule. **Make habits** turns a note's check-list lines into habits ([Notes to tasks](notes-to-tasks.md)).
+**New habit**, **Make it a habit** (in a task's menu) and **Edit** (on a habit's page) open one side panel: the title, how often (any rule as under **Repeat**), the tiny version, the routine trigger, the part of the day, **Times** (up to six a day) and **Remind** and the colour. A task without a rule gets `every day`; one repeating after completion asks for a calendar rule.
 
 More in [A habit's days](habit-days.md), [Targets and amounts](habit-targets.md) and [Habits on a phone](habits-phone.md).

@@ -2,7 +2,7 @@
 // Declare a field in internal/sync/ops.go, then run
 // UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema
 import type {
-  Attachment, Comment, CustomTheme, Due, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitTally, Label, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
+  Attachment, Comment, CustomTheme, Due, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
 } from '../lib/types'
 
 /**
@@ -255,6 +255,8 @@ export interface TaskFields {
   habit_amount?: number
   habit_step?: number
   habit_unit?: string
+  /** habit-times D1: the habit's times of day, sorted "HH:MM"; not content. */
+  habit_times?: string[]
   /**
    * An occurrence record logged as the habit's tiny version (habits-home
    * D5): set in the completion batch, never copied from the series; a
@@ -694,21 +696,6 @@ export interface TimeEntryFields {
    * ms), null for Flowtime and other entries. Never before started_at.
    */
   planned_end_at?: number | null
-}
-
-/**
- * habit_tally: one device's count toward a day of an amount habit
- * (habit-targets D2), id NameID(series_id:date:device), in its series'
- * scope; series_id, date and device never change (habittally.go).
- * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
- */
-export interface HabitTallyFields {
-  series_id?: string
-  date?: string | null
-  device?: string
-  count?: number
-  created_at?: number
-  deleted_at?: number | null
 }
 
 /**
@@ -1540,13 +1527,44 @@ export interface ReviewFields {
   focus_slots?: string
 }
 
+/**
+ * habit_tally: one device's count toward a day of an amount habit (habit-targets D2),
+ * id NameID(series_id:date:device); series_id, date and device never change.
+ * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
+ */
+export interface HabitTallyFields {
+  series_id?: string
+  date?: string | null
+  device?: string
+  count?: number
+  created_at?: number
+  deleted_at?: number | null
+}
+
+/**
+ * habit_instance: one time of one day of a habit with two or more times (habit-times D2),
+ * id NameID(series_id:date:time), time the set time; series_id, date and time never change.
+ * outcome is open (moved, not done), done, tiny or skipped; moved_to the time it was moved to that day.
+ * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
+ */
+export interface HabitInstanceFields {
+  series_id?: string
+  date?: string | null
+  time?: string
+  moved_to?: string | null
+  outcome?: string
+  completed_at?: number | null
+  created_at?: number
+  deleted_at?: number | null
+}
+
 /** The row a field op creates when its entity is new: one key per op field, a family (`fields.<id>`) in one key named after its prefix. */
 export const OP_DEFAULTS = {
   project: {
     name: '', color: '#64748b', position: 0, archived: false, parent_id: null, created_at: 0, deleted_at: null, icon: null, description: '', notes_doc: '', workspace_id: null, flow_mode: '', status: '', reusable: false, aisles: false, no_next_action: false, billable: false, desk: false,
   } satisfies Omit<Project, 'id' | '_clock'>,
   task: {
-    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', tiny: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
+    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_times: [], tiny: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
   } satisfies Omit<Task, 'id' | '_clock'>,
   section: {
     name: '', project_id: '', position: 0, created_at: 0, deleted_at: null, color: null, icon: null, flow_mode: '', aisle: null,
@@ -1578,9 +1596,6 @@ export const OP_DEFAULTS = {
   time_entry: {
     task_id: '', user_id: '', started_at: 0, ended_at: null, device_id: '', note: '', created_at: 0, deleted_at: null, focus_mode: '', focus_session: 0, planned_end_at: null,
   } satisfies Omit<TimeEntry, 'id' | '_clock'>,
-  habit_tally: {
-    series_id: '', date: null, device: '', count: 0, created_at: 0, deleted_at: null,
-  } satisfies Omit<HabitTally, 'id' | '_clock'>,
   rule: {
     name: '', enabled: false, trigger: null, condition: null, actions: null, steps: null, ai_apply: '', ai_budget: 0, project_id: null, workspace_id: null, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Rule, 'id' | '_clock'>,
@@ -1620,6 +1635,12 @@ export const OP_DEFAULTS = {
   review: {
     completed_at: 0, daily_at: 0, monthly_at: 0, focus_date: '', focus: '', closed_at: 0, tomorrow_note: '', closed_day: '', carry_over: '', slots_date: '', slots: '', focus_slots: '',
   } satisfies Omit<Review, 'id' | '_clock'>,
+  habit_tally: {
+    series_id: '', date: null, device: '', count: 0, created_at: 0, deleted_at: null,
+  } satisfies Omit<HabitTally, 'id' | '_clock'>,
+  habit_instance: {
+    series_id: '', date: null, time: '', moved_to: null, outcome: 'open', completed_at: null, created_at: 0, deleted_at: null,
+  } satisfies Omit<HabitInstance, 'id' | '_clock'>,
 }
 
 /** User-written fields a device encrypts for an account with end-to-end encryption (e2ee D2). */

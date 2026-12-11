@@ -12,7 +12,7 @@ let last: { id: string; at: number } | null = null
 resettable('calendar-double-tap', () => { last = null })
 
 /** Whether a click came from a finger (a PointerEvent click, or a mouse event a touch fired). */
-function byTouch(e: MouseEvent): boolean {
+export function byTouch(e: MouseEvent): boolean {
   const n = e.nativeEvent as PointerEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } }
   return n.pointerType === 'touch' || !!n.sourceCapabilities?.firesTouchEvents
 }

@@ -20,11 +20,12 @@ import { encryptionSnapshot, onEncryptionChange } from './e2ee'
 import { publishGeofences } from './geofences'
 import { has, publishWidget, scheduleReminders, shell, shellVisible, type ShellPermission, type ShellReminder, type ShellWidgetData, type ShellWidgetDetails } from './shell'
 import { heldAway, inQuietProject, type ProjectLink } from './reminderWatcher'
+import { instanceQuiet } from './habitInstances'
 import { syncQuickAddReply } from './shellQuickAdd'
 import { currentUserId } from './sharing'
 import { compute, sharedIds } from './stats'
 import type { StatProject } from './statsCounted'
-import type { Membership } from './types'
+import type { HabitInstance, Membership } from './types'
 import type { Project, Reminder, Task } from './types'
 import { buildTaskTree, progressMap, withoutKept, type Progress } from './subtasks'
 import { buildTree, flattenTree } from './tree'
@@ -51,10 +52,12 @@ const DEBOUNCE_MS = 500
 
 /**
  * The reminders the shell should schedule: live, not dismissed, firing in the next 7
- * days, on an open task outside any trashed or archived project (OpenSpec `reminders`).
+ * days, on an open task outside any trashed or archived project (OpenSpec `reminders`), and
+ * no habit time's whose instance that day is done or moved (habit-times D5).
  */
-export function shellReminders(reminders: readonly Reminder[], tasks: readonly Task[], now: number, opts: { titles: boolean; encrypted: boolean; away?: string }, projects: readonly ProjectLink[] = []): ShellReminder[] {
+export function shellReminders(reminders: readonly Reminder[], tasks: readonly Task[], now: number, opts: { titles: boolean; encrypted: boolean; away?: string }, projects: readonly ProjectLink[] = [], instances: readonly HabitInstance[] = []): ShellReminder[] {
   const byId = new Map(tasks.map((task) => [task.id, task]))
+  const instanceById = new Map(instances.map((i) => [i.id, i]))
   const projectById = new Map(projects.map((p) => [p.id, p]))
   const out: ShellReminder[] = []
   for (const r of reminders) {
@@ -64,6 +67,7 @@ export function shellReminders(reminders: readonly Reminder[], tasks: readonly T
     const task = byId.get(r.task_id)
     if (!task || task.deleted_at || task.completed_at) continue
     if (inQuietProject(task.project_id, projectById)) continue
+    if (instanceQuiet(task, r.id, r.fire_at, (id) => instanceById.get(id))) continue
     const item: ShellReminder = { id: r.id, taskId: r.task_id, fireAt: r.fire_at }
     if (opts.titles && !opts.encrypted) {
       if (task.title) item.title = task.title
@@ -376,6 +380,9 @@ export async function recheckShellNotifications(): Promise<void> {
   else if (permission != null) await setMeta(META_SHELL_NOTIF_AUTO_OFF, false)
 }
 
+/** The habit instance records from yesterday on: the only ones a scheduled reminder can fall on. */
+const recentInstances = () => db.habitInstances.where('date').aboveOrEqual(addDaysISO(logicalToday(), -1)).toArray()
+
 /**
  * Computes and hands over the schedule now; empty when off, locked or signed out.
  * What the shell answers counts only when a person could have been asked
@@ -386,9 +393,9 @@ export async function publishReminders(now = Date.now()): Promise<ShellPermissio
   const enc = encryptionSnapshot()
   const on = await shellNotificationsEnabled()
   if (!on || (enc.enabled && !enc.unlocked)) return scheduleReminders([])
-  const [reminders, tasks, projects, titles, prefs] = await Promise.all([db.reminders.toArray(), db.tasks.toArray(), db.projects.toArray(), shellTitlesEnabled(), db.userPrefs.get('me')])
+  const [reminders, tasks, projects, titles, prefs, instances] = await Promise.all([db.reminders.toArray(), db.tasks.toArray(), db.projects.toArray(), shellTitlesEnabled(), db.userPrefs.get('me'), recentInstances()])
   // A kept subtask fires no reminder (keep-open-subtasks D3).
-  const list = shellReminders(reminders, withoutKept(tasks), now, { titles, encrypted: enc.enabled, away: prefs?.away }, projects)
+  const list = shellReminders(reminders, withoutKept(tasks), now, { titles, encrypted: enc.enabled, away: prefs?.away }, projects, instances)
   const permission = await scheduleReminders(list)
   if (!list.length || !shellVisible()) return permission
   if (permission === 'denied') await autoOffShellNotifications()
@@ -456,8 +463,8 @@ export function startShellPublishers(): () => void {
       syncQuickAddReply()
     }, DEBOUNCE_MS)
   }
-  // Any change to tasks, reminders, projects (trashed or archived), places (a linked place's pin), the meta table (the switches, the titles option, the current workspace), the preferences (an away period, the first day of the week) or the workspaces (their Calendar switch).
-  const sub: Subscription = liveQuery(() => Promise.all([db.tasks.count(), db.reminders.toArray(), db.tasks.toArray(), db.projects.toArray(), db.places.toArray(), db.meta.toArray(), db.userPrefs.get('me'), db.workspaces.toArray()])).subscribe({ next: run, error: () => undefined })
+  // Any change to tasks, reminders, habit instances (habit-times D5), projects (trashed or archived), places (a linked place's pin), the meta table (the switches, the titles option, the current workspace), the preferences (an away period, the first day of the week) or the workspaces (their Calendar switch).
+  const sub: Subscription = liveQuery(() => Promise.all([db.tasks.count(), db.reminders.toArray(), db.tasks.toArray(), db.projects.toArray(), db.places.toArray(), db.meta.toArray(), db.userPrefs.get('me'), db.workspaces.toArray(), recentInstances()])).subscribe({ next: run, error: () => undefined })
   const offEnc = onEncryptionChange(run)
   // The icon badge's Count is kept in this device's storage, which liveQuery does not see.
   const offBadge = has('badge') ? onBadgeModeChange(run) : () => {}

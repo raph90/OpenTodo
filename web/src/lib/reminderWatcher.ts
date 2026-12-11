@@ -7,9 +7,10 @@ import Dexie, { type ObservabilitySet } from 'dexie'
 import { quietOn } from './away'
 import { logicalDay } from './dates'
 import { db, getMeta, setMeta } from './db'
+import { instanceQuiet } from './habitInstances'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'
-import type { Project, Reminder, Task } from './types'
+import type { HabitInstance, Project, Reminder, Task } from './types'
 import { USER_PREFS_ID } from './userPrefs'
 import { keptAmong } from './subtasks'
 
@@ -59,7 +60,8 @@ export const heldAway = (away: string | undefined, fireAt: number | null): boole
 /**
  * The reminders due at `now`: fired, live, not dismissed for this firing, on an open
  * task outside any trashed or archived project, and not already shown by the service
- * worker for the same firing time. Oldest first. A reminder skipped while its project
+ * worker for the same firing time, nor a habit time's whose instance is done or moved
+ * (`instances`: the habits' records by id). Oldest first. A reminder skipped while its project
  * is trashed or archived shows again once the project is restored or unarchived.
  */
 export function dueReminders(
@@ -69,6 +71,7 @@ export function dueReminders(
   shown: ShownSet = {},
   projects: Map<string, ProjectLink> = new Map(),
   away = '',
+  instances: ReadonlyMap<string, HabitInstance> = new Map(),
 ): DueReminder[] {
   const out: DueReminder[] = []
   for (const stored of reminders) {
@@ -80,6 +83,8 @@ export function dueReminders(
     if (heldAway(away, r.fire_at)) continue
     // A graduated habit fires no reminder (habits-home D7).
     if (task?.habit_graduated_at != null) continue
+    // A habit time whose instance is done, skipped or moved stays quiet (habit-times D5).
+    if (task && instanceQuiet(task, r.id, r.fire_at as number, (id) => instances.get(id))) continue
     if (inQuietProject(task?.project_id, projects)) continue
     const s = shown[r.id]
     if (s && s.by === 'sw' && s.fireAt === r.fire_at) continue
@@ -102,7 +107,9 @@ export async function checkReminders(now = Date.now()): Promise<DueReminder[]> {
     for (const p of await db.projects.toArray()) projects.set(p.id, p)
   }
   const prefs = await db.userPrefs.get(USER_PREFS_ID)
-  return dueReminders(reminders, tasks, now, await getMeta<ShownSet>(SHOWN_KEY, {}), projects, prefs?.away ?? '')
+  const habits = [...tasks.values()].filter((t) => t.habit && t.habit_times?.length).map((t) => t.id)
+  const instances = new Map((habits.length ? await db.habitInstances.where('series_id').anyOf(habits).toArray() : []).map((r) => [r.id, r]))
+  return dueReminders(reminders, tasks, now, await getMeta<ShownSet>(SHOWN_KEY, {}), projects, prefs?.away ?? '', instances)
 }
 
 /** Record that this device showed a reminder for its current firing time. */
@@ -174,7 +181,7 @@ export function startReminderWatcher(onChange: Listener, opts: { intervalMs?: nu
     if (upcoming?.fire_at != null && !stopped) next = setTimeout(() => void run(), Math.max(0, upcoming.fire_at - t) + 50)
   }
 
-  // A change to reminders or tasks, here or in another page of the app (Dexie forwards
+  // A change to reminders, tasks or habit instances, here or in another page of the app (Dexie forwards
   // those as storagemutated), is looked at once: Done on an Android notification completes
   // the task in the shell's hidden web view while this page shows its card (issue 1535).
   const onMutated = (parts: ObservabilitySet) => { if (touchesReminders(parts)) void run() }
@@ -192,8 +199,8 @@ export function startReminderWatcher(onChange: Listener, opts: { intervalMs?: nu
   }
 }
 
-/** Whether a change set names this database's reminders or tasks (keys read `idb://<db>/<table>/…`). */
+/** Whether a change set names this database's reminders, tasks or habit instances (keys read `idb://<db>/<table>/…`). */
 function touchesReminders(parts: ObservabilitySet): boolean {
   const base = `idb://${db.name}/`
-  return Object.keys(parts).some((k) => k.startsWith(`${base}reminders/`) || k.startsWith(`${base}tasks/`))
+  return Object.keys(parts).some((k) => k.startsWith(`${base}reminders/`) || k.startsWith(`${base}tasks/`) || k.startsWith(`${base}habitInstances/`))
 }

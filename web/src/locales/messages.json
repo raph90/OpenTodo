@@ -27,6 +27,7 @@
     "web/src/app/calendar/MonthRow.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
+    "web/src/app/calendar/projections.tsx",
     "web/src/app/task-detail/TaskHead.tsx"
   ],
   "(deleted)": [
@@ -1201,6 +1202,9 @@
     "web/src/app/surfaces/quickAddView.ts",
     "web/src/app/task-list/ListChrome.tsx"
   ],
+  "Add a time": [
+    "web/src/app/habits/HabitTimesField.tsx"
+  ],
   "Add a webhook": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -1811,9 +1815,6 @@
   "Already on the list": [
     "web/src/lib/settingsCopy.ts"
   ],
-  "Also at": [
-    "web/src/app/habits/HabitForm.tsx"
-  ],
   "Also past ones": [
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
@@ -1958,9 +1959,6 @@
   ],
   "Another label has this name. Merge them from the menu or the banner on the labels page.": [
     "web/src/app/LabelsView.tsx"
-  ],
-  "Another time": [
-    "web/src/app/habits/HabitForm.tsx"
   ],
   "Answer AI connectors here": [
     "web/src/lib/settingsCopy.ts"
@@ -2465,6 +2463,9 @@
   ],
   "At the due time": [
     "web/src/app/DefaultRemindersSettings.tsx"
+  ],
+  "At the time": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "At the top of the list": [
     "web/src/app/QuickAddSettings.tsx"
@@ -3361,11 +3362,15 @@
     "web/src/app/IssueEditor.tsx"
   ],
   "Check in": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
   "Check in early": [
     "web/src/app/habits/HabitPage.tsx"
+  ],
+  "Check in next": [
+    "web/src/app/habits/HabitRow.tsx"
   ],
   "Check in {title}": [
     "web/src/app/habits/HabitRow.tsx",
@@ -3400,6 +3405,9 @@
   "Checked in": [
     "web/src/lib/habitActions.ts",
     "web/src/lib/occurrenceActions.ts"
+  ],
+  "Checked in {time}": [
+    "web/src/lib/habitInstanceActions.ts"
   ],
   "Checked {ago}": [
     "web/src/app/IssuesPanel.tsx"
@@ -3553,6 +3561,9 @@
   ],
   "Choose calendars": [
     "web/src/app/CalendarSyncPanel.tsx"
+  ],
+  "Choose different times.": [
+    "web/src/app/habits/HabitForm.tsx"
   ],
   "Choose files for the comment": [
     "web/src/app/task-detail/Composer.tsx"
@@ -5908,6 +5919,9 @@
   ],
   "Each restore keeps the database it replaced. Delete old ones to free space.": [
     "web/src/app/RestoreSection.tsx"
+  ],
+  "Each time is done on its own; the day is kept when all are.": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Each top-level project that holds sub-projects or is an area, and the sub-projects without a next action or stalled.": [
     "web/src/app/review/MonthlyLook.tsx"
@@ -10142,11 +10156,19 @@
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Log the tiny version": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
+  "Log the tiny version (next)": [
+    "web/src/app/habits/HabitRow.tsx"
+  ],
+  "Log the tiny version (next): {tiny}": [
+    "web/src/app/habits/HabitRow.tsx"
+  ],
   "Log the tiny version: {tiny}": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
@@ -11018,6 +11040,9 @@
     "web/src/app/task-list/useListDrag.ts",
     "web/src/lib/undoActions.ts",
     "web/src/lib/viewOrderMove.ts"
+  ],
+  "Moved to {time}": [
+    "web/src/lib/habitInstanceActions.ts"
   ],
   "Moved up: {step}": [
     "web/src/app/routines/RoutineEditor.tsx"
@@ -12721,6 +12746,7 @@
     "web/src/app/WorkspaceFeatures.tsx",
     "web/src/app/assistant/AssistantSettings.tsx",
     "web/src/app/focus/FocusSettings.tsx",
+    "web/src/app/habits/HabitTimesField.tsx",
     "web/src/app/settingsStatus.ts",
     "web/src/lib/backups.ts"
   ],
@@ -14454,6 +14480,7 @@
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress over time": [
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress vs pace": [
@@ -14816,6 +14843,9 @@
     "web/src/app/palette/registry.ts",
     "web/src/app/review/ProjectWalk.tsx"
   ],
+  "Put in {slot}": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
+  ],
   "Puts the whole server back to the state in an archive: every account, project, task and the sync log. The server restarts, and everything is checked before anything changes. On a stopped server you can also use the <a>command line</a>.": [
     "web/src/app/RestoreSection.tsx"
   ],
@@ -15154,9 +15184,11 @@
   "Remembered browsers": [
     "web/src/app/TwoFactorPanel.tsx"
   ],
+  "Remind": [
+    "web/src/app/habits/HabitTimesField.tsx"
+  ],
   "Remind me": [
-    "web/src/app/LocationReminderEditor.tsx",
-    "web/src/app/habits/HabitForm.tsx"
+    "web/src/app/LocationReminderEditor.tsx"
   ],
   "Remind me after": [
     "web/src/lib/settingsCopy.ts"
@@ -15301,7 +15333,7 @@
     "web/src/app/filter/FilterBuilder.tsx"
   ],
   "Remove this time": [
-    "web/src/app/habits/HabitForm.tsx"
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Remove {condition}": [
     "web/src/app/filter/FilterBuilder.tsx"
@@ -15327,6 +15359,9 @@
   ],
   "Remove {scheme}": [
     "web/src/app/AppLinksSettings.tsx"
+  ],
+  "Remove {time}": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Remove {title} from This Evening": [
     "web/src/app/palette/registry.ts"
@@ -17540,6 +17575,9 @@
   "Skip all": [
     "web/src/app/FirstRun.tsx"
   ],
+  "Skip next": [
+    "web/src/app/habits/HabitRow.tsx"
+  ],
   "Skip the current occurrence of the open recurring task": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -17555,6 +17593,9 @@
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
+  ],
+  "Skip this instance": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
   ],
   "Skip this occurrence": [
     "web/src/app/calendar/occurrenceMenu.tsx"
@@ -17575,6 +17616,7 @@
     "web/src/lib/shortcuts.ts"
   ],
   "Skipped": [
+    "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -17584,6 +17626,9 @@
   ],
   "Skipped {day}: the mail server could not be reached for six hours": [
     "web/src/app/DigestCard.tsx"
+  ],
+  "Skipped {time}": [
+    "web/src/lib/habitInstanceActions.ts"
   ],
   "Skipped: {title}.": [
     "web/src/app/TriageView.tsx"
@@ -18415,6 +18460,9 @@
     "web/src/app/palette/registry.ts",
     "web/src/app/task-list/WaitingSoon.tsx"
   ],
+  "Take out of {slot}": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
+  ],
   "Take requests": [
     "web/src/app/desk/DeskDialog.tsx"
   ],
@@ -18443,6 +18491,7 @@
     "web/src/app/calendar/tapPlace.tsx"
   ],
   "Target": [
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
@@ -20939,7 +20988,8 @@
     "web/src/app/UrgencyChip.tsx"
   ],
   "Times": [
-    "web/src/app/datetime/TimeField.tsx"
+    "web/src/app/datetime/TimeField.tsx",
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Times in UTC: set your Outlook time zone": [
     "web/src/app/CalendarSyncPanel.tsx"
@@ -25102,6 +25152,7 @@
     "web/src/app/settingsSections.ts"
   ],
   "skipped": [
+    "web/src/app/calendar/projections.tsx",
     "web/src/app/habits/habitText.ts",
     "web/src/app/routines/words.tsx"
   ],
@@ -25949,6 +26000,7 @@
     "web/src/app/assistant/blocks/StatsBlock.tsx",
     "web/src/app/assistant/blocks/TaskBlock.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
+    "web/src/app/habits/habitText.ts",
     "web/src/app/task-detail/Subtasks.tsx"
   ],
   "{done} of {total} done": [
@@ -27201,6 +27253,9 @@
   ],
   "{n} min before": [
     "web/src/lib/nlp/reminders.ts"
+  ],
+  "{n} minutes before": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "{n} more": [
     "web/src/app/connections/ConnectionsGraph.tsx",

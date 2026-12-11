@@ -80,20 +80,24 @@ export default function OccurrenceMenu({ p, x, y, onClose }: { p: Projection; x:
   )
 }
 
-/** Move to…: a day and a time for this occurrence alone. */
-export function MoveOccurrenceDialog({ p, onClose }: { p: Pick<Projection, 'seriesId' | 'occurrence' | 'date' | 'time'>; onClose: () => void }) {
+/**
+ * Move to…: a day and a time for this occurrence alone. With `onMoveTime` (a habit's
+ * instance, habit-times D4) the day stays as it is and only a time is picked.
+ */
+export function MoveOccurrenceDialog({ p, onClose, onMoveTime }: { p: Pick<Projection, 'seriesId' | 'occurrence' | 'date' | 'time'>; onClose: () => void; onMoveTime?: (time: string) => void }) {
   const [date, setDate] = useState(p.date)
   const [time, setTime] = useState(p.time ?? '')
   return (
     <Dialog title={t('Move this occurrence')} onClose={onClose}>
       <form className="space-y-3" data-move-occurrence onSubmit={(e) => {
         e.preventDefault()
-        if (!date) return
-        act(moveProjection(p, date, time || null))
+        if (onMoveTime ? !time : !date) return
+        if (onMoveTime) onMoveTime(time)
+        else act(moveProjection(p, date, time || null))
         onClose()
       }}>
-        <Field label={t('Day')}><Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label={t('Time')} description={t('Leave empty for no time.')}><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
+        <Field label={t('Day')}><Input type="date" required value={date} disabled={!!onMoveTime} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={t('Time')} description={onMoveTime ? undefined : t('Leave empty for no time.')}><Input type="time" required={!!onMoveTime} value={time} onChange={(e) => setTime(e.target.value)} /></Field>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" type="submit">{t('Move')}</Button>

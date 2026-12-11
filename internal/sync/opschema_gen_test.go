@@ -39,7 +39,7 @@ const (
 var tsEntity = map[string]string{
 	"project": "Project", "task": "Task", "label": "Label", "view": "View", "reminder": "Reminder", "section": "Section",
 	"comment": "Comment", "project_prefs": "ProjectPrefs", "user_prefs": "UserPrefs", "attachment": "Attachment",
-	"field": "FieldDef", "review": "Review", "time_entry": "TimeEntry", "place": "Place", "rule": "Rule", "frame": "Frame", "slot": "Slot", "note": "Note", "theme": "CustomTheme", "objective": "Objective", "memory": "MemoryItem", "habit_tally": "HabitTally", "form": "Form", "goal": "Goal", "goal_link": "GoalLink", "goal_metric_entry": "GoalMetricEntry",
+	"field": "FieldDef", "review": "Review", "time_entry": "TimeEntry", "place": "Place", "rule": "Rule", "frame": "Frame", "slot": "Slot", "note": "Note", "theme": "CustomTheme", "objective": "Objective", "memory": "MemoryItem", "habit_tally": "HabitTally", "habit_instance": "HabitInstance", "form": "Form", "goal": "Goal", "goal_link": "GoalLink", "goal_metric_entry": "GoalMetricEntry",
 }
 
 // tsKind is the web type of a field of each kind. A hand-written entity type
@@ -104,13 +104,22 @@ type schemaDecl struct {
 
 func readSchemaDecl(t *testing.T) schemaDecl {
 	t.Helper()
+	d := schemaDecl{fields: map[string][]string{}, docs: map[string]string{}}
+	// Schema in ops.go, then the habit record entities in habitschema.go.
+	readSchemaLit(t, &d, "ops.go", "Schema")
+	readSchemaLit(t, &d, "habitschema.go", "habitSchemas")
+	return d
+}
+
+// readSchemaLit appends the entities of the map literal var name, declared in file, to d.
+func readSchemaLit(t *testing.T, d *schemaDecl, file, name string) {
+	t.Helper()
 	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "ops.go", nil, parser.ParseComments)
+	f, err := parser.ParseFile(fset, file, nil, parser.ParseComments)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmap := ast.NewCommentMap(fset, f, f.Comments)
-	d := schemaDecl{fields: map[string][]string{}, docs: map[string]string{}}
 	doc := func(n ast.Node) string {
 		var parts []string
 		for _, g := range cmap[n] {
@@ -122,14 +131,14 @@ func readSchemaDecl(t *testing.T) schemaDecl {
 	}
 	var lit *ast.CompositeLit
 	ast.Inspect(f, func(n ast.Node) bool {
-		if vs, ok := n.(*ast.ValueSpec); ok && len(vs.Names) == 1 && vs.Names[0].Name == "Schema" {
+		if vs, ok := n.(*ast.ValueSpec); ok && len(vs.Names) == 1 && vs.Names[0].Name == name {
 			lit = vs.Values[0].(*ast.CompositeLit)
 			return false
 		}
 		return true
 	})
 	if lit == nil {
-		t.Fatal("Schema not found in ops.go")
+		t.Fatalf("%s not found in %s", name, file)
 	}
 	unquote := func(e ast.Expr) string {
 		s, err := strconv.Unquote(e.(*ast.BasicLit).Value)
@@ -150,7 +159,6 @@ func readSchemaDecl(t *testing.T) schemaDecl {
 			d.docs[entity+"."+name] = doc(fkv)
 		}
 	}
-	return d
 }
 
 func jsdoc(b *strings.Builder, indent, text string) {

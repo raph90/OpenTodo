@@ -8,6 +8,7 @@
 import { formatTime, type EventBlock } from './calendar'
 import { localDueOf } from './dates'
 import { dayPartOf, partOfTime, type DayPart } from './dayParts'
+import { instanceId } from './habitInstances'
 import { todayDayGroup, TODAY_DAY_KEYS, type ListGroup } from './listGroups'
 import type { SlotView } from './slots'
 import type { Task } from './types'
@@ -16,7 +17,8 @@ import type { Task } from './types'
 export type DayEntry =
   | { kind: 'event'; key: string; time: string; end: string; block: EventBlock }
   /** `slot`: the calendar slot whose time range holds the habit's time, drawn under its row (fork: habits-in-slots). */
-  | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task; slot?: string }
+  /** `instanceTime`: the set time of the habit instance it stands for (habit-times D6); `time` is where it stands (moved or set). */
+  | { kind: 'habit'; key: string; time: string | null; part: DayPart | null; kept: boolean; task: Task; slot?: string; instanceTime?: string }
   /** A calendar slot of the day, its tasks gathered under it (fork: today-slot-rows D2). */
   | { kind: 'slot'; key: string; time: string; end: string; view: SlotView }
 
@@ -39,6 +41,11 @@ export interface HabitInstances {
   timesOf: (habit: Task) => readonly string[]
   /** How many of those times are done today: an amount habit's steps so far; 0 otherwise. */
   doneOf: (habit: Task) => number
+  /**
+   * A habit made of instances (habit-times D3): today's pending ones, each its set time and the
+   * time it stands at (moved or set), in day order; undefined for any other habit.
+   */
+  pendingOf?: (habit: Task) => readonly { time: string; at: string }[] | undefined
 }
 
 export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>, instances?: HabitInstances): DayEntry[] {
@@ -46,6 +53,12 @@ export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>,
   for (const task of habits) {
     const time = localDueOf(task.due)?.time ?? null
     const part = dayPartOf(task)
+    // A habit made of instances: an entry per pending one at its time, keyed by its set time (habit-times D6).
+    const pending = instances?.pendingOf?.(task)
+    if (pending) {
+      for (const p of pending) out.push({ kind: 'habit', key: `habit:${task.id}@${p.time}`, time: p.at, part, kept: false, task, instanceTime: p.time })
+      continue
+    }
     // Several reminder times: an entry at each, less those already done (fork: habit-reminder-instances).
     const times = instances ? [...instances.timesOf(task)].sort() : []
     if (times.length >= 2) {
@@ -105,7 +118,9 @@ export function placeDayEntries(groups: ListGroup[], entries: readonly DayEntry[
   if (entries.length === 0) return groups
   const byPart = new Map<string, DayEntry[]>()
   for (const entry of [...entries].sort(compareEntries)) {
-    const key = TODAY_DAY_KEYS[entryPart(entry, o.parts)]
+    // An instance put in a slot goes in the slot's group, whatever its time (habit-times D4).
+    const id = listedId(entry, o.today)
+    const key = (id ? groups.find((g) => slotListing(g, id)) : undefined)?.key ?? TODAY_DAY_KEYS[entryPart(entry, o.parts)]
     byPart.set(key, [...(byPart.get(key) ?? []), entry])
   }
   const out = [...groups]
@@ -119,22 +134,34 @@ export function placeDayEntries(groups: ListGroup[], entries: readonly DayEntry[
       if (i < 0) i = out.length
       out.splice(i, 0, created)
     }
-    out[i] = { ...out[i], entries: [...(out[i].entries ?? []), ...anchor(out[i], list, o.timeOf)] }
+    out[i] = { ...out[i], entries: [...(out[i].entries ?? []), ...anchor(out[i], list, o.timeOf, o.today)] }
   }
   return out
 }
 
 /** Each entry before the first top-level row that is later in the day, else at the end. */
-function anchor(g: ListGroup, entries: DayEntry[], timeOf: (task: Task) => string | null): PlacedEntry[] {
+function anchor(g: ListGroup, entries: DayEntry[], timeOf: (task: Task) => string | null, today: string): PlacedEntry[] {
   // A slot's rows stand at the slot's start: only the first is an anchor, before the slot row (fork: today-slot-rows).
   const slotStart = new Map((g.entries ?? []).flatMap((e) => (e.entry.kind === 'slot' ? [[e.entry.view.slot.id, e.entry.time] as const] : [])))
   const tops = g.rows.filter((r, i) => r.depth === 0 && !r.contextual && (!r.slot || g.rows.findIndex((x) => x.slot === r.slot) === i))
     .map((r) => ({ id: r.task.id, time: (r.slot ? slotStart.get(r.slot) : null) ?? timeOf(r.task) ?? LAST }))
   return entries.map((entry) => {
-    const home = entry.kind === 'habit' ? slotHolding(g, entry.time) : undefined
+    // The slot that lists the instance first (habit-times D4), else the slot its time falls in (habits-in-slots).
+    const id = listedId(entry, today)
+    const home = entry.kind === 'habit' ? (id ? slotListing(g, id) : undefined) ?? slotHolding(g, entry.time) : undefined
     if (home && home.entry.kind === 'slot') return { entry: { ...entry, slot: home.entry.view.slot.id }, before: home.before }
     return { entry, before: tops.find((r) => r.time > (entry.time ?? LAST))?.id ?? null }
   })
+}
+
+/** The id a slot would list for an instance entry (habit-times D4), or null for any other entry. */
+function listedId(entry: DayEntry, today: string): string | null {
+  return entry.kind === 'habit' && entry.instanceTime ? instanceId(entry.task.id, today, entry.instanceTime) : null
+}
+
+/** The group's slot whose list holds the instance id `id` (habit-times D4). */
+function slotListing(g: ListGroup, id: string): PlacedEntry | undefined {
+  return g.entries?.find(({ entry: e }) => e.kind === 'slot' && e.view.instanceIds.includes(id))
 }
 
 /** The group's slot whose range holds `time`, from its start up to its end (fork: habits-in-slots); a slot ending at midnight runs to the day's end. */

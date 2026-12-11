@@ -7,8 +7,9 @@ import { continuedIds, habitRowsOf, isGraduated, isOpenHabit } from '../../lib/h
 import { dayProgress } from '../../lib/habitDay'
 import { t } from '../../lib/i18n'
 import { useLiveTasks } from '../../lib/liveTasks'
-import { useProjects } from '../../lib/localData'
-import type { Task } from '../../lib/types'
+import { habitTimesOf } from '../../lib/habitTimes'
+import { useHabitInstances, useProjects, useRemindersOf } from '../../lib/localData'
+import type { HabitInstance, Task } from '../../lib/types'
 import type { HueName } from '../../ui'
 import { habitHue } from './habitText'
 import { useHabitOptions } from './useHabitOptions'
@@ -54,6 +55,19 @@ export function useHabitsModel(day: string, today: string) {
   const progress = useMemo(() => dayProgress(model.open, model.rowsOf, day, today, opts), [model, day, today, opts])
   const hue = (x: Task): HueName => habitHue(x, x.project_id ? colours.get(x.project_id) : null)
   return { loaded: tasks !== undefined, ...model, progress, opts, hue }
+}
+
+/** What the Habits page reads of habits made of instances (habit-times D6): each habit's times and the instance records. */
+export interface InstancesView {
+  timesOf: (task: Task) => string[]
+  records: readonly HabitInstance[]
+}
+
+/** The times and instance records of `habits`, read once for the whole page. */
+export function useInstancesView(habits: readonly Task[]): InstancesView {
+  const reminders = useRemindersOf(useMemo(() => habits.map((h) => h.id), [habits]))
+  const records = useHabitInstances()
+  return useMemo(() => ({ timesOf: (task: Task) => habitTimesOf(task, reminders), records }), [reminders, records])
 }
 
 /** The lead line (habits-complete D9): "3 of 5 today", or "3 of 5" on an earlier day; nothing with no habit due. */

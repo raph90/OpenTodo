@@ -12,10 +12,12 @@ import { formatDate, formatTime as formatWallTime } from '../../lib/dates'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
-import { useMembershipMap, useRemindersOf } from '../../lib/localData'
+import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/localData'
+import { instanceSeriesIds, MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
+import { dayInstances } from '../../lib/habitInstances'
 import { recordedOn } from '../../lib/habits'
-import { MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
-import { remindAlsoOf, remindTimeOf } from '../../lib/habitReminders'
+import { habitTimesOf } from '../../lib/habitTimes'
+import { occurrenceId } from '../../lib/ids'
 import { planSeries } from '../../lib/plan'
 import { roleOf } from '../../lib/sharing'
 import type { Project, Task } from '../../lib/types'
@@ -24,8 +26,10 @@ import { useCalendarProjectionsOn } from './projectionSwitches'
 import { act } from '../actionError'
 import { setPanelTaskId } from '../panel'
 import { startHold } from './hold'
+import { byTouch, tapTask } from './doubleTap'
 
 const OccurrenceMenu = lazy(() => import('./occurrenceMenu'))
+const InstanceBlockMenu = lazy(() => import('./habitBlockMenu').then((m) => ({ default: m.InstanceBlockMenu })))
 
 /**
  * The projections a view draws over [from, to]: every open series outside archived
@@ -43,12 +47,16 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
   from: string
   to: string
   zone?: string
-  /** Day and Week: a habit with several reminder times gets a block at each (fork: habit-reminder-instances). */
+  /**
+   * Day and Week: a habit with several reminder times gets a block at each (fork: habit-reminder-instances);
+   * one made of instances, a block per instance (habit-times D6).
+   */
   reminderInstances?: boolean
 }): Projection[] {
   const memberships = useMembershipMap()
   const habitIds = useMemo(() => (on && reminderInstances ? raw.filter((x) => x.habit && !x.deleted_at && !x.completed_at).map((x) => x.id) : []), [on, reminderInstances, raw])
   const reminders = useRemindersOf(habitIds)
+  const records = useHabitInstances()
   return useMemo(() => {
     if (!on || from > to) return []
     const series = planSeries(raw, projects).filter((task) => !keeps || keeps(viewed.get(task.id) ?? task))
@@ -57,24 +65,43 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
     const projected = projectedOccurrences(series, raw, today, from, to, zone)
       .map((p) => ({ ...p, actionable: !p.afterCompletion && roleOf(projectOf.get(p.seriesId), memberships) !== 'viewer' }))
     if (!reminderInstances) return projected
-    const timesOf = (x: Task) => {
-      const own = reminders.filter((r) => r.task_id === x.id)
-      return [remindTimeOf(x, own), ...remindAlsoOf(x, own)].filter(Boolean)
+    const timesOf = (x: Task) => habitTimesOf(x, reminders)
+    const instancesOf = (x: Task, date: string) => dayInstances(x.id, date, timesOf(x), records)
+    // The day record (Skip this day, a whole-day check-in from an older device) for a day without instance records.
+    const rows = new Map(raw.map((x) => [x.id, x]))
+    const dayStateOf = (x: Task, date: string) => {
+      const r = rows.get(occurrenceId(x.id, date))
+      return !r || r.deleted_at || !r.completed_at ? null : r.skipped ? 'skipped' as const : r.tiny ? 'tiny' as const : 'done' as const
     }
-    return withReminderInstances(projected, series, timesOf, from, to, recordedOn(raw))
-  }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships, reminderInstances, reminders])
+    // Today's instances are acted on by an editor of the habit (series-exceptions D4's rule).
+    return withReminderInstances(projected, series, timesOf, from, to, instancesOf, today, dayStateOf, recordedOn(raw))
+      .map((p) => (p.instance && p.actionable && roleOf(projectOf.get(p.seriesId), memberships) === 'viewer' ? { ...p, actionable: false } : p))
+  }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships, reminderInstances, reminders, records])
 }
 
 /**
  * What Day, Week and Month draw: the projections over [from, to] while the device's
- * calendar switch is on, and the hue of each one, its series' under Colour by.
+ * calendar switch is on, and the hue of each one, its series' under Colour by. With
+ * `own` (the grid's drawn and capacity tasks), `own` comes back less the habits drawn
+ * from their instances (habit-times D6, withoutInstanceHabits).
  */
-export function useCalendarProjections(args: Omit<Parameters<typeof useProjections>[0], 'on'> & { hueOf: (task: Task) => HueName }) {
+export function useCalendarProjections(args: Omit<Parameters<typeof useProjections>[0], 'on'> & { hueOf: (task: Task) => HueName; own?: { drawn: Task[]; shown: Task[] } }) {
   const on = useCalendarProjectionsOn()
   const projections = useProjections({ ...args, on })
-  const { viewed, hueOf } = args
+  const { viewed, hueOf, own: tasks, today } = args
   const hue = useCallback((p: Projection) => { const series = viewed.get(p.seriesId); return series ? hueOf(series) : undefined }, [viewed, hueOf])
-  return { projections, hue }
+  const own = useMemo(() => ({ drawn: withoutInstanceHabits(tasks?.drawn ?? [], projections, today), shown: withoutInstanceHabits(tasks?.shown ?? [], projections, today) }), [tasks?.drawn, tasks?.shown, projections, today])
+  return { projections, hue, own }
+}
+
+/**
+ * The tasks a Day or Week grid draws, less a habit drawn from its instances (habit-times D6):
+ * its own block and today's record stand for its instances, which are drawn instead.
+ */
+export function withoutInstanceHabits(tasks: Task[], projections: readonly Projection[], today: string): Task[] {
+  const ids = instanceSeriesIds(projections)
+  if (ids.size === 0) return tasks
+  return tasks.filter((x) => !ids.has(x.id) && !(x.series_id && ids.has(x.series_id) && x.due?.date === today))
 }
 
 /** "Study, repeating, projected, Thursday, October 15 18:00": a projection's accessible name (design D3). */
@@ -102,14 +129,30 @@ export function moveProjectionTo(p: Pick<Projection, 'seriesId' | 'occurrence'>,
   return import('./occurrenceMenu').then((m) => m.moveProjection(p, date, time))
 }
 
-/** A Day or Week drop of a projection (its drag carries the projection's id): true when it was one. */
+/**
+ * A Day or Week drop of a projection (its drag carries the projection's id): true when it was one.
+ * A habit instance's block (`~HHMM`, its set time) moves that instance within its day (habit-times D4);
+ * dropped on another day or the lane it snaps back.
+ */
 export function commitProjectionDrop(id: string, target: { type: string; date?: string; start?: number }, hhmm: (minutes: number) => string): boolean {
   if (!id.startsWith('proj:')) return false
+  const tilde = id.indexOf('~')
+  if (tilde >= 0) {
+    const at = id.slice(tilde + 1)
+    const [seriesId, date] = [id.slice('proj:'.length, id.lastIndexOf(':', tilde)), id.slice(id.lastIndexOf(':', tilde) + 1, tilde)]
+    if (target.type === 'slot' && target.date === date && target.start !== undefined) act(moveInstanceTo(seriesId, `${at.slice(0, 2)}:${at.slice(2)}`, hhmm(target.start)))
+    return true
+  }
   const occurrence = id.slice(id.lastIndexOf(':') + 1)
   const seriesId = id.slice('proj:'.length, id.lastIndexOf(':'))
   if (target.type === 'slot' && target.date && target.start !== undefined) act(moveProjectionTo({ seriesId, occurrence }, target.date, hhmm(target.start)))
   else if (target.type === 'lane' && target.date) act(moveProjectionTo({ seriesId, occurrence }, target.date, null))
   return true
+}
+
+/** Move one of today's habit instances to a time that day, with Undo (habit-times D4). */
+function moveInstanceTo(seriesId: string, time: string, to: string): Promise<void> {
+  return import('../habits/habitUndo').then((m) => m.moveInstanceWithUndo(seriesId, time, to))
 }
 
 /** A Month or Plan drag of a projection: dropped on a day, the occurrence moves there alone. */
@@ -119,13 +162,24 @@ export function dayDrag(p: Projection): (e: React.PointerEvent) => void {
   }
 }
 
+/** Whether a drag may move it: an actionable projection, a habit instance's only while pending (a done block stays put). */
+const movable = (p: Projection): boolean => !!p.actionable && !p.done && !p.skipped
+
 /**
  * A projection's gestures (series-exceptions D4): its menu at a right-click, a long
  * press, Shift+F10 or the menu key; with `onDrag`, a mouse or pen drag for those who
  * may act on it (a finger's press is the long press, so it scrolls or opens the menu).
+ * One of today's habit instances follows the habit block instead (fork habit-calendar-menu,
+ * ruling R12): a finger's long press drags it and a double tap opens its menu, one tap selects.
  */
-export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void) {
+export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void, onSelect?: (id: string) => void) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const habit = !!p.instance && !!p.actionable
+  // Click, tap or Enter opens the occurrence panel; see above for a habit instance's finger.
+  const onClick = (e: React.MouseEvent) => {
+    if (habit && byTouch(e)) tapTask(e, p.id, onSelect ?? (() => {}), () => setAt({ x: e.clientX, y: e.clientY }))
+    else openProjection(p)
+  }
   const handlers = {
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setAt({ x: e.clientX, y: e.clientY }) },
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
@@ -136,7 +190,7 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
       setAt({ x: r.left, y: r.bottom })
     },
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.pointerType === 'touch') {
+      if (e.pointerType === 'touch' && !habit) {
         startHold(e, (x, y) => {
           // The release that follows is not a tap.
           window.addEventListener('pointerup', () => swallowNextClick(), { capture: true, once: true })
@@ -144,14 +198,16 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
         })
         return
       }
-      if (onDrag && p.actionable) {
+      if (onDrag && movable(p)) {
         e.stopPropagation()
         onDrag(e)
       }
     },
   }
-  const menu = at ? <Suspense fallback={null}><OccurrenceMenu p={p} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
-  return { handlers, menu }
+  // One of today's habit instances (habit-times D6): the habit's menu on that instance.
+  const Menu = p.instance && p.actionable ? InstanceBlockMenu : OccurrenceMenu
+  const menu = at ? <Suspense fallback={null}><Menu p={p} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
+  return { handlers, menu, onClick }
 }
 
 /**
@@ -160,30 +216,33 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
  * reaches it, click, tap or Enter opens the occurrence panel; its menu and, with
  * `onDrag`, a drag act on this occurrence alone (series-exceptions D4).
  */
-export function ProjectedItem({ p, hue, variant, style, className = '', onDrag }: {
+export function ProjectedItem({ p, hue, variant, style, className = '', onDrag, onSelect }: {
   p: Projection
   hue?: HueName
   variant: 'block' | 'row' | 'large'
   style?: React.CSSProperties
   className?: string
   onDrag?: (e: React.PointerEvent) => void
+  /** A finger's single tap on one of today's habit instances selects it (as a habit block's does). */
+  onSelect?: (id: string) => void
 }) {
-  const { handlers, menu } = useProjectionMenu(p, onDrag)
+  const { handlers, menu, onClick } = useProjectionMenu(p, onDrag, onSelect)
   const block = variant === 'block'
   const size = variant === 'large' ? 'title-phone-row min-h-11 px-2 py-1 text-body' : block ? 'px-1.5 py-0.5 text-meta' : 'min-h-6 px-1.5 py-0.5 text-meta'
   const note = cappedNote(p)
   const item = (
     <button type="button" data-projected={p.id} data-hue={hue} style={style} aria-haspopup="menu" aria-keyshortcuts="Shift+F10"
-      data-projection-movable={onDrag && p.actionable ? '' : undefined}
-      onClick={() => openProjection(p)} {...handlers}
-      className={`ui-block ui-block--projected ${block ? 'absolute z-raised flex flex-col overflow-hidden' : 'ui-block--row flex w-full items-center'} touch-manipulation gap-1 text-start ${size} ${className}`}>
-      <span className="sr-only">{[projectionLabel(p), note].filter(Boolean).join(', ')}</span>
+      data-projection-movable={onDrag && movable(p) ? '' : undefined}
+      data-instance-done={p.done ? '' : undefined} data-instance-skipped={p.skipped ? '' : undefined}
+      onClick={onClick} {...handlers}
+      className={`ui-block ui-block--projected ${p.done || p.skipped ? 'ui-block--past' : ''} ${block ? 'absolute z-raised flex flex-col overflow-hidden' : 'ui-block--row flex w-full items-center'} touch-manipulation gap-1 text-start ${size} ${className}`}>
+      <span className="sr-only">{[projectionLabel(p), p.done ? t('(completed)') : p.skipped ? t('skipped') : '', note].filter(Boolean).join(', ')}</span>
       <span aria-hidden className={`flex min-w-0 ${variant === 'large' ? 'flex-1 items-baseline gap-2' : block ? 'items-center gap-1' : 'flex-1 items-center gap-1'}`}>
         {/* The phone agenda's time column, as its task rows have. */}
         {variant === 'large' && <span className="w-14 shrink-0 text-meta tabular-nums">{p.time ? formatWallTime(p.time) : t('all day')}</span>}
-        <Icon name="repeat" size="xs" className="shrink-0" />
+        <Icon name={p.done ? 'check' : 'repeat'} size="xs" className="shrink-0" />
         {variant === 'row' && p.time && <span className="shrink-0 tabular-nums">{formatWallTime(p.time)}</span>}
-        <span className={`min-w-0 flex-1 ${variant === 'large' ? 'title-phone' : 'truncate'}`}>{p.title || t('Untitled')}</span>
+        <span className={`min-w-0 flex-1 ${variant === 'large' ? 'title-phone' : 'truncate'} ${p.done || p.skipped ? 'line-through' : ''}`}>{p.title || t('Untitled')}</span>
       </span>
       {!block && p.estimate_minutes ? <span aria-hidden className="ms-auto shrink-0 text-hint tabular-nums">{formatMinutes(p.estimate_minutes)}</span> : null}
     </button>
