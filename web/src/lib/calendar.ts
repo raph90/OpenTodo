@@ -4,6 +4,7 @@
 // `estimate_minutes` edit (design D1, D5).
 import { addDaysISO, daysBetweenISO, hhmmOfMinutes, localDueOf } from './dates'
 import { archivedIds, listed } from './dayLists'
+import { isOpenHabit, recordedOn } from './habits'
 import { formatMinutes, MAX_ESTIMATE_MINUTES } from './duration'
 import type { CalendarEvent, CalendarWhen, Due, Project, Task } from './types'
 import { spanClip, spanOf } from './span'
@@ -233,7 +234,7 @@ export function allDayEvents(events: readonly CalendarEvent[], date: string): Ca
     .sort((a, b) => (a.start.date < b.start.date ? -1 : a.start.date > b.start.date ? 1 : a.summary.localeCompare(b.summary)))
 }
 
-/** Live tasks due in [from, to], or spans covering a day of it, optionally including completed work; archived projects stay excluded. */
+/** Live tasks due in [from, to], or spans covering a day of it, optionally including completed work; archived projects stay excluded. An open habit whose due day has a record is not drawn there, the record is (fork: calendar-habit-record). */
 export function calendarTasks(tasks: readonly Task[], projects: readonly Pick<Project, 'id' | 'archived'>[], from: string, to: string, showCompleted = false): Task[] {
   const archived = archivedIds(projects)
   // A span is on screen when any of its days is (multi-day-tasks D3).
@@ -243,7 +244,9 @@ export function calendarTasks(tasks: readonly Task[], projects: readonly Pick<Pr
     const span = spanOf(t)
     return !!span && spanClip(span, from, to) !== null
   }
-  return tasks.filter((t) => !t.deleted_at && (showCompleted || !t.completed_at) && inRange(t) && listed(t, archived))
+  let recorded: ReturnType<typeof recordedOn> | undefined
+  const drawnOver = (t: Task) => isOpenHabit(t) && !!t.due && (recorded ??= recordedOn(tasks))(t, t.due.date)
+  return tasks.filter((t) => !t.deleted_at && (showCompleted || !t.completed_at) && inRange(t) && listed(t, archived) && !drawnOver(t))
 }
 
 /**
