@@ -1,0 +1,102 @@
+// Writing a habit day's instances (OpenSpec change habit-times D3, D4): one batch and one Undo
+// per action; the instance that keeps the day writes the day record in the same batch (checkIn's extra).
+import { t } from './i18n'
+import { db } from './db'
+import { applyChanges, checkIn } from './habitActions'
+import { completesDay, dayInstances, nextPending, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
+import { habitTimesOf, hasInstances, instanceReminderId, planMovedReminder, remindBeforeOf } from './habitTimes'
+import type { Change } from './ops'
+import type { Reminder, Task } from './types'
+import { logicalToday } from './dates'
+import { habitTarget, pieceFor } from './habits'
+import { occurrenceId } from './ids'
+import { lineageRows } from './lineageRows'
+
+type Opts = { today?: string; now?: number }
+
+async function load(seriesId: string, date: string) {
+  const series = await db.tasks.get(seriesId)
+  if (!series) return null
+  const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
+  const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
+  const records = await db.habitInstances.where('series_id').equals(seriesId).toArray()
+  return { series, times, reminders, list: dayInstances(seriesId, date, times, records) }
+}
+
+/** The one-off reminder of a moved instance (D5): set at its new time when the habit reminds, taken back with the move. */
+function movedReminder(seriesId: string, today: string, target: DayInstance, to: string | null, series: Task, reminders: readonly Reminder[], now: number): Change[] {
+  const own = reminders.find((r) => r.id === instanceReminderId(target.id))
+  return planMovedReminder(seriesId, today, target.id, to, remindBeforeOf(series, reminders.filter((r) => !r.deleted_at)), own, now)
+}
+
+const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
+
+/** Whether today is kept outside its instances: its record done, or (not a target habit) the series already past today. */
+async function dayKept(series: Task, today: string): Promise<boolean> {
+  // A target habit's series can stand past an unkept today (#2648): checkIn then records today.
+  if (!habitTarget(series) && series.due && series.due.date > today) return true
+  const rows = await lineageRows(series.id)
+  const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, today).id, today))
+  return !!record && !record.deleted_at && !!record.completed_at
+}
+
+async function setState(seriesId: string, time: string | null, to: Exclude<InstanceState, 'pending'>, tiny: boolean, o: Opts) {
+  const today = o.today ?? logicalToday()
+  const now = o.now ?? Date.now()
+  const s = await load(seriesId, today)
+  if (!s) return null
+  // A habit without instances (one time, or an amount habit) checks in as before.
+  if (!hasInstances(s.series, s.times)) return to === 'skipped' ? null : checkIn(seriesId, tiny, { today, now })
+  const target: DayInstance | null = time ? s.list.find((i) => i.time === time) ?? null : nextPending(s.list)
+  if (!target) return null
+  const write = planInstance(target, seriesId, today, { outcome: to, completed_at: now }, now)
+  const quiet = movedReminder(seriesId, today, target, null, s.series, s.reminders, now)
+  // The instance that keeps the day writes the day record with it; one already kept never
+  // checks in again (the series has moved on by then), nor does a day already kept as a whole
+  // (Check in, log_habit, another device) or a series standing past today: checkIn would
+  // complete the next occurrence.
+  if (!kept(target.state) && completesDay(s.list, target, to) && !(await dayKept(s.series, today))) {
+    const anyTiny = to === 'tiny' || s.list.some((i) => i.state === 'tiny')
+    return checkIn(seriesId, anyTiny, { today, now, extra: [write, ...quiet] })
+  }
+  return applyChanges([write, ...quiet], to === 'skipped' ? t('Skipped {time}', { time: target.at }) : t('Checked in {time}', { time: target.at }))
+}
+
+/** Check in one instance (`time` null: the next pending one), or the tiny version. */
+export const checkInInstance = (seriesId: string, time: string | null, tiny = false, o: Opts = {}) => setState(seriesId, time, tiny ? 'tiny' : 'done', tiny, o)
+
+/**
+ * Done on a reminder notification (I1, D3/D8): on a habit made of instances it checks in the
+ * instance that reminder serves (the habit's reminder the first time, its n-th later reminder the
+ * n-th time, or the record standing in for that time; a moved instance's one-off that instance).
+ * A time's reminder that serves nothing does nothing; any other reminder checks in the next
+ * pending one. An instance already checked in or skipped is left alone. Any other habit checks in as before.
+ */
+export async function checkInFromReminder(seriesId: string, reminderId: string, o: Opts = {}) {
+  const today = o.today ?? logicalToday()
+  const s = await load(seriesId, today)
+  if (!s) return null
+  if (!hasInstances(s.series, s.times)) return checkIn(seriesId, false, { today, now: o.now })
+  const k = timeReminderIndex(seriesId, s.times, reminderId)
+  // A time's reminder acts on its instance, else on the record standing in for it since a Times edit; neither: nothing.
+  const target = k >= 0
+    ? s.list.find((i) => i.time === s.times[k]) ?? s.list.find((i) => i.standsFor === s.times[k])
+    : s.list.find((i) => instanceReminderId(i.id) === reminderId)
+  if ((k >= 0 && !target) || (target && target.state !== 'pending')) return null
+  return checkInInstance(seriesId, target?.time ?? null, false, { today, now: o.now })
+}
+
+/** Skip one instance (`time` null: the next pending one); a skipped instance means the day is not kept. */
+export const skipInstance = (seriesId: string, time: string | null, o: Opts = {}) => setState(seriesId, time, 'skipped', false, o)
+
+/** Move one instance within its day: its set time stays its key; `to === time` moves it back. */
+export async function moveInstance(seriesId: string, time: string, to: string, o: Opts = {}) {
+  const today = o.today ?? logicalToday()
+  const now = o.now ?? Date.now()
+  const s = await load(seriesId, today)
+  const target = s?.list.find((i) => i.time === time)
+  if (!s || !target || !hasInstances(s.series, s.times)) return null
+  const back = to === time
+  const changes = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
+  return applyChanges(changes, t('Moved to {time}', { time: to }))
+}

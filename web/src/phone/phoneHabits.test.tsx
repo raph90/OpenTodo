@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
 import { occurrenceId } from '../lib/ids'
+import { instanceId } from '../lib/habitInstances'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import type { User } from '../lib/types'
 import { click, minWidthPx, render, waitFor } from '../ui/test-utils'
@@ -110,6 +111,38 @@ describe('Habits on a phone', () => {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!document.querySelector('[data-habits-page]'), 'the screen')
     expect(document.querySelector('[data-phone-habits]')).toBeNull()
+    await r.unmount()
+  })
+})
+
+describe('a habit with times on a phone (habit-times D6)', () => {
+  it('the ring fills by today\'s share and checks in the next instance; the week reads "2 of 3"; the menu acts on the next', async () => {
+    const h = await habit('Stretch', 'every day', '2026-11-09', { habit_times: ['09:00', '13:00', '18:00'] })
+    const { checkInInstance } = await import('../lib/habitInstanceActions')
+    await checkInInstance(h, '09:00', false, { today: '2026-11-10' })
+    await checkInInstance(h, '13:00', false, { today: '2026-11-10' })
+    await checkInInstance(h, '09:00', false, { today: '2026-11-11' })
+    const r = await open()
+    await waitFor(() => !!ring(h)?.querySelector('[data-ring="partial"]'), 'the share-filled ring')
+    const yesterday = document.querySelector<HTMLElement>(`[data-phone-habit="${h}"] [data-thread] [aria-label*="10 November"]`)!
+    expect(yesterday.getAttribute('aria-label')).toContain('2 of 3')
+    await click(ring(h)!)
+    await waitFor(async () => (await db.habitInstances.get(instanceId(h, '2026-11-11', '13:00')))?.outcome === 'done', 'the next instance')
+    expect((await db.tasks.get(occurrenceId(h, '2026-11-11')))?.completed_at ?? null).toBeNull()
+    const trigger = document.querySelector<HTMLElement>(`[data-phone-habit="${h}"] button.sr-only, [data-phone-habit="${h}"] .sr-only`)!
+    await click(trigger.closest('button') ?? trigger)
+    const item = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((m) => m.textContent?.includes(label)) ?? null
+    await waitFor(() => !!item('Check in next'), 'the instance menu')
+    await r.unmount()
+  })
+
+  it('a habit with times not due today checks in early from the ring, writing no instance', async () => {
+    const h = await habit('Stretch', 'every mon', '2026-11-16', { habit_times: ['09:00', '13:00', '18:00'] })
+    const r = await open()
+    await waitFor(() => !!ring(h), 'the row')
+    await click(ring(h)!)
+    await waitFor(async () => (await db.tasks.get(h))!.due?.date !== '2026-11-16', 'checked in early')
+    expect(await db.habitInstances.count()).toBe(0)
     await r.unmount()
   })
 })

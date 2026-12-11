@@ -96,8 +96,9 @@ export async function applyReminderAction(id: string, action: ReminderAction, no
     if (!r || !task) return false
     if (task.deleted_at || task.completed_at) return true
     if (seriesRule(task) && (movedOn(r, task, now) || (at !== undefined && await answeredSince(task.id, at)))) return true
-    // A habit's Done is its check-in: one step of a daily amount, or the day done (GitHub issue #2459).
-    if (task.habit) await (await import('./habitActions')).checkIn(task.id, false, { now })
+    // A habit's Done is its check-in: one step of a daily amount, the day done (GitHub issue #2459),
+    // or, on a habit made of instances, the instance its reminder serves (habit-times D3).
+    if (task.habit) await (await import('./habitInstanceActions')).checkInFromReminder(task.id, id, { now })
     else await completeTask(task.id, { now })
   }
   return true

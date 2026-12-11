@@ -24,6 +24,7 @@ const PARENTS: Record<string, Record<string, string>> = {
   attachment: { task_id: 'task', comment_id: 'comment', note_id: 'note' },
   time_entry: { task_id: 'task' },
   habit_tally: { series_id: 'task' },
+  habit_instance: { series_id: 'task' },
 }
 
 /** Field families (internal/sync/families.go): one op per member, never checked together with others. */

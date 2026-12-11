@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ListGroup, ListRow } from '../../lib/listGroups'
 import type { Task } from '../../lib/types'
-import { slotDrop, withSlotDrops } from './slotDrop'
+import { instanceSlotDrop, slotDrop, withSlotDrops } from './slotDrop'
 
 const task = (id: string): Task => ({ id, title: id, due: { date: '2026-11-13' }, completed_at: null, deleted_at: null }) as Task
 const row = (id: string, slot?: string, depth = 0): ListRow => ({ task: task(id), depth, parent: null, hasChildren: false, collapsed: false, breadcrumb: null, ...(slot ? { slot } : {}) })
@@ -53,5 +53,22 @@ describe('slot drops keep the day order\'s guards (review)', () => {
     const base = { resolve: vi.fn(() => ({ indicator: { id: 'loose2', zone: 'before' as const, note: 'Move to Tue' }, drop: { kind: 'day' as const, at: { before: 'loose2' } } })), move: vi.fn(async () => undefined) }
     const wrapped = withSlotDrops(base, () => groups, () => new Set<string>())!
     expect(wrapped.resolve(task('a'), 'task:loose2', 0, { start: 0, dx: 0, step: 1 } as never, 0)).toEqual({ indicator: { id: 'loose2', zone: 'before' }, drop: { leave: 's' } })
+  })
+})
+
+describe('an instance row dragged onto or out of a slot (habit-times D4)', () => {
+  it('onto a slot row: join it', () => {
+    expect(instanceSlotDrop('habit:h@09:00', 'slot:s', null)).toEqual({ seriesId: 'h', time: '09:00', slot: 's' })
+    expect(instanceSlotDrop('habit:h@09:00', 'slot:t', 's')).toEqual({ seriesId: 'h', time: '09:00', slot: 't' })
+  })
+  it('anywhere else from its slot: leave it; onto its own slot or from no slot: nothing', () => {
+    expect(instanceSlotDrop('habit:h@09:00', 'task:x', 's')).toEqual({ seriesId: 'h', time: '09:00', leave: 's' })
+    expect(instanceSlotDrop('habit:h@09:00', null, 's')).toEqual({ seriesId: 'h', time: '09:00', leave: 's' })
+    expect(instanceSlotDrop('habit:h@09:00', 'slot:s', 's')).toBeNull()
+    expect(instanceSlotDrop('habit:h@09:00', 'task:x', null)).toBeNull()
+  })
+  it('a row that is not an instance never drops on a slot', () => {
+    expect(instanceSlotDrop('habit:h', 'slot:s', null)).toBeNull()
+    expect(instanceSlotDrop('event:e', 'slot:s', null)).toBeNull()
   })
 })

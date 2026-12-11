@@ -31,7 +31,7 @@ import { ownIn, Partition, projectsIn, readWorkspaceState, tasksIn, type Workspa
 import { pinnedNoteIds } from './favourites'
 import { dropKept } from './subtasks'
 import type {
-  AppNotification, Attachment, CalendarConnection, Goal, GoalLink, GoalMetricEntry, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Review, Section, Task, UserPrefs, View,
+  AppNotification, Attachment, CalendarConnection, Goal, GoalLink, GoalMetricEntry, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitInstance, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Review, Section, Task, UserPrefs, View,
 } from './types'
 
 export type { AttachmentBlob }
@@ -362,6 +362,13 @@ export function useGoalMetricEntryRows(): GoalMetricEntry[] {
 /** Every habit tally on the device (habit-targets D2): what an amount habit's days add up from. */
 export function useHabitTallies(): HabitTally[] {
   return useLiveQuery(() => db.habitTallies.toArray(), [], NO_TALLIES)
+}
+
+const NO_INSTANCES: HabitInstance[] = []
+
+/** Every habit instance on the device (habit-times D2): the times of a day of a habit with two or more. */
+export function useHabitInstances(): HabitInstance[] {
+  return useLiveQuery(() => db.habitInstances.toArray(), [], NO_INSTANCES)
 }
 
 // ---- tasks ----

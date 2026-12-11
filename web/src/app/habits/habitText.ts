@@ -22,10 +22,14 @@ export function amountText(amount: number, goal: number, unit?: string): string 
   return unit ? t('{amount} of {goal} {unit}', { amount, goal, unit }) : t('{amount} of {goal}', { amount, goal })
 }
 
-/** "Wednesday 11 November, skipped": a day of the thread; "…, 5 of 8 glasses" for an amount habit's day with some. */
-export function threadDayLabel(iso: string, state: DayState, note = false, amount?: { amount: number; goal: number; unit?: string }): string {
+/**
+ * "Wednesday 11 November, skipped": a day of the thread; "…, 5 of 8 glasses" for an amount habit's day with some;
+ * "…, 2 of 3" for a partly done day of a habit made of instances (habit-times D6).
+ */
+export function threadDayLabel(iso: string, state: DayState, note = false, amount?: { amount: number; goal: number; unit?: string }, share?: { done: number; total: number }): string {
   const day = `${weekday(iso)} ${dayLabel(iso, state, note)}`
-  return amount ? `${day}, ${amountText(amount.amount, amount.goal, amount.unit)}` : day
+  if (amount) return `${day}, ${amountText(amount.amount, amount.goal, amount.unit)}`
+  return share ? `${day}, ${t('{done} of {total}', share)}` : day
 }
 
 /** A stable small hash of an id, so every device picks the same hue. */

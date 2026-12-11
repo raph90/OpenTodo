@@ -7,6 +7,8 @@ import { addDaysISO, daysBetweenISO, localDueOf } from './dates'
 import { spanOf } from './span'
 import { followingOccurrence, type Rule } from './recurrence'
 import { pieceRule, seriesBudget, seriesRule } from './recurring'
+import { hasInstances } from './habitTimes'
+import type { DayInstance, InstanceState } from './habitInstances'
 import type { Due, Task } from './types'
 
 /** Projections drawn per series per range at most (planner-view D5's guard, series-occurrences D2). */
@@ -39,6 +41,12 @@ export interface Projection {
   spanFirst?: string
   /** Set by the views: the viewer may act on it (not a viewer of the project, a calendar rule). */
   actionable?: boolean
+  /** One instance of a habit day made of instances (habit-times D6): its set time is its key, `time` where it stands. */
+  instance?: { seriesId: string; date: string; time: string; state: InstanceState }
+  /** The instance is checked in (done or tiny): drawn as a completed block. */
+  done?: true
+  /** The instance is skipped: drawn struck through. */
+  skipped?: true
 }
 
 export interface OccurrenceWalk {
@@ -140,29 +148,72 @@ export function projectedOccurrences(series: readonly Task[], records: readonly 
  * of its projections becomes a block at every reminder time, and its own day (the series' block,
  * at its due time) gains blocks at its other times. They last the habit's estimate and are fixed:
  * not actionable, so no drag or menu (their ids carry a `~HHMM` suffix). Others are unchanged.
+ * With `instancesOf`, a habit made of instances (habit-times D6, hasInstances) is drawn from its
+ * day's instances instead: a block per instance at its own or moved time on each projected day,
+ * its own day and today (kept or not), its own block standing for none of them (the views leave it
+ * out, `instanceSeriesIds`); today's are actionable; done ones completed, skipped ones struck through.
  */
-export function withReminderInstances(projections: readonly Projection[], series: readonly Task[], timesOf: (habit: Task) => readonly string[], from: string, to: string, recorded?: (series: Task, date: string) => boolean): Projection[] {
-  const multi = new Map<string, { s: Task; times: string[] }>()
+export function withReminderInstances(
+  projections: readonly Projection[], series: readonly Task[], timesOf: (habit: Task) => readonly string[], from: string, to: string,
+  instancesOf?: (habit: Task, date: string) => readonly DayInstance[], today?: string,
+  dayStateOf?: (habit: Task, date: string) => Exclude<InstanceState, 'pending'> | null,
+  recorded?: (series: Task, date: string) => boolean,
+): Projection[] {
+  const multi = new Map<string, { s: Task; times: string[]; own: boolean }>()
   for (const s of series) {
     const times = s.habit ? [...new Set(timesOf(s))].sort() : []
-    if (times.length >= 2) multi.set(s.id, { s, times })
+    if (times.length >= 2) multi.set(s.id, { s, times, own: !!instancesOf && hasInstances(s, times) })
   }
   if (multi.size === 0) return [...projections]
   const instance = (p: Projection, s: Task, time: string): Projection =>
     ({ ...p, id: `${p.id}~${time.replace(':', '')}`, time, estimate_minutes: s.estimate_minutes ?? null, actionable: false })
+  // A day kept or skipped as a whole (its day record, no instance records: Skip this day, an older
+  // device) draws every instance in the day's state. A day skipped after some instances were
+  // answered draws the rest skipped; those answered keep their own state.
+  const listOf = (s: Task, date: string): readonly DayInstance[] => {
+    const list = instancesOf!(s, date)
+    const whole = dayStateOf?.(s, date)
+    if (!whole) return list
+    if (!list.some((i) => i.record)) return list.map((i) => ({ ...i, state: whole }))
+    return whole === 'skipped' ? list.map((i) => (i.state === 'pending' ? { ...i, state: whole } : i)) : list
+  }
+  const ofDay = (p: Projection, s: Task, list = listOf(s, p.date)): Projection[] => list.map((i) => ({
+    // Today's only, and never where the view already ruled it out (a viewer, a completion-relative series).
+    ...instance(p, s, i.time), time: i.at, actionable: p.date === today && p.actionable !== false,
+    instance: { seriesId: s.id, date: p.date, time: i.time, state: i.state },
+    ...(i.state === 'done' || i.state === 'tiny' ? { done: true as const } : {}),
+    ...(i.state === 'skipped' ? { skipped: true as const } : {}),
+  }))
   const out: Projection[] = []
+  const drawn = new Set<string>()
   for (const p of projections) {
     const m = multi.get(p.seriesId)
-    if (m) for (const time of m.times) out.push(instance(p, m.s, time))
+    if (m?.own) { out.push(...ofDay(p, m.s)); drawn.add(`${p.seriesId}:${p.date}`) }
+    else if (m) for (const time of m.times) out.push(instance(p, m.s, time))
     else out.push(p)
   }
-  for (const { s, times } of multi.values()) {
+  const inRange = (date: string | undefined): date is string => !!date && date >= from && date <= to
+  const dayOf = (s: Task, date: string): Projection =>
+    ({ id: `proj:${s.id}:${date}`, seriesId: s.id, date, occurrence: date, title: s.title, estimate_minutes: s.estimate_minutes ?? null, priority: s.priority, position: s.position, project_id: s.project_id ?? null, habit: true })
+  for (const { s, times, own } of multi.values()) {
     const due = s.due?.date
-    if (!due || due < from || due > to || recorded?.(s, due)) continue // a day with a record draws the record (fork: calendar-habit-record)
-    const base: Projection = { id: `proj:${s.id}:${due}`, seriesId: s.id, date: due, occurrence: due, title: s.title, estimate_minutes: s.estimate_minutes ?? null, priority: s.priority, position: s.position, project_id: s.project_id ?? null, habit: true }
-    for (const time of times) if (time !== s.due?.time) out.push(instance(base, s, time))
+    if (!own) {
+      // A day with a record draws the record (fork: calendar-habit-record).
+      if (inRange(due) && !recorded?.(s, due)) for (const time of times) if (time !== s.due?.time) out.push(instance(dayOf(s, due), s, time))
+      continue
+    }
+    if (inRange(due) && !drawn.has(`${s.id}:${due}`)) { out.push(...ofDay(dayOf(s, due), s)); drawn.add(`${s.id}:${due}`) }
+    // Today kept or acted on stands before the series (now on a later day): still drawn while it has records.
+    if (!inRange(today) || drawn.has(`${s.id}:${today}`)) continue
+    const list = listOf(s, today)
+    if (list.some((i) => i.record || i.state !== 'pending')) out.push(...ofDay(dayOf(s, today), s, list))
   }
   return out
+}
+
+/** The habits drawn from their instances (withReminderInstances): their own block is left out of the day. */
+export function instanceSeriesIds(projections: readonly Projection[]): Set<string> {
+  return new Set(projections.flatMap((p) => (p.instance ? [p.instance.seriesId] : [])))
 }
 
 /** A projection's id is `proj:<series>:<floating date>`. */

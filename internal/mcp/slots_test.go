@@ -11,8 +11,10 @@ func TestSlotsReadToolAndResource(t *testing.T) {
 	f.put("u1", "task", "a", map[string]any{"title": "Pay invoice", "due": map[string]any{"date": "2026-11-04"}, "estimate_minutes": 5})
 	f.put("u1", "task", "b", map[string]any{"title": "Reply to Marco", "due": map[string]any{"date": "2026-11-04"}, "completed_at": 10})
 	f.put("u1", "task", "moved", map[string]any{"title": "Moved", "due": map[string]any{"date": "2026-11-05"}})
+	// A habit instance put in the slot (habit-times D4): its id is no task, so it is left out and the slot still lists.
+	f.put("u1", "habit_instance", "inst", map[string]any{"series_id": "a", "date": "2026-11-04", "time": "09:00", "outcome": "open"})
 	f.put("u1", "slot", "admin", map[string]any{"title": "Admin", "date": "2026-11-04", "start": "16:00", "minutes": 45, "color": "#64748b",
-		"task_ids": []string{"b", "a", "moved", "unknown"}, "created_at": 1, "deleted_at": nil})
+		"task_ids": []string{"b", "inst", "a", "moved", "unknown"}, "created_at": 1, "deleted_at": nil})
 	// "Encrypted slot" when the title is ciphertext; a deleted slot and another account's never show.
 	f.put("u1", "slot", "enc", map[string]any{"title": "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "date": "2026-11-03", "start": "09:00", "minutes": 30, "task_ids": []string{}})
 	f.put("u1", "slot", "gone", map[string]any{"title": "Old", "date": "2026-11-04", "start": "08:00", "minutes": 30, "deleted_at": 5})

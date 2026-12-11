@@ -9,7 +9,7 @@ const row = (t: Task, depth = 0, parent: string | null = null): ListRow => ({ ta
 const view = (id: string, start: string, end: string, open: Task[], done: Task[] = []): SlotView => {
   const [h, m] = start.split(':').map(Number); const [eh, em] = end.split(':').map(Number)
   return { key: `slot:${id}`, slot: { id, title: id, date: '2026-11-13', start, minutes: (eh * 60 + em) - (h * 60 + m), task_ids: [...open, ...done].map((x) => x.id) } as Slot,
-    start: h * 60 + m, end: eh * 60 + em, open, done, estimate: 0, counted: 0, overfull: false }
+    start: h * 60 + m, end: eh * 60 + em, open, done, estimate: 0, counted: 0, overfull: false, instanceIds: [], instances: { done: 0, total: 0 } }
 }
 const group = (key: string, rows: ListRow[]): ListGroup => ({ key, heading: key, rows })
 const ids = (g: ListGroup) => g.rows.map((r) => `${r.task.id}${r.slot ? '@' + r.slot : ''}`)

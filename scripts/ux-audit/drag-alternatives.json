@@ -15,6 +15,11 @@
    { "file": "web/src/app/task-list/todayGroupDrop.ts", "item": "today-reparent-context" },
    { "file": "web/src/app/task-list/todayGroupDrop.ts", "item": "today-promote-context" }
   ] },
+  { "id": "habit-instance-row", "what": "A habit time in Today (one of several): drop it on a slot row to put it in that slot, or out of its slot to take it back.", "alternatives": [
+   { "file": "web/src/app/today/DayEntryRow.tsx", "contains": "onContextMenu" },
+   { "file": "web/src/app/calendar/habitBlockMenu.tsx", "contains": "data-occurrence-action=\"slot-in\"" },
+   { "file": "web/src/app/calendar/habitBlockMenu.tsx", "contains": "data-occurrence-action=\"slot-out\"" }
+  ] },
   { "id": "compact-row", "what": "A task in the Plan, the month and the calendar's lanes: drag to another day or time.", "alternatives": [
    { "file": "web/src/app/task-detail/WhenControl.tsx", "contains": "data-when-segment={id}" },
    { "file": "web/src/app/bulk/BulkActions.tsx", "item": "pick-date" }

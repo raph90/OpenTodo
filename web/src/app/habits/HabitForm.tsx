@@ -1,18 +1,20 @@
 // New habit, Make it a habit and Edit (OpenSpec changes habits-home D9 and
 // habits-polish D4): a side drawer with title, frequency, amount, minimum on hard
-// days, routine trigger, visual part-of-day picker, reminders and colour.
+// days, routine trigger, visual part-of-day picker, times with their reminder (habit-times D7)
+// and colour.
 import { useState, type FormEvent } from 'react'
-import { createHabit, habitRuleProblem, makeHabit, MAX_REMIND_ALSO, proposedRule, remindAlsoOf, remindTimeOf, type HabitInput } from '../../lib/habitActions'
+import { createHabit, habitRuleProblem, makeHabit, proposedRule, type HabitInput } from '../../lib/habitActions'
+import { habitTimesOf, normaliseTimes, remindBeforeOf, type RemindBefore } from '../../lib/habitTimes'
 import { t } from '../../lib/i18n'
 import { useTask, useLoadedReminderRows } from '../../lib/localData'
 import type { Reminder, Task } from '../../lib/types'
-import { TimeField } from '../datetime/TimeField'
-import { Button, Dialog, Field, HUES, hueFor, Icon, type IconName, IconButton, Input } from '../../ui'
+import { Button, Dialog, Field, HUES, hueFor, Icon, type IconName, Input } from '../../ui'
 import { hueName } from '../../lib/colourNames'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { closeHabitForm, useHabitForm, type HabitFormRequest } from './habitFormStore'
 import { DAY_LABEL, DAYS, oftenOf, partOf, type Often, type Part } from './habitRule'
+import { HabitTimesField } from './HabitTimesField'
 
 const PART_TILES: { id: Part; label: () => string; icon: IconName }[] = [
   { id: 'morning', label: () => t('Morning'), icon: 'sunrise' },
@@ -36,10 +38,12 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const [goal, setGoal] = useState(task?.habit_amount ? String(task.habit_amount) : '')
   const [unit, setUnit] = useState(task?.habit_unit ?? '')
   const [step, setStep] = useState(String(task?.habit_step || 1))
-  const shownRemind = remindTimeOf(task, reminders.filter((r) => r.task_id === task?.id))
-  const [remind, setRemind] = useState<string | null>(shownRemind || null)
-  const shownAlso = remindAlsoOf(task, reminders.filter((r) => r.task_id === task?.id))
-  const [also, setAlso] = useState<(string | null)[]>(shownAlso)
+  const own = reminders.filter((r) => r.task_id === task?.id)
+  const shownTimes = task ? habitTimesOf(task, own) : []
+  const [at, setAt] = useState<(string | null)[]>(shownTimes)
+  // A habit without times reminds at the time once one is added (D5).
+  const shownBefore: RemindBefore = task && shownTimes.length ? remindBeforeOf(task, own) : 0
+  const [before, setBefore] = useState<RemindBefore>(shownBefore)
   const [tried, setTried] = useState(habitRuleProblem(start) === 'after-completion')
   const periodic = often === 'week' || often === 'month'
   const rule = often === 'daily' || periodic ? 'every day' : often === 'days' ? `every ${DAYS.filter((d) => days.includes(d)).join(', ')}` : other
@@ -48,19 +52,20 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const ruleError = !tried || !problem ? undefined
     : problem === 'after-completion' ? t('A habit repeats on the calendar. Choose a rule such as every day.')
       : periodic ? t('Choose how many times, from 1 to {max}.', { max: often === 'week' ? 7 : 31 }) : t('Type a rule such as every weekday.')
+  const timesError = tried && sameTimes(at) ? t('Choose different times.') : undefined
   const making = !!req.taskId
   const editing = making && !!task?.habit
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!title.trim() || problem) return
+    if (!title.trim() || problem || sameTimes(at)) return
     const amount = Number(goal)
     const input: HabitInput = {
       title, rule, tiny, anchor, part: part === 'any' ? null : part, color,
       target: periodic ? { count, period: often } : null,
       amount: !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1 } : null,
-      ...remindInput(remind, also, shownRemind, shownAlso),
+      ...timesInput(at, before, shownTimes, shownBefore),
     }
     act((async () => {
       const r = making && task ? await makeHabit(task.id, input) : await createHabit(input)
@@ -228,20 +233,8 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
           <Input value={tiny} maxLength={200} onChange={(e) => setTiny(e.target.value)} placeholder={t('Just 2 minutes')} data-habit-tiny />
         </Field>
 
-        <Field label={t('Remind me')}>
-          <div className="space-y-1.5" data-habit-remind>
-            <TimeField label={t('Remind me')} hideLabel value={remind} onChange={setRemind} />
-            {remind && also.map((time, i) => (
-              <div key={i} className="flex items-center gap-1" data-habit-remind-also>
-                <TimeField label={t('Also at')} hideLabel value={time} onChange={(v) => setAlso((cur) => cur.map((x, j) => (j === i ? v : x)))} />
-                <IconButton icon="x" size="sm" label={t('Remove this time')} onClick={() => setAlso((cur) => cur.filter((_, j) => j !== i))} />
-              </div>
-            ))}
-            {remind && also.length < MAX_REMIND_ALSO && (
-              <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setAlso((cur) => [...cur, null])} data-habit-remind-add>{t('Another time')}</Button>
-            )}
-          </div>
-        </Field>
+        <HabitTimesField times={at} onTimes={setAt} before={before} onBefore={setBefore} error={timesError}
+          explain={normaliseTimes(at.filter((x): x is string => !!x)).length >= 2 && (periodic || !(Number(goal) > 0))} />
 
         <HabitColours value={color} onPick={setColor} />
       </form>
@@ -249,18 +242,20 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   )
 }
 
+/** Whether two of the times are the same (the form refuses them, D7). */
+function sameTimes(times: readonly (string | null)[]): boolean {
+  const set = times.filter((x): x is string => !!x)
+  return new Set(set).size !== set.length
+}
+
 /**
- * Remind me's part of the form's input (habits-complete D6, #2459): every time set, the
- * earliest as Remind me and the others after it, each left out while unchanged.
+ * Times and Remind as the form's input (habit-times D7): both when either changed, so a habit
+ * saved without touching them keeps its old meaning (D8); neither otherwise.
  */
-function remindInput(remind: string | null, also: readonly (string | null)[], shownRemind: string, shownAlso: readonly string[]): Pick<HabitInput, 'remindAt' | 'remindAlso'> {
-  const all = [...new Set([remind, ...also].filter((x): x is string => !!x))].sort()
-  if (!remind || all.length === 0) return shownRemind ? { remindAt: null } : {}
-  const [first, ...rest] = all
-  return {
-    ...(first !== shownRemind ? { remindAt: first } : {}),
-    ...(rest.join() !== shownAlso.join() || first !== shownRemind ? { remindAlso: rest } : {}),
-  }
+function timesInput(at: readonly (string | null)[], before: RemindBefore, shownTimes: readonly string[], shownBefore: RemindBefore): Pick<HabitInput, 'times' | 'remindBefore'> {
+  const times = normaliseTimes(at.filter((x): x is string => !!x))
+  if (times.join() === shownTimes.join() && before === shownBefore) return {}
+  return { times, remindBefore: before }
 }
 
 /** Automatic and the 12 palette colours as one radio group (habits-polish D5). */

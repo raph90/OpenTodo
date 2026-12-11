@@ -12,6 +12,9 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -520,6 +523,11 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 	if !opsync.IsNull(t["completed_at"]) || !recurrence.Available(t["habit_graduated_at"]) {
 		return false, true, nil
 	}
+	if q, err := s.instanceQuiet(ctx, d.UserID, d.TaskID, t, d.ID, d.FireAt); err != nil {
+		return false, false, err
+	} else if q {
+		return false, true, nil
+	}
 	waits, err := s.inQuietProject(ctx, d.UserID, opsync.StringOf(t["project_id"]), quiet)
 	if err != nil {
 		return false, false, err
@@ -545,6 +553,69 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 		d.Due = pushedDue(t["due"])
 	}
 	return true, false, nil
+}
+
+// instanceQuiet reports a habit time's reminder whose instance is done, skipped or moved that
+// day (habit-times D5). The first time's reminder has id NameID("habit-reminder", task), the
+// n-th (from 1) NameID("habit-reminder", task:n); the instance record is
+// NameID("habit-instance", task:date:time) with the date of the firing in the user's zone.
+func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsync.Entity, reminderID string, fireAt int64) (bool, error) {
+	var raw []string
+	if err := json.Unmarshal(t["habit_times"], &raw); err != nil {
+		return false, nil
+	}
+	times := normaliseHabitTimes(raw)
+	if len(times) < 2 || !t.Bool("habit") || t.Number("habit_amount") > 0 {
+		return false, nil
+	}
+	k := -1
+	if reminderID == ids.NameID("habit-reminder", taskID) {
+		k = 0
+	}
+	for n := 1; n < len(times) && k < 0; n++ {
+		if reminderID == ids.NameID("habit-reminder", taskID+":"+strconv.Itoa(n)) {
+			k = n
+		}
+	}
+	if k < 0 {
+		return false, nil
+	}
+	loc := time.UTC
+	if s.zone != nil {
+		if z := s.zone(ctx, uid); z != nil {
+			loc = z
+		}
+	}
+	date := time.UnixMilli(fireAt).In(loc).Format("2006-01-02")
+	rec, err := s.sync.Get(ctx, uid, "habit_instance", ids.NameID("habit-instance", taskID+":"+date+":"+times[k]))
+	if err != nil || rec == nil || rec.Deleted() {
+		return false, err
+	}
+	switch opsync.StringOf(rec["outcome"]) {
+	case "done", "tiny", "skipped":
+		return true, nil
+	}
+	return !opsync.IsNull(rec["moved_to"]), nil
+}
+
+var habitTimeRE = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+
+// normaliseHabitTimes mirrors the web's normaliseTimes (web/src/lib/habitTimes.ts): valid "HH:MM"
+// only, distinct, sorted, at most 6, so reminder n maps to the same time on both sides.
+func normaliseHabitTimes(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, x := range in {
+		if habitTimeRE.MatchString(x) && !seen[x] {
+			seen[x] = true
+			out = append(out, x)
+		}
+	}
+	sort.Strings(out)
+	if len(out) > 6 {
+		out = out[:6]
+	}
+	return out
 }
 
 // keptTask reports whether t is a kept subtask, reading its ancestors.

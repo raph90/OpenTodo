@@ -40,8 +40,8 @@ export type ProjectionHue = (p: Projection) => HueName | undefined
 
 /** A day's drawn projections, timed and date-only: the capacity counts these (series-occurrences D5). */
 export const dayProjections = (day: DayData): Projection[] => [...[...day.projected.values()].map((x) => x.projection), ...day.laneProjected]
-/** The projections a day's capacity counts: its drawn ones and the span projections due that day (multi-day-tasks D3). */
-export const dayLoadProjections = (day: DayData): Projection[] => [...dayProjections(day), ...day.spans.flatMap((x) => (x.kind === 'projected' && x.projection.date === day.date ? [x.projection] : []))]
+/** The projections a day's capacity counts: its drawn ones (a habit instance only while pending, habit-times D6) and the span projections due that day (multi-day-tasks D3). */
+export const dayLoadProjections = (day: DayData): Projection[] => [...dayProjections(day).filter((p) => !p.done && !p.skipped), ...day.spans.flatMap((x) => (x.kind === 'projected' && x.projection.date === day.date ? [x.projection] : []))]
 /** Adding with the pointer (calendar-clarity D2): the dialog and the menu of the view. */
 export type AddGestures = Pick<AddHere, 'add' | 'menuAt'>
 
@@ -285,7 +285,8 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         if (pj) {
           // A projected occurrence (series-occurrences D3): read-only, in the overlap layout like an event.
           // Dragged by an editor, it moves this occurrence alone (series-exceptions D4).
-          return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block"
+          return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block" onSelect={onSelect}
+            className={selectedId === b.id ? 'ring-2 ring-accent' : ''}
             onDrag={(e) => onDragStart(e, { taskId: pj.projection.id, kind: 'move', grabOffset: e.clientY - e.currentTarget.getBoundingClientRect().top })} style={{
             top: b.start * pxm, height: Math.max(MIN_BLOCK_MINUTES * pxm, (b.end - b.start) * pxm),
             insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`,
