@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"maps"
 	"testing"
 	"time"
 
@@ -52,9 +53,7 @@ func TestInstanceReminderQuiet(t *testing.T) {
 			})
 			if c.rec != nil {
 				rec := map[string]any{"series_id": "h", "date": date, "time": time13, "created_at": 1}
-				for k, v := range c.rec {
-					rec[k] = v
-				}
+				maps.Copy(rec, c.rec)
 				e.apply(t, "u1", map[string]map[string]any{"habit_instance:" + ids.NameID("habit-instance", "h:"+date+":"+time13): rec})
 			}
 			rid := ids.NameID("habit-reminder", c.remind)

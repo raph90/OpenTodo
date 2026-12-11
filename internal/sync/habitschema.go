@@ -1,5 +1,7 @@
 package sync
 
+import "maps"
+
 // The habit record entities (OpenSpec changes habit-targets D2, habit-times D2), kept out of
 // ops.go so it stays within its length. Both live in their habit's scope (habitrecords.go).
 var habitSchemas = map[string]map[string]Field{
@@ -30,7 +32,5 @@ var habitSchemas = map[string]map[string]Field{
 
 // init adds them to Schema; the op schema generator reads both literals (opschema_gen_test.go).
 func init() {
-	for entity, fields := range habitSchemas {
-		Schema[entity] = fields
-	}
+	maps.Copy(Schema, habitSchemas)
 }
