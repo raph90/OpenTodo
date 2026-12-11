@@ -12,6 +12,7 @@ import type { Projection } from '../../lib/occurrences'
 import { useMembershipMap, useSeriesRecords, useTask } from '../../lib/localData'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { instanceId } from '../../lib/habitInstances'
+import { hasInstances, normaliseTimes } from '../../lib/habitTimes'
 import { addInstanceToSlot, slotName, takeInstanceOutOfSlot, useSlots } from '../../lib/slots'
 import type { Task } from '../../lib/types'
 import { Menu, MenuGroup, MenuItem, type ActionItem } from '../../ui'
@@ -54,7 +55,11 @@ export default function HabitBlockMenu({ task, instance, at, x, y, onClose }: {
   // Move to… closes the menu as it opens the dialog: the close must not end both.
   const movingRef = useRef(false)
   const canAct = canEditTasks(roleOf(task.project_id, memberships))
-  const checks = !canAct ? [] : instance ? instanceItems(task, instance) : checkInItems(task, checkStateOf(task, rows, today, opts), today)
+  const state = checkStateOf(task, rows, today, opts)
+  // The habit's own block of a habit made of instances (drawn while Show repeating occurrences is off)
+  // acts on today's next instance, never the whole day at once (D3, D6); one due later checks in early, as before.
+  const next = state === 'due' && hasInstances(task, normaliseTimes(task.habit_times ?? []))
+  const checks = !canAct ? [] : instance ? instanceItems(task, instance) : checkInItems(task, state, today, { instances: next })
   const due = task.due
   // A pending instance goes into one of its day's slots, or out of the one it is in, without a drag (habit-times D4).
   const key = instance ? instanceId(task.id, instance.date, instance.time) : ''

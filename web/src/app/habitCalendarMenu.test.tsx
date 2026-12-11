@@ -16,6 +16,7 @@ import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
 import { PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
+import { setCalendarProjections } from './calendar/projectionSwitches'
 import { openedTask, resetTaskPage } from './taskPage.testkit'
 
 beforeEach(async () => {
@@ -266,6 +267,27 @@ describe('A habit\'s instance blocks', () => {
     const r = await render(<CalendarView mode="day" date={T} />)
     await waitFor(() => block(id, '09:00')?.hasAttribute('data-projection-movable') === true && block(id, '13:00')?.hasAttribute('data-projection-movable') === true, 'today\'s actionable blocks')
     await r.unmount()
+  })
+
+  // C7/C15: with the switch off the habit's own block is drawn; its menu acts on the next instance, never the whole day (D3, D6).
+  it('Show repeating occurrences off: the habit\'s own block checks in the next instance, not the whole day', async () => {
+    setCalendarProjections(false)
+    try {
+      const id = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day', estimate_minutes: 30 })
+      await updateTask(id, { habit: true, habit_times: ['09:00', '13:00'] })
+      const r = await render(<CalendarView mode="day" date={T} />)
+      await waitFor(() => !!r.container.querySelector(`[data-block="${id}"]`), 'the habit\'s own block')
+      await rightClick(r.container.querySelector(`[data-block="${id}"]`)!)
+      await waitFor(() => item('done') !== null, 'the menu')
+      expect(item('done')!.textContent).toContain('Check in next')
+      await click(item('done')!)
+      await waitFor(async () => (await record(id, '09:00'))?.outcome === 'done', 'the next instance checked in')
+      expect(await record(id, '13:00')).toBeUndefined()
+      expect(await db.tasks.get(occurrenceId(id, T))).toBeUndefined()
+      await r.unmount()
+    } finally {
+      setCalendarProjections(true)
+    }
   })
 
   it('a finger\'s double tap opens the instance menu, not the panel; one tap only selects', async () => {
