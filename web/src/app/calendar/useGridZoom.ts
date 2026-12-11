@@ -22,6 +22,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
       if (!pending.current) pending.current = { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, old), old }
     }
     live.current = s // several wheel events can arrive before a render: let them compound
+    // Back on the scale the DOM shows: React will not re-render, so no anchor may be left for the next zoom.
+    if (pending.current && s === pending.current.old) pending.current = null
     setScale(s)
   }, [scroller])
 

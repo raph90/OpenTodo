@@ -7,8 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { getTask } from '../lib/localData'
 import { createTask, resetDeviceId } from '../lib/ops'
+import { createSlot } from '../lib/slots'
 import { click, render, waitFor } from '../ui/test-utils'
-import { anchoredScrollTop, wheelScale } from '../lib/gridScale'
+import { anchoredScrollTop, MIN_SCALE, wheelScale } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
 import { GRID_HEIGHT, PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
@@ -155,6 +156,86 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     await waitFor(() => Math.abs(parseFloat(hourTop()) - twice * 60) < 1e-6, 'two steps')
     // The anchor is the minute under the pointer at the DOM's real (original) scale, kept across the burst.
     expect(scroller().scrollTop).toBeCloseTo(anchoredScrollTop(500, (300 - 100) / PX_PER_MIN, PX_PER_MIN, twice), 6)
+    await r.unmount()
+  })
+  it('a second finger on a slot name (which stops pointerdown) still cancels the drag, it never drops (Z8)', async () => {
+    const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
+    const slot = (await createSlot({ date: DATE, start: '15:00', minutes: 120, title: 'Admin' })).id
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => !!r.container.querySelector(`[data-block="${id}"]`) && !!r.container.querySelector(`[data-slot-name="${slot}"]`), 'the block and the slot')
+    const y = (minutes: number) => minutes * PX_PER_MIN
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+      if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
+      return box(0, y(24 * 60))
+    })
+    document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)
+    const block = r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+    const touch = (target: EventTarget, type: string, pointerId: number, clientY: number) =>
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', clientX: 50, clientY })) })
+    const label = () => [...document.querySelectorAll<HTMLElement>('.pointer-events-none.fixed.z-overlay')].find((el) => el.textContent?.startsWith('Write the report'))
+    await touch(block, 'pointerdown', 1, y(10 * 60 + 30))
+    await waitFor(() => !!label(), 'the long press lifts the block')
+    await touch(window, 'pointermove', 1, y(13 * 60 + 30))
+    expect(label()!.textContent).toContain('13:00')
+    // The second finger lands on the slot's name, whose React handler stops the pointerdown.
+    await touch(r.container.querySelector(`[data-slot-name="${slot}"]`)!, 'pointerdown', 2, y(15 * 60))
+    expect(label()).toBeUndefined()
+    await touch(window, 'pointerup', 2, y(15 * 60))
+    await touch(window, 'pointerup', 1, y(13 * 60 + 30))
+    expect((await getTask(id))?.due).toEqual({ date: DATE, time: '10:00' })
+    await r.unmount()
+  })
+  it('a burst that ends on the rendered scale leaves no anchor behind: the next zoom anchors on its own pointer', async () => {
+    const r = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const fire = (deltaY: number, clientY: number) => {
+      const e = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'ctrlKey', { value: true })
+      Object.defineProperty(e, 'clientY', { value: clientY })
+      scroller().dispatchEvent(e)
+    }
+    act(() => { fire(10000, 300) }) // to the smallest scale
+    await waitFor(() => hourTop() === `${MIN_SCALE * 60}px`, 'at the smallest')
+    const gutter = document.querySelector<HTMLElement>('[data-hour-gutter]')!
+    vi.spyOn(gutter, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 100, height: 0, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON() {} } as DOMRect)
+    scroller().scrollTop = 500
+    // Trackpad jitter at the limit: a little in, then out past the clamp, both before a render.
+    act(() => { fire(-10, 300); fire(10000, 300) })
+    await act(async () => {})
+    expect(hourTop()).toBe(`${MIN_SCALE * 60}px`)
+    expect(scroller().scrollTop).toBe(500)
+    // A later zoom with the pointer at y 400 keeps its own minute in place.
+    act(() => { fire(-100, 400) })
+    const next = wheelScale(MIN_SCALE, -100)
+    await waitFor(() => Math.abs(parseFloat(hourTop()) - next * 60) < 1e-6, 'one step in')
+    expect(scroller().scrollTop).toBeCloseTo(anchoredScrollTop(500, (400 - 100) / MIN_SCALE, MIN_SCALE, next), 6)
+    await r.unmount()
+  })
+  it('a drag at 1.6 px a minute drops at old + px / 1.6, snapped to the quarter hour (Review Focus 1)', async () => {
+    const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
+    // Ctrl + wheel by exactly two (1.1 ** 7.27…): the hours double, 0.8 → 1.6 px a minute.
+    wheel(scroller(), -100 * Math.log(2) / Math.log(1.1), { ctrlKey: true })
+    await waitFor(() => Math.abs(parseFloat(hourTop()) - 96) < 1e-6, 'zoomed to 1.6')
+    const scale = parseFloat(hourTop()) / 60
+    const y = (minutes: number) => minutes * scale
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+      if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
+      return box(0, y(24 * 60))
+    })
+    document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)
+    const mouse = (target: EventTarget, type: string, clientY: number) =>
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 50, clientY })) })
+    const grab = y(10 * 60 + 30), px = 290 // 290 / 1.6 = 181.25 min → 180 (13:00); a fixed 0.8 reads the whole column offset at the wrong scale (23:45)
+    await mouse(r.container.querySelector(`[data-block="${id}"]`)!, 'pointerdown', grab)
+    await mouse(window, 'pointermove', grab + px / 2)
+    await mouse(window, 'pointermove', grab + px)
+    await mouse(window, 'pointerup', grab + px)
+    await waitFor(async () => (await getTask(id))?.due?.time !== '10:00', 'dropped')
+    expect((await getTask(id))?.due).toEqual({ date: DATE, time: '13:00' })
     await r.unmount()
   })
   it('the menu makes time slots larger, smaller and back to default; limits disable their item (Z7)', async () => {

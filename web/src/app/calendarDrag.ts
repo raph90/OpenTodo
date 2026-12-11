@@ -154,6 +154,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
       if (pending.current && e.pointerId === pending.current.pointerId) end(false)
     }
     // A second finger makes the gesture a pinch (fork: calendar-zoom Z5): the drag ends without dropping.
+    // Heard in the capture phase: blocks, slot names, frames and markers stop pointerdown before it bubbles to window.
     function onSecondDown(e: PointerEvent) {
       if (pending.current && e.pointerId !== pending.current.pointerId) end(false)
     }
@@ -173,14 +174,14 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     window.addEventListener('pointermove', onMove, { passive: false })
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
-    window.addEventListener('pointerdown', onSecondDown)
+    window.addEventListener('pointerdown', onSecondDown, true)
     window.addEventListener('click', onClick, true)
     document.addEventListener('touchmove', onTouchMove, { passive: false })
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
-      window.removeEventListener('pointerdown', onSecondDown)
+      window.removeEventListener('pointerdown', onSecondDown, true)
       unregister()
       window.removeEventListener('click', onClick, true)
       document.removeEventListener('touchmove', onTouchMove)
