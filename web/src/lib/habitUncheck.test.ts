@@ -2,7 +2,8 @@
 // (OpenSpec change habits-complete, tasks 1.1 to 1.3), on the data layer.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
-import { checkIn, createHabit, habitReminderId, makeHabit, planRemind, remindTimeOf, setPastDay, skipToday, uncheckToday } from './habitActions'
+import { checkIn, createHabit, makeHabit, planRemind, setPastDay, skipToday, uncheckToday } from './habitActions'
+import { habitReminderId, remindTimeOf } from './habitReminders'
 import { dayProgress } from './habitDay'
 import { habitRowsOf, threadDays } from './habits'
 import { occurrenceId } from './ids'

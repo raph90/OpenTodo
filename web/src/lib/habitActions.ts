@@ -22,7 +22,6 @@ import { applyBatch } from './undo'
 import type { ProposedChange } from './assistantTypes'
 import { t } from './i18n'
 import { atDue, habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, minutesOf } from './habitReminders'
-export { habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, remindAlsoOf, remindTimeOf } from './habitReminders'
 
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
@@ -343,7 +342,7 @@ async function dayInstanceChanges(series: Task, date: string, choice: DayChoice,
   const quiet = movedQuiet(records, reminders, now)
   if (choice !== 'done' && choice !== 'tiny' && choice !== 'clear') return quiet
   // Clear: every live record of the day, a stand-in or dropped orphan included.
-  if (choice === 'clear') return [...records.map((r) => ({ entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } })), ...quiet]
+  if (choice === 'clear') return [...records.map((r): Change => ({ entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } })), ...quiet]
   return [...dayInstances(series.id, date, times, records).filter((i) => i.state !== choice).map((i) => planInstance(i, series.id, date, { outcome: choice, completed_at: now }, now)), ...quiet]
 }
 
