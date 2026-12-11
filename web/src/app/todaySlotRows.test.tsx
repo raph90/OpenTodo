@@ -2,6 +2,7 @@
 // Slot rows in Today and Upcoming (fork: today-slot-rows): while the list follows the clock a
 // calendar slot is one row at its start, its tasks gathered under it in the slot's order.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
@@ -276,5 +277,28 @@ it('an instance put in a slot is drawn under it, and checking it in there writes
   await waitFor(() => !row(), 'the checked instance leaves the list')
   expect((await db.habitInstances.get(instanceId(h, '2026-11-11', '09:00')))!.outcome).toBe('done')
   await waitFor(() => head()!.textContent!.includes('1 of 2 done'), 'the slot counts it')
+  await r.unmount()
+})
+
+// The non-drag way (accessibility-aa D3): the instance row's menu puts it in a slot and takes it out again.
+it('an instance row\'s menu puts it in a slot and takes it out, without dragging', async () => {
+  const h = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
+  await updateTask(h, { habit_times: ['09:00', '16:30'] })
+  const id = await slot('Admin', '2026-11-11', '17:00', 45, [])
+  const key = instanceId(h, '2026-11-11', '09:00')
+  navigate({ view: 'today' })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  const row = () => document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@09:00"]`)
+  const item = (a: string) => document.querySelector<HTMLElement>(`[data-occurrence-action="${a}"]`)
+  await waitFor(() => !!row(), 'the instance row')
+  await act(async () => { row()!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
+  await waitFor(() => !!item('slot-in'), 'Put in the slot')
+  await click(item('slot-in')!)
+  await waitFor(async () => (await db.slots.get(id))!.task_ids.includes(key), 'the instance in the slot')
+  await waitFor(() => row()!.hasAttribute('data-in-slot'), 'drawn under the slot')
+  await act(async () => { row()!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
+  await waitFor(() => !!item('slot-out'), 'Take out of the slot')
+  await click(item('slot-out')!)
+  await waitFor(async () => !(await db.slots.get(id))!.task_ids.includes(key), 'the instance out of the slot')
   await r.unmount()
 })

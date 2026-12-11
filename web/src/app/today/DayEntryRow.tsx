@@ -9,7 +9,7 @@ import { t } from '../../lib/i18n'
 import type { DayEntry } from '../../lib/dayTimeline'
 import { formatMinutes } from '../../lib/duration'
 import type { CalendarSubscription, Project, Task } from '../../lib/types'
-import { Suspense, use, type ReactNode } from 'react'
+import { Suspense, use, useState, type ReactNode } from 'react'
 import { GroupBarContext, Icon, ToneText } from '../../ui'
 import { ProjectMark } from '../ProjectMark'
 import { rowIndent } from '../TaskRow'
@@ -19,8 +19,13 @@ import { DayMark } from '../habits/DayMark'
 import { addStepName, habitHue } from '../habits/habitText'
 import { checkInInstanceWithUndo, checkInWithUndo, uncheckWithUndo } from '../habits/habitUndo'
 import { navigate } from '../router'
+import { useToday } from '../useViews'
 import { dragInstance } from '../task-list/slotDrop'
 import { lazy } from '../../lib/lazy'
+
+// An instance row's menu (right-click, Shift+F10 or the menu key, a finger's long press), loaded on first use:
+// the single-pointer way to do what its drag does, and the rest of the calendar block's menu (habit-times D4).
+const HabitBlockMenu = lazy(() => import('../calendar/habitBlockMenu'))
 
 // The slot row loads on its own, so a day without slots loads what it did (fork: today-slot-rows).
 const SlotEntryRow = lazy(() => import('./SlotEntryRow').then((m) => ({ default: m.SlotEntryRow })))
@@ -58,8 +63,24 @@ const PHONE_INDENT = '1.5rem'
 function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project, separator, slotsOff = '', slot }: { entryKey: string; task: Task; kept: boolean; time: string | null; instanceTime?: string; hue: string; project?: Project; separator: boolean; slotsOff?: string; slot?: string }) {
   const title = task.title || t('Untitled')
   const inSlot = !!slot
-  // An instance's row drags onto a slot's row, or out of its slot (habit-times D4).
-  const drag = instanceTime ? (e: React.PointerEvent) => dragInstance(e, entryKey, title, slot ?? null) : undefined
+  // An instance's row drags onto a slot's row, or out of its slot (habit-times D4); its menu does the same without a drag.
+  const today = useToday()
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const menuHandlers = instanceTime ? {
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setMenuAt({ x: e.clientX, y: e.clientY }) },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (!((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu')) return
+      e.preventDefault()
+      const r = e.currentTarget.getBoundingClientRect()
+      setMenuAt({ x: r.left, y: r.bottom })
+    },
+  } : {}
+  // Only an instance's row drags: a plain habit row carries no drag id (the literal above is what the audit reads).
+  const plain = instanceTime ? {} : { 'data-drag-id': undefined }
+  const menu = menuAt && instanceTime
+    ? <Suspense fallback={null}><HabitBlockMenu task={task} instance={{ seriesId: task.id, date: today, time: instanceTime, state: 'pending' }} at={instanceTime} x={menuAt.x} y={menuAt.y} onClose={() => setMenuAt(null)} /></Suspense>
+    : null
+  const drag = instanceTime ? (e: React.PointerEvent) => dragInstance(e, entryKey, title, slot ?? null, (x, y) => setMenuAt({ x, y })) : undefined
   const amount = habitGoal(task) > 0
   const estimate = task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
   // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
@@ -77,7 +98,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
       // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
       // [data-phone-row] carries no task id, so selection and drags never meet it.
       <li data-drag-id="habit-instance-row" data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue} data-phone-row={entryKey}
-        data-in-slot={inSlot ? '' : undefined} style={inSlot ? { paddingInlineStart: PHONE_INDENT } : undefined} onPointerDown={drag}
+        data-in-slot={inSlot ? '' : undefined} style={inSlot ? { paddingInlineStart: PHONE_INDENT } : undefined} onPointerDown={drag} {...menuHandlers} {...plain}
         className="relative flex min-w-0 items-start bg-surface">
         <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check}
           className="press-selected flex h-(--phone-row) w-12 shrink-0 items-center justify-center rounded-full bg-clip-content px-2 py-(--phone-row-pad) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
@@ -92,6 +113,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
             </span>
           )}
         </button>
+        {menu}
       </li>
     )
   }
@@ -100,7 +122,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
     // time column, the title, then the project and estimate in the list's columns (fork: habit-row-chrome).
     <li data-drag-id="habit-instance-row" data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue}
       data-task-group-separator={separator ? '' : undefined} data-in-slot={inSlot ? '' : undefined}
-      style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined} onPointerDown={drag}
+      style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined} onPointerDown={drag} {...menuHandlers} {...plain}
       className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row">
       <span className="row-lead flex h-5" data-leading-slot aria-hidden />
       <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
@@ -133,6 +155,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
       </button>
       {/* The trailing slot a task row keeps, so the column ends where theirs does (TaskRow's RowTrailing, list-alignment D4). */}
       {!off.includes('origin') && <span data-row-trailing="" className="ms-auto flex h-5 min-w-0 items-center justify-end gap-2" />}
+      {menu}
     </li>
   )
 }

@@ -117,11 +117,11 @@ function applyInstanceDrop(d: InstanceDrop): Promise<boolean> {
   return runSlot(addInstanceToSlot(d.slot, d.seriesId, d.time))
 }
 
-/** Starts the drag of an instance row in Today (habit-times D4): onto a slot row, or out of its slot. */
-export function dragInstance(e: React.PointerEvent, entryKey: string, label: string, inSlot: string | null): void {
+/** Starts the drag of an instance row in Today (habit-times D4): onto a slot row, or out of its slot; a touch hold released in place opens its menu. */
+export function dragInstance(e: React.PointerEvent, entryKey: string, label: string, inSlot: string | null, onMenu?: (x: number, y: number) => void): void {
   const drop = (target: string | null) => {
     const d = instanceSlotDrop(entryKey, target, inSlot)
     if (d) void applyInstanceDrop(d)
   }
-  beginDrag(e, { label, onDrop: (target) => drop(target), onMiss: () => drop(null) })
+  beginDrag(e, { label, onDrop: (target) => drop(target), onMiss: () => drop(null), onHoldRelease: onMenu })
 }

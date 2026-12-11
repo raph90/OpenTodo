@@ -14823,6 +14823,9 @@
     "web/src/app/palette/registry.ts",
     "web/src/app/review/ProjectWalk.tsx"
   ],
+  "Put in {slot}": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
+  ],
   "Puts the whole server back to the state in an archive: every account, project, task and the sync log. The server restarts, and everything is checked before anything changes. On a stopped server you can also use the <a>command line</a>.": [
     "web/src/app/RestoreSection.tsx"
   ],
@@ -18434,6 +18437,9 @@
   "Take a slot for {title}": [
     "web/src/app/palette/registry.ts",
     "web/src/app/task-list/WaitingSoon.tsx"
+  ],
+  "Take out of {slot}": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
   ],
   "Take requests": [
     "web/src/app/desk/DeskDialog.tsx"

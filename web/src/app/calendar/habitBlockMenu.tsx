@@ -2,7 +2,8 @@
 // its check button offers (Check in, the tiny version, Skip this day; an amount
 // habit's Add, Subtract and Set amount), then Open and Move to… for the current
 // occurrence alone. The block of one of today's instances (habit-times D6, D4) offers
-// the same for that instance alone, Skip this instance, and Move to… a time that day.
+// the same for that instance alone, Skip this instance, Move to… a time that day, and Put in / Take out of a slot of that day.
+// Today's instance rows open it too (DayEntryRow), the non-drag way to join or leave a slot.
 // Loaded on first use, so the calendar's first load carries none of it.
 import { useRef, useState } from 'react'
 import { habitTarget } from '../../lib/habits'
@@ -10,6 +11,8 @@ import { t } from '../../lib/i18n'
 import type { Projection } from '../../lib/occurrences'
 import { useMembershipMap, useSeriesRecords, useTask } from '../../lib/localData'
 import { canEditTasks, roleOf } from '../../lib/sharing'
+import { instanceId } from '../../lib/habitInstances'
+import { addInstanceToSlot, slotName, takeInstanceOutOfSlot, useSlots } from '../../lib/slots'
 import type { Task } from '../../lib/types'
 import { Menu, MenuGroup, MenuItem, type ActionItem } from '../../ui'
 import { act } from '../actionError'
@@ -19,6 +22,7 @@ import { useHabitOptions } from '../habits/useHabitOptions'
 import { setPanelTaskId } from '../panel'
 import { useToday } from '../useViews'
 import { MoveOccurrenceDialog } from './occurrenceMenu'
+import { runSlot } from './slotActions'
 
 type Instance = NonNullable<Projection['instance']>
 
@@ -45,12 +49,16 @@ export default function HabitBlockMenu({ task, instance, at, x, y, onClose }: {
   const opts = useHabitOptions()
   const today = useToday()
   const memberships = useMembershipMap()
+  const slots = useSlots()
   const [moving, setMoving] = useState(false)
   // Move to… closes the menu as it opens the dialog: the close must not end both.
   const movingRef = useRef(false)
   const canAct = canEditTasks(roleOf(task.project_id, memberships))
   const checks = !canAct ? [] : instance ? instanceItems(task, instance) : checkInItems(task, checkStateOf(task, rows, today, opts), today)
   const due = task.due
+  // A pending instance goes into one of its day's slots, or out of the one it is in, without a drag (habit-times D4).
+  const key = instance ? instanceId(task.id, instance.date, instance.time) : ''
+  const daySlots = canAct && instance?.state === 'pending' ? slots.filter((x) => !x.deleted_at && x.date === instance.date) : []
   const canMove = canAct && (instance ? instance.state === 'pending' : !!due)
   if (moving && instance) {
     // The same day only (D4): the day is shown, not changed.
@@ -70,6 +78,9 @@ export default function HabitBlockMenu({ task, instance, at, x, y, onClose }: {
           <MenuItem key={c.id} label={c.label} icon={c.icon} data-occurrence-action={c.id} onSelect={c.onSelect} />
         ))}
         <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => setPanelTaskId(task.id)} />
+        {daySlots.map((x) => x.task_ids.includes(key)
+          ? <MenuItem key={x.id} label={t('Take out of {slot}', { slot: slotName(x) })} icon="arrow-left" data-occurrence-action="slot-out" onSelect={() => { void runSlot(takeInstanceOutOfSlot(x.id, key)) }} />
+          : <MenuItem key={x.id} label={t('Put in {slot}', { slot: slotName(x) })} icon="arrow-right" data-occurrence-action="slot-in" onSelect={() => { void runSlot(addInstanceToSlot(x.id, task.id, instance!.time)) }} />)}
         {canMove && <MenuItem label={t('Move to…')} icon="calendar-days" data-occurrence-action="move" onSelect={() => { movingRef.current = true; setMoving(true) }} />}
       </MenuGroup>
     </Menu>
