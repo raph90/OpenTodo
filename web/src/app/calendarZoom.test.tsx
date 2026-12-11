@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { getTask } from '../lib/localData'
 import { createTask, resetDeviceId } from '../lib/ops'
-import { render, waitFor } from '../ui/test-utils'
+import { click, render, waitFor } from '../ui/test-utils'
+import { wheelScale } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
 import { PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
@@ -129,6 +130,53 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     await touch(window, 'pointerup', 2, y(15 * 60))
     await touch(window, 'pointerup', 1, y(13 * 60 + 30))
     expect((await getTask(id))?.due).toEqual({ date: DATE, time: '10:00' })
+    await r.unmount()
+  })
+  it('wheel events that arrive before a re-render compound (a trackpad pinch is a burst of events)', async () => {
+    const r = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const fire = () => {
+      const e = new WheelEvent('wheel', { deltaY: -100, clientY: 300, bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'ctrlKey', { value: true })
+      scroller().dispatchEvent(e)
+    }
+    act(() => { fire(); fire() }) // both before React renders
+    const once = wheelScale(PX_PER_MIN, -100)
+    const twice = wheelScale(once, -100)
+    await waitFor(() => Math.abs(parseFloat(hourTop()) - twice * 60) < 1e-6, 'two steps')
+    await r.unmount()
+  })
+  it('the menu makes time slots larger, smaller and back to default; limits disable their item (Z7)', async () => {
+    const r = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const item = async (sel: string) => {
+      if (!document.querySelector(sel)) await click(r.container.querySelector('[aria-label="More actions"]')!)
+      await waitFor(() => !!document.querySelector(sel), sel)
+      return document.querySelector<HTMLElement>(sel)!
+    }
+    expect(document.querySelector('[data-scale-reset]')).toBeNull()
+    await click(await item('[data-scale-in]'))
+    await waitFor(() => hourTop() === '60px', 'x1.25')
+    await click(await item('[data-scale-reset]'))
+    await waitFor(() => hourTop() === '48px', 'default again')
+    for (let i = 0; i < 4; i++) await click(await item('[data-scale-out]'))
+    await waitFor(() => hourTop() === `${0.4 * 60}px`, 'at the smallest')
+    expect((await item('[data-scale-out]')).hasAttribute('disabled')).toBe(true)
+    await r.unmount()
+  })
+  it('larger then smaller hides "Default size" despite float drift', async () => {
+    const r = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const item = async (sel: string) => {
+      if (!document.querySelector(sel)) await click(r.container.querySelector('[aria-label="More actions"]')!)
+      await waitFor(() => !!document.querySelector(sel), sel)
+      return document.querySelector<HTMLElement>(sel)!
+    }
+    await click(await item('[data-scale-in]'))
+    await waitFor(() => !!document.querySelector('[data-scale-reset]'), 'reset shown')
+    await click(await item('[data-scale-out]'))
+    await waitFor(() => hourTop() === '48px', 'back to 48')
+    await waitFor(() => !document.querySelector('[data-scale-reset]'), 'reset hidden')
     await r.unmount()
   })
 })

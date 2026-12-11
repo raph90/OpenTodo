@@ -20,6 +20,7 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
       const y = clientY ?? box.top + el.clientHeight / 2
       pending.current = { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, old), old }
     }
+    live.current = s // several wheel events can arrive before a render: let them compound
     setScale(s)
   }, [scroller])
 
