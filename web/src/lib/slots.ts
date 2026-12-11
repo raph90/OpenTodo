@@ -11,13 +11,16 @@ import { db, type AssistantUndo } from './db'
 import { formatMinutes } from './duration'
 import { localDate, localDueOf } from './dates'
 import { clockMinutes, clockOf, fitInFrame } from './frames'
+import { dayInstances, planInstance } from './habitInstances'
+import { habitTimesOf, hasInstances } from './habitTimes'
 import { t } from './i18n'
 import { uuid } from './ids'
+import { useHabitInstances } from './localData'
 import { liveSnapshot } from './liveSnapshot'
 import { createStore } from './store'
 import { getDeviceId, SLOT_DEFAULTS } from './ops'
 import { canEditTask, membershipMap } from './sharing'
-import type { Due, Membership, Slot, Task } from './types'
+import type { Due, HabitInstance, Membership, Slot, Task } from './types'
 import { applyBatch } from './undo'
 import { withoutKept } from './subtasks'
 
@@ -62,6 +65,13 @@ export interface SlotView {
   counted: number
   /** The estimates exceed the length ("50m in 45m"). */
   overfull: boolean
+  /**
+   * Listed ids that are no task here, in list order: candidate habit instance ids (habit-times D4).
+   * Today matches them against its instances; an unknown id is simply never matched.
+   */
+  instanceIds: string[]
+  /** The listed instances with a record of the slot's day, and how many of them are done (D4: counted when checked in). */
+  instances: { done: number; total: number }
 }
 
 /**
@@ -69,34 +79,50 @@ export interface SlotView {
  * known, not deleted and due on the slot's date in the viewer's zone (or undated).
  * When two slots of the day list the same task, the slot created first shows it.
  * `tasks` holds every local task by id with its due as viewed (open and completed).
+ * A listed id that is no task is a candidate habit instance id (habit-times D4, RF5);
+ * `records` (the device's habit instances) lets the slot count the ones of its day.
  */
-export function slotsOnDate(slots: readonly Slot[], date: string, tasks: ReadonlyMap<string, Task>): SlotView[] {
+export function slotsOnDate(slots: readonly Slot[], date: string, tasks: ReadonlyMap<string, Task>, records: readonly HabitInstance[] = []): SlotView[] {
   const claimed = new Set<string>()
   const out: SlotView[] = []
+  const recordOf = records.length ? new Map(records.filter((r) => r.date === date && !r.deleted_at).map((r) => [r.id, r])) : null
   for (const slot of liveSlots(slots)) {
     if (slot.date !== date) continue
     const open: Task[] = []
     const done: Task[] = []
+    const instanceIds: string[] = []
+    const instances = { done: 0, total: 0 }
     for (const id of slot.task_ids ?? []) {
       const task = tasks.get(id)
-      if (!task || task.deleted_at || claimed.has(id) || (task.due && task.due.date !== date)) continue
+      if (claimed.has(id)) continue
+      if (!task) {
+        claimed.add(id)
+        instanceIds.push(id)
+        const record = recordOf?.get(id)
+        if (record) {
+          instances.total++
+          if (record.outcome === 'done' || record.outcome === 'tiny') instances.done++
+        }
+        continue
+      }
+      if (task.deleted_at || (task.due && task.due.date !== date)) continue
       claimed.add(id)
       ;(task.completed_at ? done : open).push(task)
     }
     const start = clockMinutes(slot.start)!
     const minutes = Math.max(1, slot.minutes || DEFAULT_SLOT_MINUTES)
     const estimate = open.reduce((sum, task) => sum + (task.estimate_minutes || 0), 0)
-    out.push({ key: slotKey(slot.id), slot, start, end: Math.min(DAY_MINUTES, start + minutes), open, done, estimate, counted: Math.max(minutes, estimate), overfull: estimate > minutes })
+    out.push({ key: slotKey(slot.id), slot, start, end: Math.min(DAY_MINUTES, start + minutes), open, done, estimate, counted: Math.max(minutes, estimate), overfull: estimate > minutes, instanceIds, instances })
   }
   return out
 }
 
 /** The slots of each date. */
-export function slotsByDate(slots: readonly Slot[], dates: readonly string[], tasks: ReadonlyMap<string, Task>): Map<string, SlotView[]> {
+export function slotsByDate(slots: readonly Slot[], dates: readonly string[], tasks: ReadonlyMap<string, Task>, records?: readonly HabitInstance[]): Map<string, SlotView[]> {
   const out = new Map<string, SlotView[]>()
   if (!slots.length) return out
   for (const d of dates) {
-    const views = slotsOnDate(slots, d, tasks)
+    const views = slotsOnDate(slots, d, tasks, records)
     if (views.length) out.set(d, views)
   }
   return out
@@ -127,7 +153,7 @@ export function slotCapacity(views: readonly SlotView[] | undefined): { extra: n
 /** "2 of 5 done", or "50m in 45m" when the estimates exceed the length (design D6). */
 export function slotCount(view: SlotView): string {
   if (view.overfull) return t('{estimate} in {length}', { estimate: formatMinutes(view.estimate), length: formatMinutes(view.end - view.start) })
-  return t('{done} of {total} done', { done: view.done.length, total: view.open.length + view.done.length })
+  return t('{done} of {total} done', { done: view.done.length + view.instances.done, total: view.open.length + view.done.length + view.instances.total })
 }
 
 /** The slot of `date` whose time holds `minutes` (a placement's start, design D7), or null. */
@@ -177,7 +203,9 @@ export function useSlotStart(): ((task: Pick<Task, 'id' | 'due' | 'deleted_at'>)
 /** A day's slot views for Today's and Upcoming's slot rows (fork: today-slot-rows D2); undefined without slots. */
 export function useSlotViews(tasks: ReadonlyMap<string, Task>): ((date: string) => SlotView[]) | undefined {
   const slots = useSlots()
-  return useMemo(() => (slots.length ? (date: string) => slotsOnDate(slots, date, tasks) : undefined), [slots, tasks])
+  // The habit instances put in a slot count in its progress (habit-times D4).
+  const records = useHabitInstances()
+  return useMemo(() => (slots.length ? (date: string) => slotsOnDate(slots, date, tasks, records) : undefined), [slots, tasks, records])
 }
 
 // ---- batches (design D3, D5) ----
@@ -283,6 +311,40 @@ export async function placeTaskInSlot(slotId: string, taskId: string, before: st
 export async function takeOutOfSlotById(slotId: string, taskId: string): Promise<SlotResult> {
   const slot = await db.slots.get(slotId)
   return slot && !slot.deleted_at ? takeOutOfSlot(slot, taskId) : { entry: null, label: '' }
+}
+
+/**
+ * Puts a habit instance of the slot's day in the slot (habit-times D4) as one undoable batch:
+ * its record written `open` first when it has none, so the id exists, then its id at the end
+ * of the slot's list and out of the day's other slots. Nothing for a habit without instances
+ * or a time it does not have that day.
+ */
+export async function addInstanceToSlot(slotId: string, seriesId: string, time: string): Promise<SlotResult> {
+  const [slot, series, slots] = await Promise.all([db.slots.get(slotId), db.tasks.get(seriesId), db.slots.toArray()])
+  if (!slot || slot.deleted_at || !slot.date || !series || series.deleted_at) return { entry: null, label: '' }
+  const reminders = (await db.reminders.where('task_id').equals(seriesId).toArray()).filter((r) => !r.deleted_at)
+  const times = habitTimesOf(series, reminders)
+  const target = hasInstances(series, times)
+    ? dayInstances(seriesId, slot.date, times, await db.habitInstances.where('series_id').equals(seriesId).toArray()).find((i) => i.time === time)
+    : undefined
+  if (!target) return { entry: null, label: '' }
+  const id = target.id
+  const list = slot.task_ids ?? []
+  if (!list.includes(id) && list.length >= MAX_SLOT_TASKS) return { error: t('A slot holds up to {n} tasks.', { n: MAX_SLOT_TASKS }) }
+  const changes: ProposedChange[] = []
+  if (!target.record || target.record.deleted_at) changes.push({ ...planInstance(target, seriesId, slot.date, {}, Date.now()), create: !target.record })
+  if (!list.includes(id)) changes.push({ entity: 'slot', entityId: slot.id, patch: { task_ids: [...list, id] } })
+  for (const other of slots) {
+    if (other.id === slot.id || other.deleted_at || other.date !== slot.date || !other.task_ids?.includes(id)) continue
+    changes.push({ entity: 'slot', entityId: other.id, patch: { task_ids: other.task_ids.filter((x) => x !== id) } })
+  }
+  return run({ changes, label: t('Added to {slot}', { slot: slotName(slot) }) })
+}
+
+/** Takes a habit instance out of a slot (habit-times D4); its record stays, the instance goes back to its time. */
+export async function takeInstanceOutOfSlot(slotId: string, id: string): Promise<SlotResult> {
+  const slot = await db.slots.get(slotId)
+  return slot && !slot.deleted_at && slot.task_ids?.includes(id) ? takeOutOfSlot(slot, id) : { entry: null, label: '' }
 }
 
 /** Moves a slot (and its tasks' dates) as one undoable batch. */

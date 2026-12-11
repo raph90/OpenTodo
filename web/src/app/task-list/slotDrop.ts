@@ -2,9 +2,13 @@
 // today-slot-rows D5). Resolved before the list's own day and group drops: a drop on the slot
 // row joins the slot at its end, a drop between its rows places the task there (moving it
 // when it is the slot's already), and a slot's task dropped anywhere else leaves the slot,
-// keeping its date. Each is one slot batch with Undo.
+// keeping its date. Each is one slot batch with Undo. A habit instance's row (habit-times D4)
+// joins a slot dropped on its row and leaves its slot dropped anywhere else.
+import { logicalToday } from '../../lib/dates'
+import { beginDrag } from '../../lib/dnd'
+import { instanceId } from '../../lib/habitInstances'
 import type { ListGroup, ListRow } from '../../lib/listGroups'
-import { placeTaskInSlot, takeOutOfSlotById } from '../../lib/slots'
+import { addInstanceToSlot, placeTaskInSlot, takeInstanceOutOfSlot, takeOutOfSlotById } from '../../lib/slots'
 import type { Task } from '../../lib/types'
 import { runSlot } from '../calendar/slotActions'
 import { zoneUnder, type DropAt } from '../listDrop'
@@ -85,4 +89,39 @@ export function withSlotDrops<B extends BaseDrops>(base: B | undefined, groups: 
     },
     move: (id, drop) => (isSlotDrop(drop) ? applySlotDrop(id, drop) : base.move(id, drop)),
   }
+}
+
+/** A habit instance's row dropped on a slot row (join it) or, from its slot, anywhere else (leave it). */
+export type InstanceDrop = { seriesId: string; time: string } & ({ slot: string } | { leave: string })
+
+/**
+ * The slot drop for an instance row `entryKey` (`habit:<id>@<time>`) over `target`, drawn under
+ * slot `inSlot` (or none): onto another slot's row it joins that slot; anywhere else from a slot,
+ * or released over nothing, it leaves it. Any other row is never a slot drop.
+ */
+export function instanceSlotDrop(entryKey: string, target: string | null, inSlot: string | null): InstanceDrop | null {
+  const m = /^habit:(.+)@(\d\d:\d\d)$/.exec(entryKey)
+  if (!m) return null
+  const [, seriesId, time] = m
+  if (target?.startsWith('slot:')) {
+    const slot = target.slice('slot:'.length)
+    return slot === inSlot ? null : { seriesId, time, slot }
+  }
+  return inSlot ? { seriesId, time, leave: inSlot } : null
+}
+
+/** Writes an instance drop as one slot batch with Undo; true when it changed anything. */
+function applyInstanceDrop(d: InstanceDrop): Promise<boolean> {
+  // An instance that only joined its slot by its time is not listed there: leaving it writes nothing.
+  if ('leave' in d) return runSlot(takeInstanceOutOfSlot(d.leave, instanceId(d.seriesId, logicalToday(), d.time)))
+  return runSlot(addInstanceToSlot(d.slot, d.seriesId, d.time))
+}
+
+/** Starts the drag of an instance row in Today (habit-times D4): onto a slot row, or out of its slot. */
+export function dragInstance(e: React.PointerEvent, entryKey: string, label: string, inSlot: string | null): void {
+  const drop = (target: string | null) => {
+    const d = instanceSlotDrop(entryKey, target, inSlot)
+    if (d) void applyInstanceDrop(d)
+  }
+  beginDrag(e, { label, onDrop: (target) => drop(target), onMiss: () => drop(null) })
 }
