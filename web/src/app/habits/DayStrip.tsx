@@ -35,7 +35,7 @@ export function DayStrip({ days, chosen, today, progressOf, onChoose }: {
             <span aria-hidden className="relative flex aspect-square w-full max-w-10 items-center justify-center">
               <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
                 <circle cx="20" cy="20" r={R} fill="none" strokeWidth="2.5" className={p.due ? 'stroke-(--border-color-default)' : 'stroke-transparent'} />
-                {share > 0 && <circle cx="20" cy="20" r={R} fill="none" strokeWidth="2.5" strokeLinecap="round" className="stroke-accent" strokeDasharray={`${C * share} ${C}`} data-strip-share={share.toFixed(2)} />}
+                {share > 0 && <circle cx="20" cy="20" r={R} fill="none" strokeWidth="2.5" strokeLinecap="round" className="stroke-accent transition-[stroke-dasharray] duration-(--duration-moment)" strokeDasharray={`${C * share} ${C}`} data-strip-share={share.toFixed(2)} />}
               </svg>
               <span className={`relative flex h-7 w-7 items-center justify-center rounded-full text-meta tabular-nums ${on ? 'bg-accent text-on-accent font-semibold' : d === today ? 'text-accent font-semibold' : 'text-default'}`}>{Number(d.slice(8))}</span>
             </span>
