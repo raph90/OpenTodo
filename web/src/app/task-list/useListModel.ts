@@ -87,15 +87,20 @@ function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, tod
 
 const shownOf = <T extends Task>(tasks: T[], hidden: HiddenRecord): T[] => (hidden ? tasks.filter((x) => !hidden(x)) : tasks)
 
-/** Each section's completed tasks less the hidden records; a section left with none is dropped. */
-function doneShown(done: Map<string, Task[]>, hidden: HiddenRecord): Map<string, Task[]> {
-  if (!hidden) return done
-  const out = new Map<string, Task[]>()
-  for (const [key, list] of done) {
-    const shown = shownOf(list, hidden)
-    if (shown.length) out.set(key, shown)
-  }
-  return out
+/**
+ * Each section's completed tasks less the hidden records, a section left with none dropped: an empty
+ * section's count and Show leave out the habit's records too (fork: project-habit-rows).
+ */
+function useDoneShown(done: Map<string, Task[]>, hidden: HiddenRecord): Map<string, Task[]> {
+  return useMemo(() => {
+    if (!hidden) return done
+    const out = new Map<string, Task[]>()
+    for (const [key, list] of done) {
+      const shown = shownOf(list, hidden)
+      if (shown.length) out.set(key, shown)
+    }
+    return out
+  }, [done, hidden])
 }
 
 /**
@@ -308,8 +313,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
   // Only a project's list layout draws habit rows, so only it leaves out their records; its board, timeline and columns keep them.
   const layout = useProjectLayout(projectId, sectionHome)
-  const habitList = habitsOn && route.view === 'project' && !layout.board && !layout.timeline && !layout.fieldColumns
-  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitList, taskMap)
+  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && route.view === 'project' && !layout.board && !layout.timeline && !layout.fieldColumns, taskMap)
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -339,9 +343,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   // Sections with only completed tasks keep a header with "n completed" and Show
   // (task-list-presentation "Empty groups").
   const doneOf = useRef(new Derived<Map<string, Task[]>, [string | null, Map<string, Section>]>(completedBySection, patchCompletedBySection)).current
-  const allDone = inPlace ? NO_DONE : doneOf.get(allTasks, projectId, layout.sectionMap)
-  // An empty section's count and Show leave out the habit's records too (fork: project-habit-rows).
-  const doneBySection = useMemo(() => doneShown(allDone, hiddenRecord), [allDone, hiddenRecord])
+  const doneBySection = useDoneShown(inPlace ? NO_DONE : doneOf.get(allTasks, projectId, layout.sectionMap), hiddenRecord)
   // With "Show completed tasks" on (project-completed-section), the list layout
   // keeps them in one Completed group at the end, newest first, closed by default.
   // A reusable list always ends with its ticked items, under Completed, on every device (reusable-lists D7, reusable-completed D1).
