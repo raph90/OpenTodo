@@ -180,6 +180,16 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await r.unmount()
   })
 
+  it('is a task row, with its fold, while the habit has subtasks (4892162142)', async () => {
+    const { project, habit } = await projectWithHabit()
+    await createTask({ title: 'Warm up', project_id: project, parent_id: habit })
+    const r = await open(project)
+    await waitFor(() => !!taskRow(habit), 'the habit as a task row')
+    expect(habitRows()).toHaveLength(0)
+    expect(document.body.textContent).toContain('Warm up')
+    await r.unmount()
+  })
+
   it('leaves the board as it was: its records stay cards (4892162266)', async () => {
     const { project, habit } = await projectWithHabit()
     const series = await task(habit)
