@@ -73,6 +73,7 @@ function rangeOf(task: Pick<Task, 'start' | 'span'> & { due: Due | null }, patch
  */
 export function startSpanDrag(e: React.PointerEvent, opts: { task: Task; mode: SpanDragMode; grab: string; onDrop: (patch: SpanPatch) => void }): void {
   if (e.pointerType === 'mouse' && e.button !== 0) return
+  if (e.pointerType === 'touch' && !e.isPrimary) return // a pinch's second finger (fork: calendar-zoom Z8)
   e.stopPropagation()
   const { task, mode, grab } = opts
   const pointerId = e.pointerId, touch = e.pointerType === 'touch'

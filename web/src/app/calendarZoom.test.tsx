@@ -89,7 +89,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     const r = await render(<CalendarView mode="day" date={DATE} />)
     await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
     const el = scroller()
-    const p = (type: string, id: number, y: number) => act(() => { el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: 100, clientY: y, bubbles: true })) })
+    const p = (type: string, id: number, y: number) => act(() => { el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: 100, clientY: y, bubbles: true })) })
     p('pointerdown', 1, 200); p('pointerdown', 2, 300)
     p('pointermove', 2, 400)
     p('pointerup', 2, 400); p('pointerup', 1, 200)
@@ -121,7 +121,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)
     const block = r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
     const touch = (target: EventTarget, type: string, pointerId: number, clientY: number) =>
-      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', clientX: 50, clientY })) })
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX: 50, clientY })) })
     // The floating label that follows a lifted drag.
     const label = () => [...document.querySelectorAll<HTMLElement>('.pointer-events-none.fixed.z-overlay')].find((el) => el.textContent?.startsWith('Write the report'))
     // One finger: a long press lifts the block, then it is carried three hours down.
@@ -172,7 +172,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)
     const block = r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
     const touch = (target: EventTarget, type: string, pointerId: number, clientY: number) =>
-      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', clientX: 50, clientY })) })
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX: 50, clientY })) })
     const label = () => [...document.querySelectorAll<HTMLElement>('.pointer-events-none.fixed.z-overlay')].find((el) => el.textContent?.startsWith('Write the report'))
     await touch(block, 'pointerdown', 1, y(10 * 60 + 30))
     await waitFor(() => !!label(), 'the long press lifts the block')
@@ -183,6 +183,34 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     expect(label()).toBeUndefined()
     await touch(window, 'pointerup', 2, y(15 * 60))
     await touch(window, 'pointerup', 1, y(13 * 60 + 30))
+    expect((await getTask(id))?.due).toEqual({ date: DATE, time: '10:00' })
+    await r.unmount()
+  })
+  it('a second finger landing on a block during a pinch never starts a drag (Z8)', async () => {
+    const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
+    const y = (minutes: number) => minutes * PX_PER_MIN
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+      if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
+      return box(0, y(24 * 60))
+    })
+    document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)
+    const block = r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+    const touch = (target: EventTarget, type: string, pointerId: number, clientY: number, isPrimary: boolean) =>
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', isPrimary, clientX: 50, clientY })) })
+    const label = () => [...document.querySelectorAll<HTMLElement>('.pointer-events-none.fixed.z-overlay')].find((el) => el.textContent?.startsWith('Write the report'))
+    // The first finger lands on empty grid; the second on the block, and stays still past a long press.
+    await touch(r.container.querySelector(`[data-drop-day="${DATE}"]`)!, 'pointerdown', 1, y(16 * 60), true)
+    await touch(block, 'pointerdown', 2, y(10 * 60 + 30), false)
+    const t0 = performance.now()
+    await waitFor(() => performance.now() - t0 > 450, 'longer than a long press')
+    expect(label()).toBeUndefined()
+    // The first finger moves (the pinch) and both lift: the task has not moved.
+    await touch(window, 'pointermove', 1, y(13 * 60), true)
+    await touch(window, 'pointerup', 1, y(13 * 60), true)
+    await touch(window, 'pointerup', 2, y(10 * 60 + 30), false)
     expect((await getTask(id))?.due).toEqual({ date: DATE, time: '10:00' })
     await r.unmount()
   })

@@ -106,7 +106,7 @@ describe('The habit\'s own block', () => {
     const id = await habit()
     const r = await week(id)
     const block = r.container.querySelector(`[data-block="${id}"]`)!
-    await act(async () => { block.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, pointerType: 'touch', button: 0, clientX: 10, clientY: 10 })) })
+    await act(async () => { block.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: 10 })) })
     await waitFor(() => r.container.querySelector(`[data-block="${id}"]`)!.className.includes('opacity-40'), 'the lifted block', 2000)
     // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the menu's hold time (500 ms): the absence of the menu is the behaviour under test
     await act(async () => { await new Promise((res) => setTimeout(res, 300)) })

@@ -190,7 +190,8 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
 
   /** Call from a draggable's onPointerDown. */
   const start = useCallback((e: React.PointerEvent, o: StartOptions) => {
-    if (e.button !== 0 || pending.current) return
+    // A pinch's second finger never starts a drag (fork: calendar-zoom Z8): onSecondDown has already cleared `pending`.
+    if (e.button !== 0 || pending.current || (e.pointerType === 'touch' && !e.isPrimary)) return
     if (o.kind !== 'move') e.stopPropagation()
     const p: Pending = {
       taskId: o.taskId, kind: o.kind, pointerId: e.pointerId, pointerType: e.pointerType, startX: e.clientX, startY: e.clientY,
