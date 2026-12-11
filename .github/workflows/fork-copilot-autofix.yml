@@ -47,6 +47,7 @@ jobs:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           REVIEW_PR: ${{ github.event.pull_request.number }}
           REVIEW_ID: ${{ github.event.review.id }}
+          REVIEW_SHA: ${{ github.event.review.commit_id }}
         run: |
           set -euo pipefail
           if [ -z "$GH_TOKEN" ]; then echo "COPILOT_FIX_TOKEN is not set; nothing to do"; exit 0; fi
@@ -61,10 +62,14 @@ jobs:
           [ "$state $base" = "OPEN main" ] || { echo "not an open pull request to main"; exit 0; }
           # A failure of an older commit is already superseded: its logs would send Copilot after a fixed problem.
           if [ "$EVENT" = workflow_run ] && [ "$RUN_SHA" != "$head" ]; then echo "run is for $RUN_SHA, the pull request is at $head"; exit 0; fi
+          # A review of an older commit is superseded too.
+          if [ "$EVENT" = pull_request_review ] && [ "$REVIEW_SHA" != "$head" ]; then echo "review is of $REVIEW_SHA, the pull request is at $head"; exit 0; fi
           # A review with no inline comments has nothing to fix.
           if [ "$EVENT" = pull_request_review ] && [ "$(gh api "repos/$REPO/pulls/$pr/reviews/$REVIEW_ID/comments" --paginate --jq '.[].id' | wc -l)" -eq 0 ]; then echo "review has no comments"; exit 0; fi
           # --jq runs once per page, so count matching ids across every page.
-          asked=$(gh api "repos/$REPO/issues/$pr/comments" --paginate --jq ".[] | select(.body | contains(\"$MARKER\")) | .id" | wc -l | tr -d ' ')
+          # Only this token's own requests count: anyone else writing the marker cannot use up the allowance.
+          me=$(gh api user --jq .login)
+          asked=$(gh api "repos/$REPO/issues/$pr/comments" --paginate --jq ".[] | select(.user.login == \"$me\" and (.body | contains(\"$MARKER\"))) | .id" | wc -l | tr -d ' ')
           if [ "$asked" -ge "$MAX_ASKS" ]; then echo "already asked $asked times; leaving it to the owner"; exit 0; fi
           rules='Follow `AGENTS.md` and `fork/AGENTS.md`. Before pushing, run every check in fork/AGENTS.md "Before a pull request" (typecheck, lint, the whole web test suite, `make ci-checks`, the Go checks when Go changed) and fix the cause, not the test, unless the test itself is wrong. Fork strings are English only. Push to this pull request.'
           if [ "$EVENT" = workflow_run ]; then

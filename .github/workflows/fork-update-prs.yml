@@ -1,0 +1,55 @@
+# This fork only (fork/README.md): a stand-in for a merge queue, which GitHub offers only to
+# organisation repositories. The main ruleset requires a pull request to be up to date with main
+# before it merges, so every time main moves this brings each open pull request to main that has
+# auto-merge on up to date. Its checks run again against the new main, and auto-merge merges it
+# when they pass: two pull requests that each pass alone can no longer break main together.
+# The update uses the SYNC_TOKEN secret: a push made with the workflow's own token starts no
+# workflow, so the pull request's checks would never run again.
+name: Fork update pull requests
+
+on:
+  push:
+    branches: [main]
+  # A pull request that turns auto-merge on after main moved is behind already. Safe as
+  # pull_request_target: nothing from the pull request is checked out or run.
+  pull_request_target:
+    types: [auto_merge_enabled]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: fork-update-prs
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: github.repository_owner != 'OpenTodoApp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Bring auto-merge pull requests up to date with main
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then echo "SYNC_TOKEN is not set; nothing to do"; exit 0; fi
+          prs=$(gh pr list --repo "$REPO" --base main --state open --limit 100 \
+            --json number,autoMergeRequest \
+            --jq '.[] | select(.autoMergeRequest != null) | .number')
+          [ -n "$prs" ] || { echo "no open pull request to main has auto-merge on"; exit 0; }
+          # mergeStateStatus is computed lazily (UNKNOWN just after a push), so ask every one: a branch
+          # already up to date answers 422 and is left as it is.
+          for pr in $prs; do
+            # A conflict cannot be merged here: the owner resolves it on the branch.
+            if out=$(gh api -X PUT "repos/$REPO/pulls/$pr/update-branch" 2>&1); then
+              echo "#$pr: updated from main"
+            elif echo "$out" | grep -qi 'no new commits\|up.to.date'; then
+              echo "#$pr: already up to date"
+            else
+              echo "::warning::#$pr could not be updated from main: $out"
+            fi
+          done
