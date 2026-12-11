@@ -5,7 +5,7 @@
 // a one-line status under the drawing. The drawing is an image named by its summary;
 // its points are one roving tab stop (arrow keys, Home, End) and show a tooltip on
 // hover, focus or a tap. Nothing is animated, so reduced motion needs nothing more.
-// physical-file: a time axis drawn from computed left offsets, kept left to right in a dir="ltr" box (arabic-rtl D8).
+// Lines with a left or right offset say `// physical:` (the time axis runs left to right in the dir="ltr" box, arabic-rtl D8).
 import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from 'react'
 import { daysBetweenISO, formatShort } from '../../lib/dates'
 import type { GoalChart as Chart } from '../../lib/goalChart'
@@ -126,13 +126,13 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
           </svg>
           {/* Markers as HTML so they stay round at any width. */}
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            {activeX !== null && <span className="absolute inset-y-0 w-px -translate-x-1/2 bg-(--ot-border-input)" style={{ left: `${activeX}%` }} />}
+            {activeX !== null && <span className="absolute inset-y-0 w-px -translate-x-1/2 bg-(--ot-border-input)" style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${activeX}%` }} />}
             {todayX !== null && paceY !== null && (
-              <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-(--ot-border-input) bg-surface" style={{ left: `${todayX}%`, top: `${paceY}%` }} data-goal-pace-dot />
+              <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-(--ot-border-input) bg-surface" style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${todayX}%`, top: `${paceY}%` }} data-goal-pace-dot />
             )}
             {target && targetY !== null && (
               <span className={`absolute ${labelLeftOfToday ? '' : 'inset-e-0 '}whitespace-nowrap rounded-chip bg-surface/85 px-1.5 text-hint font-medium tabular-nums text-default ${targetY < 14 ? 'translate-y-1' : '-translate-y-[calc(100%+4px)]'}`}
-                style={labelLeftOfToday ? { top: `${targetY}%`, right: `calc(${100 - todayX}% + 6px)` } : { top: `${targetY}%` }} data-goal-target-label>{target}</span>
+                style={labelLeftOfToday ? { /* physical: time axis, left to right in the dir=ltr box */ top: `${targetY}%`, right: `calc(${100 - todayX}% + 6px)` } : { top: `${targetY}%` }} data-goal-target-label>{target}</span>
             )}
           </div>
           <div className="absolute inset-0" role="group" aria-label={t('Progress over time')} onKeyDown={move}>
@@ -144,7 +144,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
                   tabIndex={i === cursor ? 0 : -1} aria-label={tip(i)}
                   onFocus={() => { setCursor(i); setActive(i) }} onClick={() => { setCursor(i); setActive(i) }} onBlur={() => setActive(null)}
                   className="touch-target absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"
-                  style={{ left: `${x(p.date)}%`, top: `${y(p.value)}%` }} data-goal-point={i}>
+                  style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${x(p.date)}%`, top: `${y(p.value)}%` }} data-goal-point={i}>
                   {shown && <span className={`block rounded-full bg-chart-base ring-2 ring-(--ot-surface) ${on || i === n - 1 ? 'size-2.5' : 'size-1.5'}`} />}
                 </button>
               )
@@ -152,8 +152,9 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
           </div>
           {active !== null && c.actual[active] && (
             <div aria-hidden="true" data-goal-tooltip
+              // physical: the tooltip is anchored on a time-axis x, in the dir=ltr box
               className={`pointer-events-none absolute z-raised whitespace-nowrap rounded-control bg-raised px-2 py-1 text-meta tabular-nums text-default shadow-2 ${activeX! < 18 ? '' : activeX! > 82 ? '-translate-x-full' : '-translate-x-1/2'}`}
-              style={{ left: `${activeX}%`, top: `calc(${y(c.actual[active].value)}% - 2.25rem)` }}>
+              style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${activeX}%`, top: `calc(${y(c.actual[active].value)}% - 2.25rem)` }}>
               {tip(active)}
             </div>
           )}
@@ -162,7 +163,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
       <div className="ms-14 mt-1.5 flex h-4 text-hint text-muted" aria-hidden="true" data-goal-x>
         <div className="relative min-w-0 flex-1">
           <span className="absolute inset-s-0 whitespace-nowrap">{formatShort(c.start)}</span>
-          {todayX !== null && todayX > 14 && todayX < 70 && <span className="absolute -translate-x-1/2 whitespace-nowrap font-medium text-default" style={{ left: `${todayX}%` }}>{t('Today')}</span>}
+          {todayX !== null && todayX > 14 && todayX < 70 && <span className="absolute -translate-x-1/2 whitespace-nowrap font-medium text-default" style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${todayX}%` }}>{t('Today')}</span>}
           <span className="absolute inset-e-0 whitespace-nowrap">{formatShort(c.end)}</span>
         </div>
       </div>
