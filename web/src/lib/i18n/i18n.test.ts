@@ -55,6 +55,14 @@ describe('messages', () => {
     expect(t('A message no catalog has')).toBe('A message no catalog has')
   })
 
+  it('fork: a message a catalog lacks shows its English source, also with values and context', async () => {
+    await applyLanguagePreference('de', ['en-US'])
+    const lacking = 'Fork only message {n, plural, one {# thing} other {# things}}'
+    expect(t(lacking, { n: 2 })).toBe('Fork only message 2 things')
+    expect(t('Fork only message', { context: 'nowhere' })).toBe('Fork only message')
+    expect(t.rich('Fork <b>only</b>', { b: (s) => createElement('b', null, s) })).toBeTruthy()
+  })
+
   it('the state "Open" is its own message, apart from the verb (#2063)', async () => {
     await applyLanguagePreference('de', ['en-US'])
     expect(t('Open')).toBe('Öffnen')
@@ -77,12 +85,16 @@ describe('messages', () => {
     expect(formatList(['a', 'b', 'c'])).toBe('a, b y c')
   })
 
-  it('every shipped catalog has every source message', async () => {
+  // Fork only (fork/AGENTS.md "Strings are English only"): a message a catalog lacks shows
+  // English, so only a stale entry fails here. Set to false for upstream's rule.
+  const FORK_ENGLISH_ONLY = true
+
+  it('every shipped catalog has every source message (the fork: no stale entry)', async () => {
     const ids = Object.keys(messages)
     for (const { code } of SHIPPED) {
       if (code === 'en') continue
       const catalog = await fetchCatalog(code)
-      expect(ids.filter((id) => !(id in catalog)), code).toEqual([])
+      if (!FORK_ENGLISH_ONLY) expect(ids.filter((id) => !(id in catalog)), code).toEqual([])
       expect(Object.keys(catalog).filter((id) => !(id in messages)), code).toEqual([])
     }
   })
