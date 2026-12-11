@@ -125,6 +125,7 @@
   ] }
  ],
  "notDrags": [
+  { "file": "web/src/app/goals/GoalChart.tsx", "contains": "{nearest}", "reason": "Moving or pressing over the goal chart only shows the tooltip of the nearest point; nothing is dragged, and each point is a button (arrow keys, Home, End, or a tap) that shows the same tooltip." },
   { "file": "web/src/app/task-list/InlineEditor.tsx", "contains": "{(e) => e.preventDefault()}", "reason": "A press on the phone editor's Save or Cancel keeps the focus (and the keyboard) in the title field until the click runs; nothing is dragged." },
   { "file": "web/src/app/shortcuts/Spotlight.tsx", "contains": "if (e.target === e.currentTarget) { e.preventDefault(); cancel() }", "reason": "A press on the spotlight's backdrop closes it; nothing is dragged." },
   { "file": "web/src/app/habits/HabitRow.tsx", "contains": "{down}", "reason": "A long press on a habit's check button logs the tiny version; nothing moves, and the button's menu and Shift+Space do the same with one tap or key (habits-home)." },
