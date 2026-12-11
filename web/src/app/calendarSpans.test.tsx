@@ -196,6 +196,37 @@ describe('Moving and resizing a span', () => {
     await r.unmount()
   })
 
+  it('a second finger ends a span drag, pending or lifted, and the dates stay (fork: calendar-zoom Z8)', async () => {
+    const id = await trip()
+    const r = await render(<CalendarView mode="week" date="2026-11-04" />)
+    await waitFor(() => bars(r.container, id).length > 0, 'the bar')
+    let at = ''
+    pointAt(() => at)
+    const finger = (target: EventTarget, type: string, pointerId: number, clientX: number) =>
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX, clientY: 10 })) })
+    const lifted = () => document.body.hasAttribute('data-span-dragging')
+    // Lifted: a long press, carried a day right, then a second finger.
+    await finger(bars(r.container, id)[0], 'pointerdown', 1, 10)
+    await waitFor(lifted, 'the long press lifts the bar')
+    at = '2026-11-04'
+    await finger(window, 'pointermove', 1, 60)
+    await finger(document.body, 'pointerdown', 2, 200)
+    expect(lifted()).toBe(false)
+    await finger(window, 'pointerup', 2, 200)
+    await finger(window, 'pointerup', 1, 60)
+    // Pending: the second finger lands before the long press completes; it never lifts.
+    await finger(bars(r.container, id)[0], 'pointerdown', 1, 10)
+    await finger(document.body, 'pointerdown', 2, 200)
+    const t0 = performance.now()
+    await waitFor(() => performance.now() - t0 > 450, 'longer than a long press')
+    expect(lifted()).toBe(false)
+    await finger(window, 'pointerup', 2, 200)
+    await finger(window, 'pointerup', 1, 60)
+    await flush()
+    expect(await getTask(id)).toMatchObject({ start: '2026-11-03', due: { date: '2026-11-05' }, span: true })
+    await r.unmount()
+  })
+
   it('dragging the leading end onto the last day shrinks the span to one day and keeps the flag', async () => {
     const id = await trip()
     const r = await render(<CalendarView mode="week" date="2026-11-04" />)
