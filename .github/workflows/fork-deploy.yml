@@ -61,7 +61,10 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           SHA: ${{ github.sha }}
         run: |
-          # The upstream release this build is on, then this fork's commits since it: v1.16.0-raph.3
+          # The upstream release this build is on, then this fork's commits since it: v1.16.0-raph.3.
+          # Upstream's release tags are fetched first, so a release merged by hand (without its tag
+          # pushed here) still names the build.
+          git fetch --no-tags --quiet https://github.com/OpenTodoApp/OpenTodo.git '+refs/tags/v*:refs/tags/v*' || true
           base=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
           ahead=$(git rev-list --count "$base"..HEAD)
           version="$base-raph.$ahead"
