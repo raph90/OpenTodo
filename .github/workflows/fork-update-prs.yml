@@ -10,6 +10,11 @@ name: Fork update pull requests
 on:
   push:
     branches: [main]
+  # A pull request that turns auto-merge on after main moved is behind already. Safe as
+  # pull_request_target: nothing from the pull request is checked out or run.
+  pull_request_target:
+    types: [auto_merge_enabled]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
