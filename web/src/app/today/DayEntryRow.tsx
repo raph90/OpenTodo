@@ -76,7 +76,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
     return (
       // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
       // [data-phone-row] carries no task id, so selection and drags never meet it.
-      <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue} data-phone-row={entryKey}
+      <li data-drag-id="habit-instance-row" data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue} data-phone-row={entryKey}
         data-in-slot={inSlot ? '' : undefined} style={inSlot ? { paddingInlineStart: PHONE_INDENT } : undefined} onPointerDown={drag}
         className="relative flex min-w-0 items-start bg-surface">
         <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check}
@@ -98,7 +98,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
   return (
     // A task row's anatomy and slots (TaskRow): the divider on the lead slot, the 20 px circle, the
     // time column, the title, then the project and estimate in the list's columns (fork: habit-row-chrome).
-    <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue}
+    <li data-drag-id="habit-instance-row" data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue}
       data-task-group-separator={separator ? '' : undefined} data-in-slot={inSlot ? '' : undefined}
       style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined} onPointerDown={drag}
       className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row">

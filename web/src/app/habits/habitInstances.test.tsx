@@ -12,6 +12,11 @@ import { instanceId } from '../../lib/habitInstances'
 import { instanceReminderId, planTimesReminders } from '../../lib/habitTimes'
 import { mutateMany } from '../../lib/ops'
 import { undoBatch } from '../../lib/undo'
+import { render, waitFor } from '../../ui/test-utils'
+import { GroupBarContext } from '../../ui'
+import { resetPanel } from '../panel'
+import { navigate } from '../router'
+import { TaskListView } from '../TaskListView'
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -155,4 +160,16 @@ it('a habit without habit_times is no instance habit: checkInInstance is a plain
   await checkInInstance(h, '13:00', false, { today: T })
   expect(await db.habitInstances.toArray()).toEqual([])
   expect((await db.tasks.get(occurrenceId(h, T)))?.completed_at).toBeTruthy()
+})
+
+// Phone rows (habit-times D4): in the narrow list an instance is a phone row keyed habit:<id>@<time>.
+it('on the phone Today draws each instance as a phone row keyed by its time', async () => {
+  const h = await threeTimes()
+  resetPanel()
+  navigate({ view: 'today' })
+  const r = await render(<GroupBarContext value={false}><TaskListView route={{ view: 'today' }} /></GroupBarContext>)
+  const row = (t: string) => document.querySelector<HTMLElement>(`[data-entry-key="habit:${h}@${t}"]`)
+  await waitFor(() => !!row('09:00') && !!row('13:00') && !!row('18:00'), 'the three instance rows')
+  for (const t of ['09:00', '13:00', '18:00']) expect(row(t)!.hasAttribute('data-phone-row')).toBe(true)
+  await r.unmount()
 })
