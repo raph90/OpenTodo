@@ -345,7 +345,7 @@ describe('A habit\'s instance blocks', () => {
     it('a finger\'s long press lifts the block and moves that instance; no menu opens', async () => {
       const { id, r } = await instanceHabit('day')
       layout(13 * 60, T)
-      const init = { bubbles: true, button: 0, pointerId: 4, pointerType: 'touch', clientX: 50 }
+      const init = { bubbles: true, button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 50 }
       await act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientY: y(13 * 60) + 1 })) })
       // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the long press (350 ms) and the menu's hold (500 ms): the lift, not the menu, is under test
       await act(async () => { await new Promise((res) => setTimeout(res, 600)) })
