@@ -375,6 +375,18 @@
   "tour": false
  },
  {
+  "id": "new-event-dialog",
+  "route": "week",
+  "kind": "overlay",
+  "seed": "layout-check",
+  "frequency": "rare",
+  "core": false,
+  "layoutCheck": null,
+  "layoutCheckReason": "the New event dialog of a connected calendar that can take new events (calendar-event-create); the seeded server has no connected calendar, so the tour cannot open it",
+  "on": "week",
+  "tour": false
+ },
+ {
   "id": "month",
   "route": "month",
   "kind": "screen",

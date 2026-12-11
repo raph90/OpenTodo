@@ -2066,6 +2066,7 @@ The account's own calendar (any CalDAV server with an app password, Google Calen
 | `DELETE` | `/api/v1/calendar-sync/connections/{id}` | session or full token | `204`; the secret is removed, tasks and events already written stay |
 | `POST` | `/api/v1/calendar-sync/connections/{id}/sync` | session or full token | discovery and a cycle now: `{ok, run?, reason?, connection}` |
 | `PATCH` | `/api/v1/calendar-sync/connections/{id}/events/{eventId}` | session or full token | change an event of a connected calendar: see [Calendar events](#calendar-events) |
+| `POST` | `/api/v1/calendar-sync/connections/{id}/events` | session or full token | create an event in a calendar of the connection: see [Calendar events](#calendar-events) |
 | `DELETE` | `/api/v1/calendar-sync/connections/{id}/events/{eventId}?rev=…` | session or full token | delete an event of a connected calendar: `204` |
 | `POST` | `/api/v1/calendar-sync/connections/{id}/events/{eventId}/undo` | session or full token | restore what an assistant's change of the event replaced |
 | `POST` | `/api/v1/calendar-sync/google/start` | session or full token, fresh sign-in | `{connection_id?}` (to reconnect); `{url}`: Google's consent page with a single-use state (10 minutes) and a PKCE challenge; `409 google_not_configured` without a Google client; `409 base_url_mismatch` when the request's `Origin` is not the origin of the redirect address (set `OPENTODO_BASE_URL`) |
@@ -2099,6 +2100,8 @@ An event may be changed when its connection's `edit_events` is on, its calendar'
 `POST …/events/{eventId}/undo` restores what an assistant's `update_calendar_event` replaced, conditional on the version that change produced, and answers like `PATCH`; `404 not_found` when no undo is kept (after 30 days, or once you changed or deleted the event), `409 event_changed` when the event changed since.
 
 Errors: `400 invalid_input` naming the field, `403 event_edits_off`, `403 calendar_read_only`, `404 not_found` (not your connection or event), `422 event_not_editable`, `409 event_changed`, `404 event_gone`, `429 rate_limited` (600 changes an hour per person), `502 calendar_unreachable`. Each change is recorded as `calendar_event.changed`.
+
+`POST /api/v1/calendar-sync/connections/{id}/events` creates a single event: `{"calendarUrl": "…", "uid": "<a lower-case UUID your device made>", "summary": "Dentist", "start": {"date": "2026-12-11", "time": "14:00", "tz": "Europe/London"}, "end": {"date": "2026-12-11", "time": "15:00", "tz": "Europe/London"}, "allDay": false}`. The calendar must be one the connection shows, with `edit_events` on and `caps.create`; a timed event needs `tz` on both points; an all-day event has dates only, the end exclusive. It answers `201 {"event": …}`, or `200` with the same event when that `uid` was already written (send a create again after a lost answer: it never makes a second event). The event has no guests, organiser or repetition. Errors are those of a change, plus `400 invalid_input` naming `calendarUrl` or `uid`, `409 event_changed` when the address holds another object, and `404 event_gone` when Google keeps that UID for a deleted event. Recorded as `calendar_event.changed` with `event_action` `created`.
 
 ### Issue connections
 

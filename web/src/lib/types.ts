@@ -1486,6 +1486,16 @@ export interface CalendarEventPatch {
   allDay?: boolean
 }
 
+/** A new event of a connected calendar (calendar-event-create D3): the device makes the UID. */
+export interface NewCalendarEvent {
+  calendarUrl: string
+  uid: string
+  summary: string
+  start: CalendarWhen
+  end: CalendarWhen
+  allDay: boolean
+}
+
 /**
  * One queued edit of an event of a connected calendar (calendar-event-edits D6): one row per
  * event, device-local, never an op. `base` is the event before the first queued edit.
@@ -1498,6 +1508,8 @@ export interface EventCommand {
   rev: string
   base: CalendarEvent
   patch: CalendarEventPatch | { delete: true }
+  /** A create (calendar-event-create D5): `eventId` is `pending:<uid>`, `rev` is '', `base` the pending row. */
+  create?: NewCalendarEvent
   /** An edit made while this one is in flight, sent after it against the new id. */
   next?: CalendarEventPatch
   /** A delete waits 8 s so Undo can cancel it. */

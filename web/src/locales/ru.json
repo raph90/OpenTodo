@@ -7638,6 +7638,7 @@
   "Shorten / lengthen the selected task or event by 15 minutes": "Сократить / удлинить выбранную задачу или событие на 15 минут",
   "Someone else organised this event": "Это событие организовал кто-то другой",
   "Start the selected task or event 15 minutes earlier / later, keeping the end": "Начать выбранную задачу или событие на 15 минут раньше / позже, сохранив конец",
+  "This calendar did not accept the event": "Этот календарь не принял событие",
   "This calendar is read-only": "Этот календарь доступен только для чтения",
   "This event can be changed after the next sync": "Это событие можно будет изменить после следующей синхронизации",
   "This event cannot be changed from OpenTodo": "Это событие нельзя изменить в OpenTodo",
@@ -8083,5 +8084,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "Три раздела внизу экрана телефона. Только на этом устройстве.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+ещё # шаг} few {+ещё # шага} many {+ещё # шагов} other {+ещё # шага}}",
   "+{n} blocked": "+{n} заблокировано",
-  "Collapse waiting steps": "Свернуть ожидающие шаги"
+  "Collapse waiting steps": "Свернуть ожидающие шаги",
+  "New event": "Новое событие",
+  "New event here…": "Добавить событие сюда…",
+  "Created {title}": "Создано: {title}"
 }

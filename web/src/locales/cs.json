@@ -5678,6 +5678,7 @@
   "This browser does not support push notifications.": "Tento prohlížeč nepodporuje push oznámení.",
   "This browser has no speech recognition, so voice capture is not available here.": "Tento prohlížeč nemá rozpoznávání řeči, takže hlasové zachytávání tu není dostupné.",
   "This browser refused the push subscription ({detail}). Private windows and some browsers cannot receive push; reminders still appear inside the app.": "Tento prohlížeč odmítl odběr push oznámení ({detail}). Anonymní okna a některé prohlížeče nedokážou přijímat push; připomínky se dál zobrazují v aplikaci.",
+  "This calendar did not accept the event": "Tento kalendář událost nepřijal",
   "This calendar is read-only": "Tento kalendář je jen pro čtení",
   "This change could not be saved.": "Tuto změnu se nepodařilo uložit.",
   "This change needs a recent sign-in. Enter your current code from your authenticator app to continue.": "Tato změna vyžaduje nedávné přihlášení. Pro pokračování zadej aktuální kód ze své autentizační aplikace.",
@@ -8083,5 +8084,8 @@
   "Tab {n}": "Karta {n}",
   "The three destinations at the bottom of a phone screen. This device only.": "Tři cíle v dolní části obrazovky telefonu. Jen toto zařízení.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# další krok} few {+# další kroky} many {+# dalšího kroku} other {+# dalších kroků}}",
-  "{title} hidden": "{title} skryto"
+  "{title} hidden": "{title} skryto",
+  "New event": "Nová událost",
+  "New event here…": "Přidat událost sem…",
+  "Created {title}": "Vytvořeno: {title}"
 }

@@ -256,7 +256,7 @@ func TestCalendarEventAuthorization(t *testing.T) {
 	agent := e.token(map[string]any{"name": "Assistant", "scope": "agent"})
 	c := e.bearerClient()
 	before := e.cal.Count("GET") + e.cal.Count("PUT")
-	routes := [][2]string{{"PATCH", e.path + id}, {"DELETE", e.path + id + "?rev=" + rev}, {"POST", e.path + id + "/undo"}}
+	routes := [][2]string{{"PATCH", e.path + id}, {"DELETE", e.path + id + "?rev=" + rev}, {"POST", e.path + id + "/undo"}, {"POST", strings.TrimSuffix(e.path, "/")}}
 	for _, r := range routes {
 		if resp, out := newClientAt(e.env, "10.9.9.13").do(r[0], r[1], map[string]any{"rev": rev, "summary": "x"}); resp.StatusCode != 401 || errCode(out) != "unauthorized" {
 			t.Errorf("anonymous %s = %d %v", r[0], resp.StatusCode, out)
@@ -308,5 +308,111 @@ func TestEventErrorCodesMatchCalsync(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Error.Code != c || rec.Code < 400 || rec.Code == 500 {
 			t.Errorf("%s answered %d %s (%v)", c, rec.Code, rec.Body, err)
 		}
+	}
+}
+
+const createUID = "6f1c2e3a-9b4d-4c1e-8f2a-0123456789ab"
+
+func (e *eventEnv) createBody(cal string) map[string]any {
+	tz := "Europe/London"
+	return map[string]any{"calendarUrl": cal, "uid": createUID, "summary": "Dentist",
+		"start": map[string]any{"date": e.day, "time": "14:00", "tz": tz}, "end": map[string]any{"date": e.day, "time": "15:00", "tz": tz}, "allDay": false}
+}
+
+func TestCalendarEventCreate(t *testing.T) {
+	e := newEventEnv(t)
+	e.setOptions(map[string]any{"edit_events": true})
+	base := strings.TrimSuffix(e.path, "/")
+	body := e.createBody(e.cal.CalendarURL("home"))
+	resp, out := e.do("POST", base, body)
+	e.mustStatus(resp, 201, out)
+	ev := out["event"].(map[string]any)
+	if ev["uid"] != createUID || ev["summary"] != "Dentist" || ev["rev"] == nil || ev["access"] == nil {
+		t.Fatalf("created = %v", out)
+	}
+	if !strings.Contains(e.cal.Get("home", createUID+".ics"), "SUMMARY:Dentist") {
+		t.Fatalf("calendar = %s", e.cal.Get("home", createUID+".ics"))
+	}
+	// The same create again (a lost answer): 200 with the same event, no second object.
+	resp, out = e.do("POST", base, body)
+	e.mustStatus(resp, 200, out)
+	if out["event"].(map[string]any)["id"] != ev["id"] {
+		t.Fatalf("retry = %v", out)
+	}
+	if served, _ := e.event("Dentist"); served["id"] != ev["id"] {
+		t.Fatalf("served = %v", served)
+	}
+	var n int
+	e.db.QueryRow(`SELECT COUNT(*) FROM audit_events WHERE name = 'calendar_event.changed' AND details LIKE '%"event_action":"created"%' AND details NOT LIKE '%Dentist%'`).Scan(&n)
+	if n != 2 {
+		t.Fatalf("%d created events", n)
+	}
+}
+
+func TestCalendarEventCreateErrors(t *testing.T) {
+	e := newEventEnv(t)
+	base := strings.TrimSuffix(e.path, "/")
+	home := e.cal.CalendarURL("home")
+	if resp, out := e.do("POST", base, e.createBody(home)); resp.StatusCode != 403 || errCode(out) != "event_edits_off" {
+		t.Fatalf("edits off = %d %v", resp.StatusCode, out)
+	}
+	e.setOptions(map[string]any{"edit_events": true})
+	with := func(k string, v any) map[string]any {
+		b := e.createBody(home)
+		if v == nil {
+			delete(b, k)
+		} else {
+			b[k] = v
+		}
+		return b
+	}
+	d := e.day
+	for _, tc := range []struct {
+		body  map[string]any
+		field string
+	}{
+		{with("calendarUrl", nil), "calendarUrl"},
+		{with("uid", "standup"), "uid"},
+		{with("uid", strings.ToUpper(createUID)), "uid"},
+		{with("summary", " \r\n"), "summary"},
+		{with("summary", strings.Repeat("a", 501)), "summary"},
+		{with("start", nil), "start"},
+		{with("start", map[string]any{"date": d, "time": "14:00"}), "start"},
+		{with("end", map[string]any{"date": d, "time": "13:00", "tz": "Europe/London"}), "start"},
+		{with("start", map[string]any{"date": d, "time": "14:00", "tz": "Mars/Base"}), "start"},
+	} {
+		if resp, out := e.do("POST", base, tc.body); resp.StatusCode != 400 || errCode(out) != "invalid_input" || errField(out) != tc.field {
+			t.Errorf("%v = %d %v", tc.body, resp.StatusCode, out)
+		}
+	}
+	if resp, out := e.do("POST", base, with("color", "red")); resp.StatusCode != 400 {
+		t.Fatalf("unknown member = %d %v", resp.StatusCode, out)
+	}
+	if resp, out := e.do("POST", base, with("summary", strings.Repeat("a", 5000))); resp.StatusCode != 413 || errCode(out) != "too_large" {
+		t.Fatalf("large body = %d %v", resp.StatusCode, out)
+	}
+	if resp, out := e.do("POST", base, e.createBody(e.cal.CalendarURL("elsewhere"))); resp.StatusCode != 404 || errCode(out) != "not_found" {
+		t.Fatalf("not shown = %d %v", resp.StatusCode, out)
+	}
+	if resp, out := e.do("POST", "/api/v1/calendar-sync/connections/nope/events", e.createBody(home)); resp.StatusCode != 404 || errCode(out) != "not_found" {
+		t.Fatalf("unknown connection = %d %v", resp.StatusCode, out)
+	}
+	e.cal.SetReadOnly("home", true)
+	if resp, out := e.do("POST", base, e.createBody(home)); resp.StatusCode != 403 || errCode(out) != "calendar_read_only" {
+		t.Fatalf("remote 403 = %d %v", resp.StatusCode, out)
+	}
+	e.cal.SetReadOnly("home", false)
+	e.cal.RedirectNext("PUT", http.StatusTemporaryRedirect, "")
+	if resp, out := e.do("POST", base, e.createBody(home)); resp.StatusCode != 502 || errCode(out) != "calendar_unreachable" || !strings.Contains(out["error"].(map[string]any)["message"].(string), "redirect_refused") {
+		t.Fatalf("redirect = %d %v", resp.StatusCode, out)
+	}
+	// The limiter is the edits' one: one write an hour, then 429 on a create.
+	e.srv.calsyncEventLimiter = newRateLimiter(1, time.Hour)
+	ev, _ := e.event("Standup")
+	if resp, out := e.do("PATCH", e.path+ev["id"].(string), map[string]any{"rev": ev["rev"], "summary": "Planning"}); resp.StatusCode != 200 {
+		t.Fatalf("patch = %d %v", resp.StatusCode, out)
+	}
+	if resp, out := e.do("POST", base, e.createBody(home)); resp.StatusCode != 429 || errCode(out) != "rate_limited" {
+		t.Fatalf("limited = %d %v", resp.StatusCode, out)
 	}
 }

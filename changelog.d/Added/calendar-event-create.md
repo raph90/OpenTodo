@@ -1,0 +1,1 @@
+- **Create events in your connected calendars from the calendar view.** Right-click an empty place in Day, Week or Month and choose **New event here…** to add an event to a calendar you show with **Edit events in OpenTodo** on; it works offline and never makes a second copy when sent again.

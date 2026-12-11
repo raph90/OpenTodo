@@ -7638,6 +7638,7 @@
   "Shorten / lengthen the selected task or event by 15 minutes": "Acortar / alargar la tarea o el evento seleccionado 15 minutos",
   "Someone else organised this event": "Otra persona organizó este evento",
   "Start the selected task or event 15 minutes earlier / later, keeping the end": "Empezar la tarea o el evento seleccionado 15 minutos antes / después, manteniendo el final",
+  "This calendar did not accept the event": "Este calendario no aceptó el evento",
   "This calendar is read-only": "Este calendario es de solo lectura",
   "This event can be changed after the next sync": "Este evento se podrá cambiar tras la próxima sincronización",
   "This event cannot be changed from OpenTodo": "Este evento no se puede cambiar desde OpenTodo",
@@ -8083,5 +8084,8 @@
   "The three destinations at the bottom of a phone screen. This device only.": "Los tres destinos de la parte inferior de la pantalla del móvil. Solo este dispositivo.",
   "{n, plural, one {+# more step} other {+# more steps}}": "{n, plural, one {+# paso más} other {+# pasos más}}",
   "+{n} blocked": "+{n} bloqueadas",
-  "Collapse waiting steps": "Contraer pasos en espera"
+  "Collapse waiting steps": "Contraer pasos en espera",
+  "New event": "Nuevo evento",
+  "New event here…": "Añadir evento aquí…",
+  "Created {title}": "{title} creado"
 }
