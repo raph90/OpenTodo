@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { completesDay, dayInstances, dayShare, instanceId, nextPending, planInstance, withShares } from './habitInstances'
+import { completesDay, dayInstances, dayShare, instanceId, instanceQuiet, nextPending, planInstance, withShares } from './habitInstances'
+import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import type { DayCell } from './habits'
 import type { HabitInstance, Task } from './types'
 
@@ -74,5 +75,26 @@ describe('the thread\'s shares (habit-times D6)', () => {
     const days: DayCell[] = [{ date: D, state: 'skipped', today: false }, { date: D, state: 'rest', today: false }]
     const out = withShares(days, series, times, [rec('09:00', 'done')])
     expect(out.map((c) => c.share)).toEqual([undefined, undefined])
+  })
+})
+
+// C4/C19: the web twin of the server's instanceQuiet, read by local delivery (watcher, shell schedule).
+describe('a habit time\'s reminder stays quiet for its instance (habit-times D5)', () => {
+  const habit = { id: 'h', habit: true, habit_times: ['09:00', '13:00', '18:00'], habit_amount: null } as unknown as Task
+  const fire = (h: number, m: number) => new Date(2026, 10, 14, h, m).getTime()
+  const of = (...rs: HabitInstance[]) => (id: string) => rs.find((r) => r.id === id)
+
+  it('done, tiny, skipped or moved: quiet; open or no record: fires', () => {
+    for (const o of ['done', 'tiny', 'skipped'] as const) expect(instanceQuiet(habit, habitExtraReminderId('h', 1), fire(13, 0), of(rec('13:00', o))), o).toBe(true)
+    expect(instanceQuiet(habit, habitExtraReminderId('h', 1), fire(13, 0), of(rec('13:00', 'open', '15:00')))).toBe(true)
+    expect(instanceQuiet(habit, habitExtraReminderId('h', 1), fire(13, 0), of(rec('13:00', 'open')))).toBe(false)
+    expect(instanceQuiet(habit, habitReminderId('h'), fire(9, 0), of(rec('13:00', 'done')))).toBe(false)
+  })
+
+  it('another day\'s record, a one-off or another task\'s reminder, a habit without instances: fires', () => {
+    expect(instanceQuiet(habit, habitReminderId('h'), fire(9, 0) + 86400000, of(rec('09:00', 'done')))).toBe(false)
+    expect(instanceQuiet(habit, 'one-off', fire(15, 0), of(rec('13:00', 'open', '15:00')))).toBe(false)
+    expect(instanceQuiet({ ...habit, habit_times: undefined } as Task, habitReminderId('h'), fire(9, 0), of(rec('09:00', 'done')))).toBe(false)
+    expect(instanceQuiet({ ...habit, habit_amount: 2 } as Task, habitReminderId('h'), fire(9, 0), of(rec('09:00', 'done')))).toBe(false)
   })
 })

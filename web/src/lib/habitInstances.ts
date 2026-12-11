@@ -1,7 +1,9 @@
 // A habit day's instances (OpenSpec change habit-times D3): one per set time, each with its
 // record (habit_instance) or none. Pure: Today, the calendar, slots and the Habits page read it;
 // habitInstanceActions writes through planInstance.
-import { hasInstances } from './habitTimes'
+import { logicalDay } from './dates'
+import { hasInstances, normaliseTimes } from './habitTimes'
+import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import type { DayCell } from './habits'
 import { nameId } from './ids'
 import type { Change } from './ops'
@@ -22,6 +24,25 @@ export interface DayInstance {
 }
 
 export const instanceId = (seriesId: string, date: string, time: string): string => nameId('habit-instance', `${seriesId}:${date}:${time}`)
+
+/** Which of `times` a habit reminder serves: the habit's own reminder the first, its n-th later reminder the n-th (-1: none). */
+export const timeReminderIndex = (seriesId: string, times: readonly string[], reminderId: string): number =>
+  [habitReminderId(seriesId), ...times.slice(1).map((_, n) => habitExtraReminderId(seriesId, n + 1))].indexOf(reminderId)
+
+/**
+ * Whether a habit time's reminder stays quiet when it fires (habit-times D5): its instance that
+ * day is done, tiny, skipped or moved (a moved instance fires only its one-off). The web twin of
+ * instanceQuiet in internal/push, read by local delivery (the in-app watcher, the shell's schedule).
+ */
+export function instanceQuiet(task: Pick<Task, 'id' | 'habit' | 'habit_times' | 'habit_amount'>, reminderId: string, fireAt: number, recordOf: (id: string) => HabitInstance | undefined): boolean {
+  if (!task.habit) return false
+  const times = normaliseTimes(task.habit_times ?? [])
+  if (!hasInstances(task, times)) return false
+  const k = timeReminderIndex(task.id, times, reminderId)
+  if (k < 0) return false
+  const r = recordOf(instanceId(task.id, logicalDay(fireAt), times[k]))
+  return !!r && !r.deleted_at && (r.outcome !== 'open' || r.moved_to != null)
+}
 
 const stateOf = (r: HabitInstance | null): InstanceState =>
   !r || r.deleted_at || r.outcome === 'open' ? 'pending' : r.outcome

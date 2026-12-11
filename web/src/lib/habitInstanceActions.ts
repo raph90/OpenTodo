@@ -3,14 +3,13 @@
 import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
-import { completesDay, dayInstances, nextPending, planInstance, type DayInstance, type InstanceState } from './habitInstances'
+import { completesDay, dayInstances, nextPending, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, movedReminderTime, remindBeforeOf } from './habitTimes'
 import { dueInstant } from './reminderTime'
 import type { Change } from './ops'
 import type { Reminder, Task } from './types'
 import { logicalToday } from './dates'
 import { habitTarget, pieceFor } from './habits'
-import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 
@@ -85,7 +84,7 @@ export async function checkInFromReminder(seriesId: string, reminderId: string, 
   const s = await load(seriesId, today)
   if (!s) return null
   if (!hasInstances(s.series, s.times)) return checkIn(seriesId, false, { today, now: o.now })
-  const k = [habitReminderId(seriesId), ...s.times.slice(1).map((_, n) => habitExtraReminderId(seriesId, n + 1))].indexOf(reminderId)
+  const k = timeReminderIndex(seriesId, s.times, reminderId)
   // A time's reminder acts on its instance, else on the record standing in for it since a Times edit; neither: nothing.
   const target = k >= 0
     ? s.list.find((i) => i.time === s.times[k]) ?? s.list.find((i) => i.standsFor === s.times[k])
