@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
 import { habitExtraReminderId, habitReminderId } from '../lib/habitReminders'
+import { instanceId } from '../lib/habitInstances'
 import { amountsOf } from '../lib/habits'
 import { occurrenceId } from '../lib/ids'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
@@ -108,6 +109,21 @@ describe('a habit in its project list', () => {
     await waitFor(async () => (await amount()) === 1, 'the first time')
     await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
     await waitFor(async () => (await amount()) === 2, 'the next time')
+    await r.unmount()
+  })
+
+  it('a habit with habit_times checks in its next instance, keeping the day only with the last (habit-times D3)', async () => {
+    const { project, habit } = await projectWithHabit({ due: { date: TODAY, time: '09:00' }, habit_times: ['09:00', '13:00'] } as Partial<Task>)
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'one habit row, not one per instance')
+    const outcome = async (time: string) => (await db.habitInstances.get(instanceId(habit, TODAY, time)))?.outcome
+    await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => (await outcome('09:00')) === 'done', 'the first instance')
+    expect(await outcome('13:00')).toBeUndefined()
+    expect(await db.tasks.get(occurrenceId(habit, TODAY))).toBeUndefined()
+    await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => (await outcome('13:00')) === 'done', 'the next instance')
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(habit, TODAY)))?.completed_at, 'the day kept')
     await r.unmount()
   })
 

@@ -126,7 +126,8 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
   // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
   const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
   // An instance's row checks in that instance, by its set time (habit-times D6); only pending ones are rows.
-  const check = () => act(instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
+  // A project list's row is the whole series: it checks in the next pending instance (null), a plain check-in without them.
+  const check = () => act(instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : bind ? checkInInstanceWithUndo(task.id, null) : checkInWithUndo(task.id, false))
   const checkName = amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })
   const mark = kept ? 'done' : skipped ? 'skipped' : 'pending'
   const row = boundRow(task, bind)
