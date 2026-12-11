@@ -1,0 +1,149 @@
+// @vitest-environment happy-dom
+// A habit in a project's list (fork: project-habit-rows): drawn once, as Today's habit row,
+// keeping its place among the project's tasks; its occurrence records are not listed.
+import 'fake-indexeddb/auto'
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../lib/db'
+import { setDateTime } from '../lib/dates'
+import { habitExtraReminderId, habitReminderId } from '../lib/habitActions'
+import { amountsOf } from '../lib/habits'
+import { occurrenceId } from '../lib/ids'
+import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { saveCompletedInPlace, saveShowCompleted } from '../lib/sections'
+import type { Task, User } from '../lib/types'
+import { click, render, waitFor } from '../ui/test-utils'
+import { resetPanel } from './panel'
+import { navigate } from './router'
+import { Shell } from './Shell'
+
+const user = { id: 'u1', email: 'a@example.com', name: 'Ada', role: 'owner', createdAt: 0 } as User
+const TODAY = '2026-12-09'
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 7, 0))
+  await db.delete()
+  await db.open()
+  await db.meta.put({ key: 'userId', value: 'u1' })
+  resetDeviceId()
+  resetPanel()
+  localStorage.clear()
+  setDateTime({ date_format: 'day-month', time_format: '24h', week_start: 'mon' }, { order: 'DM', hour12: false, weekStart: 1 })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+  history.replaceState(null, '', '/')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  resetPanel()
+})
+
+const task = async (id: string) => (await db.tasks.get(id)) as Task
+const habitRows = () => [...document.querySelectorAll<HTMLElement>('[data-day-entry="habit"]')]
+const taskRow = (id: string) => document.querySelector<HTMLElement>(`li[data-drag-id="task-row"][data-task-id="${id}"]`)
+const anyRow = (id: string) => document.querySelector<HTMLElement>(`[data-task-id="${id}"]`)
+
+/** A project with a plain task, then a daily habit due today, in that order. */
+async function projectWithHabit(extra: Partial<Task> = {}) {
+  const project = await createProject({ name: 'Health' })
+  const plain = await createTask({ title: 'Book a check-up', project_id: project })
+  const habit = await createTask({ title: 'Stretch', project_id: project, due: { date: TODAY }, recurrence: 'every day' })
+  await updateTask(habit, { habit: true, ...extra })
+  return { project, plain, habit }
+}
+
+async function open(project: string) {
+  navigate({ view: 'project', id: project })
+  return render(<Shell user={user} onLogout={() => {}} />)
+}
+
+describe('a habit in its project list', () => {
+  it('shows once, as the habit row, with its moved entry and done record not listed', async () => {
+    const { project, plain, habit } = await projectWithHabit()
+    const series = await task(habit)
+    // Yesterday's entry, still open, moved to tomorrow; and a done record for the day before.
+    const moved = occurrenceId(habit, '2026-12-08')
+    await db.tasks.put({ ...series, id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' } } as never)
+    const done = occurrenceId(habit, '2026-12-07')
+    await db.tasks.put({ ...series, id: done, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-07', due: { date: '2026-12-07' }, completed_at: Date.now() - 86_400_000 } as never)
+    // Completed tasks shown in place, so a done record would be a row of the list.
+    await saveShowCompleted(project, true)
+    await saveCompletedInPlace(project, true)
+    const r = await open(project)
+    await waitFor(() => !!taskRow(plain) && habitRows().length === 1, 'the rows')
+    const [row] = habitRows()
+    expect(row.dataset.taskId).toBe(habit)
+    expect(row.querySelector('[data-entry-check]')).toBeTruthy()
+    expect(row.querySelector('[data-entry-open]')!.textContent).toContain('Stretch')
+    // Not a plain task row, and the records are not rows at all.
+    expect(taskRow(habit)).toBeNull()
+    expect(anyRow(moved)).toBeNull()
+    expect(anyRow(done)).toBeNull()
+    expect(document.querySelectorAll(`[data-task-id="${habit}"]`).length).toBe(1)
+    await r.unmount()
+  })
+
+  it('checking it in keeps today', async () => {
+    const { project, habit } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(habit, TODAY)))?.completed_at, 'today recorded')
+    expect((await task(habit)).due?.date).toBe('2026-12-10')
+    await waitFor(() => habitRows()[0]?.dataset.kept !== undefined, 'the row shows it kept')
+    await r.unmount()
+  })
+
+  it('a habit with several times checks in the next one', async () => {
+    const { project, habit } = await projectWithHabit({ due: { date: TODAY, time: '10:50' }, habit_amount: 3, habit_step: 1 } as Partial<Task>)
+    const base = { task_id: habit, kind: 'relative', fire_at: null, delivered_at: null, dismissed_at: null, created_at: 1, deleted_at: null }
+    await db.reminders.put({ ...base, id: habitReminderId(habit), offset_minutes: 0 } as never)
+    for (const [i, off] of [190, 430].entries()) await db.reminders.put({ ...base, id: habitExtraReminderId(habit, i + 1), offset_minutes: off } as never)
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'one habit row, not one per time')
+    const amount = async () => amountsOf(new Set([habit]), await db.habitTallies.toArray()).get(TODAY) ?? 0
+    await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => (await amount()) === 1, 'the first time')
+    await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => (await amount()) === 2, 'the next time')
+    await r.unmount()
+  })
+
+  it('drags within its section like a task row', async () => {
+    const { project, plain, habit } = await projectWithHabit()
+    const later = await createTask({ title: 'Buy running shoes', project_id: project })
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1 && !!taskRow(later), 'the rows')
+    expect((await task(habit)).position).toBeLessThan((await task(later)).position)
+    // As dropDepth.test.tsx: press on the habit row, move into the bottom quarter of the last row, release.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: 100, height: 40, bottom: 140, left: 0, right: 600, width: 600, x: 0, y: 100, toJSON: () => ({}) }))
+    const over = taskRow(later)!
+    document.elementFromPoint = () => over
+    await act(async () => {
+      habitRows()[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 20 }))
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 136 }))
+    })
+    await waitFor(() => !!document.querySelector('[data-drop-indicator]'), 'the drop line')
+    await act(async () => {
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 136 }))
+    })
+    await waitFor(async () => (await task(habit)).position > (await task(later)).position, 'the habit moved after the last task')
+    expect((await task(plain)).position).toBeLessThan((await task(later)).position)
+    expect(habitRows()).toHaveLength(1)
+    await r.unmount()
+  })
+
+  it('leaves a task that is not a habit a plain task row', async () => {
+    const { project, plain } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => !!taskRow(plain) && habitRows().length === 1, 'the rows')
+    const row = taskRow(plain)!
+    expect(row.dataset.dayEntry).toBeUndefined()
+    expect(row.querySelector('[data-check-mark]')).toBeTruthy()
+    expect(row.querySelector('[data-entry-check]')).toBeNull()
+    expect(row.textContent).toContain('Book a check-up')
+    await r.unmount()
+  })
+})

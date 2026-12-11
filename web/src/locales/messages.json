@@ -14454,6 +14454,7 @@
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress over time": [
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress vs pace": [
@@ -17575,10 +17576,12 @@
     "web/src/lib/shortcuts.ts"
   ],
   "Skipped": [
+    "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/routines/RunHistory.tsx",
+    "web/src/app/today/DayEntryRow.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
@@ -18443,6 +18446,7 @@
     "web/src/app/calendar/tapPlace.tsx"
   ],
   "Target": [
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],

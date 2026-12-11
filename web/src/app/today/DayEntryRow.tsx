@@ -4,16 +4,19 @@
 // strip's behaviour (TodayStrip's HabitCard): the mark checks in, or adds a step to an amount;
 // the title opens the habit. Neither takes part in selection, drags, order or counts.
 import { formatTime as formatWallTime } from '../../lib/dates'
-import { habitGoal, habitStep } from '../../lib/habits'
+import { habitGoal, habitStep, streakLabel, type HabitStats } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { DayEntry } from '../../lib/dayTimeline'
 import { formatMinutes } from '../../lib/duration'
 import type { CalendarSubscription, Project, Task } from '../../lib/types'
-import { Suspense, use, type ReactNode } from 'react'
+import { Suspense, use, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { GroupBarContext, Icon, ToneText } from '../../ui'
 import { ProjectMark } from '../ProjectMark'
 import { rowIndent } from '../TaskRow'
 import { act } from '../actionError'
+import { dragFeedback } from '../listDrop'
+import { prefersReducedMotion } from '../motion'
+import { holdForRow } from '../task-list/rowHold'
 import { TimedEvent } from '../calendar/TodayAgenda'
 import { DayMark } from '../habits/DayMark'
 import { addStepName, habitHue } from '../habits/habitText'
@@ -51,10 +54,44 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
   return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} inSlot={!!entry.slot} />
 }
 
+/**
+ * A project list's hold on the habit row (fork: project-habit-rows): the row is the habit's series
+ * task there, so it carries the task's id, takes drags and drops in its section, and opens the
+ * task's menu on a right-click or a touch hold, as the task row it replaces did. Today passes none.
+ */
+export interface HabitRowBinding {
+  onPointerDown?: (e: PointerEvent<HTMLLIElement>) => void
+  onContextMenu?: (e: MouseEvent) => void
+  onRowMenu?: (x: number, y: number, row: HTMLElement) => void
+  /** The list's drop target key (`task:<id>`) when other rows can be dropped on it. */
+  dropKey?: string
+  dropIndicator?: 'before' | 'after' | 'inside' | null
+  dragging?: boolean
+}
+
+/** The li attributes and handlers a binding gives, the same on the desktop and phone rows. */
+function boundRow(task: Task, bind: HabitRowBinding | undefined) {
+  if (!bind) return {}
+  return {
+    'data-task-id': task.id,
+    'data-drop-target': bind.dropKey,
+    'data-draggable': bind.onPointerDown ? '' : undefined,
+    'data-dragging': bind.dragging || undefined,
+    onPointerDown: (e: PointerEvent<HTMLLIElement>) => holdForRow(e, bind.onPointerDown, bind.onRowMenu),
+    onContextMenu: bind.onContextMenu,
+  }
+}
+
+/** The drop line on a bound row (TaskRow's "Drag feedback"). */
+function DropLine({ zone }: { zone: HabitRowBinding['dropIndicator'] }) {
+  if (zone !== 'before' && zone !== 'after') return null
+  return <span aria-hidden="true" data-drop-indicator={zone} className={`${dragFeedback(prefersReducedMotion()).line} ${zone === 'before' ? '-top-px' : '-bottom-px'}`} />
+}
+
 /** PhoneRow's indent for one level (its INDENT_REM), as a slot's tasks have; only Shell imports the phone UI. */
 const PHONE_INDENT = '1.5rem'
 
-function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, slotsOff = '', inSlot }: { entryKey: string; task: Task; kept: boolean; time: string | null; hue: string; project?: Project; separator: boolean; slotsOff?: string; inSlot: boolean }) {
+export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, time, hue, project, separator, slotsOff = '', inSlot, streak, bind }: { entryKey: string; task: Task; kept: boolean; skipped?: boolean; share?: number; time: string | null; hue: string; project?: Project; separator: boolean; slotsOff?: string; inSlot: boolean; streak?: HabitStats | null; bind?: HabitRowBinding }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   const estimate = task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
@@ -62,22 +99,30 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
   const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
   const check = () => act(kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
   const checkName = amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })
+  const mark = kept ? 'done' : skipped ? 'skipped' : 'pending'
+  const row = boundRow(task, bind)
+  const lift = bind?.dragging ? dragFeedback(prefersReducedMotion()).lift : ''
+  const streakChip = streak ? <ToneText icon="flame" data-streak="" data-row-item="" data-at-risk={streak.overdue ? '' : undefined} label={streakLabel(streak)}>{streak.current}</ToneText> : null
   // The phone screens draw their task rows as PhoneRow (no GroupBarContext bar): the habit row is one too (fork: habit-phone-row).
   if (!use(GroupBarContext)) {
     const facts: { id: string; node: ReactNode }[] = []
     if (time) facts.push({ id: 'time', node: formatWallTime(time) })
     if (project) facts.push({ id: 'project', node: <>{project.color && <ProjectMark project={project} size="xs" />}{project.name}</> })
     if (estimate) facts.push({ id: 'estimate', node: <><Icon name="clock" size="xs" />{estimate}</> })
+    if (streakChip) facts.push({ id: 'streak', node: streakChip })
     return (
       // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
       // [data-phone-row] carries no task id, so selection and drags never meet it.
-      <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue} data-phone-row={entryKey}
-        data-in-slot={inSlot ? '' : undefined} style={inSlot ? { paddingInlineStart: PHONE_INDENT } : undefined}
-        className="relative flex min-w-0 items-start bg-surface">
+      <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-skipped={skipped || undefined} data-hue={hue} data-phone-row={entryKey}
+        data-in-slot={inSlot ? '' : undefined} style={inSlot ? { paddingInlineStart: PHONE_INDENT } : undefined} {...row}
+        className={`relative flex min-w-0 items-start bg-surface ${lift}`}>
+        <DropLine zone={bind?.dropIndicator} />
+        {skipped ? <span className="flex h-(--phone-row) w-12 shrink-0 items-center justify-center" data-entry-skipped><DayMark state={mark} later={false} size="md" /><span className="sr-only">{t('Skipped')}</span></span> : (
         <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check}
           className="press-selected flex h-(--phone-row) w-12 shrink-0 items-center justify-center rounded-full bg-clip-content px-2 py-(--phone-row-pad) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
-          <DayMark state={kept ? 'done' : 'pending'} later={false} size="md" />
+          <DayMark state={mark} later={false} share={share} size="md" />
         </button>
+        )}
         <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open
           className="press-selected flex min-h-(--phone-row)! min-w-0 flex-1 flex-col justify-center py-2 pe-4 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
           <span data-row-title className={`line-clamp-2 text-prose ${kept ? 'text-muted' : 'text-strong'}`}>{title}</span>
@@ -93,18 +138,22 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
   return (
     // A task row's anatomy and slots (TaskRow): the divider on the lead slot, the 20 px circle, the
     // time column, the title, then the project and estimate in the list's columns (fork: habit-row-chrome).
-    <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-hue={hue}
-      data-task-group-separator={separator ? '' : undefined} data-in-slot={inSlot ? '' : undefined}
-      style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined}
-      className="group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row">
+    <li data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-skipped={skipped || undefined} data-hue={hue}
+      data-task-group-separator={separator && !bind?.dragging && bind?.dropIndicator !== 'before' ? '' : undefined} data-in-slot={inSlot ? '' : undefined}
+      style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined} {...row}
+      className={`group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row transition-[opacity,transform,box-shadow] duration-(--duration-emphasis) ease-calm ${bind ? 'row-hover' : ''} ${lift}`}>
+      <DropLine zone={bind?.dropIndicator} />
       <span className="row-lead flex h-5" data-leading-slot aria-hidden />
       <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+        {/* A skip has no check-in to take back here: the mark only shows it, as the strip's skipped card (fork: habit-skip-card). */}
+        {skipped ? <span className="flex items-center justify-center" data-entry-skipped><DayMark state={mark} later={false} size="sm" /><span className="sr-only">{t('Skipped')}</span></span> : (
         <button type="button" aria-label={checkName}
           aria-pressed={amount ? undefined : kept} data-entry-check
           onClick={check}
           className="touch-target flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-          <DayMark state={kept ? 'done' : 'pending'} later={false} size="sm" />
+          <DayMark state={mark} later={false} share={share} size="sm" />
         </button>
+        )}
       </span>
       {time && <span data-row-time className="flex h-5 shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>}
       <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open data-row-open
@@ -112,7 +161,7 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>
           <span className={`min-w-0 truncate text-body ${kept ? 'text-muted' : 'text-default'}`}>{title}</span>
         </span>
-        {(project || estimate) && (
+        {(project || estimate || streakChip) && (
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" data-row-meta="row">
             <span className="contents" data-row-props="project" data-slots-off={off.join(' ') || undefined}>
               {project && (
@@ -123,6 +172,7 @@ function HabitEntryRow({ entryKey, task, kept, time, hue, project, separator, sl
               )}
               {estimate && <span data-row-cell="estimate" data-row-item="" className="inline-flex min-w-0 items-center"><ToneText icon="clock" data-estimate="" label={t('Estimate {minutes}', { minutes: estimate })}>{estimate}</ToneText></span>}
             </span>
+            {streakChip}
           </span>
         )}
       </button>
