@@ -201,6 +201,15 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await r.unmount()
   })
 
+  it('a habit due later shows the later mark and checks in early, as the Habits board (4892162203)', async () => {
+    const { project } = await projectWithHabit({ due: { date: '2026-12-11' } } as Partial<Task>)
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    expect(check().querySelector('[data-ring]')?.getAttribute('data-ring')).toBe('later')
+    expect(check().getAttribute('aria-label')).toMatch(/^Check in Stretch early \(/)
+    await r.unmount()
+  })
+
   it('leaves the board as it was: its records stay cards (4892162266)', async () => {
     const { project, habit } = await projectWithHabit()
     const series = await task(habit)

@@ -75,6 +75,10 @@ export interface HabitRowBinding {
   dragging?: boolean
   /** A viewer's row (a shared project's read-only role): its check-in is disabled, as TaskRow's circle is. */
   readOnly?: boolean
+  /** The Habits board's check-in for the series (onCheck, or the next instance), its name, and whether it is due later. */
+  onCheck?: () => Promise<void>
+  checkName?: string
+  later?: boolean
 }
 
 /** The li attributes and handlers a binding gives, the same on the desktop and phone rows. */
@@ -128,9 +132,10 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
   // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
   const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
   // An instance's row checks in that instance, by its set time (habit-times D6); only pending ones are rows.
-  // A project list's row is the whole series: it checks in the next pending instance (null), a plain check-in without them.
-  const check = () => bind?.readOnly ? undefined : act(instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : bind ? checkInInstanceWithUndo(task.id, null) : checkInWithUndo(task.id, false))
-  const checkName = amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })
+  // A project list's row is the whole series and checks in as the Habits board does (bind.onCheck).
+  const check = () => bind?.readOnly ? undefined : act(bind?.onCheck ? bind.onCheck() : instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
+  const checkName = bind?.checkName ?? (amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title }))
+  const later = !!bind?.later
   const mark = kept ? 'done' : skipped ? 'skipped' : 'pending'
   const row = boundRow(task, bind)
   const lift = bind?.dragging ? dragFeedback(prefersReducedMotion()).lift : ''
@@ -152,7 +157,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         {skipped ? <span className="flex h-(--phone-row) w-12 shrink-0 items-center justify-center" data-entry-skipped><DayMark state={mark} later={false} size="md" /><span className="sr-only">{t('Skipped')}</span></span> : (
         <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check} disabled={bind?.readOnly}
           className="press-selected flex h-(--phone-row) w-12 shrink-0 items-center justify-center rounded-full bg-clip-content px-2 py-(--phone-row-pad) focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
-          <DayMark state={mark} later={false} share={share} size="md" />
+          <DayMark state={mark} later={later} share={share} size="md" />
         </button>
         )}
         <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open
@@ -184,7 +189,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
           aria-pressed={amount ? undefined : kept} data-entry-check
           onClick={check} disabled={bind?.readOnly}
           className="touch-target flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-          <DayMark state={mark} later={false} share={share} size="sm" />
+          <DayMark state={mark} later={later} share={share} size="sm" />
         </button>
         )}
       </span>
