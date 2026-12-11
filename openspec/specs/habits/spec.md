@@ -659,18 +659,18 @@ Under **Remind me at**, the habit form SHALL offer **Another time**, up to five 
 - **THEN** Push-ups reminds at 10:00 and 20:00 only
 
 ### Requirement: Habit times
-A habit SHALL have times: zero or more distinct times of the day, at most 6, kept sorted, the first being its due time. A habit with zero or one time SHALL behave as before this change. With two or more times, each time SHALL be an instance of each scheduled day. A habit without saved times SHALL read its times from its reminders, as before.
+A habit SHALL have times: zero or more distinct times of the day, at most 6, kept sorted, the first being its due time. A habit with zero or one time SHALL behave as before this change. Only times saved as the habit's own times (two or more, on a habit without a daily amount) SHALL make each time an instance of each scheduled day. A habit without saved times SHALL read its times from its reminders, as before: they SHALL stay reminders and rows at each time, and one check-in SHALL keep the day.
 
 #### Scenario: One time
 - **WHEN** a habit has one time, 08:00
 - **THEN** one check-in keeps the day, as before
 
 #### Scenario: Reading old habits
-- **WHEN** a habit saved before this change has reminders at 10:50, 14:00 and 18:00
-- **THEN** its times are 10:50, 14:00 and 18:00 until it is saved again
+- **WHEN** a habit saved before this change has reminders at 10:50, 14:00 and 18:00 and no saved times
+- **THEN** it reminds and shows a row at 10:50, 14:00 and 18:00, makes no instances, and one check-in keeps the day, until its times are saved
 
 ### Requirement: Instances
-For a habit with two or more times, each instance SHALL be checked in, done tiny or skipped on its own. The day SHALL be kept when every instance is done, as tiny when any instance was tiny. A skipped instance SHALL mean the day is not kept. Skip this day SHALL still excuse the whole day. A partly done day SHALL show its share, and SHALL count as missed for streaks and strength once it is over. Done, Tiny, Skipped and Clear on a whole day SHALL set every instance of it. An amount habit SHALL keep counting its amount, its times placing only its rows and reminders. Instances SHALL never appear as tasks.
+For a habit with two or more saved times, each instance SHALL be checked in, done tiny or skipped on its own. The day SHALL be kept when every instance is done, as tiny when any instance was tiny. A skipped instance SHALL mean the day is not kept. Skip this day SHALL still excuse the whole day. A partly done day SHALL show its share, and SHALL count as missed for streaks and strength once it is over. Done, Tiny, Skipped and Clear on a whole day SHALL set every instance of it. A reminder's **Done** on a habit made of instances SHALL check in the instance that reminder is for. An amount habit SHALL keep counting its amount, its times placing only its rows and reminders. Instances SHALL never appear as tasks.
 
 #### Scenario: All done
 - **WHEN** a habit has times 09:00, 13:00 and 18:00 and all three are checked in

@@ -102,7 +102,6 @@ export const OBJECTIVE_DEFAULTS: Omit<Objective, 'id' | '_clock'> = OP_DEFAULTS.
 export const MEMORY_DEFAULTS: Omit<MemoryItem, 'id' | '_clock'> = OP_DEFAULTS.memory
 /** A habit tally (habit-targets D2): a count of 0 until its ops arrive. */
 export const HABIT_TALLY_DEFAULTS: Omit<HabitTally, 'id' | '_clock'> = OP_DEFAULTS.habit_tally
-/** A personal goal (OpenSpec change goals): no title, so never listed, until its ops arrive. */
 /** A habit day's instance record (habit-times D2): no keys until its ops arrive. */
 export const HABIT_INSTANCE_DEFAULTS: Omit<HabitInstance, 'id' | '_clock'> = OP_DEFAULTS.habit_instance
 /** A personal goal (OpenSpec change goals): no title, so never listed, until its ops arrive. */
