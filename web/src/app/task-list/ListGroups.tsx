@@ -229,7 +229,9 @@ export function rowRenderer(c: RowContext): RenderRow {
     // follows its own task's sequence (TaskListRow), so a completion draws only that row.
     const ghost = isGhost(r.task)
     // The habit keeps the task's place, drags and drops; only its drawing changes (fork: project-habit-rows).
-    if (c.habitRows && !c.board && !c.fieldColumns && !ghost && !editing && r.depth === 0 && !r.contextual && drawsAsHabitRow(r.task)) {
+    // While the list selects, the habit is a task row, so its circle and title tick it as any row's do.
+    const selecting = c.selectMode || c.showCheckbox
+    if (c.habitRows && !selecting && !c.board && !c.fieldColumns && !ghost && !editing && r.depth === 0 && !r.contextual && drawsAsHabitRow(r.task)) {
       const draggable = !c.isReadOnly(r.task)
       return (
         <Suspense key={r.task.id} fallback={null}>

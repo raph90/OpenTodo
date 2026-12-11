@@ -168,6 +168,18 @@ describe('a habit in its project list', () => {
 describe('a habit row in its project list, as its other rows (Copilot review on #48)', () => {
   const check = () => habitRows()[0].querySelector<HTMLButtonElement>('[data-entry-check]')!
 
+  it('is a task row while the list selects: a Ctrl-click ticks, Select All ticks the habit as a task row (4892162042)', async () => {
+    const { project, plain, habit } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => !!taskRow(plain) && habitRows().length === 1, 'the rows')
+    await act(async () => { taskRow(plain)!.querySelector('[data-row-open]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })) })
+    await waitFor(() => !!taskRow(plain)?.hasAttribute('data-ticked'), 'the plain task ticked')
+    await waitFor(() => !!taskRow(habit) && habitRows().length === 0, 'the habit drawn as a task row while selecting')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a', ctrlKey: true })) })
+    await waitFor(() => !!taskRow(habit)?.hasAttribute('data-ticked'), 'the habit ticked')
+    await r.unmount()
+  })
+
   it('leaves the board as it was: its records stay cards (4892162266)', async () => {
     const { project, habit } = await projectWithHabit()
     const series = await task(habit)
