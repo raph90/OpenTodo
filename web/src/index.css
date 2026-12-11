@@ -2271,6 +2271,8 @@ html:root[data-contrast="high"] .quick-add-tint { background-color: transparent;
    inherited. It changes when a row comes or goes, and as an inherited property it restyled every
    element of the block's rows (about 800, 55 ms in the phone profile). */
 @property --block-rows { syntax: '<number>'; inherits: false; initial-value: 25; }
+/* The habit mark's wedge (DayMark): a registered angle, so its fill sweeps to a new share instead of jumping. */
+@property --share { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 
 /* Printing a list (OpenSpec change print-lists): the browser's Print gives the page's title,
    its groups and every row as on screen, black on white in any theme, nothing else. The
