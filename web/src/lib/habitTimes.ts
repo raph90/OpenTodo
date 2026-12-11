@@ -12,7 +12,7 @@ export const MAX_HABIT_TIMES = 1 + MAX_REMIND_ALSO
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** Valid "HH:MM" times only, distinct, sorted, at most MAX_HABIT_TIMES. */
-function normaliseTimes(times: readonly string[]): string[] {
+export function normaliseTimes(times: readonly string[]): string[] {
   return [...new Set(times.filter((x) => HHMM.test(x)))].sort().slice(0, MAX_HABIT_TIMES)
 }
 
@@ -58,7 +58,10 @@ export function planTimesReminders(taskId: string, due: Due, times: readonly str
   return out
 }
 
-/** The minutes before each time the habit reminds, read from its first reminder (null: none). */
+/**
+ * The minutes before each time the habit reminds, read from its first reminder (null: none).
+ * That reminder is relative to the due time, which the form keeps at the first time (D7).
+ */
 export function remindBeforeOf(task: Pick<Task, 'id'>, reminders: readonly Reminder[]): RemindBefore {
   const r = reminders.find((x) => x.id === habitReminderId(task.id) && !x.deleted_at && x.kind === 'relative')
   if (!r) return null

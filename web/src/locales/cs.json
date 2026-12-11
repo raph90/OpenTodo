@@ -513,7 +513,6 @@
   "Already in Your themes": "Už je ve tvých motivech",
   "Already last": "Už je poslední",
   "Already on the list": "Už je na seznamu",
-  "Also at": "Také na",
   "Also past ones": "I ty minulé",
   "Also remove from sub-projects ({n})": "Odebrat i z podprojektů ({n})",
   "Also runs by itself": "Spouští se i sama",
@@ -559,7 +558,6 @@
   "Animals|icon category": "Zvířata",
   "Another answer is still being written. Wait for it or stop it first.": "Pořád se píše jiná odpověď. Počkej na ni, nebo ji nejdřív zastav.",
   "Another label has this name. Merge them from the menu or the banner on the labels page.": "Tento název má jiný štítek. Sluč je z nabídky nebo z pruhu na stránce štítků.",
-  "Another time": "Jindy",
   "Answer AI connectors here": "Odpovídej AI konektorům tady",
   "Answer as": "Odpovědět jako",
   "Answered": "Zodpovězeno",
@@ -8082,5 +8080,11 @@
   "Log the tiny version (next)": "Zaznamenat malou verzi (další)",
   "Skip next": "Přeskočit další",
   "Log the tiny version (next): {tiny}": "Zaznamenat malou verzi (další): {tiny}",
-  "Skip this instance": "Přeskočit tento výskyt"
+  "Skip this instance": "Přeskočit tento výskyt",
+  "Remind": "Připomenout",
+  "Remove {time}": "Odebrat {time}",
+  "At the time": "V daný čas",
+  "{n} minutes before": "{n} minut předem",
+  "Each time is done on its own; the day is kept when all are.": "Každý čas se plní zvlášť; den se počítá, když jsou splněny všechny.",
+  "Choose different times.": "Zvolte různé časy."
 }

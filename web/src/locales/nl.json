@@ -7814,9 +7814,7 @@
   "The workspace “{workspace}” already has a field named “{name}”.": "De werkruimte “{workspace}” heeft al een veld met de naam “{name}”.",
   "“{name}” is already a field of every project.": "“{name}” is al een veld van elk project.",
   "Quick add a task in the command bar from any screen, with the screen's defaults": "Snel een taak toevoegen in de opdrachtbalk vanaf elk scherm, met de standaarden van dat scherm",
-  "Also at": "Ook om",
   "Remove this time": "Deze tijd verwijderen",
-  "Another time": "Nog een tijd",
   "Flowtime break": "Flowtime-pauze",
   "One minute of break for this many minutes of work.": "Eén minuut pauze per zoveel minuten werk.",
   "Colour of {name}": "Kleur van {name}",
@@ -8082,5 +8080,11 @@
   "Log the tiny version (next)": "Mini-versie noteren (volgende)",
   "Skip next": "Volgende overslaan",
   "Log the tiny version (next): {tiny}": "Mini-versie noteren (volgende): {tiny}",
-  "Skip this instance": "Deze keer overslaan"
+  "Skip this instance": "Deze keer overslaan",
+  "Remind": "Herinneren",
+  "Remove {time}": "{time} verwijderen",
+  "At the time": "Op het tijdstip",
+  "{n} minutes before": "{n} minuten van tevoren",
+  "Each time is done on its own; the day is kept when all are.": "Elke tijd doe je los; de dag telt als ze allemaal gedaan zijn.",
+  "Choose different times.": "Kies verschillende tijden."
 }

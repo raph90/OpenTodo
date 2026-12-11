@@ -6,9 +6,10 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
-import { habitReminderId } from '../../lib/habitActions'
+import { createHabit, habitExtraReminderId, habitReminderId, makeHabit, type HabitInput } from '../../lib/habitActions'
 import { occurrenceId } from '../../lib/ids'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { act } from 'react'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { resetPanel } from '../panel'
 import { TaskListView } from '../TaskListView'
@@ -161,13 +162,81 @@ describe('Remind me in the form', () => {
     const stretch = await habit('Stretch', 'every day', '2026-11-11')
     const task = (await db.tasks.get(stretch))!
     const r = await render(<HabitFormDialog req={{ taskId: stretch }} task={task} />)
-    const field = document.querySelector<HTMLInputElement>('[data-habit-remind] input')
-    expect(field).not.toBeNull()
-    await type(field!, '0730')
-    await key(field!, 'Enter')
+    await addTime('0730')
     await click(document.querySelector<HTMLElement>('[data-habit-save]')!)
     await waitFor(async () => (await db.tasks.get(stretch))?.due?.time === '07:30', 'the time')
     expect(await db.reminders.get(habitReminderId(stretch))).toMatchObject({ kind: 'relative', offset_minutes: 0, task_id: stretch })
     await r.unmount()
+  })
+})
+
+// habit-times D5, D7: the form's Times and its one Remind setting.
+const timeInputs = () => [...document.querySelectorAll<HTMLInputElement>('[data-habit-time-list] [data-habit-time] input')]
+async function addTime(text: string) {
+  await click(document.querySelector<HTMLElement>('[data-habit-time-add]')!)
+  const input = timeInputs().at(-1)!
+  await type(input, text)
+  await key(input, 'Enter')
+}
+async function chooseRemind(value: string) {
+  const select = document.querySelector<HTMLSelectElement>('[data-habit-remind-before]')!
+  await act(async () => {
+    select.value = value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+const liveReminders = async (id: string) => (await db.reminders.where('task_id').equals(id).toArray()).filter((r) => !r.deleted_at)
+
+describe('Times and Remind in the form', () => {
+  it('saves three times and Remind 10 minutes before, and reads them back', async () => {
+    const meds = await habit('Meds', 'every day', '2026-11-11')
+    let r = await render(<HabitFormDialog req={{ taskId: meds }} task={(await db.tasks.get(meds))!} />)
+    await addTime('0900')
+    await addTime('1300')
+    await addTime('1800')
+    await chooseRemind('10')
+    await click(document.querySelector<HTMLElement>('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(meds))?.habit_times?.length === 3, 'the times')
+    const task = (await db.tasks.get(meds))!
+    expect(task.habit_times).toEqual(['09:00', '13:00', '18:00'])
+    expect(task.due?.time).toBe('09:00')
+    expect(await db.reminders.get(habitReminderId(meds))).toMatchObject({ kind: 'relative', offset_minutes: -10, task_id: meds })
+    expect(await db.reminders.get(habitExtraReminderId(meds, 1))).toMatchObject({ kind: 'relative', offset_minutes: 230 })
+    expect(await db.reminders.get(habitExtraReminderId(meds, 2))).toMatchObject({ kind: 'relative', offset_minutes: 530 })
+    await r.unmount()
+    r = await render(<HabitFormDialog req={{ taskId: meds }} task={task} reminders={await liveReminders(meds)} />)
+    expect(timeInputs().map((x) => x.value)).toEqual(['09:00', '13:00', '18:00'])
+    const select = document.querySelector<HTMLSelectElement>('[data-habit-remind-before]')!
+    expect(select.selectedOptions[0]?.textContent).toBe('10 minutes before')
+    await r.unmount()
+  })
+
+  it('refuses a duplicate time', async () => {
+    const meds = await habit('Meds', 'every day', '2026-11-11')
+    const r = await render(<HabitFormDialog req={{ taskId: meds }} task={(await db.tasks.get(meds))!} />)
+    await addTime('0900')
+    await addTime('0900')
+    await click(document.querySelector<HTMLElement>('[data-habit-save]')!)
+    await waitFor(() => !!document.body.textContent?.includes('Choose different times.'), 'the field error')
+    expect((await db.tasks.get(meds))!.habit_times ?? []).toEqual([])
+    expect(await liveReminders(meds)).toEqual([])
+    await r.unmount()
+  })
+
+  const input = (over: Partial<HabitInput>): HabitInput => ({ title: 'Water', rule: 'every day', tiny: '', anchor: '', part: null, ...over })
+
+  it('an input with only Remind me leaves the times alone (RF4)', async () => {
+    const r = await createHabit(input({ times: ['09:00', '13:00'], remindBefore: 0 }))
+    await makeHabit(r!.id, input({ remindAt: '08:00' }))
+    expect((await db.tasks.get(r!.id))!.habit_times).toEqual(['09:00', '13:00'])
+  })
+
+  it('an amount habit with times keeps its amount (drink water)', async () => {
+    const r = await createHabit(input({ times: ['10:00', '15:00'], remindBefore: 5, amount: { goal: 8, unit: 'glasses', step: 1 } }))
+    const task = (await db.tasks.get(r!.id))!
+    expect(task.habit_times).toEqual(['10:00', '15:00'])
+    expect(task.habit_amount).toBe(8)
+    expect(task.due?.time).toBe('10:00')
+    expect(await db.reminders.get(habitExtraReminderId(r!.id, 1))).toMatchObject({ offset_minutes: 295 })
   })
 })

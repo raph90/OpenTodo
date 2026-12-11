@@ -7814,9 +7814,7 @@
   "The workspace “{workspace}” already has a field named “{name}”.": "В рабочем пространстве «{workspace}» уже есть поле «{name}».",
   "“{name}” is already a field of every project.": "«{name}» уже является полем каждого проекта.",
   "Quick add a task in the command bar from any screen, with the screen's defaults": "Быстро добавить задачу в командной строке с любого экрана, с настройками этого экрана",
-  "Also at": "Также в",
   "Remove this time": "Убрать это время",
-  "Another time": "Ещё время",
   "Flowtime break": "Перерыв Flowtime",
   "One minute of break for this many minutes of work.": "Минута перерыва на столько минут работы.",
   "Colour of {name}": "Цвет: {name}",
@@ -8082,5 +8080,11 @@
   "Log the tiny version (next)": "Записать минимальную версию (следующий)",
   "Skip next": "Пропустить следующий",
   "Log the tiny version (next): {tiny}": "Записать минимальную версию (следующий): {tiny}",
-  "Skip this instance": "Пропустить этот раз"
+  "Skip this instance": "Пропустить этот раз",
+  "Remind": "Напоминание",
+  "Remove {time}": "Убрать {time}",
+  "At the time": "В это время",
+  "{n} minutes before": "За {n} минут",
+  "Each time is done on its own; the day is kept when all are.": "Каждое время отмечается отдельно; день засчитывается, когда отмечены все.",
+  "Choose different times.": "Выберите разное время."
 }

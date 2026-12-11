@@ -7814,9 +7814,7 @@
   "The workspace “{workspace}” already has a field named “{name}”.": "O espaço de trabalho «{workspace}» já tem um campo chamado «{name}».",
   "“{name}” is already a field of every project.": "«{name}» já é um campo de cada projeto.",
   "Quick add a task in the command bar from any screen, with the screen's defaults": "Adicionar rapidamente uma tarefa na barra de comandos a partir de qualquer tela, com os padrões da tela",
-  "Also at": "Também às",
   "Remove this time": "Remover este horário",
-  "Another time": "Outro horário",
   "Flowtime break": "Pausa do Flowtime",
   "One minute of break for this many minutes of work.": "Um minuto de pausa por estes minutos de trabalho.",
   "Colour of {name}": "Cor de {name}",
@@ -8082,5 +8080,11 @@
   "Log the tiny version (next)": "Registar a versão mínima (próximo)",
   "Skip next": "Pular o próximo",
   "Log the tiny version (next): {tiny}": "Registar a versão mínima (próximo): {tiny}",
-  "Skip this instance": "Pular esta instância"
+  "Skip this instance": "Pular esta instância",
+  "Remind": "Lembrete",
+  "Remove {time}": "Remover {time}",
+  "At the time": "No horário",
+  "{n} minutes before": "{n} minutos antes",
+  "Each time is done on its own; the day is kept when all are.": "Cada horário é feito à parte; o dia conta quando todos estão feitos.",
+  "Choose different times.": "Escolha horários diferentes."
 }

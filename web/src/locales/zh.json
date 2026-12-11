@@ -7814,9 +7814,7 @@
   "The workspace “{workspace}” already has a field named “{name}”.": "工作区“{workspace}”已有名为“{name}”的字段。",
   "“{name}” is already a field of every project.": "“{name}”已是每个项目的字段。",
   "Quick add a task in the command bar from any screen, with the screen's defaults": "在任意页面通过命令栏快速添加任务，并使用该页面的默认值",
-  "Also at": "另外在",
   "Remove this time": "移除此时间",
-  "Another time": "再加一个时间",
   "Flowtime break": "Flowtime 休息",
   "One minute of break for this many minutes of work.": "每工作这么多分钟休息一分钟。",
   "Colour of {name}": "{name} 的颜色",
@@ -8082,5 +8080,11 @@
   "Log the tiny version (next)": "记录迷你版本（下一次）",
   "Skip next": "跳过下一次",
   "Log the tiny version (next): {tiny}": "记录迷你版本（下一次）：{tiny}",
-  "Skip this instance": "跳过这一次"
+  "Skip this instance": "跳过这一次",
+  "Remind": "提醒",
+  "Remove {time}": "移除 {time}",
+  "At the time": "准时",
+  "{n} minutes before": "提前 {n} 分钟",
+  "Each time is done on its own; the day is kept when all are.": "每个时间单独完成；全部完成后当天才算达成。",
+  "Choose different times.": "请选择不同的时间。"
 }

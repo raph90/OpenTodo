@@ -1388,6 +1388,7 @@
     "web/src/app/themes/AddThemeSheet.tsx"
   ],
   "Add time": [
+    "web/src/app/habits/HabitTimesField.tsx",
     "web/src/app/task-detail/TimeTab.tsx"
   ],
   "Add to OpenTodo": [
@@ -1811,9 +1812,6 @@
   "Already on the list": [
     "web/src/lib/settingsCopy.ts"
   ],
-  "Also at": [
-    "web/src/app/habits/HabitForm.tsx"
-  ],
   "Also past ones": [
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
@@ -1958,9 +1956,6 @@
   ],
   "Another label has this name. Merge them from the menu or the banner on the labels page.": [
     "web/src/app/LabelsView.tsx"
-  ],
-  "Another time": [
-    "web/src/app/habits/HabitForm.tsx"
   ],
   "Answer AI connectors here": [
     "web/src/lib/settingsCopy.ts"
@@ -2465,6 +2460,9 @@
   ],
   "At the due time": [
     "web/src/app/DefaultRemindersSettings.tsx"
+  ],
+  "At the time": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "At the top of the list": [
     "web/src/app/QuickAddSettings.tsx"
@@ -3558,6 +3556,9 @@
   ],
   "Choose calendars": [
     "web/src/app/CalendarSyncPanel.tsx"
+  ],
+  "Choose different times.": [
+    "web/src/app/habits/HabitForm.tsx"
   ],
   "Choose files for the comment": [
     "web/src/app/task-detail/Composer.tsx"
@@ -5908,6 +5909,9 @@
   ],
   "Each restore keeps the database it replaced. Delete old ones to free space.": [
     "web/src/app/RestoreSection.tsx"
+  ],
+  "Each time is done on its own; the day is kept when all are.": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Each top-level project that holds sub-projects or is an area, and the sub-projects without a next action or stalled.": [
     "web/src/app/review/MonthlyLook.tsx"
@@ -12722,6 +12726,7 @@
     "web/src/app/WorkspaceFeatures.tsx",
     "web/src/app/assistant/AssistantSettings.tsx",
     "web/src/app/focus/FocusSettings.tsx",
+    "web/src/app/habits/HabitTimesField.tsx",
     "web/src/app/settingsStatus.ts",
     "web/src/lib/backups.ts"
   ],
@@ -15156,9 +15161,11 @@
   "Remembered browsers": [
     "web/src/app/TwoFactorPanel.tsx"
   ],
+  "Remind": [
+    "web/src/app/habits/HabitTimesField.tsx"
+  ],
   "Remind me": [
-    "web/src/app/LocationReminderEditor.tsx",
-    "web/src/app/habits/HabitForm.tsx"
+    "web/src/app/LocationReminderEditor.tsx"
   ],
   "Remind me after": [
     "web/src/lib/settingsCopy.ts"
@@ -15303,7 +15310,7 @@
     "web/src/app/filter/FilterBuilder.tsx"
   ],
   "Remove this time": [
-    "web/src/app/habits/HabitForm.tsx"
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Remove {condition}": [
     "web/src/app/filter/FilterBuilder.tsx"
@@ -15329,6 +15336,9 @@
   ],
   "Remove {scheme}": [
     "web/src/app/AppLinksSettings.tsx"
+  ],
+  "Remove {time}": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Remove {title} from This Evening": [
     "web/src/app/palette/registry.ts"
@@ -20942,7 +20952,8 @@
     "web/src/app/UrgencyChip.tsx"
   ],
   "Times": [
-    "web/src/app/datetime/TimeField.tsx"
+    "web/src/app/datetime/TimeField.tsx",
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "Times in UTC: set your Outlook time zone": [
     "web/src/app/CalendarSyncPanel.tsx"
@@ -25936,6 +25947,7 @@
     "web/src/app/assistant/blocks/StatsBlock.tsx",
     "web/src/app/assistant/blocks/TaskBlock.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
+    "web/src/app/habits/habitText.ts",
     "web/src/app/task-detail/Subtasks.tsx"
   ],
   "{done} of {total} done": [
@@ -27188,6 +27200,9 @@
   ],
   "{n} min before": [
     "web/src/lib/nlp/reminders.ts"
+  ],
+  "{n} minutes before": [
+    "web/src/app/habits/HabitTimesField.tsx"
   ],
   "{n} more": [
     "web/src/app/connections/ConnectionsGraph.tsx",

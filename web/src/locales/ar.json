@@ -7814,9 +7814,7 @@
   "The workspace “{workspace}” already has a field named “{name}”.": "تحتوي مساحة العمل «{workspace}» بالفعل على حقل باسم «{name}».",
   "“{name}” is already a field of every project.": "«{name}» حقل لكل مشروع بالفعل.",
   "Quick add a task in the command bar from any screen, with the screen's defaults": "إضافة مهمة سريعًا في شريط الأوامر من أي شاشة، مع افتراضيات الشاشة",
-  "Also at": "وأيضًا في",
   "Remove this time": "إزالة هذا الوقت",
-  "Another time": "وقت آخر",
   "Flowtime break": "استراحة Flowtime",
   "One minute of break for this many minutes of work.": "دقيقة استراحة لكل هذا العدد من دقائق العمل.",
   "Colour of {name}": "لون {name}",
@@ -8082,5 +8080,11 @@
   "Log the tiny version (next)": "تسجيل النسخة المصغّرة (التالي)",
   "Skip next": "تخطي التالي",
   "Log the tiny version (next): {tiny}": "تسجيل النسخة المصغّرة (التالي): {tiny}",
-  "Skip this instance": "تخطي هذه المرة"
+  "Skip this instance": "تخطي هذه المرة",
+  "Remind": "التذكير",
+  "Remove {time}": "إزالة {time}",
+  "At the time": "في الوقت نفسه",
+  "{n} minutes before": "قبل {n} دقيقة",
+  "Each time is done on its own; the day is kept when all are.": "كل وقت يُنجز وحده، ويُحتسب اليوم عند إنجازها كلها.",
+  "Choose different times.": "اختر أوقاتًا مختلفة."
 }
