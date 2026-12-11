@@ -57,7 +57,7 @@ Run everything CI runs, locally, before `gh pr create`. A pull request is never 
 
 ## Merging
 
-- `main` requires the `CI result` and `test` checks (ruleset "main: CI must pass"). Open the pull request, then `gh pr merge <n> --auto --merge`: it merges itself once both pass, and a merge deploys within about 20 minutes.
+- `main` requires the `CI result` and `test` checks (ruleset "main: CI must pass"). Open the pull request, then `gh pr merge <n> --auto --merge`: it merges itself once both pass, and a merge deploys within about 20 minutes. The ruleset also requires the branch to be up to date with `main`; `fork-update-prs.yml` updates auto-merge pull requests whenever `main` moves, so their checks run again against it.
 - When pull requests both add rows to `fork/CHANGES.md`, put a new row in the middle of the table, not at the end, so they do not conflict.
 - A deploy that fails on Fly's builder (`error reading from server: EOF`) is rerun with `gh run rerun <id> --failed`; any other failure is investigated first.
 - After a merge, check the live version: `curl -s https://raph-opentodo.fly.dev/api/v1/auth/status`.
