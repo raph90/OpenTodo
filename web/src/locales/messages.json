@@ -1636,6 +1636,7 @@
   ],
   "All day": [
     "web/src/app/CalendarEvents.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/calendar/TodayAgenda.tsx",
     "web/src/app/surfaces/useListView.ts",
     "web/src/app/surfaces/useTodayView.ts",
@@ -2944,6 +2945,7 @@
   "Calendar": [
     "web/src/app/AppearanceSection.tsx",
     "web/src/app/assistant/ChangeSetReview.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/shortcuts/Spotlight.tsx",
     "web/src/app/sidebarDestinations.tsx",
     "web/src/app/surfaces/listView.ts",
@@ -3116,6 +3118,7 @@
     "web/src/app/assistant/ItemEditor.tsx",
     "web/src/app/away/AwayDialog.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/calendar/ReplanPreview.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/calendar/tapPlace.tsx",
@@ -4487,6 +4490,7 @@
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/TemplateDialogs.tsx",
     "web/src/app/WorkspaceGroups.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/templates/TemplateLibrary.tsx"
   ],
   "Create a link…": [
@@ -4712,6 +4716,9 @@
   "Created {names}.": [
     "web/src/app/method/MethodModeChooser.tsx"
   ],
+  "Created {title}": [
+    "web/src/app/calendar/eventActions.ts"
+  ],
   "Creates an API token to paste into the assistant. Read-only is the safe default.": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -4872,6 +4879,7 @@
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/bulk/DateForTasksDialog.tsx",
     "web/src/app/calendar/EventEditor.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/editorCommands.ts",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/review/CloseDay.tsx",
@@ -6246,6 +6254,7 @@
   "End": [
     "web/src/app/calendar/EventEditor.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/task-detail/TimeTab.tsx"
   ],
   "End maintenance": [
@@ -11196,6 +11205,12 @@
   "New email": [
     "web/src/app/profile/ProfileSection.tsx"
   ],
+  "New event": [
+    "web/src/app/calendar/NewEventDialog.tsx"
+  ],
+  "New event here…": [
+    "web/src/app/calendar/addHere.tsx"
+  ],
   "New form": [
     "web/src/app/desk/DeskDialog.tsx"
   ],
@@ -11582,6 +11597,9 @@
   "No energy": [
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/filter/conditionText.ts"
+  ],
+  "No entries yet": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "No estimate yet": [
     "web/src/lib/filters.ts"
@@ -12929,6 +12947,7 @@
     "web/src/lib/push.ts"
   ],
   "On pace": [
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
     "web/src/app/goals/GoalsScreen.tsx"
@@ -14431,15 +14450,13 @@
   ],
   "Progress": [
     "web/src/app/ProjectsTable.tsx",
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress over time": [
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress vs pace": [
-    "web/src/app/goals/GoalPage.tsx"
-  ],
-  "Progress {pct}% against expected {exp}%": [
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Project": [
@@ -17836,6 +17853,7 @@
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/calendar/EventEditor.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/filter/conditionText.ts",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/rules/RuleFields.tsx",
@@ -18436,6 +18454,9 @@
   ],
   "Target date must be on or after start date.": [
     "web/src/app/goals/GoalForm.tsx"
+  ],
+  "Target {value}": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "Task": [
     "web/src/app/FieldColumns.tsx",
@@ -20066,6 +20087,10 @@
   "This browser refused the push subscription ({detail}). Private windows and some browsers cannot receive push; reminders still appear inside the app.": [
     "web/src/lib/push.ts"
   ],
+  "This calendar did not accept the event": [
+    "web/src/app/calendar/eventActions.ts",
+    "web/src/lib/calendarEventEdits.ts"
+  ],
   "This calendar is read-only": [
     "web/src/lib/calendarEventEdits.ts",
     "web/src/lib/i18n/errors.ts"
@@ -20947,6 +20972,7 @@
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/calendar/EventEditor.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
+    "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/habits/HabitForm.tsx",
@@ -21029,6 +21055,7 @@
     "web/src/app/display/DisplayScreen.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusPicker.tsx",
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/habits/HabitsOverview.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/app/palette/registry.ts",
@@ -21066,6 +21093,9 @@
   ],
   "Today limit": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Today {value}": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "Today's note": [
     "web/src/app/Sidebar.tsx",
@@ -24718,6 +24748,12 @@
   "on or before": [
     "web/src/app/filter/ConditionEditor.tsx"
   ],
+  "on pace {value}": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
+  "on target": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "on the timeline filter": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -25098,6 +25134,12 @@
   ],
   "takes turns": [
     "web/src/app/AssigneePicker.tsx"
+  ],
+  "target reached": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
+  "target {value}": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "task": [
     "web/src/app/calendar/CalendarStatus.tsx"
@@ -27525,8 +27567,17 @@
   "{used} used (no total)": [
     "web/src/app/DataSettings.tsx"
   ],
+  "{value} ahead of pace": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
+  "{value} behind pace": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "{value} min": [
     "web/src/lib/history.ts"
+  ],
+  "{value} off target": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "{what} is no longer on this device, so its change was left out.": [
     "web/src/lib/assistant.ts"

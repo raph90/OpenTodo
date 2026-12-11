@@ -6,6 +6,7 @@ import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { changeAmount, checkIn, setPastDay, skipToday } from '../../lib/habitActions'
 import { habitStats, threadDays } from '../../lib/habits'
+import { undoBatch } from '../../lib/undo'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { click, render, type, waitFor } from '../../ui/test-utils'
@@ -95,6 +96,54 @@ describe('amounts (3.2)', () => {
     expect((await stats(id))!.amount).toBe(5)
     const own = (await db.habitTallies.toArray()).find((x) => x.id !== 'other')!
     expect(own.count).toBe(2)
+  })
+})
+
+describe('Clear on a past day of an amount habit', () => {
+  const PAST = '2026-11-11'
+  const tally = (id: string, date: string, count: number, device = 'phone-a') =>
+    db.habitTallies.put({ id: `t-${device}-${date}`, series_id: id, date, device, count, created_at: 1, deleted_at: null, _clock: {} })
+  // Due since the 1st with an earlier full day, so the habit has a history and a day without a record reads missed.
+  const started = async () => {
+    const id = await habit('Water', { habit_amount: 8, habit_unit: 'glasses' })
+    await updateTask(id, { due: { date: '2026-11-01' } })
+    await tally(id, '2026-11-08', 8, 'phone-z')
+    return id
+  }
+  const dayAmount = async (id: string, date: string) => (await stats(id)) && threadDays(await water(id), await rows(id), TODAY, { tallies: await db.habitTallies.toArray() }).find((c) => c.date === date)
+
+  it('a done day with a record and tallies reads missed after Clear, and one Undo brings both back', async () => {
+    const id = await started()
+    await tally(id, PAST, 5, 'phone-a')
+    await tally(id, PAST, 4, 'phone-b')
+    await setPastDay(id, PAST, 'done', 1, TODAY)
+    expect((await dayAmount(id, PAST))?.state).toBe('done')
+    const r = await setPastDay(id, PAST, 'clear', 2, TODAY)
+    expect((await db.tasks.get(occurrenceId(id, PAST)))?.deleted_at).toBeTruthy()
+    expect((await dayAmount(id, PAST))?.state).toBe('missed')
+    await undoBatch(r!.entry!.id)
+    expect((await dayAmount(id, PAST))?.state).toBe('done')
+    expect((await db.habitTallies.toArray()).filter((x) => x.date === PAST).map((x) => x.count).sort()).toEqual([4, 5])
+  })
+
+  it('a day with tallies only (no record) can be cleared', async () => {
+    const id = await started()
+    await tally(id, PAST, 8)
+    expect((await dayAmount(id, PAST))?.state).toBe('done')
+    const r = await setPastDay(id, PAST, 'clear', 2, TODAY)
+    expect(r).not.toBeNull()
+    expect((await dayAmount(id, PAST))?.state).toBe('missed')
+    await undoBatch(r!.entry!.id)
+    expect((await dayAmount(id, PAST))?.state).toBe('done')
+  })
+
+  it('leaves the other days tallies alone', async () => {
+    const id = await started()
+    await tally(id, PAST, 8)
+    await tally(id, '2026-11-10', 8)
+    await setPastDay(id, PAST, 'clear', 2, TODAY)
+    expect((await dayAmount(id, '2026-11-10'))?.state).toBe('done')
+    expect((await dayAmount(id, '2026-11-08'))?.state).toBe('done')
   })
 })
 

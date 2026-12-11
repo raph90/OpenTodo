@@ -185,6 +185,27 @@ func WeekStart(prefs opsync.Entity) int {
 	return 1
 }
 
+// PlanClearTallies zeroes the tallies of date in the habit's lineage, as a
+// Subtract does (web planPastDay): an amount habit's day reads from them, so
+// clearing only its record leaves the day done. No writes for a habit without
+// an amount or a day without tallies.
+func PlanClearTallies(id string, row opsync.Entity, tasks, tallies []opsync.Entity, date string) []Write {
+	if Goal(row) <= 0 {
+		return nil
+	}
+	lineage := map[string]bool{}
+	for _, p := range opsync.Lineage(id, row, tasks) {
+		lineage[p.ID] = true
+	}
+	var out []Write
+	for _, x := range tallies {
+		if !x.Deleted() && x.String("date") == date && lineage[x.String("series_id")] && x.Number("count") > 0 {
+			out = append(out, Write{Entity: "habit_tally", ID: x.String("id"), Patch: map[string]json.RawMessage{"count": opsync.JSONOf(0)}})
+		}
+	}
+	return out
+}
+
 // PlanAmount plans adding add to (or, with exact set, setting) the amount of
 // date from device, as the app does: the device's own tally (never below
 // zero), and the check-in once the sum reaches the goal, or clearing it when
