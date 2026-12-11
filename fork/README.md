@@ -8,6 +8,8 @@
 | --- | --- |
 | Pull request to `main` | `fork-deploy.yml` runs the Go and web tests |
 | Merge to `main` | The same tests, then `flyctl deploy` builds the image on Fly and replaces the Machine. About shows `v1.18.0-raph.N` |
+| Pull request review | Copilot reviews every pull request to `main` and each new push (ruleset "main: CI must pass", rule "Automatically request Copilot code review"), following `.github/copilot-instructions.md` |
+| A pull request's CI fails, or Copilot's review leaves comments | `fork-copilot-autofix.yml` comments `@copilot …` asking it to fix the pull request, at most three times per pull request. The comment is posted with the `COPILOT_FIX_TOKEN` secret (a fine-grained token of the owner on this repository: Pull requests read and write), because Copilot only acts on a mention from someone with write access; without the secret the workflow does nothing |
 | Every hour | `fork-upstream-sync.yml` merges a newer upstream **release** into `sync/vX.Y.Z`, opens a pull request and merges it once Fork deploy's tests pass, which deploys it. A conflict or a failing test fails the run (GitHub emails you) and leaves it to you |
 
 - **Only releases** come from upstream, never upstream's `main`.
