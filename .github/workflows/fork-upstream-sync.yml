@@ -68,10 +68,7 @@ jobs:
           # (v1.17.2-raph.N), and a fork has only the tags it was created with.
           git push origin "sync/$TAG" "refs/tags/$TAG"
           url=$(gh pr create -R "$REPO" --base main --head "sync/$TAG" --title "Upstream $TAG" \
-            --body "Merges upstream release [$TAG](https://github.com/OpenTodoApp/OpenTodo/releases/tag/$TAG) into this fork. Auto-merge merges it once its checks pass here, which deploys it to Fly.io; if they fail, it stays open for you.")
-          # Auto-merge, with a merge commit (not a squash) so the release tag stays in main's history.
-          # main requires an up-to-date branch: fork-update-prs.yml keeps auto-merge pull requests current.
-          gh pr merge "$url" --auto --merge --delete-branch
+            --body "Merges upstream release [$TAG](https://github.com/OpenTodoApp/OpenTodo/releases/tag/$TAG) into this fork. The sync turns auto-merge on once every check passes here, which deploys it to Fly.io; if any fails, it stays open for you.")
           # Fork deploy takes a moment to report on a new pull request.
           for _ in $(seq 30); do
             [ "$(gh pr view "$url" --json statusCheckRollup -q '.statusCheckRollup | length')" -gt 0 ] && break
@@ -81,4 +78,7 @@ jobs:
             echo "::error::Tests failed on $url. Fix them on sync/$TAG, then merge it with a merge commit."
             exit 1
           fi
-          echo "Checks passed on $url; auto-merge merges it"
+          # Every check passed, the security scans included (auto-merge alone would wait only for the
+          # required ones). Auto-merge, with a merge commit (not a squash) so the release tag stays in
+          # main's history: it merges now, or once fork-update-prs.yml has brought the branch up to date.
+          gh pr merge "$url" --auto --merge --delete-branch
