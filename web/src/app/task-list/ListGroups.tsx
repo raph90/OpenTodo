@@ -10,6 +10,7 @@ import type { DropAt } from '../listDrop'
 import { memberName } from '../../lib/sharing'
 import type { Progress } from '../../lib/subtasks'
 import type { HabitStats } from '../../lib/habits'
+import { drawsAsHabitRow } from '../../lib/projectHabits'
 import type { RowLayout } from '../../lib/rowLayout'
 import type { FieldDef, Label, Membership, Project, RowProperty, Task } from '../../lib/types'
 import { Button, DESKTOP_HEADER_QUERY, GroupBarContext, ListGroupHeader, useMediaQuery, type HueName } from '../../ui'
@@ -18,6 +19,8 @@ import { Button, DESKTOP_HEADER_QUERY, GroupBarContext, ListGroupHeader, useMedi
 const ProjectedGroupRows = lazy(() => import('./ProjectedGroupRows'))
 // Collapse waiting steps (fork: hide-dependents): loads with the first folded group.
 const WaitingFoldRow = lazy(() => import('./WaitingFoldRow'))
+// A project's habit is Today's habit row (fork: project-habit-rows): loads with the first one drawn.
+const ProjectHabitRow = lazy(() => import('./ProjectHabitRow'))
 import { logWinRequest } from '../signals'
 import { sectionTarget, type BoardColumn } from '../BoardView'
 import { requestQuickAddSheet } from '../QuickAddSheet'
@@ -58,6 +61,8 @@ export interface RowContext {
   /** Steps waiting in sequence (project-flow-modes). */
   flow?: FlowView
   habits: Map<string, HabitStats>
+  /** A project's list with Habits on: an open habit is drawn as Today's habit row, not a task row (fork: project-habit-rows). */
+  habitRows?: boolean
   isReadOnly: (task: Task) => boolean
   board: boolean
   manual: boolean
@@ -223,6 +228,28 @@ export function rowRenderer(c: RowContext): RenderRow {
     // A departing row (motion-v2 D2) is a picture: no cursor, tick, drag or drop. The row
     // follows its own task's sequence (TaskListRow), so a completion draws only that row.
     const ghost = isGhost(r.task)
+    // The habit keeps the task's place, drags and drops; only its drawing changes (fork: project-habit-rows).
+    // While the list selects, the habit is a task row, so its circle and title tick it as any row's do.
+    const selecting = c.selectMode || c.showCheckbox
+    // A habit with subtasks keeps the task row and its fold, so its children stay reachable.
+    if (c.habitRows && !selecting && !r.hasChildren && !c.board && !c.fieldColumns && !ghost && !editing && r.depth === 0 && !r.contextual && drawsAsHabitRow(r.task)) {
+      const readOnly = c.isReadOnly(r.task)
+      return (
+        <Suspense key={r.task.id} fallback={null}>
+          <ProjectHabitRow task={r.task} project={r.task.project_id ? c.projectMap.get(r.task.project_id) : undefined} stats={c.habits.get(r.task.id)}
+            separator={!!groupSeparator} slotsOff={c.slotsOff} timeColumn={c.timeColumn}
+            bind={{
+              onPointerDown: readOnly ? undefined : (e) => c.actions.drag(e, r.task),
+              onContextMenu: (e) => c.actions.context(e, r.task),
+              onRowMenu: (x, y, row) => c.actions.contextAt(r.task, x, y, row),
+              dropKey: c.manual ? `task:${r.task.id}` : undefined,
+              dropIndicator: c.dropAt?.id === r.task.id ? c.dropAt.zone : null,
+              dragging: c.draggingId === r.task.id,
+              readOnly,
+            }} />
+        </Suspense>
+      )
+    }
     return (
       <Fragment key={r.task.id}>
         <TaskListRow

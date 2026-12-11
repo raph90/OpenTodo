@@ -17621,6 +17621,7 @@
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/routines/RunHistory.tsx",
+    "web/src/app/today/DayEntryRow.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
