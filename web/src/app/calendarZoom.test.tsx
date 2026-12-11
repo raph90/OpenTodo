@@ -10,7 +10,7 @@ import { createTask, resetDeviceId } from '../lib/ops'
 import { click, render, waitFor } from '../ui/test-utils'
 import { wheelScale } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
-import { PX_PER_MIN } from './calendar/grid'
+import { GRID_HEIGHT, PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
 import { resetTaskPage } from './taskPage.testkit'
 
@@ -58,6 +58,10 @@ function wheel(el: HTMLElement, deltaY: number, mods: { ctrlKey?: boolean; metaK
 }
 
 describe('calendar zoom (fork: calendar-zoom)', () => {
+  it('keeps the upstream grid measures at the default scale', () => {
+    expect(PX_PER_MIN).toBe(0.8)
+    expect(GRID_HEIGHT).toBe(24 * 60 * 0.8)
+  })
   it('Ctrl + wheel over the Week grid makes hours taller and blocks page zoom; a plain wheel only scrolls', async () => {
     const r = await render(<CalendarView mode="week" date={DATE} />)
     await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
