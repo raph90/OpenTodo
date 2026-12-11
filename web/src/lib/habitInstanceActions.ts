@@ -30,8 +30,9 @@ function movedReminder(seriesId: string, today: string, target: DayInstance, to:
   const id = instanceReminderId(target.id)
   const own = reminders.find((r) => r.id === id && !r.deleted_at)
   const before = remindBeforeOf(series, reminders.filter((r) => !r.deleted_at))
-  if (to === null || before === null) return own ? [{ entity: 'reminder', entityId: id, patch: { deleted_at: now } }] : []
-  const fire_at = dueInstant({ date: today, time: movedReminderTime(to, before) })
+  // None when the habit does not remind, or the new time is already past (it would fire at once).
+  const fire_at = to === null || before === null ? null : dueInstant({ date: today, time: movedReminderTime(to, before) })
+  if (fire_at === null || fire_at <= now) return own ? [{ entity: 'reminder', entityId: id, patch: { deleted_at: now } }] : []
   const live = { kind: 'absolute', offset_minutes: null, fire_at, delivered_at: null, dismissed_at: null, deleted_at: null }
   return [{ entity: 'reminder', entityId: id, patch: own ? live : { task_id: seriesId, created_at: now, ...live } }]
 }

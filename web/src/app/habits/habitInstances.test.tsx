@@ -238,3 +238,12 @@ it('Skip this day, Done, Tiny and Clear take back a moved instance\'s one-off re
     expect((await db.reminders.get(rid))?.deleted_at ?? null, `${choice} undone`).toBeNull()
   }
 })
+
+// T5.4: a move to a time already past sets no one-off reminder (it would fire at once).
+it('moving an instance to a time already past sets no one-off reminder', async () => {
+  const h = await reminding()
+  vi.setSystemTime(new Date(2026, 10, 11, 12, 0))
+  await moveInstance(h, '13:00', '08:00', { today: T })
+  expect((await db.habitInstances.get(instanceId(h, T, '13:00')))?.moved_to).toBe('08:00')
+  expect(await db.reminders.get(instanceReminderId(instanceId(h, T, '13:00')))).toBeUndefined()
+})
