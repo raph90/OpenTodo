@@ -3,6 +3,7 @@
 // keeping its place among the project's tasks; its occurrence records are not listed.
 import 'fake-indexeddb/auto'
 import { act } from 'react'
+import { checkInInstance } from '../lib/habitInstanceActions'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
@@ -11,7 +12,7 @@ import { instanceId } from '../lib/habitInstances'
 import { amountsOf } from '../lib/habits'
 import { occurrenceId } from '../lib/ids'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
-import { saveCompletedInPlace, saveShowCompleted } from '../lib/sections'
+import { createSection, saveCompletedInPlace, saveShowCompleted, saveViewMode } from '../lib/sections'
 import type { Task, User } from '../lib/types'
 import { click, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
@@ -160,6 +161,22 @@ describe('a habit in its project list', () => {
     expect(row.querySelector('[data-check-mark]')).toBeTruthy()
     expect(row.querySelector('[data-entry-check]')).toBeNull()
     expect(row.textContent).toContain('Book a check-up')
+    await r.unmount()
+  })
+})
+
+describe('a habit row in its project list, as its other rows (Copilot review on #48)', () => {
+  const check = () => habitRows()[0].querySelector<HTMLButtonElement>('[data-entry-check]')!
+
+  it('leaves the board as it was: its records stay cards (4892162266)', async () => {
+    const { project, habit } = await projectWithHabit()
+    const series = await task(habit)
+    const moved = occurrenceId(habit, '2026-12-08')
+    await db.tasks.put({ ...series, id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' } } as never)
+    await saveViewMode(project, 'board')
+    const r = await open(project)
+    await waitFor(() => !!anyRow(moved), 'the moved entry is a card')
+    expect(habitRows()).toHaveLength(0)
     await r.unmount()
   })
 })

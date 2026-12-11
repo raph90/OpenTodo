@@ -295,7 +295,10 @@ export function useListModel(route: ListRoute, userId?: string) {
   // A task scheduled while the Inbox is on screen keeps its row until the user leaves (inbox-scheduled-held D2).
   const inbox = route.view === 'inbox'
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
-  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && route.view === 'project', taskMap)
+  // Only a project's list layout draws habit rows, so only it leaves out their records; its board, timeline and columns keep them.
+  const layout = useProjectLayout(projectId, sectionHome)
+  const habitList = habitsOn && route.view === 'project' && !layout.board && !layout.timeline && !layout.fieldColumns
+  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitList, taskMap)
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -308,7 +311,6 @@ export function useListModel(route: ListRoute, userId?: string) {
   [route.view, tasks, logbookLimit, completedDisplay, completedQuery])
 
   const { collapsed, toggleCollapsed } = useCollapsedRows()
-  const layout = useProjectLayout(projectId, sectionHome)
   const { board, sections, liveSections, collapsedSections } = layout
 
   // Project lists keep deferred and parked tasks apart from the active ones, each with its
