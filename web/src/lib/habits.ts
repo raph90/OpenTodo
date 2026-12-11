@@ -215,6 +215,26 @@ export function recordsByDate(seriesId: string, tasks: Iterable<Task>): Map<stri
 }
 
 /**
+ * Whether an open habit series' own day already has a done, tiny, partial or skipped record in its
+ * lineage, as Today decides it (`stripHabits`): the calendar then draws the record, never the series row too
+ * (fork: calendar-habit-record). Built once over `tasks`, asked per series and date.
+ */
+export function recordedOn(tasks: readonly Task[]): (series: Task, date: string) => boolean {
+  const rowsOf = habitRowsOf(tasks)
+  const cache = new Map<string, Set<string>>()
+  return (series, date) => {
+    let days = cache.get(series.id)
+    if (!days) {
+      days = new Set()
+      const rows = rowsOf(series)
+      for (const piece of lineageOf(series, rows)) for (const [d, mark] of recordsByDate(piece.task.id, rows)) if (marks(mark)) days.add(d)
+      cache.set(series.id, days)
+    }
+    return days.has(date)
+  }
+}
+
+/**
  * A record's mark: done, done as the tiny version (habits-home D5), skipped, or
  * open; partial is a day of an amount habit with some of its amount (habit-targets D3).
  */

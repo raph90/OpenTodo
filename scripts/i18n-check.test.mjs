@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkCatalog, communityCodes, copiedProblems, FOREIGN_BELOW, communityCoverage, loadFormat, maintainedInGuide } from './i18n-check.mjs'
+import { checkCatalog, communityCodes, englishOnlyCoverage, FORK_ENGLISH_ONLY, check, copiedProblems, FOREIGN_BELOW, communityCoverage, loadFormat, maintainedInGuide } from './i18n-check.mjs'
 import { checkShellCatalog } from './i18n/shell.mjs'
 
 const fmt = await loadFormat()
@@ -136,4 +136,35 @@ test('the shipped catalogs hold no translation copied from another language', as
   const dir = new URL('../web/src/locales/', import.meta.url)
   const catalogs = Object.fromEntries(readdirSync(dir).filter((f) => /^[a-z]{2,3}\.json$/.test(f)).sort().map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(f, dir), 'utf8'))]))
   assert.deepEqual(copiedProblems(catalogs), [])
+})
+
+// Fork only (fork/AGENTS.md): a missing translation is a count, every other problem still fails.
+test('fork: a missing message is a count line, not a problem', () => {
+  const { 'Delete {name}?': _gone, ...rest } = de
+  const found = checkCatalog('de', rest, messages, fmt)
+  const { problems, summary } = englishOnlyCoverage('de', found, rest, messages.length)
+  assert.deepEqual(problems, [])
+  assert.deepEqual(summary, ['de: 5 of 6 (the rest shows English)'])
+})
+
+test('fork: stale, placeholder and ellipsis problems still fail', () => {
+  const broken = { ...de, 'Delete {name}?': 'Löschen?', Old: 'Alt' }
+  const found = checkCatalog('de', broken, messages, fmt)
+  const { problems, summary } = englishOnlyCoverage('de', found, broken, messages.length)
+  assert.equal(problems.length, 2, problems.join('\n'))
+  assert.ok(problems.some((p) => p.startsWith('de: placeholders of "Delete {name}?"')))
+  assert.ok(problems.includes('de: unused "Old"'))
+  assert.deepEqual(summary, ['de: 6 of 6 (the rest shows English)'])
+})
+
+test('fork: a community language still needs its maintainer', () => {
+  assert.deepEqual(englishOnlyCoverage('pl', [], {}, 100, { community: true, maintained: false }).problems, ['pl: community language without a maintainer in docs/translating.md'])
+  assert.deepEqual(englishOnlyCoverage('pl', [], {}, 100, { community: true }).problems, [])
+})
+
+test('fork: the switch is on and the shipped catalogs pass with it', async () => {
+  assert.equal(FORK_ENGLISH_ONLY, true)
+  const { problems, summary } = await check()
+  assert.deepEqual(problems, [])
+  assert.ok(summary.every((l) => /^[a-z]{2,3}: \d+ of \d+ /.test(l)), summary.join('\n'))
 })

@@ -157,6 +157,7 @@ export function withReminderInstances(
   projections: readonly Projection[], series: readonly Task[], timesOf: (habit: Task) => readonly string[], from: string, to: string,
   instancesOf?: (habit: Task, date: string) => readonly DayInstance[], today?: string,
   dayStateOf?: (habit: Task, date: string) => Exclude<InstanceState, 'pending'> | null,
+  recorded?: (series: Task, date: string) => boolean,
 ): Projection[] {
   const multi = new Map<string, { s: Task; times: string[]; own: boolean }>()
   for (const s of series) {
@@ -194,7 +195,8 @@ export function withReminderInstances(
   for (const { s, times, own } of multi.values()) {
     const due = s.due?.date
     if (!own) {
-      if (inRange(due)) for (const time of times) if (time !== s.due?.time) out.push(instance(dayOf(s, due), s, time))
+      // A day with a record draws the record (fork: calendar-habit-record).
+      if (inRange(due) && !recorded?.(s, due)) for (const time of times) if (time !== s.due?.time) out.push(instance(dayOf(s, due), s, time))
       continue
     }
     if (inRange(due) && !drawn.has(`${s.id}:${due}`)) { out.push(...ofDay(dayOf(s, due), s)); drawn.add(`${s.id}:${due}`) }

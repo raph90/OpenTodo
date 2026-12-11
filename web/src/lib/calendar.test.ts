@@ -7,6 +7,7 @@ import {
   placementStart, resizeEstimate, resizeStart, slotFromOffset, stepEstimate, stepStart, weekDates,
 } from './calendar'
 import { addDaysISO, formatHour, formatTime as formatWallTime, resolveDateTime, viewedTask } from './dates'
+import { occurrenceId } from './ids'
 import type { CalendarEvent, Task } from './types'
 
 function task(p: Partial<Task> = {}): Task {
@@ -361,5 +362,33 @@ describe('events by day for Month and Year (calendar-events-all-views)', () => {
     expect(byDay.get('2026-10-23')).toBeUndefined()
     expect(byDay.has('2026-10-24')).toBe(false)
     expect(byDay.has('2027-03-01')).toBe(false)
+  })
+})
+
+describe('calendarTasks: a habit day that has a record (fork: calendar-habit-record)', () => {
+  const day = '2026-12-11'
+  const series = task({ id: 'salad', title: 'Salad bar', habit: true, habit_target: 2, habit_period: 'week', recurrence: 'FREQ=DAILY', due: { date: day, time: '12:00' } })
+  const record = (mark: 'done' | 'skipped' | 'tiny', date = day) => task({
+    id: occurrenceId('salad', date), title: 'Salad bar', series_id: 'salad', due: { date, time: '12:00' }, completed_at: 100, skipped: mark === 'skipped', ...(mark === 'tiny' ? { tiny: true } : {}),
+  })
+  const ids = (tasks: Task[], showCompleted: boolean) => calendarTasks(tasks, [], day, day, showCompleted).map((x) => x.id)
+
+  it.each(['skipped', 'done', 'tiny'] as const)('a %s record hides the series block; the record draws only with show completed', (mark) => {
+    const rec = record(mark)
+    expect(ids([series, rec], false)).toEqual([])
+    expect(ids([series, rec], true)).toEqual([rec.id])
+  })
+
+  it('a habit without a record still draws its block', () => {
+    expect(ids([series], false)).toEqual(['salad'])
+    expect(ids([series, record('done', '2026-12-10')], false)).toEqual(['salad'])
+  })
+
+  it('a plain habit with a record on another day, and a non-habit repeating task, are unchanged', () => {
+    const plain = task({ id: 'p', habit: true, recurrence: 'FREQ=DAILY', due: { date: day } })
+    expect(ids([plain], false)).toEqual(['p'])
+    const chore = task({ id: 'c', recurrence: 'FREQ=DAILY', due: { date: day } })
+    const rec = task({ id: occurrenceId('c', day), series_id: 'c', due: { date: day }, completed_at: 100 })
+    expect(ids([chore, rec], false)).toEqual(['c'])
   })
 })
