@@ -24,7 +24,7 @@ vi.mock('./api', () => ({
   },
 }))
 
-import { commandKey, createEvent, createEventUndoable, creatableCalendars, discardEventEdit, editEvent, flushEventEdits, onEventNotice, retryEventEdit } from './calendarEventEdits'
+import { DELETE_DELAY_MS, commandKey, createEvent, createEventUndoable, creatableCalendars, discardEventEdit, editEvent, editEventUndoable, flushEventEdits, onEventNotice, retryEventEdit } from './calendarEventEdits'
 import { applyQueued, refreshEvents } from './calendarFeeds'
 import { db, setMeta, useDatabase } from './db'
 import type { CalendarEvent, CalendarSubscription } from './types'
@@ -176,10 +176,10 @@ describe('pending events (calendar-event-create D5)', () => {
     const row = await createEvent(sub, input, UID)
     const commands = await db.eventOutbox.toArray()
     const fresh = new Map<string, CalendarEvent>()
-    expect(applyQueued(fresh, commands)).toEqual([])
+    expect(applyQueued(fresh, commands)).toEqual({ landed: [], follow: [] })
     expect(fresh.get(row.id)).toMatchObject({ uid: UID })
     const landed = new Map([['srv1', served()]])
-    expect(applyQueued(landed, commands)).toEqual([commandKey('c1', row.id)])
+    expect(applyQueued(landed, commands)).toEqual({ landed: [commandKey('c1', row.id)], follow: [] })
     expect(landed.has(row.id)).toBe(false)
   })
 
@@ -195,4 +195,135 @@ describe('pending events (calendar-event-create D5)', () => {
     expect(await db.calendarEvents.get('srv1')).toBeDefined()
     expect(await db.eventOutbox.count()).toBe(0)
   })
+
+  it('a never-sent create that is deleted is cancelled here, and nothing is sent', async () => {
+    const row = await createEvent(sub, input, UID)
+    const undo = await editEventUndoable(row, { delete: true })
+    expect(await db.eventOutbox.count()).toBe(0)
+    await undo()
+    online = true
+    await flushEventEdits()
+    expect(createCalendarEvent).not.toHaveBeenCalled()
+    expect(deleteCalendarEvent).not.toHaveBeenCalled()
+  })
 })
+
+/** A create sent once and failed while online: it may already be in the calendar. */
+async function failedCreate(): Promise<CalendarEvent> {
+  online = true
+  createCalendarEvent.mockRejectedValueOnce(new FakeApiError(502, 'calendar_unreachable', 'the calendar could not be reached'))
+  const row = await createEvent(sub, input, UID)
+  await flushEventEdits()
+  expect((await db.eventOutbox.get(commandKey('c1', row.id)))!.failed).toBe('calendar_unreachable')
+  return row
+}
+
+/** Moves the clock past the delete's Undo window. */
+function pastTheWindow(): void {
+  const t0 = Date.now()
+  vi.spyOn(Date, 'now').mockReturnValue(t0 + DELETE_DELAY_MS + 1_000)
+}
+
+describe('a create already sent may have landed (final review I1, M5)', () => {
+  it('a failed create then deleted sends the create again and a follow-up DELETE after the Undo window', async () => {
+    const row = await failedCreate()
+    await editEvent(row, { delete: true })
+    expect(await db.calendarEvents.get(row.id)).toBeUndefined()
+    const cmd = (await db.eventOutbox.get(commandKey('c1', row.id)))!
+    expect(cmd.patch).toEqual({ delete: true })
+    expect(cmd.failed).toBeUndefined()
+    createCalendarEvent.mockResolvedValue({ event: served() })
+    deleteCalendarEvent.mockResolvedValue(undefined)
+    await flushEventEdits()
+    expect(deleteCalendarEvent).not.toHaveBeenCalled() // still inside the Undo window
+    pastTheWindow()
+    await flushEventEdits()
+    expect(createCalendarEvent).toHaveBeenCalledTimes(2)
+    expect(deleteCalendarEvent).toHaveBeenCalledWith('c1', 'srv1', 'r1')
+    expect(await db.calendarEvents.count()).toBe(0)
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+
+  it('the delete toast Undo of a failed create cancels the delete and keeps the create', async () => {
+    const row = await failedCreate()
+    const undo = await editEventUndoable(row, { delete: true })
+    await undo()
+    expect(await db.calendarEvents.get(row.id)).toMatchObject({ summary: 'Dentist' })
+    const cmd = (await db.eventOutbox.get(commandKey('c1', row.id)))!
+    expect(cmd.create).toBeDefined()
+    expect(cmd.patch).toEqual({})
+    createCalendarEvent.mockResolvedValue({ event: served() })
+    pastTheWindow()
+    await flushEventEdits()
+    expect(deleteCalendarEvent).not.toHaveBeenCalled()
+    expect(await db.calendarEvents.get('srv1')).toBeDefined()
+  })
+
+  it('Undo of a failed create deletes the event it may have become', async () => {
+    online = true
+    createCalendarEvent.mockRejectedValueOnce(new FakeApiError(502, 'calendar_unreachable', 'the calendar could not be reached'))
+    const undo = await createEventUndoable(sub, input)
+    await vi.waitFor(async () => expect((await db.eventOutbox.toArray())[0]?.failed).toBe('calendar_unreachable'))
+    await undo()
+    expect(await db.calendarEvents.count()).toBe(0)
+    createCalendarEvent.mockImplementation(async (_c: string, body: { uid: string }) => ({ event: served({ uid: body.uid }) }))
+    deleteCalendarEvent.mockResolvedValue(undefined)
+    pastTheWindow()
+    await flushEventEdits()
+    expect(deleteCalendarEvent).toHaveBeenCalledWith('c1', 'srv1', 'r1')
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+
+  it('a lost answer offline, then an edit, then a resend that adopts (200): the edit goes out as a PATCH', async () => {
+    online = true
+    createCalendarEvent.mockImplementationOnce(async () => { online = false; throw new TypeError('Failed to fetch') })
+    const row = await createEvent(sub, input, UID)
+    await vi.waitFor(() => expect(createCalendarEvent).toHaveBeenCalledTimes(1))
+    await flushEventEdits()
+    const key = commandKey('c1', row.id)
+    expect((await db.eventOutbox.get(key))!.sending).toBe(false)
+    await editEvent(row, { summary: 'Later' })
+    expect((await db.eventOutbox.get(key))!.create!.summary).toBe('Dentist')
+    expect((await db.calendarEvents.get(row.id))!.summary).toBe('Later')
+    online = true
+    createCalendarEvent.mockResolvedValue({ event: served() }) // the calendar already held it: 200, old title
+    updateCalendarEvent.mockResolvedValue({ event: served({ id: 'srv2', rev: 'r2', summary: 'Later' }), replaces: 'srv1' })
+    await flushEventEdits()
+    expect(updateCalendarEvent).toHaveBeenCalledWith('c1', 'srv1', { summary: 'Later', rev: 'r1' })
+    expect((await db.calendarEvents.get('srv2'))!.summary).toBe('Later')
+    expect(await db.eventOutbox.count()).toBe(0)
+  })
+
+  it('a delete queued while the create was in flight survives a refresh after the send failed', async () => {
+    await setMeta('calendar.events.window', { from: '2026-11-01', to: '2026-11-30', fetchedAt: 1 })
+    online = true
+    let fail!: (e: unknown) => void
+    createCalendarEvent.mockReturnValueOnce(new Promise((_r, j) => { fail = j }))
+    const row = await createEvent(sub, input, UID)
+    await vi.waitFor(() => expect(createCalendarEvent).toHaveBeenCalled())
+    await editEvent(row, { delete: true })
+    fail(new FakeApiError(502, 'calendar_unreachable', 'the calendar could not be reached'))
+    await vi.waitFor(async () => expect((await db.eventOutbox.get(commandKey('c1', row.id)))?.sending).toBe(false))
+    calendarEvents.mockResolvedValue({ events: [served()], subscriptions: [sub] })
+    expect(await refreshEvents()).toBe(true)
+    expect(await db.calendarEvents.get('srv1')).toBeUndefined()
+    expect(await db.eventOutbox.get(commandKey('c1', row.id))).toBeUndefined()
+    expect((await db.eventOutbox.get(commandKey('c1', 'srv1')))!.patch).toEqual({ delete: true })
+    deleteCalendarEvent.mockResolvedValue(undefined)
+    pastTheWindow()
+    await flushEventEdits()
+    expect(deleteCalendarEvent).toHaveBeenCalledWith('c1', 'srv1', 'r1')
+    expect(createCalendarEvent).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refresh that finds a failed create edited after it was sent turns the edit into a follow-up PATCH', async () => {
+    const row = await failedCreate()
+    await editEvent(row, { summary: 'Later' })
+    const fetched = new Map([['srv1', served()]])
+    const { landed, follow } = applyQueued(fetched, await db.eventOutbox.toArray())
+    expect(landed).toEqual([commandKey('c1', row.id)])
+    expect(follow).toMatchObject([{ key: commandKey('c1', 'srv1'), eventId: 'srv1', rev: 'r1', patch: { summary: 'Later' } }])
+    expect(fetched.get('srv1')!.summary).toBe('Later')
+  })
+})
+

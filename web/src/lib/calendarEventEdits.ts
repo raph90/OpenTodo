@@ -96,7 +96,7 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
     const sub = await db.calendarSubscriptions.get(ev.subscriptionId)
     const current = (await db.calendarEvents.get(ev.id)) ?? ev
     if (current.id.startsWith(PENDING)) {
-      inverse = await changePending(sub?.connectionId, current, change)
+      inverse = await changePending(sub?.connectionId, current, change, now)
       return
     }
     if (!sub?.connectionId || !current.rev) throw new Error('event_not_editable')
@@ -125,30 +125,38 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
 }
 
 /**
- * A change of an event not yet in the calendar (calendar-event-create D5): merged into its create
- * before it is sent (a delete cancels it for good); once in flight, it waits and follows the swap.
+ * Has this create been sent at least once? Then it may be in the calendar already (a lost answer,
+ * a failure after the calendar wrote it), whether or not it is in flight now (final review I1).
  */
-async function changePending(connectionId: string | undefined, current: CalendarEvent, change: EventChange): Promise<CalendarEventPatch | null> {
+const claimed = (cmd: EventCommand) => !!cmd.sending || cmd.sentAt !== undefined
+
+/**
+ * A change of an event not yet in the calendar (calendar-event-create D5): merged into its create
+ * before it is ever sent (a delete cancels it for good). Once sent, it may have landed: a change
+ * waits in `next` and a delete in `patch`, and both follow the answer (or a refresh that finds the
+ * UID) against the calendar's id; the delete keeps the usual Undo window.
+ */
+async function changePending(connectionId: string | undefined, current: CalendarEvent, change: EventChange, now: number): Promise<CalendarEventPatch | null> {
   const cmd = connectionId ? await db.eventOutbox.get(commandKey(connectionId, current.id)) : undefined
   if (!cmd?.create) throw new Error('event_not_editable')
   if ('delete' in change) {
-    if (cmd.sending) await db.eventOutbox.put({ ...cmd, patch: { delete: true }, next: undefined })
+    if (claimed(cmd)) await db.eventOutbox.put({ ...cmd, patch: { delete: true }, failed: undefined, notBefore: now + DELETE_DELAY_MS })
     else await db.eventOutbox.delete(cmd.key)
     await db.calendarEvents.delete(current.id)
     return null
   }
   const row = { ...current, ...change }
-  if (cmd.sending) await db.eventOutbox.put({ ...cmd, next: { ...(cmd.next ?? {}), ...change } })
+  if (claimed(cmd)) await db.eventOutbox.put({ ...cmd, next: { ...(cmd.next ?? {}), ...change } })
   else await db.eventOutbox.put({ ...cmd, base: row, create: { ...cmd.create, ...change } })
   await db.calendarEvents.put(row)
   return inverseOf(current, change)
 }
 
-/** Cancel a create not yet sent: its command and pending row go. False once it is in flight. */
+/** Cancel a create never sent: its command and pending row go. False once it has been sent. */
 async function cancelCreate(key: string): Promise<boolean> {
   return db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
     const cmd = await db.eventOutbox.get(key)
-    if (!cmd?.create || cmd.sending) return false
+    if (!cmd?.create || claimed(cmd)) return false
     await db.eventOutbox.delete(key)
     await db.calendarEvents.delete(cmd.eventId)
     return true
@@ -163,7 +171,7 @@ export async function createEventUndoable(sub: CalendarSubscription, input: NewE
     if (await cancelCreate(key)) return
     if ((await db.eventOutbox.get(key))?.create) {
       try {
-        await editEvent(row, { delete: true }) // in flight: the delete follows against the answered id
+        await editEvent(row, { delete: true }) // sent once: the delete follows against the answered id
         return
       } catch {
         // answered in the meantime: delete the event it became, below
@@ -205,12 +213,24 @@ export async function undoAssistantEdit(ev: CalendarEvent): Promise<void> {
   })
 }
 
-/** Undo of a delete that was not sent yet: the command goes and the event comes back. */
+/**
+ * Undo of a delete that was not sent yet: the command goes and the event comes back. A pending
+ * event's delete rides on its create (which still goes out), or once the create was answered, on
+ * the follow-up command for the calendar's id (found by UID).
+ */
 export async function cancelEventDelete(ev: CalendarEvent): Promise<boolean> {
   return db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.eventOutbox], async () => {
     const sub = await db.calendarSubscriptions.get(ev.subscriptionId)
-    if (!sub?.connectionId) return false
-    const cmd = await db.eventOutbox.get(commandKey(sub.connectionId, ev.id))
+    const conn = sub?.connectionId
+    if (!conn) return false
+    let cmd = await db.eventOutbox.get(commandKey(conn, ev.id))
+    if (cmd?.create) {
+      if (!('delete' in cmd.patch)) return false
+      await db.eventOutbox.put({ ...cmd, patch: {}, notBefore: Date.now() })
+      await db.calendarEvents.put({ ...cmd.base, ...cmd.next })
+      return true
+    }
+    if (!cmd && ev.id.startsWith(PENDING)) cmd = await db.eventOutbox.filter((c) => c.connectionId === conn && !c.create && c.base.uid === ev.uid && c.base.subscriptionId === ev.subscriptionId).first()
     if (!cmd || cmd.sending || !('delete' in cmd.patch)) return false
     await db.eventOutbox.delete(cmd.key)
     await db.calendarEvents.put(cmd.base)
@@ -303,7 +323,8 @@ async function sendCreate(cmd: EventCommand, create: NewCalendarEvent): Promise<
     await db.calendarEvents.put(res.event)
     const follow = { key: commandKey(cmd.connectionId, res.event.id), connectionId: cmd.connectionId, eventId: res.event.id, rev: res.event.rev ?? '', base: res.event }
     if (latest && 'delete' in latest.patch) {
-      await db.eventOutbox.put({ ...follow, patch: { delete: true }, notBefore: Date.now() })
+      // The delete keeps the Undo window it was given (final review M5).
+      await db.eventOutbox.put({ ...follow, patch: { delete: true }, notBefore: latest.notBefore })
       await db.calendarEvents.delete(res.event.id)
     } else if (latest?.next) {
       await db.eventOutbox.put({ ...follow, patch: latest.next, notBefore: Date.now() })
