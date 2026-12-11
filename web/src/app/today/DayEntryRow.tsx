@@ -78,7 +78,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
   // Only an instance's row drags: a plain habit row carries no drag id (the literal above is what the audit reads).
   const plain = instanceTime ? {} : { 'data-drag-id': undefined }
   const menu = menuAt && instanceTime
-    ? <Suspense fallback={null}><HabitBlockMenu task={task} instance={{ seriesId: task.id, date: today, time: instanceTime, state: 'pending' }} at={instanceTime} x={menuAt.x} y={menuAt.y} onClose={() => setMenuAt(null)} /></Suspense>
+    ? <Suspense fallback={null}><HabitBlockMenu task={task} instance={{ seriesId: task.id, date: today, time: instanceTime, state: 'pending' }} at={time ?? instanceTime} x={menuAt.x} y={menuAt.y} onClose={() => setMenuAt(null)} /></Suspense>
     : null
   const drag = instanceTime ? (e: React.PointerEvent) => dragInstance(e, entryKey, title, slot ?? null, (x, y) => setMenuAt({ x, y })) : undefined
   const amount = habitGoal(task) > 0
