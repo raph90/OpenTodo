@@ -34,7 +34,9 @@ import { useCalendarLiveTasks } from '../lib/allWorkspaces'
 import { t } from '../lib/i18n'
 import { act } from './actionError'
 import { DayColumn, DayHeader, HourGutter } from './calendar/DayColumn'
-import { formatTime, PX_PER_MIN, type Placement, type Preview } from './calendar/grid'
+import { formatTime, type Placement, type Preview } from './calendar/grid'
+import { GridScaleContext } from './calendar/gridScale'
+import { useGridZoom } from './calendar/useGridZoom'
 import { PlanSplit, usePlanActions, usePlanPanel, type PlanActions } from './calendar/PlanPanel'
 import { TapPlaceBar, usePlacementReturn, useTapPlace, type PlaceFrom } from './calendar/tapPlace'
 import { useCalendarKeys } from './calendar/useCalendarKeys'
@@ -164,7 +166,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const [expanded, setExpanded] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // Below 640 px the Week is a vertical agenda grouped by day (time-blocking "Week on a phone").
-  const wide = useWide()
+  const wide = useWide(), zoom = useGridZoom(scroller, mode === 'day' || wide) // the time grid's zoom (fork: calendar-zoom)
   // The Calendar destination remembers Day or Week on this device (ux-overhaul).
   useEffect(() => rememberCalendarMode(mode), [mode])
 
@@ -173,8 +175,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   useLayoutEffect(() => {
     if (!scroller.current) return
     const agenda = mode === 'week' && !wide
-    scroller.current.scrollTop = agenda ? 0 : Math.max(0, prefs.startHour * 60 * PX_PER_MIN - 8)
-  }, [prefs.startHour, mode, wide])
+    scroller.current.scrollTop = agenda ? 0 : Math.max(0, prefs.startHour * 60 * zoom.live.current - 8)
+  }, [prefs.startHour, mode, wide, zoom.live])
 
   /** The planning-list task being placed with the keys, to give focus back to the list after. */
   const placeFrom = useRef<PlaceFrom | null>(null)
@@ -213,7 +215,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // After a placement from the list: focus back on it, or for a tap placement the list itself back (D2).
   usePlacementReturn(placing, placeFrom, scroller, tap.end)
 
-  const { drag, start } = useCalendarDrag({ pxPerMinute: PX_PER_MIN, scroller, onDrop: (id, target) => {
+  const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, onDrop: (id, target) => {
     if (isEventDrag(id)) commitEvent(id, target)
     else if (!commitProjectionDrop(id, target, toHHMM)) commit(id, target)
   } })
@@ -333,8 +335,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
         <PlanSplit gridShown={mode === 'day' || wide}>
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
-        <div ref={scroller} className="add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
-          data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'week' ? t('Week calendar') : t('Day calendar')}>
+        <GridScaleContext value={zoom.scale}><div ref={scroller} className="add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
+          style={{ touchAction: mode === 'day' || wide ? 'pan-x pan-y' : undefined }} data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'week' ? t('Week calendar') : t('Day calendar')}>
           {mode === 'week' && !wide ? (
             <WeekAgenda days={days} today={today} frames={frames} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} selectedId={selectedId} subMap={feeds.subMap} zone={zone}
               onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} />
@@ -344,7 +346,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
               placing={placing} placingTask={placingTask} replanFor={previewing && desktopHead ? rp.ghostsFor : undefined} onSelect={select} onOpen={open} onDragStart={dragStart}
               onTapTime={tap.onTapTime} events={events} eventCommands={eventCommands} />
           )}
-        </div>
+        </div></GridScaleContext>
         {tap.tapping && placingTask && <TapPlaceBar title={placingTask.title} onCancel={() => setPlacing(null)} />}
         </PlanSplit>
 

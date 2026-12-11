@@ -153,6 +153,10 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     function onCancel(e: PointerEvent) {
       if (pending.current && e.pointerId === pending.current.pointerId) end(false)
     }
+    // A second finger makes the gesture a pinch (fork: calendar-zoom Z5): the drag ends without dropping.
+    function onSecondDown(e: PointerEvent) {
+      if (pending.current && e.pointerId !== pending.current.pointerId) end(false)
+    }
     // Escape cancels a lifted drag before any other Escape behaviour (a capturing `calendar` frame).
     const unregister = registerShortcutScope({ scope: 'calendar', capture: true, handlers: { 'calendar.escape': () => { if (!pending.current?.lifted) return false; end(false) } } })
     // While a touch drag is lifted the page must not scroll under the finger.
@@ -169,12 +173,14 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     window.addEventListener('pointermove', onMove, { passive: false })
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('pointerdown', onSecondDown)
     window.addEventListener('click', onClick, true)
     document.addEventListener('touchmove', onTouchMove, { passive: false })
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('pointerdown', onSecondDown)
       unregister()
       window.removeEventListener('click', onClick, true)
       document.removeEventListener('touchmove', onTouchMove)

@@ -1,0 +1,134 @@
+// @vitest-environment happy-dom
+// Ctrl/⌘ + wheel and a two-finger pinch zoom the Day/Week time grid, anchored on the pointer,
+// and leaving the page resets it (fork: calendar-zoom Z2, Z4–Z6).
+import 'fake-indexeddb/auto'
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../lib/db'
+import { getTask } from '../lib/localData'
+import { createTask, resetDeviceId } from '../lib/ops'
+import { render, waitFor } from '../ui/test-utils'
+import { CalendarView } from './CalendarView'
+import { PX_PER_MIN } from './calendar/grid'
+import { resetPanel } from './panel'
+import { resetTaskPage } from './taskPage.testkit'
+
+const DATE = '2026-10-14'
+const originalMedia = window.matchMedia
+
+function viewport(width: number) {
+  window.matchMedia = ((media: string) => ({
+    matches: [...media.matchAll(/(min|max)-width:\s*([\d.]+)(px|rem)/g)].every((m) => {
+      const px = Number(m[2]) * (m[3] === 'rem' ? 16 : 1)
+      return m[1] === 'min' ? width >= px : width <= px
+    }),
+    media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true,
+  })) as typeof window.matchMedia
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 9, 14, 12))
+  await db.delete()
+  await db.open()
+  resetDeviceId()
+  resetPanel()
+  resetTaskPage()
+  localStorage.clear()
+  viewport(1280)
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  window.matchMedia = originalMedia
+  resetPanel()
+})
+
+const hourTop = () => document.querySelectorAll<HTMLElement>('[data-hour-label]')[1].style.top
+const scroller = () => document.querySelector<HTMLElement>('[data-hour-gutter]')!.closest<HTMLElement>('.overflow-auto')!
+function wheel(el: HTMLElement, deltaY: number, mods: { ctrlKey?: boolean; metaKey?: boolean } = {}) {
+  const e = new WheelEvent('wheel', { deltaY, clientY: 300, bubbles: true, cancelable: true, ...mods })
+  // happy-dom's WheelEvent drops ctrlKey/metaKey from its init (a browser keeps them): set them on the event.
+  for (const [k, v] of Object.entries(mods)) Object.defineProperty(e, k, { value: v })
+  act(() => { el.dispatchEvent(e) })
+  return e
+}
+
+describe('calendar zoom (fork: calendar-zoom)', () => {
+  it('Ctrl + wheel over the Week grid makes hours taller and blocks page zoom; a plain wheel only scrolls', async () => {
+    const r = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    expect(hourTop()).toBe('48px')
+    const plain = wheel(scroller(), -100)
+    expect(plain.defaultPrevented).toBe(false)
+    expect(hourTop()).toBe('48px')
+    const zoom = wheel(scroller(), -100, { ctrlKey: true })
+    expect(zoom.defaultPrevented).toBe(true)
+    await waitFor(() => parseFloat(hourTop()) > 48, 'taller hours')
+    wheel(scroller(), -100, { metaKey: true })
+    await waitFor(() => parseFloat(hourTop()) > 55, 'Cmd zooms too')
+    await r.unmount()
+  })
+  it('Ctrl + wheel outside the grid is left to the browser', async () => {
+    const r = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const e = wheel(document.body, -100, { ctrlKey: true })
+    expect(e.defaultPrevented).toBe(false)
+    expect(hourTop()).toBe('48px')
+    await r.unmount()
+  })
+  it('a two-finger pinch spreading to twice the distance doubles the hour height', async () => {
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const el = scroller()
+    const p = (type: string, id: number, y: number) => act(() => { el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: 100, clientY: y, bubbles: true })) })
+    p('pointerdown', 1, 200); p('pointerdown', 2, 300)
+    p('pointermove', 2, 400)
+    p('pointerup', 2, 400); p('pointerup', 1, 200)
+    await waitFor(() => hourTop() === '96px', 'doubled')
+    await r.unmount()
+  })
+  it('leaving the calendar and coming back shows the default height (Z2)', async () => {
+    const a = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    wheel(scroller(), -300, { ctrlKey: true })
+    await waitFor(() => parseFloat(hourTop()) > 48, 'zoomed')
+    await a.unmount()
+    const b = await render(<CalendarView mode="week" date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid again')
+    expect(hourTop()).toBe('48px')
+    await b.unmount()
+  })
+  it('a second finger during a drag cancels the drag, it never drops', async () => {
+    const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
+    // The day column starts at y 0; the block sits where its minutes put it (as calendarResizeStart.test).
+    const y = (minutes: number) => minutes * PX_PER_MIN
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+      if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
+      return box(0, y(24 * 60))
+    })
+    document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${DATE}"]`)
+    const block = r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+    const touch = (target: EventTarget, type: string, pointerId: number, clientY: number) =>
+      act(async () => { target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: 'touch', clientX: 50, clientY })) })
+    // The floating label that follows a lifted drag.
+    const label = () => [...document.querySelectorAll<HTMLElement>('.pointer-events-none.fixed.z-overlay')].find((el) => el.textContent?.startsWith('Write the report'))
+    // One finger: a long press lifts the block, then it is carried three hours down.
+    await touch(block, 'pointerdown', 1, y(10 * 60 + 30))
+    await waitFor(() => !!label(), 'the long press lifts the block')
+    await touch(window, 'pointermove', 1, y(13 * 60 + 30))
+    expect(label()!.textContent).toContain('13:00')
+    // A second finger lands on the grid: a pinch, so the drag ends there, without dropping.
+    await touch(scroller(), 'pointerdown', 2, y(15 * 60))
+    expect(label()).toBeUndefined()
+    await touch(window, 'pointerup', 2, y(15 * 60))
+    await touch(window, 'pointerup', 1, y(13 * 60 + 30))
+    expect((await getTask(id))?.due).toEqual({ date: DATE, time: '10:00' })
+    await r.unmount()
+  })
+})
