@@ -5108,6 +5108,9 @@
   "Default reminders, push notifications on this device, delivery channels and the weekly digest": [
     "web/src/app/settingsSections.ts"
   ],
+  "Default size": [
+    "web/src/app/calendar/CalendarScaleItems.tsx"
+  ],
   "Default theme": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -9513,6 +9516,9 @@
   ],
   "Larger files are refused before they are sent.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Larger time slots": [
+    "web/src/app/calendar/CalendarScaleItems.tsx"
   ],
   "Largest": [
     "web/src/app/AppearanceSection.tsx"
@@ -17669,6 +17675,9 @@
   ],
   "Small · up to 30 min": [
     "web/src/lib/bentoSlots.ts"
+  ],
+  "Smaller time slots": [
+    "web/src/app/calendar/CalendarScaleItems.tsx"
   ],
   "Snooze": [
     "web/src/app/ReminderToasts.tsx"

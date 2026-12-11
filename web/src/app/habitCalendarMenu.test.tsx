@@ -111,7 +111,7 @@ describe('The habit\'s own block', () => {
     const id = await habit()
     const r = await week(id)
     const block = r.container.querySelector(`[data-block="${id}"]`)!
-    await act(async () => { block.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, pointerType: 'touch', button: 0, clientX: 10, clientY: 10 })) })
+    await act(async () => { block.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: 10 })) })
     await waitFor(() => r.container.querySelector(`[data-block="${id}"]`)!.className.includes('opacity-40'), 'the lifted block', 2000)
     // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the menu's hold time (500 ms): the absence of the menu is the behaviour under test
     await act(async () => { await new Promise((res) => setTimeout(res, 300)) })
@@ -345,7 +345,7 @@ describe('A habit\'s instance blocks', () => {
     it('a finger\'s long press lifts the block and moves that instance; no menu opens', async () => {
       const { id, r } = await instanceHabit('day')
       layout(13 * 60, T)
-      const init = { bubbles: true, button: 0, pointerId: 4, pointerType: 'touch', clientX: 50 }
+      const init = { bubbles: true, button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 50 }
       await act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientY: y(13 * 60) + 1 })) })
       // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the long press (350 ms) and the menu's hold (500 ms): the lift, not the menu, is under test
       await act(async () => { await new Promise((res) => setTimeout(res, 600)) })

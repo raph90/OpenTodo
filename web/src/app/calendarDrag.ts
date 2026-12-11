@@ -69,7 +69,7 @@ export interface StartOptions {
  * `onDrop` receives the final target; the caller turns it into one `updateTask` call.
  * `scroller` is the scrollable grid container, scrolled when the pointer nears its edge.
  */
-export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; onDrop: (taskId: string, target: DropTarget) => void }) {
+export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; busy?: React.RefObject<() => boolean>; onDrop: (taskId: string, target: DropTarget) => void }) {
   const [drag, setDragState] = useState<DragState | null>(null)
   /** The latest target, read on drop (state updaters must stay free of side effects). */
   const targetRef = useRef<DropTarget | null>(null)
@@ -78,6 +78,8 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     setDragState(d)
   }, [])
   const pending = useRef<Pending | null>(null)
+  // A press or drag under way (lifted or not) holds the grid's zoom: `grabOffset` is in pixels of its scale (fork: calendar-zoom).
+  if (opts.busy) opts.busy.current = () => pending.current !== null
   const optsRef = useRef(opts)
   optsRef.current = opts
   /** A drag just ended: swallow the click the browser fires next so it does not also open the task. */
@@ -153,6 +155,11 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     function onCancel(e: PointerEvent) {
       if (pending.current && e.pointerId === pending.current.pointerId) end(false)
     }
+    // A second finger makes the gesture a pinch (fork: calendar-zoom Z5): the drag ends without dropping.
+    // Heard in the capture phase: blocks, slot names, frames and markers stop pointerdown before it bubbles to window.
+    function onSecondDown(e: PointerEvent) {
+      if (pending.current && e.pointerId !== pending.current.pointerId) end(false)
+    }
     // Escape cancels a lifted drag before any other Escape behaviour (a capturing `calendar` frame).
     const unregister = registerShortcutScope({ scope: 'calendar', capture: true, handlers: { 'calendar.escape': () => { if (!pending.current?.lifted) return false; end(false) } } })
     // While a touch drag is lifted the page must not scroll under the finger.
@@ -169,12 +176,14 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     window.addEventListener('pointermove', onMove, { passive: false })
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('pointerdown', onSecondDown, true)
     window.addEventListener('click', onClick, true)
     document.addEventListener('touchmove', onTouchMove, { passive: false })
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('pointerdown', onSecondDown, true)
       unregister()
       window.removeEventListener('click', onClick, true)
       document.removeEventListener('touchmove', onTouchMove)
@@ -183,7 +192,8 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
 
   /** Call from a draggable's onPointerDown. */
   const start = useCallback((e: React.PointerEvent, o: StartOptions) => {
-    if (e.button !== 0 || pending.current) return
+    // A pinch's second finger never starts a drag (fork: calendar-zoom Z8): onSecondDown has already cleared `pending`.
+    if (e.button !== 0 || pending.current || (e.pointerType === 'touch' && !e.isPrimary)) return
     if (o.kind !== 'move') e.stopPropagation()
     const p: Pending = {
       taskId: o.taskId, kind: o.kind, pointerId: e.pointerId, pointerType: e.pointerType, startX: e.clientX, startY: e.clientY,
