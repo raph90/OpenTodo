@@ -10054,6 +10054,307 @@
         "x-opentodo-policy": "signed-in"
       }
     },
+    "/api/v1/calendar-sync/connections/{id}/events": {
+      "post": {
+        "description": "create an event in a calendar of the connection: see [Calendar events](https://open-todo.app/docs/api/#calendar-events)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#calendar-sync"
+        },
+        "operationId": "postCalendarSyncConnectionsByIdEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "allDay": false,
+                "calendarUrl": "https://todo.example.com/",
+                "end": {
+                  "date": "2026-11-20",
+                  "time": "example",
+                  "tz": "Europe/Rome"
+                },
+                "start": {
+                  "date": "2026-11-20",
+                  "time": "example",
+                  "tz": "Europe/Rome"
+                },
+                "summary": "example",
+                "uid": "example"
+              },
+              "schema": {
+                "properties": {
+                  "allDay": {
+                    "type": "boolean"
+                  },
+                  "calendarUrl": {
+                    "type": "string"
+                  },
+                  "end": {
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "time": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "tz": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "start": {
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "time": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "tz": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "uid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "allDay",
+                  "calendarUrl",
+                  "summary",
+                  "uid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "event": {
+                    "access": {
+                      "delete": false,
+                      "reason": "example",
+                      "update": false
+                    },
+                    "allDay": false,
+                    "changedBy": {
+                      "kind": "example",
+                      "name": "Ada"
+                    },
+                    "end": {
+                      "date": "2026-11-20",
+                      "time": "example",
+                      "tz": "Europe/Rome"
+                    },
+                    "free": false,
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "location": "example",
+                    "rev": "example",
+                    "start": {
+                      "date": "2026-11-20",
+                      "time": "example",
+                      "tz": "Europe/Rome"
+                    },
+                    "subscriptionId": "00000000-0000-4000-8000-000000000001",
+                    "summary": "example",
+                    "uid": "example"
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "event": {
+                      "properties": {
+                        "access": {
+                          "properties": {
+                            "delete": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "update": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "delete",
+                            "update"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "allDay": {
+                          "type": "boolean"
+                        },
+                        "changedBy": {
+                          "properties": {
+                            "kind": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "end": {
+                          "properties": {
+                            "date": {
+                              "type": "string"
+                            },
+                            "time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "tz": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date"
+                          ],
+                          "type": "object"
+                        },
+                        "free": {
+                          "type": "boolean"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "location": {
+                          "type": "string"
+                        },
+                        "rev": {
+                          "type": "string"
+                        },
+                        "start": {
+                          "properties": {
+                            "date": {
+                              "type": "string"
+                            },
+                            "time": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "tz": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date"
+                          ],
+                          "type": "object"
+                        },
+                        "subscriptionId": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "uid": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "allDay",
+                        "end",
+                        "free",
+                        "id",
+                        "location",
+                        "start",
+                        "subscriptionId",
+                        "summary",
+                        "uid"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "event"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a calendar sync connection event",
+        "tags": [
+          "Calendar sync"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
     "/api/v1/calendar-sync/connections/{id}/events/{eventId}": {
       "delete": {
         "description": "delete an event of a connected calendar: `204`",

@@ -1,8 +1,9 @@
 // Per-goal dashboard (OpenSpec change goals): progress, pace, inline SVG chart
-// against the on-pace line, weighted item breakdown, metric history + log form,
+// against the target line (GoalChart), weighted item breakdown, metric history + log form,
 // sub-goals, and period switcher (week, month, quarter, year, whole goal).
 import { useState, type FormEvent } from 'react'
 import { deleteGoal, logGoalMetric, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
+import { goalChart } from '../../lib/goalChart'
 import type { GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -10,6 +11,7 @@ import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Sele
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
+import { GoalChart } from './GoalChart'
 import { GoalForm } from './GoalForm'
 import { useGoalsModel } from './useGoalsModel'
 
@@ -58,14 +60,7 @@ export function GoalPage({ id }: { id: string }) {
     })())
   }
 
-  const w = 320
-  const h = 100
-  const pts = ev.series
-  const poly = (key: 'progress' | 'expected') => pts.map((p, i) => {
-    const x = pts.length <= 1 ? 0 : (i / (pts.length - 1)) * w
-    const y = h - p[key] * (h - 12) - 6
-    return `${x.toFixed(1)},${y.toFixed(1)}`
-  }).join(' ')
+  const chart = goalChart(goal, model.entries, ev, today)
 
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
@@ -103,15 +98,10 @@ export function GoalPage({ id }: { id: string }) {
         </div>
       </dl>
 
-      {pts.length >= 2 && (
-        <section className="surface-card mb-6 p-4" aria-label={t('Progress over time')}>
-          <h2 className="mb-2 text-meta font-medium text-muted">{t('Progress vs pace')}</h2>
-          <svg viewBox={`0 0 ${w} ${h}`} className="h-28 w-full" role="img" aria-label={t('Progress {pct}% against expected {exp}%', { pct, exp: expPct })}>
-            <polyline fill="none" stroke="currentColor" strokeDasharray="4 4" strokeWidth="1.5" className="text-muted" points={poly('expected')} />
-            <polyline fill="none" stroke="currentColor" strokeWidth="2.5" className="text-accent" points={poly('progress')} />
-          </svg>
-        </section>
-      )}
+      <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Progress over time')}>
+        <h2 className="mb-3 text-body font-semibold text-strong">{t('Progress vs pace')}</h2>
+        <GoalChart chart={chart} />
+      </section>
 
       <section className="mb-6" aria-label={t('Breakdown')}>
         <h2 className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>

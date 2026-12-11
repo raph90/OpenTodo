@@ -9819,6 +9819,49 @@
         "201"
       ]
     },
+    "POST /api/v1/calendar-sync/connections/{id}/events": {
+      "policy": "signed-in",
+      "request": {
+        "allDay": "boolean",
+        "calendarUrl": "string",
+        "end": "object|null?",
+        "end.date": "string",
+        "end.time": "string|null?",
+        "end.tz": "string|null?",
+        "start": "object|null?",
+        "start.date": "string",
+        "start.time": "string|null?",
+        "start.tz": "string|null?",
+        "summary": "string",
+        "uid": "string"
+      },
+      "response": {
+        "event": "object",
+        "event.access": "object|null",
+        "event.access.delete": "boolean",
+        "event.access.reason": "string",
+        "event.access.update": "boolean",
+        "event.allDay": "boolean",
+        "event.changedBy": "object|null",
+        "event.changedBy.kind": "string",
+        "event.changedBy.name": "string",
+        "event.end": "object",
+        "event.end.date": "string",
+        "event.end.time": "string|null",
+        "event.end.tz": "string|null",
+        "event.free": "boolean",
+        "event.id": "string",
+        "event.location": "string",
+        "event.rev": "string",
+        "event.start": "object",
+        "event.start.date": "string",
+        "event.start.time": "string|null",
+        "event.start.tz": "string|null",
+        "event.subscriptionId": "string",
+        "event.summary": "string",
+        "event.uid": "string"
+      }
+    },
     "POST /api/v1/calendar-sync/connections/{id}/events/{eventId}/undo": {
       "policy": "signed-in",
       "response": {

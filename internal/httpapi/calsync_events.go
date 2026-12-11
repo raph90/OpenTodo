@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/OpenTodoApp/opentodo/internal/audit"
 	"github.com/OpenTodoApp/opentodo/internal/calfeed"
@@ -24,6 +25,7 @@ const (
 )
 
 func (s *Server) registerCalendarEventRoutes(mux *routes, gate func(http.HandlerFunc) http.HandlerFunc) {
+	mux.handle("POST /api/v1/calendar-sync/connections/{id}/events", signedIn.DemoDenied(), gate(s.handleCreateCalendarEvent))
 	mux.handle("PATCH /api/v1/calendar-sync/connections/{id}/events/{eventId}", signedIn.DemoDenied(), gate(s.handlePatchCalendarEvent))
 	mux.handle("DELETE /api/v1/calendar-sync/connections/{id}/events/{eventId}", signedIn.DemoDenied(), gate(s.handleDeleteCalendarEvent))
 	mux.handle("POST /api/v1/calendar-sync/connections/{id}/events/{eventId}/undo", signedIn.DemoDenied(), gate(s.handleUndoCalendarEvent))
@@ -129,6 +131,73 @@ func (s *Server) answerEvent(w http.ResponseWriter, r *http.Request, res *calsyn
 	}
 	s.audit.Record(r.Context(), audit.CalendarEventChanged(userFrom(r.Context()).ID, r.PathValue("id"), res.Provider, action, ""))
 	writeJSON(w, http.StatusOK, map[string]any{"event": res.Event, "replaces": res.Replaces})
+}
+
+// eventCreate is the POST body (calendar-event-create D3).
+type eventCreate struct {
+	CalendarURL string        `json:"calendarUrl"`
+	UID         string        `json:"uid"`
+	Summary     string        `json:"summary"`
+	Start       *calfeed.When `json:"start"`
+	End         *calfeed.When `json:"end"`
+	AllDay      bool          `json:"allDay"`
+}
+
+func noZone(tz *string) bool { return tz == nil || *tz == "" }
+
+// newEvent checks a create: it returns the event, or the field at fault and why.
+func (p eventCreate) newEvent() (calsync.NewEvent, string, string) {
+	var ev calsync.NewEvent
+	if strings.TrimSpace(p.CalendarURL) == "" {
+		return ev, "calendarUrl", "send the calendar to create the event in"
+	}
+	if !calsync.ValidUID(p.UID) {
+		return ev, "uid", "send a lower-case UUID made by your device"
+	}
+	s, err := calsync.CleanSummary(p.Summary)
+	if err != nil {
+		return ev, "summary", err.Error()
+	}
+	if p.Start == nil || p.End == nil {
+		return ev, "start", "send start and end"
+	}
+	if !p.AllDay && (noZone(p.Start.TZ) || noZone(p.End.TZ)) {
+		return ev, "start", "a timed event needs tz on start and end"
+	}
+	w, err := calsync.WhenOf(*p.Start, *p.End, p.AllDay)
+	if err != nil {
+		return ev, "start", err.Error()
+	}
+	return calsync.NewEvent{UID: p.UID, Summary: s, When: w}, "", ""
+}
+
+func (s *Server) handleCreateCalendarEvent(w http.ResponseWriter, r *http.Request) {
+	var in eventCreate
+	if err := readJSONLimit(r, &in, maxEventBody); err != nil {
+		badBodyWith(w, err, "invalid_input", `body must be {"calendarUrl": "...", "uid": "...", "summary": "...", "start": {...}, "end": {...}, "allDay": false}`)
+		return
+	}
+	ev, field, msg := in.newEvent()
+	if field != "" {
+		writeFieldError(w, field, msg)
+		return
+	}
+	uid := userFrom(r.Context()).ID
+	if !s.calsyncEventLimiter.allow(uid) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many calendar event changes; try again later")
+		return
+	}
+	res, err := s.calsync.CreateEvent(r.Context(), calsync.CreateRequest{UserID: uid, ConnID: r.PathValue("id"), Calendar: in.CalendarURL, Event: ev})
+	if err != nil {
+		s.eventError(w, err)
+		return
+	}
+	s.audit.Record(r.Context(), audit.CalendarEventChanged(uid, r.PathValue("id"), res.Provider, "created", ""))
+	status := http.StatusCreated
+	if res.Existed {
+		status = http.StatusOK
+	}
+	writeJSON(w, status, map[string]any{"event": res.Event})
 }
 
 // eventMessage is the message of each refusal code; the reason is appended.

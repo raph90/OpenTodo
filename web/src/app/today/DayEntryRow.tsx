@@ -133,7 +133,7 @@ function HabitEntryRow({ entryKey, task, kept, time, instanceTime, hue, project,
           <DayMark state={kept ? 'done' : 'pending'} later={false} size="sm" />
         </button>
       </span>
-      {time && <span data-row-time className="flex h-5 w-(--row-time-w) shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>}
+      {time && <span data-row-time className="flex h-5 shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>}
       <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open data-row-open
         className="flex min-w-0 flex-1 flex-col rounded-control text-start focus-visible:outline-2 focus-visible:outline-focus">
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>

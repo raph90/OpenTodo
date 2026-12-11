@@ -442,9 +442,9 @@ describe('time column (rows-v2 D2, D3)', () => {
     try { return await fn() } finally { vi.useRealTimers() }
   }
 
-  it('the details indent clears the time column only on a row that has the cell', () => atNoon(async () => {
+  it('the details indent is the same with or without the cell (fork: time cell fits its value)', () => atNoon(async () => {
     const timed = await row({ due: { date: '2026-10-14', time: '09:00' } }, { implied: { date: '2026-10-14' }, onExpand: () => {}, expanded: true })
-    expect(timed.container.querySelector('[role="group"]')!.className).toContain('var(--row-time-w)')
+    expect(timed.container.querySelector('[role="group"]')!.className).not.toContain('var(--row-time-w)')
     await timed.unmount()
     const untimed = await row({ due: { date: '2026-10-14' } }, { implied: { date: '2026-10-14' }, onExpand: () => {}, expanded: true })
     expect(untimed.container.querySelector('[data-row-time]')).toBeNull()
@@ -452,12 +452,12 @@ describe('time column (rows-v2 D2, D3)', () => {
     await untimed.unmount()
   }))
 
-  it('A day scans as a schedule: the column sits between the checkbox and the title at the shared width; an untimed row has no cell', () => atNoon(async () => {
+  it('A day scans as a schedule: the column sits between the checkbox and the title, as wide as its value (fork: time cell fits its value); an untimed row has no cell', () => atNoon(async () => {
     const timed = await row({ due: { date: '2026-10-14', time: '09:00' } }, { implied: { date: '2026-10-14' } })
     const cell = timed.container.querySelector('[data-row-time]')!
     expect(cell.previousElementSibling!.hasAttribute('data-row-controls')).toBe(true)
     expect(cell.nextElementSibling!.hasAttribute('data-row-open')).toBe(true)
-    expect(cell.className).toContain('w-(--row-time-w)')
+    expect(cell.className).not.toContain('w-(--row-time-w)')
     expect(visibleText(cell)).toBe('09:00')
     expect(cell.querySelector('[data-time]')!.className).toContain('text-accent')
     expect(cell.querySelector('[data-time]')!.className).toContain('tabular-nums')

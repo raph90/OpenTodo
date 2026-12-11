@@ -5,12 +5,14 @@
 // says why; a failure while online stays visible with Retry and Discard. Loaded with the
 // calendar view (and by refreshEvents when a command is queued), never on the first load.
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useMemo } from 'react'
 import { api, ApiError, isNetworkError } from './api'
 import { db } from './db'
+import { uuid } from './ids'
 import { resettable } from './moduleState'
 import { refreshEvents } from './calendarFeeds'
 import { t } from './i18n'
-import type { CalendarEvent, CalendarEventAccess, CalendarEventPatch, EventCommand } from './types'
+import type { CalendarEvent, CalendarEventAccess, CalendarEventPatch, CalendarSubscription, EventCommand, NewCalendarEvent } from './types'
 
 /** A delete waits this long, so the toast's Undo can cancel it. */
 export const DELETE_DELAY_MS = 8_000
@@ -42,6 +44,46 @@ function returnsTo(base: CalendarEvent, patch: CalendarEventPatch): boolean {
 
 export const commandKey = (connectionId: string, eventId: string) => `${connectionId}:${eventId}`
 
+/** The id of an event made on this device and not yet in the calendar (calendar-event-create D5). */
+const PENDING = 'pending:'
+
+/** What a new event holds besides its calendar and UID. */
+export type NewEventInput = Pick<NewCalendarEvent, 'summary' | 'start' | 'end' | 'allDay'>
+
+/** Events created in this session: UID to the id the server answered with (Undo after the swap). */
+const createdIds = new Map<string, string>()
+
+/**
+ * The calendars a new event can go to (calendar-event-create D1): shown calendars of a connection
+ * with "Edit events in OpenTodo" on whose `caps.create` is true.
+ * @internal
+ */
+export function creatableCalendars(subs: readonly CalendarSubscription[]): CalendarSubscription[] {
+  return subs.filter((s) => s.managed === true && s.enabled && !!s.connectionId && !!s.calendarUrl && s.editEvents === true && s.caps?.create === true)
+}
+
+/** The calendars a new event can go to, live. */
+export function useCreatableCalendars(): CalendarSubscription[] {
+  const subs = useLiveQuery(() => db.calendarSubscriptions.toArray(), [], [] as CalendarSubscription[])
+  return useMemo(() => creatableCalendars(subs), [subs])
+}
+
+/**
+ * Create an event: a pending row shows at once and one create command holds it until it is sent
+ * (offline it waits). The UID is made here, so a create sent again is the same create (D2).
+ */
+export async function createEvent(sub: CalendarSubscription, input: NewEventInput, uid: string = uuid()): Promise<CalendarEvent> {
+  const { connectionId, calendarUrl } = sub
+  if (!connectionId || !calendarUrl) throw new Error('calendar_not_creatable')
+  const row: CalendarEvent = { id: PENDING + uid, subscriptionId: sub.id, uid, summary: input.summary, location: '', start: input.start, end: input.end, allDay: input.allDay, free: false, access: { update: true, delete: true } }
+  await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+    await db.calendarEvents.put(row)
+    await db.eventOutbox.put({ key: commandKey(connectionId, row.id), connectionId, eventId: row.id, rev: '', base: row, patch: {}, create: { calendarUrl, uid, ...input }, notBefore: Date.now() })
+  })
+  void flushEventEdits()
+  return row
+}
+
 /**
  * Change or delete an event: the cached row changes at once and one command per event holds
  * the change (later edits merge, a delete replaces them, an edit back to the start removes
@@ -53,6 +95,10 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
   await db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.eventOutbox], async () => {
     const sub = await db.calendarSubscriptions.get(ev.subscriptionId)
     const current = (await db.calendarEvents.get(ev.id)) ?? ev
+    if (current.id.startsWith(PENDING)) {
+      inverse = await changePending(sub?.connectionId, current, change, now)
+      return
+    }
     if (!sub?.connectionId || !current.rev) throw new Error('event_not_editable')
     const key = commandKey(sub.connectionId, current.id)
     const existing = await db.eventOutbox.get(key)
@@ -76,6 +122,68 @@ export async function editEvent(ev: CalendarEvent, change: EventChange, now = Da
   if (wait) setTimeout(() => void flushEventEdits(), wait + 50)
   else void flushEventEdits()
   return inverse
+}
+
+/**
+ * Has this create been sent at least once? Then it may be in the calendar already (a lost answer,
+ * a failure after the calendar wrote it), whether or not it is in flight now (final review I1).
+ */
+const claimed = (cmd: EventCommand) => !!cmd.sending || cmd.sentAt !== undefined
+
+/**
+ * A change of an event not yet in the calendar (calendar-event-create D5): merged into its create
+ * before it is ever sent (a delete cancels it for good). Once sent, it may have landed: a change
+ * waits in `next` and a delete in `patch`, and both follow the answer (or a refresh that finds the
+ * UID) against the calendar's id; the delete keeps the usual Undo window.
+ */
+async function changePending(connectionId: string | undefined, current: CalendarEvent, change: EventChange, now: number): Promise<CalendarEventPatch | null> {
+  const cmd = connectionId ? await db.eventOutbox.get(commandKey(connectionId, current.id)) : undefined
+  if (!cmd?.create) throw new Error('event_not_editable')
+  if ('delete' in change) {
+    if (claimed(cmd)) await db.eventOutbox.put({ ...cmd, patch: { delete: true }, failed: undefined, notBefore: now + DELETE_DELAY_MS })
+    else await db.eventOutbox.delete(cmd.key)
+    await db.calendarEvents.delete(current.id)
+    return null
+  }
+  const row = { ...current, ...change }
+  if (claimed(cmd)) await db.eventOutbox.put({ ...cmd, next: { ...(cmd.next ?? {}), ...change } })
+  else await db.eventOutbox.put({ ...cmd, base: row, create: { ...cmd.create, ...change } })
+  await db.calendarEvents.put(row)
+  return inverseOf(current, change)
+}
+
+/** Cancel a create never sent: its command and pending row go. False once it has been sent. */
+async function cancelCreate(key: string): Promise<boolean> {
+  return db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+    const cmd = await db.eventOutbox.get(key)
+    if (!cmd?.create || claimed(cmd)) return false
+    await db.eventOutbox.delete(key)
+    await db.calendarEvents.delete(cmd.eventId)
+    return true
+  })
+}
+
+/** Create an event and return its Undo: it cancels the create before it is sent, and deletes the event after. */
+export async function createEventUndoable(sub: CalendarSubscription, input: NewEventInput): Promise<() => Promise<void>> {
+  const row = await createEvent(sub, input)
+  const key = commandKey(sub.connectionId!, row.id)
+  return async () => {
+    if (await cancelCreate(key)) return
+    if ((await db.eventOutbox.get(key))?.create) {
+      try {
+        await editEvent(row, { delete: true }) // sent once: the delete follows against the answered id
+        return
+      } catch {
+        // answered in the meantime: delete the event it became, below
+      }
+    }
+    const id = createdIds.get(row.uid)
+    const now = (id ? await db.calendarEvents.get(id) : undefined)
+      ?? await db.calendarEvents.where('subscriptionId').equals(row.subscriptionId).filter((r) => r.uid === row.uid && !r.id.startsWith(PENDING)).first()
+    if (!now) return
+    await editEvent(now, { delete: true }, Date.now() - DELETE_DELAY_MS) // Undo itself was the wait
+    await flushEventEdits()
+  }
 }
 
 /**
@@ -105,12 +213,24 @@ export async function undoAssistantEdit(ev: CalendarEvent): Promise<void> {
   })
 }
 
-/** Undo of a delete that was not sent yet: the command goes and the event comes back. */
+/**
+ * Undo of a delete that was not sent yet: the command goes and the event comes back. A pending
+ * event's delete rides on its create (which still goes out), or once the create was answered, on
+ * the follow-up command for the calendar's id (found by UID).
+ */
 export async function cancelEventDelete(ev: CalendarEvent): Promise<boolean> {
   return db.transaction('rw', [db.calendarEvents, db.calendarSubscriptions, db.eventOutbox], async () => {
     const sub = await db.calendarSubscriptions.get(ev.subscriptionId)
-    if (!sub?.connectionId) return false
-    const cmd = await db.eventOutbox.get(commandKey(sub.connectionId, ev.id))
+    const conn = sub?.connectionId
+    if (!conn) return false
+    let cmd = await db.eventOutbox.get(commandKey(conn, ev.id))
+    if (cmd?.create) {
+      if (!('delete' in cmd.patch)) return false
+      await db.eventOutbox.put({ ...cmd, patch: {}, notBefore: Date.now() })
+      await db.calendarEvents.put({ ...cmd.base, ...cmd.next })
+      return true
+    }
+    if (!cmd && ev.id.startsWith(PENDING)) cmd = await db.eventOutbox.filter((c) => c.connectionId === conn && !c.create && c.base.uid === ev.uid && c.base.subscriptionId === ev.subscriptionId).first()
     if (!cmd || cmd.sending || !('delete' in cmd.patch)) return false
     await db.eventOutbox.delete(cmd.key)
     await db.calendarEvents.put(cmd.base)
@@ -158,7 +278,7 @@ export function flushEventEdits(): Promise<void> {
 }
 
 let again = false
-resettable('calendarEventEdits', () => { flushing = null; again = false; notice = () => {} })
+resettable('calendarEventEdits', () => { flushing = null; again = false; notice = () => {}; createdIds.clear() })
 
 /** A claim older than this was left by a closed tab or a crash, and is taken again. */
 export const STALE_SEND_MS = 2 * 60_000
@@ -189,9 +309,35 @@ function claimDue(): Promise<EventCommand | null> {
   })
 }
 
+/**
+ * A create (calendar-event-create D5): the pending row is swapped for the calendar's event in one
+ * transaction; a change or a delete made while it was in flight follows against the new id.
+ */
+async function sendCreate(cmd: EventCommand, create: NewCalendarEvent): Promise<boolean> {
+  const res = await api.createCalendarEvent(cmd.connectionId, create)
+  createdIds.set(create.uid, res.event.id)
+  await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
+    const latest = await db.eventOutbox.get(cmd.key)
+    await db.eventOutbox.delete(cmd.key)
+    await db.calendarEvents.delete(cmd.eventId)
+    await db.calendarEvents.put(res.event)
+    const follow = { key: commandKey(cmd.connectionId, res.event.id), connectionId: cmd.connectionId, eventId: res.event.id, rev: res.event.rev ?? '', base: res.event }
+    if (latest && 'delete' in latest.patch) {
+      // The delete keeps the Undo window it was given (final review M5).
+      await db.eventOutbox.put({ ...follow, patch: { delete: true }, notBefore: latest.notBefore })
+      await db.calendarEvents.delete(res.event.id)
+    } else if (latest?.next) {
+      await db.eventOutbox.put({ ...follow, patch: latest.next, notBefore: Date.now() })
+      await db.calendarEvents.put({ ...res.event, ...latest.next })
+    }
+  })
+  return true
+}
+
 /** One command this tab claimed; false stops the loop (offline). */
 async function sendOne(cmd: EventCommand): Promise<boolean> {
   try {
+    if (cmd.create) return await sendCreate(cmd, cmd.create)
     if ('delete' in cmd.patch) {
       await api.deleteCalendarEvent(cmd.connectionId, cmd.eventId, cmd.rev)
       await db.eventOutbox.delete(cmd.key)
@@ -203,6 +349,8 @@ async function sendOne(cmd: EventCommand): Promise<boolean> {
       await db.eventOutbox.delete(cmd.key)
       await db.calendarEvents.delete(res.replaces)
       await db.calendarEvents.put(res.event)
+      // A created event moved by its first edit: its Undo finds the new id.
+      if (createdIds.get(res.event.uid) === res.replaces) createdIds.set(res.event.uid, res.event.id)
       if (latest && 'delete' in latest.patch) {
         // Deleted while the edit was in flight: the delete follows against the new id.
         await db.eventOutbox.put({ ...latest, key: commandKey(cmd.connectionId, res.event.id), eventId: res.event.id, rev: res.event.rev ?? '', base: res.event, sending: false })
@@ -220,7 +368,7 @@ async function sendOne(cmd: EventCommand): Promise<boolean> {
     }
     if (err instanceof ApiError && REFUSED.has(err.status)) {
       await restore(cmd)
-      notice(refusalText(err, cmd.base))
+      notice(cmd.create && err.code === 'calendar_read_only' ? t('This calendar did not accept the event') : refusalText(err, cmd.base))
       void refreshEvents()
       return true
     }
@@ -234,7 +382,9 @@ async function sendOne(cmd: EventCommand): Promise<boolean> {
 async function restore(cmd: EventCommand): Promise<void> {
   await db.transaction('rw', [db.calendarEvents, db.eventOutbox], async () => {
     await db.eventOutbox.delete(cmd.key)
-    await db.calendarEvents.put(cmd.base)
+    // A refused or discarded create leaves nothing; an edit puts the event back as it was.
+    if (cmd.create) await db.calendarEvents.delete(cmd.eventId)
+    else await db.calendarEvents.put(cmd.base)
   })
 }
 
