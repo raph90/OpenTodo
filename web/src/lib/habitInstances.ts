@@ -1,9 +1,11 @@
 // A habit day's instances (OpenSpec change habit-times D3): one per set time, each with its
 // record (habit_instance) or none. Pure: Today, the calendar, slots and the Habits page read it;
 // habitInstanceActions writes through planInstance.
+import { hasInstances } from './habitTimes'
+import type { DayCell } from './habits'
 import { nameId } from './ids'
 import type { Change } from './ops'
-import type { HabitInstance } from './types'
+import type { HabitInstance, Task } from './types'
 
 export type InstanceState = 'pending' | 'done' | 'tiny' | 'skipped'
 
@@ -83,4 +85,19 @@ export function completesDay(list: readonly DayInstance[], changing: DayInstance
 export function planInstance(i: DayInstance, seriesId: string, date: string, patch: Partial<Pick<HabitInstance, 'outcome' | 'moved_to' | 'completed_at'>>, now: number): Change {
   if (i.record && !i.record.deleted_at) return { entity: 'habit_instance', entityId: i.id, patch }
   return { entity: 'habit_instance', entityId: i.id, patch: { series_id: seriesId, date, time: i.time, moved_to: null, outcome: 'open', completed_at: null, created_at: now, deleted_at: null, ...patch } }
+}
+
+/**
+ * The thread's days with each partly done day's share (D6): instances done of the day's times,
+ * set only while some but not all are done. A partly done earlier day is history, so it reads
+ * missed even before the habit's first day record (it would otherwise be blank).
+ */
+export function withShares(cells: DayCell[], series: Task, times: readonly string[], records: readonly HabitInstance[]): DayCell[] {
+  if (!hasInstances(series, times)) return cells
+  return cells.map((c) => {
+    if (c.state === 'upcoming') return c
+    const { done, total } = dayShare(dayInstances(series.id, c.date, times, records))
+    if (done === 0 || done >= total) return c
+    return { ...c, share: { done, total }, ...(c.state === 'blank' && !c.today ? { state: 'missed' as const } : {}) }
+  })
 }

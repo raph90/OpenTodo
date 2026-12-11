@@ -4,7 +4,8 @@
 // the day. Today's mark checks in as the check button does; an earlier day's mark sets
 // or clears that day; every write is the one the rows and the habit's page make.
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { editableDay, habitGoal, habitStats, habitTarget, threadDays, type DayCell, type HabitOptions } from '../../lib/habits'
+import { editableDay, habitGoal, habitStats, habitTarget, type DayCell, type HabitOptions } from '../../lib/habits'
+import { hasInstances } from '../../lib/habitTimes'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
@@ -17,10 +18,10 @@ import { DayMark } from './DayMark'
 import { dayMenuItems } from './DayMenu'
 import { openDayNote } from './dayNoteStore'
 import { openHabitForm } from './habitFormStore'
-import { checkInItems, checkStateOf, onCheck, openHabit, type CheckState } from './HabitRow'
+import { checkInItems, checkStateOf, onCheck, openHabit, threadDaysOf, type CheckState } from './HabitRow'
 import { measureText, threadDayLabel } from './habitText'
-import { checkInWithUndo, pickDay } from './habitUndo'
-import { GROUP_TITLE, type HabitGroup } from './useHabitsModel'
+import { checkInInstanceWithUndo, checkInWithUndo, pickDay } from './habitUndo'
+import { GROUP_TITLE, type HabitGroup, type InstancesView } from './useHabitsModel'
 
 /** The board's columns: the habit, seven days, the streak, the menu. */
 // Compact when the board is narrower than 44 rem (a tablet with the sidebar open), full from there (a container query).
@@ -42,13 +43,16 @@ function Header({ days, today }: { days: readonly string[]; today: string }) {
   )
 }
 
-/** One day of one habit: a toggle where the day can change, a quiet dot where the habit does not repeat. */
-function Day({ series, cell, today, check, goal, unit, note }: { series: Task; cell: DayCell; today: string; check: CheckState; goal: number; unit?: string; note: boolean }) {
+/**
+ * One day of one habit: a toggle where the day can change, a quiet dot where the habit does not repeat.
+ * A habit made of instances (`instances`) fills a partly done day by its share; today's mark and menu act on the next instance (habit-times D6).
+ */
+function Day({ series, cell, today, check, goal, unit, note, instances }: { series: Task; cell: DayCell; today: string; check: CheckState; goal: number; unit?: string; note: boolean; instances: boolean }) {
   const isToday = cell.date === today
   const later = isToday && check === 'later'
   const ref = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState(false)
-  const name = threadDayLabel(cell.date, cell.state, note, goal && cell.amount ? { amount: cell.amount, goal, unit } : undefined)
+  const name = threadDayLabel(cell.date, cell.state, note, goal && cell.amount ? { amount: cell.amount, goal, unit } : undefined, cell.share)
   const kept = cell.state === 'done' || cell.state === 'tiny'
   // A times-per-week habit offers today and every earlier day (fork: target-habit-log).
   const target = !!habitTarget(series)
@@ -56,8 +60,10 @@ function Day({ series, cell, today, check, goal, unit, note }: { series: Task; c
   if (!active || (!target && (cell.state === 'blank' || cell.state === 'upcoming') && !later)) {
     return <span role="img" aria-label={name} data-board-cell={cell.date} data-state={cell.state} className="flex justify-center"><span className="h-1.5 w-1.5 rounded-full bg-(--border-color-strong)" /></span>
   }
-  const share = goal > 0 ? Math.min(1, (cell.amount ?? 0) / goal) : undefined
+  const share = goal > 0 ? Math.min(1, (cell.amount ?? 0) / goal) : cell.share && !kept ? cell.share.done / cell.share.total : undefined
+  const next = isToday && instances && check !== 'kept'
   const tap = () => {
+    if (next) return act(checkInInstanceWithUndo(series.id, null))
     if (isToday) return act(onCheck(series, check))
     if (goal > 0) return openSetAmount(series.id, cell.date)
     act(pickDay(series.id, cell.date, kept ? 'clear' : 'done'))
@@ -69,7 +75,7 @@ function Day({ series, cell, today, check, goal, unit, note }: { series: Task; c
     ...(target && goal === 0 && check === 'due' && cell.state !== 'skipped' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => act(pickDay(series.id, today, 'skipped')) }] : []),
     ...(recorded || target ? [{ kind: 'action' as const, id: 'note', label: t('Note…'), icon: 'pencil' as const, onSelect: () => openDayNote(series.id, today) }] : []),
   ]
-  const items = isToday ? [...checkInItems(series, check, today), ...todayExtra]
+  const items = isToday ? [...checkInItems(series, check, today, { instances }), ...todayExtra]
     : goal > 0 ? [] : dayMenuItems(cell, (c) => act(pickDay(series.id, cell.date, c)), () => openDayNote(series.id, cell.date))
   const onMenu = (e: MouseEvent) => {
     if (!items.length) return
@@ -89,9 +95,10 @@ function Day({ series, cell, today, check, goal, unit, note }: { series: Task; c
   )
 }
 
-function BoardRow({ series, rows, today, opts, hue }: { series: Task; rows: readonly Task[]; today: string; opts?: HabitOptions; hue: HueName }) {
+function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task; rows: readonly Task[]; today: string; opts?: HabitOptions; hue: HueName; instances?: InstancesView }) {
   const title = series.title || t('Untitled')
-  const days = useMemo(() => threadDays(series, rows, today, opts), [series, rows, today, opts])
+  const days = useMemo(() => threadDaysOf(series, rows, today, opts, instances), [series, rows, today, opts, instances])
+  const multi = !!instances && hasInstances(series, instances.timesOf(series))
   const stats = useMemo(() => habitStats(series, rows, today, opts), [series, rows, today, opts])
   const notes = useMemo(() => noteDatesOf(series, rows), [series, rows])
   const check = checkStateOf(series, rows, today, opts)
@@ -99,7 +106,7 @@ function BoardRow({ series, rows, today, opts, hue }: { series: Task; rows: read
   const facts = [series.habit_anchor, measureText(stats, series.habit_unit)].filter(Boolean).join(' · ')
   const streak = stats?.current ?? 0
   const items = [
-    ...checkInItems(series, check, today),
+    ...checkInItems(series, check, today, { instances: multi }),
     { kind: 'action' as const, id: 'open', label: t('Open'), icon: 'panel-right' as const, onSelect: () => openHabit(series.id) },
     { kind: 'action' as const, id: 'edit', label: t('Edit…'), icon: 'pencil' as const, onSelect: () => openHabitForm({ taskId: series.id }) },
   ]
@@ -110,6 +117,8 @@ function BoardRow({ series, rows, today, opts, hue }: { series: Task; rows: read
     if (e.key !== ' ') return
     e.preventDefault()
     if (check === 'kept' && e.shiftKey) return
+    // A habit made of instances checks in the next one (habit-times D6).
+    if (multi && check !== 'kept') return act(checkInInstanceWithUndo(series.id, null, e.shiftKey))
     act(check === 'kept' || !e.shiftKey ? onCheck(series, check) : checkInWithUndo(series.id, true))
   }
   return (
@@ -125,7 +134,7 @@ function BoardRow({ series, rows, today, opts, hue }: { series: Task; rows: read
           </span>
         </button>
         </Tooltip>
-        {days.map((c) => <Day key={c.date} series={series} cell={c} today={today} check={check} goal={goal} unit={series.habit_unit} note={notes.has(c.date)} />)}
+        {days.map((c) => <Day key={c.date} series={series} cell={c} today={today} check={check} goal={goal} unit={series.habit_unit} note={notes.has(c.date)} instances={multi} />)}
         <span className={`flex items-center justify-center gap-0.5 text-meta tabular-nums ${streak > 0 ? 'text-hue font-semibold' : 'text-faint'}`}
           data-board-streak={streak}>
           <Icon name="flame" size="xs" />{streak}
@@ -138,12 +147,14 @@ function BoardRow({ series, rows, today, opts, hue }: { series: Task; rows: read
   )
 }
 
-export function HabitBoard({ groups, rowsOf, hue, today, opts }: {
+export function HabitBoard({ groups, rowsOf, hue, today, opts, instances }: {
   groups: readonly { g: HabitGroup; items: readonly Task[] }[]
   rowsOf: (t: Task) => readonly Task[]
   hue: (t: Task) => HueName
   today: string
   opts?: HabitOptions
+  /** The times and instance records of habits made of instances (habit-times D6). */
+  instances?: InstancesView
 }) {
   const days = useMemo(() => {
     const d = new Date(`${today}T00:00:00Z`)
@@ -156,7 +167,7 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts }: {
         <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mt-2">
           <ListGroupHeader title={GROUP_TITLE[g]()} />
           <ul className="space-y-0.5">
-            {items.map((x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} />)}
+            {items.map((x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} />)}
           </ul>
         </section>
       ))}

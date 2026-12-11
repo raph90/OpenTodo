@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { occurrenceId } from '../../lib/ids'
+import { instanceId } from '../../lib/habitInstances'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { act } from 'react'
 import { click, minWidthPx, render, waitFor } from '../../ui/test-utils'
@@ -182,6 +183,51 @@ describe('the board\'s right-click menu', () => {
     expect(item('Tiny version')).not.toBeNull()
     await click(item('Skipped')!)
     await waitFor(() => cell(stretch, '2026-11-10')!.dataset.state === 'skipped', 'skipped')
+    await r.unmount()
+  })
+})
+
+describe('a habit with times on the board (habit-times D6)', () => {
+  it('a partly done earlier day is a share-filled mark, missed; today\'s mark checks in the next instance', async () => {
+    const h = await habit('Stretch', 'every day', '2026-11-09', { habit_times: ['09:00', '13:00', '18:00'] })
+    const { checkInInstance } = await import('../../lib/habitInstanceActions')
+    await checkInInstance(h, '09:00', false, { today: '2026-11-10' })
+    await checkInInstance(h, '13:00', false, { today: '2026-11-10' })
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(h, '2026-11-10'), 'the board')
+    expect(cell(h, '2026-11-10')!.dataset.state).toBe('missed')
+    expect(cell(h, '2026-11-10')!.getAttribute('aria-label')).toContain('2 of 3')
+    await click(cell(h, '2026-11-11')!)
+    await waitFor(async () => (await db.habitInstances.get(instanceId(h, '2026-11-11', '09:00')))?.outcome === 'done', 'next instance')
+    await r.unmount()
+  })
+
+  it('the partly done day draws its share; today\'s right-click menu and the row menu act on the next instance', async () => {
+    const h = await habit('Stretch', 'every day', '2026-11-11', { habit_times: ['09:00', '13:00', '18:00'] })
+    const { checkInInstance } = await import('../../lib/habitInstanceActions')
+    await checkInInstance(h, '09:00', false, { today: '2026-11-11' })
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => cell(h, '2026-11-11')?.getAttribute('aria-label')?.includes('1 of 3') ?? false, 'today 1 of 3')
+    expect(cell(h, '2026-11-11')!.querySelector('[data-ring="partial"]')).not.toBeNull()
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    act(() => { cell(h, '2026-11-11')!.dispatchEvent(e) })
+    const item = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((m) => m.textContent?.includes(label)) ?? null
+    await waitFor(() => !!item('Check in next'), 'the instance menu')
+    await click(item('Check in next')!)
+    await waitFor(async () => (await db.habitInstances.get(instanceId(h, '2026-11-11', '13:00')))?.outcome === 'done', '13:00 checked in')
+    await waitFor(() => cell(h, '2026-11-11')?.getAttribute('aria-label')?.includes('2 of 3') ?? false, 'today 2 of 3')
+    await r.unmount()
+  })
+
+  it('below 640 px the row\'s thread reads the partly done day', async () => {
+    width = 600
+    const h = await habit('Stretch', 'every day', '2026-11-09', { habit_times: ['09:00', '13:00', '18:00'] })
+    const { checkInInstance } = await import('../../lib/habitInstanceActions')
+    await checkInInstance(h, '09:00', false, { today: '2026-11-10' })
+    const r = await render(<HabitsScreen />)
+    const day = () => document.querySelector<HTMLElement>(`[data-habit-row="${h}"] [data-thread] [aria-label*="10 November"]`)
+    await waitFor(() => day()?.getAttribute('aria-label')?.includes('1 of 3') ?? false, 'the row thread')
+    expect(document.querySelector(`[data-habit-row="${h}"] [data-thread] [data-mark="partial"]`)).not.toBeNull()
     await r.unmount()
   })
 })

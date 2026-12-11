@@ -5,8 +5,9 @@
 // the focused row checks in and Shift+Space logs the tiny version; a long press on the
 // button logs it too, and the button's menu offers both. The title opens the habit page.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { habitGoal, habitStep, habitTarget, threadDays, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitGoal, habitStep, habitTarget, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { targetThread } from '../../lib/habitTargets'
+import { withShares } from '../../lib/habitInstances'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
@@ -21,6 +22,7 @@ import { TargetBar } from './TargetBar'
 import { openSetAmount } from './amountStore'
 import { CheckInNote } from './CheckInNote'
 import { openDayNote } from './dayNoteStore'
+import type { InstancesView } from './useHabitsModel'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
 export type CheckState = 'kept' | 'due' | 'later'
@@ -123,13 +125,19 @@ export function CheckButton({ series, state, today, compact = false }: { series:
   )
 }
 
-export function HabitRow({ series, rows, stats, hue, today, opts }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions }) {
+/** The thread's days, each partly done day of a habit made of instances with its share (habit-times D6). */
+export function threadDaysOf(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions, instances?: InstancesView): DayCell[] {
+  const days = threadDays(series, rows, today, opts)
+  return instances ? withShares(days, series, instances.timesOf(series), instances.records) : days
+}
+
+export function HabitRow({ series, rows, stats, hue, today, opts, instances }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions; instances?: InstancesView }) {
   const state = checkStateOf(series, rows, today, opts)
   const measure = measureText(stats, series.habit_unit)
   const title = series.title || t('Untitled')
   // A target habit's thread is its period's bar (habit-targets D5).
   const bar = habitTarget(series) ? targetThread(series, rows, today, opts) : null
-  const thread = bar ? <TargetBar thread={bar} /> : <Thread days={threadDays(series, rows, today, opts)} today={today} notes={noteDatesOf(series, rows)}
+  const thread = bar ? <TargetBar thread={bar} /> : <Thread days={threadDaysOf(series, rows, today, opts, instances)} today={today} notes={noteDatesOf(series, rows)}
     goal={habitGoal(series) || undefined} unit={series.habit_unit}
     onPick={(date, c) => act(pickDay(series.id, date, c))} onNote={(date) => openDayNote(series.id, date)} />
   const onKey = (e: KeyboardEvent<HTMLLIElement>) => {

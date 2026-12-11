@@ -65,6 +65,8 @@ export interface DayCell {
   today: boolean
   /** An amount habit's summed amount of the day, when it has any (habit-targets D3). */
   amount?: number
+  /** A habit made of instances: the day's instances done of its times, when partly done (habit-times D6). */
+  share?: { done: number; total: number }
 }
 
 // ---- the Habits switch (habits-home D1) ----

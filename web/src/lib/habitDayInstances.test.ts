@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { completesDay, dayInstances, dayShare, instanceId, nextPending, planInstance } from './habitInstances'
-import type { HabitInstance } from './types'
+import { completesDay, dayInstances, dayShare, instanceId, nextPending, planInstance, withShares } from './habitInstances'
+import type { DayCell } from './habits'
+import type { HabitInstance, Task } from './types'
 
 const D = '2026-11-14'
 const rec = (time: string, outcome: HabitInstance['outcome'], moved_to: string | null = null): HabitInstance =>
@@ -49,5 +50,23 @@ describe('a habit day\'s instances (habit-times D3)', () => {
     })
     const [r] = dayInstances('h', D, times, [rec('09:00', 'open', '10:00')])
     expect(planInstance(r, 'h', D, { outcome: 'done', completed_at: 6 }, 6).patch).toEqual({ outcome: 'done', completed_at: 6 })
+  })
+})
+
+describe('the thread\'s shares (habit-times D6)', () => {
+  const times = ['09:00', '13:00', '18:00']
+  const cells: DayCell[] = [{ date: '2026-11-13', state: 'blank', today: false }, { date: D, state: 'pending', today: true }]
+  const series = { id: 'h', habit_times: times } as unknown as Task
+
+  it('sets the share of a partly done day only; a blank earlier day with some done reads missed', () => {
+    const y = { ...rec('09:00', 'done'), id: instanceId('h', '2026-11-13', '09:00'), date: '2026-11-13' }
+    const out = withShares(cells, series, times, [y, rec('09:00', 'done'), rec('13:00', 'done'), rec('18:00', 'done')])
+    expect(out[0]).toEqual({ date: '2026-11-13', state: 'missed', today: false, share: { done: 1, total: 3 } })
+    expect(out[1].share).toBeUndefined() // all done: no share
+  })
+
+  it('leaves a habit without its own times as it was', () => {
+    const legacy = { id: 'h' } as unknown as Task
+    expect(withShares(cells, legacy, times, [rec('09:00', 'done')])).toBe(cells)
   })
 })
