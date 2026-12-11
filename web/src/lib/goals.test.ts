@@ -180,4 +180,32 @@ describe('goalChart: the progress chart against its target line', () => {
     expect(past.today).toBeNull()
     expect(past.status.pace).toBe(10)
   })
+
+  it('a finished goal reads like the Pace card: on pace, or reached when the target is met', () => {
+    const g = mkGoal({ start_date: '2026-01-01', target_date: '2026-03-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg', done_at: 5 })
+    const missed = goalChart(g, [entry('2026-02-01', 86)], win(g, '2026-02-01'), '2026-02-01')
+    expect(missed.status.state).toBe('on')
+    const met = goalChart(g, [entry('2026-02-01', 79)], win(g, '2026-02-01'), '2026-02-01')
+    expect(met.status.state).toBe('reached')
+    // Done after the end date, short of the target: still on pace, as the card says.
+    expect(goalChart(g, [entry('2026-02-01', 86)], win(g, '2026-04-01'), '2026-04-01').status.state).toBe('on')
+    // Not done: the same readings are behind.
+    const open = { ...g, done_at: 0 }
+    expect(goalChart(open, [entry('2026-02-01', 86)], win(open, '2026-02-01'), '2026-02-01').status.state).toBe('behind')
+  })
+
+  it('an ended goal that is not done is judged against its target', () => {
+    const g = mkGoal({ start_date: '2026-01-01', target_date: '2026-03-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
+    const c = goalChart(g, [entry('2026-02-20', 85)], win(g, '2026-04-01'), '2026-04-01')
+    expect(c.today).toBeNull()
+    expect(c.status).toMatchObject({ now: 85, pace: 80, delta: 5, state: 'behind' })
+  })
+
+  it('a one-day goal is due at the target on that day', () => {
+    const g = mkGoal({ start_date: '2026-04-01', target_date: '2026-04-01' })
+    const c = goalChart(g, [], win(g, '2026-04-01', 0.4), '2026-04-01')
+    expect(c.status).toMatchObject({ now: 40, pace: 100, state: 'behind' })
+    const m = mkGoal({ start_date: '2026-04-01', target_date: '2026-04-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
+    expect(goalChart(m, [entry('2026-04-01', 85)], win(m, '2026-04-01'), '2026-04-01').status.pace).toBe(80)
+  })
 })

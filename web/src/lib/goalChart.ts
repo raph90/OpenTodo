@@ -71,7 +71,9 @@ function lineAt(line: readonly GoalChartPoint[], date: string): number | null {
   if (line.length === 0) return null
   const [a, b] = [line[0], line[line.length - 1]]
   const span = daysBetween(a.date, b.date)
-  if (span <= 0 || date <= a.date) return a.value
+  // A one-day line is due at its end value on that day.
+  if (span <= 0) return b.value
+  if (date <= a.date) return a.value
   if (date >= b.date) return b.value
   return a.value + ((b.value - a.value) * daysBetween(a.date, date)) / span
 }
@@ -186,6 +188,8 @@ export function goalChart(
     const better = (d: number) => (higherIsBetter ? d : -d)
     const eps = metric ? Math.abs((finalTarget ?? 0) - (goal.metric_kind === 'running_average' ? 0 : goal.metric_start ?? 0)) * 0.01 : 0.5
     if (finalTarget !== null && better(nowValue - finalTarget) >= 0 && goal.metric_kind !== 'running_average') state = 'reached'
+    // A finished goal is on pace, as the page's Pace card says (`onPace` in goals.ts).
+    else if (goal.done_at > 0) state = 'on'
     else if (Math.abs(delta) <= eps || (level && better(delta) > 0)) state = 'on'
     else state = better(delta) > 0 ? 'ahead' : 'behind'
   } else if (nowValue !== null) {

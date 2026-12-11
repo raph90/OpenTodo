@@ -37,7 +37,7 @@ describe('the goal chart', () => {
     expect(document.querySelector('[data-goal-target]')).not.toBeNull()
     expect(document.querySelector('[data-goal-actual]')).not.toBeNull()
     expect(document.querySelector('[data-goal-today]')).not.toBeNull()
-    expect(document.querySelector('[data-goal-target-label]')?.textContent).toBe('80 kg · 1 Mar')
+    expect(document.querySelector('[data-goal-target-label]')?.textContent).toBe('80 kg')
     const status = document.querySelector('[data-goal-status]')!
     expect(status.getAttribute('data-goal-status')).toBe('behind')
     expect(status.textContent).toBe('Today 86 kg · on pace 84.7 kg · 1.3 kg behind pace')
@@ -58,8 +58,30 @@ describe('the goal chart', () => {
     const r = await render(<GoalPage id={id} />)
     await waitFor(() => document.querySelector('[data-goal-status]') !== null, 'status')
     expect(document.querySelectorAll('[data-goal-point]')).toHaveLength(2)
-    expect(document.querySelector('[data-goal-target-label]')?.textContent).toMatch(/^100\s?% · 1 Mar$/)
+    expect(document.querySelector('[data-goal-target-label]')?.textContent).toMatch(/^100\s?%$/)
     expect(document.querySelector('[data-goal-status]')?.getAttribute('data-goal-status')).toBe('behind')
+    await r.unmount()
+  })
+
+  it('keeps the target label left of the Today line when today is near the end, at the edge otherwise', async () => {
+    const mk = () => createGoal({ title: 'Lose weight', start_date: '2026-01-01', target_date: '2026-03-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
+    vi.setSystemTime(new Date(2026, 1, 23, 12, 0)) // 90 % of the range
+    let id = await mk()
+    await logGoalMetric(id, '2026-02-20', 85)
+    let r = await render(<GoalPage id={id} />)
+    await waitFor(() => document.querySelector('[data-goal-target-label]') !== null, 'label')
+    const late = document.querySelector<HTMLElement>('[data-goal-target-label]')!
+    expect(late.style.right).toMatch(/^calc\(/)
+    expect(late.className).not.toContain('inset-e-0')
+    await r.unmount()
+
+    vi.setSystemTime(new Date(2026, 0, 25, 12, 0)) // 41 % of the range
+    id = await mk()
+    r = await render(<GoalPage id={id} />)
+    await waitFor(() => document.querySelector('[data-goal-target-label]') !== null, 'label')
+    const early = document.querySelector<HTMLElement>('[data-goal-target-label]')!
+    expect(early.style.right).toBe('')
+    expect(early.className).toContain('inset-e-0')
     await r.unmount()
   })
 })

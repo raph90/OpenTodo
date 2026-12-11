@@ -34,10 +34,11 @@ function chartStatus(c: Chart): string {
   return parts.join(' · ')
 }
 
-function targetText(c: Chart): string | null {
+/** The target as "80 kg · 1 Mar" for the summary; the plot label drops the date (the x axis shows it). */
+function targetText(c: Chart, withDate: boolean): string | null {
   if (c.targetValue === null) return null
   const v = chartValue(c, c.targetValue)
-  return c.targetDate ? `${v} · ${formatShort(c.targetDate)}` : v
+  return withDate && c.targetDate ? `${v} · ${formatShort(c.targetDate)}` : v
 }
 
 export function GoalChart({ chart: c }: { chart: Chart }) {
@@ -57,8 +58,9 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
   const first = c.actual[0]
   const last = c.actual[n - 1]
   const status = chartStatus(c)
-  const target = targetText(c)
-  const summary = [status, target && t('Target {value}', { value: target })].filter(Boolean).join('. ')
+  const target = targetText(c, false)
+  const targetFull = targetText(c, true)
+  const summary = [status, targetFull && t('Target {value}', { value: targetFull })].filter(Boolean).join('. ')
   const tip = (i: number) => `${formatShort(c.actual[i].date)} · ${chartValue(c, c.actual[i].value)}`
   const dotsAll = n <= 40
 
@@ -88,6 +90,8 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
   const todayX = c.today ? x(c.today) : null
   const paceY = c.status.pace !== null && c.today ? y(c.status.pace) : null
   const targetY = c.targetValue !== null ? y(c.targetValue) : null
+  // Near the end the label would sit on the Today line and the pace dot: right-align it to the left of the line.
+  const labelLeftOfToday = todayX !== null && todayX > 80
   const activeX = active !== null && c.actual[active] ? x(c.actual[active].date) : null
 
   return (
@@ -127,11 +131,11 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
               <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-(--ot-border-input) bg-surface" style={{ left: `${todayX}%`, top: `${paceY}%` }} data-goal-pace-dot />
             )}
             {target && targetY !== null && (
-              <span className={`absolute inset-e-0 whitespace-nowrap rounded-chip bg-surface/85 px-1.5 text-hint font-medium tabular-nums text-default ${targetY < 14 ? 'translate-y-1' : '-translate-y-[calc(100%+4px)]'}`}
-                style={{ top: `${targetY}%` }} data-goal-target-label>{target}</span>
+              <span className={`absolute ${labelLeftOfToday ? '' : 'inset-e-0 '}whitespace-nowrap rounded-chip bg-surface/85 px-1.5 text-hint font-medium tabular-nums text-default ${targetY < 14 ? 'translate-y-1' : '-translate-y-[calc(100%+4px)]'}`}
+                style={labelLeftOfToday ? { top: `${targetY}%`, right: `calc(${100 - todayX}% + 6px)` } : { top: `${targetY}%` }} data-goal-target-label>{target}</span>
             )}
           </div>
-          <div className="absolute inset-0" onKeyDown={move}>
+          <div className="absolute inset-0" role="group" aria-label={t('Progress over time')} onKeyDown={move}>
             {c.actual.map((p, i) => {
               const on = active === i
               const shown = dotsAll || i === n - 1 || on
