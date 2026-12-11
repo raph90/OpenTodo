@@ -8,7 +8,7 @@ import { occurrenceId } from './ids'
 import type { Change } from './ops'
 import { moveDates, occurrenceFields, recordDate, standOn } from './recurring'
 import { planActOn } from './seriesPlan'
-import type { Task } from './types'
+import type { HabitTally, Task } from './types'
 
 /** What a past day can be set to (habits-home D6). */
 export type DayChoice = 'done' | 'tiny' | 'skipped' | 'clear'
@@ -16,14 +16,24 @@ export type DayChoice = 'done' | 'tiny' | 'skipped' | 'clear'
 /**
  * Setting a past scheduled day (D6): Done, Tiny and Skipped write that date's
  * record (the derived id of the piece whose range holds it) without moving the
- * series; Clear tombstones it so the day reads as missed. Null when there is
- * nothing to write (Clear on a day without a record).
+ * series; Clear tombstones it so the day reads as missed. On an amount habit
+ * Clear also zeroes the day's `tallies` (as a Subtract does), since the day
+ * follows them: without that it would read done again from the amounts. Null
+ * when there is nothing to write (Clear on a day without a record or tallies).
+ * Callers that write the tallies themselves (planAmount) pass none.
  */
-export function planPastDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string): Change[] | null {
+export function planPastDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string, tallies: readonly HabitTally[] = []): Change[] | null {
   const piece = pieceFor(series, tasks, date)
   const id = occurrenceId(piece.id, date)
   const existing = tasks.find((x) => x.id === id && !x.deleted_at)
-  if (choice === 'clear') return existing ? [{ entity: 'task', entityId: id, patch: { deleted_at: now } }] : null
+  if (choice === 'clear') {
+    const changes: Change[] = existing ? [{ entity: 'task', entityId: id, patch: { deleted_at: now } }] : []
+    if (habitGoal(series) > 0) {
+      const ids = new Set(lineageOf(series, tasks).map((p) => p.task.id))
+      for (const x of tallies) if (x.date === date && ids.has(x.series_id) && !x.deleted_at && x.count > 0) changes.push({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } })
+    }
+    return changes.length ? changes : null
+  }
   const state = { completed_at: now, skipped: choice === 'skipped', tiny: choice === 'tiny' }
   if (existing) return [{ entity: 'task', entityId: id, patch: state }]
   return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today), ...state } }]

@@ -248,3 +248,38 @@ func TestHabitTargetsAndAmounts(t *testing.T) {
 		t.Fatalf("gym numbers = %+v", g)
 	}
 }
+
+// Clear on an amount habit's past day also zeroes that day's tallies, as the
+// app's Clear does (web habitLog.ts planPastDay): the day reads from them, so a
+// record tombstone alone leaves it done. A day with tallies and no record clears too.
+func TestLogHabitClearAmountDay(t *testing.T) {
+	f := newFixture(t)
+	f.task("u1", "water", "Water", map[string]any{"recurrence": "every day", "habit": true, "habit_amount": 8, "due": map[string]any{"date": "2026-10-12"}})
+	rec := opsync.OccurrenceID("water", "2026-10-10")
+	f.task("u1", rec, "Water", map[string]any{"series_id": "water", "occurrence_date": "2026-10-10", "due": map[string]any{"date": "2026-10-10"}, "completed_at": 1})
+	tally := func(id, date string, count int) {
+		f.put("u1", "habit_tally", id, map[string]any{"series_id": "water", "date": date, "device": "d", "count": count, "created_at": 1, "deleted_at": nil})
+	}
+	tally("t-record", "2026-10-10", 8)
+	tally("t-only", "2026-10-09", 8)
+	tally("t-other", "2026-10-08", 8)
+	counts := func() map[string]float64 {
+		rows, _ := f.sync.List(t.Context(), "u1", "habit_tally", false)
+		out := map[string]float64{}
+		for _, x := range rows {
+			out[x.String("id")] = x.Number("count")
+		}
+		return out
+	}
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "water", "date": "2026-10-10", "state": "clear"})
+	if r := f.get("u1", rec); r != nil && !r.Deleted() {
+		t.Fatalf("record not cleared: %v", r)
+	}
+	if c := counts(); c["t-record"] != 0 || c["t-only"] != 8 || c["t-other"] != 8 {
+		t.Fatalf("tallies after clearing the 10th = %v", c)
+	}
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "water", "date": "2026-10-09", "state": "clear"})
+	if c := counts(); c["t-only"] != 0 || c["t-other"] != 8 {
+		t.Fatalf("tallies after clearing the 9th = %v", c)
+	}
+}
