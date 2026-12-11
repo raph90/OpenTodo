@@ -29,7 +29,7 @@ import type { DayChoice } from './habitLog'
 import { planLog, planPastDay, planUncheck } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 import { dayInstances, planInstance } from './habitInstances'
-import { habitTimesOf, hasInstances, normaliseTimes, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
+import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
 function lastScheduledBefore(series: Task, today: string): string | null {
@@ -336,14 +336,31 @@ export async function setPastDay(seriesId: string, date: string, choice: DayChoi
  * instance to it, Clear removes every instance record of the day. None for any other habit.
  */
 async function dayInstanceChanges(series: Task, date: string, choice: DayChoice, now: number): Promise<Change[]> {
-  if (choice !== 'done' && choice !== 'tiny' && choice !== 'clear') return []
-  const reminders = await db.reminders.where('task_id').equals(series.id).toArray()
-  const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
-  if (!hasInstances(series, times)) return []
-  const records = (await db.habitInstances.where('series_id').equals(series.id).toArray()).filter((r) => r.date === date && !r.deleted_at)
+  const day = await instanceDay(series, date)
+  if (!day) return []
+  const { times, records, reminders } = day
+  // Every whole-day choice answers the moved instances: their one-off reminders go with it (D5).
+  const quiet = movedQuiet(records, reminders, now)
+  if (choice !== 'done' && choice !== 'tiny' && choice !== 'clear') return quiet
   // Clear: every live record of the day, a stand-in or dropped orphan included.
-  if (choice === 'clear') return records.map((r) => ({ entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } }))
-  return dayInstances(series.id, date, times, records).filter((i) => i.state !== choice).map((i) => planInstance(i, series.id, date, { outcome: choice, completed_at: now }, now))
+  if (choice === 'clear') return [...records.map((r) => ({ entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } })), ...quiet]
+  return [...dayInstances(series.id, date, times, records).filter((i) => i.state !== choice).map((i) => planInstance(i, series.id, date, { outcome: choice, completed_at: now }, now)), ...quiet]
+}
+
+/** A habit day made of instances: its times, live records and reminders; null for any other habit. */
+async function instanceDay(series: Task, date: string) {
+  const reminders = (await db.reminders.where('task_id').equals(series.id).toArray()).filter((r) => !r.deleted_at)
+  const times = habitTimesOf(series, reminders)
+  if (!hasInstances(series, times)) return null
+  const records = (await db.habitInstances.where('series_id').equals(series.id).toArray()).filter((r) => r.date === date && !r.deleted_at)
+  return { times, records, reminders }
+}
+
+/** The live one-off reminders of the day's moved instances, deleted (habit-times D5). */
+function movedQuiet(records: readonly { id: string; moved_to: string | null }[], reminders: readonly Reminder[], now: number): Change[] {
+  const live = new Set(reminders.map((r) => r.id))
+  return records.filter((r) => r.moved_to && live.has(instanceReminderId(r.id)))
+    .map((r) => ({ entity: 'reminder', entityId: instanceReminderId(r.id), patch: { deleted_at: now } }))
 }
 
 /**
@@ -417,11 +434,9 @@ export async function uncheckToday(seriesId: string, now = Date.now(), today = l
  * moved one turns open and keeps its moved_to. None for any other habit.
  */
 async function reopenLastInstance(series: Task, today: string, now: number): Promise<Change[]> {
-  const reminders = await db.reminders.where('task_id').equals(series.id).toArray()
-  const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
-  if (!hasInstances(series, times)) return []
-  const records = (await db.habitInstances.where('series_id').equals(series.id).toArray()).filter((r) => r.date === today && !r.deleted_at)
-  const last = dayInstances(series.id, today, times, records)
+  const day = await instanceDay(series, today)
+  if (!day) return []
+  const last = dayInstances(series.id, today, day.times, day.records)
     .filter((i) => i.record && (i.state === 'done' || i.state === 'tiny'))
     .sort((a, b) => (a.record!.completed_at ?? 0) - (b.record!.completed_at ?? 0) || (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
     .at(-1)
@@ -432,5 +447,9 @@ async function reopenLastInstance(series: Task, today: string, now: number): Pro
 
 /** Skip today (habits-complete D5): the current occurrence skipped as a repeating task's Skip does, with an Undo offer. */
 export async function skipToday(seriesId: string, opts: { now?: number; today?: string } = {}) {
-  return actOnOccurrenceUndoable(seriesId, null, { kind: 'skip' }, opts)
+  const series = await db.tasks.get(seriesId)
+  const day = series ? await instanceDay(series, opts.today ?? logicalToday()) : null
+  // A habit made of instances: its moved instances' one-off reminders go in the skip's batch (D5).
+  const quiet = day ? movedQuiet(day.records, day.reminders, opts.now ?? Date.now()) : []
+  return actOnOccurrenceUndoable(seriesId, null, { kind: 'skip' }, quiet.length ? { ...opts, also: async () => quiet } : opts)
 }

@@ -222,3 +222,19 @@ it('the habit page\'s Check in and Tiny version act on the next instance', async
   expect((await db.tasks.get(h))!.due!.date).toBe(T)
   await r.unmount()
 })
+
+// I2: a whole-day choice takes back a moved instance's one-off reminder, in its batch (D5).
+it('Skip this day, Done, Tiny and Clear take back a moved instance\'s one-off reminder; Undo restores it', async () => {
+  for (const choice of ['skip', 'done', 'tiny', 'clear'] as const) {
+    await db.delete(); await db.open(); await db.meta.put({ key: 'userId', value: 'u1' }); resetDeviceId()
+    const h = await reminding()
+    if (choice === 'clear') await checkInInstance(h, '09:00', false, { today: T })
+    await moveInstance(h, '18:00', '19:00', { today: T })
+    const rid = instanceReminderId(instanceId(h, T, '18:00'))
+    expect((await db.reminders.get(rid))?.deleted_at ?? null).toBeNull()
+    const r = choice === 'skip' ? await skipToday(h, { today: T }) : await setPastDay(h, T, choice, Date.now(), T)
+    expect((await db.reminders.get(rid))?.deleted_at, choice).toBeTruthy()
+    await undoBatch(r!.entry!.id)
+    expect((await db.reminders.get(rid))?.deleted_at ?? null, `${choice} undone`).toBeNull()
+  }
+})
