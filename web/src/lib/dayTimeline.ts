@@ -38,6 +38,7 @@ const LAST = '99:99'
 /** A habit's reminder times and how many of them today already covers (fork: habit-reminder-instances). */
 export interface HabitInstances {
   /** The habit's reminder times, "HH:MM", in order; two or more make one entry each. */
+  moved?: (id: string, time: string) => string
   timesOf: (habit: Task) => readonly string[]
   /** How many of those times are done today: an amount habit's steps so far; 0 otherwise. */
   doneOf: (habit: Task) => number
@@ -63,10 +64,10 @@ export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>,
     const times = instances ? [...instances.timesOf(task)].sort() : []
     if (times.length >= 2) {
       const done = Math.max(0, Math.floor(instances!.doneOf(task)))
-      for (const at of times.slice(done)) out.push({ kind: 'habit', key: `habit:${task.id}@${at}`, time: at, part, kept: false, task })
+      for (const at of times.slice(done)) out.push({ kind: 'habit', key: `habit:${task.id}@${at}`, time: instances?.moved?.(task.id, at) ?? at, part, kept: false, task })
       continue
     }
-    if (time || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time, part, kept: kept.has(task.id), task })
+    if (time || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time: time && instances?.moved ? instances.moved(task.id, time) : time, part, kept: kept.has(task.id), task })
   }
   return out
 }

@@ -25,6 +25,15 @@ export interface DayInstance {
 
 export const instanceId = (seriesId: string, date: string, time: string): string => nameId('habit-instance', `${seriesId}:${date}:${time}`)
 
+/** Display overrides for a day's scheduled times, keyed independently of the destination. */
+export function movedTimes(records: readonly HabitInstance[], date: string) {
+  const moves = new Map<string, string>()
+  for (const r of records) {
+    if (r.date === date && !r.deleted_at && r.moved_to && r.outcome === 'open') moves.set(r.id, r.moved_to)
+  }
+  return (id: string, time: string) => moves.size ? moves.get(instanceId(id, date, time)) ?? time : time
+}
+
 /** Which of `times` a habit reminder serves: the habit's own reminder the first, its n-th later reminder the n-th (-1: none). */
 export const timeReminderIndex = (seriesId: string, times: readonly string[], reminderId: string): number =>
   [habitReminderId(seriesId), ...times.slice(1).map((_, n) => habitExtraReminderId(seriesId, n + 1))].indexOf(reminderId)

@@ -283,8 +283,8 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
           // A projected occurrence (series-occurrences D3): read-only, in the overlap layout like an event.
           // Dragged by an editor, it moves this occurrence alone (series-exceptions D4).
           return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block" onSelect={onSelect}
-            className={selectedId === b.id ? 'ring-2 ring-accent' : ''}
-            onDrag={(e) => onDragStart(e, { taskId: pj.projection.id, kind: 'move', grabOffset: e.clientY - e.currentTarget.getBoundingClientRect().top })} style={{
+            className={draggingId === b.id ? 'opacity-40' : selectedId === b.id ? 'ring-2 ring-accent' : ''} // tone-lint-allow: dragged block ghost
+            onDrag={(e) => onDragStart(e, { taskId: pj.projection.id, habitDate: pj.projection.instance || pj.projection.movableReminder ? pj.projection.date : undefined, kind: 'move', grabOffset: e.clientY - e.currentTarget.getBoundingClientRect().top })} style={{
             top: b.start * PX_PER_MIN, height: Math.max(MIN_BLOCK_MINUTES * PX_PER_MIN, (b.end - b.start) * PX_PER_MIN),
             insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`,
           }} />
@@ -297,7 +297,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         const task = taskMap.get(b.id)
         const block = day.blocks.get(b.id)
         if (!task || !block) return null
-        return <TaskBlock key={b.id} b={b} block={block} task={task} date={day.date} past={isPast} hue={hueOf(task)} selected={selectedId === b.id}
+        return <TaskBlock isToday={isToday} key={b.id} b={b} block={block} task={task} date={day.date} past={isPast} hue={hueOf(task)} selected={selectedId === b.id}
           dragging={draggingId === b.id} movesTo={replan?.movesTo.get(b.id)} onSelect={onSelect} onOpen={onOpen} onDragStart={onDragStart} />
       })}
 
@@ -335,7 +335,8 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
 }
 
 /** One task block: drag to move, drag its upper edge to change the start or its lower edge the end, double-click to open. */
-function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesTo, onSelect, onOpen, onDragStart }: {
+function TaskBlock({ isToday, b, block, task, date, past, hue, selected, dragging, movesTo, onSelect, onOpen, onDragStart }: {
+  isToday: boolean
   b: PlacedBlock
   block: NonNullable<ReturnType<DayData['blocks']['get']>>
   task: Task
@@ -377,6 +378,10 @@ function TaskBlock({ b, block, task, date, past, hue, selected, dragging, movesT
         if (task.completed_at) return
         // The lowest few pixels resize the end, the highest few the start (GitHub issue 355); the rest moves the block.
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+        if (task.habit && isToday) {
+          onDragStart(e, { taskId: b.id, kind: 'move', habitDate: date, grabOffset: e.clientY - rect.top })
+          return
+        }
         const zone = resizeZone(rect.height, e.pointerType)
         if (e.clientY >= rect.bottom - zone) onDragStart(e, { taskId: b.id, kind: 'resize', blockStart: block.start, blockDate: date })
         else if (e.clientY <= rect.top + zone) onDragStart(e, { taskId: b.id, kind: 'resize-start', blockEnd: block.start + (task.estimate_minutes || DEFAULT_BLOCK_MINUTES), blockDate: date })

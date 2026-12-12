@@ -6,6 +6,8 @@ import { dueToInstant, hhmmOf, logicalToday, todayISO } from './dates'
 import { resolveReminder, type ReminderPhrase } from './nlp/reminders'
 import { CLOCK_OFFSET_META, HLC_META, hlcLast, hlcNow, hlcReceive, hlcSeed, hlcSeedOffset, wins } from './hlc'
 import { compatibleRule, firstOccurrence, parseRule } from './recurrence'
+import { habitFireAt, habitTimesOf, hasInstances } from './habitTimes'
+import { timeReminderIndex } from './habitInstances'
 import { deadlineFireAt, relativeFireAt } from './reminderTime'
 import { defaultReminderChanges } from './defaultReminder'
 import { withSectorClears } from './sectorWrites'
@@ -685,11 +687,24 @@ async function reminderFollowUps(changes: Change[]): Promise<Change[]> {
   for (const { entity, entityId, patch } of changes) {
     if (entity !== 'task' || !('due' in patch || 'deadline' in patch)) continue
     const reminders = await db.reminders.where('task_id').equals(entityId).toArray()
+    const due = (patch.due ?? null) as Task['due']
+    let moves: HabitInstance[] = []
+    let times: readonly string[] = []
+    if (due?.time && reminders.some((r) => !r.deleted_at && r.kind === 'relative' && !written.has(r.id))) {
+      const task = await db.tasks.get(entityId)
+      if (task?.habit) {
+        times = habitTimesOf({ ...task, due }, reminders)
+        // Separate check-ins already have one-off replacements.
+        if (!hasInstances(task, times)) moves = await db.habitInstances.where('series_id').equals(entityId).toArray()
+      }
+    }
     for (const r of reminders) {
       if (r.deleted_at || written.has(r.id)) continue
       let fireAt: number | null
-      if (r.kind === 'relative' && 'due' in patch) fireAt = relativeFireAt((patch.due ?? null) as Task['due'], r.offset_minutes)
-      else if (r.kind === 'deadline' && 'deadline' in patch) fireAt = deadlineFireAt((patch.deadline ?? null) as string | null, r.offset_minutes)
+      if (r.kind === 'relative' && 'due' in patch) {
+        const time = times.length > 1 ? times[timeReminderIndex(entityId, times, r.id)] : due?.time
+        fireAt = due && moves.length ? habitFireAt(entityId, due, time, r.offset_minutes, moves) : relativeFireAt(due, r.offset_minutes)
+      } else if (r.kind === 'deadline' && 'deadline' in patch) fireAt = deadlineFireAt((patch.deadline ?? null) as string | null, r.offset_minutes)
       else continue
       const p: Record<string, unknown> = { fire_at: fireAt }
       if (fireAt !== r.fire_at) {

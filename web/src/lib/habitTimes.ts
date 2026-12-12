@@ -6,7 +6,7 @@ import { habitExtraReminderId, habitReminderId, hhmmOf, MAX_REMIND_ALSO, minutes
 import { nameId } from './ids'
 import type { Change } from './ops'
 import { dueInstant, relativeFireAt } from './reminderTime'
-import type { Due, Reminder, Task } from './types'
+import type { Due, HabitInstance, Reminder, Task } from './types'
 
 export const MAX_HABIT_TIMES = 1 + MAX_REMIND_ALSO
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -37,8 +37,16 @@ export type RemindBefore = null | 0 | 5 | 10 | 15 | 30
 const BEFORE = [0, 5, 10, 15, 30] as const
 const reminderIds = (taskId: string) => [habitReminderId(taskId), ...Array.from({ length: MAX_REMIND_ALSO }, (_, n) => habitExtraReminderId(taskId, n + 1))]
 
+/** Shared check-ins keep the regular offset on each reminder. Only the firing
+ * for the matching date and scheduled time follows a move. */
+export function habitFireAt(id: string, due: Due, time: string | undefined, offset: number | null, records: readonly HabitInstance[]) {
+  const move = records.find((r) => r.series_id === id && r.date === due.date && r.time === time && !r.deleted_at && r.outcome === 'open')
+  if (!move?.moved_to || !due.time || !time) return relativeFireAt(due, offset)
+  return relativeFireAt({ ...due, time: move.moved_to }, (offset ?? 0) - (minutesOf(time) - minutesOf(due.time)))
+}
+
 /** One reminder per time, all the same minutes before it (habit-times D5): the first time's is the habit's own reminder. */
-export function planTimesReminders(taskId: string, due: Due, times: readonly string[], before: RemindBefore, reminders: readonly Reminder[], now: number): Change[] {
+export function planTimesReminders(taskId: string, due: Due, times: readonly string[], before: RemindBefore, reminders: readonly Reminder[], now: number, moves: readonly HabitInstance[] = []): Change[] {
   const base = due.time ? minutesOf(due.time) : null
   const out: Change[] = []
   reminderIds(taskId).forEach((id, k) => {
@@ -49,7 +57,7 @@ export function planTimesReminders(taskId: string, due: Due, times: readonly str
       return
     }
     const off = minutesOf(time) - base - before
-    const fire = relativeFireAt(due, off)
+    const fire = habitFireAt(taskId, due, time, off, moves)
     if (own && !own.deleted_at && own.kind === 'relative' && own.offset_minutes === off && own.fire_at === fire) return
     out.push({ entity: 'reminder', entityId: id, patch: own
       ? { kind: 'relative', offset_minutes: off, fire_at: fire, delivered_at: null, dismissed_at: null, deleted_at: null }

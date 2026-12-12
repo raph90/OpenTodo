@@ -7,7 +7,8 @@
 import { liveQuery, type Subscription } from 'dexie'
 import { badgeMode, onBadgeModeChange, shellBadge } from './appBadge'
 import { calendarTasks } from './calendar'
-import { addDaysISO, currentDateTime, currentDayStart, localDueOf, logicalToday, viewedTask, viewerZone } from './dates'
+import { addDaysISO, currentDateTime, currentDayStart, localDueOf, logicalDay, logicalToday, viewedTask, viewerZone } from './dates'
+import { occurrenceId } from './ids'
 import { reminderBody } from './reminderBody'
 import { groupUpcoming, todayList, upcomingList, withoutArchived } from './dayLists'
 import { monthGrid } from './month'
@@ -19,7 +20,7 @@ import { deadlineDatesOn } from './deadlineDates'
 import { encryptionSnapshot, onEncryptionChange } from './e2ee'
 import { publishGeofences } from './geofences'
 import { has, publishWidget, scheduleReminders, shell, shellVisible, type ShellPermission, type ShellReminder, type ShellWidgetData, type ShellWidgetDetails } from './shell'
-import { heldAway, inQuietProject, type ProjectLink } from './reminderWatcher'
+import { heldAway, inQuietProject, skippedHabitDay, type ProjectLink } from './reminderWatcher'
 import { instanceQuiet } from './habitInstances'
 import { syncQuickAddReply } from './shellQuickAdd'
 import { currentUserId } from './sharing'
@@ -67,6 +68,11 @@ export function shellReminders(reminders: readonly Reminder[], tasks: readonly T
     const task = byId.get(r.task_id)
     if (!task || task.deleted_at || task.completed_at) continue
     if (inQuietProject(task.project_id, projectById)) continue
+    // A one-off or snoozed reminder can still point at the skipped day.
+    if (task.habit) {
+      const day = byId.get(occurrenceId(task.id, logicalDay(r.fire_at)))
+      if (skippedHabitDay(day)) continue
+    }
     if (instanceQuiet(task, r.id, r.fire_at, (id) => instanceById.get(id))) continue
     const item: ShellReminder = { id: r.id, taskId: r.task_id, fireAt: r.fire_at }
     if (opts.titles && !opts.encrypted) {

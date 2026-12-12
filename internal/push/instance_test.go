@@ -70,3 +70,22 @@ func TestInstanceReminderQuiet(t *testing.T) {
 		})
 	}
 }
+
+func TestSkippedDayQuietsOnlyThatDaysReminders(t *testing.T) {
+	e := newTestEnv(t)
+	s := e.service()
+	*e.clock = time.Date(2026, 11, 26, 14, 0, 0, 0, time.UTC)
+	e.apply(t, "u1", map[string]map[string]any{
+		"task:h": {"title": "Stretch", "habit": true},
+		"task:" + ids.NameID("occurrence", "h:2026-11-26"): {"series_id": "h", "completed_at": 1, "skipped": true},
+		"reminder:r": {"task_id": "h", "kind": "absolute", "fire_at": e.clock.UnixMilli()},
+	})
+	for want := 0; want <= 1; want++ {
+		got, err := s.dueReminders(context.Background(), e.clock.UnixMilli())
+		if err != nil || len(got) != want {
+			t.Fatalf("want %d reminders, got %v, err %v", want, got, err)
+		}
+		*e.clock = e.clock.AddDate(0, 0, 1)
+		e.apply(t, "u1", map[string]map[string]any{"reminder:r": {"fire_at": e.clock.UnixMilli()}})
+	}
+}
