@@ -27,6 +27,6 @@ A goal is a dated target ("Run a half marathon by June", "Keep sleep above 7 hou
 - **Habits**: share of completed periods kept between the window's start and end dates, using the habit's own kept rule (no carry-over, current period excluded until it ends).
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
 - **Metrics**: total (entries add up), latest value (towards target, up or down), or running average (periods kept above or below a threshold).
-- **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
+- **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
 
 Every goal computes its weighted average (capped at 100%), compares it against elapsed time (**On pace** / **Behind pace**), plots progress vs pace, and lets you switch the window between **Week**, **Month**, **Quarter**, **Year**, and **Whole goal**.

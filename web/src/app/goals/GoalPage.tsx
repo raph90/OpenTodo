@@ -219,7 +219,7 @@ function SubgoalWeight({ parentId, item }: { parentId: string; item: GoalItemSco
             if (e.key === 'Escape') setValue(String(item.weight))
           }} />
       </label>
-      {changed && <Button type="submit" variant="secondary" size="sm">{t('Save')}</Button>}
+      {changed && <Button type="submit" variant="secondary" size="sm">{t('Save weight')}</Button>}
     </form>
   )
 }

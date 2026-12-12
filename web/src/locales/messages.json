@@ -16229,7 +16229,6 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
-    "web/src/app/goals/GoalPage.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
     "web/src/app/locations/LocationEditor.tsx",
@@ -16311,6 +16310,9 @@
   "Save view": [
     "web/src/app/palette/registry.ts",
     "web/src/app/views/SaveViewCard.tsx"
+  ],
+  "Save weight": [
+    "web/src/app/goals/GoalPage.tsx"
   ],
   "Saved": [
     "web/src/app/routines/RoutineEditor.tsx"
