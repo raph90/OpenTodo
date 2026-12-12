@@ -3856,6 +3856,7 @@
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/SubProjects.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Collection URL": [
@@ -6809,6 +6810,7 @@
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/SubProjects.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Expected \"&\" or \"|\" before \"{before}\" at position {pos}": [
@@ -13114,6 +13116,9 @@
   ],
   "One task, or one task per line": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "Ongoing": [
+    "web/src/app/goals/goalDates.ts"
   ],
   "Only": [
     "web/src/app/away/AwayDialog.tsx",

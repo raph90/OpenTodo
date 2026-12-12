@@ -88,7 +88,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
   }
 
   const todayX = c.today ? x(c.today) : null
-  const paceY = c.status.pace !== null && c.today ? y(c.status.pace) : null
+  const paceY = c.status.pace !== null && c.today && c.today >= c.target[0].date && c.today <= c.target[c.target.length - 1].date ? y(c.status.pace) : null
   const targetY = c.targetValue !== null ? y(c.targetValue) : null
   // Near the end the label would sit on the Today line and the pace dot: right-align it to the left of the line.
   const labelLeftOfToday = todayX !== null && todayX > 80

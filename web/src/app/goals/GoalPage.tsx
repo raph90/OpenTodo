@@ -12,6 +12,7 @@ import { act } from '../actionError'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
 import { GoalChart } from './GoalChart'
+import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
@@ -50,13 +51,13 @@ export function GoalPage({ id }: { id: string }) {
 
   const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.created_at - a.created_at)
 
-  const chart = goalChart(goal, model.entries, ev, today)
+  const chart = goalChart(goal, model.entries, ev, today, period)
 
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
       <PageHeader
         title={goal.title}
-        meta={`${goal.start_date ?? '–'} → ${goal.target_date ?? '–'}`}
+        meta={goalDates(goal)}
         actions={(
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>{t('Edit')}</Button>

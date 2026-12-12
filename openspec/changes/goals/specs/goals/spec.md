@@ -68,6 +68,20 @@ A goal SHALL display its progress, dates, on-pace status (progress compared with
 ### Requirement: Goals screen and per-goal page
 While Goals is on, the Goals space SHALL open a Goals screen listing active goals (with progress, dates and on-pace status) and a folded Completed group, plus a per-goal dashboard showing progress, pace, chart, breakdown, metric history (when configured) and sub-goals. Every action SHALL be reachable by keyboard alone and work offline.
 
+#### Scenario: Ongoing goal
+- **WHEN** a goal has no target date
+- **THEN** its list row and dashboard show “Ongoing” in place of a date range
+
+#### Scenario: Fold subgoals
+- **WHEN** a user folds an active goal in the sidebar with the chevron or keyboard
+- **THEN** its descendants stay hidden on this device until expanded
+- **AND** open goals without an active parent appear at the top level
+
+#### Scenario: Calendar chart bounds
+- **WHEN** a user chooses Week, Month, Quarter or Year
+- **THEN** the chart shows the entire current calendar period, even for ongoing goals
+- **AND** scoring and the goal's own dates remain unchanged
+
 #### Scenario: Keyboard navigation on Goals screen
 - **WHEN** a user navigates the Goals screen and opens a goal using only the keyboard
 - **THEN** every control (create, edit, log metric, switch period, mark done) is reachable and operable
