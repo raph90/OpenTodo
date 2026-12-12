@@ -87,7 +87,10 @@ export function openTaskPage(id: string, origin?: { from: string; label?: string
   if (TASK_PATH.test(here)) {
     if (origin) trail = { from: origin.from, label: origin.label ?? '', ids: [], scroll: 0, list: true, depth: 0 }
     const was = (history.state ?? {}) as PageEntry
-    navigate({ view: 'task', id }, { replace: step })
+    // Scope changes reopen the same series. Keep its explicit task view without carrying it to other tasks.
+    const current = parseRoute(here)
+    const asTask = current.view === 'task' && current.id === id && current.asTask
+    navigate({ view: 'task', id, asTask }, { replace: step })
     // Stamp the new entry with how far it sits above the trail's first page, for Esc.
     const depth = trail?.depth ?? 0
     if (depth > 0 && was.taskTrail === depth && currentAddress() !== here && location.pathname === `/task/${id}`) {

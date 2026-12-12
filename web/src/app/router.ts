@@ -477,6 +477,8 @@ export const NOTES_VIEW_KEY = 'opentodo.notes.view'
  * whose presentation options live there (display-mode D2).
  */
 export function addressOf(loc: Pick<Location, 'pathname' | 'search'>): string {
+  // Reload and Back must preserve Open as a task on a habit series.
+  if (loc.pathname.startsWith('/task/') && new URLSearchParams(loc.search).get('as') === 'task') return `${loc.pathname}?as=task`
   // The Notes page's Graph mode is its address (notes-graph-page D1); its other parameters are not.
   if ((loc.pathname === '/notes' || loc.pathname.startsWith('/notes/')) && new URLSearchParams(loc.search).get('view') === 'graph') return `${loc.pathname}?view=graph`
   // A routine's page keeps ?run=<run> (routines-editor-page D1), so a reload shows the run.
