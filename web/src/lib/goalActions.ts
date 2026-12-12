@@ -1,10 +1,10 @@
 // Goal write actions (OpenSpec change goals, design D1): every write goes
-// through mutateMany (the op log), works offline, and clamps sub-goal dates in
+// through mutate or mutateMany (the op log), works offline, and clamps sub-goal dates in
 // the same batch when a parent's dates narrow.
 import { db } from './db'
 import { nameId, uuid } from './ids'
-import { mutateMany, type Change } from './ops'
-import type { Goal } from './types'
+import { mutate, mutateMany, type Change } from './ops'
+import type { Goal, GoalMetricEntry } from './types'
 
 export interface GoalInput {
   title: string
@@ -113,4 +113,17 @@ export async function logGoalMetric(goalId: string, date: string, value: number,
     patch: { goal_id: goalId, date, value, note, created_at: now, deleted_at: null },
   }])
   return id
+}
+
+// Do not overwrite another device's changes to fields the user left alone.
+export async function editGoalMetric(original: GoalMetricEntry, date: string, value: number, note: string): Promise<void> {
+  const patch: Record<string, unknown> = {}
+  if (date !== original.date) patch.date = date
+  if (value !== original.value) patch.value = value
+  if (note !== original.note) patch.note = note
+  if (Object.keys(patch).length) await mutate('goal_metric_entry', original.id, patch)
+}
+
+export function deleteGoalMetric(id: string): Promise<void> {
+  return mutate('goal_metric_entry', id, { deleted_at: Date.now() })
 }

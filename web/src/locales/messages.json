@@ -3128,6 +3128,7 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
     "web/src/app/locations/LocationEditor.tsx",
@@ -4893,6 +4894,7 @@
     "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/editorCommands.ts",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/review/CloseDay.tsx",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/task-list/InlineEditor.tsx",
@@ -5151,6 +5153,7 @@
     "web/src/app/calendar/FrameBand.tsx",
     "web/src/app/desk/DeskDialog.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/task-detail/CommentsTab.tsx",
@@ -5252,6 +5255,9 @@
   ],
   "Delete this comment?": [
     "web/src/app/task-detail/CommentsTab.tsx"
+  ],
+  "Delete this entry?": [
+    "web/src/app/goals/MetricHistory.tsx"
   ],
   "Delete this safety copy?": [
     "web/src/app/RestoreSection.tsx"
@@ -5961,6 +5967,7 @@
     "web/src/app/calendar/FrameBand.tsx",
     "web/src/app/desk/DeskDialog.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/profile/ProfileSection.tsx",
     "web/src/app/task-detail/CommentsTab.tsx",
     "web/src/app/task-detail/TimeTab.tsx",
@@ -10153,7 +10160,7 @@
     "web/src/app/palette/BarParts.tsx"
   ],
   "Log entry": [
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/MetricHistory.tsx"
   ],
   "Log the tiny version": [
     "web/src/app/calendar/habitBlockMenu.tsx",
@@ -10583,7 +10590,7 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Metric history": [
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/MetricHistory.tsx"
   ],
   "Microphone access is blocked. Allow the microphone for OpenTodo in the phone’s settings, then try again.": [
     "web/src/lib/voice/controller.ts"
@@ -12328,7 +12335,7 @@
     "web/src/page/NotePageScreen.tsx"
   ],
   "Note (optional)": [
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/MetricHistory.tsx"
   ],
   "Note actions": [
     "web/src/app/notes/NoteRow.tsx"
@@ -16229,6 +16236,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
     "web/src/app/locations/LocationEditor.tsx",
@@ -20592,6 +20600,9 @@
   "This query uses more nesting than the builder shows. Edit it as text below.": [
     "web/src/app/filter/FilterBuilder.tsx"
   ],
+  "This removes the reading and its note from the goal’s history.": [
+    "web/src/app/goals/MetricHistory.tsx"
+  ],
   "This request is not allowed here.": [
     "web/src/lib/i18n/errors.ts"
   ],
@@ -22312,7 +22323,7 @@
   ],
   "Value": [
     "web/src/app/filter/ConditionEditor.tsx",
-    "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/routines/words.tsx",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -26002,7 +26013,8 @@
     "web/src/app/assistant/blocks/TaskBlock.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
     "web/src/app/habits/habitText.ts",
-    "web/src/app/task-detail/Subtasks.tsx"
+    "web/src/app/task-detail/Subtasks.tsx",
+    "web/src/app/task-list/ProjectHabitRow.tsx"
   ],
   "{done} of {total} done": [
     "web/src/lib/slots.ts"

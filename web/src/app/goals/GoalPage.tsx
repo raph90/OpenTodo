@@ -1,8 +1,8 @@
 // Per-goal dashboard (OpenSpec change goals): progress, pace, inline SVG chart
 // against the target line (GoalChart), weighted item breakdown, metric history + log form,
 // sub-goals, and period switcher (week, month, quarter, year, whole goal).
-import { useState, type FormEvent } from 'react'
-import { deleteGoal, logGoalMetric, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
+import { useState } from 'react'
+import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
 import { goalChart } from '../../lib/goalChart'
 import type { GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
@@ -13,6 +13,7 @@ import { navigate } from '../router'
 import { useToday } from '../useViews'
 import { GoalChart } from './GoalChart'
 import { GoalForm } from './GoalForm'
+import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
 
 const PERIODS: { id: GoalPeriod; label: () => string }[] = [
@@ -29,8 +30,6 @@ export function GoalPage({ id }: { id: string }) {
   const goal = model.goals.find((g) => g.id === id)
   const [period, setPeriod] = useState<GoalPeriod>('whole')
   const [editing, setEditing] = useState(false)
-  const [metricVal, setMetricVal] = useState('')
-  const [metricNote, setMetricNote] = useState('')
   const [linkKind, setLinkKind] = useState<'habit' | 'project' | 'label'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
@@ -49,16 +48,6 @@ export function GoalPage({ id }: { id: string }) {
   const expPct = Math.round(ev.expectedPace * 100)
   const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
-
-  const submitMetric = (e: FormEvent) => {
-    e.preventDefault()
-    if (metricVal === '' || Number.isNaN(Number(metricVal))) return
-    act((async () => {
-      await logGoalMetric(goal.id, today, Number(metricVal), metricNote.trim())
-      setMetricVal('')
-      setMetricNote('')
-    })())
-  }
 
   const chart = goalChart(goal, model.entries, ev, today)
 
@@ -152,25 +141,7 @@ export function GoalPage({ id }: { id: string }) {
         </form>
       </section>
 
-      {goal.metric_kind && (
-        <section className="mb-6" aria-label={t('Metric history')}>
-          <h2 className="mb-2 text-meta font-medium text-muted">{t('Metric history')}</h2>
-          <form onSubmit={submitMetric} className="mb-3 flex flex-wrap items-center gap-2">
-            <Input type="number" step="any" value={metricVal} onChange={(e) => setMetricVal(e.target.value)} placeholder={goal.metric_unit || t('Value')} className="w-28" />
-            <Input value={metricNote} onChange={(e) => setMetricNote(e.target.value)} placeholder={t('Note (optional)')} className="w-56" />
-            <Button type="submit" size="sm" variant="primary">{t('Log entry')}</Button>
-          </form>
-          <ul className="space-y-1">
-            {entries.map((e) => (
-              <li key={e.id} className="flex items-center justify-between rounded-control px-2 py-1 text-meta">
-                <span className="tabular-nums text-muted">{e.date}</span>
-                <span className="font-medium tabular-nums text-default">{e.value} {goal.metric_unit}</span>
-                <span className="truncate text-muted">{e.note}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}
 
       {subGoals.length > 0 && (
         <section aria-label={t('Sub-goals')}>

@@ -22,6 +22,10 @@ A goal is a dated target ("Run a half marathon by June", "Keep sleep above 7 hou
 - **Today trackers**: enable **Pin tracker to Today** on a goal to show a compact progress tracker on Today.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 
+## Correct a metric entry
+
+In **Metric history**, choose a date, enter the value and an optional note, then select **Log entry**. The date defaults to today. To correct an earlier reading, select **Edit** beside it, change the date, value or note and select **Save**. To remove it, select **Edit** and then **Delete** and confirm.
+
 ## How progress is calculated
 
 - **Habits**: share of completed periods kept between the window's start and end dates, using the habit's own kept rule (no carry-over, current period excluded until it ends).
