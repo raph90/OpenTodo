@@ -43,6 +43,8 @@ export interface Projection {
   actionable?: boolean
   /** One instance of a habit day made of instances (habit-times D6): its set time is its key, `time` where it stands. */
   instance?: { seriesId: string; date: string; time: string; state: InstanceState }
+  /** A reminder-only block can move without acquiring a separate check-in. */
+  movableReminder?: boolean
   /** The instance is checked in (done or tiny): drawn as a completed block. */
   done?: true
   /** The instance is skipped: drawn struck through. */
@@ -146,8 +148,8 @@ export function projectedOccurrences(series: readonly Task[], records: readonly 
 /**
  * A habit with two or more reminder times on the calendar (fork: habit-reminder-instances): each
  * of its projections becomes a block at every reminder time, and its own day (the series' block,
- * at its due time) gains blocks at its other times. They last the habit's estimate and are fixed:
- * not actionable, so no drag or menu (their ids carry a `~HHMM` suffix). Others are unchanged.
+ * at its due time) gains blocks at its other times. Their ids carry a `~HHMM` suffix
+ * for the set time. The calendar enables dragging today's editable reminder blocks.
  * With `instancesOf`, a habit made of instances (habit-times D6, hasInstances) is drawn from its
  * day's instances instead: a block per instance at its own or moved time on each projected day,
  * its own day and today (kept or not), its own block standing for none of them (the views leave it

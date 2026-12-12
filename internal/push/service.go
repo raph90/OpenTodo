@@ -560,12 +560,30 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 // n-th (from 1) NameID("habit-reminder", task:n); the instance record is
 // NameID("habit-instance", task:date:time) with the date of the firing in the user's zone.
 func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsync.Entity, reminderID string, fireAt int64) (bool, error) {
+	if !t.Bool("habit") {
+		return false, nil
+	}
+	loc := time.UTC
+	if s.zone != nil {
+		if z := s.zone(ctx, uid); z != nil {
+			loc = z
+		}
+	}
+	date := time.UnixMilli(fireAt).In(loc).Format("2006-01-02")
+	// A whole-day skip covers every reminder, including one-offs and single-time habits.
+	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, date))
+	if err != nil {
+		return false, err
+	}
+	if day != nil && !day.Deleted() && day.Bool("skipped") && !opsync.IsNull(day["completed_at"]) {
+		return true, nil
+	}
 	var raw []string
 	if err := json.Unmarshal(t["habit_times"], &raw); err != nil {
 		return false, nil
 	}
 	times := normaliseHabitTimes(raw)
-	if len(times) < 2 || !t.Bool("habit") || t.Number("habit_amount") > 0 {
+	if len(times) < 2 || t.Number("habit_amount") > 0 {
 		return false, nil
 	}
 	k := -1
@@ -580,13 +598,6 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 	if k < 0 {
 		return false, nil
 	}
-	loc := time.UTC
-	if s.zone != nil {
-		if z := s.zone(ctx, uid); z != nil {
-			loc = z
-		}
-	}
-	date := time.UnixMilli(fireAt).In(loc).Format("2006-01-02")
 	rec, err := s.sync.Get(ctx, uid, "habit_instance", ids.NameID("habit-instance", taskID+":"+date+":"+times[k]))
 	if err != nil || rec == nil || rec.Deleted() {
 		return false, err

@@ -1,0 +1,1 @@
+- **Skipping a habit silences its remaining reminders for the day.** The next scheduled day keeps its usual reminders.

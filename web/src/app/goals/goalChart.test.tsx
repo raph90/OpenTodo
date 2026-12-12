@@ -7,6 +7,8 @@ import { setDateTime } from '../../lib/dates'
 import { createGoal, logGoalMetric } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
 import { click, render, waitFor } from '../../ui/test-utils'
+import { setGoalsOn } from '../../lib/goalPrefs'
+import GoalsScreen from './GoalsScreen'
 import { GoalPage } from './GoalPage'
 
 beforeEach(async () => {
@@ -84,4 +86,28 @@ describe('the goal chart', () => {
     expect(early.className).toContain('inset-e-0')
     await r.unmount()
   })
+})
+
+it('shows Ongoing on both screens and switches the entire chart axis', async () => {
+  await setGoalsOn(true)
+  const id = await createGoal({ title: 'Read', start_date: '2026-01-30', target_date: null })
+  await createGoal({ title: 'Race', start_date: '2026-01-01', target_date: '2026-03-01' })
+  const list = await render(<GoalsScreen />)
+  await waitFor(() => document.body.textContent?.includes('Race') === true, 'goal list')
+  expect(document.body.textContent).toContain('Ongoing')
+  expect(document.body.textContent).toContain('2026-01-01 → 2026-03-01')
+  await list.unmount()
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!document.querySelector('[data-goal-x]'), 'axis')
+  expect(document.body.textContent).toContain('Ongoing')
+  for (const [label, start, end] of [
+    ['Week', '26 Jan', '1 Feb'], ['Month', '1 Feb', '28 Feb'],
+    ['Quarter', '1 Jan', '31 Mar'], ['Year', '1 Jan', '31 Dec'], ['Whole goal', '30 Jan', '5 Feb'],
+  ]) {
+    await click([...document.querySelectorAll('button')].find((b) => b.textContent === label)!)
+    const ticks = document.querySelectorAll('[data-goal-x] span')
+    expect(ticks[0].textContent).toBe(start)
+    expect(ticks[ticks.length - 1].textContent).toBe(end)
+  }
+  await page.unmount()
 })

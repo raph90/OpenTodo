@@ -3855,6 +3855,7 @@
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/SubProjects.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Collection URL": [
@@ -6805,6 +6806,7 @@
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/SubProjects.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/app/today/SlotEntryRow.tsx"
   ],
   "Expected \"&\" or \"|\" before \"{before}\" at position {pos}": [
@@ -13114,6 +13116,9 @@
   "One task, or one task per line": [
     "web/src/lib/rules/sentence.ts"
   ],
+  "Ongoing": [
+    "web/src/app/goals/goalDates.ts"
+  ],
   "Only": [
     "web/src/app/away/AwayDialog.tsx",
     "web/src/lib/rules/sentence.ts"
@@ -17627,6 +17632,7 @@
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/routines/RunHistory.tsx",
+    "web/src/app/today/DayEntryRow.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
@@ -26010,7 +26016,8 @@
     "web/src/app/assistant/blocks/TaskBlock.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
     "web/src/app/habits/habitText.ts",
-    "web/src/app/task-detail/Subtasks.tsx"
+    "web/src/app/task-detail/Subtasks.tsx",
+    "web/src/app/task-list/ProjectHabitRow.tsx"
   ],
   "{done} of {total} done": [
     "web/src/lib/slots.ts"

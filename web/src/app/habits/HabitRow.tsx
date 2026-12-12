@@ -86,20 +86,25 @@ export function onCheck(series: Task, state: CheckState): Promise<void> {
   return checkInWithUndo(series.id, false)
 }
 
+/**
+ * The check button's name: a habit due later checks in its current occurrence early, named with its
+ * date (D2); an amount habit's button adds its step to today (habit-targets D2).
+ */
+export function checkInName(series: Task, state: CheckState, today: string): string {
+  const title = series.title || t('Untitled')
+  if (habitGoal(series) > 0) return addStepName(habitStep(series), series.habit_unit, title)
+  return state === 'later' && series.due ? t('Check in {title} early ({date})', { title, date: formatDate(series.due.date, 'full', undefined, today) }) : t('Check in {title}', { title })
+}
+
 /** The check button; a habit made of instances (`instances`), due today, checks in the day's next one, the tiny version on a long press (habit-times D6). */
 export function CheckButton({ series, state, today, compact = false, instances = false }: { series: Task; state: CheckState; today: string; compact?: boolean; instances?: boolean }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const long = useRef(false)
   const title = series.title || t('Untitled')
   const kept = state === 'kept'
-  const step = habitStep(series)
   const amount = habitGoal(series) > 0
-  // A habit due later checks in its current occurrence early, named with its date (D2).
-  // An amount habit's button adds its step to today (habit-targets D2). A kept habit's
-  // button is pressed and takes the check-in back (habits-complete D4).
-  const name = amount ? addStepName(step, series.habit_unit, title)
-    : state === 'later' && series.due ? t('Check in {title} early ({date})', { title, date: formatDate(series.due.date, 'full', undefined, today) })
-      : t('Check in {title}', { title })
+  // A kept habit's button is pressed and takes the check-in back (habits-complete D4).
+  const name = checkInName(series, state, today)
   const down = (e: PointerEvent) => {
     if (kept || e.button !== 0) return
     long.current = false

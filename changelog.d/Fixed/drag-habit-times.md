@@ -1,0 +1,1 @@
+- **Move a habit in today's calendar.** Drag a block to a new time, or press and hold first on a phone. Its reminder follows without changing the recurring schedule.

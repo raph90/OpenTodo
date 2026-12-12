@@ -17,6 +17,7 @@
 - [x] 3.1 Add the **Goals** space to the sidebar space switch (`GoalsSidebar.tsx`, lazy-loaded), router (`/goals`, `/goals/:id`), command palette, and non-conflicting keyboard shortcut, shown whenever `user_prefs.goals === 'on'` independently of Habits. Verify: `npm test` and `npm run build` in `web/`.
 - [x] 3.2 Build `web/src/app/goals/GoalsScreen.tsx` (active goals with progress, dates, on-pace badge, folded Completed group, empty state), `GoalForm.tsx` (dates, links with weights, optional metric config, sub-goal parent + `counts_towards_parent`, `pinned_to_today`, colour/icon), and Storybook stories. Verify: `npm test` and `npm run build` in `web/`.
 - [x] 3.3 Build `web/src/app/goals/GoalPage.tsx` (progress tiles, on-pace indicator, inline SVG progress chart against on-pace line, weighted item breakdown, metric history + log form, sub-goals list, and period switcher: week/month/quarter/year/whole goal) with keyboard accessibility tests and Storybook stories. Verify: `npm test` and `npm run build` in `web/`.
+- [x] 3.4 Show Ongoing in the list and dashboard, fold sub-goals per device and display full calendar periods on charts. Verify with the Goals component and chart tests.
 
 ## 4. Today and Habits-overview trackers
 

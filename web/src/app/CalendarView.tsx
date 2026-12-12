@@ -54,7 +54,7 @@ import { meetingsByDay, type DayMeetings } from './calendar/meetingCapacity'
 import { useNowMinutes } from './calendar/useNowMinutes'
 import { useReplanPreview, type ReplanPreviewState } from './calendar/useReplanPreview'
 import type { ProjectionHue, ReplanGhosts } from './calendar/DayColumn'
-import { commitProjectionDrop, useCalendarProjections } from './calendar/projections'
+import { commitProjectionDrop, moveInstanceTo, useCalendarProjections } from './calendar/projections'
 import { bandLayout, startExtend, uniqueSpans, usePreloadSpanDrag, useSpanEditable } from './calendar/spanModel'
 import { ALL_DAY_CAP, useAllDayExpanded } from './calendar/allDayExpanded'
 import { LANE_REGION_MAX, useCompactLane } from './calendar/laneFold'
@@ -217,7 +217,10 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   usePlacementReturn(placing, placeFrom, scroller, tap.end)
 
   const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, busy: dragBusy, onDrop: (id, target) => {
-    if (isEventDrag(id)) commitEvent(id, target)
+    const task = taskMap.get(id)
+    if (task?.habit && task.due?.time && task.due.date === today && target.type === 'slot' && target.date === today) {
+      act(moveInstanceTo(id, task.due.time, toHHMM(target.start)))
+    } else if (isEventDrag(id)) commitEvent(id, target)
     else if (!commitProjectionDrop(id, target, toHHMM)) commit(id, target)
   } })
   const startDrag = useCallback<typeof start>((event, info) => {
@@ -271,7 +274,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const title = mode === 'day'
     ? formatDate(anchor, 'heading', resolved)
     : `${formatShort(dates[0])} – ${formatShort(dates[6])}`
-  const dragTask = drag ? taskMap.get(drag.taskId) : undefined
+  // Instance blocks have a projection id. Their label and preview use the parent habit.
+  const projected = drag && projections.find((p) => p.habit && p.id === drag.taskId)
+  const dragTask = drag ? taskMap.get(projected?.seriesId ?? drag.taskId) : undefined
   const dragSlot = drag ? slotIndex.get(drag.taskId) : undefined
   // Placing over a slot: Shift+Enter adds the task to it (calendar-slots D7).
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
@@ -354,17 +359,21 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
       {previewing && !desktopHead && <Suspense fallback={null}><ReplanPreview variant="sheet" {...previewProps(rp, taskMap, today)} /></Suspense>}
 
       {chrome.element}
-      {drag && (dragTask || dragSlot) && (
-        <div className="pointer-events-none fixed z-overlay max-w-56 truncate rounded-control bg-accent px-2 py-1 text-meta text-on-accent shadow-2" style={{ /* physical: follows the pointer */ left: drag.x + 12, top: drag.y + 12 }}>
-          {dragSlot ? slotName(dragSlot.slot) : dragTask!.title || t('Untitled')}
-          {drag.target?.type === 'into-slot' && ` · ${slotName(slotIndex.get(slotKey(drag.target.slotId))?.slot ?? { title: '' })}`}
-          {drag.target?.type === 'slot' && ` · ${formatTime(drag.target.start)}`}
-          {drag.target?.type === 'lane' && ` · ${t('unscheduled')}`}
-          {drag.target?.type === 'resize' && ` · ${formatMinutes(drag.target.estimate)}`}
-          {drag.target?.type === 'resize-start' && ` · ${formatTime(drag.target.start)} · ${formatMinutes(drag.target.estimate)}`}
-        </div>
-      )}
+      {drag && (dragTask || dragSlot) && <DragLabel drag={drag} title={dragSlot ? slotName(dragSlot.slot) : dragTask!.title} slotIndex={slotIndex} />}
     </PageBody></CalendarLoading.Provider>
+  )
+}
+
+function DragLabel({ drag, title, slotIndex }: { drag: DragState; title: string; slotIndex: Map<string, SlotView> }) {
+  return (
+    <div className="pointer-events-none fixed z-overlay max-w-56 truncate rounded-control bg-accent px-2 py-1 text-meta text-on-accent shadow-2" style={{ /* physical: follows the pointer */ left: drag.x + 12, top: drag.y + 12 }}>
+      {title || t('Untitled')}
+      {drag.target?.type === 'into-slot' && ` · ${slotName(slotIndex.get(slotKey(drag.target.slotId))?.slot ?? { title: '' })}`}
+      {drag.target?.type === 'slot' && ` · ${formatTime(drag.target.start)}`}
+      {drag.target?.type === 'lane' && ` · ${t('unscheduled')}`}
+      {drag.target?.type === 'resize' && ` · ${formatMinutes(drag.target.estimate)}`}
+      {drag.target?.type === 'resize-start' && ` · ${formatTime(drag.target.start)} · ${formatMinutes(drag.target.estimate)}`}
+    </div>
   )
 }
 

@@ -2,7 +2,7 @@
 // chart data for GoalPage's GoalChart. Kept out of goals.ts, which the eager Today
 // trackers load, so it only ships in the lazy Goals page chunk.
 import { addDaysISO, daysBetweenISO as daysBetween } from './dates'
-import type { GoalEvaluation } from './goals'
+import { calendarWindow, type GoalEvaluation, type GoalPeriod } from './goals'
 import type { Goal, GoalMetricEntry } from './types'
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
@@ -88,23 +88,28 @@ export function goalChart(
   entries: readonly GoalMetricEntry[],
   ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd'>,
   today: string,
+  period: GoalPeriod = 'whole',
 ): GoalChart {
+  // The axis covers the calendar period. Progress and pace use only the goal's active dates.
+  const axisDates = period === 'whole' ? null : calendarWindow(period, today)
+  const overlaps = !axisDates || (ev.windowStart <= axisDates.end && (!goal.target_date || goal.target_date >= axisDates.start))
   const start = ev.windowStart
   const dated = !!goal.target_date
   const metric = goal.metric_kind === 'latest' || goal.metric_kind === 'total' || goal.metric_kind === 'running_average'
-  const live = metric
+  const live = metric && overlaps
     ? entries
-      .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && (!dated || e.date <= ev.windowEnd))
+      .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && ((!dated && !axisDates) || e.date <= ev.windowEnd))
       .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
     : []
 
   // Without a target date the axis runs to today or the last entry, at least a week wide.
   let end = ev.windowEnd
-  if (!dated) {
+  if (!dated && !axisDates) {
     const last = live.length ? live[live.length - 1].date! : start
     for (const d of [today, last, addDaysISO(start, 6)]) if (d > end) end = d
   }
-  const inWindow = today >= start && today <= end ? today : null
+  const bounds = axisDates ?? { start, end }
+  const inWindow = today >= bounds.start && today <= bounds.end ? today : null
   const now = today < end ? (today < start ? start : today) : end
 
   const actual: GoalChartPoint[] = []
@@ -112,7 +117,7 @@ export function goalChart(
   let higherIsBetter = true
   let finalTarget: number | null = null
 
-  if (metric) {
+  if (metric && overlaps) {
     const mStart = goal.metric_start ?? 0
     const mTarget = goal.metric_target
     const kind = goal.metric_kind
@@ -151,7 +156,7 @@ export function goalChart(
       if (kind === 'running_average') higherIsBetter = goal.metric_direction !== 'below'
       else higherIsBetter = mTarget >= mStart
       if (kind === 'running_average' || !dated) {
-        target.push({ date: start, value: mTarget }, { date: end, value: mTarget })
+        target.push({ date: start, value: mTarget }, { date: dated ? end : bounds.end, value: mTarget })
       } else if (kind === 'latest') {
         // The goal's own line from start to target, cut to the period shown.
         const whole = [{ date: goal.start_date ?? start, value: mStart }, { date: goal.target_date!, value: mTarget }]
@@ -160,13 +165,13 @@ export function goalChart(
         target.push({ date: start, value: mStart }, { date: end, value: mTarget })
       }
     }
-  } else {
+  } else if (overlaps) {
     const pct = Math.round(clamp01(ev.progress) * 1000) / 10
     if (now > start) actual.push({ date: start, value: 0 })
     actual.push({ date: now, value: pct })
     finalTarget = 100
     if (dated) target.push({ date: start, value: 0 }, { date: end, value: 100 })
-    else target.push({ date: start, value: 100 }, { date: end, value: 100 })
+    else target.push({ date: start, value: 100 }, { date: bounds.end, value: 100 })
   }
 
   const axis = metric
@@ -179,7 +184,7 @@ export function goalChart(
 
   const level = target.length === 2 && target[0].value === target[1].value
   const last = actual[actual.length - 1]
-  const nowValue = metric ? (last?.value ?? null) : last.value
+  const nowValue = last?.value ?? null
   const pace = lineAt(target, now)
   let state: GoalChart['status']['state'] = 'empty'
   let delta: number | null = null
@@ -197,8 +202,7 @@ export function goalChart(
   }
 
   return {
-    start,
-    end,
+    ...bounds,
     today: inWindow,
     percent: !metric,
     unit: metric ? goal.metric_unit : '%',
@@ -206,7 +210,7 @@ export function goalChart(
     target,
     level,
     targetValue: target.length ? target[target.length - 1].value : null,
-    targetDate: dated ? end : null,
+    targetDate: dated && overlaps ? end : null,
     actual,
     status: { now: nowValue, pace, delta, state },
   }

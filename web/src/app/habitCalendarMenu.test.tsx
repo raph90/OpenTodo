@@ -9,7 +9,9 @@ import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
 import { occurrenceId } from '../lib/ids'
 import { instanceId } from '../lib/habitInstances'
-import { createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { habitExtraReminderId, habitReminderId } from '../lib/habitReminders'
+import { planTimesReminders } from '../lib/habitTimes'
+import { createTask, mutateMany, resetDeviceId, updateTask } from '../lib/ops'
 import { checkIn, skipToday } from '../lib/habitActions'
 import { checkInInstance } from '../lib/habitInstanceActions'
 import { click, flush, render, waitFor } from '../ui/test-utils'
@@ -327,7 +329,7 @@ describe('A habit\'s instance blocks', () => {
     function layout(start: number, over: string) {
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
         const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
-        if (this.hasAttribute('data-projected')) return box(y(start), y(30))
+        if (this.hasAttribute('data-projected') || this.hasAttribute('data-block')) return box(y(start), y(30))
         return box(0, y(24 * 60))
       })
       document.elementFromPoint = () => document.querySelector<HTMLElement>(`[data-drop-day="${over}"]`)
@@ -341,6 +343,35 @@ describe('A habit\'s instance blocks', () => {
     }
     afterEach(() => { vi.restoreAllMocks() })
 
+    it('moves a reminder-only block over a slot, keeping the first reminder intact', async () => {
+      const id = await habit()
+      await mutateMany(planTimesReminders(id, { date: T, time: '18:00' }, ['18:00', '20:00'], 0, [], Date.now()))
+      const r = await week(id)
+      await waitFor(() => !!block(id, '20:00'), 'the later reminder')
+      layout(20 * 60, T)
+      const slot = document.createElement('div')
+      slot.dataset.dropSlot = 'slot'
+      r.container.querySelector(`[data-drop-day="${T}"]`)!.append(slot)
+      document.elementFromPoint = () => slot
+      await drag(block(id, '20:00')!, y(20 * 60) + 1, y(19 * 60) + 1)
+      await waitFor(() => block(id, '20:00')?.style.top === `${y(19 * 60)}px`, 'the moved reminder')
+      expect((await db.reminders.get(habitReminderId(id)))?.fire_at).toBe(new Date(2026, 9, 12, 18).getTime())
+      expect((await db.reminders.get(habitExtraReminderId(id, 1)))?.fire_at).toBe(new Date(2026, 9, 12, 19).getTime())
+      await r.unmount()
+    })
+
+    it('moves a single time for today alone, without enabling reminders', async () => {
+      const id = await habit({ habit_times: ['18:00'] })
+      const r = await week(id)
+      const own = () => r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+      layout(18 * 60, T)
+      await drag(own(), y(18 * 60) + 10, y(16 * 60) + 10)
+      await waitFor(() => own().style.top === `${y(16 * 60)}px`, 'the moved time')
+      expect((await db.tasks.get(id))?.due?.time).toBe('18:00')
+      expect(await db.reminders.where('task_id').equals(id).count()).toBe(0)
+      await r.unmount()
+    })
+
     // Ruling R12 (fork habit-calendar-menu): on touch a long press drags an instance block, a double tap opens its menu.
     it('a finger\'s long press lifts the block and moves that instance; no menu opens', async () => {
       const { id, r } = await instanceHabit('day')
@@ -351,6 +382,7 @@ describe('A habit\'s instance blocks', () => {
       await act(async () => { await new Promise((res) => setTimeout(res, 600)) })
       expect(items()).toEqual([])
       await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: y(16 * 60 + 30) + 1 })) })
+      expect(r.container.querySelector('[data-cal-id="drag-ghost"]')?.textContent).toContain('16:30')
       await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: y(16 * 60 + 30) + 1 })) })
       await waitFor(async () => (await record(id, '13:00'))?.moved_to === '16:30', 'the moved instance')
       expect(items()).toEqual([])

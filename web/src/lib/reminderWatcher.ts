@@ -7,6 +7,7 @@ import Dexie, { type ObservabilitySet } from 'dexie'
 import { quietOn } from './away'
 import { logicalDay } from './dates'
 import { db, getMeta, setMeta } from './db'
+import { occurrenceId } from './ids'
 import { instanceQuiet } from './habitInstances'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'
@@ -93,6 +94,11 @@ export function dueReminders(
   return out.sort((a, b) => (a.reminder.fire_at as number) - (b.reminder.fire_at as number))
 }
 
+/** A skipped day also silences one-offs that did not move with the series. */
+export function skippedHabitDay(day: Task | undefined): boolean {
+  return !!day?.skipped && !!day.completed_at && !day.deleted_at
+}
+
 /** One pass over the local store. */
 export async function checkReminders(now = Date.now()): Promise<DueReminder[]> {
   const reminders = await db.reminders.where('fire_at').belowOrEqual(now).toArray()
@@ -109,7 +115,12 @@ export async function checkReminders(now = Date.now()): Promise<DueReminder[]> {
   const prefs = await db.userPrefs.get(USER_PREFS_ID)
   const habits = [...tasks.values()].filter((t) => t.habit && t.habit_times?.length).map((t) => t.id)
   const instances = new Map((habits.length ? await db.habitInstances.where('series_id').anyOf(habits).toArray() : []).map((r) => [r.id, r]))
-  return dueReminders(reminders, tasks, now, await getMeta<ShownSet>(SHOWN_KEY, {}), projects, prefs?.away ?? '', instances)
+  const due = dueReminders(reminders, tasks, now, await getMeta<ShownSet>(SHOWN_KEY, {}), projects, prefs?.away ?? '', instances)
+  const days = due.filter(({ task }) => task.habit)
+  if (!days.length) return due
+  const records = await db.tasks.bulkGet(days.map(({ task, reminder }) => occurrenceId(task.id, logicalDay(reminder.fire_at!))))
+  const quiet = new Set(days.filter((_, i) => skippedHabitDay(records[i])))
+  return due.filter((item) => !quiet.has(item))
 }
 
 /** Record that this device showed a reminder for its current firing time. */

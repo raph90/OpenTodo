@@ -303,3 +303,77 @@ it('saving Remind Off deletes a moved instance\'s one-off reminder; a new lead t
   await undoBatch(off!.entry!.id)
   expect((await db.reminders.get(rid))?.deleted_at ?? null).toBeNull()
 })
+
+it('retimes a single firing, supports a second move and Undo, then restores the schedule tomorrow', async () => {
+  const due = { date: T, time: '09:00' }
+  const h = await createTask({ title: 'Read', due, recurrence: 'every day' })
+  await updateTask(h, { habit: true, habit_times: ['09:00'] })
+  await mutateMany(planTimesReminders(h, due, ['09:00'], 10, [], Date.now()))
+  const fire = async () => (await db.reminders.get(habitReminderId(h)))?.fire_at
+  await moveInstance(h, '09:00', '11:00')
+  expect(await fire()).toBe(new Date(2026, 10, 11, 10, 50).getTime())
+  const again = await moveInstance(h, '09:00', '16:30')
+  expect(await fire()).toBe(new Date(2026, 10, 11, 16, 20).getTime())
+  await undoBatch(again!.entry!.id)
+  expect(await fire()).toBe(new Date(2026, 10, 11, 10, 50).getTime())
+  await checkIn(h, false)
+  expect(await fire()).toBe(new Date(2026, 10, 12, 8, 50).getTime())
+})
+
+it('keeps the moved firing through check-in Undo and reminder edits until rollover', async () => {
+  const due = { date: T, time: '09:00' }
+  const h = await createTask({ title: 'Read', due, recurrence: 'every day' })
+  const form = { title: 'Read', rule: 'every day', tiny: '', anchor: '', part: null, times: ['09:00'] }
+  await makeHabit(h, { ...form, remindBefore: 0 }, T)
+  const reminder = () => db.reminders.get(habitReminderId(h))
+  await moveInstance(h, '09:00', '11:00')
+  await makeHabit(h, form, T)
+  expect((await reminder())?.fire_at).toBe(at(11, 0))
+  await makeHabit(h, { ...form, remindBefore: 15 }, T)
+  expect((await reminder())?.fire_at).toBe(at(10, 45))
+  await makeHabit(h, { ...form, remindBefore: null }, T)
+  expect((await reminder())?.deleted_at).toBeTruthy()
+  await makeHabit(h, { ...form, remindBefore: 10 }, T)
+  expect(await reminder()).toMatchObject({ fire_at: at(10, 50), deleted_at: null })
+  const done = await checkIn(h, false)
+  expect((await reminder())?.fire_at).toBe(new Date(2026, 10, 12, 8, 50).getTime())
+  await undoBatch(done!.entry!.id)
+  expect((await reminder())?.fire_at).toBe(at(10, 50))
+})
+
+it('retimes only the moved water reminder on edit and Undo of a shared check-in', async () => {
+  const h = await createTask({ title: 'Water', due: { date: T, time: '09:00' }, recurrence: 'every day' })
+  const form = { title: 'Water', rule: 'every day', tiny: '', anchor: '', part: null, times: ['09:00', '13:00'], amount: { goal: 1, unit: 'cup', step: 1 } }
+  await makeHabit(h, { ...form, remindBefore: 0 }, T)
+  await moveInstance(h, '13:00', '16:30')
+  await makeHabit(h, { ...form, remindBefore: 10 }, T)
+  const later = () => db.reminders.get(habitExtraReminderId(h, 1))
+  expect(await later()).toMatchObject({ fire_at: at(16, 20), offset_minutes: 230 })
+  const done = await checkIn(h, false)
+  await undoBatch(done!.entry!.id)
+  expect((await later())?.fire_at).toBe(at(16, 20))
+  expect((await db.reminders.get(habitReminderId(h)))?.fire_at).toBe(at(8, 50))
+})
+
+it('leaves the second legacy reminder alone when undoing a check-in after moving the first', async () => {
+  const due = { date: T, time: '09:00' }
+  const h = await createTask({ title: 'Read', due, recurrence: 'every day' })
+  await updateTask(h, { habit: true })
+  await mutateMany(planTimesReminders(h, due, ['09:00', '13:00'], 0, [], Date.now()))
+  await moveInstance(h, '09:00', '11:00')
+  const done = await checkIn(h, false)
+  await undoBatch(done!.entry!.id)
+  expect((await db.reminders.get(habitReminderId(h)))?.fire_at).toBe(at(11, 0))
+  expect((await db.reminders.get(habitExtraReminderId(h, 1)))?.fire_at).toBe(at(13, 0))
+})
+
+it('can drag the new regular time after editing a previously moved habit', async () => {
+  const h = await createTask({ title: 'Read', due: { date: T, time: '09:00' }, recurrence: 'every day' })
+  const form = { title: 'Read', rule: 'every day', tiny: '', anchor: '', part: null, remindBefore: 0 as const }
+  await makeHabit(h, { ...form, times: ['09:00'] }, T)
+  await moveInstance(h, '09:00', '11:00')
+  await makeHabit(h, { ...form, times: ['10:00'] }, T)
+  await moveInstance(h, '10:00', '12:00')
+  expect((await db.reminders.get(habitReminderId(h)))?.fire_at).toBe(at(12, 0))
+  expect((await db.tasks.get(h))?.due?.time).toBe('10:00')
+})
