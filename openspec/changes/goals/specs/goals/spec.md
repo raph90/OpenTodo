@@ -32,7 +32,12 @@ A goal MAY reference a `parent_id` and set `counts_towards_parent`. A sub-goal's
 - **THEN** the sub-goal's target date is clamped to the parent's target date in the same batch
 
 ### Requirement: Goal links and weights
-The system SHALL store personal `goal_link` entities (`goal_id`, `target_kind` in `habit`, `project`, `label`, `target_id`, `weight` defaulting to 1, `created_at`, `deleted_at`) so a goal can link any number of habits, projects and labels. Links SHALL be creatable, re-weighted and removable offline, sync to the author's devices only, and converge by last-writer-wins.
+The system SHALL store personal `goal_link` entities (`goal_id`, `target_kind` in `habit`, `project`, `label`, `subgoal`, `target_id`, `weight` defaulting to 1, `created_at`, `deleted_at`) so a goal can link any number of habits, projects and labels. Links SHALL be creatable, re-weighted and removable offline, sync to the author's devices only, and converge by last-writer-wins.
+
+#### Scenario: Weight a contributing sub-goal
+- **WHEN** a user assigns a positive integer weight to a contributing sub-goal in the parent's breakdown
+- **THEN** progress uses that weight once for the current parent and defaults to 1 without a live weight link
+- **AND** moving, deleting or excluding the child stops its contribution to that parent
 
 #### Scenario: Linking a habit and a project with custom weights
 - **WHEN** a user links a habit with weight 2 and a project with weight 1 to a goal

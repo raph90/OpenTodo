@@ -16333,6 +16333,9 @@
     "web/src/app/palette/registry.ts",
     "web/src/app/views/SaveViewCard.tsx"
   ],
+  "Save weight": [
+    "web/src/app/goals/GoalPage.tsx"
+  ],
   "Saved": [
     "web/src/app/routines/RoutineEditor.tsx"
   ],
@@ -22615,6 +22618,9 @@
     "web/src/app/task-list/ListChrome.tsx"
   ],
   "Weight": [
+    "web/src/app/goals/GoalPage.tsx"
+  ],
+  "Weight for {name}": [
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Welcome note": [

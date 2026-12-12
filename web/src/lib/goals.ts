@@ -238,9 +238,13 @@ export function evaluateGoal(
   const rowsOf = habitRowsOf(ctx.tasks)
   const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
+  const childWeights = new Map<string, number>()
   for (const link of myLinks) {
     const weight = link.weight > 0 ? link.weight : 1
-    if (link.target_kind === 'habit') {
+    if (link.target_kind === 'subgoal') {
+      // The parent relationship determines membership. A link supplies only its weight.
+      childWeights.set(link.target_id, weight)
+    } else if (link.target_kind === 'habit') {
       const series = ctx.tasks.find((t) => t.id === link.target_id && !t.deleted_at)
       if (!series) continue
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts)
@@ -266,7 +270,7 @@ export function evaluateGoal(
   const children = ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
   for (const child of children) {
     const ev = evaluateGoal(child, ctx, period, today, nextVisited)
-    items.push({ id: child.id, kind: 'subgoal', label: child.title, score: ev.progress, weight: 1, detail: `${Math.round(ev.progress * 100)}%` })
+    items.push({ id: child.id, kind: 'subgoal', label: child.title, score: ev.progress, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })
   }
 
   let progress = 0
