@@ -2,7 +2,7 @@
 // layer, the in-app watcher and the UI. No imports from the data layer so ops.ts
 // can use it without a cycle (dates.ts is pure).
 import { isZoned, zonedInstant } from './dates'
-import type { Due, Reminder, Task } from './types'
+import type { Due, HabitInstance, Reminder, Task } from './types'
 import { t, msg, translatedList } from './i18n'
 
 /** Due time assumed for a task that has a date but no time (local wall clock). */
@@ -23,6 +23,13 @@ export function dueInstant(due: Due): number {
   const [y, m, d] = due.date.split('-').map(Number)
   const [hh, mm] = (due.time ?? DEFAULT_REMINDER_TIME).split(':').map(Number)
   return new Date(y, m - 1, d, hh, mm, 0, 0).getTime()
+}
+
+/** A single-time habit moves the current firing only. Its stored due and the
+ * reminder offset still describe the normal schedule for the next occurrence. */
+export function movedHabitDue(id: string, due: Due, records: readonly HabitInstance[]): Due {
+  const move = records.find((r) => r.series_id === id && r.date === due.date && r.time === due.time && !r.deleted_at && r.outcome === 'open')
+  return move?.moved_to ? { ...due, time: move.moved_to } : due
 }
 
 /** Firing instant of a relative reminder: due time plus offset, null without a due date. */

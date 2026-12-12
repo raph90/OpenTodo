@@ -319,3 +319,24 @@ it('retimes a single firing, supports a second move and Undo, then restores the 
   await checkIn(h, false)
   expect(await fire()).toBe(new Date(2026, 10, 12, 8, 50).getTime())
 })
+
+it('keeps the moved firing through check-in Undo and reminder edits until rollover', async () => {
+  const due = { date: T, time: '09:00' }
+  const h = await createTask({ title: 'Read', due, recurrence: 'every day' })
+  const form = { title: 'Read', rule: 'every day', tiny: '', anchor: '', part: null, times: ['09:00'] }
+  await makeHabit(h, { ...form, remindBefore: 0 }, T)
+  const reminder = () => db.reminders.get(habitReminderId(h))
+  await moveInstance(h, '09:00', '11:00')
+  await makeHabit(h, form, T)
+  expect((await reminder())?.fire_at).toBe(at(11, 0))
+  await makeHabit(h, { ...form, remindBefore: 15 }, T)
+  expect((await reminder())?.fire_at).toBe(at(10, 45))
+  await makeHabit(h, { ...form, remindBefore: null }, T)
+  expect((await reminder())?.deleted_at).toBeTruthy()
+  await makeHabit(h, { ...form, remindBefore: 10 }, T)
+  expect(await reminder()).toMatchObject({ fire_at: at(10, 50), deleted_at: null })
+  const done = await checkIn(h, false)
+  expect((await reminder())?.fire_at).toBe(new Date(2026, 10, 12, 8, 50).getTime())
+  await undoBatch(done!.entry!.id)
+  expect((await reminder())?.fire_at).toBe(at(10, 50))
+})

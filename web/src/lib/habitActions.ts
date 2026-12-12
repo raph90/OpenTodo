@@ -26,7 +26,7 @@ import { atDue, habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, minutesO
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
 import { planLog, planPastDay, planUncheck } from './habitLog'
-import { relativeFireAt } from './reminderTime'
+import { movedHabitDue, relativeFireAt } from './reminderTime'
 import { dayInstances, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
 
@@ -171,13 +171,15 @@ export function planRemind(taskId: string, due: Due, remindAt: string | null, re
  * The writes of the form's Times (habit-times D5, D7) for a habit whose due is `due`:
  * `habit_times`, the due time at the first time (none without times) and one reminder per time.
  */
-function planTimes(taskId: string, due: Due, input: HabitInput & { times: string[] }, reminders: readonly Reminder[], now: number): { patch: Record<string, unknown>; changes: Change[]; times: string[]; before: RemindBefore } {
+function planTimes(taskId: string, due: Due, input: HabitInput & { times: string[] }, reminders: readonly Reminder[], now: number, records: readonly HabitInstance[] = []): { patch: Record<string, unknown>; changes: Change[]; times: string[]; before: RemindBefore } {
   const times = normaliseTimes(input.times)
   const { time: _time, ...date } = due
   const next: Due = times.length ? { ...due, time: times[0] } : date
   const before = input.remindBefore !== undefined ? input.remindBefore : remindBeforeOf({ id: taskId }, reminders)
   const patch: Record<string, unknown> = { habit_times: times, ...(next.time !== due.time ? { due: next } : {}) }
-  return { patch, changes: planTimesReminders(taskId, next, times, before, reminders, now), times, before }
+  const firing = times.length === 1 ? movedHabitDue(taskId, next, records) : next
+  const changes = planTimesReminders(taskId, firing, times.length === 1 && firing.time ? [firing.time] : times, before, reminders, now)
+  return { patch, changes, times, before }
 }
 
 /**
@@ -230,7 +232,7 @@ export function planMakeHabit(task: Task, input: HabitInput, today: string, remi
   if (task.recurrence !== p.canonical) patch.recurrence = compatibleRule(p.canonical, due.date)
   const own = reminders.filter((r) => r.task_id === task.id)
   if (input.times !== undefined) {
-    const timed = planTimes(task.id, due, { ...input, times: input.times }, own, now)
+    const timed = planTimes(task.id, due, { ...input, times: input.times }, own, now, records)
     const instances = hasInstances({ habit_times: timed.times, habit_amount: (patch.habit_amount as number | undefined) ?? task.habit_amount }, timed.times)
     const moved = planMovedReminders(task.id, today, instances, timed.before, records, own, now)
     return [{ entity: 'task', entityId: task.id, patch: { ...patch, ...timed.patch } }, ...timed.changes, ...moved]
