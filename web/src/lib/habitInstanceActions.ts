@@ -102,7 +102,10 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   const separate = hasInstances(series, times)
   const due = series.due
   const scheduled = times.length ? times : due?.time ? [due.time] : []
-  const target = (separate ? s.list : dayInstances(seriesId, today, scheduled, s.records)).find((i) => i.time === time)
+  // Shared check-ins have no per-time progress to carry across a schedule edit.
+  // Ignore obsolete keys, just as the calendar does when displaying a move.
+  const current = separate ? s.list : dayInstances(seriesId, today, scheduled, s.records.filter((r) => scheduled.includes(r.time)))
+  const target = current.find((i) => i.time === time)
   if (!target || target.state !== 'pending' || target.at === to) return null
   if (!separate) {
     // One check-in, possibly several reminders. Move only this firing. The relative
