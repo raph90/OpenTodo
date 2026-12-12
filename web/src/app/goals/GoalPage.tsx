@@ -164,7 +164,7 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm goal={goal} goals={model.goals} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm hasEntries={entries.length > 0} goal={goal} goals={model.goals} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

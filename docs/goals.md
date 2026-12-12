@@ -22,6 +22,12 @@ A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") w
 - **Today trackers**: enable **Pin tracker to Today** on a goal to show a compact progress tracker on Today.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 
+## Track time
+
+Select a manual metric and turn on **Hours and minutes**. Enter hours and minutes separately for the start, target and each reading. For example, enter 7 hours and 30 minutes for sleep, or just 45 minutes for reading. Totals can exceed 24 hours.
+
+Time goals store whole minutes. You can also switch an existing goal measured in `min` to this display. Other units with recorded readings keep their numeric format.
+
 ## Correct a metric entry
 
 In **Metric history**, choose a date, enter the value and an optional note, then select **Log entry**. The date defaults to today. To correct an earlier reading, select **Edit** beside it, change the date, value or note and select **Save**. To remove it, select **Edit** and then **Delete** and confirm.
