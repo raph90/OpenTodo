@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
-import { createGoal } from '../../lib/goalActions'
+import { createGoal, editGoalMetric, logGoalMetric } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import { GoalPage } from './GoalPage'
@@ -80,4 +80,36 @@ it('logs and edits durations in whole minutes and displays hours in the chart', 
   await waitFor(() => history.textContent!.includes('25h 30m'), 'edited duration')
   expect((await db.goalMetricEntries.toArray())[0].value).toBe(1530)
   await page.unmount()
+})
+
+it('preserves the current draft when switching between numeric and duration targets', async () => {
+  const id = await createGoal({ title: 'Sleep', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_unit: 'min', metric_target: 10 })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!document.querySelector('[data-goal-page]'), 'page')
+  await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Edit')!)
+  const form = document.querySelector('[data-goal-form]')!
+  const toggle = () => [...form.querySelectorAll<HTMLButtonElement>('button[role="switch"]')].at(-1)!
+  const target = () => form.querySelectorAll<HTMLInputElement>('input[type="number"]')[1]
+  await type(target(), '480')
+  await click(toggle())
+  expect(form.querySelector<HTMLInputElement>('[name="target-hours"]')?.value).toBe('8')
+  await type(form.querySelector<HTMLInputElement>('[name="target-minutes"]')!, '15')
+  await click(toggle())
+  expect(target().value).toBe('495')
+  await type(target(), '7.5')
+  expect(toggle().disabled).toBe(true)
+  await page.unmount()
+})
+
+it('queues only the edited field when another edit changed the reading underneath', async () => {
+  const goal = await createGoal({ title: 'Steps', start_date: '2026-01-01', target_date: null, metric_kind: 'total' })
+  const id = await logGoalMetric(goal, '2026-01-10', 100)
+  const original = (await db.goalMetricEntries.get(id))!
+  await editGoalMetric(original, '2026-01-10', 150, '')
+  await db.outbox.clear()
+  await editGoalMetric(original, '2026-01-10', 100, '')
+  expect(await db.outbox.count()).toBe(0)
+  await editGoalMetric(original, '2026-01-10', 100, 'Morning')
+  expect(await db.goalMetricEntries.get(id)).toMatchObject({ value: 150, note: 'Morning' })
+  expect(await db.outbox.toArray()).toMatchObject([{ entityId: id, field: 'note' }])
 })

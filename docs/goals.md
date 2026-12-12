@@ -32,7 +32,7 @@ Clear the percentage to restore the usual pace line. Manual metrics use their ow
 
 Select a manual metric and turn on **Hours and minutes**. Enter hours and minutes separately for the start, target and each reading. For example, enter 7 hours and 30 minutes for sleep, or just 45 minutes for reading. Totals can exceed 24 hours.
 
-Time goals store whole minutes. You can also switch an existing goal measured in `min` to this display. Other units with recorded readings keep their numeric format.
+Time goals store whole minutes. You can also switch an existing goal measured in `min` to this display if the readings, start and target are nonnegative whole minutes. Other units with recorded readings keep their numeric format.
 
 ## Correct a metric entry
 

@@ -1,15 +1,19 @@
 // Create / edit goal dialog (OpenSpec change goals): title, start & target dates,
 // parent goal + counts_towards_parent, pinned_to_today, and optional metric config.
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { createGoal, updateGoal } from '../../lib/goalActions'
 import { DURATION_UNIT } from '../../lib/goals'
 import { t } from '../../lib/i18n'
-import type { Goal } from '../../lib/types'
+import type { Goal, GoalMetricEntry } from '../../lib/types'
 import { Button, Dialog, DialogFooter, Field, Input, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
 
-export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntries?: boolean; goal?: Goal | null; goals: readonly Goal[]; today: string; onClose: () => void }) {
+function wholeMinutes(value: number) {
+  return Number.isSafeInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER - 60
+}
+
+export function GoalForm({ goal, goals, today, entries = [], onClose }: { entries?: readonly GoalMetricEntry[]; goal?: Goal | null; goals: readonly Goal[]; today: string; onClose: () => void }) {
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
   const [startDate, setStartDate] = useState(goal?.start_date ?? today)
@@ -22,7 +26,19 @@ export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntri
   const [metricStart, setMetricStart] = useState(goal?.metric_start != null ? String(goal.metric_start) : '')
   const [metricTarget, setMetricTarget] = useState(goal?.metric_target != null ? String(goal.metric_target) : '')
   const [metricUnit, setMetricUnit] = useState(duration ? 'min' : goal?.metric_unit ?? '')
-  const canChangeFormat = !hasEntries || goal?.metric_unit === DURATION_UNIT || goal?.metric_unit === 'min'
+  const form = useRef<HTMLFormElement>(null)
+  const canChangeFormat = !entries.length || goal?.metric_unit === DURATION_UNIT || goal?.metric_unit === 'min'
+  const compatible = wholeMinutes(Number(metricStart)) && wholeMinutes(Number(metricTarget)) && entries.every((item) => wholeMinutes(item.value))
+
+  function changeFormat(next: boolean) {
+    if (!next && form.current) {
+      if (!form.current.reportValidity()) return
+      const data = new FormData(form.current)
+      setMetricStart(String(durationValue(data, 'start') ?? ''))
+      setMetricTarget(String(durationValue(data, 'target') ?? ''))
+    }
+    setDuration(next)
+  }
   const [error, setError] = useState<string | undefined>()
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -57,7 +73,7 @@ export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntri
 
   return (
     <Dialog title={goal ? t('Edit goal') : t('New goal')} onClose={onClose} testId="goal-form">
-      <form className="space-y-4" onSubmit={submit} data-goal-form>
+      <form ref={form} className="space-y-4" onSubmit={submit} data-goal-form>
         <Field label={t('Title')}><Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} data-goal-title /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('Start date')}><Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setError(undefined) }} data-goal-start /></Field>
@@ -91,16 +107,16 @@ export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntri
         </Field>
         {metricKind && (
           <>
-            {canChangeFormat && <Switch checked={duration} onChange={setDuration} label={t('Hours and minutes')} />}
+            {canChangeFormat && <Switch checked={duration} disabled={!duration && !compatible} onChange={changeFormat} label={t('Hours and minutes')} />}
             {duration ? (
               <div className="flex flex-wrap gap-3">
                 <div>
                   <div className="mb-1 text-meta text-muted">{t('Start')}</div>
-                  <DurationFields name="start" label={t('Start')} value={goal?.metric_start} />
+                  <DurationFields name="start" label={t('Start')} value={metricStart === '' ? null : Number(metricStart)} />
                 </div>
                 <div>
                   <div className="mb-1 text-meta text-muted">{t('Target')}</div>
-                  <DurationFields name="target" label={t('Target')} value={goal?.metric_target} />
+                  <DurationFields name="target" label={t('Target')} value={metricTarget === '' ? null : Number(metricTarget)} />
                 </div>
               </div>
             ) : (
