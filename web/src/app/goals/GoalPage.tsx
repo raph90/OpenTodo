@@ -46,8 +46,9 @@ export function GoalPage({ id }: { id: string }) {
   const ev = model.evaluate(goal, period)
   const pct = Math.round(ev.progress * 100)
   const expPct = Math.round(ev.expectedPace * 100)
-  const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
+
+  const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.created_at - a.created_at)
 
   const chart = goalChart(goal, model.entries, ev, today)
 
