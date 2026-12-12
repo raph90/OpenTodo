@@ -41,6 +41,12 @@ The system SHALL store personal `goal_link` entities (`goal_id`, `target_kind` i
 ### Requirement: Manual metric entries
 For a goal configured with a manual metric (`total`, `latest`, or `running_average`, with start value, target value, unit, and optional threshold/window), the system SHALL store personal `goal_metric_entry` entities (`goal_id`, `date`, `value`, `note` content, `created_at`, `deleted_at`). Entries SHALL work offline, sync to the author's devices only, converge by last-writer-wins, encrypt `note` under E2EE, and appear in the goal's metric history.
 
+#### Scenario: Track elapsed time
+- **WHEN** a user chooses hours and minutes for a manual metric
+- **THEN** start, target and entries accept nonnegative whole hours and minutes, including durations over 24 hours
+- **AND** the app stores whole minutes, keeps the selected scoring method and shows durations in history, breakdown and chart
+- **AND** ordinary numeric goals keep their existing units and values
+
 #### Scenario: Correct metric history
 - **WHEN** a user records a past date, edits an entry's date, value or note, or confirms deletion
 - **THEN** the goal history, chart and progress update offline and sync through the existing entry operations

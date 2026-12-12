@@ -1,9 +1,13 @@
 // Pure device-side goal progress, pace, chart data and period windowing
 // (OpenSpec change goals, design D2). Works 100% offline from local rows.
 import { addDaysISO } from './dates'
+import { formatMinutes } from './duration'
 import { dayStateOf } from './habitDay'
 import { habitRowsOf, habitTarget, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task } from './types'
+
+// Duration readings, starts and targets use the existing numeric fields in minutes.
+export const DURATION_UNIT = 'h:mm'
 
 export type GoalPeriod = 'week' | 'month' | 'quarter' | 'year' | 'whole'
 
@@ -163,6 +167,7 @@ export function scoreMetricForGoal(
   end: string,
 ): { score: number; detail: string } {
   const unit = goal.metric_unit ? ` ${goal.metric_unit}` : ''
+  const display = (value: number) => goal.metric_unit === DURATION_UNIT ? formatMinutes(value) : `${value}${unit}`
   const live = entries
     .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && e.date <= end)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
@@ -174,15 +179,15 @@ export function scoreMetricForGoal(
     const sum = live.reduce((acc, e) => acc + e.value, 0)
     const denom = mTarget - mStart
     const score = denom === 0 ? (sum >= mTarget ? 1 : 0) : clamp01((sum - mStart) / denom)
-    return { score, detail: `${sum}${unit} / ${mTarget}${unit}` }
+    return { score, detail: `${display(sum)} / ${display(mTarget)}` }
   }
 
   if (goal.metric_kind === 'latest') {
-    if (live.length === 0) return { score: 0, detail: `– / ${mTarget}${unit}` }
+    if (live.length === 0) return { score: 0, detail: `– / ${display(mTarget)}` }
     const latest = live[live.length - 1].value
     const denom = mTarget - mStart
     const score = denom === 0 ? (latest === mTarget ? 1 : 0) : clamp01((latest - mStart) / denom)
-    return { score, detail: `${latest}${unit} → ${mTarget}${unit}` }
+    return { score, detail: `${display(latest)} → ${display(mTarget)}` }
   }
 
   if (goal.metric_kind === 'running_average') {

@@ -2,12 +2,14 @@
 // parent goal + counts_towards_parent, pinned_to_today, and optional metric config.
 import { useState, type FormEvent } from 'react'
 import { createGoal, updateGoal } from '../../lib/goalActions'
+import { DURATION_UNIT } from '../../lib/goals'
 import { t } from '../../lib/i18n'
 import type { Goal } from '../../lib/types'
 import { Button, Dialog, DialogFooter, Field, Input, Select, Switch } from '../../ui'
 import { act } from '../actionError'
+import { DurationFields, durationValue } from './DurationFields'
 
-export function GoalForm({ goal, goals, today, onClose }: { goal?: Goal | null; goals: readonly Goal[]; today: string; onClose: () => void }) {
+export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntries?: boolean; goal?: Goal | null; goals: readonly Goal[]; today: string; onClose: () => void }) {
   const [title, setTitle] = useState(goal?.title ?? '')
   const [startDate, setStartDate] = useState(goal?.start_date ?? today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
@@ -15,18 +17,21 @@ export function GoalForm({ goal, goals, today, onClose }: { goal?: Goal | null; 
   const [countsTowardsParent, setCountsTowardsParent] = useState(goal?.counts_towards_parent ?? false)
   const [pinnedToToday, setPinnedToToday] = useState(goal?.pinned_to_today ?? false)
   const [metricKind, setMetricKind] = useState(goal?.metric_kind ?? '')
+  const [duration, setDuration] = useState(goal?.metric_unit === DURATION_UNIT)
   const [metricStart, setMetricStart] = useState(goal?.metric_start != null ? String(goal.metric_start) : '')
   const [metricTarget, setMetricTarget] = useState(goal?.metric_target != null ? String(goal.metric_target) : '')
-  const [metricUnit, setMetricUnit] = useState(goal?.metric_unit ?? '')
+  const [metricUnit, setMetricUnit] = useState(duration ? 'min' : goal?.metric_unit ?? '')
+  const canChangeFormat = !hasEntries || goal?.metric_unit === DURATION_UNIT || goal?.metric_unit === 'min'
   const [error, setError] = useState<string | undefined>()
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!title.trim()) return
     if (startDate && targetDate && targetDate < startDate) {
       setError(t('Target date must be on or after start date.'))
       return
     }
+    const time = metricKind && duration ? new FormData(e.currentTarget) : null
     const payload = {
       title: title.trim(),
       start_date: startDate || null,
@@ -35,9 +40,9 @@ export function GoalForm({ goal, goals, today, onClose }: { goal?: Goal | null; 
       counts_towards_parent: parentId ? countsTowardsParent : false,
       pinned_to_today: pinnedToToday,
       metric_kind: metricKind,
-      metric_start: metricKind && metricStart !== '' ? Number(metricStart) : null,
-      metric_target: metricKind && metricTarget !== '' ? Number(metricTarget) : null,
-      metric_unit: metricKind ? metricUnit : '',
+      metric_start: time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null,
+      metric_target: time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null,
+      metric_unit: time ? DURATION_UNIT : metricKind ? metricUnit : '',
     }
     act((async () => {
       if (goal) await updateGoal(goal.id, payload)
@@ -77,11 +82,27 @@ export function GoalForm({ goal, goals, today, onClose }: { goal?: Goal | null; 
           </Select>
         </Field>
         {metricKind && (
-          <div className="grid grid-cols-3 gap-2">
-            <Field label={t('Start')}><Input type="number" step="any" value={metricStart} onChange={(e) => setMetricStart(e.target.value)} /></Field>
-            <Field label={t('Target')}><Input type="number" step="any" value={metricTarget} onChange={(e) => setMetricTarget(e.target.value)} /></Field>
-            <Field label={t('Unit')}><Input value={metricUnit} maxLength={40} onChange={(e) => setMetricUnit(e.target.value)} placeholder="kg" /></Field>
-          </div>
+          <>
+            {canChangeFormat && <Switch checked={duration} onChange={setDuration} label={t('Hours and minutes')} />}
+            {duration ? (
+              <div className="flex flex-wrap gap-3">
+                <div>
+                  <div className="mb-1 text-meta text-muted">{t('Start')}</div>
+                  <DurationFields name="start" label={t('Start')} value={goal?.metric_start} />
+                </div>
+                <div>
+                  <div className="mb-1 text-meta text-muted">{t('Target')}</div>
+                  <DurationFields name="target" label={t('Target')} value={goal?.metric_target} />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2">
+                <Field label={t('Start')}><Input type="number" step="any" value={metricStart} onChange={(e) => setMetricStart(e.target.value)} /></Field>
+                <Field label={t('Target')}><Input type="number" step="any" value={metricTarget} onChange={(e) => setMetricTarget(e.target.value)} /></Field>
+                <Field label={t('Unit')}><Input pattern="(?!h:mm$).*" value={metricUnit} maxLength={40} onChange={(e) => setMetricUnit(e.target.value)} placeholder="kg" /></Field>
+              </div>
+            )}
+          </>
         )}
         <DialogFooter>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>

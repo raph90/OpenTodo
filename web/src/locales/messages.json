@@ -8383,6 +8383,12 @@
   "Hourly": [
     "web/src/app/BackupsPanel.tsx"
   ],
+  "Hours": [
+    "web/src/app/goals/DurationFields.tsx"
+  ],
+  "Hours and minutes": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Household": [
     "web/src/lib/aisles/index.ts"
   ],
@@ -10624,6 +10630,9 @@
   ],
   "Minimum on hard days (tiny version)": [
     "web/src/app/habits/HabitForm.tsx"
+  ],
+  "Minutes": [
+    "web/src/app/goals/DurationFields.tsx"
   ],
   "Minutes tracked in a period": [
     "web/src/lib/rules/sentence.ts"
@@ -24288,6 +24297,9 @@
   "green": [
     "web/src/lib/colourNames.ts"
   ],
+  "h": [
+    "web/src/app/goals/DurationFields.tsx"
+  ],
   "habit": [
     "web/src/lib/rules/summary.ts"
   ],
@@ -24496,6 +24508,9 @@
   ],
   "loop, each, every, for each, iterate": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "m": [
+    "web/src/app/goals/DurationFields.tsx"
   ],
   "mail server refused the message": [
     "web/src/app/auditFormat.ts"
