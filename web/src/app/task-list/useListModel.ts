@@ -12,6 +12,7 @@ import { durationPredicate, loadDurationFilter, saveDurationFilter, type Duratio
 import { UPCOMING_FILTER_KEY, useQueryFilter } from '../calendar/queryFilter'
 import { INBOX_FILTER_KEY, projectFilterKey, TODAY_FILTER_KEY } from '../../lib/deviceFilters'
 import { belongsToOpenHabit, habitStatsMap, patchHabitStats, type HabitStats } from '../../lib/habits'
+import { isOpenHabitRecord } from '../../lib/projectHabits'
 import { boardColumns, requestColumns, completedBySection, completedNewestFirst, withCompletedInPlace, completedOpenKey, keepGroups, listGroups, patchCompletedBySection, patchTreeParts, patchViewTasks, siblingPositions, tasksForView, treeParts, type ListGroup, type ListScope, type TreeParts } from '../../lib/listGroups'
 import { useAllLabels, useCollapsedSections, useListColumnsPref, useLiveProjects, useMemberships, useProjectPrefsRow, useProjectSectionRows, useProjectViewMode, useShowCompletedPref, useCompletedInPlacePref } from '../../lib/liveData'
 import { listDisplayOf, type DisplayScope, type ListDisplay } from '../../lib/listDisplay'
@@ -61,10 +62,45 @@ const NO_DONE: Map<string, Task[]> = new Map()
  * Completed tasks kept in place join the tree, under their parent and in their section
  * (completed-in-place D1), when the project's list shows completed tasks.
  */
-function useCompletedInPlace(projectId: string | null, shown: boolean, tasks: readonly Task[], allTasks: readonly Task[], keep: ((task: Task) => boolean) | null) {
+function useCompletedInPlace(projectId: string | null, shown: boolean, tasks: readonly Task[], allTasks: readonly Task[], keep: ((task: Task) => boolean) | null, hidden: HiddenRecord) {
   const inPlace = useCompletedInPlacePref(projectId) && shown && !!projectId
-  const treeTasks = useMemo(() => (inPlace && projectId ? withCompletedInPlace(tasks, allTasks, projectId, keep) : tasks), [inPlace, projectId, tasks, allTasks, keep])
+  const treeTasks = useMemo(() => (inPlace && projectId ? withCompletedInPlace(tasks, allTasks, projectId, keep).filter((x) => !hidden?.(x)) : tasks), [inPlace, projectId, tasks, allTasks, keep, hidden])
   return { inPlace, treeTasks }
+}
+
+/** A habit record a project list leaves out (fork: project-habit-rows), or null where none is. */
+type HiddenRecord = ((task: Task) => boolean) | null
+
+/**
+ * The list's own tasks, before the groups: while Habits is on, Today leaves its habits to the strip
+ * and its rows (habits-home D3), and a project leaves out the records its habit rows stand for
+ * (`hiddenRecord`, fork: project-habit-rows); then the duration and query filters.
+ */
+function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, todayHabits: boolean, projectHabits: boolean, taskMap: ReadonlyMap<string, Task>) {
+  const hiddenRecord = useMemo<HiddenRecord>(() => (projectHabits ? (x) => isOpenHabitRecord(x, taskMap) : null), [projectHabits, taskMap])
+  const tasks = useMemo(() => {
+    const own = todayHabits ? listed.filter((x) => !belongsToOpenHabit(x, taskMap)) : shownOf(listed, hiddenRecord)
+    return keep ? own.filter(keep) : own
+  }, [listed, keep, todayHabits, hiddenRecord, taskMap])
+  return { tasks, hiddenRecord }
+}
+
+const shownOf = <T extends Task>(tasks: T[], hidden: HiddenRecord): T[] => (hidden ? tasks.filter((x) => !hidden(x)) : tasks)
+
+/**
+ * Each section's completed tasks less the hidden records, a section left with none dropped: an empty
+ * section's count and Show leave out the habit's records too (fork: project-habit-rows).
+ */
+function useDoneShown(done: Map<string, Task[]>, hidden: HiddenRecord): Map<string, Task[]> {
+  return useMemo(() => {
+    if (!hidden) return done
+    const out = new Map<string, Task[]>()
+    for (const [key, list] of done) {
+      const shown = shownOf(list, hidden)
+      if (shown.length) out.set(key, shown)
+    }
+    return out
+  }, [done, hidden])
 }
 
 /**
@@ -275,10 +311,9 @@ export function useListModel(route: ListRoute, userId?: string) {
   // A task scheduled while the Inbox is on screen keeps its row until the user leaves (inbox-scheduled-held D2).
   const inbox = route.view === 'inbox'
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
-  const tasks = useMemo(() => {
-    const own = todayHabits ? listed.filter((x) => !belongsToOpenHabit(x, taskMap)) : listed
-    return keep ? own.filter(keep) : own
-  }, [listed, keep, todayHabits, taskMap])
+  // Only a project's list layout draws habit rows, so only it leaves out their records; its board, timeline and columns keep them.
+  const layout = useProjectLayout(projectId, sectionHome)
+  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && route.view === 'project' && !layout.board && !layout.timeline && !layout.fieldColumns, taskMap)
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -291,7 +326,6 @@ export function useListModel(route: ListRoute, userId?: string) {
   [route.view, tasks, logbookLimit, completedDisplay, completedQuery])
 
   const { collapsed, toggleCollapsed } = useCollapsedRows()
-  const layout = useProjectLayout(projectId, sectionHome)
   const { board, sections, liveSections, collapsedSections } = layout
 
   // Project lists keep deferred and parked tasks apart from the active ones, each with its
@@ -303,13 +337,13 @@ export function useListModel(route: ListRoute, userId?: string) {
     (prev, changes, tasks) => patchTreeParts(prev, changes, (id) => taskHasChildren(tasks, id)))).current
   const showCompletedPref = useShowCompletedPref(projectId)
   const reusable = !!projectId && isReusable(projectMap.get(projectId))
-  const { inPlace, treeTasks } = useCompletedInPlace(projectId, showCompletedPref && !reusable && !board && !layout.timeline, tasks, allTasks, keep)
+  const { inPlace, treeTasks } = useCompletedInPlace(projectId, showCompletedPref && !reusable && !board && !layout.timeline, tasks, allTasks, keep, hiddenRecord)
   const { split, tree, buckets } = partsOf.get(treeTasks, treeView, board, today, sectionHome, sections, inbox)
   const laterTasks = split?.later ?? NO_TASKS
   // Sections with only completed tasks keep a header with "n completed" and Show
   // (task-list-presentation "Empty groups").
   const doneOf = useRef(new Derived<Map<string, Task[]>, [string | null, Map<string, Section>]>(completedBySection, patchCompletedBySection)).current
-  const doneBySection = inPlace ? NO_DONE : doneOf.get(allTasks, projectId, layout.sectionMap)
+  const doneBySection = useDoneShown(inPlace ? NO_DONE : doneOf.get(allTasks, projectId, layout.sectionMap), hiddenRecord)
   // With "Show completed tasks" on (project-completed-section), the list layout
   // keeps them in one Completed group at the end, newest first, closed by default.
   // A reusable list always ends with its ticked items, under Completed, on every device (reusable-lists D7, reusable-completed D1).
@@ -440,5 +474,7 @@ export function useListModel(route: ListRoute, userId?: string) {
     queryFilter: queryKey ? queryFilter : null,
     /** Habits is on and this is Today (habits-home D3): the strip lists its habits. */
     todayHabits,
+    /** Habits is on and this is a project: its habits are drawn as habit rows (fork: project-habit-rows). */
+    projectHabits: !!hiddenRecord,
   }
 }
