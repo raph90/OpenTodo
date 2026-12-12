@@ -47,6 +47,13 @@ export function periodWindow(goal: Pick<Goal, 'start_date' | 'target_date'>, per
   const gStart = goal.start_date ?? today
   const gEnd = goal.target_date ?? today
   if (period === 'whole') return { start: gStart, end: gEnd }
+  const { start, end } = calendarWindow(period, today)
+  const clampedStart = start < gStart ? gStart : start
+  const clampedEnd = end > gEnd ? gEnd : end
+  return { start: clampedStart, end: clampedEnd < clampedStart ? clampedStart : clampedEnd }
+}
+
+export function calendarWindow(period: Exclude<GoalPeriod, 'whole'>, today: string) {
   const d = new Date(`${today}T00:00:00Z`)
   let start = today
   let end = today
@@ -71,9 +78,7 @@ export function periodWindow(goal: Pick<Goal, 'start_date' | 'target_date'>, per
     start = `${y}-01-01`
     end = `${y}-12-31`
   }
-  const clampedStart = start < gStart ? gStart : start
-  const clampedEnd = end > gEnd ? gEnd : end
-  return { start: clampedStart, end: clampedEnd < clampedStart ? clampedStart : clampedEnd }
+  return { start, end }
 }
 
 /** Share of completed habit periods kept between start and min(end, yesterday) — no carry-over, current period excluded. */

@@ -95,6 +95,30 @@ const win = (g: Goal, today: string, progress = 0) => {
 }
 
 describe('goalChart: the progress chart against its target line', () => {
+  it('keeps the calendar axis independent of the scoring window and target date', () => {
+    const today = '2026-03-15'
+    const g = mkGoal({ start_date: '2026-03-10', target_date: '2026-03-20' })
+    const chart = goalChart(g, [], win(g, today, 0.5), today, 'month')
+    expect(chart).toMatchObject({ start: '2026-03-01', end: '2026-03-31', targetDate: '2026-03-20' })
+    expect(chart.target.map((p) => p.date)).toEqual(['2026-03-10', '2026-03-20'])
+    expect(chart.status.pace).toBe(50)
+  })
+
+  it('keeps entries outside the current week off an ongoing chart across New Year', () => {
+    const today = '2026-01-02'
+    const g = mkGoal({ start_date: '2025-01-01', target_date: null, metric_kind: 'total', metric_target: 10 })
+    const ev = evaluateGoal(g, { goals: [g], entries: [], links: [], tasks: [], labels: [], projects: [] }, 'week', today)
+    const chart = goalChart(g, [entry('2025-12-28', 1), entry(today, 3), entry('2026-01-05', 4)], ev, today, 'week')
+    expect(chart).toMatchObject({ start: '2025-12-29', end: '2026-01-04', status: { now: 3 } })
+    expect(chart.target[1].date).toBe('2026-01-04')
+  })
+
+  it('does not pin a future goal to the edge of this month', () => {
+    const g = mkGoal({ start_date: '2026-05-01' })
+    const chart = goalChart(g, [], win(g, '2026-04-15'), '2026-04-15', 'month')
+    expect(chart).toMatchObject({ start: '2026-04-01', end: '2026-04-30', actual: [], target: [] })
+  })
+
   it('latest: real entries against a straight line from start to target, lower is better', () => {
     const g = mkGoal({ start_date: '2026-01-01', target_date: '2026-03-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
     const entries = [entry('2026-01-01', 90), entry('2026-01-15', 89), entry('2026-01-15', 88, 2), entry('2026-02-01', 86), entry('2026-04-01', 70)]
