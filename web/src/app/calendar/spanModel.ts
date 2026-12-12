@@ -61,7 +61,7 @@ export function usePreloadSpanDrag(on: boolean): void {
 /**
  * The trailing end of a date-only task pressed (D2): dragged onto a later day, the task
  * becomes a span from the day it is on. A press before the drag has loaded waits for it,
- * unless the pointer is released first.
+ * unless the press ends or another pointer lands first.
  */
 export function startExtend(e: React.PointerEvent, task: Task, onDrop: (patch: Pick<Partial<Task>, 'start' | 'due' | 'span'>) => void): void {
   e.stopPropagation()
@@ -70,11 +70,17 @@ export function startExtend(e: React.PointerEvent, task: Task, onDrop: (patch: P
   if (drag) { drag.startSpanDrag(e, opts); return }
   // Everything startSpanDrag reads, isPrimary included: it turns away a pinch's second finger.
   const press = { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, clientX: e.clientX, clientY: e.clientY, stopPropagation: () => {} }
-  let released = false
-  const up = (u: PointerEvent) => { if (u.pointerId === press.pointerId) released = true }
-  window.addEventListener('pointerup', up, true)
+  let cancelled = false
+  const end = (ev: PointerEvent) => { if (ev.pointerId === press.pointerId) cancelled = true }
+  const second = (ev: PointerEvent) => { if (ev.pointerId !== press.pointerId) cancelled = true }
+  window.addEventListener('pointerup', end, true)
+  window.addEventListener('pointercancel', end, true)
+  window.addEventListener('pointerdown', second, true)
   void loadDrag().then((m) => {
-    window.removeEventListener('pointerup', up, true)
-    if (!released) m.startSpanDrag(press as unknown as React.PointerEvent, opts)
+    if (!cancelled) m.startSpanDrag(press as unknown as React.PointerEvent, opts)
+  }).finally(() => {
+    window.removeEventListener('pointerup', end, true)
+    window.removeEventListener('pointercancel', end, true)
+    window.removeEventListener('pointerdown', second, true)
   })
 }
