@@ -27,6 +27,15 @@ export interface BatchOptions {
   origin?: 'assistant'
 }
 
+// Replace notifications before suspension during the publisher's debounce.
+// Undo of a new instance writes only its deletion. The publisher retries failures.
+async function refreshHabitReminders(batch: Change[]) {
+  if (!has('reminders')) return
+  if (batch.some((c) => c.entity === 'habit_instance' || (c.entity === 'task' && 'skipped' in c.patch))) {
+    await import('./shellPublish').then((m) => m.publishReminders()).catch(() => undefined)
+  }
+}
+
 /** Applies changes as one batch and stores its inverse. Returns the undo entry, or null for nothing. */
 export async function applyBatch(changes: ProposedChange[], opts: BatchOptions): Promise<AssistantUndo | null> {
   if (changes.length === 0) return null
@@ -83,12 +92,7 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
   // Scheduled while the Inbox is on screen: held before the write, so the row never leaves (inbox-scheduled-held D2).
   const held = inboxShown() ? await holdScheduled(changes, await deviceFor()) : null
   await mutateMany(batch, opts.origin ? { origin: opts.origin } : undefined)
-  // A whole-day habit skip can come from the calendar, task menu or habit view.
-  // Replace pending notifications before the app can be suspended during the
-  // publisher's debounce. A failed handover retries through the normal publisher.
-  if (batch.some((c) => c.entity === 'task' && c.patch.skipped === true) && has('reminders')) {
-    await import('./shellPublish').then((m) => m.publishReminders()).catch(() => undefined)
-  }
+  await refreshHabitReminders(batch)
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
@@ -315,6 +319,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   // A reversal puts back earlier values: no default reminder (default-reminders D6).
   if (batch.length) {
     await mutateMany(batch, assistant ? { origin: 'assistant', restore: true } : { restore: true })
+    await refreshHabitReminders(batch)
     const fresh = new Map<string, FieldClock>()
     for (const c of batch) {
       const r = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined

@@ -4,7 +4,7 @@
 // stays: habits without a time or part in the strip, all-day events above the list.
 import { useMemo } from 'react'
 import { eventEntries, habitEntries, placeDayEntries, type DayEntry } from '../../lib/dayTimeline'
-import { dayInstances } from '../../lib/habitInstances'
+import { dayInstances, movedTimes } from '../../lib/habitInstances'
 import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
 import { amountsOf, habitGoal, habitStep } from '../../lib/habits'
 import { useHabitInstances, useHabitTallies, useRemindersOf } from '../../lib/localData'
@@ -49,7 +49,9 @@ export function useTodayTimeline(o: {
   const tallies = useHabitTallies()
   // A plain habit with two or more times is made of instances: a row per pending one (habit-times D6).
   const records = useHabitInstances()
+  const moved = useMemo(() => movedTimes(records, today), [records, today])
   const instances = useMemo(() => ({
+    moved,
     timesOf: (x: Task) => habitTimesOf(x, reminders),
     doneOf: (x: Task) => (habitGoal(x) > 0 ? (amountsOf(new Set([x.id]), tallies).get(today) ?? 0) / habitStep(x) : 0),
     pendingOf: (x: Task) => {
@@ -57,7 +59,7 @@ export function useTodayTimeline(o: {
       if (!hasInstances(x, times)) return undefined
       return dayInstances(x.id, today, times, records).filter((i) => i.state === 'pending').map((i) => ({ time: i.time, at: i.at }))
     },
-  }), [reminders, tallies, today, records])
+  }), [reminders, tallies, today, records, moved])
   const entries = useMemo(() => {
     if (!active) return []
     // A habit kept today goes back to the strip as a filled card: only those still to do are rows (fork: kept-habit-card).

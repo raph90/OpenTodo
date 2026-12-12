@@ -7,6 +7,8 @@ import { completesDay, dayInstances, nextPending, planInstance, timeReminderInde
 import { habitTimesOf, hasInstances, instanceReminderId, planMovedReminder, remindBeforeOf } from './habitTimes'
 import type { Change } from './ops'
 import type { Reminder, Task } from './types'
+import { habitReminderId, habitExtraReminderId, minutesOf } from './habitReminders'
+import { relativeFireAt } from './reminderTime'
 import { logicalToday } from './dates'
 import { habitTarget, pieceFor } from './habits'
 import { occurrenceId } from './ids'
@@ -20,7 +22,7 @@ async function load(seriesId: string, date: string) {
   const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
   const times = habitTimesOf(series, reminders.filter((r) => !r.deleted_at))
   const records = await db.habitInstances.where('series_id').equals(seriesId).toArray()
-  return { series, times, reminders, list: dayInstances(seriesId, date, times, records) }
+  return { series, times, reminders, records, list: dayInstances(seriesId, date, times, records) }
 }
 
 /** The one-off reminder of a moved instance (D5): set at its new time when the habit reminds, taken back with the move. */
@@ -94,8 +96,29 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   const today = o.today ?? logicalToday()
   const now = o.now ?? Date.now()
   const s = await load(seriesId, today)
-  const target = s?.list.find((i) => i.time === time)
-  if (!s || !target || !hasInstances(s.series, s.times)) return null
+  if (!s || !s.series.habit || s.series.completed_at || s.series.deleted_at) return null
+  if (s.series.project_id && (await db.memberships.get(s.series.project_id))?.role === 'viewer') return null
+  const { series, times, reminders } = s
+  const separate = hasInstances(series, times)
+  const due = series.due
+  const scheduled = times.length ? times : due?.time ? [due.time] : []
+  const target = (separate ? s.list : dayInstances(seriesId, today, scheduled, s.records)).find((i) => i.time === time)
+  if (!target || target.state !== 'pending' || target.at === to) return null
+  if (!separate) {
+    // One check-in, possibly several reminders. Move only this firing. The relative
+    // offset stays intact so reminderFollowUps restores the schedule on rollover.
+    if (!due?.time || due.date !== today) return null
+    const changes = [planInstance(target, seriesId, today, { moved_to: to === time ? null : to }, now)]
+    const k = scheduled.indexOf(time)
+    const id = k === 0 ? habitReminderId(seriesId) : habitExtraReminderId(seriesId, k)
+    for (const r of reminders) {
+      if (r.deleted_at || r.kind !== 'relative' || (scheduled.length > 1 && r.id !== id)) continue
+      const offset = (r.offset_minutes ?? 0) - (minutesOf(time) - minutesOf(due.time))
+      const fire = relativeFireAt({ ...due, time: to }, offset)
+      changes.push({ entity: 'reminder', entityId: r.id, patch: { fire_at: fire, delivered_at: null, dismissed_at: fire !== null && fire <= now ? now : null } })
+    }
+    return applyChanges(changes, t('Moved to {time}', { time: to }))
+  }
   const back = to === time
   const changes = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
   return applyChanges(changes, t('Moved to {time}', { time: to }))

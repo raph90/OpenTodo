@@ -303,3 +303,19 @@ it('saving Remind Off deletes a moved instance\'s one-off reminder; a new lead t
   await undoBatch(off!.entry!.id)
   expect((await db.reminders.get(rid))?.deleted_at ?? null).toBeNull()
 })
+
+it('retimes a single firing, supports a second move and Undo, then restores the schedule tomorrow', async () => {
+  const due = { date: T, time: '09:00' }
+  const h = await createTask({ title: 'Read', due, recurrence: 'every day' })
+  await updateTask(h, { habit: true, habit_times: ['09:00'] })
+  await mutateMany(planTimesReminders(h, due, ['09:00'], 10, [], Date.now()))
+  const fire = async () => (await db.reminders.get(habitReminderId(h)))?.fire_at
+  await moveInstance(h, '09:00', '11:00')
+  expect(await fire()).toBe(new Date(2026, 10, 11, 10, 50).getTime())
+  const again = await moveInstance(h, '09:00', '16:30')
+  expect(await fire()).toBe(new Date(2026, 10, 11, 16, 20).getTime())
+  await undoBatch(again!.entry!.id)
+  expect(await fire()).toBe(new Date(2026, 10, 11, 10, 50).getTime())
+  await checkIn(h, false)
+  expect(await fire()).toBe(new Date(2026, 10, 12, 8, 50).getTime())
+})

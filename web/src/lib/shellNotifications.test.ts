@@ -7,6 +7,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getMeta, useDatabase, db } from './db'
 import { META_SHELL_NOTIFICATIONS, META_SHELL_NOTIF_AUTO_OFF, recheckShellNotifications, setShellNotifications } from './shellPublish'
+import { moveInstance } from './habitInstanceActions'
 import { checkReminders } from './reminderWatcher'
 import { createHabit, skipToday } from './habitActions'
 import type { OpenTodoShell } from './shell'
@@ -88,6 +89,9 @@ it.each([8, 12])('replaces pending iPhone reminders before Skip today returns at
     await setShellNotifications(true)
     expect(schedules.at(-1)).toEqual(hour < 10 ? [at(12, 10), at(12, 15), at(12, 17)] : [at(12, 15), at(12, 17)])
     expect(await checkReminders(at(12, 17))).not.toHaveLength(0)
+    await moveInstance(habit!.id, '15:00', '16:30')
+    const moved = new Date(2026, 11, 12, 16, 30).getTime()
+    expect(schedules.at(-1)).toEqual(hour < 10 ? [at(12, 10), moved, at(12, 17)] : [moved, at(12, 17)])
     await skipToday(habit!.id)
     expect(await checkReminders(at(12, 17))).toHaveLength(0)
     expect(schedules.at(-1)).toEqual([at(13, 10), at(13, 15)])
