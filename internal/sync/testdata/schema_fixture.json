@@ -84,6 +84,7 @@
       "pinned_to_today",
       "position",
       "start_date",
+      "success_percent",
       "target_date",
       "title"
     ],

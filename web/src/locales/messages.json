@@ -18305,6 +18305,9 @@
     "web/src/app/AuditPanel.tsx",
     "web/src/app/themes/tokenNames.ts"
   ],
+  "Success target (%)": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Suggest after adding": [
     "web/src/lib/settingsCopy.ts"
   ],

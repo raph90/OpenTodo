@@ -17,6 +17,8 @@ func TestGoalValidation(t *testing.T) {
 		{"goal", "start_date", `"2026-01-01"`},
 		{"goal", "target_date", `"2026-06-30"`},
 		{"goal", "pinned_to_today", `true`},
+		{"goal", "success_percent", `80`},
+		{"goal", "success_percent", `null`},
 		{"goal", "counts_towards_parent", `true`},
 		{"goal_link", "goal_id", `"g1"`},
 		{"goal_link", "target_kind", `"habit"`},

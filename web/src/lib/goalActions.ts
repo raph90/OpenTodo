@@ -12,6 +12,7 @@ export interface GoalInput {
   target_date: string | null
   parent_id?: string | null
   counts_towards_parent?: boolean
+  success_percent?: number | null
   pinned_to_today?: boolean
   color?: string
   icon?: string | null
@@ -60,6 +61,7 @@ export async function createGoal(input: GoalInput, now = Date.now()): Promise<st
       target_date: input.target_date,
       parent_id: input.parent_id ?? null,
       counts_towards_parent: input.counts_towards_parent ?? false,
+      success_percent: input.success_percent ?? null,
       pinned_to_today: input.pinned_to_today ?? false,
       color: input.color ?? '',
       icon: input.icon ?? null,

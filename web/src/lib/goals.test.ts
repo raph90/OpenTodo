@@ -173,6 +173,27 @@ describe('goalChart: the progress chart against its target line', () => {
     expect(c.status.state).toBe('behind')
   })
 
+  it('measures linked progress against a level target without rescaling it', () => {
+    const goal = mkGoal({ success_percent: 80 })
+    const children = Array.from({ length: 5 }, (_, i) => mkGoal({
+      id: String(i), parent_id: goal.id, counts_towards_parent: true, done_at: i < 4 ? 1 : 0,
+    }))
+    const ctx = { goals: [goal, ...children], links: [], tasks: [], entries: [], labels: [], projects: [] }
+    const today = '2026-03-10'
+    const ev = evaluateGoal(goal, ctx, 'whole', today)
+    expect(ev).toMatchObject({ progress: 0.8, expectedPace: 0.8, onPace: true })
+    const chart = goalChart(goal, [], ev, today)
+    expect(chart.target.map((p) => p.value)).toEqual([80, 80])
+    expect(chart).toMatchObject({ level: true, targetValue: 80, targetDate: null, status: { state: 'reached', now: 80 } })
+    const ongoing = { ...goal, target_date: null, success_percent: 90 }
+    const below = evaluateGoal(ongoing, ctx, 'month', today)
+    expect(below.onPace).toBe(false)
+    expect(goalChart(ongoing, [], below, today, 'month').status).toMatchObject({ state: 'behind', delta: -10 })
+    const manual = { ...goal, metric_kind: 'latest', metric_target: 10 }
+    expect(goalChart(manual, [], win(manual, today), today).targetValue).toBe(10)
+    expect(evaluateGoal(manual, ctx, 'whole', today).expectedPace).toBeLessThan(0.5)
+  })
+
   it('non-metric: progress today from 0 at the start, against 0 to 100% across the window', () => {
     const g = mkGoal()
     const c = goalChart(g, [], win(g, '2026-04-01', 0.4), '2026-04-01')
