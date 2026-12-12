@@ -14,7 +14,7 @@ import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/localData'
 import { instanceSeriesIds, MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
-import { dayInstances } from '../../lib/habitInstances'
+import { dayInstances, movedTimes } from '../../lib/habitInstances'
 import { recordedOn } from '../../lib/habits'
 import { habitTimesOf } from '../../lib/habitTimes'
 import { occurrenceId } from '../../lib/ids'
@@ -37,7 +37,7 @@ const InstanceBlockMenu = lazy(() => import('./habitBlockMenu').then((m) => ({ d
  * none while `on` is false. `raw` are the stored rows (the walk and the record count
  * read them), `viewed` the same rows in the viewer's zone by id.
  */
-export function useProjections({ on, raw, viewed, projects, keeps, today, from, to, zone, reminderInstances = false }: {
+function useProjections({ on, raw, viewed, projects, keeps, today, from, to, zone, reminderInstances = false }: {
   on: boolean
   raw: readonly Task[]
   viewed: ReadonlyMap<string, Task>
@@ -52,12 +52,13 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
    * one made of instances, a block per instance (habit-times D6).
    */
   reminderInstances?: boolean
-}): Projection[] {
+}) {
   const memberships = useMembershipMap()
   const habitIds = useMemo(() => (on && reminderInstances ? raw.filter((x) => x.habit && !x.deleted_at && !x.completed_at).map((x) => x.id) : []), [on, reminderInstances, raw])
   const reminders = useRemindersOf(habitIds)
   const records = useHabitInstances()
-  return useMemo(() => {
+  const moved = useMemo(() => movedTimes(records, today), [records, today])
+  const projections = useMemo((): Projection[] => {
     if (!on || from > to) return []
     const series = planSeries(raw, projects).filter((task) => !keeps || keeps(viewed.get(task.id) ?? task))
     const projectOf = new Map(series.map((s) => [s.id, s.project_id]))
@@ -75,8 +76,18 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
     }
     // Today's instances are acted on by an editor of the habit (series-exceptions D4's rule).
     return withReminderInstances(projected, series, timesOf, from, to, instancesOf, today, dayStateOf, recordedOn(raw))
-      .map((p) => (p.instance && p.actionable && roleOf(projectOf.get(p.seriesId), memberships) === 'viewer' ? { ...p, actionable: false } : p))
-  }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships, reminderInstances, reminders, records])
+      .map((p) => {
+        if (p.date !== today || !p.habit) return p
+        const editor = roleOf(projectOf.get(p.seriesId), memberships) !== 'viewer'
+        if (p.instance) return editor ? p : { ...p, actionable: false }
+        // Older and amount habits share a check-in across their reminder blocks.
+        if (p.time && p.id.includes('~') && rows.get(p.seriesId)?.due?.date === today) {
+          return { ...p, time: moved(p.seriesId, p.time), movableReminder: editor }
+        }
+        return p
+      })
+  }, [on, raw, viewed, projects, keeps, today, from, to, zone, memberships, reminderInstances, reminders, records, moved])
+  return { projections, moved }
 }
 
 /**
@@ -87,10 +98,18 @@ export function useProjections({ on, raw, viewed, projects, keeps, today, from, 
  */
 export function useCalendarProjections(args: Omit<Parameters<typeof useProjections>[0], 'on'> & { hueOf: (task: Task) => HueName; own?: { drawn: Task[]; shown: Task[] } }) {
   const on = useCalendarProjectionsOn()
-  const projections = useProjections({ ...args, on })
+  const { projections, moved } = useProjections({ ...args, on })
   const { viewed, hueOf, own: tasks, today } = args
   const hue = useCallback((p: Projection) => { const series = viewed.get(p.seriesId); return series ? hueOf(series) : undefined }, [viewed, hueOf])
-  const own = useMemo(() => ({ drawn: withoutInstanceHabits(tasks?.drawn ?? [], projections, today), shown: withoutInstanceHabits(tasks?.shown ?? [], projections, today) }), [tasks?.drawn, tasks?.shown, projections, today])
+  const own = useMemo(() => {
+    const place = (rows: Task[]) => withoutInstanceHabits(rows, projections, today).map((task) => {
+      const due = task.due
+      if (!task.habit || task.completed_at || due?.date !== today || !due.time) return task
+      const time = moved(task.id, due.time)
+      return time === due.time ? task : { ...task, due: { ...due, time } }
+    })
+    return { drawn: place(tasks?.drawn ?? []), shown: place(tasks?.shown ?? []) }
+  }, [tasks?.drawn, tasks?.shown, projections, today, moved])
   return { projections, hue, own }
 }
 
@@ -151,7 +170,7 @@ export function commitProjectionDrop(id: string, target: { type: string; date?: 
 }
 
 /** Move one of today's habit instances to a time that day, with Undo (habit-times D4). */
-function moveInstanceTo(seriesId: string, time: string, to: string): Promise<void> {
+export function moveInstanceTo(seriesId: string, time: string, to: string): Promise<void> {
   return import('../habits/habitUndo').then((m) => m.moveInstanceWithUndo(seriesId, time, to))
 }
 
@@ -163,7 +182,7 @@ export function dayDrag(p: Projection): (e: React.PointerEvent) => void {
 }
 
 /** Whether a drag may move it: an actionable projection, a habit instance's only while pending (a done block stays put). */
-const movable = (p: Projection): boolean => !!p.actionable && !p.done && !p.skipped
+const movable = (p: Projection): boolean => (!!p.actionable || !!p.movableReminder) && !p.done && !p.skipped
 
 /**
  * A projection's gestures (series-exceptions D4): its menu at a right-click, a long
@@ -190,7 +209,7 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
       setAt({ x: r.left, y: r.bottom })
     },
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.pointerType === 'touch' && !habit) {
+      if (e.pointerType === 'touch' && !habit && !p.movableReminder) {
         startHold(e, (x, y) => {
           // The release that follows is not a tap.
           window.addEventListener('pointerup', () => swallowNextClick(), { capture: true, once: true })
