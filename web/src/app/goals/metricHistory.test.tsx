@@ -41,6 +41,7 @@ it('logs a past reading, edits it in place and deletes only after confirmation',
   const [entry] = await db.goalMetricEntries.toArray()
   expect(entry).toMatchObject({ date: '2026-01-15', value: 3, note: 'Novel' })
   await click(button('Edit'))
+  expect(document.activeElement).toBe(field('Date'))
   await type(field('Date'), '2026-01-16')
   await type(field('Value'), '0')
   await type(field('Note (optional)'), 'Correction')

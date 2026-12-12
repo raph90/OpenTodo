@@ -40,7 +40,7 @@ function EntryForm({ goal, today, entry, close }: Omit<Props, 'entries'> & { ent
   return (
     <>
       <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
-        <Input type="date" aria-label={t('Date')} required max={today} value={day} onChange={(e) => setDate(e.target.value)} disabled={saving} className="w-40" />
+        <Input autoFocus={!!original} type="date" aria-label={t('Date')} required max={today} value={day} onChange={(e) => setDate(e.target.value)} disabled={saving} className="w-40" />
         <Input type="number" step="any" aria-label={t('Value')} required value={value} onChange={(e) => setValue(e.target.value)} disabled={saving} placeholder={goal.metric_unit || t('Value')} className="w-28" />
         <Input aria-label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} disabled={saving} placeholder={t('Note (optional)')} className="min-w-0 flex-auto basis-40" />
         <Button type="submit" size="sm" variant="primary" disabled={saving}>{original ? t('Save') : t('Log entry')}</Button>
