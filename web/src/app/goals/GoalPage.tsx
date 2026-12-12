@@ -4,7 +4,8 @@
 import { useState, type FormEvent } from 'react'
 import { deleteGoal, logGoalMetric, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
 import { goalChart } from '../../lib/goalChart'
-import type { GoalPeriod } from '../../lib/goals'
+import { composing } from '../../lib/composeKey'
+import type { GoalItemScore, GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
@@ -111,7 +112,11 @@ export function GoalPage({ id }: { id: string }) {
               <li key={item.id} className="surface-card flex items-center justify-between gap-3 px-3 py-2">
                 <div className="min-w-0">
                   <span className="block truncate text-body text-default">{item.label}</span>
-                  <span className="text-meta text-muted">{item.kind} · {item.detail} · {t('weight {w}', { w: item.weight })}</span>
+                  {item.kind === 'subgoal' ? (
+                    <SubgoalWeight key={`${goal.id}:${item.weight}`} parentId={goal.id} item={item} />
+                  ) : (
+                    <span className="text-meta text-muted">{item.kind} · {item.detail} · {t('weight {w}', { w: item.weight })}</span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-body font-medium tabular-nums text-strong">{Math.round(item.score * 100)}%</span>
@@ -193,5 +198,28 @@ export function GoalPage({ id }: { id: string }) {
 
       {editing && <GoalForm goal={goal} goals={model.goals} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
+  )
+}
+
+function SubgoalWeight({ parentId, item }: { parentId: string; item: GoalItemScore }) {
+  const [value, setValue] = useState(String(item.weight))
+  const changed = Number(value) !== item.weight
+  return (
+    <form className="mt-1 flex flex-wrap items-center gap-2" onSubmit={(e) => {
+      e.preventDefault()
+      const weight = Number(value)
+      if (changed && Number.isSafeInteger(weight) && weight > 0) act(setGoalLink(parentId, 'subgoal', item.id, weight))
+    }}>
+      <label className="flex items-center gap-2 text-meta text-muted">
+        {t('Weight')}
+        <Input type="number" min={1} step={1} required className="w-20" aria-label={t('Weight for {name}', { name: item.label })}
+          value={value} onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (composing(e)) return
+            if (e.key === 'Escape') setValue(String(item.weight))
+          }} />
+      </label>
+      {changed && <Button type="submit" variant="secondary" size="sm">{t('Save')}</Button>}
+    </form>
   )
 }

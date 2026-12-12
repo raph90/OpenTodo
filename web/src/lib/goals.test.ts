@@ -76,6 +76,15 @@ describe('goals scoring & actions', () => {
     expect(ev.progress).toBeCloseTo(2 / 3)
     expect(ev.onPace).toBe(true)
 
+    const weight = { ...links[0], id: 'w', target_kind: 'subgoal', target_id: 'c', weight: 3 }
+    const ctx = { goals: [parent, child], links: [...links, weight], entries: [], tasks, projects: [proj], labels: [] }
+    const weighted = evaluateGoal(parent, ctx, 'whole', '2026-04-01')
+    expect(weighted.items).toHaveLength(2)
+    expect(weighted.progress).toBeCloseTo(4 / 5)
+    expect(evaluateGoal(parent, { ...ctx, goals: [parent, { ...child, counts_towards_parent: false }] }).progress).toBe(0.5)
+    expect(evaluateGoal(parent, { ...ctx, goals: [parent, { ...child, parent_id: 'other' }] }).progress).toBe(0.5)
+    expect(evaluateGoal(parent, { ...ctx, links: [...links, { ...weight, deleted_at: 1 }] }).progress).toBeCloseTo(2 / 3)
+
     const clamps = planSubGoalDateClamps('p', '2026-02-01', '2026-05-01', [parent, child])
     expect(clamps).toEqual([{ entity: 'goal', entityId: 'c', patch: { start_date: '2026-02-01', target_date: '2026-05-01' } }])
   })
