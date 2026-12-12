@@ -56,3 +56,27 @@ it('logs a past reading, edits it in place and deletes only after confirmation',
   expect((await db.goalMetricEntries.get(entry.id))?.deleted_at).toBeTruthy()
   await page.unmount()
 })
+
+it('logs and edits durations in whole minutes and displays hours in the chart', async () => {
+  const id = await createGoal({ title: 'Sleep', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_unit: 'h:mm', metric_target: 480 })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!document.querySelector('[data-goal-chart]'), 'chart')
+  const history = document.querySelector('section[aria-label="Metric history"]')!
+  const input = (part: string) => history.querySelector<HTMLInputElement>(`input[name="reading-${part}"]`)!
+  const button = (label: string) => [...history.querySelectorAll('button')].find((b) => b.textContent === label)!
+  await type(input('hours'), '7')
+  await type(input('minutes'), '30')
+  await click(button('Log entry'))
+  await waitFor(() => history.textContent!.includes('7h 30m'), 'duration')
+  expect((await db.goalMetricEntries.toArray())[0].value).toBe(450)
+  expect(document.querySelector('[data-goal-target-label]')?.textContent).toBe('8h')
+  expect(document.querySelector('[data-goal-status]')?.textContent).toContain('7h 30m')
+  await click(button('Edit'))
+  const hours = history.querySelector<HTMLInputElement>('li input[name="reading-hours"]')!
+  expect(hours.value).toBe('7')
+  await type(hours, '25')
+  await click(button('Save'))
+  await waitFor(() => history.textContent!.includes('25h 30m'), 'edited duration')
+  expect((await db.goalMetricEntries.toArray())[0].value).toBe(1530)
+  await page.unmount()
+})
