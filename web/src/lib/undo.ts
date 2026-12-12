@@ -5,6 +5,7 @@
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
 import { db, tableOf, type AssistantUndo } from './db'
+import { has } from './shell'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
 import { holdScheduled, inboxShown, noteMoved } from './inboxHold'
@@ -82,6 +83,12 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
   // Scheduled while the Inbox is on screen: held before the write, so the row never leaves (inbox-scheduled-held D2).
   const held = inboxShown() ? await holdScheduled(changes, await deviceFor()) : null
   await mutateMany(batch, opts.origin ? { origin: opts.origin } : undefined)
+  // A whole-day habit skip can come from the calendar, task menu or habit view.
+  // Replace pending notifications before the app can be suspended during the
+  // publisher's debounce. A failed handover retries through the normal publisher.
+  if (batch.some((c) => c.entity === 'task' && c.patch.skipped === true) && has('reminders')) {
+    await import('./shellPublish').then((m) => m.publishReminders()).catch(() => undefined)
+  }
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
