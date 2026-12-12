@@ -2,7 +2,7 @@
 // chart data for GoalPage's GoalChart. Kept out of goals.ts, which the eager Today
 // trackers load, so it only ships in the lazy Goals page chunk.
 import { addDaysISO, daysBetweenISO as daysBetween } from './dates'
-import { calendarWindow, type GoalEvaluation, type GoalPeriod } from './goals'
+import { calendarWindow, successPercent, type GoalEvaluation, type GoalPeriod } from './goals'
 import type { Goal, GoalMetricEntry } from './types'
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
@@ -95,6 +95,7 @@ export function goalChart(
   const overlaps = !axisDates || (ev.windowStart <= axisDates.end && (!goal.target_date || goal.target_date >= axisDates.start))
   const start = ev.windowStart
   const dated = !!goal.target_date
+  const threshold = successPercent(goal)
   const metric = goal.metric_kind === 'latest' || goal.metric_kind === 'total' || goal.metric_kind === 'running_average'
   const live = metric && overlaps
     ? entries
@@ -169,8 +170,9 @@ export function goalChart(
     const pct = Math.round(clamp01(ev.progress) * 1000) / 10
     if (now > start) actual.push({ date: start, value: 0 })
     actual.push({ date: now, value: pct })
-    finalTarget = 100
-    if (dated) target.push({ date: start, value: 0 }, { date: end, value: 100 })
+    finalTarget = threshold ?? 100
+    if (threshold !== null) target.push({ date: start, value: threshold }, { date: dated ? end : bounds.end, value: threshold })
+    else if (dated) target.push({ date: start, value: 0 }, { date: end, value: 100 })
     else target.push({ date: start, value: 100 }, { date: bounds.end, value: 100 })
   }
 
@@ -192,7 +194,8 @@ export function goalChart(
     delta = nowValue - pace
     const better = (d: number) => (higherIsBetter ? d : -d)
     const eps = metric ? Math.abs((finalTarget ?? 0) - (goal.metric_kind === 'running_average' ? 0 : goal.metric_start ?? 0)) * 0.01 : 0.5
-    if (finalTarget !== null && better(nowValue - finalTarget) >= 0 && goal.metric_kind !== 'running_average') state = 'reached'
+    if (threshold !== null) state = ev.progress + Number.EPSILON >= threshold / 100 ? 'reached' : goal.done_at > 0 ? 'on' : 'behind'
+    else if (finalTarget !== null && better(nowValue - finalTarget) >= 0 && goal.metric_kind !== 'running_average') state = 'reached'
     // A finished goal is on pace, as the page's Pace card says (`onPace` in goals.ts).
     else if (goal.done_at > 0) state = 'on'
     else if (Math.abs(delta) <= eps || (level && better(delta) > 0)) state = 'on'
@@ -210,7 +213,7 @@ export function goalChart(
     target,
     level,
     targetValue: target.length ? target[target.length - 1].value : null,
-    targetDate: dated && overlaps ? end : null,
+    targetDate: dated && overlaps && threshold === null ? end : null,
     actual,
     status: { now: nowValue, pace, delta, state },
   }

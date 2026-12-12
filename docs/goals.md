@@ -12,6 +12,12 @@ order: 52
 
 A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") whose progress updates automatically from the habits, projects and labels you already track in OpenTodo, plus an optional hand-logged metric for quantities no task can measure.
 
+## Set a success target
+
+For a goal measured by linked items, set **Success target (%)** to a whole percentage from 1 to 100. For example, with a target of 80%, four completed items out of five equally weighted items reach the target. The chart shows a horizontal line at 80% and progress stays at 80%. You can still mark the goal done yourself.
+
+Clear the percentage to restore the usual pace line. Manual metrics use their own targets.
+
 ## Turn Goals on or off
 
 **Settings → Features → Goals** turns Goals on or off for your account on every device. It is off by default and independent of Habits. Off hides the Goals space and trackers without deleting any goal.

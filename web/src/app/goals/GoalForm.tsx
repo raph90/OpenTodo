@@ -10,6 +10,7 @@ import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
 
 export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntries?: boolean; goal?: Goal | null; goals: readonly Goal[]; today: string; onClose: () => void }) {
+  const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
   const [startDate, setStartDate] = useState(goal?.start_date ?? today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
@@ -34,6 +35,7 @@ export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntri
     const time = metricKind && duration ? new FormData(e.currentTarget) : null
     const payload = {
       title: title.trim(),
+      success_percent: success === '' ? null : Number(success),
       start_date: startDate || null,
       target_date: targetDate || null,
       parent_id: parentId || null,
@@ -73,6 +75,12 @@ export function GoalForm({ goal, goals, today, hasEntries, onClose }: { hasEntri
           <Switch checked={countsTowardsParent} onChange={setCountsTowardsParent} label={t('Counts towards parent')} />
         )}
         <Switch checked={pinnedToToday} onChange={setPinnedToToday} label={t('Pin tracker to Today')} />
+        {!metricKind && (
+          <Field label={t('Success target (%)')}>
+            <Input type="number" inputMode="numeric" min={1} max={100} step={1} placeholder="100"
+              value={success} onChange={(e) => setSuccess(e.target.value)} data-goal-success />
+          </Field>
+        )}
         <Field label={t('Manual metric')}>
           <Select value={metricKind} onChange={(e) => setMetricKind(e.target.value)} data-goal-metric-kind>
             <option value="">{t('None (derived from linked items)')}</option>

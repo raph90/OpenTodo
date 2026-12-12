@@ -1046,6 +1046,7 @@ var Schema = map[string]map[string]Field{
 		"target_date":           {Kind: kDate, Default: `null`},
 		"parent_id":             {Kind: kNullableString, Default: `null`},
 		"counts_towards_parent": {Kind: kBool, Default: `false`},
+		"success_percent":       {Kind: kNullableNumber, Default: `null`},
 		"pinned_to_today":       {Kind: kBool, Default: `false`},
 		"color":                 {Kind: kString, Default: `""`},
 		"icon":                  {Kind: kNullableString, Default: `null`},

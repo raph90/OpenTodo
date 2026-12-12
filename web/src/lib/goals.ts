@@ -216,6 +216,11 @@ export function scoreMetricForGoal(
   return { score: 0, detail: '' }
 }
 
+export function successPercent(goal: Goal): number | null {
+  const value = goal.success_percent
+  return !goal.metric_kind && value != null && value >= 1 && value <= 100 ? value : null
+}
+
 export function evaluateGoal(
   goal: Goal,
   ctx: GoalEvalContext,
@@ -226,7 +231,9 @@ export function evaluateGoal(
   const { start, end } = periodWindow(goal, period, today)
   const totalDays = Math.max(1, daysBetween(start, end))
   const elapsed = daysBetween(start, today)
-  const expectedPace = today < start ? 0 : today >= end ? 1 : clamp01(elapsed / totalDays)
+  const threshold = successPercent(goal)
+  const expectedPace = threshold !== null ? threshold / 100
+    : today < start ? 0 : today >= end ? 1 : clamp01(elapsed / totalDays)
 
   if (visited.has(goal.id)) {
     return { progress: 0, expectedPace, onPace: true, windowStart: start, windowEnd: end, items: [] }
@@ -281,7 +288,7 @@ export function evaluateGoal(
     progress = wSum > 0 ? clamp01(items.reduce((a, x) => a + x.score * x.weight, 0) / wSum) : 0
   }
 
-  const onPace = goal.done_at > 0 || progress >= expectedPace - 0.001
+  const onPace = goal.done_at > 0 || progress >= expectedPace - (threshold === null ? 0.001 : Number.EPSILON)
 
   return { progress, expectedPace, onPace, windowStart: start, windowEnd: end, items }
 }
