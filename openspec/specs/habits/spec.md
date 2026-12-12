@@ -716,3 +716,14 @@ Today SHALL list a row per pending instance at its time and keep the habit's car
 #### Scenario: Today
 - **WHEN** a habit with times 09:00, 13:00 and 18:00 has the 09:00 instance done
 - **THEN** Today lists rows at 13:00 and 18:00 and the card shows 1/3, a third filled
+
+### Requirement: Quiet skipped habit days
+Skipping a whole habit day SHALL silence its remaining reminders offline, including pending device notifications. Devices SHALL converge on the same schedule after syncing the skip.
+
+#### Scenario: Skip before the first reminder
+- **WHEN** a person skips today and immediately backgrounds the app
+- **THEN** no reminder for today's habit fires and the next scheduled day keeps its reminders
+
+#### Scenario: Skip between reminders
+- **WHEN** a person skips the day after one reminder
+- **THEN** all remaining times for that day stay quiet
