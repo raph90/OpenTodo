@@ -73,6 +73,7 @@ function rangeOf(task: Pick<Task, 'start' | 'span'> & { due: Due | null }, patch
  */
 export function startSpanDrag(e: React.PointerEvent, opts: { task: Task; mode: SpanDragMode; grab: string; onDrop: (patch: SpanPatch) => void }): void {
   if (e.pointerType === 'mouse' && e.button !== 0) return
+  if (e.pointerType === 'touch' && !e.isPrimary) return // a pinch's second finger (fork: calendar-zoom Z8)
   e.stopPropagation()
   const { task, mode, grab } = opts
   const pointerId = e.pointerId, touch = e.pointerType === 'touch'
@@ -104,6 +105,7 @@ export function startSpanDrag(e: React.PointerEvent, opts: { task: Task; mode: S
     window.removeEventListener('pointermove', move, true)
     window.removeEventListener('pointerup', up, true)
     window.removeEventListener('pointercancel', cancel, true)
+    window.removeEventListener('pointerdown', second, true)
     for (const u of unregister) u()
     unregister = []
     document.removeEventListener('touchmove', block)
@@ -129,11 +131,15 @@ export function startSpanDrag(e: React.PointerEvent, opts: { task: Task; mode: S
     if (done) opts.onDrop(done)
   }
   const cancel = (ev: PointerEvent) => { if (ev.pointerId === pointerId) stop() }
+  // A second finger makes it a pinch: the drag ends without dropping, as the task drag does (fork: calendar-zoom Z8).
+  // Capture phase: bars and handles stop pointerdown before it bubbles to window.
+  const second = (ev: PointerEvent) => { if (ev.pointerId !== pointerId) stop() }
   const block = (ev: TouchEvent) => { if (lifted) ev.preventDefault() }
   if (touch) timer = setTimeout(lift, LONG_PRESS_MS)
   window.addEventListener('pointermove', move, true)
   window.addEventListener('pointerup', up, true)
   window.addEventListener('pointercancel', cancel, true)
+  window.addEventListener('pointerdown', second, true)
   document.addEventListener('touchmove', block, { passive: false })
 }
 
