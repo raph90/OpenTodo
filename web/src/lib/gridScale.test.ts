@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { anchoredScrollTop, clampScale, DEFAULT_SCALE, MAX_SCALE, MIN_SCALE, minuteAtPointer, pinchScale, stepScale, wheelScale } from './gridScale'
 
 describe('grid scale (fork: calendar-zoom Z1, Z4–Z7)', () => {
-  it('defaults to upstream 48 px an hour and clamps to 0.4–2.4', () => {
+  it('defaults to upstream 48 px an hour and clamps to 0.4–3.2', () => {
     expect(DEFAULT_SCALE).toBe(0.8)
     expect(clampScale(0.1)).toBe(MIN_SCALE)
     expect(clampScale(9)).toBe(MAX_SCALE)
