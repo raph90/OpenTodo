@@ -427,7 +427,10 @@ describe('average goals', () => {
     const good = averageOf(s, new Map([...values, ['2026-03-02', [500]]]), { today: '2026-03-03', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 })
     expect(good.value).toBe(135)
     expect(good.buckets).toHaveLength(8)
-    expect(good.buckets.at(-1)).toMatchObject({ start: '2026-03-02', value: 500 })
+    expect(good.buckets.at(-1)).toMatchObject({ start: '2026-03-02', end: '2026-03-02', value: 500 })
+    // Reopened on Thursday with nothing new, the week keeps Monday's date (review).
+    const later = averageOf(s, new Map([...values, ['2026-03-02', [500]]]), { today: '2026-03-05', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 })
+    expect(later.buckets.at(-1)?.end).toBe('2026-03-02')
   })
 
   it('a weekly total that must stay Below waits for the week to end (goal-live-progress D4)', () => {

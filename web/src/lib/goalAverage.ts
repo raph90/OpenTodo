@@ -201,9 +201,10 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
     let last = b.today
     for (const bound of [b.goalEnd, b.period?.end, b.within?.end]) if (bound && bound < last) last = bound
     const list: number[] = []
+    let logged = cur
     for (let day = cur; day <= last; day = addDaysISO(day, 1)) {
       const v = day >= lower ? values.get(day) : undefined
-      if (v) list.push(...v)
+      if (v) { list.push(...v); logged = day }
     }
     if (list.length) {
       const v = combine(list)
@@ -216,10 +217,10 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
       const better = s.direction === 'below' ? (before === null ? after <= s.target : after < before) : (before === null ? after >= s.target : after > before)
       if (better) {
         if (drop) buckets.shift()
-        // Dated at its last counted day, so a chart never plots it after today or the deadline.
-        buckets.push({ start: cur, end: last, value: v, filled: false, rolling: null })
+        // Dated at its last logged day: never after today or the deadline, and unmoved by reopening later.
+        buckets.push({ start: cur, end: logged, value: v, filled: false, rolling: null })
         if (buckets[0].start > from) from = buckets[0].start
-        if (last > to) to = last
+        if (logged > to) to = logged
       }
     }
   }
