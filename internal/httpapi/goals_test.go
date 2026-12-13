@@ -49,6 +49,15 @@ func TestGoalsCollection(t *testing.T) {
 		t.Fatalf("bad patch: %d %v", resp.StatusCode, out)
 	}
 
+	// A description goes through the op log and reads back (goal-description).
+	resp, out = e.do("PATCH", "/api/v1/goals/"+gid, map[string]any{"description": "Why: run with Sam"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("GET", "/api/v1/goals/"+gid, nil)
+	e.mustStatus(resp, 200, out)
+	if out["description"] != "Why: run with Sam" {
+		t.Fatalf("description = %v", out["description"])
+	}
+
 	// Create metric entry.
 	resp, out = e.do("POST", "/api/v1/goal_metric_entries", map[string]any{
 		"goal_id": gid,

@@ -72,7 +72,7 @@ const COUNTED = new Set(['task', 'project', 'comment', 'time_entry'])
  * readable projection (`description`) is written in the same batch and counts.
  * Same list as `Opaque` in internal/activity.
  */
-export const OPAQUE = new Set(['task.notes_doc', 'project.notes_doc', 'note.notes_doc'])
+export const OPAQUE = new Set(['task.notes_doc', 'project.notes_doc', 'note.notes_doc', 'goal.notes_doc'])
 /**
  * Ops that never form or join an event (editor-everywhere): a comment's reactions,
  * a task's note_mentions, which travel with the note edit, and a time entry's

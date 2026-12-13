@@ -1438,6 +1438,13 @@ export interface GoalFields {
   metric_unit?: string
   metric_direction?: string
   metric_window_weeks?: number
+  /**
+   * The goal's description (OpenSpec change goal-description): Markdown in
+   * description, the mergeable document in notes_doc, written as a pair, as
+   * on tasks, projects and notes.
+   */
+  description?: string
+  notes_doc?: string
   done_at?: number
   position?: number
   created_at?: number
@@ -1658,7 +1665,7 @@ export const OP_DEFAULTS = {
     title: '', period: '', position: 0, done_at: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Objective, 'id' | '_clock'>,
   goal: {
-    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, done_at: 0, position: 0, created_at: 0, deleted_at: null,
+    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Goal, 'id' | '_clock'>,
   goal_link: {
     goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
@@ -1702,7 +1709,7 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   place: ['name', 'address', 'geo'],
   user_prefs: ['priority_name_1', 'priority_name_2', 'priority_name_3', 'priority_name_4', 'app_link_schemes', 'billing_snippets'],
   objective: ['title'],
-  goal: ['title', 'metric_unit'],
+  goal: ['title', 'metric_unit', 'description', 'notes_doc'],
   goal_metric_entry: ['note'],
   memory: ['text'],
   review: ['tomorrow_note'],

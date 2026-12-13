@@ -20,6 +20,8 @@ var DocFields = map[string]bool{
 	"project.notes_doc": true,
 	// A standalone note (notes-overview): note.description is its projection.
 	"note.notes_doc": true,
+	// A goal's description (goal-description): goal.description is its projection.
+	"goal.notes_doc": true,
 }
 
 // IsDocField reports whether entity.field holds an opaque document.

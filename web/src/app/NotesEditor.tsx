@@ -91,7 +91,7 @@ function usage(doc: Y.Doc, pm: import('prosemirror-model').Node): number {
  * D3) or a standalone note's (notes-overview D7: no mentions or Make subtask; images since note-attachments).
  */
 export interface NoteTarget {
-  entity: 'task' | 'project' | 'note'
+  entity: 'task' | 'project' | 'note' | 'goal'
   id: string
   notes_doc?: string
   description?: string
@@ -326,7 +326,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
   const imageParent = imageParentOf(entity, taskId)
   // People, then the workspace's groups (group-mentions D4); a standalone note has nobody to notify.
   const targets = useMentionTargets(isTask ? note.project_id : null)
-  const members = entity === 'note' ? NO_TARGETS : targets
+  const members = entity === 'note' || entity === 'goal' ? NO_TARGETS : targets
   const me = useMe()
   const picker = useRef<HTMLInputElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -666,7 +666,7 @@ function SourceButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return <IconButton icon="code" size="sm" label={t('Show Markdown source')} aria-pressed={on} shortcut={keysOf('editor.source')} className="ui-reveal source-toggle" onClick={onToggle} data-notes-source-toggle="" />
 }
 
-/** Images belong to the task or the standalone note (note-attachments); a project's notes have none. */
-function imageParentOf(entity: 'task' | 'project' | 'note', id: string): string | null {
+/** Images belong to the task or the standalone note (note-attachments); a project's or goal's note has none. */
+function imageParentOf(entity: NoteTarget['entity'], id: string): string | null {
   return entity === 'task' ? id : entity === 'note' ? noteParent(id) : null
 }

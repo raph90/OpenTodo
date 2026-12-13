@@ -12,6 +12,12 @@ order: 52
 
 A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") whose progress updates automatically from the habits, projects and labels you already track in OpenTodo, plus an optional hand-logged metric for quantities no task can measure.
 
+## Describe a goal
+
+Write why the goal matters, what done looks like or the plan behind it in the goal's description. Choose **Add description** on the goal's page, or press <kbd>Shift</kbd>+<kbd>P</kbd>, and write in the same editor as project notes. Press <kbd>Esc</kbd> to save and close it.
+
+The description sits at the top of the page, above the period and the progress cards. A long description folds after about eight lines; **Show more** opens it, and the choice is kept on this device. Edits made on two devices at once merge, offline too, and an encrypted account encrypts the description like the goal's title.
+
 ## Set a success target
 
 For a goal measured by linked items, set **Success target (%)** to a whole percentage from 1 to 100. For example, with a target of 80%, four completed items out of five equally weighted items reach the target. The chart shows a horizontal line at 80% and progress stays at 80%. You can still mark the goal done yourself.

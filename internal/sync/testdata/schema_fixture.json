@@ -75,6 +75,7 @@
       "counts_towards_parent",
       "created_at",
       "deleted_at",
+      "description",
       "done_at",
       "icon",
       "metric_direction",
@@ -83,6 +84,7 @@
       "metric_target",
       "metric_unit",
       "metric_window_weeks",
+      "notes_doc",
       "parent_id",
       "pinned_to_today",
       "position",
@@ -513,7 +515,9 @@
       "title"
     ],
     "goal": [
+      "description",
       "metric_unit",
+      "notes_doc",
       "title"
     ],
     "goal_metric_entry": [

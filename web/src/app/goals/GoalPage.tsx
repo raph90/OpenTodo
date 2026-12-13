@@ -17,6 +17,7 @@ import { GoalCalculation } from './GoalCalculation'
 import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
+import { GoalNote } from './GoalNote'
 import { HabitRatings } from './HabitRatings'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
@@ -35,6 +36,7 @@ export function GoalPage({ id }: { id: string }) {
   const goal = model.goals.find((g) => g.id === id)
   const [period, setPeriod] = useState<GoalPeriod>('whole')
   const [editing, setEditing] = useState(false)
+  const [describing, setDescribing] = useState(false)
   const [linkKind, setLinkKind] = useState<'habit' | 'project' | 'label'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
@@ -66,6 +68,9 @@ export function GoalPage({ id }: { id: string }) {
         actions={(
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>{t('Edit')}</Button>
+            {!describing && !(goal.description ?? '').trim() && (
+              <Button size="sm" variant="ghost" onClick={() => setDescribing(true)} data-goal-add-description>{t('Add description')}</Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() }))}>
               {goal.done_at ? t('Reopen') : t('Mark done')}
             </Button>
@@ -73,6 +78,8 @@ export function GoalPage({ id }: { id: string }) {
           </div>
         )}
       />
+
+      <GoalNote key={goal.id} goal={goal} editing={describing} onEditingChange={setDescribing} />
 
       <div className="mb-4">
         <SegmentedControl label={t('Period')} value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ id: p.id, label: p.label() }))} />

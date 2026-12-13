@@ -673,14 +673,26 @@ export function saveGridPrefs(prefs: GridPrefs): Promise<void> {
   return setMeta(GRID_PREFS_META_KEY, normalizeGridPrefs(prefs))
 }
 
-const noteFoldKey = (projectId: string) => `project-note-folded:${projectId}`
+/** The entities with a pinned note that folds: projects (project-notes) and goals (goal-description). */
+export type FoldingNote = 'project' | 'goal'
+const noteFoldKey = (entity: FoldingNote, id: string) => `${entity}-note-folded:${id}`
+
+/** Whether a project's or goal's note is folded on this device (folded until opened). */
+export function useNoteFolded(entity: FoldingNote, id: string): boolean {
+  return useMeta(noteFoldKey(entity, id), true)
+}
+
+/** Folds or unfolds a project's or goal's note on this device. */
+export function setNoteFolded(entity: FoldingNote, id: string, folded: boolean): Promise<void> {
+  return setMeta(noteFoldKey(entity, id), folded)
+}
 
 /** Whether a project's note is folded on this device (folded until opened). */
 export function useProjectNoteFolded(projectId: string): boolean {
-  return useMeta(noteFoldKey(projectId), true)
+  return useNoteFolded('project', projectId)
 }
 
 /** Folds or unfolds a project's note on this device. */
 export function setProjectNoteFolded(projectId: string, folded: boolean): Promise<void> {
-  return setMeta(noteFoldKey(projectId), folded)
+  return setNoteFolded('project', projectId, folded)
 }

@@ -1267,6 +1267,9 @@
   "Add delivery channel": [
     "web/src/app/NotificationChannelEditor.tsx"
   ],
+  "Add description": [
+    "web/src/app/goals/GoalPage.tsx"
+  ],
   "Add details": [
     "web/src/app/quickadd/LineTools.tsx",
     "web/src/app/quickadd/SheetBar.tsx",
@@ -5736,13 +5739,13 @@
     "web/src/app/AssistantsPanel.tsx",
     "web/src/app/CaldavPanel.tsx",
     "web/src/app/CalendarFeedsPanel.tsx",
+    "web/src/app/EntityNote.tsx",
     "web/src/app/FirstDay.tsx",
     "web/src/app/MarkdownView.tsx",
     "web/src/app/MembersPanel.tsx",
     "web/src/app/NotificationChannels.tsx",
     "web/src/app/OAuthClients.tsx",
     "web/src/app/OlderVersionsDialog.tsx",
-    "web/src/app/ProjectNote.tsx",
     "web/src/app/RefChip.tsx",
     "web/src/app/ReminderToasts.tsx",
     "web/src/app/TokensSection.tsx",
@@ -6120,6 +6123,9 @@
   "Edit scope": [
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
+  "Edit the current goal’s description (Esc saves and closes it)": [
+    "web/src/lib/shortcuts.ts"
+  ],
   "Edit the current project’s note (Esc saves and closes it)": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -6131,6 +6137,9 @@
   ],
   "Edit the estimate of {title}": [
     "web/src/app/palette/registry.ts"
+  ],
+  "Edit the goal description ({keys})": [
+    "web/src/app/goals/GoalNote.tsx"
   ],
   "Edit the notes": [
     "web/src/app/focus/FocusParts.tsx"
@@ -8018,6 +8027,9 @@
   ],
   "Goal": [
     "web/src/app/goals/GoalPage.tsx"
+  ],
+  "Goal description": [
+    "web/src/app/goals/GoalNote.tsx"
   ],
   "Goal not found": [
     "web/src/app/goals/GoalPage.tsx"
@@ -10182,7 +10194,7 @@
     "web/src/app/assistant/AssistantPanelBody.tsx"
   ],
   "Loading the editor…": [
-    "web/src/app/ProjectNote.tsx"
+    "web/src/app/EntityNote.tsx"
   ],
   "Loading the guide": [
     "web/src/app/help/HelpPanel.tsx",
@@ -10581,7 +10593,7 @@
     "web/src/app/ImportScreen.tsx"
   ],
   "Markdown source of the note": [
-    "web/src/app/ProjectNote.tsx",
+    "web/src/app/EntityNote.tsx",
     "web/src/app/editor/MarkdownSource.tsx"
   ],
   "Markdown typing becomes formatting (``` and Enter starts a code block); Shift+Enter is a line break, Esc leaves the notes": [
@@ -17448,8 +17460,8 @@
     "web/src/lib/shortcuts.ts"
   ],
   "Show Markdown source": [
-    "web/src/app/NotesEditor.tsx",
-    "web/src/app/ProjectNote.tsx"
+    "web/src/app/EntityNote.tsx",
+    "web/src/app/NotesEditor.tsx"
   ],
   "Show Today’s tasks before Tomorrow": [
     "web/src/app/task-list/ListMenu.tsx"
@@ -17532,7 +17544,7 @@
   ],
   "Show less": [
     "web/src/app/ActivityPanel.tsx",
-    "web/src/app/ProjectNote.tsx",
+    "web/src/app/EntityNote.tsx",
     "web/src/app/calendar/DayColumn.tsx",
     "web/src/app/calendar/MonthWeek.tsx",
     "web/src/app/notes/NotesStream.tsx",
@@ -17544,7 +17556,7 @@
     "web/src/app/locations/MapsSettings.tsx"
   ],
   "Show more": [
-    "web/src/app/ProjectNote.tsx",
+    "web/src/app/EntityNote.tsx",
     "web/src/app/UnlinkedMentions.tsx",
     "web/src/app/habits/CheckIns.tsx",
     "web/src/app/notes/NotesPage.tsx",

@@ -1,0 +1,1 @@
+- **Describe a goal.** Every goal has a Markdown description at the top of its page for the context behind it: choose **Add description** or press Shift+P, and Esc saves. It merges edits from two devices, works offline and is encrypted on an end-to-end encrypted account.

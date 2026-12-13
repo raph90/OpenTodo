@@ -110,6 +110,8 @@ export const VIEW_SCOPES: Record<string, ShortcutScope[]> = {
   'theme-editor': [],
   // Habits (habits-home D9): the habit rows, not a task list; Space, Shift+Space and Enter are local to a row.
   habits: [],
+  // Goals (goal-description D3): a goal's page, no task list; Shift+P edits its description.
+  goals: [],
 }
 
 /** The scopes an entry in `scope` shadows when it binds the same keys (`vim` shadows every scope). @internal */
@@ -223,6 +225,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'project.fields', keys: ['Shift+F'], description: 'Manage the custom fields of the current project: add, rename, reorder, delete', section: 'tasks', scope: 'view', views: ['project'] },
   // The project note (project-notes D4): Shift+P is free in every scope a project hosts; Shift+N defers a task.
   { id: 'project.note', keys: ['Shift+P'], description: 'Edit the current project’s note (Esc saves and closes it)', section: 'tasks', scope: 'view', views: ['project'] },
+  // A goal's description (goal-description D3): the same key on a goal's page.
+  { id: 'goal.note', keys: ['Shift+P'], description: 'Edit the current goal’s description (Esc saves and closes it)', section: 'tasks', scope: 'view', views: ['goals'] },
   { id: 'list.priority', keys: ['1', '2', '3', '4'], description: 'Set the priority of the selected task, or of the ticked tasks', section: 'tasks', scope: 'list' },
   { id: 'list.labels', keys: ['Shift+L'], description: 'Labels of the selected task, or of the ticked tasks (type to find, Enter adds or creates); or drag the task onto a label in the sidebar', section: 'tasks', scope: 'list' },
   { id: 'list.edit-inline', keys: ['F2'], label: 'Edit in place', description: 'Edit the selected task\'s title in place (also click its selected title). Enter saves, Esc cancels, Shift+Enter opens the details', section: 'tasks', scope: 'list' },

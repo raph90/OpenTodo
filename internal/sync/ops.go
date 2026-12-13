@@ -1071,10 +1071,15 @@ var Schema = map[string]map[string]Field{
 		"metric_unit":           {Kind: kString, Default: `""`, Content: true},
 		"metric_direction":      {Kind: kString, Default: `""`},
 		"metric_window_weeks":   {Kind: kNumber, Default: `0`},
-		"done_at":               {Kind: kNumber, Default: `0`},
-		"position":              {Kind: kNumber, Default: `0`},
-		"created_at":            {Kind: kNumber, Default: `0`},
-		"deleted_at":            {Kind: kNullableNumber, Default: `null`},
+		// The goal's description (OpenSpec change goal-description): Markdown in
+		// description, the mergeable document in notes_doc, written as a pair, as
+		// on tasks, projects and notes.
+		"description": {Kind: kString, Default: `""`, Content: true},
+		"notes_doc":   {Kind: kDoc, Default: `""`, Content: true},
+		"done_at":     {Kind: kNumber, Default: `0`},
+		"position":    {Kind: kNumber, Default: `0`},
+		"created_at":  {Kind: kNumber, Default: `0`},
+		"deleted_at":  {Kind: kNullableNumber, Default: `null`},
 	},
 	// goal_link: links a personal goal to a habit series, project or label with
 	// a weight (OpenSpec change goals, design D1).

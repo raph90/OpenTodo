@@ -131,7 +131,7 @@ var counted = map[string]bool{"task": true, "project": true, "comment": true, "t
 
 // Opaque lists "entity.field" pairs that never appear in events: encoded
 // documents (internal/sync DocFields). Kept here because sync imports activity.
-var Opaque = map[string]bool{"task.notes_doc": true, "project.notes_doc": true, "note.notes_doc": true}
+var Opaque = map[string]bool{"task.notes_doc": true, "project.notes_doc": true, "note.notes_doc": true, "goal.notes_doc": true}
 
 // quiet reports ops that never form or join an event (editor-everywhere): a
 // comment's reactions, a pending append (notes-overview D13: the folded
