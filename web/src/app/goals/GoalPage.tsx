@@ -82,7 +82,7 @@ export function GoalPage({ id }: { id: string }) {
         </div>
         <div className="surface-card p-3">
           <dt className="text-meta text-muted">{t('Pace')}</dt>
-          <dd className="text-display text-strong" data-goal-pace>{overdue ? t('Overdue') : ev.onPace ? t('On pace') : t('Behind pace')}</dd>
+          <dd className="text-display text-strong" data-goal-pace>{overdue ? t('Past deadline') : ev.onPace ? t('On pace') : t('Behind pace')}</dd>
           <span className="text-meta text-muted">{t('Expected {n}%', { n: expPct })}</span>
         </div>
         <div className="surface-card p-3">

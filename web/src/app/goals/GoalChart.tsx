@@ -27,7 +27,9 @@ function chartValue(c: Pick<Chart, 'percent' | 'unit'>, v: number, compact = fal
 function chartStatus(c: Chart): string {
   const { now, pace, delta, state } = c.status
   const parts: string[] = []
-  parts.push(now === null ? t('No entries yet') : t('Today {value}', { value: chartValue(c, now) }))
+  if (now === null) parts.push(t('No entries yet'))
+  else if (c.milestone) parts.push(t('Best {value}', { value: chartValue(c, now) }))
+  else parts.push(t('Today {value}', { value: chartValue(c, now) }))
   if (pace !== null && state !== 'reached') parts.push(c.level ? t('target {value}', { value: chartValue(c, pace) }) : t('on pace {value}', { value: chartValue(c, pace) }))
   if (state === 'reached') parts.push(t('target reached'))
   else if (state === 'on') parts.push(t('on target'))

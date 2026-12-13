@@ -230,6 +230,9 @@ describe('goalChart: the progress chart against its target line', () => {
     expect(chart.status).toMatchObject({ now: 90, state: 'reached' })
     expect(chart.targetDate).toBe('2026-06-30')
     expect(chart.end >= '2026-07-10').toBe(true)
+    const week = goalChart(lift, ctx.entries, evaluateGoal(lift, ctx, 'week', today), today, 'week')
+    expect(week.milestone).toBe(true)
+    expect(week.target).toEqual([{ date: week.start, value: 90 }, { date: week.end, value: 90 }])
     lift.metric_kind = 'latest'
     expect(progress()).toBeCloseTo(0.7)
     lift.metric_kind = 'milestone'

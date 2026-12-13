@@ -20,6 +20,7 @@ export interface GoalChart {
   today: string | null
   /** A metric goal is drawn in its unit; any other goal in percent (0..100). */
   percent: boolean
+  milestone: boolean
   unit: string
   yMin: number
   yMax: number
@@ -167,7 +168,9 @@ export function goalChart(
       finalTarget = mTarget
       if (kind === 'running_average') higherIsBetter = goal.metric_direction !== 'below'
       else higherIsBetter = mTarget >= mStart
-      if (kind === 'running_average' || !dated) {
+      if (carry && dated && goal.target_date! < bounds.start) {
+        target.push({ date: bounds.start, value: mTarget }, { date: bounds.end, value: mTarget })
+      } else if (kind === 'running_average' || !dated) {
         target.push({ date: start, value: mTarget }, { date: dated ? end : bounds.end, value: mTarget })
       } else if (kind === 'latest' || kind === 'milestone') {
         // The goal's own line from start to target, cut to the period shown.
@@ -219,6 +222,7 @@ export function goalChart(
     ...bounds,
     today: inWindow,
     percent: !metric,
+    milestone: goal.metric_kind === 'milestone',
     unit: metric ? goal.metric_unit : '%',
     ...axis,
     target,

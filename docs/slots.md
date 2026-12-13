@@ -10,7 +10,7 @@ order: 63
 
 <picture><source srcset="images/slots-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/slots-light.webp" alt="The Day calendar with an Admin slot in the afternoon: one block with a stack icon, a count and a checklist of small tasks inside it."></picture>
 
-Ten five-minute tasks on the [calendar](calendar-views.md) make ten slivers. A **slot** is one block, such as *Admin · 16:00–16:45*, holding a checklist of small tasks you do in one go.
+A **slot** groups small tasks into a checklist in one [calendar](calendar-views.md) block, such as *Admin · 16:00–16:45*.
 
 ## Make a slot
 
@@ -48,7 +48,7 @@ The block shows a stack icon, the title, a count such as *2 of 5 done* and as ma
 
 A slot counts once toward the [day's capacity](place-tasks-on-the-calendar.md): its length, or its tasks' estimates when they add up to more, shown as *50m in 45m* in the warning colour. Month and Plan list its tasks as usual and count the slot the same way.
 
-By **Due date**, Today and Upcoming show a slot as one row at its start, its tasks and habits timed in it indented under it: fold it, or drag tasks onto, within or out of it. [Re-plan the rest of the day](replan-the-day.md) treats slots as busy time and never moves them. On a phone, the Week shows a slot as one row that expands.
+By **Due date**, Today and Upcoming show a slot as one row at its start, its tasks and habits timed in it indented under it: fold it, or drag tasks onto, within or out of it. [Re-plan the rest of the day](replan-the-day.md) treats slots as busy time and never moves them. On a phone, the Week shows a slot as one row that expands to its tasks.
 
 ## Sync and other tools
 
