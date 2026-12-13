@@ -25,7 +25,7 @@ var ContentFields = map[string][]string{
 	"place":             {"name", "address", "geo"},
 	"user_prefs":        {"priority_name_1", "priority_name_2", "priority_name_3", "priority_name_4", "app_link_schemes", "billing_snippets"},
 	"objective":         {"title"},
-	"goal":              {"title", "metric_unit"},
+	"goal":              {"title", "metric_unit", "description", "notes_doc"},
 	"goal_metric_entry": {"note"},
 	"memory":            {"text"},
 	"review":            {"tomorrow_note"},

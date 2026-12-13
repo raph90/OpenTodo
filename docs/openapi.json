@@ -352,6 +352,10 @@
               "null"
             ]
           },
+          "description": {
+            "description": "The goal's description (OpenSpec change goal-description): Markdown in description, the mergeable document in notes_doc, written as a pair, as on tasks, projects and notes.",
+            "type": "string"
+          },
           "done_at": {
             "type": "number"
           },
@@ -365,10 +369,32 @@
             "description": "The goal's id.",
             "type": "string"
           },
+          "metric_combine": {
+            "type": "string"
+          },
           "metric_direction": {
             "type": "string"
           },
+          "metric_fill": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "metric_group": {
+            "type": "string"
+          },
+          "metric_habit_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "metric_kind": {
+            "type": "string"
+          },
+          "metric_source": {
+            "description": "The Average metric's settings (OpenSpec change goal-average-metric, D1): \"\" (by hand) or \"habit\" with the habit series; \"\" (not yet saved with them), \"day\" or \"week\"; \"sum\" or \"mean\" within a day or week; the number an empty day or week counts as, or null to leave it out.",
             "type": "string"
           },
           "metric_start": {
@@ -388,6 +414,10 @@
           },
           "metric_window_weeks": {
             "type": "number"
+          },
+          "notes_doc": {
+            "description": "A mergeable notes document (\"ydoc:v1:…\"), see docs/sync.md \"Mergeable documents\". Write `description` (Markdown) instead unless you merge documents yourself.",
+            "type": "string"
           },
           "parent_id": {
             "type": [
@@ -1082,6 +1112,10 @@
               "null"
             ]
           },
+          "habit_measure": {
+            "description": "habit-measure D1: a measured habit records one number a day (pages, km) as habit_value on that day's occurrence record, in habit_unit. Neither is content, like habit_amount and a tally's count.",
+            "type": "boolean"
+          },
           "habit_period": {
             "type": "string"
           },
@@ -1105,6 +1139,12 @@
           },
           "habit_unit": {
             "type": "string"
+          },
+          "habit_value": {
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "ical_extra": {
             "description": "Unmapped iCalendar content lines of the task's VTODO (OpenSpec change caldav, design D3): opaque text, stored and synced, never shown.",
@@ -14404,15 +14444,22 @@
                       "counts_towards_parent": false,
                       "created_at": 1794906000000,
                       "deleted_at": 1794906000000,
+                      "description": "example",
                       "done_at": 1794906000000,
                       "icon": "example",
                       "id": "00000000-0000-4000-8000-000000000001",
+                      "metric_combine": "example",
                       "metric_direction": "example",
+                      "metric_fill": 1,
+                      "metric_group": "example",
+                      "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                       "metric_kind": "example",
+                      "metric_source": "example",
                       "metric_start": 1,
                       "metric_target": 1,
                       "metric_unit": "example",
                       "metric_window_weeks": 1,
+                      "notes_doc": "example",
                       "parent_id": "00000000-0000-4000-8000-000000000001",
                       "pinned_to_today": false,
                       "position": 1,
@@ -14464,14 +14511,21 @@
                 "counts_towards_parent": false,
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
+                "description": "example",
                 "done_at": 1794906000000,
                 "icon": "example",
+                "metric_combine": "example",
                 "metric_direction": "example",
+                "metric_fill": 1,
+                "metric_group": "example",
+                "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                 "metric_kind": "example",
+                "metric_source": "example",
                 "metric_start": 1,
                 "metric_target": 1,
                 "metric_unit": "example",
                 "metric_window_weeks": 1,
+                "notes_doc": "example",
                 "parent_id": "00000000-0000-4000-8000-000000000001",
                 "pinned_to_today": false,
                 "position": 1,
@@ -14497,6 +14551,9 @@
                       "null"
                     ]
                   },
+                  "description": {
+                    "type": "string"
+                  },
                   "done_at": {
                     "type": "number"
                   },
@@ -14506,10 +14563,31 @@
                       "null"
                     ]
                   },
+                  "metric_combine": {
+                    "type": "string"
+                  },
                   "metric_direction": {
                     "type": "string"
                   },
+                  "metric_fill": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "metric_group": {
+                    "type": "string"
+                  },
+                  "metric_habit_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "metric_kind": {
+                    "type": "string"
+                  },
+                  "metric_source": {
                     "type": "string"
                   },
                   "metric_start": {
@@ -14529,6 +14607,10 @@
                   },
                   "metric_window_weeks": {
                     "type": "number"
+                  },
+                  "notes_doc": {
+                    "description": "A mergeable notes document (\"ydoc:v1:…\"), see docs/sync.md \"Mergeable documents\". Write `description` (Markdown) instead unless you merge documents yourself.",
+                    "type": "string"
                   },
                   "parent_id": {
                     "type": [
@@ -14583,15 +14665,22 @@
                   "counts_towards_parent": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
+                  "description": "example",
                   "done_at": 1794906000000,
                   "icon": "example",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "metric_combine": "example",
                   "metric_direction": "example",
+                  "metric_fill": 1,
+                  "metric_group": "example",
+                  "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
                   "metric_unit": "example",
                   "metric_window_weeks": 1,
+                  "notes_doc": "example",
                   "parent_id": "00000000-0000-4000-8000-000000000001",
                   "pinned_to_today": false,
                   "position": 1,
@@ -14672,15 +14761,22 @@
                   "counts_towards_parent": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
+                  "description": "example",
                   "done_at": 1794906000000,
                   "icon": "example",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "metric_combine": "example",
                   "metric_direction": "example",
+                  "metric_fill": 1,
+                  "metric_group": "example",
+                  "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
                   "metric_unit": "example",
                   "metric_window_weeks": 1,
+                  "notes_doc": "example",
                   "parent_id": "00000000-0000-4000-8000-000000000001",
                   "pinned_to_today": false,
                   "position": 1,
@@ -14729,14 +14825,21 @@
                 "counts_towards_parent": false,
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
+                "description": "example",
                 "done_at": 1794906000000,
                 "icon": "example",
+                "metric_combine": "example",
                 "metric_direction": "example",
+                "metric_fill": 1,
+                "metric_group": "example",
+                "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                 "metric_kind": "example",
+                "metric_source": "example",
                 "metric_start": 1,
                 "metric_target": 1,
                 "metric_unit": "example",
                 "metric_window_weeks": 1,
+                "notes_doc": "example",
                 "parent_id": "00000000-0000-4000-8000-000000000001",
                 "pinned_to_today": false,
                 "position": 1,
@@ -14762,6 +14865,9 @@
                       "null"
                     ]
                   },
+                  "description": {
+                    "type": "string"
+                  },
                   "done_at": {
                     "type": "number"
                   },
@@ -14771,10 +14877,31 @@
                       "null"
                     ]
                   },
+                  "metric_combine": {
+                    "type": "string"
+                  },
                   "metric_direction": {
                     "type": "string"
                   },
+                  "metric_fill": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "metric_group": {
+                    "type": "string"
+                  },
+                  "metric_habit_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "metric_kind": {
+                    "type": "string"
+                  },
+                  "metric_source": {
                     "type": "string"
                   },
                   "metric_start": {
@@ -14794,6 +14921,10 @@
                   },
                   "metric_window_weeks": {
                     "type": "number"
+                  },
+                  "notes_doc": {
+                    "description": "A mergeable notes document (\"ydoc:v1:…\"), see docs/sync.md \"Mergeable documents\". Write `description` (Markdown) instead unless you merge documents yourself.",
+                    "type": "string"
                   },
                   "parent_id": {
                     "type": [
@@ -14848,15 +14979,22 @@
                   "counts_towards_parent": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
+                  "description": "example",
                   "done_at": 1794906000000,
                   "icon": "example",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "metric_combine": "example",
                   "metric_direction": "example",
+                  "metric_fill": 1,
+                  "metric_group": "example",
+                  "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
                   "metric_unit": "example",
                   "metric_window_weeks": 1,
+                  "notes_doc": "example",
                   "parent_id": "00000000-0000-4000-8000-000000000001",
                   "pinned_to_today": false,
                   "position": 1,
@@ -15022,7 +15160,7 @@
     },
     "/api/v1/habits/{id}/log": {
       "post": {
-        "description": "`{state, date?, note?, timezone?}` logs a day as the app does, or `{amount}` / `{set_amount}` for an amount habit → the habit with its days",
+        "description": "`{state, date?, note?, timezone?}` logs a day as the app does, or `{amount}` / `{set_amount}` for an amount habit, or `{value}` for a measured habit → the habit with its days",
         "externalDocs": {
           "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
         },
@@ -47221,6 +47359,9 @@
                       "null"
                     ]
                   },
+                  "habit_measure": {
+                    "type": "boolean"
+                  },
                   "habit_period": {
                     "type": "string"
                   },
@@ -47241,6 +47382,12 @@
                   },
                   "habit_unit": {
                     "type": "string"
+                  },
+                  "habit_value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   },
                   "ical_extra": {
                     "type": [
@@ -47749,6 +47896,9 @@
                       "null"
                     ]
                   },
+                  "habit_measure": {
+                    "type": "boolean"
+                  },
                   "habit_period": {
                     "type": "string"
                   },
@@ -47769,6 +47919,12 @@
                   },
                   "habit_unit": {
                     "type": "string"
+                  },
+                  "habit_value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   },
                   "ical_extra": {
                     "type": [

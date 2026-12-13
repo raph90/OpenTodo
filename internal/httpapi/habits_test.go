@@ -157,3 +157,77 @@ func TestHabitsRouteAmounts(t *testing.T) {
 		t.Fatalf("refusals wrote: %d → %d", before, after)
 	}
 }
+
+// OpenSpec change habit-measure, "Values in tools and routes".
+func TestHabitsRouteValues(t *testing.T) {
+	e := ownerEnv(t)
+	e.now.Freeze(time.Date(2026, 10, 12, 12, 0, 0, 0, time.Local))
+	resp, out := e.do("POST", "/api/v1/tasks", map[string]any{"title": "Read in bed", "due": map[string]any{"date": "2026-10-12"}, "recurrence": "every day", "habit": true})
+	e.mustStatus(resp, 201, out)
+	read := out["id"].(string)
+	resp, out = e.do("PATCH", "/api/v1/tasks/"+read, map[string]any{"habit_measure": true, "habit_unit": "pages"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/tasks", map[string]any{"title": "Walk", "due": map[string]any{"date": "2026-10-12"}, "recurrence": "every day", "habit": true})
+	e.mustStatus(resp, 201, out)
+	walk := out["id"].(string)
+	c := e.bearerClient()
+	full := e.token("full")
+	// A shortcut logs 25 pages: today is kept with the value.
+	resp, out = c.do("POST", "/api/v1/habits/"+read+"/log", map[string]any{"value": 25}, bearer(full)...)
+	c.mustStatus(resp, 200, out)
+	h := out["habit"].(map[string]any)
+	if h["measure"] != true || h["untrusted_text"].(map[string]any)["unit"] != "pages" || h["current_date"] != "2026-10-13" {
+		t.Fatalf("read = %v", h)
+	}
+	if d := out["days"].([]any)[0].(map[string]any); d["date"] != "2026-10-12" || d["state"] != "done" || d["value"] != float64(25) {
+		t.Fatalf("today = %v", d)
+	}
+	before := countOps(t, e)
+	// value on a habit without a measure, with amount, or with skipped: 400 naming value, nothing written.
+	for _, tc := range []struct {
+		id   string
+		body map[string]any
+	}{{walk, map[string]any{"value": 3}}, {read, map[string]any{"value": 3, "amount": 1}}, {read, map[string]any{"value": 3, "state": "skipped"}},
+		{read, map[string]any{"value": 3, "state": "typo"}}, {read, map[string]any{"value": nil}}} {
+		resp, out = e.do("POST", "/api/v1/habits/"+tc.id+"/log", tc.body)
+		if resp.StatusCode != 400 || errCode(out) != "invalid_input" || !strings.Contains(errMessage(out), "value") {
+			t.Fatalf("%v = %d %v", tc.body, resp.StatusCode, out)
+		}
+	}
+	resp, out = c.do("POST", "/api/v1/habits/"+read+"/log", map[string]any{"value": 3})
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("anonymous = %d %v", resp.StatusCode, out)
+	}
+	if after := countOps(t, e); after != before {
+		t.Fatalf("refusals wrote: %d → %d", before, after)
+	}
+	// A habit started on the 10th: the 11th tiny with 10, then done with 12, so an explicit state moves a kept day both ways.
+	resp, out = e.do("POST", "/api/v1/tasks", map[string]any{"title": "Pages", "due": map[string]any{"date": "2026-10-10"}, "recurrence": "every day", "habit": true, "habit_measure": true})
+	e.mustStatus(resp, 201, out)
+	pages := out["id"].(string)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-10", "state": "done"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "tiny", "value": 10})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "done", "value": 12})
+	e.mustStatus(resp, 200, out)
+	day := func(date string) map[string]any {
+		for _, d := range out["days"].([]any) {
+			if m := d.(map[string]any); m["date"] == date {
+				return m
+			}
+		}
+		return nil
+	}
+	if d := day("2026-10-11"); d["state"] != "done" || d["value"] != float64(12) {
+		t.Fatalf("upgraded = %v", d)
+	}
+	// Cleared, then checked in again without a number: the old 12 does not come back.
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "clear"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "done"})
+	e.mustStatus(resp, 200, out)
+	if d := day("2026-10-11"); d["state"] != "done" || d["value"] != nil {
+		t.Fatalf("re-created = %v", d)
+	}
+}

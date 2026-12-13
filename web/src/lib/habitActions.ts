@@ -79,6 +79,8 @@ export function planResume(series: Task, tasks: readonly Task[], now: number, to
     created_at: now, completed_at: null, deleted_at: null, habit: true, habit_graduated_at: null,
     ...(series.habit_tiny ? { habit_tiny: series.habit_tiny } : {}),
     ...(series.habit_anchor ? { habit_anchor: series.habit_anchor } : {}),
+    // A measured habit goes on measuring in its unit (habit-measure D1).
+    ...(series.habit_measure ? { habit_measure: true, habit_unit: series.habit_unit } : {}),
     ...(series.rotation?.length ? { rotation: series.rotation } : {}),
     ...(series.notes_doc ? { notes_doc: series.notes_doc } : {}),
   })
@@ -101,6 +103,8 @@ export interface HabitInput {
   target?: { count: number; period: 'week' | 'month' } | null
   /** A daily amount with its unit and step (habit-targets D2); null for none; left out keeps the stored one. */
   amount?: { goal: number; unit: string; step: number } | null
+  /** A measured habit with its unit (habit-measure D5); null for none; left out keeps the stored one. Not with an amount. */
+  measure?: { unit: string } | null
   /** Remind me at (habits-complete D6): "HH:MM" sets the due time and the reminder, null clears them, left out keeps both. */
   remindAt?: string | null
   /** More times the same day, after Remind me's (GitHub issue #2459): "HH:MM" each, at most MAX_REMIND_ALSO; left out keeps them. */
@@ -212,6 +216,8 @@ function habitPatch(input: HabitInput): Record<string, unknown> {
       habit_amount: input.amount && input.amount.goal > 0 ? input.amount.goal : 0,
       habit_unit: input.amount?.unit.trim() ?? '', habit_step: input.amount && input.amount.step > 0 ? input.amount.step : 1,
     } : {}),
+    // After the amount, so a measure's unit is the one written (habit-measure D5).
+    ...(input.measure !== undefined ? { habit_measure: !!input.measure && !(input.amount && input.amount.goal > 0), ...(input.measure ? { habit_unit: input.measure.unit.trim() } : {}) } : {}),
   }
 }
 
@@ -388,6 +394,22 @@ export async function setDayNote(recordId: string, text: string) {
   const note = text.trim()
   if (note === (record.description ?? '').trim()) return null
   return apply([{ entity: 'task', entityId: recordId, patch: { description: note } }], note ? t('Note saved') : t('Note removed'))
+}
+
+/**
+ * Set a kept day's number (habit-measure D2, D3), and its note when one is given, in
+ * one batch with an Undo offer that keeps the check-in. null clears the number. Only
+ * a live, completed, not skipped record takes a value.
+ */
+export async function setDayValue(recordId: string, value: number | null, note?: string) {
+  const record = await db.tasks.get(recordId)
+  if (!record || record.deleted_at || !record.completed_at || record.skipped) return null
+  const patch: Partial<Task> = {}
+  if (value !== (record.habit_value ?? null)) patch.habit_value = value
+  const text = note?.trim()
+  if (text && text !== (record.description ?? '').trim()) patch.description = text
+  if (!Object.keys(patch).length) return null
+  return apply([{ entity: 'task', entityId: recordId, patch }], value === null ? t('Value removed') : t('Value saved'))
 }
 
 /** Graduate a habit (D7) with an Undo offer. */

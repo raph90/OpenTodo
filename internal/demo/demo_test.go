@@ -360,4 +360,11 @@ func TestProjectNoteCap(t *testing.T) {
 	if err := g.CheckOp(opsync.Op{Entity: "project", Field: "name", Value: val(20 * 1024)}); err == nil {
 		t.Fatal("20 KB project name accepted")
 	}
+	// A goal's description is a note too (goal-description).
+	if err := g.CheckOp(opsync.Op{Entity: "goal", Field: "notes_doc", Value: val(20 * 1024)}); err != nil {
+		t.Fatalf("20 KB goal description: %v", err)
+	}
+	if err := g.CheckOp(opsync.Op{Entity: "goal", Field: "description", Value: val(40 * 1024)}); err == nil {
+		t.Fatal("40 KB goal description accepted")
+	}
 }

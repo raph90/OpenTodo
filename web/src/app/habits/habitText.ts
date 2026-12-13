@@ -11,10 +11,15 @@ export const STATE_TEXT = translatedMap<DayState>({
 })
 
 /** "6 October, skipped": a day of the month grid; "…, with a note" when the day has one (habit-notes D3). */
-export function dayLabel(iso: string, state: DayState, note = false): string {
+export function dayLabel(iso: string, state: DayState, note = false, value?: string): string {
   const month = monthName(iso.slice(0, 7), 'long', false)
-  const day = `${Number(iso.slice(8, 10))} ${month}, ${STATE_TEXT[state]}`
+  const day = `${Number(iso.slice(8, 10))} ${month}, ${STATE_TEXT[state]}${value ? `, ${value}` : ''}`
   return note ? `${day}, ${t('with a note')}` : day
+}
+
+/** "32 pages": a measured habit's number of a day (habit-measure D3). */
+export function valueText(value: number, unit: string): string {
+  return unit.trim() ? `${value} ${unit.trim()}` : String(value)
 }
 
 /** "5 of 8 glasses": an amount habit's day (habit-targets D3). */

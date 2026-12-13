@@ -8,7 +8,7 @@ import { habitTimesOf, normaliseTimes, remindBeforeOf, type RemindBefore } from 
 import { t } from '../../lib/i18n'
 import { useTask, useLoadedReminderRows } from '../../lib/localData'
 import type { Reminder, Task } from '../../lib/types'
-import { Button, Dialog, Field, HUES, hueFor, Icon, type IconName, Input } from '../../ui'
+import { Button, Dialog, Field, HUES, hueFor, Icon, type IconName, Input, Switch } from '../../ui'
 import { hueName } from '../../lib/colourNames'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
@@ -38,6 +38,8 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const [goal, setGoal] = useState(task?.habit_amount ? String(task.habit_amount) : '')
   const [unit, setUnit] = useState(task?.habit_unit ?? '')
   const [step, setStep] = useState(String(task?.habit_step || 1))
+  // A measured habit (habit-measure D5): a number a day in its unit; not with a daily target.
+  const [measure, setMeasure] = useState(!!task?.habit_measure && !task?.habit_amount)
   const own = reminders.filter((r) => r.task_id === task?.id)
   const shownTimes = task ? habitTimesOf(task, own) : []
   const [at, setAt] = useState<(string | null)[]>(shownTimes)
@@ -60,11 +62,12 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
     e.preventDefault()
     setTried(true)
     if (!title.trim() || problem || sameTimes(at)) return
-    const amount = Number(goal)
+    const amount = measure ? 0 : Number(goal)
     const input: HabitInput = {
       title, rule, tiny, anchor, part: part === 'any' ? null : part, color,
       target: periodic ? { count, period: often } : null,
       amount: !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1 } : null,
+      measure: measure ? { unit } : null,
       ...timesInput(at, before, shownTimes, shownBefore),
     }
     act((async () => {
@@ -181,7 +184,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
           </div>
         </Field>
 
-        {!periodic && (
+        {!periodic && !measure && (
           <Field label={t('Daily target (optional)')} hint={t('Leave blank for a simple yes/no check-in.')}>
             <div className="space-y-2" data-habit-amount>
               <div className="grid grid-cols-2 gap-2">
@@ -196,6 +199,15 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
               )}
             </div>
           </Field>
+        )}
+
+        {!(Number(goal) > 0 && !periodic) && (
+          <div className="space-y-2" data-habit-measure>
+            <Switch checked={measure} onChange={setMeasure} label={t('Log a number at check-in')} />
+            {measure && (
+              <Input value={unit} maxLength={40} onChange={(e) => setUnit(e.target.value)} placeholder={t('pages')} aria-label={t('Unit')} className="w-40" data-habit-measure-unit />
+            )}
+          </div>
         )}
 
         <Field label={t('Part of the day')}>

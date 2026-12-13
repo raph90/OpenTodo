@@ -1,6 +1,6 @@
 ---
 title: Targets and amounts
-summary: Habits without fixed days ("three times a week") and habits you count ("eight glasses"), how they are measured and how two devices add up.
+summary: Habits without fixed days ("three times a week"), habits you count ("eight glasses") and habits that log a number ("32 pages"), how they are measured and how two devices add up.
 audience: user
 section: Guides
 specs: [habits]
@@ -26,6 +26,15 @@ Some habits don't fit fixed days or a single tick. In the habit form, **How ofte
 "Water, 8 glasses" adds a glass each time you press the check button (or the step you chose). The row reads "5 of 8 glasses". A day at 8 is done and checks in as any habit does; a day with less is partial and counts like the tiny version. The button's menu has **Subtract** and **Set amount…**, and a past day can be changed like any other.
 
 Each device adds to its own count of the day, so two phones adding glasses offline both count once they sync. **Set amount…** sets the day's total.
+
+## Log a number
+
+Turn on **Log a number at check-in** in the habit's form and give a unit, such as pages. Checking the habit in still keeps the day with one tap; the line that opens after it starts with a **Pages** field. Type 32 and press `Enter`, or ignore it.
+
+- A day holds one number. Typing another replaces it, from any device. For counts that add up through the day, use a daily target instead.
+- Taking back the check-in, or clearing the day, removes its number.
+- The month history shows each day's number. Choose a day, then **Value and note…**, to add or change it.
+- Goals can average these numbers ([Goals](goals.md)).
 
 ## From elsewhere
 

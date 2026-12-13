@@ -22,6 +22,12 @@ export interface GoalInput {
   metric_unit?: string
   metric_direction?: string
   metric_window_weeks?: number
+  /** The Average metric's settings (goal-average-metric D1). */
+  metric_source?: string
+  metric_habit_id?: string | null
+  metric_group?: string
+  metric_combine?: string
+  metric_fill?: number | null
 }
 
 /** Pure planner: clamp sub-goal dates when a parent's start/target dates narrow. */
@@ -71,6 +77,11 @@ export async function createGoal(input: GoalInput, now = Date.now()): Promise<st
       metric_unit: input.metric_unit ?? '',
       metric_direction: input.metric_direction ?? '',
       metric_window_weeks: input.metric_window_weeks ?? 0,
+      metric_source: input.metric_source ?? '',
+      metric_habit_id: input.metric_habit_id ?? null,
+      metric_group: input.metric_group ?? '',
+      metric_combine: input.metric_combine ?? '',
+      metric_fill: input.metric_fill ?? null,
       done_at: 0,
       position: now,
       created_at: now,
@@ -93,7 +104,7 @@ export async function deleteGoal(id: string, now = Date.now()): Promise<void> {
   await mutateMany([{ entity: 'goal', entityId: id, patch: { deleted_at: now } }])
 }
 
-export async function setGoalLink(goalId: string, targetKind: 'habit_points' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
+export async function setGoalLink(goalId: string, targetKind: 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
   const id = nameId('goal-link', `${goalId}:${targetKind}:${targetId}`)
   await mutateMany([{
     entity: 'goal_link',

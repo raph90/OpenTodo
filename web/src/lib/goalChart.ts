@@ -3,6 +3,8 @@
 // trackers load, so it only ships in the lazy Goals page chunk.
 import { addDaysISO, daysBetweenISO as daysBetween } from './dates'
 import { calendarWindow, carriesReading, hasDeadlinePace, metricStartDate, nextReading, successPercent, type GoalEvaluation, type GoalPeriod } from './goals'
+import { averageSettings, type AverageResult } from './goalAverage'
+import type { GoalItemScore } from './goals'
 import type { Goal, GoalMetricEntry } from './types'
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
@@ -35,6 +37,8 @@ export interface GoalChart {
   targetDate: string | null
   /** Real data only: metric entries (latest values, running sum, individual logs), or progress now. */
   actual: GoalChartPoint[]
+  /** An Average goal's own day or week numbers, drawn as points under its rolling line (goal-average-metric D5). */
+  buckets?: GoalChartPoint[]
   status: {
     now: number | null
     pace: number | null
@@ -88,10 +92,13 @@ function lineAt(line: readonly GoalChartPoint[], date: string): number | null {
 export function goalChart(
   goal: Goal,
   entries: readonly GoalMetricEntry[],
-  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd' | 'history'>,
+  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd' | 'history'> & { items?: GoalItemScore[] },
   today: string,
   period: GoalPeriod = 'whole',
 ): GoalChart {
+  const settings = averageSettings(goal)
+  const result = ev.items?.find((i) => i.kind === 'metric')?.average?.result
+  if (settings && result) return averageChart(goal, settings.target, result, today, period === 'whole' ? null : calendarWindow(period, today))
   // The axis covers the calendar period. Progress and pace use only the goal's active dates.
   const axisDates = period === 'whole' ? null : calendarWindow(period, today)
   const carry = carriesReading(goal)
@@ -232,5 +239,35 @@ export function goalChart(
     targetDate: dated && overlaps && threshold === null ? (carry && goal.target_date! < end ? goal.target_date : end) : null,
     actual,
     status: { now: nowValue, pace, delta, state },
+  }
+}
+
+/** An Average goal's chart (D5): the rolling value at the end of each counted day or week, each one's own number as a point, and a level target. */
+function averageChart(goal: Goal, targetValue: number, r: AverageResult, today: string, axisDates: { start: string; end: string } | null): GoalChart {
+  const counted = r.buckets.filter((b) => b.value !== null)
+  const actual = counted.map((b) => ({ date: b.end, value: b.rolling! }))
+  const buckets = counted.map((b) => ({ date: b.end, value: b.value! }))
+  const first = r.buckets[0]?.start ?? r.from
+  const lastDay = r.buckets.at(-1)?.end ?? r.to
+  const bounds = axisDates ?? { start: first, end: lastDay > addDaysISO(first, 6) ? lastDay : addDaysISO(first, 6) }
+  const target = [{ date: bounds.start, value: targetValue }, { date: bounds.end, value: targetValue }]
+  const vals = [...actual.map((p) => p.value), ...buckets.map((p) => p.value), targetValue]
+  const axis = niceAxis(Math.min(0, ...vals), Math.max(...vals))
+  const now = r.value
+  return {
+    ...bounds,
+    mean: now,
+    today: today >= bounds.start && today <= bounds.end ? today : null,
+    percent: false,
+    milestone: false,
+    unit: goal.metric_unit,
+    ...axis,
+    target,
+    level: true,
+    targetValue,
+    targetDate: null,
+    actual,
+    buckets,
+    status: { now, pace: targetValue, delta: now === null ? null : now - targetValue, state: now === null ? 'empty' : r.achieving ? 'on' : 'behind' },
   }
 }

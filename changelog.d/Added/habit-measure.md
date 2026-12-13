@@ -1,0 +1,1 @@
+- **Log a number when you check in a habit.** Turn on **Log a number at check-in** with a unit, such as pages: checking the habit in stays one tap, and the line that opens after it takes the day's number. The month history shows each day's number, and the API and `log_habit` take `value`.

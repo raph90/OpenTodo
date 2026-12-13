@@ -57,6 +57,8 @@ type Habit struct {
 	Amount      float64  `json:"amount,omitempty"`
 	Step        float64  `json:"step,omitempty"`
 	TodayAmount *float64 `json:"today_amount,omitempty"`
+	// A measured habit (habit-measure D4): one number a day in its unit.
+	Measure bool `json:"measure,omitempty"`
 }
 
 // DayText is a day's check-in note.
@@ -69,7 +71,9 @@ type DayOut struct {
 	Date  string `json:"date"`
 	State string `json:"state"`
 	// Amount is an amount habit's summed amount of the day (habit-targets).
-	Amount    float64  `json:"amount,omitempty"`
+	Amount float64 `json:"amount,omitempty"`
+	// Value is a measured habit's number of the day (habit-measure).
+	Value     *float64 `json:"value,omitempty"`
 	Untrusted *DayText `json:"untrusted_text,omitempty"`
 }
 
@@ -124,6 +128,8 @@ func View(id string, row opsync.Entity, tasks []opsync.Entity, today string, tex
 		}
 		n := AmountsOf(ids, opts.Tallies)[today]
 		h.Amount, h.Step, h.TodayAmount, h.Untrusted.Unit = goal, Step(row), &n, text(row, "habit_unit")
+	} else if Measured(row) {
+		h.Measure, h.Untrusted.Unit = true, text(row, "habit_unit")
 	}
 	h.KeptDays = KeptDays(id, row, tasks)
 	return h
@@ -190,6 +196,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 		text = display
 	}
 	notes := map[string]string{}
+	values := map[string]*float64{}
 	pieces := opsync.Lineage(id, row, tasks)
 	for _, t := range tasks {
 		if t.Deleted() {
@@ -200,6 +207,16 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 				if n := text(t, "description"); n != "" {
 					notes[opsync.RecordDate(t)] = n
 				}
+				if v := ValueOf(t); v != nil {
+					values[opsync.RecordDate(t)] = v
+				}
+			}
+		}
+	}
+	for _, p := range pieces {
+		if d, v := SeriesValue(p.Row); v != nil {
+			if _, has := values[d]; !has {
+				values[d] = v
 			}
 		}
 	}
@@ -217,7 +234,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 		if d.State == Blank {
 			continue
 		}
-		o := DayOut{Date: d.Date, State: d.State, Amount: amounts[d.Date]}
+		o := DayOut{Date: d.Date, State: d.State, Amount: amounts[d.Date], Value: values[d.Date]}
 		if n, ok := notes[d.Date]; ok {
 			o.Untrusted = &DayText{Note: n}
 		}

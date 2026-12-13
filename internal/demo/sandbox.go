@@ -292,11 +292,15 @@ func (s *Service) Guard() opsync.WriteGuard { return guard{s} }
 
 type guard struct{ s *Service }
 
+// noteEntities carry a note (description + notes_doc) capped at MaxNotesBytes:
+// tasks, projects and goals (goal-description).
+var noteEntities = map[string]bool{"task": true, "project": true, "goal": true}
+
 // CheckOp caps op values: notes at MaxNotesBytes, everything else at
 // MaxTextBytes (the JSON quotes of a string do not count).
 func (g guard) CheckOp(op opsync.Op) error {
 	limit := MaxTextBytes
-	if (op.Entity == "task" || op.Entity == "project") && (op.Field == "description" || op.Field == "notes_doc") {
+	if noteEntities[op.Entity] && (op.Field == "description" || op.Field == "notes_doc") {
 		limit = MaxNotesBytes
 	}
 	if len(op.Value) > limit+2 {

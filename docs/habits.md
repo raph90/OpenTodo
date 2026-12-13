@@ -50,7 +50,7 @@ A habit opens a page of its own: **Check in**, its streak, best, strength and la
 - **A past day**: choose it in the month history, then **Note**.
 - A day with a note has a small mark; **Check-ins** lists them newest first.
 
-A day's note is an ordinary task note: [linked](note-links.md), searchable, editable offline.
+A day's note is an ordinary task note: [linked](note-links.md), searchable, editable offline. Habits can also [log a number](habit-targets.md#log-a-number).
 
 ## Start a habit
 

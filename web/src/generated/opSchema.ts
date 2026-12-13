@@ -255,6 +255,13 @@ export interface TaskFields {
   habit_amount?: number
   habit_step?: number
   habit_unit?: string
+  /**
+   * habit-measure D1: a measured habit records one number a day (pages, km)
+   * as habit_value on that day's occurrence record, in habit_unit. Neither
+   * is content, like habit_amount and a tally's count.
+   */
+  habit_measure?: boolean
+  habit_value?: number | null
   /** habit-times D1: the habit's times of day, sorted "HH:MM"; not content. */
   habit_times?: string[]
   /**
@@ -1438,6 +1445,24 @@ export interface GoalFields {
   metric_unit?: string
   metric_direction?: string
   metric_window_weeks?: number
+  /**
+   * The Average metric's settings (OpenSpec change goal-average-metric, D1):
+   * "" (by hand) or "habit" with the habit series; "" (not yet saved with
+   * them), "day" or "week"; "sum" or "mean" within a day or week; the
+   * number an empty day or week counts as, or null to leave it out.
+   */
+  metric_source?: string
+  metric_habit_id?: string | null
+  metric_group?: string
+  metric_combine?: string
+  metric_fill?: number | null
+  /**
+   * The goal's description (OpenSpec change goal-description): Markdown in
+   * description, the mergeable document in notes_doc, written as a pair, as
+   * on tasks, projects and notes.
+   */
+  description?: string
+  notes_doc?: string
   done_at?: number
   position?: number
   created_at?: number
@@ -1601,7 +1626,7 @@ export const OP_DEFAULTS = {
     name: '', color: '#64748b', position: 0, archived: false, parent_id: null, created_at: 0, deleted_at: null, icon: null, description: '', notes_doc: '', workspace_id: null, flow_mode: '', status: '', reusable: false, aisles: false, no_next_action: false, billable: false, desk: false,
   } satisfies Omit<Project, 'id' | '_clock'>,
   task: {
-    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_times: [], tiny: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
+    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_value: null, habit_times: [], tiny: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
   } satisfies Omit<Task, 'id' | '_clock'>,
   section: {
     name: '', project_id: '', position: 0, created_at: 0, deleted_at: null, color: null, icon: null, flow_mode: '', aisle: null,
@@ -1658,7 +1683,7 @@ export const OP_DEFAULTS = {
     title: '', period: '', position: 0, done_at: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Objective, 'id' | '_clock'>,
   goal: {
-    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, done_at: 0, position: 0, created_at: 0, deleted_at: null,
+    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, metric_source: '', metric_habit_id: null, metric_group: '', metric_combine: '', metric_fill: null, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Goal, 'id' | '_clock'>,
   goal_link: {
     goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
@@ -1702,7 +1727,7 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   place: ['name', 'address', 'geo'],
   user_prefs: ['priority_name_1', 'priority_name_2', 'priority_name_3', 'priority_name_4', 'app_link_schemes', 'billing_snippets'],
   objective: ['title'],
-  goal: ['title', 'metric_unit'],
+  goal: ['title', 'metric_unit', 'description', 'notes_doc'],
   goal_metric_entry: ['note'],
   memory: ['text'],
   review: ['tomorrow_note'],

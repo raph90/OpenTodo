@@ -214,7 +214,7 @@ A `reminder` belongs to one task (`task_id`) and fires at `fire_at`, always a re
 
 ### Mergeable documents
 
-A task's note, a project's note (OpenSpec `project-notes`) and a standalone note (`notes-overview`) are rich text that merges instead of overwriting (OpenSpec `collaborative-rich-text`). Two fields carry it on all three entities:
+A task's note, a project's note (OpenSpec `project-notes`), a standalone note (`notes-overview`) and a goal's description (`goal-description`) are rich text that merges instead of overwriting (OpenSpec `collaborative-rich-text`). Two fields carry it on all four entities:
 
 - `notes_doc` holds the note as a **full-state document**: `""` (no document yet) or `"ydoc:v1:" + base64(Yjs update, format v1)`. It is an ordinary last-writer-wins register on the server and in every device's store; the server validates only the envelope shape (`^[a-z][a-z0-9]{0,15}:v[0-9]{1,3}:` followed by standard or URL-safe base64, padding optional, at most `MaxDocBytes` = 256 KB characters, every other kind keeps 64 KB) and never decodes it. Any envelope format passes, so an end-to-end encrypted value (`enc:v1:…`, see below) is valid too.
 - `description` stays the **Markdown projection** of the document: `#` headings, `**bold**`, `_italic_` (`*italic*` inside words), `~~strike~~`, `` `code` ``, `[text](url)`, `-` and `1.` lists, `- [ ]` / `- [x]` check items; a single newline is a line break, a blank line separates blocks. Clients write it in the **same batch** (same `ts`) as `notes_doc`, so the REST API, the export, CalDAV, MCP, webhooks, search and older clients keep reading text.

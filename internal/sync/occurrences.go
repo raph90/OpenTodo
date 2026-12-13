@@ -233,6 +233,8 @@ func occurrenceRecord(row Entity, id, from, date string, now int64) map[string]j
 	rec := recordFields(row, id, from, date, now)
 	if string(row["habit"]) == "true" {
 		delete(rec, "description")
+		// A re-created check-in starts without the number its removed record held (habit-measure D1).
+		rec["habit_value"] = json.RawMessage("null")
 	}
 	return rec
 }

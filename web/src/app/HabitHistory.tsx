@@ -12,14 +12,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon, IconButton, type IconName } from '../ui'
 import { addDaysISO, daysInMonth, logicalToday, weekday, monthName } from '../lib/dates'
-import { editableDay, habitTarget, monthGrid, type DayCell, type DayState, type HabitOptions } from '../lib/habits'
-import { noteDatesOf } from '../lib/habitNotes'
+import { editableDay, habitTarget, measureUnit, monthGrid, type DayCell, type DayState, type HabitOptions } from '../lib/habits'
+import { dayValuesOf, noteDatesOf } from '../lib/habitNotes'
 import type { DayChoice } from '../lib/habitActions'
 import type { Task } from '../lib/types'
 import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { t } from '../lib/i18n'
 import { DayMenu } from './habits/DayMenu'
-import { dayLabel } from './habits/habitText'
+import { dayLabel, valueText } from './habits/habitText'
 import { inlineKey } from '../lib/direction'
 export { dayLabel }
 
@@ -91,6 +91,10 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
   const days = useMemo(() => monthGrid(series, records, year, month, today, opts), [series, records, year, month, today, opts])
   // Days with a check-in note get a small mark and "with a note" in their name (habit-notes D3).
   const notes = useMemo(() => noteDatesOf(series, records), [series, records])
+  // A measured habit's numbers (habit-measure D3): a kept day shows its number in place of the check.
+  const unit = measureUnit(series)
+  const values = useMemo(() => (unit === null ? new Map<string, number>() : dayValuesOf(series, records)), [unit, series, records])
+  const labelOf = (c: DayCell) => dayLabel(c.date, c.state, notes.has(c.date), values.has(c.date) ? valueText(values.get(c.date)!, unit ?? '') : undefined)
 
   // Leading blanks so the first day falls under its weekday (week start follows the preference).
   const first = days[0].date
@@ -153,7 +157,7 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
                 role="gridcell"
                 data-date={c.date}
                 data-state={c.state}
-                aria-label={dayLabel(c.date, c.state, notes.has(c.date))}
+                aria-label={labelOf(c)}
                 data-note={notes.has(c.date) || undefined}
                 aria-current={c.today ? 'date' : undefined}
                 aria-selected={c.date === focus}
@@ -166,10 +170,10 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
                   ${cellOf(c.state)} ${c.today ? 'ring-1 ring-focus' : ''}`}
               >
                 {onPick && (c.clearOnly || editableDay(c, today, !!habitTarget(series)))
-                  ? <DayMenu cell={c} label={dayLabel(c.date, c.state, notes.has(c.date))} onPick={(choice) => onPick(c.date, choice)}
+                  ? <DayMenu cell={c} label={labelOf(c)} onPick={(choice) => onPick(c.date, choice)} noteLabel={unit !== null ? t('Value and note…') : undefined}
                     onNote={onNote ? () => onNote(c.date) : undefined}
-                    trigger={<Glyph state={c.state} date={c.date} />} triggerClassName={`flex ${hued ? 'h-full w-full' : 'h-6 w-6'} items-center justify-center rounded-chip`} />
-                  : <Glyph state={c.state} date={c.date} />}
+                    trigger={<Glyph state={c.state} date={c.date} value={values.get(c.date)} />} triggerClassName={`flex ${hued ? 'h-full w-full' : 'h-6 w-6'} items-center justify-center rounded-chip`} />
+                  : <Glyph state={c.state} date={c.date} value={values.get(c.date)} />}
                 {notes.has(c.date) && <span aria-hidden="true" className="pointer-events-none absolute -bottom-0.5 inset-e-0 h-1.5 w-1.5 rounded-full border border-surface bg-accent" />}
               </span>
             ) : <span key={`blank-${w}-${i}`} role="gridcell" aria-hidden="true" className={box} />)}
@@ -181,6 +185,7 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
 }
 
 /** A glyph for done, skipped and pending; the day number elsewhere, for orientation. */
-function Glyph({ state, date }: { state: DayState; date: string }) {
+function Glyph({ state, date, value }: { state: DayState; date: string; value?: number }) {
+  if (value !== undefined) return <span aria-hidden="true" className="text-hint font-medium tabular-nums" data-day-value>{Math.round(value * 10) / 10}</span>
   return GLYPH[state] ? <Icon name={GLYPH[state]!} size="xs" /> : <span aria-hidden="true" className="text-hint tabular-nums">{Number(date.slice(8))}</span>
 }

@@ -1,6 +1,7 @@
 package agenttools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,13 +20,15 @@ func init() {
 			"Log a habit for a day as the app does: done, tiny (the tiny version, which counts as done), skipped (keeps the streak) or clear (the day reads as missed). "+
 				"Today, or the habit's current occurrence, completes or skips it and moves it to its next date; an earlier scheduled day only gets its record. "+
 				"A day after today is refused. note is that day's check-in note. "+
-				"For an amount habit (amount in list_habits, such as 8 glasses), give amount to add to the day or set_amount for the day's exact amount instead of state: the day is done once it reaches the habit's amount.",
+				"For an amount habit (amount in list_habits, such as 8 glasses), give amount to add to the day or set_amount for the day's exact amount instead of state: the day is done once it reaches the habit's amount. "+
+				"For a measured habit (measure in list_habits, such as pages), give value for the day's number: alone it logs the day done, or give it with state done or tiny.",
 			object([]string{"id"}, map[string]any{
 				"id":         map[string]any{"type": "string", "description": "Habit id (see list_habits)."},
 				"date":       map[string]any{"type": "string", "format": "date", "description": "Local day, YYYY-MM-DD. Default: today in timezone."},
 				"state":      map[string]any{"type": "string", "enum": []string{habits.LogDone, habits.LogTiny, habits.LogSkipped, habits.LogClear}, "description": "Required unless amount or set_amount is given."},
 				"amount":     map[string]any{"type": "number", "exclusiveMinimum": 0, "description": "An amount habit only: how much to add to the day (1 glass)."},
 				"set_amount": map[string]any{"type": "number", "minimum": 0, "description": "An amount habit only: the day's exact amount."},
+				"value":      map[string]any{"type": "number", "description": "A measured habit only: the day's number (25 pages); replaces the day's earlier value."},
 				"note":       map[string]any{"type": "string", "maxLength": 2000, "description": "The day's check-in note (Markdown)."},
 				"timezone":   timezoneProp,
 			}), false, true, []string{"note"}, false)
@@ -42,7 +45,8 @@ func habitProps(props map[string]any) map[string]any {
 	props["habit_target"] = map[string]any{"type": "integer", "minimum": 0, "maximum": 31, "description": "A target habit: check-ins per habit_period (\"3 times a week\"), any day; the recurrence becomes every day. 0 removes the target."}
 	props["habit_period"] = map[string]any{"type": "string", "enum": []string{"week", "month"}, "description": "The period of habit_target."}
 	props["habit_amount"] = map[string]any{"type": "number", "minimum": 0, "description": "An amount habit: the day's amount (8 for 8 glasses); 0 removes it."}
-	props["habit_unit"] = map[string]any{"type": "string", "maxLength": 40, "description": "The unit of habit_amount (\"glasses\")."}
+	props["habit_unit"] = map[string]any{"type": "string", "maxLength": 40, "description": "The unit of habit_amount (\"glasses\") or of a measured habit's number (\"pages\")."}
+	props["habit_measure"] = map[string]any{"type": "boolean", "description": "true records one number a day when the habit is checked in (pages read), in habit_unit; log it with log_habit's value. Not with habit_amount."}
 	props["habit_step"] = map[string]any{"type": "number", "exclusiveMinimum": 0, "description": "What one check-in adds to an amount habit's day. Default 1."}
 	return props
 }
@@ -114,6 +118,21 @@ func habitPatch(p string, it args, c Caller, patch map[string]json.RawMessage, c
 	if err := targetPatch(p, it, c, patch); err != nil {
 		return err
 	}
+	// A measured habit (habit-measure D4) records one number a day; an amount habit counts in tallies instead.
+	if v, ok := it["habit_measure"]; ok {
+		var on bool
+		if json.Unmarshal(v, &on) != nil {
+			return argErr(p + "habit_measure: must be true or false")
+		}
+		amount := opsync.NumberOf(patch["habit_amount"])
+		if _, set := patch["habit_amount"]; !set && current != nil {
+			amount = current.Number("habit_amount")
+		}
+		if on && amount > 0 {
+			return argErr(p + "habit_measure: a habit with an amount cannot also be measured")
+		}
+		patch["habit_measure"] = raw(on)
+	}
 	for _, f := range []string{"habit_tiny", "habit_anchor"} {
 		if v, has, err := it.contentText(c, f, false, 200); err != nil {
 			return argErr(p + err.Error())
@@ -158,7 +177,7 @@ func habitPatch(p string, it args, c Caller, patch map[string]json.RawMessage, c
 // ---- log_habit ----
 
 func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "date", "state", "note", "timezone", "amount", "set_amount"); err != nil {
+	if err := a.only("", "id", "date", "state", "note", "timezone", "amount", "set_amount", "value"); err != nil {
 		return Plan{}, err
 	}
 	id, err := a.str("id")
@@ -173,7 +192,16 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	if err != nil {
 		return Plan{}, err
 	}
+	value, hasValue, err := a.valueArg()
+	if err != nil {
+		return Plan{}, err
+	}
 	switch {
+	case hasValue && amount != nil:
+		return Plan{}, argErr("value: give value, amount or set_amount, not more than one")
+	case hasValue && state != "" && state != habits.LogDone && state != habits.LogTiny:
+		return Plan{}, argErr("value: a value needs state done or tiny (or no state)")
+	case hasValue:
 	case amount != nil && state != "":
 		return Plan{}, argErr("state: give state, amount or set_amount, not more than one")
 	case amount != nil:
@@ -210,7 +238,18 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	if amount != nil {
 		return r.planLogAmount(ctx, c, snap, id, t, date, today, *amount)
 	}
-	writes, err := habits.PlanLog(id, t, snap.tasks, date, state, note, stamp(), today)
+	var writes []habits.Write
+	if hasValue {
+		writes, err = habits.PlanValue(id, t, snap.tasks, date, state, note, value, stamp(), today)
+		if errors.Is(err, habits.ErrNoMeasure) {
+			return Plan{}, toolErr("invalid_input", "value: the habit has no measure (see measure in list_habits); nothing was changed")
+		}
+		if state == "" {
+			state = habits.LogDone
+		}
+	} else {
+		writes, err = habits.PlanLog(id, t, snap.tasks, date, state, note, stamp(), today)
+	}
 	// Clear on an amount habit also zeroes the day's tallies, in the same change set: the day
 	// reads from them, and they can make it a day the records alone do not show.
 	var tallies []opsync.Entity
@@ -256,6 +295,19 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	item := map[string]any{"id": id, "date": date, "state": state, "status": status}
 	n := min(len(cs), 1)
 	return Plan{Result: result("log_habit", []map[string]any{item}, n), Changes: cs, Count: n}, nil
+}
+
+// valueArg reads log_habit's value (habit-measure D4): any number.
+func (a args) valueArg() (float64, bool, error) {
+	v, ok := a["value"]
+	if !ok {
+		return 0, false, nil
+	}
+	var n float64
+	if string(bytes.TrimSpace(v)) == "null" || json.Unmarshal(v, &n) != nil {
+		return 0, false, argErr("value: must be a number")
+	}
+	return n, true, nil
 }
 
 // amountArg is log_habit's amount (added) or set_amount (exact).

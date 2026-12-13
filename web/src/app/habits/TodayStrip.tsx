@@ -10,7 +10,7 @@
 // heading, count or fold. On the first load: no thread, no menu, no form.
 import { useTaskFeature } from '../../lib/allWorkspaces'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, isGraduated, isOpenHabit, threadDays, type DayState, type HabitStats } from '../../lib/habits'
+import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, isGraduated, isOpenHabit, measureUnit, threadDays, type DayState, type HabitStats } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { HabitInstance, Project, Reminder, Task } from '../../lib/types'
 import { act } from '../actionError'
@@ -152,7 +152,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
       </ul>
     </section>
     {/* "How did it go?" under the strip for the habit just checked in (habit-notes D2). */}
-    {habits.map(({ task }) => <CheckInNoteSlot key={task.id} seriesId={task.id} title={task.title || t('Untitled')} className="-mt-2 mb-4 max-w-md px-2" />)}
+    {habits.map(({ task }) => <CheckInNoteSlot key={task.id} seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} className="-mt-2 mb-4 max-w-md px-2" />)}
     </>
   )
 }

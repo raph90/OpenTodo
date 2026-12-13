@@ -6,6 +6,7 @@ import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/g
 import { goalDetail } from '../../lib/goalHistory'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
+import { averageSettings } from '../../lib/goalAverage'
 import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -17,7 +18,8 @@ import { GoalCalculation } from './GoalCalculation'
 import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
-import { HabitRatings } from './HabitRatings'
+import { GoalNote } from './GoalNote'
+import { HabitValues } from './HabitValues'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
 
@@ -35,6 +37,7 @@ export function GoalPage({ id }: { id: string }) {
   const goal = model.goals.find((g) => g.id === id)
   const [period, setPeriod] = useState<GoalPeriod>('whole')
   const [editing, setEditing] = useState(false)
+  const [describing, setDescribing] = useState(false)
   const [linkKind, setLinkKind] = useState<'habit' | 'project' | 'label'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
@@ -57,6 +60,10 @@ export function GoalPage({ id }: { id: string }) {
   const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.created_at - a.created_at)
 
   const chart = goalChart(goal, model.ctx.entries, ev, today, period)
+  // An Average goal shows its value against its target, and Achieving or Behind (goal-average-metric D5).
+  const average = averageSettings(goal)
+  const metricItem = ev.items.find((i) => i.kind === 'metric')
+  const fromHabit = average?.source === 'habit' ? (model.ctx.allTasks ?? model.ctx.tasks).find((x) => x.id === average.habitId && !x.deleted_at) : undefined
 
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
@@ -66,6 +73,9 @@ export function GoalPage({ id }: { id: string }) {
         actions={(
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>{t('Edit')}</Button>
+            {!describing && !(goal.description ?? '').trim() && (
+              <Button size="sm" variant="ghost" onClick={() => setDescribing(true)} data-goal-add-description>{t('Add description')}</Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() }))}>
               {goal.done_at ? t('Reopen') : t('Mark done')}
             </Button>
@@ -73,6 +83,8 @@ export function GoalPage({ id }: { id: string }) {
           </div>
         )}
       />
+
+      <GoalNote key={goal.id} goal={goal} editing={describing} onEditingChange={setDescribing} />
 
       <div className="mb-4">
         <SegmentedControl label={t('Period')} value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ id: p.id, label: p.label() }))} />
@@ -84,12 +96,23 @@ export function GoalPage({ id }: { id: string }) {
             {t('Progress')}
             <GoalCalculation goal={goal} goals={model.goals} evaluation={ev} />
           </dt>
-          <dd className="text-display tabular-nums text-strong" data-goal-progress>{pct}%</dd>
+          {average && metricItem?.average ? (
+            <>
+              <dd className="text-display tabular-nums text-strong" data-goal-progress>{metricItem.average.detail}</dd>
+              <span className="text-meta tabular-nums text-muted">{pct}%</span>
+            </>
+          ) : <dd className="text-display tabular-nums text-strong" data-goal-progress>{pct}%</dd>}
         </div>
         <div className="surface-card p-3">
-          <dt className="text-meta text-muted">{t('Pace')}</dt>
-          <dd className="text-display text-strong" data-goal-pace>{overdue ? t('Past deadline') : ev.onPace ? t('On pace') : t('Behind pace')}</dd>
-          <span className="text-meta text-muted">{t('Expected {n}%', { n: expPct })}</span>
+          <dt className="text-meta text-muted">{average ? t('Status') : t('Pace')}</dt>
+          {average ? (
+            <dd className="text-display text-strong" data-goal-pace>{metricItem?.average?.result?.achieving ? t('Achieving') : t('Behind')}</dd>
+          ) : (
+            <>
+              <dd className="text-display text-strong" data-goal-pace>{overdue ? t('Past deadline') : ev.onPace ? t('On pace') : t('Behind pace')}</dd>
+              <span className="text-meta text-muted">{t('Expected {n}%', { n: expPct })}</span>
+            </>
+          )}
         </div>
         <div className="surface-card p-3">
           <dt className="text-meta text-muted">{t('Linked items')}</dt>
@@ -98,11 +121,11 @@ export function GoalPage({ id }: { id: string }) {
       </dl>
 
       <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Progress over time')}>
-        <h2 className="mb-3 text-body font-semibold text-strong">{t('Progress vs pace')}</h2>
+        <h2 className="mb-3 text-body font-semibold text-strong">{average ? t('Average vs target') : t('Progress vs pace')}</h2>
         <GoalChart key={period} chart={chart} />
       </section>
 
-      {goal.metric_kind !== 'daily_rating' && <section className="mb-6" aria-label={t('Breakdown')}>
+      <section className="mb-6" aria-label={t('Breakdown')}>
         <h2 className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
         {ev.items.length > 0 && (
           <ul className="mb-3 space-y-2">
@@ -153,13 +176,11 @@ export function GoalPage({ id }: { id: string }) {
           <Input type="number" min={1} step={1} value={linkWeight} onChange={(e) => setLinkWeight(e.target.value)} className="w-20" aria-label={t('Weight')} />
           <Button type="submit" size="sm" variant="secondary" disabled={!linkTarget}>{t('Link')}</Button>
         </form>
-      </section>}
+      </section>
 
-      {goal.metric_kind === 'daily_rating' && (
-        <HabitRatings key={goal.id} goal={goal} links={model.links} tasks={model.ratingTasks}
-          days={(model.ratings.get(goal.id) ?? []).filter((d) => d.date >= ev.windowStart && d.date <= ev.windowEnd)} />
-      )}
-      {goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}
+      {average?.source === 'habit'
+        ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />
+        : goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}
 
       {subGoals.length > 0 && (
         <section aria-label={t('Sub-goals')}>
@@ -180,7 +201,7 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm entries={entries} goal={goal} goals={model.goals} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm entries={entries} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

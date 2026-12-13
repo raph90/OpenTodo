@@ -8,7 +8,7 @@
 // rows only, offline too.
 import { useMemo } from 'react'
 import { graduate, resume } from '../../lib/habitActions'
-import { habitRowsOf, habitStats, habitTarget, isGraduated, keptDays, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitRowsOf, habitStats, habitTarget, isGraduated, keptDays, measureUnit, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { useHabitsChoice } from '../../lib/habitPrefs'
 import { trackAsHabit } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
@@ -164,7 +164,7 @@ export function HabitPage({ id }: { id: string }) {
           menu={<ActionMenu label={t('Habit actions')} groups={[{ items: menuItems(task, graduated, choice, today) }]} />} />
         <div className="max-w-[72rem] space-y-4 px-1 pb-8">
           {!graduated && <LogToday task={task} state={state} />}
-          <CheckInNote seriesId={task.id} title={task.title || t('Untitled')} />
+          <CheckInNote seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} />
           {graduated && (
             <div className="flex items-center gap-2" data-habit-graduated>
               <p className="min-w-0 flex-1 text-meta text-muted">{t('Graduated')} · {t('{n, plural, one {Kept for # day} other {Kept for # days}}', { n: keptDays(task, rows) })}</p>

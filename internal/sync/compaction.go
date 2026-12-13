@@ -39,6 +39,8 @@ var CompactFields = []CompactField{
 	{Entity: "project", Field: "description", Daily: true},
 	{Entity: "note", Field: "notes_doc"},
 	{Entity: "note", Field: "description", Daily: true},
+	{Entity: "goal", Field: "notes_doc"},
+	{Entity: "goal", Field: "description", Daily: true},
 	// A pending append (notes-overview D13) is superseded by the "" a device
 	// writes once the text is in the document, which carries it from then on.
 	{Entity: "task", Field: AppendPrefix, Family: true},

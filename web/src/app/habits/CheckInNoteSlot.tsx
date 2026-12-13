@@ -5,6 +5,6 @@ import { lazy } from '../../lib/lazy'
 
 const CheckInNote = lazy(() => import('./CheckInNote').then((m) => ({ default: m.CheckInNote })))
 
-export function CheckInNoteSlot(props: { seriesId: string; title: string; className?: string }) {
+export function CheckInNoteSlot(props: { seriesId: string; title: string; measure?: string | null; className?: string }) {
   return <Suspense fallback={null}><CheckInNote {...props} /></Suspense>
 }

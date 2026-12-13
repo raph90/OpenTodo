@@ -1,0 +1,1 @@
+- **Daily rating goals and habit points.** Existing daily ratings read as an Average from 0 to 10; habit points no longer change a goal. Habits can log a number at check-in instead.

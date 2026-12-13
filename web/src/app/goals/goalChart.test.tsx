@@ -34,39 +34,49 @@ describe('the goal chart', () => {
     await logGoalMetric(id, '2026-01-28', 7)
     await logGoalMetric(id, '2026-01-30', 9)
     const page = await render(<GoalPage id={id} />)
-    await waitFor(() => document.querySelector('[data-goal-progress]')?.textContent === '80%', 'average score')
+    await waitFor(() => document.querySelector('[data-goal-progress]')?.textContent === '8 / 10', 'average value')
+    expect(document.querySelector('[data-goal-pace]')?.textContent).toBe('Behind')
     await click(document.querySelector('[data-goal-calculation]')!)
     const text = document.querySelector('[role="dialog"]')?.textContent
-    expect(text).toContain('Average of 2 entries')
+    expect(text).toContain('Average of 2 days')
     expect(text).toContain('80 pts')
     await page.unmount()
   })
 
-  it('distinguishes readings on the same day by their height', async () => {
-    const id = await createGoal({ title: 'Sleep', start_date: '2026-01-01', target_date: null, metric_kind: 'running_average', metric_target: 450, metric_unit: 'h:mm' })
-    await logGoalMetric(id, '2026-01-30', 420, '', 1)
-    await logGoalMetric(id, '2026-01-30', 480, '', 2)
+  it('Read the reading goal: 87.5 / 100 pages, Behind, eight weekly points with the zero week at 0 (goal-average-metric)', async () => {
+    const id = await createGoal({
+      title: 'Read', start_date: '2025-11-01', target_date: null, metric_kind: 'average', metric_target: 100, metric_unit: 'pages',
+      metric_group: 'week', metric_combine: 'sum', metric_fill: 0, metric_window_weeks: 8,
+    })
+    // The eight finished weeks before Sunday 1 February start on Monday 1 December.
+    const weeks = ['2025-12-01', '2025-12-08', '2025-12-15', '2025-12-22', '2025-12-29', '2026-01-05', '2026-01-12', '2026-01-19']
+    const pages = [120, 90, 0, 110, 100, 80, 130, 70]
+    for (const [i, n] of pages.entries()) if (n) await logGoalMetric(id, weeks[i], n)
     const r = await render(<GoalPage id={id} />)
-    await waitFor(() => document.querySelectorAll('[data-goal-point]').length === 2, 'two readings')
-    const plot = document.querySelector('[data-goal-svg]')!.parentElement!
-    plot.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
-    await act(async () => { plot.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 90, clientY: 1 })) })
-    expect(document.querySelector('[data-goal-tooltip]')?.textContent).toContain('8h')
+    await waitFor(() => document.querySelector('[data-goal-progress]')?.textContent === '87.5 / 100 pages', 'the value')
+    expect(document.querySelector('[data-goal-pace]')?.textContent).toBe('Behind')
+    expect(document.querySelectorAll('[data-goal-bucket]')).toHaveLength(8)
+    const zero = document.querySelector<HTMLElement>('[data-goal-bucket="2025-12-21"]')!
+    expect(zero.style.top).toBe('100%')
     await r.unmount()
   })
 
-  it('connects each sleep log and shows the mean separately from the target', async () => {
+  it('connects each sleep night as the rolling average, with each night as a point', async () => {
     const id = await createGoal({ title: 'Sleep', start_date: null, target_date: null, metric_kind: 'running_average', metric_target: 450, metric_unit: 'h:mm' })
+    await db.goals.update(id, { metric_kind: 'average' })
     await logGoalMetric(id, '2026-01-28', 420)
     await logGoalMetric(id, '2026-01-29', 480)
     await logGoalMetric(id, '2026-01-30', 405)
     const r = await render(<GoalPage id={id} />)
-    await waitFor(() => document.querySelectorAll('[data-goal-point]').length === 3, 'three sleep logs')
+    await waitFor(() => document.querySelectorAll('[data-goal-point]').length === 3, 'three nights')
+    expect(document.querySelectorAll('[data-goal-bucket]')).toHaveLength(3)
     expect(document.querySelector('[data-goal-actual]')?.getAttribute('points')?.split(' ')).toHaveLength(3)
-    const mean = document.querySelector('[data-goal-mean]')!
-    expect(mean.getAttribute('y1')).toBe(mean.getAttribute('y2'))
     expect(document.querySelector('[data-goal-status]')?.textContent).toContain('Average 7h 15m')
     expect(document.querySelector('[data-goal-target-label]')?.textContent).toBe('7h 30m')
+    const plot = document.querySelector('[data-goal-svg]')!.parentElement!
+    plot.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
+    await act(async () => { plot.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 17, clientY: 1 })) })
+    expect(document.querySelector('[data-goal-tooltip]')?.textContent).toContain('29 Jan · 8h')
     await r.unmount()
   })
 
