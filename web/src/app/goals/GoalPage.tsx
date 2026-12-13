@@ -102,7 +102,7 @@ export function GoalPage({ id }: { id: string }) {
         <GoalChart key={period} chart={chart} />
       </section>
 
-      <section className="mb-6" aria-label={t('Breakdown')}>
+      {goal.metric_kind !== 'daily_rating' && <section className="mb-6" aria-label={t('Breakdown')}>
         <h2 className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
         {ev.items.length > 0 && (
           <ul className="mb-3 space-y-2">
@@ -153,7 +153,7 @@ export function GoalPage({ id }: { id: string }) {
           <Input type="number" min={1} step={1} value={linkWeight} onChange={(e) => setLinkWeight(e.target.value)} className="w-20" aria-label={t('Weight')} />
           <Button type="submit" size="sm" variant="secondary" disabled={!linkTarget}>{t('Link')}</Button>
         </form>
-      </section>
+      </section>}
 
       {goal.metric_kind === 'daily_rating' && (
         <HabitRatings key={goal.id} goal={goal} links={model.links} tasks={model.ratingTasks}

@@ -55,7 +55,7 @@ export async function actOnOccurrenceUndoable(
   if (!planned) return null
   const { series, p } = planned
   // The last occurrence: the series completes like a plain task.
-  if (p.end) return { ...(await completeUndoable(seriesId, true, { now, today })), recordId: seriesId }
+  if (p.end) return { ...(await completeUndoable(seriesId, true, { now, today, tiny: action.kind === 'complete' && !!action.tiny })), recordId: seriesId }
   const proposed: ProposedChange[] = []
   for (const c of p.changes) {
     if (c.entity === 'reminder') {

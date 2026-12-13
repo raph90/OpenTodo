@@ -292,7 +292,8 @@ export function evaluateGoal(
 
   const items: GoalItemScore[] = []
   const rowsOf = habitRowsOf(ctx.tasks)
-  const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
+  const daily = goal.metric_kind === 'daily_rating'
+  const myLinks = daily ? [] : ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
   const childWeights = new Map<string, number>()
   for (const link of myLinks) {
@@ -325,7 +326,7 @@ export function evaluateGoal(
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   }
 
-  const children = ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
+  const children = daily ? [] : ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
   for (const child of children) {
     const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited)
     const target = successPercent(child) ?? 100

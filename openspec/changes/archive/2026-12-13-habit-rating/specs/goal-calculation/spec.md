@@ -10,3 +10,6 @@ A daily rating SHALL average observed days only. Each observed day SHALL use its
 #### Scenario: Consistent scores across workspaces and resumed habits
 - **WHEN** a linked habit is resumed or its final occurrence completes on the series
 - **THEN** the personal rating counts each full day once across workspaces and keeps a single rule for that habit
+#### Scenario: Convert a goal that already has links
+- **WHEN** a goal with ordinary weighted links or contributing children becomes a daily rating
+- **THEN** only the daily mean determines progress and ordinary links stay inactive

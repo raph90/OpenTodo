@@ -28,7 +28,7 @@ An ongoing goal based on habits and ongoing **Average of entries** or **Total** 
 
 ## Score a day from habits
 
-Choose **Daily rating (0–10)** and set the **Daily baseline**. The default is 5. Under **Habit points**, choose a habit, enter a signed amount and select **Add**. Choose the same habit again to edit its points. Each goal has its own rules.
+Choose **Daily rating (0–10)** and set the **Daily baseline**. The default is 5. Under **Habit points**, choose a habit, enter a signed amount and select **Add**. Choose the same habit again to edit its points. Each goal has its own rules. A daily rating uses only daily scores. If you switch an existing goal to this metric, its ordinary weighted links and child contributions become inactive.
 
 For example, a salad worth +2.5 and a drink worth −3 give a day 4.5 out of 10. The same drink could subtract 1 from another daily rating. To use the result within a wider goal, create a daily rating subgoal and enable **Counts towards parent**.
 

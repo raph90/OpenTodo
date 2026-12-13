@@ -408,6 +408,24 @@ describe('daily ratings from habits', () => {
     expect(goalRatings({ ...ctx, tasks: [...ctx.tasks, tiny] }, today).entries).toEqual([])
   })
 
+  it('keeps ordinary links and subgoals out of the daily mean', () => {
+    const child = mkGoal({ id: 'old', parent_id: food.id, counts_towards_parent: true, done_at: 1 })
+    const links = [{ ...rule('salad', 1), target_kind: 'habit' }]
+    const ev = evaluateGoal(food, { ...ctx, goals: [food, child], entries: [entry(today, 4)], links }, 'whole', today)
+    expect(ev.progress).toBe(0.4)
+    expect(ev.items).toHaveLength(1)
+  })
+
+  it('uses the resumed amount target and ignores a repaired completion past the split', () => {
+    const tasks = [
+      { ...habit('salad'), habit_amount: 3, completed_at: 1 },
+      { ...habit('new'), habit_amount: 10, split_from: { series: 'salad', date: '2026-01-03' } },
+    ]
+    const tally = { id: 'a', series_id: 'new', date: today, device: 'd', count: 5, created_at: 1, deleted_at: null, _clock: {} }
+    const data = goalRatings({ ...ctx, tasks, habitOpts: { tallies: [tally], weekStart: 1 } }, today)
+    expect(data.entries).toEqual([])
+  })
+
   it('counts genuine zero scores, uses manual means, clamps once and excludes skips, tiny and future dates', () => {
     const tasks = [...ctx.tasks, done('salad', today), done('alcohol', '2026-01-01'),
       { ...done('alcohol', '2026-01-02'), skipped: true }, { ...done('salad', '2026-01-03'), tiny: true }, done('salad', '2026-01-06')]

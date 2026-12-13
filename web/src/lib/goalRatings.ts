@@ -45,9 +45,11 @@ export function goalRatings(ctx: GoalEvalContext, today: string, allTasks = ctx.
       const root = ratingRoot(habit, allTasks)
       if (counted.has(root)) continue
       counted.add(root)
-      const done = dates.get(root) ?? completedHabitDates(habit, rows(habit), ctx.habitOpts)
+      const records = rows(habit)
+      const current = lineageOf(habit, records).at(-1)!.task
+      const done = dates.get(root) ?? completedHabitDates(current, records, ctx.habitOpts)
       dates.set(root, done)
-      for (const date of done) if (active(date)) day(date).adjustments.push({ title: habit.title, points: link.weight })
+      for (const date of done) if (active(date)) day(date).adjustments.push({ title: current.title, points: link.weight })
     }
     for (const row of days.values()) {
       if (row.manual.length) row.base = row.manual.reduce((sum, n) => sum + n, 0) / row.manual.length

@@ -89,7 +89,7 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
             </Select>
           </Field>
         )}
-        {parentId && (
+        {parentId && parents.find((p) => p.id === parentId)?.metric_kind !== 'daily_rating' && (
           <Switch checked={countsTowardsParent} onChange={setCountsTowardsParent} label={t('Counts towards parent')} />
         )}
         <Switch checked={pinnedToToday} onChange={setPinnedToToday} label={t('Pin tracker to Today')} />
