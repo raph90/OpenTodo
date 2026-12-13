@@ -3,6 +3,7 @@
 // sub-goals, and period switcher (week, month, quarter, year, whole goal).
 import { useState } from 'react'
 import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
+import { goalDetail } from '../../lib/goalHistory'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
@@ -12,6 +13,7 @@ import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Sele
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
+import { GoalCalculation } from './GoalCalculation'
 import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
@@ -45,7 +47,7 @@ export function GoalPage({ id }: { id: string }) {
     )
   }
 
-  const ev = model.evaluate(goal, period)
+  const ev = goalDetail(goal, model.ctx, period, today)
   const pct = Math.round(ev.progress * 100)
   const overdue = goal.target_date && goal.target_date < today && !ev.onPace
   const expPct = Math.round(ev.expectedPace * 100)
@@ -77,7 +79,10 @@ export function GoalPage({ id }: { id: string }) {
 
       <dl className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="surface-card p-3">
-          <dt className="text-meta text-muted">{t('Progress')}</dt>
+          <dt className="flex items-center justify-between text-meta text-muted">
+            {t('Progress')}
+            <GoalCalculation goal={goal} goals={model.goals} evaluation={ev} />
+          </dt>
           <dd className="text-display tabular-nums text-strong" data-goal-progress>{pct}%</dd>
         </div>
         <div className="surface-card p-3">
@@ -93,7 +98,7 @@ export function GoalPage({ id }: { id: string }) {
 
       <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Progress over time')}>
         <h2 className="mb-3 text-body font-semibold text-strong">{t('Progress vs pace')}</h2>
-        <GoalChart chart={chart} />
+        <GoalChart key={period} chart={chart} />
       </section>
 
       <section className="mb-6" aria-label={t('Breakdown')}>

@@ -103,6 +103,7 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
             <option value="total">{t('Total (adds up)')}</option>
             <option value="milestone">{t('Reach a target')}</option>
             <option value="latest">{t('Latest value')}</option>
+            <option value="average">{t('Average of entries')}</option>
             <option value="running_average">{t('Running average')}</option>
           </Select>
         </Field>

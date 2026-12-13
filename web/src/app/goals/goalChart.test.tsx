@@ -29,6 +29,19 @@ afterEach(() => {
 })
 
 describe('the goal chart', () => {
+  it('explains an average from the same readings as the progress card', async () => {
+    const id = await createGoal({ title: 'Food', start_date: '2026-01-01', target_date: null, metric_kind: 'average', metric_target: 10 })
+    await logGoalMetric(id, '2026-01-28', 7)
+    await logGoalMetric(id, '2026-01-30', 9)
+    const page = await render(<GoalPage id={id} />)
+    await waitFor(() => document.querySelector('[data-goal-progress]')?.textContent === '80%', 'average score')
+    await click(document.querySelector('[data-goal-calculation]')!)
+    const text = document.querySelector('[role="dialog"]')?.textContent
+    expect(text).toContain('Average of 2 entries')
+    expect(text).toContain('80 pts')
+    await page.unmount()
+  })
+
   it('distinguishes readings on the same day by their height', async () => {
     const id = await createGoal({ title: 'Sleep', start_date: '2026-01-01', target_date: null, metric_kind: 'running_average', metric_target: 450, metric_unit: 'h:mm' })
     await logGoalMetric(id, '2026-01-30', 420, '', 1)

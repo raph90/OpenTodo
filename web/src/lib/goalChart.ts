@@ -88,7 +88,7 @@ function lineAt(line: readonly GoalChartPoint[], date: string): number | null {
 export function goalChart(
   goal: Goal,
   entries: readonly GoalMetricEntry[],
-  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd'>,
+  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd' | 'history'>,
   today: string,
   period: GoalPeriod = 'whole',
 ): GoalChart {
@@ -99,9 +99,10 @@ export function goalChart(
   const start = ev.windowStart
   const dated = !!goal.target_date
   const threshold = successPercent(goal)
-  const metric = carry || goal.metric_kind === 'latest' || goal.metric_kind === 'total' || goal.metric_kind === 'running_average'
+  const average = goal.metric_kind === 'running_average' || goal.metric_kind === 'average'
+  const metric = carry || goal.metric_kind === 'latest' || goal.metric_kind === 'total' || average
   const firstDate = carry || hasDeadlinePace(goal) ? goal.start_date ?? '' : start
-  const lastDate = carry ? today : !dated && !axisDates ? null : ev.windowEnd
+  const lastDate = carry ? today : !dated && !axisDates && goal.metric_kind !== 'average' ? null : ev.windowEnd
   const live = metric && overlaps
     ? entries
       .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= firstDate && (!lastDate || e.date <= lastDate))
@@ -164,7 +165,7 @@ export function goalChart(
       else higherIsBetter = mTarget >= mStart
       if (carry && dated && goal.target_date! < bounds.start) {
         target.push({ date: bounds.start, value: mTarget }, { date: bounds.end, value: mTarget })
-      } else if (kind === 'running_average' || !dated) {
+      } else if (average || !dated) {
         target.push({ date: start, value: mTarget }, { date: dated ? end : bounds.end, value: mTarget })
       } else {
         // The goal's own line from start to target, cut to the period shown.
@@ -174,8 +175,11 @@ export function goalChart(
     }
   } else if (overlaps) {
     const pct = Math.round(clamp01(ev.progress) * 1000) / 10
-    if (now > start) actual.push({ date: start, value: 0 })
-    actual.push({ date: now, value: pct })
+    if (ev.history) actual.push(...ev.history)
+    else {
+      if (now > start) actual.push({ date: start, value: 0 })
+      actual.push({ date: now, value: pct })
+    }
     finalTarget = threshold ?? 100
     if (threshold !== null) target.push({ date: start, value: threshold }, { date: dated ? end : bounds.end, value: threshold })
     else if (dated) target.push({ date: start, value: 0 }, { date: end, value: 100 })
@@ -192,7 +196,7 @@ export function goalChart(
 
   const level = target.length === 2 && target[0].value === target[1].value
   const last = actual[actual.length - 1]
-  const mean = goal.metric_kind === 'running_average' && actual.length
+  const mean = average && actual.length
     ? actual.reduce((sum, p) => sum + p.value, 0) / actual.length : null
   const nowValue = mean ?? reading ?? last?.value ?? null
   const pace = lineAt(target, now)

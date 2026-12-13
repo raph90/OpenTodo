@@ -19,6 +19,7 @@ export interface GoalEvalContext {
   projects: readonly Project[]
   labels: readonly Label[]
   habitOpts?: HabitOptions
+  record?: (id: string, date: string, score: number) => void
 }
 
 export interface GoalItemScore {
@@ -28,6 +29,7 @@ export interface GoalItemScore {
   score: number // 0..1
   weight: number
   detail: string
+  average?: { count: number; detail: string }
 }
 
 export interface GoalEvaluation {
@@ -36,6 +38,7 @@ export interface GoalEvaluation {
   onPace: boolean
   windowStart: string
   windowEnd: string
+  history?: { date: string; value: number }[]
   items: GoalItemScore[]
 }
 
@@ -101,6 +104,7 @@ export function scoreHabitForGoal(
   end: string,
   today: string,
   opts?: HabitOptions,
+  record?: (date: string, score: number) => void,
 ): { score: number; kept: number; total: number } {
   const cutoff = end < today ? end : addDaysISO(today, -1)
   if (cutoff < start) return { score: 0, kept: 0, total: 0 }
@@ -108,7 +112,7 @@ export function scoreHabitForGoal(
   const target = habitTarget(series)
   if (target) {
     // Group completed days into calendar weeks (Mon..Sun) or months; exclude any period containing `today`.
-    const buckets = new Map<string, { kept: number; endsBeforeToday: boolean }>()
+    const buckets = new Map<string, { kept: number; periodEnd: string }>()
     const span = Math.min(daysBetween(start, cutoff), 730)
     for (let i = 0; i <= span; i++) {
       const date = addDaysISO(start, i)
@@ -126,13 +130,18 @@ export function scoreHabitForGoal(
         periodEnd = last.toISOString().slice(0, 10)
       }
       if (periodEnd >= today) continue // current period excluded until it ends
-      const b = buckets.get(key) ?? { kept: 0, endsBeforeToday: true }
+      const b = buckets.get(key) ?? { kept: 0, periodEnd }
       const st = dayStateOf(series, rows, date, today, opts)
       if (st === 'done' || st === 'tiny') b.kept++
       buckets.set(key, b)
     }
     let keptPeriods = 0
-    for (const b of buckets.values()) if (b.kept >= target.target) keptPeriods++
+    let closed = 0
+    for (const b of buckets.values()) {
+      if (b.kept >= target.target) keptPeriods++
+      closed++
+      record?.(addDaysISO(b.periodEnd, 1), keptPeriods / closed)
+    }
     const total = buckets.size
     return { score: total > 0 ? clamp01(keptPeriods / total) : 0, kept: keptPeriods, total }
   }
@@ -148,7 +157,8 @@ export function scoreHabitForGoal(
       total++
     } else if (st === 'missed' || st === 'partial' || st === 'pending') {
       total++
-    }
+    } else continue
+    record?.(addDaysISO(date, 1), kept / total)
   }
   return { score: total > 0 ? clamp01(kept / total) : 0, kept, total }
 }
@@ -191,7 +201,8 @@ export function scoreMetricForGoal(
   entries: readonly GoalMetricEntry[],
   start: string,
   end: string,
-): { score: number; detail: string } {
+  record?: GoalEvalContext['record'],
+): Pick<GoalItemScore, 'score' | 'detail' | 'average'> {
   const unit = goal.metric_unit ? ` ${goal.metric_unit}` : ''
   const display = (value: number) => goal.metric_unit === DURATION_UNIT ? formatMinutes(value) : `${value}${unit}`
   const live = entries
@@ -201,11 +212,19 @@ export function scoreMetricForGoal(
   const mStart = goal.metric_start ?? 0
   const mTarget = goal.metric_target ?? 0
 
-  if (goal.metric_kind === 'total') {
-    const sum = live.reduce((acc, e) => acc + e.value, 0)
+  if (goal.metric_kind === 'total' || goal.metric_kind === 'average') {
+    const average = goal.metric_kind === 'average'
     const denom = mTarget - mStart
-    const score = denom === 0 ? (sum >= mTarget ? 1 : 0) : clamp01((sum - mStart) / denom)
-    return { score, detail: `${display(sum)} / ${display(mTarget)}` }
+    const scoreOf = (value: number) => denom === 0 ? (value >= mTarget ? 1 : 0) : clamp01((value - mStart) / denom)
+    let sum = 0
+    for (const [i, e] of live.entries()) {
+      sum += e.value
+      record?.(goal.id, e.date!, scoreOf(average ? sum / (i + 1) : sum))
+    }
+    if (!average) return { score: scoreOf(sum), detail: `${display(sum)} / ${display(mTarget)}` }
+    const value = live.length ? sum / live.length : 0
+    const detail = `${live.length ? display(Number(value.toFixed(2))) : '–'} / ${display(mTarget)}`
+    return { score: live.length ? scoreOf(value) : 0, detail, average: { count: live.length, detail } }
   }
 
   if (goal.metric_kind === 'latest' || goal.metric_kind === 'milestone') {
@@ -283,7 +302,7 @@ export function evaluateGoal(
     } else if (link.target_kind === 'habit') {
       const series = ctx.tasks.find((t) => t.id === link.target_id && !t.deleted_at)
       if (!series) continue
-      const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts)
+      const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
       items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
     } else if (link.target_kind === 'project') {
       const proj = ctx.projects.find((p) => p.id === link.target_id && !p.deleted_at)
@@ -300,9 +319,9 @@ export function evaluateGoal(
 
   if (goal.metric_kind) {
     const r = carriesReading(goal)
-      ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today)
-      : scoreMetricForGoal(goal, ctx.entries, pace.start, end < pace.end ? end : pace.end)
-    items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', score: r.score, weight: 1, detail: r.detail })
+      ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today, ctx.record)
+      : scoreMetricForGoal(goal, ctx.entries, pace.start, end < pace.end ? end : pace.end, ctx.record)
+    items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   }
 
   const children = ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
@@ -310,7 +329,7 @@ export function evaluateGoal(
     const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited)
     const target = successPercent(child) ?? 100
     const score = clamp01(ev.progress * 100 / target)
-    items.push({ id: child.id, kind: 'subgoal', label: child.title, score, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })
+    items.push({ id: child.id, kind: 'subgoal', label: child.title, score, average: ev.items.length === 1 && ev.items[0].kind === 'metric' ? ev.items[0].average : undefined, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })
   }
 
   let progress = 0

@@ -3,7 +3,7 @@ title: Goals
 summary: "Dated personal goals whose progress is derived from linked habits, projects, labels, sub-goals and optional manual metrics, with on-pace tracking, charts and optional Today and Habits trackers."
 audience: user
 section: Reference
-specs: []
+specs: [goal-calculation]
 screens: [goals, features/goals]
 order: 52
 ---
@@ -17,6 +17,14 @@ A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") w
 For a goal measured by linked items, set **Success target (%)** to a whole percentage from 1 to 100. For example, with a target of 80%, four completed items out of five equally weighted items reach the target. The chart shows a horizontal line at 80% and progress stays at 80%. You can still mark the goal done yourself.
 
 Clear the percentage to restore the usual pace line. Manual metrics use their own targets.
+
+## Check the calculation
+
+Choose a period and open **Calculation** beside **Progress**. Each item's contribution in percentage points is its score multiplied by its weight and divided by the combined weight. The final percentage uses unrounded contributions. An item without a score yet still counts towards the combined weight.
+
+For daily ratings, choose **Average of entries**, set the start to 0 and the target to 10. Logging 7 and 9 gives 8 out of 10, or 80%. Days without a rating add nothing to the count. Two ratings on one day both count.
+
+An ongoing goal based on habits and ongoing **Average of entries** or **Total** subgoals charts the cumulative percentage for the selected period. Habit days count once they close. Weekly and monthly habit targets count after the period ends. The chart uses current links, weights and records, so editing them can change earlier points.
 
 ## Turn Goals on or off
 
@@ -42,7 +50,7 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 
 - **Habits**: share of completed periods kept between the window's start and end dates, using the habit's own kept rule (no carry-over, current period excluded until it ends).
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
-- **Metrics**: total (entries add up), latest value (towards target, up or down), or running average (periods kept above or below a threshold).
+- **Metrics**: total (entries add up), latest value (towards target, up or down), average of entries (mean of the logged values), or running average (periods kept above or below a threshold).
 - **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
 
 **Week** (Monday start), **Month**, **Quarter** and **Year** show calendar periods. For a dated weight or total, the pace line follows the full goal. December ends at the weight needed by 31 December, even if the deadline is in February.

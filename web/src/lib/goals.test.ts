@@ -1,3 +1,5 @@
+import { occurrenceId } from './ids'
+import { goalDetail } from './goalHistory'
 import { describe, expect, it } from 'vitest'
 import { goalChart } from './goalChart'
 import { evaluateGoal, periodWindow, scoreMetricForGoal, scoreTasksForGoal } from './goals'
@@ -337,4 +339,33 @@ it('does not credit February entries to an ordinary goal that ended in January',
   const g = mkGoal({ metric_kind: 'latest', start_date: '2026-01-01', target_date: '2026-01-31', metric_start: 60, metric_target: 90 })
   const ctx = { goals: [g], entries: [entry('2026-01-30', 75), entry('2026-02-01', 90)], links: [], tasks: [], labels: [], projects: [] }
   expect(evaluateGoal(g, ctx, 'month', '2026-03-10').progress).toBe(0.5)
+})
+
+describe('ongoing goal calculation', () => {
+  const parent = mkGoal({ id: 'food', target_date: null })
+  const rating = mkGoal({ metric_kind: 'average', metric_target: 10, parent_id: 'food', counts_towards_parent: true, target_date: null })
+  const link: GoalLink = { id: 'fruit', goal_id: 'food', target_kind: 'habit', target_id: 't1', weight: 2, position: 0, created_at: 1, deleted_at: null, _clock: {} }
+  const tasks = [
+    mkTask({ habit: true, recurrence: 'every day', due: { date: '2026-01-02' } }),
+    mkTask({ id: occurrenceId('t1', '2026-01-01'), series_id: 't1', due: { date: '2026-01-01' }, completed_at: 100 }),
+  ]
+  const ctx = { tasks, links: [link], goals: [parent, rating], projects: [], labels: [], entries: [entry('2026-01-02', 7), entry('2026-01-03', 9)] }
+
+  it('uses the same weights and closed habit days for the trend and calculation', () => {
+    const ev = goalDetail(parent, ctx, 'whole', '2026-01-03')
+    expect(ev.items[0].detail).toBe('1/2')
+    expect(ev.items[1].average).toEqual({ count: 2, detail: '8 / 10' })
+    expect(ev.history?.map((p) => p.date)).toEqual(['2026-01-02', '2026-01-03'])
+    expect(ev.history?.[0].value).toBeCloseTo(90)
+    expect(ev.progress).toBeCloseTo(0.6)
+    expect(goalChart(parent, [], ev, '2026-01-03').actual.at(-1)?.value).toBeCloseTo(60)
+  })
+
+  it('averages only live readings in the selected period, including multiple logs on one day', () => {
+    const entries = [...ctx.entries, entry('2026-02-01', 10), entry('2026-02-01', 8, 2), { ...entry('2026-02-02', 0), deleted_at: 1 }]
+    const ev = goalDetail(rating, { ...ctx, entries }, 'month', '2026-02-04')
+    expect(ev.progress).toBeCloseTo(0.9)
+    expect(goalChart(rating, entries, ev, '2026-02-04', 'month').mean).toBe(9)
+    expect(goalDetail(rating, ctx, 'month', '2026-02-04').progress).toBe(0)
+  })
 })
