@@ -52,11 +52,21 @@ export function DayNoteDialog({ seriesId, date, onClose }: { seriesId: string; d
   )
 }
 
-/** A kept day's number (habit-measure D3): Enter or leaving the field saves it with one Undo; empty clears it. */
+/**
+ * A kept day's number (habit-measure D3): Enter or leaving the field saves it with one Undo; empty clears it.
+ * Until the person types, the field follows the stored number (sync, Undo); only a local edit is saved.
+ */
 function DayValue({ record, unit }: { record: Task; unit: string }) {
-  const [text, setText] = useState(record.habit_value == null ? '' : String(record.habit_value))
+  const stored = record.habit_value == null ? '' : String(record.habit_value)
+  const [draft, setDraft] = useState<string | null>(null)
+  const text = draft ?? stored
   const save = () => {
-    const raw = text.trim().replace(',', '.')
+    if (draft === null || draft === stored) {
+      setDraft(null)
+      return
+    }
+    setDraft(null)
+    const raw = draft.trim().replace(',', '.')
     const value = raw === '' ? null : Number(raw)
     if (value !== null && !Number.isFinite(value)) return
     act((async () => {
@@ -68,7 +78,7 @@ function DayValue({ record, unit }: { record: Task; unit: string }) {
   const label = unit.trim() ? unit.trim()[0].toLocaleUpperCase() + unit.trim().slice(1) : t('Value')
   return (
     <Field label={label} className="mb-3">
-      <Input value={text} inputMode="decimal" className="w-32 tabular-nums" onChange={(e) => setText(e.target.value)} onBlur={save}
+      <Input value={text} inputMode="decimal" className="w-32 tabular-nums" onChange={(e) => setDraft(e.target.value)} onBlur={save}
         onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} data-day-value-field />
     </Field>
   )

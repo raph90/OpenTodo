@@ -187,7 +187,8 @@ func TestHabitsRouteValues(t *testing.T) {
 	for _, tc := range []struct {
 		id   string
 		body map[string]any
-	}{{walk, map[string]any{"value": 3}}, {read, map[string]any{"value": 3, "amount": 1}}, {read, map[string]any{"value": 3, "state": "skipped"}}} {
+	}{{walk, map[string]any{"value": 3}}, {read, map[string]any{"value": 3, "amount": 1}}, {read, map[string]any{"value": 3, "state": "skipped"}},
+		{read, map[string]any{"value": 3, "state": "typo"}}, {read, map[string]any{"value": nil}}} {
 		resp, out = e.do("POST", "/api/v1/habits/"+tc.id+"/log", tc.body)
 		if resp.StatusCode != 400 || errCode(out) != "invalid_input" || !strings.Contains(errMessage(out), "value") {
 			t.Fatalf("%v = %d %v", tc.body, resp.StatusCode, out)
@@ -199,5 +200,34 @@ func TestHabitsRouteValues(t *testing.T) {
 	}
 	if after := countOps(t, e); after != before {
 		t.Fatalf("refusals wrote: %d → %d", before, after)
+	}
+	// A habit started on the 10th: the 11th tiny with 10, then done with 12, so an explicit state moves a kept day both ways.
+	resp, out = e.do("POST", "/api/v1/tasks", map[string]any{"title": "Pages", "due": map[string]any{"date": "2026-10-10"}, "recurrence": "every day", "habit": true, "habit_measure": true})
+	e.mustStatus(resp, 201, out)
+	pages := out["id"].(string)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-10", "state": "done"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "tiny", "value": 10})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "done", "value": 12})
+	e.mustStatus(resp, 200, out)
+	day := func(date string) map[string]any {
+		for _, d := range out["days"].([]any) {
+			if m := d.(map[string]any); m["date"] == date {
+				return m
+			}
+		}
+		return nil
+	}
+	if d := day("2026-10-11"); d["state"] != "done" || d["value"] != float64(12) {
+		t.Fatalf("upgraded = %v", d)
+	}
+	// Cleared, then checked in again without a number: the old 12 does not come back.
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "clear"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+pages+"/log", map[string]any{"date": "2026-10-11", "state": "done"})
+	e.mustStatus(resp, 200, out)
+	if d := day("2026-10-11"); d["state"] != "done" || d["value"] != nil {
+		t.Fatalf("re-created = %v", d)
 	}
 }

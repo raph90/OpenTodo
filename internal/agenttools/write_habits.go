@@ -1,6 +1,7 @@
 package agenttools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -198,7 +199,7 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	switch {
 	case hasValue && amount != nil:
 		return Plan{}, argErr("value: give value, amount or set_amount, not more than one")
-	case hasValue && (state == habits.LogSkipped || state == habits.LogClear):
+	case hasValue && state != "" && state != habits.LogDone && state != habits.LogTiny:
 		return Plan{}, argErr("value: a value needs state done or tiny (or no state)")
 	case hasValue:
 	case amount != nil && state != "":
@@ -303,7 +304,7 @@ func (a args) valueArg() (float64, bool, error) {
 		return 0, false, nil
 	}
 	var n float64
-	if json.Unmarshal(v, &n) != nil {
+	if string(bytes.TrimSpace(v)) == "null" || json.Unmarshal(v, &n) != nil {
 		return 0, false, argErr("value: must be a number")
 	}
 	return n, true, nil

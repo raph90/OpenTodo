@@ -452,6 +452,22 @@ describe('average goals', () => {
     expect(r.value).toBe(6)
   })
 
+  it('a week counts only days inside the goal: March 4 to 6 reads 10, not 1,110 (review)', () => {
+    const s = averageSettings(avg({ metric_group: 'week', metric_combine: 'sum', metric_target: 100 }))!
+    const values = new Map([['2026-03-02', [100]], ['2026-03-05', [10]], ['2026-03-08', [1000]]])
+    expect(averageOf(s, values, { today: '2026-03-16', goalStart: '2026-03-04', goalEnd: '2026-03-06', weekStart: 1 }).value).toBe(10)
+  })
+
+  it('reads the newest days of a long goal, and 99.95 of 100 is behind (review)', () => {
+    const s = averageSettings(avg({ metric_target: 100 }))!
+    const values = new Map([['2026-03-01', [99.95]]])
+    const r = averageOf(s, values, { today: '2026-03-02', goalStart: '2020-01-01', goalEnd: null })
+    expect(r.buckets.at(-1)?.start).toBe('2026-03-01')
+    const g = avg({ metric_target: 100, start_date: '2026-03-01' })
+    const ev = evaluateGoal(g, ctx(g, { entries: [avgEntry('2026-03-01', 99.95)] }), 'whole', '2026-03-02')
+    expect(ev.onPace).toBe(false)
+  })
+
   it('Below: at or under the target is achieving', () => {
     const s = averageSettings(avg({ metric_direction: 'below', metric_target: 5, metric_start: 10 }))!
     expect(averageOf(s, new Map([['2026-03-01', [4]]]), { today: '2026-03-02', goalStart: null, goalEnd: null })).toMatchObject({ value: 4, achieving: true, score: 1 })

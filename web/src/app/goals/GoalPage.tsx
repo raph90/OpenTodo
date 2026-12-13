@@ -63,7 +63,7 @@ export function GoalPage({ id }: { id: string }) {
   // An Average goal shows its value against its target, and Achieving or Behind (goal-average-metric D5).
   const average = averageSettings(goal)
   const metricItem = ev.items.find((i) => i.kind === 'metric')
-  const fromHabit = average?.source === 'habit' ? model.ctx.tasks.find((x) => x.id === average.habitId && !x.deleted_at) : undefined
+  const fromHabit = average?.source === 'habit' ? (model.ctx.allTasks ?? model.ctx.tasks).find((x) => x.id === average.habitId && !x.deleted_at) : undefined
 
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
@@ -106,7 +106,7 @@ export function GoalPage({ id }: { id: string }) {
         <div className="surface-card p-3">
           <dt className="text-meta text-muted">{average ? t('Status') : t('Pace')}</dt>
           {average ? (
-            <dd className="text-display text-strong" data-goal-pace>{ev.onPace ? t('Achieving') : t('Behind')}</dd>
+            <dd className="text-display text-strong" data-goal-pace>{metricItem?.average?.result?.achieving ? t('Achieving') : t('Behind')}</dd>
           ) : (
             <>
               <dd className="text-display text-strong" data-goal-pace>{overdue ? t('Past deadline') : ev.onPace ? t('On pace') : t('Behind pace')}</dd>
@@ -201,7 +201,7 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm entries={entries} goal={goal} goals={model.goals} habits={model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm entries={entries} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

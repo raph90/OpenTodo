@@ -45,6 +45,9 @@ export function dayValuesOf(series: Task, rows: Iterable<Task>): Map<string, num
       if (record.deleted_at || !record.completed_at || record.skipped || record.habit_value == null || !isRecordOf(piece.id, record)) continue
       out.set(recordDate(record) as string, record.habit_value)
     }
+    // A finite series' final check-in completes the piece itself, which then carries the day's number.
+    const day = piece.due?.date
+    if (day && !out.has(day) && piece.completed_at && !piece.skipped && !piece.deleted_at && piece.habit_value != null) out.set(day, piece.habit_value)
   }
   return out
 }

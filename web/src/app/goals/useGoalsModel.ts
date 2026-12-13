@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { useAllLabels, useAllProjects, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows } from '../../lib/localData'
 import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import type { Goal, Task } from '../../lib/types'
 import { useHabitOptions } from '../habits/useHabitOptions'
 
@@ -16,11 +16,12 @@ export function useGoalsModel(today: string) {
   const projects = useAllProjects()
   const labels = useAllLabels()
   const tasks = useLiveTasks() ?? EMPTY_TASKS
+  const allTasks = useTasksOfEveryWorkspace() ?? tasks
   const habitOpts = useHabitOptions()
 
   const ctx = useMemo<GoalEvalContext>(() => ({
-    goals, links, entries, tasks, projects, labels, habitOpts,
-  }), [goals, links, entries, tasks, projects, labels, habitOpts])
+    goals, links, entries, tasks, allTasks, projects, labels, habitOpts,
+  }), [goals, links, entries, tasks, allTasks, projects, labels, habitOpts])
   const live = useMemo(() => goals.filter((g) => !g.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)), [goals])
   const open = useMemo(() => live.filter((g) => !g.done_at), [live])
   const completed = useMemo(() => live.filter((g) => g.done_at > 0), [live])

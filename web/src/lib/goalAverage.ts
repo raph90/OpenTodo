@@ -115,6 +115,9 @@ export interface AverageResult {
   to: string
 }
 
+/** The longest span a goal reads, in days: ten years, more than the form's 520-week window. */
+const MAX_DAYS = 3660
+
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
 
 /** Score of a value: the distance from start to target (spec rule 5); a Below goal without a start above its target scores target ÷ value. */
@@ -159,6 +162,11 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
     if (b.within.start > from) from = b.within.start
     if (b.within.end < to) to = b.within.end
   }
+  // The longest supported span (a window of 520 weeks): older days are left out, never the newest.
+  const oldest = addDaysISO(to, -MAX_DAYS)
+  if (from < oldest) from = oldest
+  // A week counts only the days inside the goal's, period's or parent's bounds.
+  const lower = from
   if (week) from = periodStart(from, 'week', ws)
 
   const combine = (list: readonly number[]) => {
@@ -168,12 +176,13 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
   const buckets: AverageBucket[] = []
   if (to >= from) {
     const step = week ? 7 : 1
-    for (let d = from, n = 0; d <= to && n < 1100; d = addDaysISO(d, step), n++) {
+    for (let d = from; d <= to; d = addDaysISO(d, step)) {
       const end = week ? addDaysISO(d, 6) : d
       if (week && end > lastFinished) break
       const list: number[] = []
       for (let i = 0; i < step; i++) {
         const day = addDaysISO(d, i)
+        if (day < lower || day > to) continue
         const v = values.get(day)
         if (v) list.push(...v)
       }
@@ -185,10 +194,11 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
   // The rolling value at the end of each bucket, over the window (or since the start).
   const span = s.windowWeeks > 0 ? (week ? s.windowWeeks : 7 * s.windowWeeks) : Infinity
   const counted = buckets.filter((x) => x.value !== null)
+  let sum = 0
   for (let i = 0; i < counted.length; i++) {
-    const lo = Number.isFinite(span) ? Math.max(0, i + 1 - span) : 0
-    const slice = counted.slice(lo, i + 1)
-    counted[i].rolling = slice.reduce((a, x) => a + x.value!, 0) / slice.length
+    sum += counted[i].value!
+    if (i >= span) sum -= counted[i - span].value!
+    counted[i].rolling = sum / Math.min(i + 1, span)
   }
   const value = counted.length ? counted.reduce((a, x) => a + x.value!, 0) / counted.length : null
   const achieving = value !== null && (s.direction === 'below' ? value <= s.target : value >= s.target)
@@ -200,7 +210,10 @@ export function averageSource(goal: Goal, s: AverageSettings, ctx: { entries: re
   if (s.source === 'entries') return { values: entryValues(goal.id, ctx.entries), repeats: () => true }
   const series = ctx.tasks.find((t) => t.id === s.habitId && !t.deleted_at && t.habit)
   if (!series) return null
-  const from = goal.start_date ?? series.due?.date ?? addDaysISO(today, -730)
-  const capped = from < addDaysISO(today, -1100) ? addDaysISO(today, -1100) : from
-  return habitValues(series, ctx.tasks, capped, today, today, ctx.habitOpts)
+  // The schedule covers the range averageOf reads: from the goal's start, else the first value.
+  const probe = habitValues(series, ctx.tasks, today, today, today, ctx.habitOpts)
+  let first = goal.start_date
+  if (!first) for (const d of probe.values.keys()) if (!first || d < first) first = d
+  const from = !first || first < addDaysISO(today, -MAX_DAYS) ? addDaysISO(today, -MAX_DAYS) : first
+  return habitValues(series, ctx.tasks, from, today, today, ctx.habitOpts)
 }

@@ -17,6 +17,8 @@ export interface GoalEvalContext {
   links: readonly GoalLink[]
   entries: readonly GoalMetricEntry[]
   tasks: readonly Task[]
+  /** Every workspace's tasks: an Average goal reads its habit wherever it lives (goal-average-metric D2). */
+  allTasks?: readonly Task[]
   projects: readonly Project[]
   labels: readonly Label[]
   habitOpts?: HabitOptions
@@ -245,13 +247,13 @@ export function metricDisplay(goal: Pick<Goal, 'metric_unit'>, value: number): s
 /** Score an Average goal (goal-average-metric D2) over its window, a calendar period or a parent's window. */
 export function scoreAverageForGoal(
   goal: Goal,
-  ctx: Pick<GoalEvalContext, 'entries' | 'tasks' | 'habitOpts' | 'record'>,
+  ctx: Pick<GoalEvalContext, 'entries' | 'tasks' | 'allTasks' | 'habitOpts' | 'record'>,
   today: string,
   period: { start: string; end: string } | undefined,
   within: { start: string; end: string } | undefined,
 ): Pick<GoalItemScore, 'score' | 'detail' | 'average'> {
   const s = averageSettings(goal)!
-  const source = averageSource(goal, s, ctx, today)
+  const source = averageSource(goal, s, { ...ctx, tasks: ctx.allTasks ?? ctx.tasks }, today)
   const target = metricDisplay(goal, s.target)
   if (!source) return { score: 0, detail: `– / ${target}`, average: { count: 0, detail: `– / ${target}`, group: s.group } }
   const result = averageOf(s, source.values, { today, goalStart: goal.start_date, goalEnd: goal.target_date, weekStart: ctx.habitOpts?.weekStart, period, within }, source.repeats)
@@ -336,12 +338,13 @@ export function evaluateGoal(
   }
 
   if (averaging) {
-    const r = scoreAverageForGoal(goal, ctx, today, period === 'whole' ? undefined : { start, end }, within)
+    // The calendar period itself: averageOf clamps it to the goal's dates and a parent's window.
+    const r = scoreAverageForGoal(goal, ctx, today, period === 'whole' ? undefined : calendarWindow(period, today), within)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   } else if (goal.metric_kind) {
     const r = carriesReading(goal)
       ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today, ctx.record)
-      : scoreMetricForGoal(goal, ctx.entries, pace.start, end < pace.end ? end : pace.end, ctx.record)
+      : scoreMetricForGoal(goal, ctx.entries, within && within.start > pace.start ? within.start : pace.start, end < pace.end ? end : pace.end, ctx.record)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   }
 
@@ -361,7 +364,9 @@ export function evaluateGoal(
     progress = wSum > 0 ? clamp01(items.reduce((a, x) => a + x.score * x.weight, 0) / wSum) : 0
   }
 
-  const onPace = goal.done_at > 0 || progress >= expectedPace - (threshold === null ? 0.001 : Number.EPSILON)
+  // An Average goal alone is on pace exactly when it is achieving (D5), with no score tolerance.
+  const alone = averaging && items.length === 1 ? items[0].average?.result : undefined
+  const onPace = goal.done_at > 0 || (alone ? alone.achieving : progress >= expectedPace - (threshold === null ? 0.001 : Number.EPSILON))
 
   return { progress, expectedPace, onPace, windowStart: start, windowEnd: end, items }
 }

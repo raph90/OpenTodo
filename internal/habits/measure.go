@@ -36,6 +36,7 @@ func PlanValue(id string, row opsync.Entity, tasks []opsync.Entity, date, state,
 	if !Measured(row) {
 		return nil, ErrNoMeasure
 	}
+	explicit := state != ""
 	switch state {
 	case "":
 		state = LogDone
@@ -53,8 +54,9 @@ func PlanValue(id string, row opsync.Entity, tasks []opsync.Entity, date, state,
 			continue
 		}
 		patch := map[string]json.RawMessage{"habit_value": v}
-		if state == LogTiny && !t.Bool("tiny") {
-			patch["tiny"] = json.RawMessage("true")
+		// An explicit state moves a kept day both ways; a value alone leaves it as it is.
+		if explicit && (state == LogTiny) != t.Bool("tiny") {
+			patch["tiny"] = opsync.JSONOf(state == LogTiny)
 		}
 		if note != "" {
 			patch["description"] = opsync.JSONOf(note)
@@ -65,6 +67,8 @@ func PlanValue(id string, row opsync.Entity, tasks []opsync.Entity, date, state,
 	if err != nil {
 		return nil, err
 	}
+	// The final day of a finite series completes the series itself, which then
+	// carries the day's value (ValueOf reads it there, see SeriesValue).
 	for i, w := range writes {
 		if w.Entity == "" && (w.ID != id || len(writes) == 1) {
 			writes[i].Patch["habit_value"] = v
@@ -72,4 +76,17 @@ func PlanValue(id string, row opsync.Entity, tasks []opsync.Entity, date, state,
 		}
 	}
 	return nil, ErrNotADay
+}
+
+// SeriesValue is the value of a piece completed on its own last day (a finite
+// series' final check-in writes no record), with that day; nil otherwise.
+func SeriesValue(piece opsync.Entity) (string, *float64) {
+	if piece == nil || piece.Deleted() || piece.Number("completed_at") == 0 || piece.Bool("skipped") {
+		return "", nil
+	}
+	d := dueDate(piece)
+	if d == "" {
+		return "", nil
+	}
+	return d, ValueOf(piece)
 }

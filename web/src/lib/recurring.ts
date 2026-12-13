@@ -235,7 +235,11 @@ export function recordFields(series: Task, date: string, now: number, today: str
  */
 export function occurrenceFields(series: Task, date: string, now: number, today: string): Record<string, unknown> {
   const fields = recordFields(series, date, now, today)
-  if (series.habit) delete fields.description
+  if (series.habit) {
+    delete fields.description
+    // A re-created check-in starts without the number its removed record held (habit-measure D1).
+    fields.habit_value = null
+  }
   return fields
 }
 

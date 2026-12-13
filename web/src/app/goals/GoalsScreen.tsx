@@ -96,7 +96,7 @@ export default function GoalsScreen({ id }: { id?: string } = {}) {
         </section>
       )}
 
-      {creating && <GoalForm goals={model.goals} habits={model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
+      {creating && <GoalForm goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
     </PageBody>
   )
 }

@@ -213,6 +213,13 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 			}
 		}
 	}
+	for _, p := range pieces {
+		if d, v := SeriesValue(p.Row); v != nil {
+			if _, has := values[d]; !has {
+				values[d] = v
+			}
+		}
+	}
 	days := DaysWith(id, row, tasks, from, to, today, opts)
 	var amounts map[string]float64
 	if Goal(row) > 0 {
