@@ -325,22 +325,6 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): Me
   return m
 }
 
-/** Full check-ins only, including completed amount goals and earlier pieces of a series. */
-export function completedHabitDates(series: Task, rows: readonly Task[], opts?: HabitOptions): string[] {
-  const measure = measureOf(series, rows, opts)
-  const records = measure?.records ?? recordsByDate(series.id, rows)
-  const dates = new Set([...records].filter(([date, state]) => state === 'done' && !measure?.synthetic?.has(date)).map(([date]) => date))
-  // The final completion can live on the series itself instead of an occurrence.
-  const pieces = lineageOf(series, rows)
-  for (const [i, { task }] of pieces.entries()) {
-    const date = task.due?.date
-    const end = pieceEnd(pieces, i)
-    if (date && end && date > end) continue
-    if (date && task.completed_at && !task.tiny && !task.skipped && (!records.has(date) || measure?.synthetic?.has(date))) dates.add(date)
-  }
-  return [...dates]
-}
-
 function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {
   const rule = habitRule(series)
   if (!rule) return null

@@ -687,12 +687,3 @@ export function setNoteFolded(entity: FoldingNote, id: string, folded: boolean):
   return setMeta(noteFoldKey(entity, id), folded)
 }
 
-/** Whether a project's note is folded on this device (folded until opened). */
-export function useProjectNoteFolded(projectId: string): boolean {
-  return useNoteFolded('project', projectId)
-}
-
-/** Folds or unfolds a project's note on this device. */
-export function setProjectNoteFolded(projectId: string, folded: boolean): Promise<void> {
-  return setNoteFolded('project', projectId, folded)
-}

@@ -4,6 +4,7 @@
 // first (Done, Tiny version, Skipped), then opens the note of the record it wrote.
 // A measured habit's kept day has its number above the note (habit-measure D3).
 import { useState } from 'react'
+import { composing } from '../../lib/composeKey'
 import { formatDate } from '../../lib/dates'
 import { measureUnit, pieceFor } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -68,7 +69,7 @@ function DayValue({ record, unit }: { record: Task; unit: string }) {
   return (
     <Field label={label} className="mb-3">
       <Input value={text} inputMode="decimal" className="w-32 tabular-nums" onChange={(e) => setText(e.target.value)} onBlur={save}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }} data-day-value-field />
+        onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} data-day-value-field />
     </Field>
   )
 }
