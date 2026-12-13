@@ -8,7 +8,7 @@ A goal with the **Average** metric SHALL be configured with a source (entered by
 2. Each day or week in the window SHALL take the total or the average of its values; one with no value SHALL take the fill, or SHALL be left out when the fill is skip.
 3. The goal's value SHALL be the arithmetic mean of those days or weeks; with none, the goal SHALL have no value and score 0%.
 4. The goal SHALL be **achieving** when its value is at or above the target (above) or at or below it (below).
-5. Its score SHALL be `(value − start) ÷ (target − start)`, clamped to 0–100%, and SHALL be the progress a parent goal counts. A goal set to Below SHALL require a start above its target.
+5. Its score SHALL be `(value − start) ÷ (target − start)`, clamped to 0–100%, and SHALL be the progress a parent goal counts. A goal set to Below SHALL require a start above its target, and one set to Above a start at or below it. With no start date and no value the window SHALL be empty and the goal SHALL have no value.
 
 #### Scenario: Daily ratings
 - **WHEN** a goal entered by hand per day, averaged, skipping empty days, records 7 and 9 on separate days against 10 from zero

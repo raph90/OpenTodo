@@ -34,6 +34,10 @@ func goalWriteOK(w http.ResponseWriter, body map[string]json.RawMessage, existin
 			return false
 		}
 	}
+	if msg := averageRangeProblem(body, existing); msg != "" {
+		writeError(w, http.StatusBadRequest, "invalid_input", msg)
+		return false
+	}
 	start := goalDateField(body, existing, "start_date")
 	target := goalDateField(body, existing, "target_date")
 	if start != "" && target != "" && target < start {
@@ -94,4 +98,39 @@ func (s *Server) goalHabitRef(ctx context.Context, uid string, body map[string]j
 		return "goal.metric_habit_id must name one of your habits", nil
 	}
 	return "", nil
+}
+
+// averageRangeProblem: an Average goal saved with its settings scores from its
+// start to its target, so At or above needs a start at or below the target and
+// Below a start above it (goal-average-metric spec rule 5).
+func averageRangeProblem(body map[string]json.RawMessage, existing opsync.Entity) string {
+	field := func(k string) json.RawMessage {
+		if v, ok := body[k]; ok {
+			return v
+		}
+		if existing != nil {
+			return existing[k]
+		}
+		return nil
+	}
+	if opsync.StringOf(field("metric_kind")) != "average" || opsync.StringOf(field("metric_group")) == "" {
+		return ""
+	}
+	target := field("metric_target")
+	if opsync.IsNull(target) || len(target) == 0 {
+		return ""
+	}
+	t := opsync.NumberOf(target)
+	start := 0.0
+	if s := field("metric_start"); len(s) > 0 && !opsync.IsNull(s) {
+		start = opsync.NumberOf(s)
+	}
+	if opsync.StringOf(field("metric_direction")) == "below" {
+		if start <= t {
+			return "goal.metric_start must be above goal.metric_target for direction below"
+		}
+	} else if start > t {
+		return "goal.metric_start must not be above goal.metric_target for direction above"
+	}
+	return ""
 }

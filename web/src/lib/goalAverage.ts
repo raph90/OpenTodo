@@ -148,7 +148,9 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
   const lastFinished = week ? addDaysISO(periodStart(b.today, 'week', ws), -1) : values.has(b.today) ? b.today : addDaysISO(b.today, -1)
   let first: string | null = b.goalStart
   if (!first) for (const d of values.keys()) if (!first || d < first) first = d
-  let from = first ?? lastFinished
+  // Nothing anchors the window (no start date, no value): no days to count, so no value.
+  if (!first) return { value: null, score: 0, achieving: false, buckets: [], count: 0, from: lastFinished, to: lastFinished }
+  let from = first
   let to = lastFinished
   if (b.goalEnd && b.goalEnd < to) to = b.goalEnd
   if (b.period) {

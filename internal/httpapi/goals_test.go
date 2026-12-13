@@ -109,4 +109,13 @@ func TestGoalAverageSettings(t *testing.T) {
 	if resp.StatusCode != 400 || errCode(out) != "invalid_input" {
 		t.Fatalf("bad combine: %d %v", resp.StatusCode, out)
 	}
+	// At or above with a start over the target, or Below with one under it, would score backwards.
+	for _, patch := range []map[string]any{{"metric_start": 150}, {"metric_direction": "below"}} {
+		resp, out = e.do("PATCH", "/api/v1/goals/"+gid, patch)
+		if resp.StatusCode != 400 || errCode(out) != "invalid_input" {
+			t.Fatalf("%v: %d %v", patch, resp.StatusCode, out)
+		}
+	}
+	resp, out = e.do("PATCH", "/api/v1/goals/"+gid, map[string]any{"metric_direction": "below", "metric_start": 150})
+	e.mustStatus(resp, 200, out)
 }

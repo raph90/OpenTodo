@@ -491,6 +491,11 @@ describe('average goals', () => {
     expect(ev.progress).toBe(0)
   })
 
+  it('without a start date or a value there is nothing to count, whatever the fill (review)', () => {
+    const s = averageSettings(avg({ metric_fill: 100, metric_target: 100 }))!
+    expect(averageOf(s, new Map(), { today: '2026-03-02', goalStart: null, goalEnd: null })).toMatchObject({ value: null, achieving: false, score: 0, count: 0 })
+  })
+
   it('Below: at or under the target is achieving', () => {
     const s = averageSettings(avg({ metric_direction: 'below', metric_target: 5, metric_start: 10 }))!
     expect(averageOf(s, new Map([['2026-03-01', [4]]]), { today: '2026-03-02', goalStart: null, goalEnd: null })).toMatchObject({ value: 4, achieving: true, score: 1 })

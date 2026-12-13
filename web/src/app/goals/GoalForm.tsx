@@ -76,6 +76,11 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], onClos
       setError(t('For Below, set a start above the target.'))
       return
     }
+    // The score runs from start to target, so At or above needs a start at or below the target.
+    if (average && direction === 'above' && target !== null && (start ?? 0) > target) {
+      setError(t('For At or above, set a start below the target.'))
+      return
+    }
     if (fromHabit && !habitId) {
       setError(t('Choose a habit.'))
       return
@@ -197,7 +202,7 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], onClos
               </div>
             ) : (
               <div className={`grid ${fromHabit ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
-                <Field label={t('Start')} error={average && error && direction === 'below' ? error : undefined}><Input type="number" step="any" value={metricStart} onChange={(e) => { setMetricStart(e.target.value); setError(undefined) }} placeholder="0" data-goal-metric-start /></Field>
+                <Field label={t('Start')} error={average && error && error !== t('Choose a habit.') ? error : undefined}><Input type="number" step="any" value={metricStart} onChange={(e) => { setMetricStart(e.target.value); setError(undefined) }} placeholder="0" data-goal-metric-start /></Field>
                 <Field label={t('Target')}><Input type="number" step="any" value={metricTarget} onChange={(e) => setMetricTarget(e.target.value)} data-goal-metric-target /></Field>
                 {!fromHabit && <Field label={t('Unit')}><Input pattern="(?!h:mm$).*" value={metricUnit} maxLength={40} onChange={(e) => setMetricUnit(e.target.value)} placeholder="kg" /></Field>}
               </div>

@@ -7542,6 +7542,9 @@
   "Food|icon category": [
     "web/src/ui/icons/catalogue.ts"
   ],
+  "For At or above, set a start below the target.": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "For Below, set a start above the target.": [
     "web/src/app/goals/GoalForm.tsx"
   ],
