@@ -12,3 +12,4 @@
 ## 3. Docs and checks
 
 - [x] 3.1 `docs/goals.md`, changelog fragment, `make docs`, `make check`
+- [ ] 3.2 Archive after `goal-average-metric`, whose requirement "A window for goals measured by linked items" this change modifies (`/opsx:archive goal-live-progress`)
