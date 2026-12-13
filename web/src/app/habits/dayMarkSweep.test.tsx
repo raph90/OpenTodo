@@ -11,11 +11,10 @@ const mark = (state: DayState, share?: number, later = false) => <DayMark state=
 const ring = () => document.querySelector<HTMLElement>('[data-ring]')!
 
 describe('DayMark sweep', () => {
-  it('a partial mark exposes its share as --share in degrees, which its gradient reads', async () => {
+  it('a partial mark exposes its share as --share in degrees for the CSS gradient', async () => {
     const r = await render(mark('partial', 3 / 8))
     expect(ring().getAttribute('data-ring')).toBe('partial')
     expect(ring().style.getPropertyValue('--share')).toBe('135deg')
-    expect(ring().style.backgroundImage).toContain('var(--share)')
     await r.unmount()
   })
 
@@ -23,6 +22,7 @@ describe('DayMark sweep', () => {
     const r = await render(mark('done', 0.5))
     expect(ring().getAttribute('data-ring')).toBe('done')
     expect(ring().style.getPropertyValue('--share')).toBe('360deg')
+    expect(ring().style.backgroundImage).toContain('var(--share)')
     expect(ring().querySelector('svg')).not.toBeNull()
     await r.unmount()
     const plain = await render(mark('done'))

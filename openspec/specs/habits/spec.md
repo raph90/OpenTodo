@@ -647,17 +647,6 @@ While Habits is on, a habit's page SHALL show its numbers as tiles: the current 
 - **WHEN** Read was kept 26 of its last 30 days and runs 22 days
 - **THEN** the tiles read 22 days, the best streak, the strength and "26 of 30"
 
-### Requirement: More reminder times a day
-Under **Remind me at**, the habit form SHALL offer **Another time**, up to five more times the same day. Saving SHALL make the earliest time Remind me at's, as "A reminder in the habit form" says, and each other one a reminder at its minutes after the due time, on every scheduled day, in the form's one batch with one Undo, with ids derived from the habit and the time's place so two devices end with the same reminders. The form SHALL show them again in order; a time removed SHALL remove its reminder; clearing Remind me at SHALL remove them all. A reminder's **Done** on a habit SHALL be the habit's check-in: one step of a daily amount, or the day done; on an amount habit the later reminders of the day SHALL still fire while the amount is not reached. It SHALL work offline.
-
-#### Scenario: Push-ups three times a day
-- **WHEN** Push-ups has a daily amount of 30 with each check adding 10, Remind me at 10:00 and Another time 15:00 and 20:00, and the person chooses Done on the 10:00 reminder
-- **THEN** today's amount is 10 of 30, and the 15:00 and 20:00 reminders still fire today
-
-#### Scenario: Remove a time
-- **WHEN** the person removes 15:00 from Push-ups and saves
-- **THEN** Push-ups reminds at 10:00 and 20:00 only
-
 ### Requirement: Habit times
 A habit SHALL have times: zero or more distinct times of the day, at most 6, kept sorted, the first being its due time. A habit with zero or one time SHALL behave as before this change. Only times saved as the habit's own times (two or more, on a habit without a daily amount) SHALL make each time an instance of each scheduled day. A habit without saved times SHALL read its times from its reminders, as before: they SHALL stay reminders and rows at each time, and one check-in SHALL keep the day.
 
@@ -750,3 +739,25 @@ After Open as a task, changing the occurrence scope on the same habit series SHA
 #### Scenario: Restore a task view
 - **WHEN** a user reloads a habit opened explicitly as a task or uses Back to return to its task address
 - **THEN** the same task view opens
+
+### Requirement: More reminder times a day
+Under **Remind me at**, the habit form SHALL offer **Another time**, up to five more times the same day. Saving SHALL make the earliest time Remind me at's, as "A reminder in the habit form" says, and each other one a reminder at its minutes after the due time, on every scheduled day, in the form's one batch with one Undo, with ids derived from the habit and the time's place so two devices end with the same reminders. The form SHALL show them again in order; a time removed SHALL remove its reminder; clearing Remind me at SHALL remove them all. A reminder's **Done** on a habit SHALL be the habit's check-in: one step of a daily amount, or the day done; on an amount habit the later reminders of the day SHALL still fire while the amount is not reached. It SHALL work offline.
+
+#### Scenario: Push-ups three times a day
+- **WHEN** Push-ups has a daily amount of 30 with each check adding 10, Remind me at 10:00 and Another time 15:00 and 20:00, and the person chooses Done on the 10:00 reminder
+- **THEN** today's amount is 10 of 30, and the 15:00 and 20:00 reminders still fire today
+
+#### Scenario: Remove a time
+- **WHEN** the person removes 15:00 from Push-ups and saves
+- **THEN** Push-ups reminds at 10:00 and 20:00 only
+
+### Requirement: An amount mark sweeps to its share
+Wherever an amount habit's day mark is shown filled by its share of the day's amount, a change of that share SHALL sweep the filled part from the old share to the new one over the moment duration, forward when a step is added and back when one is taken away. Under the system's reduced-motion setting, or with the app's motion set to none, the share SHALL change at once. The sweep SHALL change nothing but how the mark is drawn.
+
+#### Scenario: A step sweeps the fill
+- **WHEN** the user adds a glass to "Water, 8 glasses" holding 3
+- **THEN** the mark's fill sweeps from three eighths to four eighths
+
+#### Scenario: Reduced motion
+- **WHEN** reduced motion is on and the user adds a step
+- **THEN** the mark shows the new share at once
