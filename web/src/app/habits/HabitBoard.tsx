@@ -4,7 +4,7 @@
 // the day. Today's mark checks in as the check button does; an earlier day's mark sets
 // or clears that day; every write is the one the rows and the habit's page make.
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { editableDay, habitGoal, habitStats, habitTarget, type DayCell, type HabitOptions } from '../../lib/habits'
+import { editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayCell, type HabitOptions } from '../../lib/habits'
 import { hasInstances } from '../../lib/habitTimes'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
@@ -143,7 +143,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
         <ActionMenu label={t('More ways to check in {title}', { title })} align="end" width="sm:w-56" groups={[{ items }]}
           trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-1 text-faint opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100" />
       </div>
-      <CheckInNote seriesId={series.id} title={title} className="ms-8 max-w-md pb-1" />
+      <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="ms-8 max-w-md pb-1" />
     </li>
   )
 }

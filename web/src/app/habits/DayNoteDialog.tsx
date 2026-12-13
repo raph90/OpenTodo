@@ -2,13 +2,17 @@
 // occurrence record in the task notes editor, so it is formatted, linked, searched,
 // encrypted and merged as any task note. A day without a record asks for its state
 // first (Done, Tiny version, Skipped), then opens the note of the record it wrote.
+// A measured habit's kept day has its number above the note (habit-measure D3).
+import { useState } from 'react'
 import { formatDate } from '../../lib/dates'
-import { pieceFor } from '../../lib/habits'
+import { measureUnit, pieceFor } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { TaskNotes } from '../task-detail/TaskDetail'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { occurrenceId } from '../../lib/ids'
-import { Button, Dialog } from '../../ui'
+import { Button, Dialog, Field, Input } from '../../ui'
+import { showUndoToast } from '../bulk/toastStore'
+import type { Task } from '../../lib/types'
 import { act } from '../actionError'
 import { useToday } from '../useViews'
 import { dayNote } from './dayNoteStore'
@@ -32,7 +36,10 @@ export function DayNoteDialog({ seriesId, date, onClose }: { seriesId: string; d
   return (
     <Dialog title={title} onClose={onClose} size="md" testId="day-note">
       {record ? (
-        <TaskNotes task={record} readOnly={false} />
+        <>
+          {measureUnit(series) !== null && !record.skipped && <DayValue key={record.id} record={record} unit={measureUnit(series)!} />}
+          <TaskNotes task={record} readOnly={false} />
+        </>
       ) : (
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('How did the day go?')} data-day-note-state>
           <Button size="sm" variant="secondary" icon="check" onClick={() => act(pickDay(seriesId, date, 'done'))}>{t('Done')}</Button>
@@ -41,5 +48,27 @@ export function DayNoteDialog({ seriesId, date, onClose }: { seriesId: string; d
         </div>
       )}
     </Dialog>
+  )
+}
+
+/** A kept day's number (habit-measure D3): Enter or leaving the field saves it with one Undo; empty clears it. */
+function DayValue({ record, unit }: { record: Task; unit: string }) {
+  const [text, setText] = useState(record.habit_value == null ? '' : String(record.habit_value))
+  const save = () => {
+    const raw = text.trim().replace(',', '.')
+    const value = raw === '' ? null : Number(raw)
+    if (value !== null && !Number.isFinite(value)) return
+    act((async () => {
+      const { setDayValue } = await import('../../lib/habitActions')
+      const r = await setDayValue(record.id, value)
+      if (r?.entry) showUndoToast(r.label, r.entry.id)
+    })())
+  }
+  const label = unit.trim() ? unit.trim()[0].toLocaleUpperCase() + unit.trim().slice(1) : t('Value')
+  return (
+    <Field label={label} className="mb-3">
+      <Input value={text} inputMode="decimal" className="w-32 tabular-nums" onChange={(e) => setText(e.target.value)} onBlur={save}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }} data-day-value-field />
+    </Field>
   )
 }

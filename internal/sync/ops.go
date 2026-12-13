@@ -199,6 +199,11 @@ var Schema = map[string]map[string]Field{
 		"habit_amount": {Kind: kNumber, Default: `0`},
 		"habit_step":   {Kind: kNumber, Default: `1`},
 		"habit_unit":   {Kind: kString, Default: `""`, Content: true},
+		// habit-measure D1: a measured habit records one number a day (pages, km)
+		// as habit_value on that day's occurrence record, in habit_unit. Neither
+		// is content, like habit_amount and a tally's count.
+		"habit_measure": {Kind: kBool, Default: `false`},
+		"habit_value":   {Kind: kNullableNumber, Default: `null`},
 		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
 		"habit_times": {Kind: kStringList, Default: `[]`},
 		// An occurrence record logged as the habit's tiny version (habits-home

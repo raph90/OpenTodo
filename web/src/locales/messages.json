@@ -10304,6 +10304,9 @@
   "Log a habit": [
     "web/src/lib/rules/sentence.ts"
   ],
+  "Log a number at check-in": [
+    "web/src/app/habits/HabitForm.tsx"
+  ],
   "Log a win": [
     "web/src/app/palette/BarParts.tsx",
     "web/src/app/palette/registry.ts",
@@ -22755,8 +22758,19 @@
   "Value": [
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/MetricHistory.tsx",
+    "web/src/app/habits/CheckInNote.tsx",
+    "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/routines/words.tsx",
     "web/src/lib/rules/sentence.ts"
+  ],
+  "Value and note…": [
+    "web/src/app/HabitHistory.tsx"
+  ],
+  "Value removed": [
+    "web/src/lib/habitActions.ts"
+  ],
+  "Value saved": [
+    "web/src/lib/habitActions.ts"
   ],
   "Verify": [
     "web/src/app/AuthScreen.tsx",
@@ -25379,6 +25393,9 @@
   ],
   "owner": [
     "web/src/lib/roleNames.ts"
+  ],
+  "pages": [
+    "web/src/app/habits/HabitForm.tsx"
   ],
   "parent": [
     "web/src/lib/history.ts"
@@ -28151,6 +28168,9 @@
   ],
   "{unit, select, day {{n, plural, one {# day} other {# days}}} hour {{n, plural, one {# hour} other {# hours}}} other {{n, plural, one {# minute} other {# minutes}}}} {when, select, before {before} other {after}}": [
     "web/src/lib/reminderTime.ts"
+  ],
+  "{unit} for {title}": [
+    "web/src/app/habits/CheckInNote.tsx"
   ],
   "{used} of {limit}": [
     "web/src/app/task-list/useClosedList.ts"

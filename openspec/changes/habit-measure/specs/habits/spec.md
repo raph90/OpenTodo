@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Measured habits
-A habit SHALL have the additive field `habit_measure` (true or false, false by default), using the existing `habit_unit` for its unit. A measured habit SHALL be kept by a check-in exactly as a habit without a measure is, and SHALL record one optional number a day as `habit_value` on that day's occurrence record (an additive nullable number, not content, null by default). A day's value SHALL exist only while the day has a record: taking back the check-in, clearing the day, or undoing the check-in SHALL remove the value with it. Values SHALL be decimal numbers, editable offline, and SHALL converge per day by last writer wins. A habit with a daily amount SHALL NOT be measured; the New habit form SHALL offer Measure, with its unit, only when How often is not Amount.
+A habit SHALL have the additive field `habit_measure` (true or false, false by default), using the existing `habit_unit` for its unit. A measured habit SHALL be kept by a check-in exactly as a habit without a measure is, and SHALL record one optional number a day as `habit_value` on that day's occurrence record (an additive nullable number, not content, null by default). A day's value SHALL exist only while the day has a record: taking back the check-in, clearing the day, or undoing the check-in SHALL remove the value with it. Values SHALL be decimal numbers, editable offline, and SHALL converge per day by last writer wins. A habit with a daily amount SHALL NOT be measured; the habit form SHALL offer **Log a number at check-in**, with its unit, only while the habit has no daily target, and SHALL hide the daily target while it is on.
 
 #### Scenario: Measure a habit
 - **WHEN** a person creates "Read in bed" with Measure on and the unit "pages"
@@ -29,14 +29,14 @@ While Habits is on, checking in a measured habit from the Habits screen, the Tod
 - **THEN** the day is kept with no value
 
 ### Requirement: Values on past days
-While Habits is on, a measured habit's month history on its page SHALL show each kept day's value, and a day's menu SHALL offer **Value** beside **Note** to add, change or clear it; for a day without a record it SHALL first ask for the day's state, as Note does. Each change SHALL be one batch with one Undo and SHALL work offline.
+While Habits is on, a measured habit's month history SHALL show each kept day's value in place of its check and name it with the day, and the day's menu SHALL offer **Value and note…**, whose dialog has a number field above the day's note to add, change or clear the value; for a day without a record it SHALL first ask for the day's state, as Note does. Each change SHALL be one batch with one Undo and SHALL work offline.
 
 #### Scenario: Fill in yesterday
-- **WHEN** a person opens Value on yesterday, which was kept without a number, and enters 18
+- **WHEN** a person opens Value and note on yesterday, which was kept without a number, and enters 18
 - **THEN** yesterday shows 18 pages in the month history on every device after sync
 
 ### Requirement: Values in tools and routes
-`list_habits`, `get_habit`, `GET /api/v1/habits` and `GET /api/v1/habits/{id}` SHALL carry `measure` and, per day, `value` when the day has one. `log_habit` and `POST /api/v1/habits/{id}/log` SHALL accept `value` for a measured habit: alone it SHALL keep the day (as `state: done`) and set its value; with `state` done or tiny it SHALL set both; it SHALL be refused with 400 `invalid_input` naming `value` for a habit without a measure, together with `amount` or `set_amount`, or with `state` skipped or clear, and nothing SHALL be written. `create_tasks`, `update_tasks` and the habit write routes SHALL accept `habit_measure`, and SHALL refuse it with 400 `invalid_input` on a habit with a daily amount. The routes SHALL require authentication as before.
+`list_habits`, `get_habit`, `GET /api/v1/habits` and `GET /api/v1/habits/{id}` SHALL carry `measure` and, per day, `value` when the day has one. `log_habit` and `POST /api/v1/habits/{id}/log` SHALL accept `value` for a measured habit: alone it SHALL keep the day (as `state: done`) and set its value; with `state` done or tiny it SHALL set both; it SHALL be refused with 400 `invalid_input` naming `value` for a habit without a measure, together with `amount` or `set_amount`, or with `state` skipped or clear, and nothing SHALL be written. `create_tasks` and `update_tasks` SHALL accept `habit_measure`, and SHALL refuse it with `invalid_input` on a habit with a daily amount; a habit with a daily amount SHALL never be treated as measured, whatever its stored `habit_measure`. The routes SHALL require authentication as before.
 
 #### Scenario: Shortcut logs pages
 - **WHEN** an authenticated shortcut posts `{"value": 25}` to the log route of "Read in bed", which is not kept today

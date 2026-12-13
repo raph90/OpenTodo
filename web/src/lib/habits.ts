@@ -262,6 +262,11 @@ export function habitGoal(task: Pick<Task, 'habit_amount'>): number {
   return a > 0 ? a : 0
 }
 
+/** A measured habit's unit ("pages"), or null for a habit without a measure (habit-measure D1). An amount habit is never measured. */
+export function measureUnit(task: Pick<Task, 'habit_measure' | 'habit_amount' | 'habit_unit'>): string | null {
+  return task.habit_measure && !habitGoal(task) ? (task.habit_unit ?? '') : null
+}
+
 /** The check button's step: the habit's, else 1 (in the first load, for Today's habits). */
 export function habitStep(task: Pick<Task, 'habit_step'>): number {
   const s = task.habit_step ?? 1

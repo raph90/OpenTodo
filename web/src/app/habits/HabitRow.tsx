@@ -5,7 +5,7 @@
 // the focused row checks in and Shift+Space logs the tiny version; a long press on the
 // button logs it too, and the button's menu offers both. The title opens the habit page.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { habitGoal, habitStep, habitTarget, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitGoal, habitStep, habitTarget, measureUnit, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { targetThread } from '../../lib/habitTargets'
 import { withShares } from '../../lib/habitInstances'
 import { hasInstances } from '../../lib/habitTimes'
@@ -169,7 +169,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
       <span className={`shrink-0 text-end text-meta tabular-nums sm:w-24 ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{measure}</span>
       <CheckButton series={series} state={state} today={today} instances={multi} />
       <span className="col-start-2 col-end-[-1] sm:hidden">{thread}</span>
-      <CheckInNote seriesId={series.id} title={title} className="col-start-2 col-end-[-1] pb-1" />
+      <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="col-start-2 col-end-[-1] pb-1" />
     </li>
   )
 }

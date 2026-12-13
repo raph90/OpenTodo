@@ -72,15 +72,16 @@ func (s *Server) handleLogHabit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for k := range body {
-		if k != "date" && k != "state" && k != "note" && k != "timezone" && k != "amount" && k != "set_amount" {
-			writeError(w, http.StatusBadRequest, "invalid_input", k+": unexpected field (date, state, note, amount, set_amount and timezone are accepted)")
+		if k != "date" && k != "state" && k != "note" && k != "timezone" && k != "amount" && k != "set_amount" && k != "value" {
+			writeError(w, http.StatusBadRequest, "invalid_input", k+": unexpected field (date, state, note, amount, set_amount, value and timezone are accepted)")
 			return
 		}
 	}
 	_, hasAmount := body["amount"]
 	_, hasSet := body["set_amount"]
-	if _, ok := body["state"]; !ok && !hasAmount && !hasSet {
-		writeError(w, http.StatusBadRequest, "invalid_input", "state: is required (done, tiny, skipped or clear), or amount or set_amount for an amount habit")
+	_, hasValue := body["value"]
+	if _, ok := body["state"]; !ok && !hasAmount && !hasSet && !hasValue {
+		writeError(w, http.StatusBadRequest, "invalid_input", "state: is required (done, tiny, skipped or clear), or amount or set_amount for an amount habit, or value for a measured habit")
 		return
 	}
 	encrypted, err := s.keys().Enabled(ctx, uid)

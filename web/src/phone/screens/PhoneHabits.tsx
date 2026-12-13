@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDaysISO } from '../../lib/dates'
 import { dayProgress, dayStateOf } from '../../lib/habitDay'
-import { editableDay, habitGoal, habitStats, habitTarget, type DayState, type HabitOptions } from '../../lib/habits'
+import { editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayState, type HabitOptions } from '../../lib/habits'
 import { hasInstances } from '../../lib/habitTimes'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { noteDatesOf } from '../../lib/habitNotes'
@@ -87,7 +87,7 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
         trigger={<span className="sr-only">{t('More ways to check in {title}', { title })}</span>} triggerClassName="sr-only" />
       </div>
       {/* "How did it go?" under the row after a check-in (habit-notes D2). */}
-      {!past && <CheckInNote seriesId={series.id} title={title} className="ps-12 pe-3 pb-2" />}
+      {!past && <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="ps-12 pe-3 pb-2" />}
     </li>
   )
 }

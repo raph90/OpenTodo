@@ -36,6 +36,19 @@ export function checkInsOf(series: Task, rows: Iterable<Task>): CheckIn[] {
   return out.sort((a, b) => b.date.localeCompare(a.date))
 }
 
+/** A measured habit's number of each kept day (habit-measure D3), across the pieces of a split lineage. */
+export function dayValuesOf(series: Task, rows: Iterable<Task>): Map<string, number> {
+  const list = Array.isArray(rows) ? (rows as Task[]) : [...rows]
+  const out = new Map<string, number>()
+  for (const piece of lineageOf(series, list).map((p) => p.task)) {
+    for (const record of list) {
+      if (record.deleted_at || !record.completed_at || record.skipped || record.habit_value == null || !isRecordOf(piece.id, record)) continue
+      out.set(recordDate(record) as string, record.habit_value)
+    }
+  }
+  return out
+}
+
 /** The dates of the habit's check-ins with a note: the thread and the month grid mark them (D3). */
 export function noteDatesOf(series: Task, rows: Iterable<Task>): Set<string> {
   return new Set(checkInsOf(series, rows).map((c) => c.date))

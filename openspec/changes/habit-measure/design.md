@@ -39,7 +39,7 @@ See proposal.md (Why). Current state:
 
 ### D3. Past days through the day menu
 
-The month history renders the value beside a kept day's mark (tabular numbers, muted), and the day menu's **Note** gets a sibling **Value** that opens a small dialog with one number field (empty clears). It reuses `pickDay`'s "choose a state first" path for a day without a record.
+The month history renders a kept day's value in place of its check glyph (tabular numbers) and adds it to the day's name. The day menu's **Note…** reads **Value and note…** for a measured habit, and the day dialog (`DayNoteDialog`) shows a number field above the note (Enter or leaving it saves, empty clears). One menu item instead of two; the dialog already asks for the day's state first when it has no record.
 
 ### D4. Server: `value` on the log route and `log_habit`
 
@@ -47,7 +47,7 @@ The month history renders the value beside a kept day's mark (tabular numbers, m
 
 ### D5. Measure and the other habit kinds
 
-Measure is a separate switch in the habit form, hidden while How often is Amount; turning Amount on clears it. It combines with daily, weekday and times-per-week habits. For a habit with several times a day the value sits on the day's record, written once the day is kept, as notes are.
+"Log a number at check-in" is a switch in the habit form, hidden while the habit has a daily target, and hiding the daily target while it is on. It combines with daily, weekday and times-per-week habits. For a habit with several times a day the value sits on the day's record, written once the day is kept, as notes are.
 
 ### Interface budget
 

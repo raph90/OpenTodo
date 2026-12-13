@@ -6,10 +6,10 @@ A habit records *whether* it happened, and an amount habit records progress towa
 
 ## What Changes
 
-- **A Measure setting on a habit.** The habit form gets **Measure** with a unit ("pages"), beside the existing How often choices. It is not offered together with Amount, which already counts towards a daily goal. Stored as the additive series field `habit_measure` (bool) and the existing `habit_unit`.
+- **A Measure setting on a habit.** The habit form gets **Log a number at check-in** with a unit ("pages"). It is not offered together with a daily target, which already counts towards a daily goal. Stored as the additive series field `habit_measure` (bool) and the existing `habit_unit`.
 - **One tap, then an optional number.** Checking in a measured habit keeps the day at once, exactly as today. The "How did it go?" line that already opens in place after a check-in (habit-notes) gains a number field named for the unit ("Pages") in front of the note. Enter saves the number, and the note if one was typed, in their own batch; Escape or leaving writes nothing. The check-in is never blocked on the number.
 - **The number lives on the day's record.** A new additive field `habit_value` (a nullable number) on the occurrence record that a check-in writes. One value per day, last writer wins, so a number corrected on the laptop replaces the one typed on the phone. Taking back a check-in, clearing a day or Undo removes the record and so the number with it.
-- **Past days.** The habit page's month history shows each kept day's number, and a day's menu offers **Value** beside **Note** to add or change it (asking for the day's state first when it has no record, as Note does).
+- **Past days.** The month history shows each kept day's number in place of its check, and the day's menu offers **Value and note…**: the day dialog gets a number field above the note (asking for the day's state first when it has no record, as Note does).
 - **Tools and routes.** `log_habit` and `POST /api/v1/habits/{id}/log` accept `value` for a measured habit (logging the day done when it is not kept yet) and refuse it with 400 `invalid_input` naming `value` for any other habit. `list_habits`, `get_habit` and the habits routes report `measure`, the unit and each day's `value`. `create_tasks`, `update_tasks` and the New habit form accept `habit_measure` with `habit_unit`.
 
 Out of scope:
