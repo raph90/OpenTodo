@@ -301,7 +301,7 @@ export function evaluateGoal(
   if (goal.metric_kind) {
     const r = carriesReading(goal)
       ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today)
-      : scoreMetricForGoal(goal, ctx.entries, pace.start, end)
+      : scoreMetricForGoal(goal, ctx.entries, pace.start, end < pace.end ? end : pace.end)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', score: r.score, weight: 1, detail: r.detail })
   }
 

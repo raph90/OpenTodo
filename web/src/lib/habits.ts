@@ -330,11 +330,15 @@ function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {
     return { sched: (d) => scheduled(rule, dueDate, d), records: recordsByDate(series.id, list), pieceOf: () => series, ids: new Set([series.id]) }
   }
   const records = new Map<string, RecordMark>()
+  const synthetic = new Set<string>()
   const parts = pieces.map((p, i) => {
     const end = pieceEnd(pieces, i)
     const last = p.task.due?.date
     for (const [d, m] of recordsByDate(p.task.id, list)) records.set(d, m)
-    if (p.task.id !== series.id && p.task.completed_at && last && (!end || last <= end) && !records.has(last)) records.set(last, 'done')
+    if (p.task.id !== series.id && p.task.completed_at && last && (!end || last <= end) && !records.has(last)) {
+      records.set(last, 'done')
+      synthetic.add(last)
+    }
     return { task: p.task, rule: habitRule(p.task), due: last ?? null, start: p.start, end }
   })
   const partOf = (d: string) => {
@@ -346,10 +350,12 @@ function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {
     const part = partOf(d)
     return !!part.rule && (!part.end || d <= part.end) && scheduled(part.rule, part.due, d)
   }
-  return { sched, records, pieceOf: (d) => partOf(d).task, ids: new Set(pieces.map((p) => p.task.id)) }
+  return { sched, records, synthetic, pieceOf: (d) => partOf(d).task, ids: new Set(pieces.map((p) => p.task.id)) }
 }
 
 interface Measure {
+  /** Terminal days with no occurrence record to clear. */
+  synthetic?: Set<string>
   sched: Schedule
   records: Map<string, RecordMark>
   /** The piece of the lineage whose range holds `date` (the series itself when it was never split). */
@@ -600,7 +606,8 @@ export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to:
     const date = isoOf(z)
     const state = target ? targetDayState(records, first, date, today, target.target, target.period, opts?.weekStart ?? 1) : dayState(m?.sched ?? null, dueDate, first, records, date, today)
     const amount = m?.amounts?.get(date)
-    out.push({ date, state, today: date === today, ...(date > today && records.has(date) ? { clearOnly: true } : {}), ...(amount ? { amount } : {}) })
+    const clearOnly = date > today && (amount || (records.has(date) && !m?.synthetic?.has(date)))
+    out.push({ date, state, today: date === today, ...(clearOnly ? { clearOnly: true } : {}), ...(amount ? { amount } : {}) })
   }
   return out
 }

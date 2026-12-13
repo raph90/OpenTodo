@@ -75,8 +75,15 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
     const r = box.current?.getBoundingClientRect()
     if (!r || n === 0 || r.width === 0) return
     const at = ((e.clientX - r.left) / r.width) * 100
+    const height = ((e.clientY - r.top) / (r.height || 1)) * 100
     let best = 0
-    for (let i = 1; i < n; i++) if (Math.abs(x(c.actual[i].date) - at) < Math.abs(x(c.actual[best].date) - at)) best = i
+    for (let i = 1; i < n; i++) {
+      const point = c.actual[i]
+      const prev = c.actual[best]
+      if (point.date === prev.date
+        ? Math.abs(y(point.value) - height) < Math.abs(y(prev.value) - height)
+        : Math.abs(x(point.date) - at) < Math.abs(x(prev.date) - at)) best = i
+    }
     setActive(best)
     setCursor(best)
   }

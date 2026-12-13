@@ -332,3 +332,9 @@ describe('goalChart: the progress chart against its target line', () => {
     expect(goalChart(m, [entry('2026-04-01', 85)], win(m, '2026-04-01'), '2026-04-01').status.pace).toBe(80)
   })
 })
+
+it('does not credit February entries to an ordinary goal that ended in January', () => {
+  const g = mkGoal({ metric_kind: 'latest', start_date: '2026-01-01', target_date: '2026-01-31', metric_start: 60, metric_target: 90 })
+  const ctx = { goals: [g], entries: [entry('2026-01-30', 75), entry('2026-02-01', 90)], links: [], tasks: [], labels: [], projects: [] }
+  expect(evaluateGoal(g, ctx, 'month', '2026-03-10').progress).toBe(0.5)
+})

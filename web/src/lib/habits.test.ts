@@ -197,3 +197,12 @@ describe('day start (day-boundary D5, habits "Done after midnight with a day sta
     }
   })
 })
+
+it('does not offer Clear for a synthetic completion on an earlier piece', () => {
+  const tasks = rows('every day', '2027-01-11', {}, {
+    from: '2027-01-11', rule: 'every day until 2027-01-10', due: '2027-01-10', completed: true, records: {},
+  })
+  const day = monthGrid(tasks[0], tasks, 2027, 1, '2026-12-13')[9]
+  expect(day.state).toBe('done')
+  expect(day.clearOnly).toBeUndefined()
+})
