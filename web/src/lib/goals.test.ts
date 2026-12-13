@@ -6,6 +6,7 @@ import { addDaysISO } from './dates'
 import { goalChart } from './goalChart'
 import { evaluateGoal, periodWindow, scoreMetricForGoal, scoreTasksForGoal } from './goals'
 import { planSubGoalDateClamps } from './goalActions'
+import { planResume } from './habitActions'
 import { goalsEnabled } from './goalPrefs'
 import type { Goal, GoalLink, GoalMetricEntry, Project, Task } from './types'
 
@@ -466,6 +467,28 @@ describe('average goals', () => {
     const g = avg({ metric_target: 100, start_date: '2026-03-01' })
     const ev = evaluateGoal(g, ctx(g, { entries: [avgEntry('2026-03-01', 99.95)] }), 'whole', '2026-03-02')
     expect(ev.onPace).toBe(false)
+  })
+
+  it('resuming a measured habit keeps its measure and unit (review)', () => {
+    const series = mkTask({ id: 'h', habit: true, habit_measure: true, habit_unit: 'pages', recurrence: 'every day', due: { date: '2026-03-01' }, habit_graduated_at: 1, completed_at: 1 } as Partial<Task>)
+    const plan = planResume(series, [series], 2, '2026-03-04')!
+    expect(plan.changes[0].patch).toMatchObject({ habit_measure: true, habit_unit: 'pages' })
+  })
+
+  it('a calendar period draws its rolling line over the whole period, not the stored window (review)', () => {
+    const s = averageSettings(avg({ metric_window_weeks: 1, metric_target: 10 }))!
+    const values = new Map<string, number[]>()
+    for (let i = 0; i < 20; i++) values.set(addDaysISO('2026-03-01', i), [i < 10 ? 0 : 10])
+    const r = averageOf(s, values, { today: '2026-03-25', goalStart: '2026-03-01', goalEnd: null, period: { start: '2026-03-01', end: '2026-03-31' } })
+    expect(r.buckets.filter((b) => b.rolling !== null).at(-1)?.rolling).toBe(r.value)
+  })
+
+  it("a parent's window bounds a sub-goal's carried reading (review)", () => {
+    const parent = mkGoal({ id: 'p', start_date: '2026-01-01', target_date: null, metric_window_weeks: 1 } as Partial<Goal>)
+    const child = mkGoal({ id: 'c', parent_id: 'p', counts_towards_parent: true, metric_kind: 'milestone', metric_start: 0, metric_target: 10, start_date: '2026-01-01', target_date: null })
+    const old = { ...entry('2026-01-05', 10), goal_id: 'c' }
+    const ev = evaluateGoal(parent, ctx(parent, { goals: [parent, child], entries: [old] }), 'whole', '2026-03-04')
+    expect(ev.progress).toBe(0)
   })
 
   it('Below: at or under the target is achieving', () => {

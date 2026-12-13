@@ -9,6 +9,8 @@ import { t } from '../../lib/i18n'
 import type { Goal, Task } from '../../lib/types'
 import { Button, EmptyState, ListGroupHeader } from '../../ui'
 import { navigate } from '../router'
+import { act } from '../actionError'
+import { followEntity } from '../workspaceNav'
 
 const PAGE = 20
 
@@ -19,7 +21,7 @@ export function HabitValues({ goal, habit, result, today }: { goal: Goal; habit:
   return (
     <section aria-label={t('Values')} data-habit-values>
       <ListGroupHeader title={t('Values')} count={days.length} />
-      <Button size="sm" variant="ghost" className="mb-1" onClick={() => navigate({ view: 'habits', id: habit.id })} data-habit-values-link>{habit.title || t('Untitled')}</Button>
+      <Button size="sm" variant="ghost" className="mb-1" onClick={() => act(followEntity('task', habit.id).then(() => navigate({ view: 'habits', id: habit.id })))} data-habit-values-link>{habit.title || t('Untitled')}</Button>
       <ul className="divide-y divide-soft">
         {days.slice(0, shown).map((b) => (
           <li key={b.start} className="flex items-center justify-between gap-3 py-2 text-body" data-habit-value={b.start}>

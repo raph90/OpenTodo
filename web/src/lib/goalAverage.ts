@@ -192,7 +192,8 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
     }
   }
   // The rolling value at the end of each bucket, over the window (or since the start).
-  const span = s.windowWeeks > 0 ? (week ? s.windowWeeks : 7 * s.windowWeeks) : Infinity
+  // A calendar period replaces the window, so the line averages the whole period, as the value does.
+  const span = s.windowWeeks > 0 && !b.period ? (week ? s.windowWeeks : 7 * s.windowWeeks) : Infinity
   const counted = buckets.filter((x) => x.value !== null)
   let sum = 0
   for (let i = 0; i < counted.length; i++) {

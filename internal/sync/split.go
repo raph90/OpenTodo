@@ -79,6 +79,11 @@ func PlanSplit(id string, row Entity, date string, patch map[string]json.RawMess
 	if l := idList(row["rotation"]); len(l) > 0 {
 		piece["rotation"] = JSONOf(l)
 	}
+	// A measured habit goes on measuring in its unit (habit-measure D1).
+	if BoolOf(row["habit_measure"]) {
+		piece["habit_measure"] = json.RawMessage("true")
+		piece["habit_unit"] = JSONOf(StringOf(row["habit_unit"]))
+	}
 	for k, v := range patch {
 		if k != "due" && k != "recurrence" {
 			piece[k] = v

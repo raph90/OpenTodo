@@ -342,8 +342,9 @@ export function evaluateGoal(
     const r = scoreAverageForGoal(goal, ctx, today, period === 'whole' ? undefined : calendarWindow(period, today), within)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   } else if (goal.metric_kind) {
+    // A parent's window bounds every kind, carried readings too (D3); deadline pace keeps the goal's own dates.
     const r = carriesReading(goal)
-      ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today, ctx.record)
+      ? scoreMetricForGoal(goal, ctx.entries, within && within.start > (goal.start_date ?? '') ? within.start : goal.start_date ?? '', within && within.end < today ? within.end : today, ctx.record)
       : scoreMetricForGoal(goal, ctx.entries, within && within.start > pace.start ? within.start : pace.start, end < pace.end ? end : pace.end, ctx.record)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   }
