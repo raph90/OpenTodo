@@ -34,6 +34,34 @@ const settle = () => new Promise((r) => setTimeout(r, 0))
 afterEach(() => vi.useRealTimers())
 
 describe('startRecorder', () => {
+  it('keeps elapsed time and sound when the stream stops before Done', async () => {
+    const f = fakeWin()
+    let now = 0
+    const onAutoStop = vi.fn()
+    const h = startRecorder({ onError: vi.fn(), onAutoStop }, f.win, () => now)
+    await settle()
+    now = 2700
+    f.made[0].stop()
+    now = 5000
+    expect(h.state()).toBe('stopped')
+    expect(onAutoStop).toHaveBeenCalledOnce()
+    const audio = await h.stop()
+    expect(audio?.ms).toBe(2700)
+    expect(audio?.blob.size).toBe(3)
+    expect(f.track.stopped).toBe(true)
+  })
+
+  it('releases the microphone if recorder startup throws', async () => {
+    const f = fakeWin()
+    f.win.MediaRecorder.prototype.start = () => { throw new Error('unavailable') }
+    const onError = vi.fn()
+    const h = startRecorder({ onError }, f.win)
+    await settle()
+    expect(onError).toHaveBeenCalledWith('unavailable')
+    expect(h.state()).toBe('stopped')
+    expect(f.track.stopped).toBe(true)
+  })
+
   it('records Opus at 32 kbit/s, leaves out pauses and releases the microphone', async () => {
     let now = 0
     const f = fakeWin()

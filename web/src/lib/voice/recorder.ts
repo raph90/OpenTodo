@@ -55,7 +55,7 @@ type Win = {
 /**
  * Starts recording. Errors (no recorder, microphone refused or missing) arrive
  * through `onError`, and the handle is then stopped. `onAutoStop` runs when the
- * recording reaches its longest length; the caller then calls `stop()`.
+ * recording reaches its longest length or the stream ends; the caller then calls `stop()`.
  */
 export function startRecorder(
   opts: { onError: (e: RecorderError) => void; onAutoStop?: () => void; onStart?: () => void; /** Each second's piece as it arrives, with the time recorded so far (voice-notes-capture D3). */ onPiece?: (piece: Blob, type: string, ms: number) => void },
@@ -74,7 +74,8 @@ export function startRecorder(
   let audio: AudioContext | null = null
   let analyser: AnalyserNode | null = null
   let samples: Uint8Array<ArrayBuffer> | null = null
-  let finish: ((r: VoiceRecording | null) => void) | null = null
+  let finish!: (r: VoiceRecording | null) => void
+  const result = new Promise<VoiceRecording | null>((resolve) => { finish = resolve })
   let keep = true
 
   const elapsed = () => ran + (state === 'recording' ? now() - since : 0)
@@ -93,6 +94,7 @@ export function startRecorder(
     }, Math.max(0, MAX_RECORDING_MS - elapsed()))
   }
   const fail = (e: RecorderError) => {
+    finish(null)
     state = 'stopped'
     release()
     opts.onError(e)
@@ -117,12 +119,15 @@ export function startRecorder(
         opts.onPiece?.(e.data, rec.mimeType || type, elapsed())
       }
       rec.onstop = () => {
+        const interrupted = state !== 'stopped'
+        ran = elapsed()
+        state = 'stopped'
         release()
         const ms = ran
         const blob = new Blob(chunks, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] })
         chunks = []
-        finish?.(keep && blob.size ? { blob, ms } : null)
-        finish = null
+        finish(keep && blob.size ? { blob, ms } : null)
+        if (interrupted) opts.onAutoStop?.()
       }
       try {
         if (w.AudioContext) {
@@ -141,23 +146,19 @@ export function startRecorder(
       since = now()
       arm()
       opts.onStart?.()
-    }, (err: { name?: string }) => fail(err?.name === 'NotAllowedError' ? 'denied' : err?.name === 'NotFoundError' ? 'no-microphone' : 'unavailable'))
+    }).catch((err: { name?: string }) => fail(err?.name === 'NotAllowedError' ? 'denied' : err?.name === 'NotFoundError' ? 'no-microphone' : 'unavailable'))
   }
 
   const end = (kept: boolean): Promise<VoiceRecording | null> => {
-    keep = kept
-    if (state === 'recording') ran += now() - since
-    const rec = recorder
-    const was = state
-    state = 'stopped'
-    if (!rec || was === 'starting' || rec.state === 'inactive') {
-      release()
-      return Promise.resolve(null)
+    if (!kept) keep = false
+    if (state !== 'stopped') {
+      ran = elapsed()
+      state = 'stopped'
+      // An inactive recorder can still have final data and a stop event queued.
+      if (recorder && recorder.state !== 'inactive') recorder.stop()
+      else if (!recorder) release()
     }
-    return new Promise((resolve) => {
-      finish = resolve
-      rec.stop()
-    })
+    return keep && recorder ? result : Promise.resolve(null)
   }
 
   return {

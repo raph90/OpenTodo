@@ -22,8 +22,14 @@ export async function refreshAgentExclusions(): Promise<void> {
 
 /** The kept-away project ids cached on this device, live. */
 export function useAgentExclusions(): Set<string> {
+  const known = useKnownAgentExclusions()
+  return useMemo(() => known ?? new Set<string>(), [known])
+}
+
+/** Keep an unknown list distinct from an empty one before sharing project content. */
+export function useKnownAgentExclusions(): Set<string> | undefined {
   const row = useLiveQuery(() => db.meta.get(AGENT_EXCLUSIONS_KEY), [])
-  return useMemo(() => new Set(Array.isArray(row?.value) ? (row.value as string[]) : []), [row])
+  return useMemo(() => Array.isArray(row?.value) ? new Set(row.value as string[]) : undefined, [row])
 }
 
 /** The name of the project an inherited state comes from, live. */

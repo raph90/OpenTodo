@@ -13,9 +13,11 @@ export const MAX_NOTE_CHARS = 3000
 export const MAX_WEEK_CHARS = 24000
 
 /** The live notes that changed in the last seven days up to `today`, newest first; not templates or shelved notes (D1). */
-export function weekNotes(notes: readonly Note[], today: string): Note[] {
+export function weekNotes(notes: readonly Note[], today: string, excluded?: ReadonlySet<string>): Note[] {
   const from = addDaysISO(today, -(WEEK_DAYS - 1))
   return notes
+    // The server includes inherited exclusions. Omit project notes until the list is loaded.
+    .filter((n) => !n.project_id || (excluded && !excluded.has(n.project_id)))
     .filter((n) => !n.deleted_at && !n.template && !n.shelved_at && logicalDay(noteChanged(n)) >= from && (n.title.trim() || noteText(n).trim()))
     .sort((a, b) => noteChanged(b) - noteChanged(a) || (a.id < b.id ? -1 : 1))
 }
