@@ -28,6 +28,7 @@ function chartStatus(c: Chart): string {
   const { now, pace, delta, state } = c.status
   const parts: string[] = []
   if (now === null) parts.push(t('No entries yet'))
+  else if (c.mean !== null) parts.push(t('Average {value}', { value: chartValue(c, c.mean) }))
   else if (c.milestone) parts.push(t('Best {value}', { value: chartValue(c, now) }))
   else parts.push(t('Today {value}', { value: chartValue(c, now) }))
   if (pace !== null && state !== 'reached') parts.push(c.level ? t('target {value}', { value: chartValue(c, pace) }) : t('on pace {value}', { value: chartValue(c, pace) }))
@@ -103,6 +104,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
     <div className="flex flex-col" dir="ltr" data-goal-chart>
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted" aria-hidden="true" data-goal-legend>
         <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-chart-base" strokeWidth="2" strokeLinecap="round" /></svg>{t('Progress')}</li>
+        {c.mean !== null && <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-chart-base" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" /></svg>{t('Average')}</li>}
         {c.target.length > 0 && <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" /></svg>{c.level ? t('Target') : t('On pace')}</li>}
       </ul>
       <div className="flex gap-2">
@@ -127,6 +129,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
             {todayX !== null && <line x1={todayX} x2={todayX} y1="0" y2="100" className="stroke-(--ot-border)" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" data-goal-today />}
             {n > 1 && <polygon points={`${x(first.date)},100 ${line(c.actual)} ${x(last.date)},100`} fill={`url(#${gradient})`} data-goal-area />}
             {c.target.length > 0 && <polyline points={line(c.target)} fill="none" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="6 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-target />}
+            {c.mean !== null && <line x1="0" x2="100" y1={y(c.mean)} y2={y(c.mean)} className="stroke-chart-base" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-mean />}
             {n > 1 && <polyline points={line(c.actual)} fill="none" className="stroke-chart-base" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-actual />}
           </svg>
           {/* Markers as HTML so they stay round at any width. */}
@@ -145,7 +148,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
               const on = active === i
               const shown = dotsAll || i === n - 1 || on
               return (
-                <button key={p.date} type="button" ref={(el) => { if (el) points.current.set(i, el); else points.current.delete(i) }}
+                <button key={`${p.date}-${i}`} type="button" ref={(el) => { if (el) points.current.set(i, el); else points.current.delete(i) }}
                   tabIndex={i === cursor ? 0 : -1} aria-label={tip(i)}
                   onFocus={() => { setCursor(i); setActive(i) }} onClick={() => { setCursor(i); setActive(i) }} onBlur={() => setActive(null)}
                   className="touch-target absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"

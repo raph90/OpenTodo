@@ -47,6 +47,14 @@ function daysBetween(a: string, b: string): number {
   return Math.round((tb - ta) / 86_400_000)
 }
 
+/** Older goals can have no start date. Use the first reading so pace doesn't restart each morning. */
+export function metricStartDate(goal: Goal, entries: readonly GoalMetricEntry[], today: string): string {
+  if (goal.start_date) return goal.start_date
+  let first = today
+  for (const e of entries) if (e.goal_id === goal.id && !e.deleted_at && e.date && e.date < first) first = e.date
+  return first
+}
+
 export function periodWindow(goal: Pick<Goal, 'start_date' | 'target_date'>, period: GoalPeriod, today: string): { start: string; end: string } {
   const gStart = goal.start_date ?? today
   const gEnd = goal.target_date ?? today
@@ -242,12 +250,16 @@ export function evaluateGoal(
   today: string = new Date().toISOString().slice(0, 10),
   visited: Set<string> = new Set(),
 ): GoalEvaluation {
-  const { start, end } = periodWindow(goal, period, today)
-  const totalDays = Math.max(1, daysBetween(start, end))
-  const elapsed = daysBetween(start, today)
+  const dates = goal.metric_kind && !goal.start_date ? { ...goal, start_date: metricStartDate(goal, ctx.entries, today) } : goal
+  const { start, end } = periodWindow(dates, period, today)
+  // The axis can be a single week, but a dated measurement still has its original deadline.
+  const datedMetric = goal.target_date && (goal.metric_kind === 'latest' || goal.metric_kind === 'milestone' || goal.metric_kind === 'total')
+  const pace = datedMetric ? periodWindow(dates, 'whole', today) : { start, end }
+  const totalDays = Math.max(1, daysBetween(pace.start, pace.end))
+  const elapsed = daysBetween(pace.start, today)
   const threshold = successPercent(goal)
   const expectedPace = threshold !== null ? threshold / 100
-    : today < start ? 0 : today >= end ? 1 : clamp01(elapsed / totalDays)
+    : today < pace.start ? 0 : today >= pace.end ? 1 : clamp01(elapsed / totalDays)
 
   if (visited.has(goal.id)) {
     return { progress: 0, expectedPace, onPace: true, windowStart: start, windowEnd: end, items: [] }

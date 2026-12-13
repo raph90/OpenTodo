@@ -159,13 +159,27 @@ describe('goalChart: the progress chart against its target line', () => {
     expect(c.yMax).toBeGreaterThanOrEqual(1000)
   })
 
-  it('running_average: weekly averages against a level line at the target', () => {
+  it.each(['latest', 'milestone', 'total'] as const)('clips %s to December without moving the February deadline', (metric_kind) => {
+    const g = mkGoal({ metric_kind, start_date: '2026-12-01', target_date: '2027-02-28', metric_start: 60, metric_target: 90 })
+    const today = '2026-12-13'
+    const ctx = { goals: [g], entries: [entry(today, 65)], links: [], tasks: [], labels: [], projects: [] }
+    for (const period of ['month', 'year', 'quarter', 'week', 'whole'] as const) {
+      const ev = evaluateGoal(g, ctx, period, today)
+      const chart = goalChart(g, ctx.entries, ev, today, period)
+      expect(ev.expectedPace).toBeCloseTo(12 / 89)
+      expect(chart.targetValue).toBeCloseTo(period === 'whole' ? 90 : 60 + 30 * (period === 'week' ? 12 : 30) / 89)
+      expect(chart.status.pace).toBeCloseTo(60 + 30 * ev.expectedPace)
+    }
+  })
+
+  it('running_average: individual logs with a separate mean against the target', () => {
     const g = mkGoal({ metric_kind: 'running_average', metric_target: 10000, metric_unit: 'steps', metric_direction: 'above' })
     const entries = [entry('2026-01-05', 8000), entry('2026-01-07', 12000), entry('2026-01-13', 9000)]
     const c = goalChart(g, entries, win(g, '2026-01-14'), '2026-01-14')
     expect(c.target).toEqual([{ date: '2026-01-01', value: 10000 }, { date: '2026-06-30', value: 10000 }])
-    expect(c.actual).toEqual([{ date: '2026-01-07', value: 10000 }, { date: '2026-01-13', value: 9000 }])
-    expect(c.status).toMatchObject({ now: 9000, pace: 10000, state: 'behind', delta: -1000 })
+    expect(c.actual.map((p) => p.value)).toEqual([8000, 12000, 9000])
+    expect(c.mean).toBeCloseTo(29000 / 3)
+    expect(c.status).toMatchObject({ now: c.mean, pace: 10000, state: 'behind' })
     expect(c.level).toBe(true)
     // Beating a level target is on target, not ahead of a pace.
     expect(goalChart(g, [entry('2026-01-13', 12000)], win(g, '2026-01-14'), '2026-01-14').status.state).toBe('on')
