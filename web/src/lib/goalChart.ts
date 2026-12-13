@@ -2,7 +2,7 @@
 // chart data for GoalPage's GoalChart. Kept out of goals.ts, which the eager Today
 // trackers load, so it only ships in the lazy Goals page chunk.
 import { addDaysISO, daysBetweenISO as daysBetween } from './dates'
-import { calendarWindow, carriesReading, metricStartDate, nextReading, successPercent, type GoalEvaluation, type GoalPeriod } from './goals'
+import { calendarWindow, carriesReading, hasDeadlinePace, metricStartDate, nextReading, successPercent, type GoalEvaluation, type GoalPeriod } from './goals'
 import type { Goal, GoalMetricEntry } from './types'
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
@@ -100,7 +100,7 @@ export function goalChart(
   const dated = !!goal.target_date
   const threshold = successPercent(goal)
   const metric = carry || goal.metric_kind === 'latest' || goal.metric_kind === 'total' || goal.metric_kind === 'running_average'
-  const firstDate = carry ? goal.start_date ?? '' : start
+  const firstDate = carry || hasDeadlinePace(goal) ? goal.start_date ?? '' : start
   const lastDate = carry ? today : !dated && !axisDates ? null : ev.windowEnd
   const live = metric && overlaps
     ? entries
@@ -143,9 +143,13 @@ export function goalChart(
       }
     } else if (kind === 'total') {
       let sum = 0
-      if (live.length && live[0].date! > start) actual.push({ date: start, value: 0 })
+      if (live.length) actual.push({ date: start, value: 0 })
       for (const e of live) {
         sum += e.value
+        if (e.date! < start) {
+          actual[0].value = sum
+          continue
+        }
         const prev = actual[actual.length - 1]
         if (prev && prev.date === e.date) prev.value = sum
         else actual.push({ date: e.date!, value: sum })

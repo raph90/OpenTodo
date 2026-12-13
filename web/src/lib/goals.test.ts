@@ -172,6 +172,21 @@ describe('goalChart: the progress chart against its target line', () => {
     }
   })
 
+  it.each(['latest', 'total'] as const)('carries December %s into January without plotting outside the axis', (metric_kind) => {
+    const g = mkGoal({ metric_kind, start_date: '2026-12-01', target_date: '2027-02-28', metric_start: 60, metric_target: 90 })
+    const today = '2027-01-02'
+    const ctx = { goals: [g], entries: [entry('2026-12-31', 75)], links: [], tasks: [], labels: [], projects: [] }
+    const ev = evaluateGoal(g, ctx, 'month', today)
+    expect(ev.progress).toBe(0.5)
+    expect(ev.onPace).toBe(true)
+    const chart = goalChart(g, ctx.entries, ev, today, 'month')
+    expect(chart.status.now).toBe(75)
+    expect(chart.actual.every((p) => p.date >= '2027-01-01')).toBe(true)
+    ctx.entries.push(entry(today, metric_kind === 'total' ? 5 : 80))
+    const updated = evaluateGoal(g, ctx, 'month', today)
+    expect(goalChart(g, ctx.entries, updated, today, 'month').actual.at(-1)?.value).toBe(80)
+  })
+
   it('running_average: individual logs with a separate mean against the target', () => {
     const g = mkGoal({ metric_kind: 'running_average', metric_target: 10000, metric_unit: 'steps', metric_direction: 'above' })
     const entries = [entry('2026-01-05', 8000), entry('2026-01-07', 12000), entry('2026-01-13', 9000)]

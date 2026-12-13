@@ -96,6 +96,10 @@ A goal SHALL display its progress, dates, on-pace status (progress compared with
 - **WHEN** a person views December for a metric rising from 60 kg on 1 December to 90 kg on 28 February
 - **THEN** the line ends at the interpolated 31 December value and the pace card measures time across the goal's full dates
 
+#### Scenario: A new month begins
+- **WHEN** a dated total or latest value has a December reading and the person opens January
+- **THEN** progress includes the prior total or latest reading while the chart only plots points within its axis
+
 #### Scenario: Inspect individual sleep logs
 - **WHEN** a running-average goal has three readings in a week
 - **THEN** the chart connects all three readings in order and shows their arithmetic mean separately from the target, computed offline without changing weekly scoring
