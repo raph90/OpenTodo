@@ -77,6 +77,38 @@ afterEach(() => {
 })
 
 describe('one tab syncs', () => {
+  it('only broadcasts a refusal when it happens, even if a follower reloads', async () => {
+    const leader = await tab()
+    tabs.push(leader)
+    const { mutate } = await import('./ops')
+    const { api } = await import('./api')
+    vi.spyOn(api, 'sync').mockImplementation(async (_device, cursor, ops) => ({
+      applied: 0, ops: [], cursor, hasMore: false, serverTime: Date.now(),
+      rejected: ops.map(({ id }) => ({ id, reason: 'invalid' })),
+    }))
+    leader.startSync()
+    await until(() => leader.isSyncLeader() && !!leader.syncSnapshot().lastSyncedAt, 'initial sync')
+    const follower = await tab()
+    tabs.push(follower)
+    follower.startSync()
+    await mutate('task', 'test-habit', { title: 'Water plants' })
+    await follower.syncNow()
+    expect(follower.syncSnapshot().rejected?.invalid).toBe(1)
+    follower.dismissRejected()
+    await follower.syncNow()
+    expect(follower.syncSnapshot().rejected).toBeNull()
+    follower.stopSync()
+    const fresh = await tab()
+    tabs.push(fresh)
+    fresh.startSync()
+    await fresh.syncNow()
+    expect(fresh.syncSnapshot().rejected).toBeNull()
+    // The background leader may not have rendered its own notice yet.
+    await mutate('task', 'another-habit', { title: 'Exercise' })
+    await fresh.syncNow()
+    expect(fresh.syncSnapshot().rejected?.tasks).toEqual(['Exercise'])
+  })
+
   it('the second tab follows, asks the leader to sync, and takes over when it stops', async () => {
     const a = await tab()
     tabs.push(a)
