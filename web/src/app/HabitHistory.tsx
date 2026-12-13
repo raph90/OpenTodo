@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon, IconButton, type IconName } from '../ui'
 import { addDaysISO, daysInMonth, logicalToday, weekday, monthName } from '../lib/dates'
-import { editableDay, habitTarget, monthGrid, type DayState, type HabitOptions } from '../lib/habits'
+import { editableDay, habitTarget, monthGrid, type DayCell, type DayState, type HabitOptions } from '../lib/habits'
 import { noteDatesOf } from '../lib/habitNotes'
 import type { DayChoice } from '../lib/habitActions'
 import type { Task } from '../lib/types'
@@ -96,7 +96,7 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
   const first = days[0].date
   const header = dt.weekDays(first)
   const lead = header.indexOf(first)
-  const cells: ({ date: string; state: DayState; today: boolean } | null)[] = [...Array(lead).fill(null), ...days]
+  const cells: (DayCell | null)[] = [...Array(lead).fill(null), ...days]
   while (cells.length % 7) cells.push(null)
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
 
@@ -165,7 +165,7 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
                 className={`relative flex ${box} items-center justify-center rounded-chip focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus
                   ${cellOf(c.state)} ${c.today ? 'ring-1 ring-focus' : ''}`}
               >
-                {onPick && editableDay(c, today, !!habitTarget(series))
+                {onPick && (c.clearOnly || editableDay(c, today, !!habitTarget(series)))
                   ? <DayMenu cell={c} label={dayLabel(c.date, c.state, notes.has(c.date))} onPick={(choice) => onPick(c.date, choice)}
                     onNote={onNote ? () => onNote(c.date) : undefined}
                     trigger={<Glyph state={c.state} date={c.date} />} triggerClassName={`flex ${hued ? 'h-full w-full' : 'h-6 w-6'} items-center justify-center rounded-chip`} />

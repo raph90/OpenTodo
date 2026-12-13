@@ -22,7 +22,7 @@ export function dayMenuItems(cell: Pick<DayCell, 'state'>, onPick: (choice: DayC
 }
 
 export function DayMenu({ cell, label, onPick, onNote, trigger, triggerClassName }: {
-  cell: Pick<DayCell, 'date' | 'state'>
+  cell: Pick<DayCell, 'date' | 'state' | 'clearOnly'>
   label: string
   onPick: (choice: DayChoice) => void
   /** Note (habit-notes D2): add or change the day's note; a day without a record asks for its state first. */
@@ -30,7 +30,9 @@ export function DayMenu({ cell, label, onPick, onNote, trigger, triggerClassName
   trigger?: ReactNode
   triggerClassName?: string
 }) {
-  const items = dayMenuItems(cell, onPick, onNote)
+  const items: ActionItem[] = cell.clearOnly
+    ? [{ kind: 'action', id: 'clear', label: t('Clear'), icon: 'x', onSelect: () => onPick('clear') }]
+    : dayMenuItems(cell, onPick, onNote)
   return (
     <ActionMenu label={label} title={label} groups={[{ items }]} align="start" width="sm:w-48"
       trigger={trigger ?? <span className="sr-only">{label}</span>} triggerClassName={triggerClassName} triggerProps={{ 'data-day': cell.date, 'data-state': cell.state }} />

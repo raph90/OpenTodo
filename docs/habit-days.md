@@ -36,7 +36,9 @@ Under the month, the page shows the last 53 weeks as [Statistics](statistics.md)
 
 ## Fix a past day
 
-A past scheduled day in the thread or in the month grid on the habit's page opens **Done**, **Tiny version**, **Skipped** and **Clear**. Done, the tiny version and Skipped record that day without moving the habit; Clear removes the record, so the day reads as missed again and leaves Completed. Each has one Undo and works offline. Days before the habit started and days after today cannot be changed.
+Choose a past scheduled day in the thread or month grid for **Done**, **Tiny version**, **Skipped** or **Clear**. Clearing removes the entry from Completed and the day reads as missed.
+
+To remove a future check-in, skip or open occurrence, select its date in the month grid and choose **Clear**. Other future dates stay read-only. Changes work offline, offer **Undo** and leave the next due date alone.
 
 ## Graduate a habit
 

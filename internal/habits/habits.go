@@ -280,10 +280,10 @@ func (m *measure) isScheduled(date string) bool {
 	return has || m.sched(date)
 }
 
-func (m *measure) past(due string) []string {
+func (m *measure) past(due, today string) []string {
 	var out []string
 	for z, end := dayOf(firstDay(due, m.records)), dayOf(due); z < end; z++ {
-		if d := isoOf(z); m.isScheduled(d) {
+		if d := isoOf(z); m.isScheduled(d) && (d <= today || marks(m.records[d])) {
 			out = append(out, d)
 		}
 	}
@@ -321,7 +321,7 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 	if target, period, ok := Target(series); ok {
 		return targetStats(m, due, today, target, period, opts.weekStart())
 	}
-	past := m.past(due)
+	past := m.past(due, today)
 	best, run := 0, 0
 	for _, d := range past {
 		r := m.records[d]
@@ -434,17 +434,17 @@ func DaysWith(id string, series opsync.Entity, tasks []opsync.Entity, from, to, 
 		if m != nil && isTarget {
 			state = targetDayState(records, first, d, today, target, period, opts.weekStart())
 		} else {
-			state = dayState(m, due, first, records, d)
+			state = dayState(m, due, first, records, d, today)
 		}
 		out = append(out, Day{Date: d, State: state})
 	}
 	return out
 }
 
-func dayState(m *measure, due, first string, records map[string]string, date string) string {
+func dayState(m *measure, due, first string, records map[string]string, date, today string) string {
 	r, has := records[date]
 	if r == markOpen {
-		if due != "" && date < due {
+		if due != "" && date <= today && date < due {
 			return Missed
 		}
 		return Pending
@@ -461,7 +461,7 @@ func dayState(m *measure, due, first string, records map[string]string, date str
 	if date < first || !m.sched(date) {
 		return Blank
 	}
-	if date < due {
+	if date <= today && date < due {
 		return Missed
 	}
 	return Upcoming

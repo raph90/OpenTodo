@@ -53,6 +53,22 @@ const cell = (root: ParentNode, d: string) => root.querySelector<HTMLElement>(`[
 const heading = (root: ParentNode) => root.querySelector('[data-habit-history] p')!.textContent
 
 describe('HabitHistory', () => {
+  it.each(['open', 'done', 'skipped'])('only clears a saved future %s date', async (state) => {
+    const series = task({ id: 's1', recurrence: 'every 2 weeks', due: { date: '2027-01-24' }, habit: true })
+    const date = '2027-01-10'
+    const record = task({ id: occurrenceId(series.id, date), series_id: series.id, due: { date }, completed_at: state === 'open' ? null : 1, skipped: state === 'skipped' })
+    const pick = vi.fn()
+    const r = await render(<HabitHistory series={series} records={[record]} today="2026-12-13" onPick={pick} onNote={vi.fn()} />)
+    await click(r.container.querySelector('[aria-label="Next month"]')!)
+    expect(cell(r.container, '2027-01-24').querySelector('button')).toBeNull()
+    await click(cell(r.container, date).querySelector('button')!)
+    const items = document.querySelectorAll('[role^="menuitem"]')
+    expect(Array.from(items, (item) => item.textContent)).toEqual(['Clear'])
+    await click(items[0])
+    expect(pick).toHaveBeenCalledWith(date, 'clear')
+    await r.unmount()
+  })
+
   it('marks October at a glance and labels each day with its state', async () => {
     const { series, records } = october()
     const r = await render(<HabitHistory series={series} records={records} today="2026-10-14" />)
