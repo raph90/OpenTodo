@@ -1026,6 +1026,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",
     "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/palette/modes.ts",
@@ -2576,6 +2577,12 @@
   "Average": [
     "web/src/app/goals/GoalChart.tsx"
   ],
+  "Average of entries": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
+  "Average of {n} entries · {value}": [
+    "web/src/app/goals/GoalCalculation.tsx"
+  ],
   "Average {value}": [
     "web/src/app/goals/GoalChart.tsx"
   ],
@@ -2977,6 +2984,9 @@
   ],
   "CalDAV status is available when you are online.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Calculation": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "Calendar": [
     "web/src/app/AppearanceSection.tsx",
@@ -3503,6 +3513,9 @@
   ],
   "Choose a field": [
     "web/src/app/filter/ConditionEditor.tsx"
+  ],
+  "Choose a habit": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Choose a label": [
     "web/src/app/filter/ConditionEditor.tsx",
@@ -4868,6 +4881,10 @@
   "Daily AI budget (tokens)": [
     "web/src/app/routines/AISettings.tsx"
   ],
+  "Daily baseline": [
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/HabitRatings.tsx"
+  ],
   "Daily check|method": [
     "web/src/lib/method/vocabulary.json"
   ],
@@ -4883,6 +4900,12 @@
   ],
   "Daily notes, and the older notes Resurface brings back.": [
     "web/src/app/SettingsView.tsx"
+  ],
+  "Daily rating (0–10)": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
+  "Daily scores": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Daily target (optional)": [
     "web/src/app/habits/HabitForm.tsx"
@@ -8200,6 +8223,7 @@
   "Habit": [
     "web/src/app/filter/conditionText.ts",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/lib/assistantBlocks.ts",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -8212,6 +8236,9 @@
   ],
   "Habit graduated": [
     "web/src/lib/habitActions.ts"
+  ],
+  "Habit points": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Habit resumed": [
     "web/src/lib/habitActions.ts"
@@ -8233,6 +8260,9 @@
     "web/src/lib/settingsCopy.ts",
     "web/src/lib/shortcuts.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
+  ],
+  "Habits count completed days or periods. Today is still open.": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "Habits has its own space in the sidebar.": [
     "web/src/app/FeaturesSettings.tsx"
@@ -10478,11 +10508,15 @@
     "web/src/app/OAuthClients.tsx"
   ],
   "Manual metric": [
+    "web/src/app/goals/GoalCalculation.tsx",
     "web/src/app/goals/GoalForm.tsx"
   ],
   "Manual order": [
     "web/src/app/views/DisplayPanel.tsx",
     "web/src/lib/shortcuts.ts"
+  ],
+  "Manual rating": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Map": [
     "web/src/app/assistant/ChangeSetReview.tsx"
@@ -10552,6 +10586,9 @@
   ],
   "Markdown typing becomes formatting (``` and Enter starts a code block); Shift+Enter is a line break, Esc leaves the notes": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "Marked done": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "Match case": [
     "web/src/lib/rules/sentence.ts"
@@ -11717,6 +11754,9 @@
   "No changes: this column is not a drop target.": [
     "web/src/app/RuleEditor.tsx"
   ],
+  "No closed periods · counts as zero": [
+    "web/src/app/goals/GoalCalculation.tsx"
+  ],
   "No colour": [
     "web/src/app/NewWorkspaceDialog.tsx",
     "web/src/app/menus/objectMenu.tsx",
@@ -11834,6 +11874,9 @@
   ],
   "No invitations yet": [
     "web/src/app/MembersPanel.tsx"
+  ],
+  "No items contribute yet": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "No label": [
     "web/src/lib/dashboard.ts",
@@ -12075,6 +12118,9 @@
   ],
   "No saved locations yet.": [
     "web/src/app/locations/PlacesView.tsx"
+  ],
+  "No scores in this period": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "No section": [
     "web/src/app/BoardView.tsx",
@@ -14449,6 +14495,9 @@
     "web/src/app/App.tsx",
     "web/src/app/AuthScreen.tsx"
   ],
+  "Points to add or subtract": [
+    "web/src/app/goals/HabitRatings.tsx"
+  ],
   "Policy for this server": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -14691,6 +14740,7 @@
   ],
   "Progress": [
     "web/src/app/ProjectsTable.tsx",
+    "web/src/app/goals/GoalCalculation.tsx",
     "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
@@ -15482,6 +15532,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/routines/wordPicker.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
@@ -16484,6 +16535,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
@@ -18598,6 +18650,9 @@
   ],
   "Success target (%)": [
     "web/src/app/goals/GoalForm.tsx"
+  ],
+  "Success target {n}%": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "Suggest after adding": [
     "web/src/lib/settingsCopy.ts"
@@ -22007,6 +22062,9 @@
   "Unavailable custom field": [
     "web/src/app/views/DisplayOptionsBody.tsx",
     "web/src/app/views/useDisplayKeys.ts"
+  ],
+  "Unavailable habit": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Unavailable offline": [
     "web/src/app/rules/RuleFields.tsx"
@@ -27778,6 +27836,9 @@
   "{n} pixels wide": [
     "web/src/app/sidePanel.tsx"
   ],
+  "{n} pts": [
+    "web/src/app/goals/GoalCalculation.tsx"
+  ],
   "{n} recurring": [
     "web/src/app/ImportScreen.tsx"
   ],
@@ -27889,6 +27950,9 @@
   ],
   "{r} marks it reviewed, {q} adds a next action, {e} sets how often it comes up.": [
     "web/src/app/review/ReviewView.tsx"
+  ],
+  "{score}% × weight {weight} / {total}": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "{secret} (stored; type to replace)": [
     "web/src/app/SsoPanel.tsx"
@@ -28091,8 +28155,14 @@
   "{value} behind pace": [
     "web/src/app/goals/GoalChart.tsx"
   ],
+  "{value} kept": [
+    "web/src/app/goals/GoalCalculation.tsx"
+  ],
   "{value} min": [
     "web/src/lib/history.ts"
+  ],
+  "{value} of {target}% target": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "{value} off target": [
     "web/src/app/goals/GoalChart.tsx"
@@ -28105,6 +28175,9 @@
   ],
   "{when}: details": [
     "web/src/app/routines/StepCard.tsx"
+  ],
+  "± points": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "· ignored: {columns}": [
     "web/src/app/ImportScreen.tsx"

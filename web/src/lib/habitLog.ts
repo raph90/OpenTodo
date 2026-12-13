@@ -60,7 +60,7 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
   if (due && (date === due || (date === today && due < today))) {
     const plan = planActOn(due < today ? standOn(series, today, today) : series, null, state === 'skipped' ? { kind: 'skip' } : { kind: 'complete', tiny: state === 'tiny' }, tasks, now, today)
     if (!plan) return 'invalid_input'
-    if (plan.end) return [{ entity: 'task', entityId: series.id, patch: { completed_at: now } }]
+    if (plan.end) return [{ entity: 'task', entityId: series.id, patch: { completed_at: now, tiny: state === 'tiny' } }]
     return withNote(plan.changes, plan.recordId)
   }
   const [cell] = habitDays(series, tasks, date, date, today)

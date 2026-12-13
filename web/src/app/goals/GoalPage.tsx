@@ -3,6 +3,7 @@
 // sub-goals, and period switcher (week, month, quarter, year, whole goal).
 import { useState } from 'react'
 import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
+import { goalDetail } from '../../lib/goalHistory'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
@@ -12,9 +13,11 @@ import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Sele
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
+import { GoalCalculation } from './GoalCalculation'
 import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
+import { HabitRatings } from './HabitRatings'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
 
@@ -45,7 +48,7 @@ export function GoalPage({ id }: { id: string }) {
     )
   }
 
-  const ev = model.evaluate(goal, period)
+  const ev = goalDetail(goal, model.ctx, period, today)
   const pct = Math.round(ev.progress * 100)
   const overdue = goal.target_date && goal.target_date < today && !ev.onPace
   const expPct = Math.round(ev.expectedPace * 100)
@@ -53,7 +56,7 @@ export function GoalPage({ id }: { id: string }) {
 
   const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.created_at - a.created_at)
 
-  const chart = goalChart(goal, model.entries, ev, today, period)
+  const chart = goalChart(goal, model.ctx.entries, ev, today, period)
 
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
@@ -77,7 +80,10 @@ export function GoalPage({ id }: { id: string }) {
 
       <dl className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="surface-card p-3">
-          <dt className="text-meta text-muted">{t('Progress')}</dt>
+          <dt className="flex items-center justify-between text-meta text-muted">
+            {t('Progress')}
+            <GoalCalculation goal={goal} goals={model.goals} evaluation={ev} />
+          </dt>
           <dd className="text-display tabular-nums text-strong" data-goal-progress>{pct}%</dd>
         </div>
         <div className="surface-card p-3">
@@ -93,10 +99,10 @@ export function GoalPage({ id }: { id: string }) {
 
       <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Progress over time')}>
         <h2 className="mb-3 text-body font-semibold text-strong">{t('Progress vs pace')}</h2>
-        <GoalChart chart={chart} />
+        <GoalChart key={period} chart={chart} />
       </section>
 
-      <section className="mb-6" aria-label={t('Breakdown')}>
+      {goal.metric_kind !== 'daily_rating' && <section className="mb-6" aria-label={t('Breakdown')}>
         <h2 className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
         {ev.items.length > 0 && (
           <ul className="mb-3 space-y-2">
@@ -147,8 +153,12 @@ export function GoalPage({ id }: { id: string }) {
           <Input type="number" min={1} step={1} value={linkWeight} onChange={(e) => setLinkWeight(e.target.value)} className="w-20" aria-label={t('Weight')} />
           <Button type="submit" size="sm" variant="secondary" disabled={!linkTarget}>{t('Link')}</Button>
         </form>
-      </section>
+      </section>}
 
+      {goal.metric_kind === 'daily_rating' && (
+        <HabitRatings key={goal.id} goal={goal} links={model.links} tasks={model.ratingTasks}
+          days={(model.ratings.get(goal.id) ?? []).filter((d) => d.date >= ev.windowStart && d.date <= ev.windowEnd)} />
+      )}
       {goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}
 
       {subGoals.length > 0 && (

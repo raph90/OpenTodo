@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
 import { checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, type HabitInput } from './habitActions'
-import { planPastDay } from './habitLog'
+import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
 import { habitsChoice, habitsEnabled, habitStats, isGraduated, keptDays, monthGrid } from './habits'
@@ -84,6 +84,15 @@ describe('tiny (tasks 1.2, 7.1)', () => {
     const plan = planCompletion(series, rule.rule, [series], 5, '2026-10-14')
     expect(plan.kind).toBe('roll')
     if (plan.kind === 'roll') expect(plan.changes[0].patch.tiny).toBe(false)
+  })
+
+  it('preserves a tiny check-in on the final day for daily ratings', async () => {
+    const today = '2026-10-14'
+    const id = await habit('Read', 'every day until 2026-10-14', today)
+    const series = (await db.tasks.get(id))!
+    expect(planLog(series, [], today, 'tiny', '', 100, today)).toMatchObject([{ patch: { tiny: true } }])
+    await checkIn(id, true, { today })
+    expect(await db.tasks.get(id)).toMatchObject({ tiny: true, completed_at: expect.any(Number) })
   })
 
   it('logging the tiny version completes the occurrence with tiny true, counts as done and lists in Completed', async () => {

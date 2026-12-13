@@ -1,0 +1,1 @@
+Open Calculation beside a goal’s progress to see each item’s score, weight and contribution. Average of entries scores the ratings you log, and ongoing goals can chart those ratings alongside habit history.

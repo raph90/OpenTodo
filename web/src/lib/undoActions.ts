@@ -81,7 +81,7 @@ export async function chooseNextActionUndoable(choice: NextChoice, label: string
 }
 
 /** Complete (subtree, or a series rolling forward) or reopen one task. */
-export async function completeUndoable(id: string, completed: boolean, opts: { now?: number; today?: string } = {}): Promise<UndoableResult & { completed?: boolean }> {
+export async function completeUndoable(id: string, completed: boolean, opts: { now?: number; today?: string; tiny?: boolean } = {}): Promise<UndoableResult & { completed?: boolean }> {
   // A plain task needs only its subtree; a series plans its roll over every task
   // (its occurrence records). Reading all 10,000 tasks of a large account for every
   // tick queued the next writes behind it (list-rendering-at-scale).
@@ -93,6 +93,10 @@ export async function completeUndoable(id: string, completed: boolean, opts: { n
   if (!task) return { entry: null, label: '' }
   const now = opts.now ?? Date.now()
   const changes = completed ? planComplete([task], all, now, opts.today ?? logicalToday(), await membershipMap(), await keepsSubtasksNow()) : planReopen([task])
+  if (task.habit && completed && opts.tiny !== undefined) {
+    const terminal = changes.find((change) => change.entity === 'task' && change.entityId === id && change.patch.completed_at)
+    if (terminal) terminal.patch.tiny = opts.tiny
+  }
   // Completing ends the person's running entry on the task in the same step (time-tracking "Complete stops tracking").
   if (completed && !task.completed_at) changes.push(...await trackingStops(id, now))
   const result = await apply(changes, completed ? t('Task completed') : t('Task reopened'))
