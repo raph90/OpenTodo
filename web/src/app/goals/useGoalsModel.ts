@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useAllLabels, useAllProjects, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows } from '../../lib/localData'
 import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
 import { goalRatings } from '../../lib/goalRatings'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import type { Goal, Task } from '../../lib/types'
 import { useHabitOptions } from '../habits/useHabitOptions'
 
@@ -17,13 +17,14 @@ export function useGoalsModel(today: string) {
   const projects = useAllProjects()
   const labels = useAllLabels()
   const tasks = useLiveTasks() ?? EMPTY_TASKS
+  const ratingTasks = useTasksOfEveryWorkspace() ?? EMPTY_TASKS
   const habitOpts = useHabitOptions()
 
   const raw = useMemo<GoalEvalContext>(() => ({
     goals, links, entries, tasks, projects, labels, habitOpts,
   }), [goals, links, entries, tasks, projects, labels, habitOpts])
 
-  const { entries: readings, ratings } = useMemo(() => goalRatings(raw, today), [raw, today])
+  const { entries: readings, ratings } = useMemo(() => goalRatings(raw, today, ratingTasks), [raw, today, ratingTasks])
   const ctx = { ...raw, entries: readings }
   const live = useMemo(() => goals.filter((g) => !g.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)), [goals])
   const open = useMemo(() => live.filter((g) => !g.done_at), [live])
@@ -36,5 +37,5 @@ export function useGoalsModel(today: string) {
 
   const evaluate = (goal: Goal, period: GoalPeriod = 'whole'): GoalEvaluation => evaluateGoal(goal, ctx, period, today)
 
-  return { goals: live, open, completed, pinnedToToday, habitLinked, links, entries, ratings, ctx, evaluate }
+  return { goals: live, open, completed, pinnedToToday, habitLinked, links, entries, ratings, ratingTasks, ctx, evaluate }
 }

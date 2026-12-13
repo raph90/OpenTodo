@@ -322,8 +322,15 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): Me
 
 /** Full check-ins only, including completed amount goals and earlier pieces of a series. */
 export function completedHabitDates(series: Task, rows: readonly Task[], opts?: HabitOptions): string[] {
-  const records = measureOf(series, rows, opts)?.records ?? recordsByDate(series.id, rows)
-  return [...records].filter(([, state]) => state === 'done').map(([date]) => date)
+  const measure = measureOf(series, rows, opts)
+  const records = measure?.records ?? recordsByDate(series.id, rows)
+  const dates = new Set([...records].filter(([date, state]) => state === 'done' && !measure?.synthetic?.has(date)).map(([date]) => date))
+  // The final completion can live on the series itself instead of an occurrence.
+  for (const { task } of lineageOf(series, rows)) {
+    const date = task.due?.date
+    if (date && task.completed_at && !task.tiny && !task.skipped && (!records.has(date) || measure?.synthetic?.has(date))) dates.add(date)
+  }
+  return [...dates]
 }
 
 function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {

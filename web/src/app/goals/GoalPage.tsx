@@ -156,7 +156,7 @@ export function GoalPage({ id }: { id: string }) {
       </section>
 
       {goal.metric_kind === 'daily_rating' && (
-        <HabitRatings key={goal.id} goal={goal} links={model.links} tasks={model.ctx.tasks}
+        <HabitRatings key={goal.id} goal={goal} links={model.links} tasks={model.ratingTasks}
           days={(model.ratings.get(goal.id) ?? []).filter((d) => d.date >= ev.windowStart && d.date <= ev.windowEnd)} />
       )}
       {goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}

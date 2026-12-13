@@ -31,3 +31,7 @@ A daily rating SHALL average observed days only. Each observed day SHALL use its
 #### Scenario: Undo and empty days
 - **WHEN** a person clears the only contributing check-in and has no manual reading that day
 - **THEN** the day disappears from the average and chart while a logged day scoring zero still counts
+
+#### Scenario: Consistent scores across workspaces and resumed habits
+- **WHEN** a linked habit is resumed or its final occurrence completes on the series
+- **THEN** the personal rating counts each full day once across workspaces and keeps a single rule for that habit

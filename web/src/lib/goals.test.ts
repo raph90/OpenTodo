@@ -396,6 +396,18 @@ describe('daily ratings from habits', () => {
     expect(goalChart(food, data.entries, ev, today, 'month').mean).toBe(4.5)
     expect(goalRatings({ ...ctx, tasks: [...ctx.tasks, { ...salad, deleted_at: 1 }, { ...alcohol, completed_at: null }] }, today).entries).toEqual([])
   })
+  it('keeps one rule across workspace changes and resumed pieces, including terminal completions', () => {
+    const resumed = { ...habit('new'), split_from: { series: 'salad', date: today }, completed_at: 100 }
+    const all = [...ctx.tasks, resumed]
+    const links = [...ctx.links, rule('new', 2.5)]
+    for (const tasks of [all, []]) {
+      const data = goalRatings({ ...ctx, tasks, links }, today, all)
+      expect(data.ratings.get(food.id)?.map((day) => day.value)).toEqual([7.5])
+    }
+    const tiny = { ...resumed, tiny: true }
+    expect(goalRatings({ ...ctx, tasks: [...ctx.tasks, tiny] }, today).entries).toEqual([])
+  })
+
   it('counts genuine zero scores, uses manual means, clamps once and excludes skips, tiny and future dates', () => {
     const tasks = [...ctx.tasks, done('salad', today), done('alcohol', '2026-01-01'),
       { ...done('alcohol', '2026-01-02'), skipped: true }, { ...done('salad', '2026-01-03'), tiny: true }, done('salad', '2026-01-06')]

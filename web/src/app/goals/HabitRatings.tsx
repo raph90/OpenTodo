@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { removeGoalLink, setGoalLink } from '../../lib/goalActions'
-import type { DailyRating } from '../../lib/goalRatings'
-import { isOpenHabit } from '../../lib/habits'
+import { ratingRoot, type DailyRating } from '../../lib/goalRatings'
+import { continuedIds, isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { Goal, GoalLink, Task } from '../../lib/types'
 import { Button, Input, Select } from '../../ui'
@@ -22,7 +22,8 @@ export function HabitRatings({ goal, tasks, links, days }: Props) {
   const [amount, setAmount] = useState('')
   const rules = links.filter((l) => !l.deleted_at && l.goal_id === goal.id && l.target_kind === 'habit_points')
   const existing = rules.find((r) => r.target_id === id)
-  const habits = tasks.filter(isOpenHabit)
+  const continued = continuedIds(tasks)
+  const habits = tasks.filter((h) => isOpenHabit(h) && !continued.has(h.id))
   return (
     <section className="mb-6 space-y-3" aria-label={t('Habit points')}>
       <h2 className="text-body font-semibold text-strong">{t('Habit points')}</h2>
@@ -37,7 +38,7 @@ export function HabitRatings({ goal, tasks, links, days }: Props) {
           setAmount(String(rules.find((r) => r.target_id === selected)?.weight ?? ''))
         }}>
           <option value="">{t('Choose a habit')}</option>
-          {habits.map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
+          {habits.map((h) => <option key={h.id} value={ratingRoot(h, tasks)}>{h.title}</option>)}
         </Select>
         <Input type="number" step="any" required aria-label={t('Points to add or subtract')} placeholder={t('± points')} className="w-24" value={amount} onChange={(e) => setAmount(e.target.value)} />
         <Button size="sm" type="submit" variant="secondary" disabled={!id || !Number(amount)}>{existing ? t('Save') : t('Add')}</Button>
