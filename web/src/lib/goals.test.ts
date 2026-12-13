@@ -557,6 +557,23 @@ describe('average goals', () => {
     expect(scoreHabitForGoal(series, rows, '2026-03-01', '2026-03-31', '2026-03-02', { weekStart: 1 })).toMatchObject({ kept: 0, total: 1 })
   })
 
+  it('nested rolling windows never reach past a deadline, either way round (review)', () => {
+    const series = mkTask({ id: 'h', habit: true, recurrence: 'every day', due: { date: '2026-12-14' } })
+    const rec = (date: string) => mkTask({ id: occurrenceId('h', date), series_id: 'h', due: { date }, completed_at: 1 })
+    const tasks = [series, rec('2026-12-05'), rec('2026-12-07'), rec('2026-12-10')]
+    // An ongoing parent (last week: 7 to 13 December) over a child that ended on 6 December: nothing in common.
+    const child = mkGoal({ id: 'c', parent_id: 'p', counts_towards_parent: true, start_date: '2026-11-01', target_date: '2026-12-06', metric_window_weeks: 1 } as Partial<Goal>)
+    const link: GoalLink = { id: 'l', goal_id: 'c', target_kind: 'habit', target_id: 'h', weight: 1, position: 0, created_at: 1, deleted_at: null, _clock: {} }
+    const inner = evaluateGoal(child, ctx(child, { tasks, links: [link] }), 'whole', '2026-12-13', new Set(), { start: '2026-12-07', end: '2026-12-13' })
+    expect(inner.items[0].detail).toBe('0/0')
+    // An ended parent (to 6 December) over an ongoing windowed child: the child's window closes on 6 December.
+    const open = mkGoal({ id: 'o', parent_id: 'p', counts_towards_parent: true, start_date: '2026-11-01', target_date: null, metric_window_weeks: 1 } as Partial<Goal>)
+    const link2 = { ...link, id: 'l2', goal_id: 'o' }
+    const ended = evaluateGoal(open, ctx(open, { tasks, links: [link2] }), 'whole', '2026-12-13', new Set(), { start: '2026-11-01', end: '2026-12-06' })
+    expect(ended.windowEnd).toBe('2026-12-06')
+    expect(ended.items[0].detail).toBe('1/2')
+  })
+
   it('a target reached on Wednesday is recorded from Thursday (review)', () => {
     const series = mkTask({ id: 'lift', habit: true, recurrence: 'every day', habit_target: 2, habit_period: 'week', due: { date: '2026-03-05' } } as Partial<Task>)
     const rec = (date: string) => mkTask({ id: occurrenceId('lift', date), series_id: 'lift', due: { date }, completed_at: 100 })
