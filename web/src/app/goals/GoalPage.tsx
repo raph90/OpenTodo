@@ -1,10 +1,11 @@
 // Per-goal dashboard (OpenSpec change goals): progress, pace, inline SVG chart
 // against the target line (GoalChart), weighted item breakdown, metric history + log form,
 // sub-goals, and period switcher (week, month, quarter, year, whole goal).
-import { useState, type FormEvent } from 'react'
-import { deleteGoal, logGoalMetric, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
+import { useState } from 'react'
+import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
 import { goalChart } from '../../lib/goalChart'
-import type { GoalPeriod } from '../../lib/goals'
+import { composing } from '../../lib/composeKey'
+import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
@@ -14,6 +15,7 @@ import { useToday } from '../useViews'
 import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
+import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
 
 const PERIODS: { id: GoalPeriod; label: () => string }[] = [
@@ -30,8 +32,6 @@ export function GoalPage({ id }: { id: string }) {
   const goal = model.goals.find((g) => g.id === id)
   const [period, setPeriod] = useState<GoalPeriod>('whole')
   const [editing, setEditing] = useState(false)
-  const [metricVal, setMetricVal] = useState('')
-  const [metricNote, setMetricNote] = useState('')
   const [linkKind, setLinkKind] = useState<'habit' | 'project' | 'label'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
@@ -47,19 +47,11 @@ export function GoalPage({ id }: { id: string }) {
 
   const ev = model.evaluate(goal, period)
   const pct = Math.round(ev.progress * 100)
+  const overdue = goal.target_date && goal.target_date < today && !ev.onPace
   const expPct = Math.round(ev.expectedPace * 100)
-  const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
 
-  const submitMetric = (e: FormEvent) => {
-    e.preventDefault()
-    if (metricVal === '' || Number.isNaN(Number(metricVal))) return
-    act((async () => {
-      await logGoalMetric(goal.id, today, Number(metricVal), metricNote.trim())
-      setMetricVal('')
-      setMetricNote('')
-    })())
-  }
+  const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.created_at - a.created_at)
 
   const chart = goalChart(goal, model.entries, ev, today, period)
 
@@ -90,7 +82,7 @@ export function GoalPage({ id }: { id: string }) {
         </div>
         <div className="surface-card p-3">
           <dt className="text-meta text-muted">{t('Pace')}</dt>
-          <dd className="text-display text-strong" data-goal-pace>{ev.onPace ? t('On pace') : t('Behind pace')}</dd>
+          <dd className="text-display text-strong" data-goal-pace>{overdue ? t('Past deadline') : ev.onPace ? t('On pace') : t('Behind pace')}</dd>
           <span className="text-meta text-muted">{t('Expected {n}%', { n: expPct })}</span>
         </div>
         <div className="surface-card p-3">
@@ -112,7 +104,11 @@ export function GoalPage({ id }: { id: string }) {
               <li key={item.id} className="surface-card flex items-center justify-between gap-3 px-3 py-2">
                 <div className="min-w-0">
                   <span className="block truncate text-body text-default">{item.label}</span>
-                  <span className="text-meta text-muted">{item.kind} · {item.detail} · {t('weight {w}', { w: item.weight })}</span>
+                  {item.kind === 'subgoal' ? (
+                    <SubgoalWeight key={`${goal.id}:${item.weight}`} parentId={goal.id} item={item} />
+                  ) : (
+                    <span className="text-meta text-muted">{item.kind} · {item.detail} · {t('weight {w}', { w: item.weight })}</span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-body font-medium tabular-nums text-strong">{Math.round(item.score * 100)}%</span>
@@ -153,32 +149,14 @@ export function GoalPage({ id }: { id: string }) {
         </form>
       </section>
 
-      {goal.metric_kind && (
-        <section className="mb-6" aria-label={t('Metric history')}>
-          <h2 className="mb-2 text-meta font-medium text-muted">{t('Metric history')}</h2>
-          <form onSubmit={submitMetric} className="mb-3 flex flex-wrap items-center gap-2">
-            <Input type="number" step="any" value={metricVal} onChange={(e) => setMetricVal(e.target.value)} placeholder={goal.metric_unit || t('Value')} className="w-28" />
-            <Input value={metricNote} onChange={(e) => setMetricNote(e.target.value)} placeholder={t('Note (optional)')} className="w-56" />
-            <Button type="submit" size="sm" variant="primary">{t('Log entry')}</Button>
-          </form>
-          <ul className="space-y-1">
-            {entries.map((e) => (
-              <li key={e.id} className="flex items-center justify-between rounded-control px-2 py-1 text-meta">
-                <span className="tabular-nums text-muted">{e.date}</span>
-                <span className="font-medium tabular-nums text-default">{e.value} {goal.metric_unit}</span>
-                <span className="truncate text-muted">{e.note}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}
 
       {subGoals.length > 0 && (
         <section aria-label={t('Sub-goals')}>
           <h2 className="mb-2 text-meta font-medium text-muted">{t('Sub-goals')}</h2>
           <ul className="space-y-1.5">
             {subGoals.map((sg) => {
-              const sev = model.evaluate(sg, period)
+              const sev = model.evaluate(sg, subgoalPeriod(goal, sg, period))
               return (
                 <li key={sg.id}>
                   <button type="button" onClick={() => navigate({ view: 'goals', id: sg.id })} className="surface-card flex w-full items-center justify-between px-3 py-2 text-start hover:bg-hover">
@@ -192,7 +170,30 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm goal={goal} goals={model.goals} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm entries={entries} goal={goal} goals={model.goals} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
+  )
+}
+
+function SubgoalWeight({ parentId, item }: { parentId: string; item: GoalItemScore }) {
+  const [value, setValue] = useState(String(item.weight))
+  const changed = Number(value) !== item.weight
+  return (
+    <form className="mt-1 flex flex-wrap items-center gap-2" onSubmit={(e) => {
+      e.preventDefault()
+      const weight = Number(value)
+      if (changed && Number.isSafeInteger(weight) && weight > 0) act(setGoalLink(parentId, 'subgoal', item.id, weight))
+    }}>
+      <label className="flex items-center gap-2 text-meta text-muted">
+        {t('Weight')}
+        <Input type="number" min={1} step={1} required className="w-20" aria-label={t('Weight for {name}', { name: item.label })}
+          value={value} onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (composing(e)) return
+            if (e.key === 'Escape') setValue(String(item.weight))
+          }} />
+      </label>
+      {changed && <Button type="submit" variant="secondary" size="sm">{t('Save weight')}</Button>}
+    </form>
   )
 }

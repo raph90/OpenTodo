@@ -8,6 +8,8 @@
 // Lines with a left or right offset say `// physical:` (the time axis runs left to right in the dir="ltr" box, arabic-rtl D8).
 import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from 'react'
 import { daysBetweenISO, formatShort } from '../../lib/dates'
+import { formatMinutes } from '../../lib/duration'
+import { DURATION_UNIT } from '../../lib/goals'
 import type { GoalChart as Chart } from '../../lib/goalChart'
 import { currentLocale, t } from '../../lib/i18n'
 
@@ -16,6 +18,7 @@ const num = (v: number, compact = false) =>
 
 /** A value in the chart's unit: "67 kg", "40 %" (the locale's percent). */
 function chartValue(c: Pick<Chart, 'percent' | 'unit'>, v: number, compact = false): string {
+  if (c.unit === DURATION_UNIT) return formatMinutes(v)
   if (c.percent) return new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(v / 100)
   return c.unit ? `${num(v, compact)} ${c.unit}` : num(v, compact)
 }
@@ -24,7 +27,9 @@ function chartValue(c: Pick<Chart, 'percent' | 'unit'>, v: number, compact = fal
 function chartStatus(c: Chart): string {
   const { now, pace, delta, state } = c.status
   const parts: string[] = []
-  parts.push(now === null ? t('No entries yet') : t('Today {value}', { value: chartValue(c, now) }))
+  if (now === null) parts.push(t('No entries yet'))
+  else if (c.milestone) parts.push(t('Best {value}', { value: chartValue(c, now) }))
+  else parts.push(t('Today {value}', { value: chartValue(c, now) }))
   if (pace !== null && state !== 'reached') parts.push(c.level ? t('target {value}', { value: chartValue(c, pace) }) : t('on pace {value}', { value: chartValue(c, pace) }))
   if (state === 'reached') parts.push(t('target reached'))
   else if (state === 'on') parts.push(t('on target'))
@@ -105,7 +110,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
         <div className="relative w-12 shrink-0 text-end text-hint tabular-nums text-muted" aria-hidden="true" data-goal-y>
           {c.ticks.map((v, i) => (
             <span key={v} className="absolute inset-e-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${y(v)}%` }}>
-              {i === c.ticks.length - 1 ? chartValue(c, v, true) : c.percent ? num(v) : num(v, true)}
+              {c.unit === DURATION_UNIT || i === c.ticks.length - 1 ? chartValue(c, v, true) : c.percent ? num(v) : num(v, true)}
             </span>
           ))}
         </div>

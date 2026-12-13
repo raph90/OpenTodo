@@ -12,6 +12,12 @@ order: 52
 
 A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") whose progress updates automatically from the habits, projects and labels you already track in OpenTodo, plus an optional hand-logged metric for quantities no task can measure.
 
+## Set a success target
+
+For a goal measured by linked items, set **Success target (%)** to a whole percentage from 1 to 100. For example, with a target of 80%, four completed items out of five equally weighted items reach the target. The chart shows a horizontal line at 80% and progress stays at 80%. You can still mark the goal done yourself.
+
+Clear the percentage to restore the usual pace line. Manual metrics use their own targets.
+
 ## Turn Goals on or off
 
 **Settings → Features → Goals** turns Goals on or off for your account on every device. It is off by default and independent of Habits. Off hides the Goals space and trackers without deleting any goal.
@@ -22,11 +28,27 @@ A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") w
 - **Today trackers**: enable **Pin tracker to Today** on a goal to show a compact progress tracker on Today.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 
+## Track time
+
+Select a manual metric and turn on **Hours and minutes**. Enter hours and minutes separately for the start, target and each reading. For example, enter 7 hours and 30 minutes for sleep, or just 45 minutes for reading. Totals can exceed 24 hours.
+
+Time goals store whole minutes. You can also switch an existing goal measured in `min` to this display if the readings, start and target are nonnegative whole minutes. Other units with recorded readings keep their numeric format.
+
+## Correct a metric entry
+
+In **Metric history**, choose a date, enter the value and an optional note, then select **Log entry**. The date defaults to today. To correct an earlier reading, select **Edit** beside it, change the date, value or note and select **Save**. To remove it, select **Edit** and then **Delete** and confirm.
+
 ## How progress is calculated
 
 - **Habits**: share of completed periods kept between the window's start and end dates, using the habit's own kept rule (no carry-over, current period excluded until it ends).
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
 - **Metrics**: total (entries add up), latest value (towards target, up or down), or running average (periods kept above or below a threshold).
-- **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent; narrowing a parent's dates clamps its sub-goals' dates to fit.
+- **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
 
 Every goal computes its weighted average (capped at 100%), compares it against elapsed time (**On pace** / **Behind pace**), plots progress vs pace, and lets you switch the window between **Week**, **Month**, **Quarter**, **Year**, and **Whole goal**. Calendar views show the entire current period, with weeks starting on Monday. Only active goal dates count towards progress.
+
+## Milestones in ongoing goals
+
+For a target like a 90 kg deadlift, choose **Reach a target**, set your start and target, and enable **Counts towards parent**. The best reading towards that target counts, even if a later reading is lower. Choose **Latest value** to track what you maintain instead. For either, a contributing sub-goal can still record progress after its deadline.
+
+An ongoing parent uses a dated child's whole progress even in a weekly or monthly view. A child with an 80% success target contributes half its weight at 40% and its full weight at 80% or higher. Its own page still shows the actual percentage.

@@ -185,12 +185,6 @@ export function useSlotOf(task: Pick<Task, 'id' | 'due' | 'deleted_at' | 'comple
   return useMemo(() => (slots.length && !task.due?.time ? slotOf(task, slots) : null), [slots, task])
 }
 
-/** A predicate for list models: whether a task shows a slot's start in its time column. */
-export function useSlotted(): (task: Pick<Task, 'id' | 'due' | 'deleted_at'>) => boolean {
-  const slots = useSlots()
-  return useMemo(() => (task) => slots.length > 0 && !task.due?.time && slotOf(task, slots) !== null, [slots])
-}
-
 /**
  * For list orders (OpenSpec change slot-list-order D1): the start of the slot that shows a task
  * without a due time, the same slot as its time column, else null; null when there are no slots.

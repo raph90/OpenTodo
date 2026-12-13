@@ -41,7 +41,7 @@ import { hasTimeColumn } from '../../lib/rowTime'
 import { useUnusedSlots } from '../../lib/rowSlots'
 import { useRowLinks } from '../useCommentCounts'
 import { localDueOf } from '../../lib/dates'
-import { useSlotStart, useSlotted, useSlotViews } from '../../lib/slots'
+import { useSlotStart, useSlotViews } from '../../lib/slots'
 import { useWaitingFold } from './waitingFoldStore'
 import type { Route } from '../router'
 import { useApplicableFields, useFieldDefs, useFieldPlacement } from '../useFields'
@@ -439,9 +439,8 @@ export function useListModel(route: ListRoute, userId?: string) {
   const siblingPos = useMemo(() => siblingPositions(groups), [groups])
   // The time column (rows-v2 D2): one fact of the whole list, from its visible rows; cards have none.
   // A task a calendar slot holds shows the slot's start there (calendar-slots D8).
-  const slotted = useSlotted()
   const rowTasks = useMemo(() => rows.map((r) => r.task), [rows])
-  const timeColumn = useMemo(() => !board && hasTimeColumn(rowTasks, slotted, { parts: route.view !== 'project' }), [board, rowTasks, slotted, route.view])
+  const timeColumn = useMemo(() => !board && hasTimeColumn(rowTasks, (task) => slotStart?.(task) != null, { parts: route.view !== 'project' }), [board, rowTasks, slotStart, route.view])
   // The property column's slots no row uses (sidebar-brand-and-row-grid D2): one fact of the whole list, like the time column.
   // A row under a heading that names its day shows no date words (Upcoming's days): its date slot stays empty.
   const dateShown = useMemo(() => dateShownOf(rows, timeColumn), [rows, timeColumn])

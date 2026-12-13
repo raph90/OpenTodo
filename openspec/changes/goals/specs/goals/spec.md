@@ -32,14 +32,31 @@ A goal MAY reference a `parent_id` and set `counts_towards_parent`. A sub-goal's
 - **THEN** the sub-goal's target date is clamped to the parent's target date in the same batch
 
 ### Requirement: Goal links and weights
-The system SHALL store personal `goal_link` entities (`goal_id`, `target_kind` in `habit`, `project`, `label`, `target_id`, `weight` defaulting to 1, `created_at`, `deleted_at`) so a goal can link any number of habits, projects and labels. Links SHALL be creatable, re-weighted and removable offline, sync to the author's devices only, and converge by last-writer-wins.
+The system SHALL store personal `goal_link` entities (`goal_id`, `target_kind` in `habit`, `project`, `label`, `subgoal`, `target_id`, `weight` defaulting to 1, `created_at`, `deleted_at`) so a goal can link any number of habits, projects and labels. Links SHALL be creatable, re-weighted and removable offline, sync to the author's devices only, and converge by last-writer-wins.
+
+#### Scenario: Weight a contributing sub-goal
+- **WHEN** a user assigns a positive integer weight to a contributing sub-goal in the parent's breakdown
+- **THEN** progress uses that weight once for the current parent and defaults to 1 without a live weight link
+- **AND** moving, deleting or excluding the child stops its contribution to that parent
 
 #### Scenario: Linking a habit and a project with custom weights
 - **WHEN** a user links a habit with weight 2 and a project with weight 1 to a goal
 - **THEN** both links persist offline, sync to other devices, and weight the habit twice as heavily as the project
 
 ### Requirement: Manual metric entries
-For a goal configured with a manual metric (`total`, `latest`, or `running_average`, with start value, target value, unit, and optional threshold/window), the system SHALL store personal `goal_metric_entry` entities (`goal_id`, `date`, `value`, `note` content, `created_at`, `deleted_at`). Entries SHALL work offline, sync to the author's devices only, converge by last-writer-wins, encrypt `note` under E2EE, and appear in the goal's metric history.
+For a goal configured with a manual metric (`total`, `latest`, `milestone`, or `running_average`, with start value, target value, unit, and optional threshold/window), the system SHALL store personal `goal_metric_entry` entities (`goal_id`, `date`, `value`, `note` content, `created_at`, `deleted_at`). Entries SHALL work offline, sync to the author's devices only, converge by last-writer-wins, encrypt `note` under E2EE, and appear in the goal's metric history.
+
+#### Scenario: Track elapsed time
+- **WHEN** a user chooses hours and minutes for a manual metric
+- **THEN** start, target and entries accept nonnegative whole hours and minutes, including durations over 24 hours
+- **AND** the app stores whole minutes, keeps the selected scoring method and shows durations in history, breakdown and chart
+- **AND** ordinary numeric goals keep their existing units and values
+
+#### Scenario: Correct metric history
+- **WHEN** a user records a past date, edits an entry's date, value or note, or confirms deletion
+- **THEN** the goal history, chart and progress update offline and sync through the existing entry operations
+- **AND** an edit preserves the entry identity and creation time, writing only changed fields
+- **AND** new entries default to today and cannot be dated in the future
 
 #### Scenario: Logging a metric entry offline
 - **WHEN** a user logs a weight entry while offline and syncs later
@@ -47,6 +64,22 @@ For a goal configured with a manual metric (`total`, `latest`, or `running_avera
 
 ### Requirement: Derived progress calculation
 Each linked item SHALL score 0–100% locally on the device: habits by share of completed periods kept (no carry-over, current period excluded); projects and labels by `completed / (completed + open)`; metrics by movement from start to target (`total` or `latest`) or periods kept vs threshold (`running_average`); and sub-goals by child progress when `counts_towards_parent` is on. Goal progress SHALL be the weighted average capped at 100%, or 0%/100% by `done_at` when unlinked.
+
+#### Scenario: Credit sub-goal success
+- **WHEN** a contributing child has a success target of 80% and its progress is 40%
+- **THEN** it contributes half its weight and earns full credit at 80%, while retaining its own actual percentage
+
+#### Scenario: Dated milestone in an ongoing goal
+- **WHEN** an ongoing parent includes a dated sub-goal
+- **THEN** it counts the child's whole progress across calendar views
+- **AND** Reach a target uses the best retained reading towards the target, while Latest value uses the most recent reading
+- **AND** missing a deadline flags unfinished progress without resetting it or preventing later readings from counting
+
+#### Scenario: Set a linked-item success target
+- **WHEN** a user sets a success percentage from 1 to 100 for a goal measured by linked items
+- **THEN** its chart shows a horizontal target at that percentage and its status compares actual weighted progress with that target
+- **AND** reaching the threshold leaves the actual percentage and manual completion state unchanged
+- **AND** clearing the target restores the default pace line and manual metrics keep their own targets
 
 #### Scenario: Habit progress does not reward bunching
 - **WHEN** a "3 times a week" habit has 3 check-ins in week 1 and 1 check-in in week 2

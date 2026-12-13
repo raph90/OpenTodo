@@ -2,6 +2,8 @@
 // GitHub issue #2121: the system's Back from a task page (Android's back gesture, the
 // browser's Back) returns to the list where it was scrolled, like the page's own Back.
 import { afterEach, expect, it } from 'vitest'
+import { resetPanel, setPanelTaskId } from './panel'
+import { navigate } from './router'
 import { openTaskPage, settleTrail, taskTrail } from './taskTrail'
 
 afterEach(() => { document.body.innerHTML = '' })
@@ -40,4 +42,18 @@ it('another page reached from the task page keeps its own position', async () =>
   await frame()
   await frame()
   expect(content.scrollTop).toBe(0)
+})
+
+it('keeps Open as a task through both occurrence scopes, only for the same habit', () => {
+  resetPanel()
+  navigate({ view: 'task', id: 'read', asTask: true })
+  const depth = history.length
+  setPanelTaskId('read', '2026-12-12')
+  expect(location.pathname + location.search).toBe('/task/read?as=task')
+  setPanelTaskId('read')
+  expect(location.pathname + location.search).toBe('/task/read?as=task')
+  expect(history.length).toBe(depth)
+  setPanelTaskId('other')
+  expect(location.pathname + location.search).toBe('/task/other')
+  resetPanel()
 })

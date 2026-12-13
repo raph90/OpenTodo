@@ -1,9 +1,13 @@
 // Pure device-side goal progress, pace, chart data and period windowing
 // (OpenSpec change goals, design D2). Works 100% offline from local rows.
 import { addDaysISO } from './dates'
+import { formatMinutes } from './duration'
 import { dayStateOf } from './habitDay'
 import { habitRowsOf, habitTarget, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task } from './types'
+
+// Duration readings, starts and targets use the existing numeric fields in minutes.
+export const DURATION_UNIT = 'h:mm'
 
 export type GoalPeriod = 'week' | 'month' | 'quarter' | 'year' | 'whole'
 
@@ -155,7 +159,21 @@ export function scoreTasksForGoal(tasks: readonly Task[], predicate: (t: Task) =
   return { score: total > 0 ? clamp01(done / total) : 0, done, total }
 }
 
-/** Score a manual metric goal (total, latest, or running_average). */
+// A milestone keeps its best reading. A dated latest-value subgoal can be maintained past its deadline.
+export function carriesReading(goal: Goal): boolean {
+  return goal.metric_kind === 'milestone' || (goal.metric_kind === 'latest' && !!goal.parent_id && goal.counts_towards_parent)
+}
+
+export function nextReading(goal: Goal, previous: number | undefined, value: number): number {
+  if (previous === undefined || goal.metric_kind !== 'milestone') return value
+  return (goal.metric_target ?? 0) < (goal.metric_start ?? 0) ? Math.min(previous, value) : Math.max(previous, value)
+}
+
+export function subgoalPeriod(parent: Goal, child: Goal, period: GoalPeriod): GoalPeriod {
+  return !parent.target_date && (child.target_date || carriesReading(child)) ? 'whole' : period
+}
+
+/** Score a manual metric goal. */
 export function scoreMetricForGoal(
   goal: Goal,
   entries: readonly GoalMetricEntry[],
@@ -163,6 +181,7 @@ export function scoreMetricForGoal(
   end: string,
 ): { score: number; detail: string } {
   const unit = goal.metric_unit ? ` ${goal.metric_unit}` : ''
+  const display = (value: number) => goal.metric_unit === DURATION_UNIT ? formatMinutes(value) : `${value}${unit}`
   const live = entries
     .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && e.date <= end)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
@@ -174,15 +193,15 @@ export function scoreMetricForGoal(
     const sum = live.reduce((acc, e) => acc + e.value, 0)
     const denom = mTarget - mStart
     const score = denom === 0 ? (sum >= mTarget ? 1 : 0) : clamp01((sum - mStart) / denom)
-    return { score, detail: `${sum}${unit} / ${mTarget}${unit}` }
+    return { score, detail: `${display(sum)} / ${display(mTarget)}` }
   }
 
-  if (goal.metric_kind === 'latest') {
-    if (live.length === 0) return { score: 0, detail: `– / ${mTarget}${unit}` }
-    const latest = live[live.length - 1].value
+  if (goal.metric_kind === 'latest' || goal.metric_kind === 'milestone') {
+    if (live.length === 0) return { score: 0, detail: `– / ${display(mTarget)}` }
+    const latest = live.reduce((v, e) => nextReading(goal, v, e.value), live[0].value)
     const denom = mTarget - mStart
     const score = denom === 0 ? (latest === mTarget ? 1 : 0) : clamp01((latest - mStart) / denom)
-    return { score, detail: `${latest}${unit} → ${mTarget}${unit}` }
+    return { score, detail: `${display(latest)} → ${display(mTarget)}` }
   }
 
   if (goal.metric_kind === 'running_average') {
@@ -211,6 +230,11 @@ export function scoreMetricForGoal(
   return { score: 0, detail: '' }
 }
 
+export function successPercent(goal: Goal): number | null {
+  const value = goal.success_percent
+  return !goal.metric_kind && value != null && value >= 1 && value <= 100 ? value : null
+}
+
 export function evaluateGoal(
   goal: Goal,
   ctx: GoalEvalContext,
@@ -221,7 +245,9 @@ export function evaluateGoal(
   const { start, end } = periodWindow(goal, period, today)
   const totalDays = Math.max(1, daysBetween(start, end))
   const elapsed = daysBetween(start, today)
-  const expectedPace = today < start ? 0 : today >= end ? 1 : clamp01(elapsed / totalDays)
+  const threshold = successPercent(goal)
+  const expectedPace = threshold !== null ? threshold / 100
+    : today < start ? 0 : today >= end ? 1 : clamp01(elapsed / totalDays)
 
   if (visited.has(goal.id)) {
     return { progress: 0, expectedPace, onPace: true, windowStart: start, windowEnd: end, items: [] }
@@ -233,9 +259,13 @@ export function evaluateGoal(
   const rowsOf = habitRowsOf(ctx.tasks)
   const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
+  const childWeights = new Map<string, number>()
   for (const link of myLinks) {
     const weight = link.weight > 0 ? link.weight : 1
-    if (link.target_kind === 'habit') {
+    if (link.target_kind === 'subgoal') {
+      // The parent relationship determines membership. A link supplies only its weight.
+      childWeights.set(link.target_id, weight)
+    } else if (link.target_kind === 'habit') {
       const series = ctx.tasks.find((t) => t.id === link.target_id && !t.deleted_at)
       if (!series) continue
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts)
@@ -254,14 +284,18 @@ export function evaluateGoal(
   }
 
   if (goal.metric_kind) {
-    const r = scoreMetricForGoal(goal, ctx.entries, start, end)
+    const r = carriesReading(goal)
+      ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today)
+      : scoreMetricForGoal(goal, ctx.entries, start, end)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', score: r.score, weight: 1, detail: r.detail })
   }
 
   const children = ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
   for (const child of children) {
-    const ev = evaluateGoal(child, ctx, period, today, nextVisited)
-    items.push({ id: child.id, kind: 'subgoal', label: child.title, score: ev.progress, weight: 1, detail: `${Math.round(ev.progress * 100)}%` })
+    const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited)
+    const target = successPercent(child) ?? 100
+    const score = clamp01(ev.progress * 100 / target)
+    items.push({ id: child.id, kind: 'subgoal', label: child.title, score, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })
   }
 
   let progress = 0
@@ -272,7 +306,7 @@ export function evaluateGoal(
     progress = wSum > 0 ? clamp01(items.reduce((a, x) => a + x.score * x.weight, 0) / wSum) : 0
   }
 
-  const onPace = goal.done_at > 0 || progress >= expectedPace - 0.001
+  const onPace = goal.done_at > 0 || progress >= expectedPace - (threshold === null ? 0.001 : Number.EPSILON)
 
   return { progress, expectedPace, onPace, windowStart: start, windowEnd: end, items }
 }

@@ -76,6 +76,15 @@ describe('goals scoring & actions', () => {
     expect(ev.progress).toBeCloseTo(2 / 3)
     expect(ev.onPace).toBe(true)
 
+    const weight = { ...links[0], id: 'w', target_kind: 'subgoal', target_id: 'c', weight: 3 }
+    const ctx = { goals: [parent, child], links: [...links, weight], entries: [], tasks, projects: [proj], labels: [] }
+    const weighted = evaluateGoal(parent, ctx, 'whole', '2026-04-01')
+    expect(weighted.items).toHaveLength(2)
+    expect(weighted.progress).toBeCloseTo(4 / 5)
+    expect(evaluateGoal(parent, { ...ctx, goals: [parent, { ...child, counts_towards_parent: false }] }).progress).toBe(0.5)
+    expect(evaluateGoal(parent, { ...ctx, goals: [parent, { ...child, parent_id: 'other' }] }).progress).toBe(0.5)
+    expect(evaluateGoal(parent, { ...ctx, links: [...links, { ...weight, deleted_at: 1 }] }).progress).toBeCloseTo(2 / 3)
+
     const clamps = planSubGoalDateClamps('p', '2026-02-01', '2026-05-01', [parent, child])
     expect(clamps).toEqual([{ entity: 'goal', entityId: 'c', patch: { start_date: '2026-02-01', target_date: '2026-05-01' } }])
   })
@@ -171,6 +180,67 @@ describe('goalChart: the progress chart against its target line', () => {
     expect(c.target).toEqual([{ date: '2026-01-01', value: 80 }, { date: '2026-02-12', value: 80 }])
     expect(c.actual.map((p) => p.value)).toEqual([84, 81])
     expect(c.status.state).toBe('behind')
+  })
+
+  it('measures linked progress against a level target without rescaling it', () => {
+    const goal = mkGoal({ success_percent: 80 })
+    const children = Array.from({ length: 5 }, (_, i) => mkGoal({
+      id: String(i), parent_id: goal.id, counts_towards_parent: true, done_at: i < 4 ? 1 : 0,
+    }))
+    const ctx = { goals: [goal, ...children], links: [], tasks: [], entries: [], labels: [], projects: [] }
+    const today = '2026-03-10'
+    const ev = evaluateGoal(goal, ctx, 'whole', today)
+    expect(ev).toMatchObject({ progress: 0.8, expectedPace: 0.8, onPace: true })
+    const chart = goalChart(goal, [], ev, today)
+    expect(chart.target.map((p) => p.value)).toEqual([80, 80])
+    expect(chart).toMatchObject({ level: true, targetValue: 80, targetDate: null, status: { state: 'reached', now: 80 } })
+    const ongoing = { ...goal, target_date: null, success_percent: 90 }
+    const below = evaluateGoal(ongoing, ctx, 'month', today)
+    expect(below.onPace).toBe(false)
+    expect(goalChart(ongoing, [], below, today, 'month').status).toMatchObject({ state: 'behind', delta: -10 })
+    const manual = { ...goal, metric_kind: 'latest', metric_target: 10 }
+    expect(goalChart(manual, [], win(manual, today), today).targetValue).toBe(10)
+    expect(evaluateGoal(manual, ctx, 'whole', today).expectedPace).toBeLessThan(0.5)
+  })
+
+  it('credits a child relative to its success target without inflating the child score', () => {
+    const parent = mkGoal({ id: 'health', target_date: null })
+    const child = mkGoal({ parent_id: parent.id, counts_towards_parent: true, success_percent: 80 })
+    const leaves = Array.from({ length: 5 }, (_, i) => mkGoal({ id: String(i), parent_id: child.id, counts_towards_parent: true, done_at: i < 2 ? 1 : 0 }))
+    const ctx = { goals: [parent, child, ...leaves], entries: [], links: [], tasks: [], labels: [], projects: [] }
+    expect(evaluateGoal(child, ctx).progress).toBe(0.4)
+    expect(evaluateGoal(parent, ctx).progress).toBe(0.5)
+    leaves[2].done_at = leaves[3].done_at = 1
+    expect(evaluateGoal(parent, ctx).progress).toBe(1)
+    leaves[4].done_at = 1
+    expect(evaluateGoal(parent, ctx).items[0].score).toBe(1)
+  })
+
+  it('keeps dated lifts across weeks and counts a late personal best until corrected', () => {
+    const parent = mkGoal({ id: 'health', target_date: null })
+    const lift = mkGoal({ parent_id: parent.id, counts_towards_parent: true, metric_kind: 'milestone', metric_start: 60, metric_target: 90 })
+    const ctx = { goals: [parent, lift], entries: [entry('2026-03-10', 75)], links: [], tasks: [], labels: [], projects: [] }
+    const today = '2026-08-15'
+    const progress = () => evaluateGoal(parent, ctx, 'week', today).progress
+    expect(progress()).toBe(0.5)
+    ctx.entries.push(entry('2026-07-01', 90), entry('2026-07-10', 81))
+    expect(progress()).toBe(1)
+    const ev = evaluateGoal(lift, ctx, 'whole', today)
+    const chart = goalChart(lift, ctx.entries, ev, today)
+    expect(chart.status).toMatchObject({ now: 90, state: 'reached' })
+    expect(chart.targetDate).toBe('2026-06-30')
+    expect(chart.end >= '2026-07-10').toBe(true)
+    const week = goalChart(lift, ctx.entries, evaluateGoal(lift, ctx, 'week', today), today, 'week')
+    expect(week.milestone).toBe(true)
+    expect(week.target).toEqual([{ date: week.start, value: 90 }, { date: week.end, value: 90 }])
+    lift.metric_kind = 'latest'
+    expect(progress()).toBeCloseTo(0.7)
+    lift.metric_kind = 'milestone'
+    ctx.entries[1].deleted_at = 1
+    expect(progress()).toBeCloseTo(0.7)
+    lift.metric_start = 90
+    lift.metric_target = 60
+    expect(progress()).toBe(0.5)
   })
 
   it('non-metric: progress today from 0 at the start, against 0 to 100% across the window', () => {
