@@ -216,7 +216,8 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
       const better = s.direction === 'below' ? (before === null ? after <= s.target : after < before) : (before === null ? after >= s.target : after > before)
       if (better) {
         if (drop) buckets.shift()
-        buckets.push({ start: cur, end: addDaysISO(cur, 6), value: v, filled: false, rolling: null })
+        // Dated at its last counted day, so a chart never plots it after today or the deadline.
+        buckets.push({ start: cur, end: last, value: v, filled: false, rolling: null })
         if (buckets[0].start > from) from = buckets[0].start
         if (last > to) to = last
       }

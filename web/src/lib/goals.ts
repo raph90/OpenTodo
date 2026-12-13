@@ -120,7 +120,7 @@ export function scoreHabitForGoal(
   const target = habitTarget(series)
   if (target) {
     // Group completed days into calendar weeks (Mon..Sun) or months; the one holding today counts once its target is met.
-    const buckets = new Map<string, { kept: number; periodEnd: string }>()
+    const buckets = new Map<string, { kept: number; periodEnd: string; reached: string | null }>()
     const span = Math.min(daysBetween(start, cutoff), 730)
     for (let i = 0; i <= span; i++) {
       const date = addDaysISO(start, i)
@@ -137,9 +137,10 @@ export function scoreHabitForGoal(
         const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))
         periodEnd = last.toISOString().slice(0, 10)
       }
-      const b = buckets.get(key) ?? { kept: 0, periodEnd }
+      const b = buckets.get(key) ?? { kept: 0, periodEnd, reached: null }
       const st = dayStateOf(series, rows, date, today, opts)
       if (st === 'done' || st === 'tiny') b.kept++
+      if (!b.reached && b.kept >= target.target) b.reached = date
       buckets.set(key, b)
     }
     let keptPeriods = 0
@@ -150,7 +151,8 @@ export function scoreHabitForGoal(
       if (b.periodEnd >= today && !met) continue
       if (met) keptPeriods++
       closed++
-      record?.(addDaysISO(b.periodEnd, 1), keptPeriods / closed)
+      // A kept period counts from the day after its target was reached; a missed one from its close.
+      record?.(addDaysISO(b.reached ?? b.periodEnd, 1), keptPeriods / closed)
     }
     return { score: closed > 0 ? clamp01(keptPeriods / closed) : 0, kept: keptPeriods, total: closed }
   }
@@ -289,9 +291,11 @@ export function evaluateGoal(
   // A window on a goal measured by linked items: the last 7×N days up to today, within its dates (goal-live-progress D3).
   const windowed = !goal.metric_kind && goal.metric_window_weeks > 0 && period === 'whole'
   if (windowed) {
-    const first = addDaysISO(today, 1 - 7 * Math.floor(goal.metric_window_weeks))
+    // An ended goal's window closes at its deadline, never after it.
+    const anchor = end < today ? end : today
+    const first = addDaysISO(anchor, 1 - 7 * Math.floor(goal.metric_window_weeks))
     if (first > start) start = first
-    if (today < end) end = today
+    end = anchor
   }
   if (within) {
     if (within.start > start) start = within.start
