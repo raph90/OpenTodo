@@ -291,8 +291,9 @@ export function evaluateGoal(
   // A window on a goal measured by linked items: the last 7×N days up to today, within its dates (goal-live-progress D3).
   const windowed = !goal.metric_kind && goal.metric_window_weeks > 0 && period === 'whole'
   if (windowed) {
-    // An ended goal's window closes at its deadline, never after it.
-    const anchor = end < today ? end : today
+    // An ended goal's window closes at its deadline, never after it, nor after its parent's.
+    let anchor = end < today ? end : today
+    if (within && within.end < anchor) anchor = within.end
     const first = addDaysISO(anchor, 1 - 7 * Math.floor(goal.metric_window_weeks))
     if (first > start) start = first
     end = anchor
@@ -301,7 +302,8 @@ export function evaluateGoal(
     if (within.start > start) start = within.start
     if (within.end < end) end = within.end
   }
-  if (end < start) end = start
+  // An empty intersection stays empty (it ends the day before it starts), so no day outside both is scored.
+  if (end < start) end = addDaysISO(start, -1)
   const averaging = isAverageGoal(goal)
   // The axis can be a single week, but a dated measurement still has its original deadline.
   const pace = hasDeadlinePace(goal) ? periodWindow(dates, 'whole', today) : { start, end }
