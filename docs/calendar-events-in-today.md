@@ -37,7 +37,7 @@ On a day without events, nothing is shown. Events of a calendar you disabled und
 
 ## Hide an event
 
-Open an event (or hold it on a phone) and choose **Hide this event**; a repeating event also offers **Hide every** and its name. It leaves Today, Upcoming and the calendar on all your devices, with **Undo**, and still counts as busy for free time. A single event shows again a week after its day; a series stays hidden until you choose **Show** under **Calendars** › **Hidden events** in the calendar.
+Open an event (or hold it on a phone) and choose **Hide this event**; a repeating event also offers **Hide every** and its name. It leaves Today, Upcoming and the calendar on all your devices, with **Undo**, and still counts as busy for free time. A single event shows again a week after its day. To restore an event or series earlier, open **Hidden events** from Today’s menu or the calendar’s **Calendars** menu and choose **Show**.
 
 ## In Upcoming
 

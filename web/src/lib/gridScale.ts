@@ -2,10 +2,12 @@
 // the hour height as px per minute, and the maths that keeps the pointer's minute in place.
 // lib never imports app (web layering): grid.ts's PX_PER_MIN is defined from DEFAULT_SCALE instead.
 
-export const MIN_SCALE = 0.4
-export const MAX_SCALE = 2.4
+import { DEFAULT_GRID_PREFS, MAX_HOUR_PX, MIN_HOUR_PX } from './calendar'
+
+export const MIN_SCALE = MIN_HOUR_PX / 60
+export const MAX_SCALE = MAX_HOUR_PX / 60
 /** Upstream's 48 px an hour. */
-export const DEFAULT_SCALE = 0.8
+export const DEFAULT_SCALE = DEFAULT_GRID_PREFS.hourHeight / 60
 
 export function clampScale(s: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, s))

@@ -12,6 +12,10 @@ order: 63
 
 Two ways to plan faster in [Day, Week, Month and Plan](calendar-views.md): add a task right where it belongs, and colour tasks by what matters to you.
 
+## Zoom the time grid
+
+In Day or Week, pinch the grid or hold **Ctrl** or **⌘** while scrolling. The time under the pointer stays in place. The menu also offers **Larger time slots**, **Smaller time slots** and **Default size**. The two views share the last size on this device.
+
 ## Add a task at a time
 
 Double-click an empty quarter hour of Day or Week to add a task due then: type its name (and anything [quick add](quick-add.md) understands) and press <kbd>Enter</kbd>. It appears as a block at once, even offline. A double-click in a day's Unscheduled lane adds one with the date only, and in the Month a double-click on an empty part of a day adds one due that day. Under a mouse, the quarter hour (or the Month day) under the pointer is lightly highlighted.
