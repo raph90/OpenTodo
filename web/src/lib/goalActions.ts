@@ -93,7 +93,7 @@ export async function deleteGoal(id: string, now = Date.now()): Promise<void> {
   await mutateMany([{ entity: 'goal', entityId: id, patch: { deleted_at: now } }])
 }
 
-export async function setGoalLink(goalId: string, targetKind: 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
+export async function setGoalLink(goalId: string, targetKind: 'habit_points' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
   const id = nameId('goal-link', `${goalId}:${targetKind}:${targetId}`)
   await mutateMany([{
     entity: 'goal_link',

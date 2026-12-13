@@ -51,7 +51,7 @@ function EntryForm({ goal, today, entry, close }: Omit<Props, 'entries'> & { ent
         {duration ? (
           <DurationFields name="reading" label={t('Value')} value={original?.value} disabled={saving} />
         ) : (
-          <Input type="number" step="any" aria-label={t('Value')} required value={value} onChange={(e) => setValue(e.target.value)} disabled={saving} placeholder={goal.metric_unit || t('Value')} className="w-28" />
+          <Input type="number" step="any" {...(goal.metric_kind === 'daily_rating' ? { min: 0, max: 10 } : {})} aria-label={t('Value')} required value={value} onChange={(e) => setValue(e.target.value)} disabled={saving} placeholder={goal.metric_unit || t('Value')} className="w-28" />
         )}
         <Input aria-label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} disabled={saving} placeholder={t('Note (optional)')} className="min-w-0 flex-auto basis-40" />
         <Button type="submit" size="sm" variant="primary" disabled={saving}>{original ? t('Save') : t('Log entry')}</Button>

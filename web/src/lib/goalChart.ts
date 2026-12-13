@@ -99,10 +99,11 @@ export function goalChart(
   const start = ev.windowStart
   const dated = !!goal.target_date
   const threshold = successPercent(goal)
-  const average = goal.metric_kind === 'running_average' || goal.metric_kind === 'average'
+  const daily = goal.metric_kind === 'daily_rating'
+  const average = daily || goal.metric_kind === 'running_average' || goal.metric_kind === 'average'
   const metric = carry || goal.metric_kind === 'latest' || goal.metric_kind === 'total' || average
   const firstDate = carry || hasDeadlinePace(goal) ? goal.start_date ?? '' : start
-  const lastDate = carry ? today : !dated && !axisDates && goal.metric_kind !== 'average' ? null : ev.windowEnd
+  const lastDate = carry ? today : !dated && !axisDates && goal.metric_kind !== 'average' && !daily ? null : ev.windowEnd
   const live = metric && overlaps
     ? entries
       .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= firstDate && (!lastDate || e.date <= lastDate))
@@ -131,8 +132,8 @@ export function goalChart(
   let reading: number | undefined
 
   if (metric && overlaps) {
-    const mStart = goal.metric_start ?? 0
-    const mTarget = goal.metric_target
+    const mStart = daily ? 0 : goal.metric_start ?? 0
+    const mTarget = daily ? 10 : goal.metric_target
     const kind = goal.metric_kind
     if (kind === 'latest' || kind === 'milestone') {
       for (const e of live) {
@@ -188,6 +189,7 @@ export function goalChart(
 
   const axis = metric
     ? (() => {
+      if (daily) return niceAxis(0, 10)
       const vals = [...actual.map((p) => p.value), ...target.map((p) => p.value)]
       if (goal.metric_start !== null && goal.metric_kind !== 'running_average') vals.push(goal.metric_start)
       return vals.length ? niceAxis(Math.min(...vals), Math.max(...vals)) : niceAxis(0, 1)

@@ -22,6 +22,8 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
   const [countsTowardsParent, setCountsTowardsParent] = useState(goal?.counts_towards_parent ?? false)
   const [pinnedToToday, setPinnedToToday] = useState(goal?.pinned_to_today ?? false)
   const [metricKind, setMetricKind] = useState(goal?.metric_kind ?? '')
+  const daily = metricKind === 'daily_rating'
+  const [baseline, setBaseline] = useState(String(goal?.metric_kind === 'daily_rating' ? goal.metric_start ?? 5 : 5))
   const [duration, setDuration] = useState(goal?.metric_unit === DURATION_UNIT)
   const [metricStart, setMetricStart] = useState(goal?.metric_start != null ? String(goal.metric_start) : '')
   const [metricTarget, setMetricTarget] = useState(goal?.metric_target != null ? String(goal.metric_target) : '')
@@ -48,7 +50,7 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
       setError(t('Target date must be on or after start date.'))
       return
     }
-    const time = metricKind && duration ? new FormData(e.currentTarget) : null
+    const time = !daily && metricKind && duration ? new FormData(e.currentTarget) : null
     const payload = {
       title: title.trim(),
       success_percent: success === '' ? null : Number(success),
@@ -58,9 +60,9 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
       counts_towards_parent: parentId ? countsTowardsParent : false,
       pinned_to_today: pinnedToToday,
       metric_kind: metricKind,
-      metric_start: time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null,
-      metric_target: time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null,
-      metric_unit: time ? DURATION_UNIT : metricKind ? metricUnit : '',
+      metric_start: daily ? Number(baseline) : time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null,
+      metric_target: daily ? 10 : time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null,
+      metric_unit: daily ? '' : time ? DURATION_UNIT : metricKind ? metricUnit : '',
     }
     act((async () => {
       if (goal) await updateGoal(goal.id, payload)
@@ -103,11 +105,14 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
             <option value="total">{t('Total (adds up)')}</option>
             <option value="milestone">{t('Reach a target')}</option>
             <option value="latest">{t('Latest value')}</option>
+            {(!entries.length || goal?.metric_unit !== DURATION_UNIT) && <option value="daily_rating">{t('Daily rating (0–10)')}</option>}
             <option value="average">{t('Average of entries')}</option>
             <option value="running_average">{t('Running average')}</option>
           </Select>
         </Field>
-        {metricKind && (
+        {daily ? (
+          <Field label={t('Daily baseline')}><Input type="number" min={0} max={10} step="any" required value={baseline} onChange={(e) => setBaseline(e.target.value)} /></Field>
+        ) : metricKind && (
           <>
             {canChangeFormat && <Switch checked={duration} disabled={!duration && !compatible} onChange={changeFormat} label={t('Hours and minutes')} />}
             {duration ? (

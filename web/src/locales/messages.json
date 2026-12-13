@@ -1026,6 +1026,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",
     "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/palette/modes.ts",
@@ -3513,6 +3514,9 @@
   "Choose a field": [
     "web/src/app/filter/ConditionEditor.tsx"
   ],
+  "Choose a habit": [
+    "web/src/app/goals/HabitRatings.tsx"
+  ],
   "Choose a label": [
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/rules/RuleFields.tsx"
@@ -4877,6 +4881,10 @@
   "Daily AI budget (tokens)": [
     "web/src/app/routines/AISettings.tsx"
   ],
+  "Daily baseline": [
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/HabitRatings.tsx"
+  ],
   "Daily check|method": [
     "web/src/lib/method/vocabulary.json"
   ],
@@ -4892,6 +4900,12 @@
   ],
   "Daily notes, and the older notes Resurface brings back.": [
     "web/src/app/SettingsView.tsx"
+  ],
+  "Daily rating (0–10)": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
+  "Daily scores": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Daily target (optional)": [
     "web/src/app/habits/HabitForm.tsx"
@@ -8209,6 +8223,7 @@
   "Habit": [
     "web/src/app/filter/conditionText.ts",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/lib/assistantBlocks.ts",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -8221,6 +8236,9 @@
   ],
   "Habit graduated": [
     "web/src/lib/habitActions.ts"
+  ],
+  "Habit points": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Habit resumed": [
     "web/src/lib/habitActions.ts"
@@ -10496,6 +10514,9 @@
     "web/src/app/views/DisplayPanel.tsx",
     "web/src/lib/shortcuts.ts"
   ],
+  "Manual rating": [
+    "web/src/app/goals/HabitRatings.tsx"
+  ],
   "Map": [
     "web/src/app/assistant/ChangeSetReview.tsx"
   ],
@@ -12096,6 +12117,9 @@
   ],
   "No saved locations yet.": [
     "web/src/app/locations/PlacesView.tsx"
+  ],
+  "No scores in this period": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "No section": [
     "web/src/app/BoardView.tsx",
@@ -14470,6 +14494,9 @@
     "web/src/app/App.tsx",
     "web/src/app/AuthScreen.tsx"
   ],
+  "Points to add or subtract": [
+    "web/src/app/goals/HabitRatings.tsx"
+  ],
   "Policy for this server": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -15504,6 +15531,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/routines/wordPicker.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
@@ -16506,6 +16534,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
@@ -22032,6 +22061,9 @@
   "Unavailable custom field": [
     "web/src/app/views/DisplayOptionsBody.tsx",
     "web/src/app/views/useDisplayKeys.ts"
+  ],
+  "Unavailable habit": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Unavailable offline": [
     "web/src/app/rules/RuleFields.tsx"
@@ -28142,6 +28174,9 @@
   ],
   "{when}: details": [
     "web/src/app/routines/StepCard.tsx"
+  ],
+  "± points": [
+    "web/src/app/goals/HabitRatings.tsx"
   ],
   "· ignored: {columns}": [
     "web/src/app/ImportScreen.tsx"

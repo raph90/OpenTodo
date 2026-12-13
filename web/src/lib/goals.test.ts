@@ -1,3 +1,4 @@
+import { goalRatings } from './goalRatings'
 import { occurrenceId } from './ids'
 import { goalDetail } from './goalHistory'
 import { describe, expect, it } from 'vitest'
@@ -367,5 +368,39 @@ describe('ongoing goal calculation', () => {
     expect(ev.progress).toBeCloseTo(0.9)
     expect(goalChart(rating, entries, ev, '2026-02-04', 'month').mean).toBe(9)
     expect(goalDetail(rating, ctx, 'month', '2026-02-04').progress).toBe(0)
+  })
+})
+
+describe('daily ratings from habits', () => {
+  const food = mkGoal({ metric_kind: 'daily_rating', metric_start: 5, metric_target: 10, target_date: null })
+  const sleep = { ...food, id: 'sleep' }
+  const today = '2026-01-05'
+  const habit = (id: string) => mkTask({ id, title: id, habit: true, recurrence: 'every day', due: { date: today } })
+  const done = (id: string, date: string) => mkTask({ id: occurrenceId(id, date), series_id: id, due: { date }, completed_at: 100 })
+  const rule = (target_id: string, weight: number, goal_id = food.id): GoalLink => ({
+    id: goal_id + target_id, goal_id, target_kind: 'habit_points', target_id, weight, position: 0, created_at: 1, deleted_at: null, _clock: {},
+  })
+  const ctx = {
+    goals: [food, sleep], links: [rule('salad', 2.5), rule('alcohol', -3), rule('alcohol', -1, sleep.id)],
+    tasks: [habit('salad'), habit('alcohol')], labels: [], projects: [], entries: [],
+  }
+  it('applies signed points once per day per goal, excluding empty days and undoing the last check-in', () => {
+    const salad = done('salad', today)
+    const alcohol = done('alcohol', today)
+    const data = goalRatings({ ...ctx, tasks: [...ctx.tasks, salad, salad, alcohol] }, today)
+    expect(data.ratings.get(food.id)?.map((d) => d.value)).toEqual([4.5])
+    expect(data.ratings.get(sleep.id)?.map((d) => d.value)).toEqual([4])
+    const ev = evaluateGoal(food, { ...ctx, entries: data.entries }, 'month', today)
+    expect(ev.progress).toBeCloseTo(0.45)
+    expect(ev.items).toHaveLength(1)
+    expect(goalChart(food, data.entries, ev, today, 'month').mean).toBe(4.5)
+    expect(goalRatings({ ...ctx, tasks: [...ctx.tasks, { ...salad, deleted_at: 1 }, { ...alcohol, completed_at: null }] }, today).entries).toEqual([])
+  })
+  it('counts genuine zero scores, uses manual means, clamps once and excludes skips, tiny and future dates', () => {
+    const tasks = [...ctx.tasks, done('salad', today), done('alcohol', '2026-01-01'),
+      { ...done('alcohol', '2026-01-02'), skipped: true }, { ...done('salad', '2026-01-03'), tiny: true }, done('salad', '2026-01-06')]
+    const data = goalRatings({ ...ctx, tasks, entries: [entry('2026-01-01', 1), entry(today, 8), entry(today, 10)] }, today)
+    expect(data.ratings.get(food.id)?.map((d) => [d.base, d.value])).toEqual([[9, 10], [1, 0]])
+    expect(evaluateGoal(food, { ...ctx, entries: data.entries }, 'whole', today).progress).toBe(0.5)
   })
 })

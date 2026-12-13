@@ -17,6 +17,7 @@ import { GoalCalculation } from './GoalCalculation'
 import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
+import { HabitRatings } from './HabitRatings'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
 
@@ -55,7 +56,7 @@ export function GoalPage({ id }: { id: string }) {
 
   const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.created_at - a.created_at)
 
-  const chart = goalChart(goal, model.entries, ev, today, period)
+  const chart = goalChart(goal, model.ctx.entries, ev, today, period)
 
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
@@ -154,6 +155,10 @@ export function GoalPage({ id }: { id: string }) {
         </form>
       </section>
 
+      {goal.metric_kind === 'daily_rating' && (
+        <HabitRatings key={goal.id} goal={goal} links={model.links} tasks={model.ctx.tasks}
+          days={(model.ratings.get(goal.id) ?? []).filter((d) => d.date >= ev.windowStart && d.date <= ev.windowEnd)} />
+      )}
       {goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}
 
       {subGoals.length > 0 && (

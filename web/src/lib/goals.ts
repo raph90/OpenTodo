@@ -209,11 +209,12 @@ export function scoreMetricForGoal(
     .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && e.date <= end)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
 
-  const mStart = goal.metric_start ?? 0
-  const mTarget = goal.metric_target ?? 0
+  const daily = goal.metric_kind === 'daily_rating'
+  const mStart = daily ? 0 : goal.metric_start ?? 0
+  const mTarget = daily ? 10 : goal.metric_target ?? 0
 
-  if (goal.metric_kind === 'total' || goal.metric_kind === 'average') {
-    const average = goal.metric_kind === 'average'
+  if (goal.metric_kind === 'total' || goal.metric_kind === 'average' || daily) {
+    const average = goal.metric_kind !== 'total'
     const denom = mTarget - mStart
     const scoreOf = (value: number) => denom === 0 ? (value >= mTarget ? 1 : 0) : clamp01((value - mStart) / denom)
     let sum = 0

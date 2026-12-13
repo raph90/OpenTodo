@@ -17,8 +17,8 @@ export function goalDetail(goal: Goal, ctx: GoalEvalContext, period: GoalPeriod,
     if (item.kind === 'habit') continue
     if (item.kind !== 'subgoal') return ev
     const child = ctx.goals.find((g) => g.id === item.id)
-    if (!child || child.target_date || !['average', 'total'].includes(child.metric_kind)
-      || ctx.links.some((l) => !l.deleted_at && l.goal_id === child.id)
+    if (!child || child.target_date || !['average', 'total', 'daily_rating'].includes(child.metric_kind)
+      || ctx.links.some((l) => !l.deleted_at && l.target_kind !== 'habit_points' && l.goal_id === child.id)
       || ctx.goals.some((g) => !g.deleted_at && g.parent_id === child.id && g.counts_towards_parent)) return ev
   }
   const total = ev.items.reduce((sum, item) => sum + item.weight, 0)

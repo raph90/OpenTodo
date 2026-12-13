@@ -26,6 +26,16 @@ For daily ratings, choose **Average of entries**, set the start to 0 and the tar
 
 An ongoing goal based on habits and ongoing **Average of entries** or **Total** subgoals charts the cumulative percentage for the selected period. Habit days count once they close. Weekly and monthly habit targets count after the period ends. The chart uses current links, weights and records, so editing them can change earlier points.
 
+## Score a day from habits
+
+Choose **Daily rating (0–10)** and set the **Daily baseline**. The default is 5. Under **Habit points**, choose a habit, enter a signed amount and select **Add**. Choose the same habit again to edit its points. Each goal has its own rules.
+
+For example, a salad worth +2.5 and a drink worth −3 give a day 4.5 out of 10. The same drink could subtract 1 from another daily rating. To use the result within a wider goal, create a daily rating subgoal and enable **Counts towards parent**.
+
+Each full check-in counts once per habit per day. Skips, tiny versions and partial check-ins add nothing. Manual ratings replace the baseline for that day, using their mean if there are several. The final score stays between 0 and 10. Days without a full linked check-in or manual rating are excluded. A recorded zero counts.
+
+Open a date under **Daily scores** to see how it adds up. Editing rules or clearing check-ins recalculates past days. The original manual ratings remain editable under **Metric history**.
+
 ## Turn Goals on or off
 
 **Settings → Features → Goals** turns Goals on or off for your account on every device. It is off by default and independent of Habits. Off hides the Goals space and trackers without deleting any goal.

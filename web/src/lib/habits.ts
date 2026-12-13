@@ -320,6 +320,12 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): Me
   return m
 }
 
+/** Full check-ins only, including completed amount goals and earlier pieces of a series. */
+export function completedHabitDates(series: Task, rows: readonly Task[], opts?: HabitOptions): string[] {
+  const records = measureOf(series, rows, opts)?.records ?? recordsByDate(series.id, rows)
+  return [...records].filter(([, state]) => state === 'done').map(([date]) => date)
+}
+
 function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {
   const rule = habitRule(series)
   if (!rule) return null
