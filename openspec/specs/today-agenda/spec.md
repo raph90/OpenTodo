@@ -106,3 +106,9 @@ With the option on, each day Upcoming lists after today SHALL show that day's ev
 #### Scenario: Offline
 - **WHEN** the device is offline and the events were cached at 07:40
 - **THEN** Upcoming shows the cached events and the list ends with "Calendars as of 07:40"
+
+### Requirement: Shared hidden calendar events
+Today SHALL offer the calendar's hidden events dialog when events are hidden, using the same synced visibility preference.
+#### Scenario: Restore a hidden occurrence from Today
+- **WHEN** a person shows a hidden occurrence in Today's menu
+- **THEN** the occurrence returns across the calendar views without revealing other hidden events

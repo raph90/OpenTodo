@@ -8343,7 +8343,8 @@
     "web/src/ui/ColourField.tsx"
   ],
   "Hidden events": [
-    "web/src/app/calendar/HideEvent.tsx"
+    "web/src/app/calendar/HideEvent.tsx",
+    "web/src/app/task-list/ListMenu.tsx"
   ],
   "Hide": [
     "web/src/app/FirstDay.tsx",

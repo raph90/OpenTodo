@@ -167,7 +167,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const [expanded, setExpanded] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // Below 640 px the Week is a vertical agenda grouped by day (time-blocking "Week on a phone").
-  const dragBusy = useRef(() => false), wide = useWide(), zoom = useGridZoom(scroller, mode === 'day' || wide, dragBusy) // the time grid's zoom, held during a drag (fork: calendar-zoom)
+  const dragBusy = useRef(() => false), wide = useWide(), zoom = useGridZoom(scroller, prefs.hourHeight, mode === 'day' || wide, dragBusy) // the time grid's zoom, held during a drag (fork: calendar-zoom)
   // The Calendar destination remembers Day or Week on this device (ux-overhaul).
   useEffect(() => rememberCalendarMode(mode), [mode])
 

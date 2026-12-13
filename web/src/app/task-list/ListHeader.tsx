@@ -1,7 +1,8 @@
 // The page header of a list that is not a project (OpenSpec changes ux-overhaul and
 // phone-lists): its title, lead line, actions and menu, for the desktop list and the
 // phone list alike.
-import { type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
+import { lazy } from '../../lib/lazy'
 import type { Label } from '../../lib/types'
 import { hueFor, PageHeader } from '../../ui'
 import { AwayHost } from '../away/AwayMenu'
@@ -16,6 +17,8 @@ import { useReviewRow } from '../../lib/localData'
 import { yesterdaysNote } from '../../lib/review'
 import { t } from '../../lib/i18n'
 import { useToday } from '../useViews'
+
+const HiddenEventsDialog = lazy(() => import('../calendar/HideEvent').then((m) => ({ default: m.HiddenEventsDialog })))
 
 /** The guide section of each list page (user-documentation "Contextual help"); projects use their header's. */
 const HELP_SCREENS: Partial<Record<Route['view'], string>> = {
@@ -44,7 +47,8 @@ export function ListHeader({ route, title, label, meta, subtitle, briefing, brie
   /** Upcoming's calendar events option: undefined when not offered, else whether it is on. */
   upcomingEvents?: boolean
 }) {
-  const { menu, overflow } = useListMenu(route, { items: phone?.items ?? [], label, agenda, upcomingEvents })
+  const [showHidden, setShowHidden] = useState(false)
+  const { menu, overflow } = useListMenu(route, { items: phone?.items ?? [], label, agenda, upcomingEvents, openHidden: () => setShowHidden(true) })
   // The line written in Close the day (close-the-day D7) leads Today until the day is closed again (fewer-destinations D5).
   const review = useReviewRow()
   const today = useToday()
@@ -59,6 +63,7 @@ export function ListHeader({ route, title, label, meta, subtitle, briefing, brie
         meta={meta} subtitle={subtitle} menu={menu} kind={route.view === 'today' || route.view === 'upcoming' ? 'day' : 'tool'}
         briefing={note ? <>{lead}{lead && ' '}<span data-yesterday-line><span className="text-muted">{t('Yesterday’s line')}</span> <span className="user-text">“{note}”</span></span></> : lead} />
       {route.view === 'today' && <AwayHost />}
+      {showHidden && <Suspense fallback={null}><HiddenEventsDialog onClose={() => setShowHidden(false)} /></Suspense>}
     </>
   )
 }

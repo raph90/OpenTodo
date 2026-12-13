@@ -80,6 +80,22 @@ describe('hiding from the popover', () => {
     await r.unmount()
   })
 
+  it('restores a hidden occurrence from Today through the shared dialog', async () => {
+    const r = await openToday([review, standup])
+    await click(row('review')!)
+    await waitFor(() => !!document.querySelector('[data-hide-event="one"]'))
+    await click(document.querySelector('[data-hide-event="one"]')!)
+    await waitFor(() => !row('review'))
+    await click(document.querySelector('[aria-label="More actions"]')!)
+    await waitFor(() => !!document.querySelector('[data-show-hidden-events]'))
+    await click(document.querySelector('[data-show-hidden-events]')!)
+    await waitFor(() => !!document.querySelector('[data-show-hidden="o:review"]'))
+    await click(document.querySelector('[data-show-hidden="o:review"]')!)
+    await waitFor(() => !!row('review'))
+    expect((await hidden()).occurrences).toEqual({})
+    await r.unmount()
+  })
+
   it('Hide every … hides a repeating event as a series', async () => {
     const r = await openToday([standup, standupNext])
     await click(row('standup-22')!)

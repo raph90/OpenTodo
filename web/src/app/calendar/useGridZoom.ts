@@ -1,17 +1,24 @@
 // Ctrl/⌘ + wheel and a two-finger pinch over the Day/Week grid change its hour height, keeping
-// the minute under the pointer in place (fork: calendar-zoom Z4–Z6). State only: leaving resets it (Z2).
+// the minute under the pointer in place (fork: calendar-zoom Z4–Z6). Persist the hour height locally (upstream #2889).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { readGridPrefs } from '../../lib/liveData'
+import { saveGridPrefs } from '../../lib/localData'
+import { act } from '../actionError'
 import { setPinching } from './hold'
-import { anchoredScrollTop, clampScale, DEFAULT_SCALE, minuteAtPointer, pinchScale, wheelScale } from '../../lib/gridScale'
+import { anchoredScrollTop, clampScale, minuteAtPointer, pinchScale, wheelScale } from '../../lib/gridScale'
 
 /** `busy` says a calendar drag is under way: its grab offset is in pixels of the scale it began at, so nothing zooms. */
-export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled: boolean, busy?: RefObject<() => boolean>) {
-  const [scale, setScale] = useState(DEFAULT_SCALE)
+export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, hourHeight: number, enabled: boolean, busy?: RefObject<() => boolean>) {
+  const [scale, setScale] = useState(hourHeight / 60)
   const live = useRef(scale)
   live.current = scale
   const pending = useRef<{ minute: number; old: number; top: number } | null>(null)
 
-  const zoomTo = useCallback((next: number, clientY?: number) => {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const saved = useRef(hourHeight)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const zoomTo = useCallback((next: number, clientY?: number, persist = true) => {
     const el = scroller.current
     const old = live.current
     const s = clampScale(next)
@@ -28,7 +35,21 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     // Back on the scale the DOM shows: React will not re-render, so no anchor may be left for the next zoom.
     if (pending.current && s === pending.current.old) pending.current = null
     setScale(s)
+    if (!persist) return
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      saved.current = Math.round(s * 60)
+      act(readGridPrefs().then((prefs) => saveGridPrefs({ ...prefs, hourHeight: saved.current })))
+    }, 400)
   }, [scroller, busy])
+
+  // Hydrate the stored height without writing it back or moving the grid's top time.
+  useEffect(() => {
+    if (hourHeight === saved.current) return
+    saved.current = hourHeight
+    clearTimeout(timer.current)
+    zoomTo(hourHeight / 60, scroller.current?.getBoundingClientRect().top, false)
+  }, [hourHeight, scroller, zoomTo])
 
   // After the grid has redrawn at the new scale, move the scroll so the anchored minute is where it was.
   useLayoutEffect(() => {
@@ -44,11 +65,22 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
       e.preventDefault()
-      zoomTo(wheelScale(live.current, e.deltaY), e.clientY)
+      zoomTo(wheelScale(live.current, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY), e.clientY)
     }
     const touches = new Map<number, { x: number; y: number }>()
     let start: { dist: number; scale: number } | null = null
     const dist = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
+    // Safari trackpads use gesture events. A touch pinch already has pointer events.
+    let from = 0
+    const gestureStart = (event: Event) => {
+      event.preventDefault()
+      from = touches.size ? 0 : live.current
+    }
+    const gestureChange = (event: Event) => {
+      event.preventDefault()
+      const g = event as Event & { scale: number; clientY: number }
+      if (from && !touches.size && Number.isFinite(g.scale)) zoomTo(from * g.scale, g.clientY)
+    }
     const down = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -71,6 +103,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     // Installed before any gesture (iOS reads the listeners at touchstart, as edgeSwipe.ts) and
     // preventing only while two fingers are down, so one finger still scrolls.
     const hold = (e: TouchEvent) => { if (touches.size >= 2) e.preventDefault() }
+    el.addEventListener('gesturestart', gestureStart)
+    el.addEventListener('gesturechange', gestureChange)
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('touchmove', hold, { passive: false })
     el.addEventListener('pointerdown', down)
@@ -79,6 +113,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, enabled:
     el.addEventListener('pointercancel', up)
     return () => {
       if (start) setPinching(false)
+      el.removeEventListener('gesturestart', gestureStart)
+      el.removeEventListener('gesturechange', gestureChange)
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('touchmove', hold)
       el.removeEventListener('pointerdown', down)

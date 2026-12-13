@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 // Ctrl/⌘ + wheel and a two-finger pinch zoom the Day/Week time grid, anchored on the pointer,
-// and leaving the page resets it (fork: calendar-zoom Z2, Z4–Z6).
+// and the height is remembered on the device.
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
+import { readGridPrefs } from '../lib/liveData'
 import { getTask } from '../lib/localData'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { createSlot } from '../lib/slots'
@@ -97,15 +98,17 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     await waitFor(() => hourTop() === '96px', 'doubled')
     await r.unmount()
   })
-  it('leaving the calendar and coming back shows the default height (Z2)', async () => {
+  it('Safari zoom persists across visits without resetting other grid preferences', async () => {
     const a = await render(<CalendarView mode="week" date={DATE} />)
     await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
-    wheel(scroller(), -300, { ctrlKey: true })
-    await waitFor(() => parseFloat(hourTop()) > 48, 'zoomed')
+    scroller().dispatchEvent(new Event('gesturestart', { cancelable: true }))
+    scroller().dispatchEvent(Object.assign(new Event('gesturechange', { cancelable: true }), { scale: 2, clientY: 300 }))
+    await waitFor(() => parseFloat(hourTop()) === 96, 'zoomed')
+    await waitFor(async () => (await readGridPrefs()).hourHeight === 96, 'the height saved')
+    expect(await readGridPrefs()).toMatchObject({ hourHeight: 96, startHour: 6 })
     await a.unmount()
     const b = await render(<CalendarView mode="week" date={DATE} />)
-    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid again')
-    expect(hourTop()).toBe('48px')
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]') && hourTop() === '96px', 'restored zoom')
     await b.unmount()
   })
   it('a second finger during a drag cancels the drag, it never drops', async () => {

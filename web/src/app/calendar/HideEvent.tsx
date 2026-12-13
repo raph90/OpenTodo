@@ -63,7 +63,7 @@ export function HiddenEventsDialogHost() {
   return <HiddenEventsDialog onClose={() => dialog.set(false)} />
 }
 
-function HiddenEventsDialog({ onClose }: { onClose: () => void }) {
+export function HiddenEventsDialog({ onClose }: { onClose: () => void }) {
   const row = useUserPrefsRow()
   const all = useCalendarEvents()
   const subs = useCalendarSubscriptions()

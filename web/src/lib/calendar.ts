@@ -403,9 +403,13 @@ export interface GridPrefs {
   planDays: number
   /** "Count meetings in capacity" (meeting-aware-capacity D2): busy event minutes join Day, Week and Month capacity. */
   countEvents: boolean
+  hourHeight: number
 }
 
-export const DEFAULT_GRID_PREFS: GridPrefs = { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, countEvents: false }
+// Shared with upstream grid-zoom (#2889). Saved per device in calendar.grid.
+export const MIN_HOUR_PX = 24
+export const MAX_HOUR_PX = 192
+export const DEFAULT_GRID_PREFS: GridPrefs = { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, countEvents: false, hourHeight: 48 }
 export const GRID_PREFS_META_KEY = 'calendar.grid'
 
 /** The shortest and longest Plan span a device may store (quarter-view-and-plan-spans D4): two days to a quarter.
@@ -432,5 +436,6 @@ export function normalizeGridPrefs(raw: unknown): GridPrefs {
   }
   const dayLength = int(r.dayLength, SLOT_MINUTES, DAY_MINUTES) ?? DEFAULT_GRID_PREFS.dayLength
   const planDays = validPlanDays(r.planDays) ? r.planDays : DEFAULT_GRID_PREFS.planDays
-  return { startHour, endHour, dayLength, planDays, countEvents: r.countEvents === true }
+  const hourHeight = typeof r.hourHeight === 'number' && r.hourHeight >= MIN_HOUR_PX && r.hourHeight <= MAX_HOUR_PX ? Math.round(r.hourHeight) : DEFAULT_GRID_PREFS.hourHeight
+  return { startHour, endHour, dayLength, planDays, countEvents: r.countEvents === true, hourHeight }
 }
