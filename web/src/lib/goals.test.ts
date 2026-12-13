@@ -4,7 +4,7 @@ import { goalDetail } from './goalHistory'
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
 import { goalChart } from './goalChart'
-import { evaluateGoal, periodWindow, scoreMetricForGoal, scoreTasksForGoal } from './goals'
+import { evaluateGoal, periodWindow, scoreHabitForGoal, scoreMetricForGoal, scoreTasksForGoal } from './goals'
 import { planSubGoalDateClamps } from './goalActions'
 import { planResume } from './habitActions'
 import { goalsEnabled } from './goalPrefs'
@@ -418,9 +418,32 @@ describe('average goals', () => {
     expect(r.value).toBe(87.5)
     expect(r.achieving).toBe(false)
     expect(r.score).toBeCloseTo(0.875)
-    // An unfinished week does not count: Monday morning reads as Sunday night did.
-    expect(averageOf(s, values, { today: '2026-03-01', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 }).value).not.toBe(r.value)
-    expect(averageOf(s, new Map([...values, ['2026-03-02', [500]]]), { today: '2026-03-03', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 }).value).toBe(87.5)
+    // On Sunday the week of 70 already counts: it lifts the average as the empty week of 29 December leaves the window.
+    expect(averageOf(s, values, { today: '2026-03-01', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 }).value).toBe(87.5)
+    // Without it the value would be the eight finished weeks before: 78.75.
+    expect(averageOf(s, new Map([...values].filter(([d]) => d !== '2026-02-23')), { today: '2026-03-01', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 }).value).toBe(630 / 8)
+    // A week in progress below the average waits; one above it joins at once and the oldest week leaves (goal-live-progress D4).
+    expect(averageOf(s, new Map([...values, ['2026-03-02', [30]]]), { today: '2026-03-04', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 }).value).toBe(87.5)
+    const good = averageOf(s, new Map([...values, ['2026-03-02', [500]]]), { today: '2026-03-03', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 })
+    expect(good.value).toBe(135)
+    expect(good.buckets).toHaveLength(8)
+    expect(good.buckets.at(-1)).toMatchObject({ start: '2026-03-02', end: '2026-03-02', value: 500 })
+    // Reopened on Thursday with nothing new, the week keeps Monday's date (review).
+    const later = averageOf(s, new Map([...values, ['2026-03-02', [500]]]), { today: '2026-03-05', goalStart: '2025-11-01', goalEnd: null, weekStart: 1 })
+    expect(later.buckets.at(-1)?.end).toBe('2026-03-02')
+  })
+
+  it('a weekly total that must stay Below waits for the week to end (goal-live-progress D4)', () => {
+    const s = averageSettings(avg({ metric_group: 'week', metric_combine: 'sum', metric_fill: null, metric_direction: 'below', metric_target: 5, metric_start: 20 }))!
+    const values = new Map([['2026-02-23', [8]], ['2026-03-02', [1]]])
+    expect(averageOf(s, values, { today: '2026-03-03', goalStart: '2026-02-23', goalEnd: null, weekStart: 1 }).value).toBe(8)
+  })
+
+  it('a first week in progress counts once it meets the target (goal-live-progress D4)', () => {
+    const s = averageSettings(avg({ metric_group: 'week', metric_combine: 'sum', metric_fill: 0, metric_target: 100 }))!
+    const at = (n: number) => averageOf(s, new Map([['2026-03-02', [n]]]), { today: '2026-03-04', goalStart: '2026-03-02', goalEnd: null, weekStart: 1 }).value
+    expect(at(30)).toBe(null)
+    expect(at(120)).toBe(120)
   })
 
   it('Sleep with a default night: 20 entries averaging 7.6 over 28 nights is 7.29 hours, behind, 79%', () => {
@@ -502,6 +525,55 @@ describe('average goals', () => {
     expect(averageOf(s, new Map([['2026-03-01', [7.5]]]), { today: '2026-03-02', goalStart: null, goalEnd: null })).toMatchObject({ achieving: false, score: 0.5 })
   })
 
+  it('skipped days count as missed, today included, except while away (goal-live-progress D2)', () => {
+    const g = mkGoal({ id: 'eat', start_date: '2026-12-08', target_date: null } as Partial<Goal>)
+    const series = mkTask({ id: 'din', habit: true, recurrence: 'every day', due: { date: '2026-12-14' } })
+    const rec = (date: string, extra: Partial<Task>) => mkTask({ id: occurrenceId('din', date), series_id: 'din', due: { date }, completed_at: 100, ...extra })
+    const days = [rec('2026-12-08', { tiny: true }), rec('2026-12-09', { skipped: true }), rec('2026-12-10', { tiny: true }),
+      rec('2026-12-11', { skipped: true }), rec('2026-12-12', { skipped: true }), rec('2026-12-13', {})]
+    const link: GoalLink = { id: 'l', goal_id: 'eat', target_kind: 'habit', target_id: 'din', weight: 1, position: 0, created_at: 1, deleted_at: null, _clock: {} }
+    const base = ctx(g, { tasks: [series, ...days], links: [link] })
+    expect(evaluateGoal(g, base, 'whole', '2026-12-13').items[0].detail).toBe('3/6')
+    expect(evaluateGoal(g, { ...base, away: { from: '2026-12-11', to: '2026-12-12' } }, 'whole', '2026-12-13').items[0].detail).toBe('3/4')
+  })
+
+  it("an ended goal's window closes at its deadline (review)", () => {
+    const g = mkGoal({ id: 'w', start_date: '2026-11-01', target_date: '2026-12-06', metric_window_weeks: 1 } as Partial<Goal>)
+    const series = mkTask({ id: 'h', habit: true, recurrence: 'every day', due: { date: '2026-12-14' } })
+    const late = mkTask({ id: occurrenceId('h', '2026-12-10'), series_id: 'h', due: { date: '2026-12-10' }, completed_at: 1 })
+    const link: GoalLink = { id: 'l', goal_id: 'w', target_kind: 'habit', target_id: 'h', weight: 1, position: 0, created_at: 1, deleted_at: null, _clock: {} }
+    const early = mkTask({ id: occurrenceId('h', '2026-12-05'), series_id: 'h', due: { date: '2026-12-05' }, completed_at: 1 })
+    const ev = evaluateGoal(g, ctx(g, { tasks: [series, early, late], links: [link] }), 'whole', '2026-12-13')
+    expect(ev.windowEnd).toBe('2026-12-06')
+    // 5 Dec kept, 6 Dec missed; the 10 Dec check-in falls after the deadline.
+    expect(ev.items[0].detail).toBe('1/2')
+  })
+
+  it("a weekly target follows the person's week start (review)", () => {
+    const series = mkTask({ id: 'lift', habit: true, recurrence: 'every day', habit_target: 2, habit_period: 'week', due: { date: '2026-03-03' } } as Partial<Task>)
+    const rec = (date: string) => mkTask({ id: occurrenceId('lift', date), series_id: 'lift', due: { date }, completed_at: 100 })
+    const rows = [rec('2026-03-01'), rec('2026-03-02')]
+    expect(scoreHabitForGoal(series, rows, '2026-03-01', '2026-03-31', '2026-03-02', { weekStart: 0 })).toMatchObject({ kept: 1, total: 1 })
+    expect(scoreHabitForGoal(series, rows, '2026-03-01', '2026-03-31', '2026-03-02', { weekStart: 1 })).toMatchObject({ kept: 0, total: 1 })
+  })
+
+  it('a target reached on Wednesday is recorded from Thursday (review)', () => {
+    const series = mkTask({ id: 'lift', habit: true, recurrence: 'every day', habit_target: 2, habit_period: 'week', due: { date: '2026-03-05' } } as Partial<Task>)
+    const rec = (date: string) => mkTask({ id: occurrenceId('lift', date), series_id: 'lift', due: { date }, completed_at: 100 })
+    const seen: string[] = []
+    scoreHabitForGoal(series, [rec('2026-03-02'), rec('2026-03-04')], '2026-03-02', '2026-03-31', '2026-03-06', undefined, (d) => seen.push(d))
+    expect(seen).toEqual(['2026-03-05'])
+  })
+
+  it('a weekly target counts this week once it is met, not before (goal-live-progress D1)', () => {
+    const series = mkTask({ id: 'lift', habit: true, recurrence: 'every day', habit_target: 2, habit_period: 'week', due: { date: '2026-03-05' } } as Partial<Task>)
+    const rec = (date: string) => mkTask({ id: occurrenceId('lift', date), series_id: 'lift', due: { date }, completed_at: 100 })
+    const one = scoreHabitForGoal(series, [rec('2026-03-02')], '2026-03-02', '2026-03-31', '2026-03-04')
+    expect(one).toMatchObject({ kept: 0, total: 0 })
+    const two = scoreHabitForGoal(series, [rec('2026-03-02'), rec('2026-03-04')], '2026-03-02', '2026-03-31', '2026-03-04')
+    expect(two).toMatchObject({ kept: 1, total: 1, score: 1 })
+  })
+
   it('Healthy eating over four weeks: habits scored over the window only, achieving above 80%', () => {
     const g = mkGoal({ id: 'eat', start_date: '2026-01-01', target_date: null, success_percent: 80, metric_window_weeks: 4 } as Partial<Goal>)
     const series = mkTask({ id: 'veg', habit: true, recurrence: 'every day', due: { date: '2026-03-02' } })
@@ -516,9 +588,12 @@ describe('average goals', () => {
     const proj: GoalLink = { ...link, id: 'p', target_kind: 'project', target_id: 'p1' }
     const tasks = [series, ...kept, mkTask({ id: 'a', completed_at: 1 }), mkTask({ id: 'b' })]
     const ev = evaluateGoal(g, ctx(g, { tasks, links: [link] }), 'whole', '2026-03-02')
-    expect(ev.items[0].detail).toBe('24/28')
-    expect(ev.progress).toBeCloseTo(24 / 28)
+    // The window is the last 28 days up to today; today, not yet checked in, waits (goal-live-progress D1, D3).
+    expect(ev.items[0].detail).toBe('23/27')
+    expect(ev.progress).toBeCloseTo(23 / 27)
     expect(ev.onPace).toBe(true)
+    const tonight = mkTask({ id: occurrenceId('veg', '2026-03-02'), series_id: 'veg', due: { date: '2026-03-02' }, completed_at: 200 })
+    expect(evaluateGoal(g, ctx(g, { tasks: [...tasks, tonight], links: [link] }), 'whole', '2026-03-02').items[0].detail).toBe('24/28')
     const withProject = evaluateGoal(g, ctx(g, { tasks, links: [proj], projects: [{ id: 'p1', name: 'Kitchen', deleted_at: null } as Project] }), 'whole', '2026-03-02')
     expect(withProject.items[0].detail).toBe('1/2')
   })

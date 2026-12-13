@@ -1,0 +1,1 @@
+- Goals move as soon as you check in. A habit checked in or skipped today counts at once, a skipped day counts as missed (except while away), a weekly target counts this week once it is met, and Last weeks windows end today. An Average per week counts this week once it raises the average.
