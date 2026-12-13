@@ -4,7 +4,8 @@
 import { addDaysISO, logicalDay } from './dates'
 import { noteText } from './noteList'
 import { noteChanged } from './resurface'
-import type { Note } from './types'
+import { descendants } from './tree'
+import type { Note, Project } from './types'
 
 /** Days the week covers, today included. */
 export const WEEK_DAYS = 7
@@ -13,9 +14,16 @@ export const MAX_NOTE_CHARS = 3000
 export const MAX_WEEK_CHARS = 24000
 
 /** The live notes that changed in the last seven days up to `today`, newest first; not templates or shelved notes (D1). */
-export function weekNotes(notes: readonly Note[], today: string): Note[] {
+export function weekNotes(notes: readonly Note[], today: string, excluded?: ReadonlySet<string>, projects?: Pick<Project, 'id' | 'parent_id'>[]): Note[] {
+  // A local move can predate the next server snapshot of inherited exclusions.
+  const hidden = new Set(excluded)
+  if (projects && excluded) {
+    for (const id of excluded) for (const child of descendants(id, projects)) hidden.add(child)
+  }
   const from = addDaysISO(today, -(WEEK_DAYS - 1))
   return notes
+    // Omit project notes until both lists are loaded.
+    .filter((n) => !n.project_id || (projects && excluded && !hidden.has(n.project_id)))
     .filter((n) => !n.deleted_at && !n.template && !n.shelved_at && logicalDay(noteChanged(n)) >= from && (n.title.trim() || noteText(n).trim()))
     .sort((a, b) => noteChanged(b) - noteChanged(a) || (a.id < b.id ? -1 : 1))
 }

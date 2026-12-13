@@ -45,7 +45,9 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 - **Metrics**: total (entries add up), latest value (towards target, up or down), or running average (periods kept above or below a threshold).
 - **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
 
-Every goal computes its weighted average (capped at 100%), compares it against elapsed time (**On pace** / **Behind pace**), plots progress vs pace, and lets you switch the window between **Week**, **Month**, **Quarter**, **Year**, and **Whole goal**. Calendar views show the entire current period, with weeks starting on Monday. Only active goal dates count towards progress.
+**Week** (Monday start), **Month**, **Quarter** and **Year** show calendar periods. For a dated weight or total, the pace line follows the full goal. December ends at the weight needed by 31 December, even if the deadline is in February.
+
+**Running average** connects each reading. The dotted line shows the mean of the displayed readings. The dashed line marks the target. Weekly scores stay separate.
 
 ## Milestones in ongoing goals
 

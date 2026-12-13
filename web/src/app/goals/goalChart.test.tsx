@@ -2,6 +2,7 @@
 // A goal's page charts its real entries against a target line (fork: goal-target-line).
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act } from 'react'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { createGoal, logGoalMetric } from '../../lib/goalActions'
@@ -28,6 +29,34 @@ afterEach(() => {
 })
 
 describe('the goal chart', () => {
+  it('distinguishes readings on the same day by their height', async () => {
+    const id = await createGoal({ title: 'Sleep', start_date: '2026-01-01', target_date: null, metric_kind: 'running_average', metric_target: 450, metric_unit: 'h:mm' })
+    await logGoalMetric(id, '2026-01-30', 420, '', 1)
+    await logGoalMetric(id, '2026-01-30', 480, '', 2)
+    const r = await render(<GoalPage id={id} />)
+    await waitFor(() => document.querySelectorAll('[data-goal-point]').length === 2, 'two readings')
+    const plot = document.querySelector('[data-goal-svg]')!.parentElement!
+    plot.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
+    await act(async () => { plot.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 90, clientY: 1 })) })
+    expect(document.querySelector('[data-goal-tooltip]')?.textContent).toContain('8h')
+    await r.unmount()
+  })
+
+  it('connects each sleep log and shows the mean separately from the target', async () => {
+    const id = await createGoal({ title: 'Sleep', start_date: null, target_date: null, metric_kind: 'running_average', metric_target: 450, metric_unit: 'h:mm' })
+    await logGoalMetric(id, '2026-01-28', 420)
+    await logGoalMetric(id, '2026-01-29', 480)
+    await logGoalMetric(id, '2026-01-30', 405)
+    const r = await render(<GoalPage id={id} />)
+    await waitFor(() => document.querySelectorAll('[data-goal-point]').length === 3, 'three sleep logs')
+    expect(document.querySelector('[data-goal-actual]')?.getAttribute('points')?.split(' ')).toHaveLength(3)
+    const mean = document.querySelector('[data-goal-mean]')!
+    expect(mean.getAttribute('y1')).toBe(mean.getAttribute('y2'))
+    expect(document.querySelector('[data-goal-status]')?.textContent).toContain('Average 7h 15m')
+    expect(document.querySelector('[data-goal-target-label]')?.textContent).toBe('7h 30m')
+    await r.unmount()
+  })
+
   it('draws the entries against the target line, labels the target and says where it stands', async () => {
     const id = await createGoal({ title: 'Lose weight', start_date: '2026-01-01', target_date: '2026-03-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
     await logGoalMetric(id, '2026-01-01', 90)

@@ -92,6 +92,18 @@ A goal SHALL display its progress, dates, on-pace status (progress compared with
 - **WHEN** a user switches a goal's view from whole goal to month
 - **THEN** progress, on-pace status and the breakdown recompute over that month's window offline
 
+#### Scenario: View a dated metric across a calendar boundary
+- **WHEN** a person views December for a metric rising from 60 kg on 1 December to 90 kg on 28 February
+- **THEN** the line ends at the interpolated 31 December value and the pace card measures time across the goal's full dates
+
+#### Scenario: A new month begins
+- **WHEN** a dated total or latest value has a December reading and the person opens January
+- **THEN** progress includes the prior total or latest reading while the chart only plots points within its axis
+
+#### Scenario: Inspect individual sleep logs
+- **WHEN** a running-average goal has three readings in a week
+- **THEN** the chart connects all three readings in order and shows their arithmetic mean separately from the target, computed offline without changing weekly scoring
+
 ### Requirement: Goals screen and per-goal page
 While Goals is on, the Goals space SHALL open a Goals screen listing active goals (with progress, dates and on-pace status) and a folded Completed group, plus a per-goal dashboard showing progress, pace, chart, breakdown, metric history (when configured) and sub-goals. Every action SHALL be reachable by keyboard alone and work offline.
 

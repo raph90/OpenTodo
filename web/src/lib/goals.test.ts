@@ -159,13 +159,42 @@ describe('goalChart: the progress chart against its target line', () => {
     expect(c.yMax).toBeGreaterThanOrEqual(1000)
   })
 
-  it('running_average: weekly averages against a level line at the target', () => {
+  it.each(['latest', 'milestone', 'total'] as const)('clips %s to December without moving the February deadline', (metric_kind) => {
+    const g = mkGoal({ metric_kind, start_date: '2026-12-01', target_date: '2027-02-28', metric_start: 60, metric_target: 90 })
+    const today = '2026-12-13'
+    const ctx = { goals: [g], entries: [entry(today, 65)], links: [], tasks: [], labels: [], projects: [] }
+    for (const period of ['month', 'year', 'quarter', 'week', 'whole'] as const) {
+      const ev = evaluateGoal(g, ctx, period, today)
+      const chart = goalChart(g, ctx.entries, ev, today, period)
+      expect(ev.expectedPace).toBeCloseTo(12 / 89)
+      expect(chart.targetValue).toBeCloseTo(period === 'whole' ? 90 : 60 + 30 * (period === 'week' ? 12 : 30) / 89)
+      expect(chart.status.pace).toBeCloseTo(60 + 30 * ev.expectedPace)
+    }
+  })
+
+  it.each(['latest', 'total'] as const)('carries December %s into January without plotting outside the axis', (metric_kind) => {
+    const g = mkGoal({ metric_kind, start_date: '2026-12-01', target_date: '2027-02-28', metric_start: 60, metric_target: 90 })
+    const today = '2027-01-02'
+    const ctx = { goals: [g], entries: [entry('2026-12-31', 75)], links: [], tasks: [], labels: [], projects: [] }
+    const ev = evaluateGoal(g, ctx, 'month', today)
+    expect(ev.progress).toBe(0.5)
+    expect(ev.onPace).toBe(true)
+    const chart = goalChart(g, ctx.entries, ev, today, 'month')
+    expect(chart.status.now).toBe(75)
+    expect(chart.actual.every((p) => p.date >= '2027-01-01')).toBe(true)
+    ctx.entries.push(entry(today, metric_kind === 'total' ? 5 : 80))
+    const updated = evaluateGoal(g, ctx, 'month', today)
+    expect(goalChart(g, ctx.entries, updated, today, 'month').actual.at(-1)?.value).toBe(80)
+  })
+
+  it('running_average: individual logs with a separate mean against the target', () => {
     const g = mkGoal({ metric_kind: 'running_average', metric_target: 10000, metric_unit: 'steps', metric_direction: 'above' })
     const entries = [entry('2026-01-05', 8000), entry('2026-01-07', 12000), entry('2026-01-13', 9000)]
     const c = goalChart(g, entries, win(g, '2026-01-14'), '2026-01-14')
     expect(c.target).toEqual([{ date: '2026-01-01', value: 10000 }, { date: '2026-06-30', value: 10000 }])
-    expect(c.actual).toEqual([{ date: '2026-01-07', value: 10000 }, { date: '2026-01-13', value: 9000 }])
-    expect(c.status).toMatchObject({ now: 9000, pace: 10000, state: 'behind', delta: -1000 })
+    expect(c.actual.map((p) => p.value)).toEqual([8000, 12000, 9000])
+    expect(c.mean).toBeCloseTo(29000 / 3)
+    expect(c.status).toMatchObject({ now: c.mean, pace: 10000, state: 'behind' })
     expect(c.level).toBe(true)
     // Beating a level target is on target, not ahead of a pace.
     expect(goalChart(g, [entry('2026-01-13', 12000)], win(g, '2026-01-14'), '2026-01-14').status.state).toBe('on')
@@ -302,4 +331,10 @@ describe('goalChart: the progress chart against its target line', () => {
     const m = mkGoal({ start_date: '2026-04-01', target_date: '2026-04-01', metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
     expect(goalChart(m, [entry('2026-04-01', 85)], win(m, '2026-04-01'), '2026-04-01').status.pace).toBe(80)
   })
+})
+
+it('does not credit February entries to an ordinary goal that ended in January', () => {
+  const g = mkGoal({ metric_kind: 'latest', start_date: '2026-01-01', target_date: '2026-01-31', metric_start: 60, metric_target: 90 })
+  const ctx = { goals: [g], entries: [entry('2026-01-30', 75), entry('2026-02-01', 90)], links: [], tasks: [], labels: [], projects: [] }
+  expect(evaluateGoal(g, ctx, 'month', '2026-03-10').progress).toBe(0.5)
 })

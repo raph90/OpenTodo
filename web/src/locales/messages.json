@@ -2573,6 +2573,12 @@
   "Available now": [
     "web/src/app/filter/conditionText.ts"
   ],
+  "Average": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
+  "Average {value}": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "Away": [
     "web/src/app/away/AwayDialog.tsx"
   ],

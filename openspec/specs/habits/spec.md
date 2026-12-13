@@ -94,7 +94,7 @@ A habit's scheduled dates SHALL be the dates its calendar rule matches plus any 
 - **THEN** the 15th shows as done in the grid, the streak is unchanged until the 14th is done, and completing the 14th moves the series to the 16th
 
 ### Requirement: Month history
-The detail panel of a habit SHALL show a grid of one month's days, starting with the current month, navigable to other months with buttons and the keyboard. Each scheduled day SHALL read as done, tiny, skipped, missed (scheduled before the current occurrence, no record), pending or upcoming; unscheduled days are blank. Colours SHALL come from the design tokens, states SHALL also differ by glyph, and each day's state SHALL be exposed to assistive technology. The grid is local. While Habits is on, a scheduled day before the current occurrence, in the grid or in the thread, SHALL open Done, Tiny, Skipped and Clear: Done, Tiny and Skipped SHALL write that date's occurrence record (the derived id, `completed_at`, `skipped` and `tiny` as chosen) without moving the series, and Clear SHALL tombstone it so the day reads as missed; each SHALL work offline with one Undo and converge like any occurrence record. A date before the series' first scheduled date or after the logical today SHALL not be editable.
+The detail panel of a habit SHALL show a grid of one month's days, starting with the current month, navigable to other months with buttons and the keyboard. Each scheduled day SHALL read as done, tiny, skipped, missed (scheduled before the current occurrence, no record), pending or upcoming; unscheduled days are blank. Colours SHALL come from the design tokens, states SHALL also differ by glyph, and each day's state SHALL be exposed to assistive technology. The grid is local. While Habits is on, a scheduled day before the current occurrence, in the grid or in the thread, SHALL open Done, Tiny, Skipped and Clear: Done, Tiny and Skipped SHALL write that date's occurrence record (the derived id, `completed_at`, `skipped` and `tiny` as chosen) without moving the series, and Clear SHALL tombstone it so the day reads as missed; each SHALL work offline with one Undo and converge like any occurrence record. Dates before the series starts and future dates without records SHALL stay read-only. A saved future record SHALL offer only Clear in month history. Clearing it SHALL leave the next due date unchanged. Unmarked future dates SHALL NOT count as missed.
 
 #### Scenario: October at a glance
 - **WHEN** a habit with `every weekday` was done on every weekday of October up to the 13th except the 6th, which was skipped, and the user opens it on the 14th
@@ -119,6 +119,14 @@ The detail panel of a habit SHALL show a grid of one month's days, starting with
 #### Scenario: Edited on two devices
 - **WHEN** device A marks the 9th as done and device B marks it as skipped, both offline, and both sync
 - **THEN** every device holds one record for the 9th in the state written with the greater timestamp
+
+#### Scenario: An open occurrence predates the next due date
+- **WHEN** a fortnightly habit has an open occurrence on 10 January and is due 24 January while today is 13 December
+- **THEN** 10 January is pending and can be cleared, 24 January stays scheduled and neither counts as missed
+
+#### Scenario: An early check-in
+- **WHEN** a person clears a future completion or skip and chooses Undo
+- **THEN** the record returns and the current schedule is unchanged
 
 ### Requirement: Habits in lists and the detail panel
 A habit SHALL be an ordinary row in Upcoming, its project and saved views, with a streak chip next to the repeat indicator, and in Today as specified in "Habits strip in Today". While Habits is off, the chip SHALL not be shown. While Habits is not on, the detail panel SHALL show the habit switch, the current and best streak, the month history and the existing Skip control together under the repeat rule, all reachable with the keyboard; while Habits is on, a habit series SHALL open its habit page instead (see "Habit page"), and the task page reached through Open as a task SHALL show the same habit section with the measure and strength, the tiny version, the anchor and Graduate. The Habits screen is the built-in view of habits; the `habit` filter keyword still lists habits.
@@ -647,17 +655,6 @@ While Habits is on, a habit's page SHALL show its numbers as tiles: the current 
 - **WHEN** Read was kept 26 of its last 30 days and runs 22 days
 - **THEN** the tiles read 22 days, the best streak, the strength and "26 of 30"
 
-### Requirement: More reminder times a day
-Under **Remind me at**, the habit form SHALL offer **Another time**, up to five more times the same day. Saving SHALL make the earliest time Remind me at's, as "A reminder in the habit form" says, and each other one a reminder at its minutes after the due time, on every scheduled day, in the form's one batch with one Undo, with ids derived from the habit and the time's place so two devices end with the same reminders. The form SHALL show them again in order; a time removed SHALL remove its reminder; clearing Remind me at SHALL remove them all. A reminder's **Done** on a habit SHALL be the habit's check-in: one step of a daily amount, or the day done; on an amount habit the later reminders of the day SHALL still fire while the amount is not reached. It SHALL work offline.
-
-#### Scenario: Push-ups three times a day
-- **WHEN** Push-ups has a daily amount of 30 with each check adding 10, Remind me at 10:00 and Another time 15:00 and 20:00, and the person chooses Done on the 10:00 reminder
-- **THEN** today's amount is 10 of 30, and the 15:00 and 20:00 reminders still fire today
-
-#### Scenario: Remove a time
-- **WHEN** the person removes 15:00 from Push-ups and saves
-- **THEN** Push-ups reminds at 10:00 and 20:00 only
-
 ### Requirement: Habit times
 A habit SHALL have times: zero or more distinct times of the day, at most 6, kept sorted, the first being its due time. A habit with zero or one time SHALL behave as before this change. Only times saved as the habit's own times (two or more, on a habit without a daily amount) SHALL make each time an instance of each scheduled day. A habit without saved times SHALL read its times from its reminders, as before: they SHALL stay reminders and rows at each time, and one check-in SHALL keep the day.
 
@@ -750,3 +747,25 @@ After Open as a task, changing the occurrence scope on the same habit series SHA
 #### Scenario: Restore a task view
 - **WHEN** a user reloads a habit opened explicitly as a task or uses Back to return to its task address
 - **THEN** the same task view opens
+
+### Requirement: More reminder times a day
+Under **Remind me at**, the habit form SHALL offer **Another time**, up to five more times the same day. Saving SHALL make the earliest time Remind me at's, as "A reminder in the habit form" says, and each other one a reminder at its minutes after the due time, on every scheduled day, in the form's one batch with one Undo, with ids derived from the habit and the time's place so two devices end with the same reminders. The form SHALL show them again in order; a time removed SHALL remove its reminder; clearing Remind me at SHALL remove them all. A reminder's **Done** on a habit SHALL be the habit's check-in: one step of a daily amount, or the day done; on an amount habit the later reminders of the day SHALL still fire while the amount is not reached. It SHALL work offline.
+
+#### Scenario: Push-ups three times a day
+- **WHEN** Push-ups has a daily amount of 30 with each check adding 10, Remind me at 10:00 and Another time 15:00 and 20:00, and the person chooses Done on the 10:00 reminder
+- **THEN** today's amount is 10 of 30, and the 15:00 and 20:00 reminders still fire today
+
+#### Scenario: Remove a time
+- **WHEN** the person removes 15:00 from Push-ups and saves
+- **THEN** Push-ups reminds at 10:00 and 20:00 only
+
+### Requirement: An amount mark sweeps to its share
+Wherever an amount habit's day mark is shown filled by its share of the day's amount, a change of that share SHALL sweep the filled part from the old share to the new one over the moment duration, forward when a step is added and back when one is taken away. Under the system's reduced-motion setting, or with the app's motion set to none, the share SHALL change at once. The sweep SHALL change nothing but how the mark is drawn.
+
+#### Scenario: A step sweeps the fill
+- **WHEN** the user adds a glass to "Water, 8 glasses" holding 3
+- **THEN** the mark's fill sweeps from three eighths to four eighths
+
+#### Scenario: Reduced motion
+- **WHEN** reduced motion is on and the user adds a step
+- **THEN** the mark shows the new share at once

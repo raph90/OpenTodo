@@ -74,7 +74,15 @@ func (s *Service) NoteComments(ctx context.Context, np *NotePage, noteID string)
 		}
 	}
 	sort.SliceStable(np.Comments, func(i, j int) bool {
-		return np.Comments[i].Number("created_at") < np.Comments[j].Number("created_at")
+		a, b := np.Comments[i], np.Comments[j]
+		if at, bt := a.Number("created_at"), b.Number("created_at"); at != bt {
+			return at < bt
+		}
+		// A batch can share one timestamp. Put roots before replies regardless of storage order.
+		if rootA, rootB := StringOf(a["parent_id"]) == "", StringOf(b["parent_id"]) == ""; rootA != rootB {
+			return rootA
+		}
+		return StringOf(a["id"]) < StringOf(b["id"])
 	})
 	return nil
 }

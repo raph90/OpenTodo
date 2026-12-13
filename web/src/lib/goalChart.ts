@@ -2,7 +2,7 @@
 // chart data for GoalPage's GoalChart. Kept out of goals.ts, which the eager Today
 // trackers load, so it only ships in the lazy Goals page chunk.
 import { addDaysISO, daysBetweenISO as daysBetween } from './dates'
-import { calendarWindow, carriesReading, nextReading, successPercent, type GoalEvaluation, type GoalPeriod } from './goals'
+import { calendarWindow, carriesReading, hasDeadlinePace, metricStartDate, nextReading, successPercent, type GoalEvaluation, type GoalPeriod } from './goals'
 import type { Goal, GoalMetricEntry } from './types'
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0)
@@ -21,6 +21,7 @@ export interface GoalChart {
   /** A metric goal is drawn in its unit; any other goal in percent (0..100). */
   percent: boolean
   milestone: boolean
+  mean: number | null
   unit: string
   yMin: number
   yMax: number
@@ -32,7 +33,7 @@ export interface GoalChart {
   /** The target's value and date for the label at the right edge. */
   targetValue: number | null
   targetDate: string | null
-  /** Real data only: metric entries (latest values, running sum, weekly averages), or progress now. */
+  /** Real data only: metric entries (latest values, running sum, individual logs), or progress now. */
   actual: GoalChartPoint[]
   status: {
     now: number | null
@@ -99,7 +100,7 @@ export function goalChart(
   const dated = !!goal.target_date
   const threshold = successPercent(goal)
   const metric = carry || goal.metric_kind === 'latest' || goal.metric_kind === 'total' || goal.metric_kind === 'running_average'
-  const firstDate = carry ? goal.start_date ?? '' : start
+  const firstDate = carry || hasDeadlinePace(goal) ? goal.start_date ?? '' : start
   const lastDate = carry ? today : !dated && !axisDates ? null : ev.windowEnd
   const live = metric && overlaps
     ? entries
@@ -142,26 +143,19 @@ export function goalChart(
       }
     } else if (kind === 'total') {
       let sum = 0
-      if (live.length && live[0].date! > start) actual.push({ date: start, value: 0 })
+      if (live.length) actual.push({ date: start, value: 0 })
       for (const e of live) {
         sum += e.value
+        if (e.date! < start) {
+          actual[0].value = sum
+          continue
+        }
         const prev = actual[actual.length - 1]
         if (prev && prev.date === e.date) prev.value = sum
         else actual.push({ date: e.date!, value: sum })
       }
     } else {
-      // Weekly averages (Monday weeks, as scored), each at its week's last entry.
-      const weeks = new Map<string, { date: string; sum: number; n: number }>()
-      for (const e of live) {
-        const dow = (new Date(`${e.date}T00:00:00Z`).getUTCDay() + 6) % 7
-        const mon = addDaysISO(e.date!, -dow)
-        const w = weeks.get(mon) ?? { date: e.date!, sum: 0, n: 0 }
-        w.date = e.date!
-        w.sum += e.value
-        w.n++
-        weeks.set(mon, w)
-      }
-      for (const w of weeks.values()) actual.push({ date: w.date, value: w.sum / w.n })
+      for (const e of live) actual.push({ date: e.date!, value: e.value })
     }
 
     if (mTarget !== null) {
@@ -172,12 +166,10 @@ export function goalChart(
         target.push({ date: bounds.start, value: mTarget }, { date: bounds.end, value: mTarget })
       } else if (kind === 'running_average' || !dated) {
         target.push({ date: start, value: mTarget }, { date: dated ? end : bounds.end, value: mTarget })
-      } else if (kind === 'latest' || kind === 'milestone') {
-        // The goal's own line from start to target, cut to the period shown.
-        const whole = [{ date: goal.start_date ?? start, value: mStart }, { date: goal.target_date!, value: mTarget }]
-        target.push({ date: start, value: lineAt(whole, start)! }, { date: end, value: lineAt(whole, end)! })
       } else {
-        target.push({ date: start, value: mStart }, { date: end, value: mTarget })
+        // The goal's own line from start to target, cut to the period shown.
+        const whole = [{ date: metricStartDate(goal, entries, today), value: mStart }, { date: goal.target_date!, value: mTarget }]
+        target.push({ date: start, value: lineAt(whole, start)! }, { date: end, value: lineAt(whole, end)! })
       }
     }
   } else if (overlaps) {
@@ -200,7 +192,9 @@ export function goalChart(
 
   const level = target.length === 2 && target[0].value === target[1].value
   const last = actual[actual.length - 1]
-  const nowValue = reading ?? last?.value ?? null
+  const mean = goal.metric_kind === 'running_average' && actual.length
+    ? actual.reduce((sum, p) => sum + p.value, 0) / actual.length : null
+  const nowValue = mean ?? reading ?? last?.value ?? null
   const pace = lineAt(target, now)
   let state: GoalChart['status']['state'] = 'empty'
   let delta: number | null = null
@@ -220,6 +214,7 @@ export function goalChart(
 
   return {
     ...bounds,
+    mean,
     today: inWindow,
     percent: !metric,
     milestone: goal.metric_kind === 'milestone',

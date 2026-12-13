@@ -47,6 +47,14 @@ function daysBetween(a: string, b: string): number {
   return Math.round((tb - ta) / 86_400_000)
 }
 
+/** Older goals can have no start date. Use the first reading so pace doesn't restart each morning. */
+export function metricStartDate(goal: Goal, entries: readonly GoalMetricEntry[], today: string): string {
+  if (goal.start_date) return goal.start_date
+  let first = today
+  for (const e of entries) if (e.goal_id === goal.id && !e.deleted_at && e.date && e.date < first) first = e.date
+  return first
+}
+
 export function periodWindow(goal: Pick<Goal, 'start_date' | 'target_date'>, period: GoalPeriod, today: string): { start: string; end: string } {
   const gStart = goal.start_date ?? today
   const gEnd = goal.target_date ?? today
@@ -159,6 +167,10 @@ export function scoreTasksForGoal(tasks: readonly Task[], predicate: (t: Task) =
   return { score: total > 0 ? clamp01(done / total) : 0, done, total }
 }
 
+export function hasDeadlinePace(goal: Goal): boolean {
+  return !!goal.target_date && (goal.metric_kind === 'latest' || goal.metric_kind === 'milestone' || goal.metric_kind === 'total')
+}
+
 // A milestone keeps its best reading. A dated latest-value subgoal can be maintained past its deadline.
 export function carriesReading(goal: Goal): boolean {
   return goal.metric_kind === 'milestone' || (goal.metric_kind === 'latest' && !!goal.parent_id && goal.counts_towards_parent)
@@ -242,12 +254,15 @@ export function evaluateGoal(
   today: string = new Date().toISOString().slice(0, 10),
   visited: Set<string> = new Set(),
 ): GoalEvaluation {
-  const { start, end } = periodWindow(goal, period, today)
-  const totalDays = Math.max(1, daysBetween(start, end))
-  const elapsed = daysBetween(start, today)
+  const dates = goal.metric_kind && !goal.start_date ? { ...goal, start_date: metricStartDate(goal, ctx.entries, today) } : goal
+  const { start, end } = periodWindow(dates, period, today)
+  // The axis can be a single week, but a dated measurement still has its original deadline.
+  const pace = hasDeadlinePace(goal) ? periodWindow(dates, 'whole', today) : { start, end }
+  const totalDays = Math.max(1, daysBetween(pace.start, pace.end))
+  const elapsed = daysBetween(pace.start, today)
   const threshold = successPercent(goal)
   const expectedPace = threshold !== null ? threshold / 100
-    : today < start ? 0 : today >= end ? 1 : clamp01(elapsed / totalDays)
+    : today < pace.start ? 0 : today >= pace.end ? 1 : clamp01(elapsed / totalDays)
 
   if (visited.has(goal.id)) {
     return { progress: 0, expectedPace, onPace: true, windowStart: start, windowEnd: end, items: [] }
@@ -286,7 +301,7 @@ export function evaluateGoal(
   if (goal.metric_kind) {
     const r = carriesReading(goal)
       ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today)
-      : scoreMetricForGoal(goal, ctx.entries, start, end)
+      : scoreMetricForGoal(goal, ctx.entries, pace.start, end < pace.end ? end : pace.end)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', score: r.score, weight: 1, detail: r.detail })
   }
 

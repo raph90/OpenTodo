@@ -11,6 +11,16 @@ const note = (id: string, changed: string, extra: Partial<Note> = {}): Note => (
 const today = '2026-12-12'
 
 describe('the week', () => {
+  it('omits excluded and inherited projects before counting or composing', () => {
+    const rows = [note('public', today), note('private', today, { project_id: 'p' }), note('child', today, { project_id: 'sub' })]
+    const projects = [{ id: 'p', parent_id: null }, { id: 'sub', parent_id: 'p' }]
+    const notes = weekNotes(rows, today, new Set(['p']), projects)
+    expect(notes.map((n) => n.id)).toEqual(['public'])
+    expect(weekPaste(notes, 'Untitled')).not.toMatch(/private|child/)
+    expect(weekNotes(rows, today)).toEqual(notes)
+    expect(weekNotes(rows, today, new Set(), projects)).toHaveLength(3)
+  })
+
   it('takes live notes changed in the last seven days, newest first, daily notes too', () => {
     const notes = [
       note('monday', '2026-12-07'), note('friday', '2026-12-11'), note('daily', '2026-12-09', { day: '2026-12-09' }),

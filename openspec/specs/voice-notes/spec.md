@@ -107,3 +107,10 @@ In a standalone note the user can edit, where the server assistant is enabled, a
 #### Scenario: No assistant
 - **WHEN** the assistant is off or not consented to
 - **THEN** the player offers no Tidy the words
+
+### Requirement: Interruptions during capture
+The recorder SHALL release the microphone after startup failure and deliver captured audio and elapsed time through normal automatic completion after an unexpected stop. Offline recordings SHALL use existing local drafts and converge via normal note sync.
+
+#### Scenario: Microphone disconnects
+- **WHEN** the recorder emits its final data and stops before Done
+- **THEN** automatic completion receives the recorded audio once with its duration

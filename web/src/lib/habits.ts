@@ -60,6 +60,8 @@ export interface HabitOptions {
 }
 
 export interface DayCell {
+  /** Only a saved future record may be cleared from the month view. */
+  clearOnly?: boolean
   date: string
   state: DayState
   today: boolean
@@ -328,11 +330,15 @@ function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {
     return { sched: (d) => scheduled(rule, dueDate, d), records: recordsByDate(series.id, list), pieceOf: () => series, ids: new Set([series.id]) }
   }
   const records = new Map<string, RecordMark>()
+  const synthetic = new Set<string>()
   const parts = pieces.map((p, i) => {
     const end = pieceEnd(pieces, i)
     const last = p.task.due?.date
     for (const [d, m] of recordsByDate(p.task.id, list)) records.set(d, m)
-    if (p.task.id !== series.id && p.task.completed_at && last && (!end || last <= end) && !records.has(last)) records.set(last, 'done')
+    if (p.task.id !== series.id && p.task.completed_at && last && (!end || last <= end) && !records.has(last)) {
+      records.set(last, 'done')
+      synthetic.add(last)
+    }
     return { task: p.task, rule: habitRule(p.task), due: last ?? null, start: p.start, end }
   })
   const partOf = (d: string) => {
@@ -344,10 +350,12 @@ function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {
     const part = partOf(d)
     return !!part.rule && (!part.end || d <= part.end) && scheduled(part.rule, part.due, d)
   }
-  return { sched, records, pieceOf: (d) => partOf(d).task, ids: new Set(pieces.map((p) => p.task.id)) }
+  return { sched, records, synthetic, pieceOf: (d) => partOf(d).task, ids: new Set(pieces.map((p) => p.task.id)) }
 }
 
 interface Measure {
+  /** Terminal days with no occurrence record to clear. */
+  synthetic?: Set<string>
   sched: Schedule
   records: Map<string, RecordMark>
   /** The piece of the lineage whose range holds `date` (the series itself when it was never split). */
@@ -412,7 +420,7 @@ export function habitStats(series: Task, tasks: Iterable<Task>, today: string, o
   const target = habitTarget(series)
   if (target) return targetStats(m, dueDate, today, target.target, target.period, opts?.weekStart ?? 1)
   const { records } = m
-  const past = pastSchedule(m.sched, dueDate, records)
+  const past = pastSchedule(m.sched, dueDate, records).filter((d) => d <= today || marks(records.get(d)))
   // Best: every maximal run of records, skipped days neither breaking nor counting.
   let best = 0
   let run = 0
@@ -598,7 +606,8 @@ export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to:
     const date = isoOf(z)
     const state = target ? targetDayState(records, first, date, today, target.target, target.period, opts?.weekStart ?? 1) : dayState(m?.sched ?? null, dueDate, first, records, date, today)
     const amount = m?.amounts?.get(date)
-    out.push({ date, state, today: date === today, ...(amount ? { amount } : {}) })
+    const clearOnly = date > today && (amount || (records.has(date) && !m?.synthetic?.has(date)))
+    out.push({ date, state, today: date === today, ...(clearOnly ? { clearOnly: true } : {}), ...(amount ? { amount } : {}) })
   }
   return out
 }
@@ -649,7 +658,7 @@ function dayState(sched: Schedule | null, seriesDue: string | null, first: strin
   const dueDate = overdue ? today : seriesDue
   const r = records.get(date)
   // An open record is pending until it is done or skipped, missed once the series is past it.
-  if (r === 'open') return dueDate && date < dueDate ? 'missed' : 'pending'
+  if (r === 'open') return dueDate && date <= today && date < dueDate ? 'missed' : 'pending'
   if (r) return r
   if (!sched || !dueDate || !first) return 'blank'
   // A habit with no record yet has no history: nothing before today reads as missed.
@@ -657,5 +666,5 @@ function dayState(sched: Schedule | null, seriesDue: string | null, first: strin
   if (date === dueDate && !overdue) return 'pending'
   if (date < first || !sched(date)) return 'blank'
   if (date === dueDate) return 'pending'
-  return date < dueDate ? 'missed' : 'upcoming'
+  return date <= today && date < dueDate ? 'missed' : 'upcoming'
 }
