@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
-import type { GoalItemScore, GoalPeriod } from '../../lib/goals'
+import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
@@ -47,6 +47,7 @@ export function GoalPage({ id }: { id: string }) {
 
   const ev = model.evaluate(goal, period)
   const pct = Math.round(ev.progress * 100)
+  const overdue = goal.target_date && goal.target_date < today && !ev.onPace
   const expPct = Math.round(ev.expectedPace * 100)
   const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
 
@@ -81,7 +82,7 @@ export function GoalPage({ id }: { id: string }) {
         </div>
         <div className="surface-card p-3">
           <dt className="text-meta text-muted">{t('Pace')}</dt>
-          <dd className="text-display text-strong" data-goal-pace>{ev.onPace ? t('On pace') : t('Behind pace')}</dd>
+          <dd className="text-display text-strong" data-goal-pace>{overdue ? t('Overdue') : ev.onPace ? t('On pace') : t('Behind pace')}</dd>
           <span className="text-meta text-muted">{t('Expected {n}%', { n: expPct })}</span>
         </div>
         <div className="surface-card p-3">
@@ -155,7 +156,7 @@ export function GoalPage({ id }: { id: string }) {
           <h2 className="mb-2 text-meta font-medium text-muted">{t('Sub-goals')}</h2>
           <ul className="space-y-1.5">
             {subGoals.map((sg) => {
-              const sev = model.evaluate(sg, period)
+              const sev = model.evaluate(sg, subgoalPeriod(goal, sg, period))
               return (
                 <li key={sg.id}>
                   <button type="button" onClick={() => navigate({ view: 'goals', id: sg.id })} className="surface-card flex w-full items-center justify-between px-3 py-2 text-start hover:bg-hover">

@@ -159,7 +159,21 @@ export function scoreTasksForGoal(tasks: readonly Task[], predicate: (t: Task) =
   return { score: total > 0 ? clamp01(done / total) : 0, done, total }
 }
 
-/** Score a manual metric goal (total, latest, or running_average). */
+// A milestone keeps its best reading. A dated latest-value subgoal can be maintained past its deadline.
+export function carriesReading(goal: Goal): boolean {
+  return goal.metric_kind === 'milestone' || (goal.metric_kind === 'latest' && !!goal.parent_id && goal.counts_towards_parent)
+}
+
+export function nextReading(goal: Goal, previous: number | undefined, value: number): number {
+  if (previous === undefined || goal.metric_kind !== 'milestone') return value
+  return (goal.metric_target ?? 0) < (goal.metric_start ?? 0) ? Math.min(previous, value) : Math.max(previous, value)
+}
+
+export function subgoalPeriod(parent: Goal, child: Goal, period: GoalPeriod): GoalPeriod {
+  return !parent.target_date && (child.target_date || carriesReading(child)) ? 'whole' : period
+}
+
+/** Score a manual metric goal. */
 export function scoreMetricForGoal(
   goal: Goal,
   entries: readonly GoalMetricEntry[],
@@ -182,9 +196,9 @@ export function scoreMetricForGoal(
     return { score, detail: `${display(sum)} / ${display(mTarget)}` }
   }
 
-  if (goal.metric_kind === 'latest') {
+  if (goal.metric_kind === 'latest' || goal.metric_kind === 'milestone') {
     if (live.length === 0) return { score: 0, detail: `– / ${display(mTarget)}` }
-    const latest = live[live.length - 1].value
+    const latest = live.reduce((v, e) => nextReading(goal, v, e.value), live[0].value)
     const denom = mTarget - mStart
     const score = denom === 0 ? (latest === mTarget ? 1 : 0) : clamp01((latest - mStart) / denom)
     return { score, detail: `${display(latest)} → ${display(mTarget)}` }
@@ -270,14 +284,18 @@ export function evaluateGoal(
   }
 
   if (goal.metric_kind) {
-    const r = scoreMetricForGoal(goal, ctx.entries, start, end)
+    const r = carriesReading(goal)
+      ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today)
+      : scoreMetricForGoal(goal, ctx.entries, start, end)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', score: r.score, weight: 1, detail: r.detail })
   }
 
   const children = ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
   for (const child of children) {
-    const ev = evaluateGoal(child, ctx, period, today, nextVisited)
-    items.push({ id: child.id, kind: 'subgoal', label: child.title, score: ev.progress, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })
+    const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited)
+    const target = successPercent(child) ?? 100
+    const score = clamp01(ev.progress * 100 / target)
+    items.push({ id: child.id, kind: 'subgoal', label: child.title, score, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })
   }
 
   let progress = 0

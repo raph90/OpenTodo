@@ -46,3 +46,9 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 - **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
 
 Every goal computes its weighted average (capped at 100%), compares it against elapsed time (**On pace** / **Behind pace**), plots progress vs pace, and lets you switch the window between **Week**, **Month**, **Quarter**, **Year**, and **Whole goal**. Calendar views show the entire current period, with weeks starting on Monday. Only active goal dates count towards progress.
+
+## Milestones in ongoing goals
+
+For a target like a 90 kg deadlift, choose **Reach a target**, set your start and target, and enable **Counts towards parent**. The best reading towards that target counts, even if a later reading is lower. Choose **Latest value** to track what you maintain instead. For either, a contributing sub-goal can still record progress after its deadline.
+
+An ongoing parent uses a dated child's whole progress even in a weekly or monthly view. A child with an 80% success target contributes half its weight at 40% and its full weight at 80% or higher. Its own page still shows the actual percentage.

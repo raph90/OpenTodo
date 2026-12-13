@@ -101,6 +101,7 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
           <Select value={metricKind} onChange={(e) => setMetricKind(e.target.value)} data-goal-metric-kind>
             <option value="">{t('None (derived from linked items)')}</option>
             <option value="total">{t('Total (adds up)')}</option>
+            <option value="milestone">{t('Reach a target')}</option>
             <option value="latest">{t('Latest value')}</option>
             <option value="running_average">{t('Running average')}</option>
           </Select>

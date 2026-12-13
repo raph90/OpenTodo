@@ -13780,7 +13780,8 @@
     "web/src/app/calendar/CapacityLine.tsx"
   ],
   "Overdue": [
-    "web/src/app/ProjectsTable.tsx"
+    "web/src/app/ProjectsTable.tsx",
+    "web/src/app/goals/GoalPage.tsx"
   ],
   "Overwrite changed fields": [
     "web/src/app/ImportScreen.tsx"
@@ -14981,6 +14982,9 @@
     "web/src/app/calendar/ReplanMenuItem.tsx",
     "web/src/app/calendar/ReplanPreview.tsx",
     "web/src/app/palette/registry.ts"
+  ],
+  "Reach a target": [
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "React": [
     "web/src/app/task-detail/ReactionBar.tsx"

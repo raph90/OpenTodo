@@ -44,7 +44,7 @@ The system SHALL store personal `goal_link` entities (`goal_id`, `target_kind` i
 - **THEN** both links persist offline, sync to other devices, and weight the habit twice as heavily as the project
 
 ### Requirement: Manual metric entries
-For a goal configured with a manual metric (`total`, `latest`, or `running_average`, with start value, target value, unit, and optional threshold/window), the system SHALL store personal `goal_metric_entry` entities (`goal_id`, `date`, `value`, `note` content, `created_at`, `deleted_at`). Entries SHALL work offline, sync to the author's devices only, converge by last-writer-wins, encrypt `note` under E2EE, and appear in the goal's metric history.
+For a goal configured with a manual metric (`total`, `latest`, `milestone`, or `running_average`, with start value, target value, unit, and optional threshold/window), the system SHALL store personal `goal_metric_entry` entities (`goal_id`, `date`, `value`, `note` content, `created_at`, `deleted_at`). Entries SHALL work offline, sync to the author's devices only, converge by last-writer-wins, encrypt `note` under E2EE, and appear in the goal's metric history.
 
 #### Scenario: Track elapsed time
 - **WHEN** a user chooses hours and minutes for a manual metric
@@ -64,6 +64,16 @@ For a goal configured with a manual metric (`total`, `latest`, or `running_avera
 
 ### Requirement: Derived progress calculation
 Each linked item SHALL score 0–100% locally on the device: habits by share of completed periods kept (no carry-over, current period excluded); projects and labels by `completed / (completed + open)`; metrics by movement from start to target (`total` or `latest`) or periods kept vs threshold (`running_average`); and sub-goals by child progress when `counts_towards_parent` is on. Goal progress SHALL be the weighted average capped at 100%, or 0%/100% by `done_at` when unlinked.
+
+#### Scenario: Credit sub-goal success
+- **WHEN** a contributing child has a success target of 80% and its progress is 40%
+- **THEN** it contributes half its weight and earns full credit at 80%, while retaining its own actual percentage
+
+#### Scenario: Dated milestone in an ongoing goal
+- **WHEN** an ongoing parent includes a dated sub-goal
+- **THEN** it counts the child's whole progress across calendar views
+- **AND** Reach a target uses the best retained reading towards the target, while Latest value uses the most recent reading
+- **AND** missing a deadline flags unfinished progress without resetting it or preventing later readings from counting
 
 #### Scenario: Set a linked-item success target
 - **WHEN** a user sets a success percentage from 1 to 100 for a goal measured by linked items
