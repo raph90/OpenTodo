@@ -116,8 +116,8 @@ let attempts = 0
 
 function publish(patch: Partial<Snapshot>) {
   status.update((cur) => ({ ...cur, ...patch }))
-  // The tabs that do not sync show the leader's status (one tab syncs).
-  if (leader && channel) post({ type: 'status', snapshot: status.get() })
+  // A refusal is a one-time notice. Cloning it on each status update would replay it in every tab.
+  if (leader && channel) post({ type: 'status', snapshot: { ...status.get(), rejected: null } })
 }
 
 export const useSyncStatus = status.use
@@ -134,21 +134,24 @@ export function syncStarted(): boolean {
 }
 
 /** Hide the "changes were not accepted" notice. @internal */
-export function dismissRejected(): void {
-  publish({ rejected: null })
+export function dismissRejected(notice = status.get().rejected): void {
+  if (notice && status.get().rejected === notice) status.update((cur) => ({ ...cur, rejected: null }))
 }
 
 function addRejected(n: RejectedNotice): void {
   const prev = status.get().rejected
   const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])]
-  publish({
+  if (leader && channel) post({ type: 'rejected', notice: n })
+  status.update((cur) => ({
+    ...cur,
     rejected: prev
       ? {
         count: prev.count + n.count, projects: merge(prev.projects, n.projects), tasks: merge(prev.tasks, n.tasks),
         assignments: (prev.assignments ?? 0) + (n.assignments ?? 0),
+        invalid: (prev.invalid ?? 0) + (n.invalid ?? 0),
       }
       : n,
-  })
+  }))
 }
 
 // ---- note push cadence (notes-save-cadence D2) ----
@@ -968,6 +971,7 @@ type Message =
   | { type: 'ping'; id: string }
   | { type: 'pong'; id: string }
   | { type: 'status'; snapshot: Snapshot }
+  | { type: 'rejected'; notice: RejectedNotice }
   | { type: 'signout' }
   | { type: 'presence'; data: string }
 
@@ -1019,8 +1023,11 @@ function onMessage(msg: Message): void {
     }
     return
   }
-  if (msg.type === 'status') {
-    status.set(msg.snapshot)
+  if (msg.type === 'rejected') {
+    addRejected(msg.notice)
+  } else if (msg.type === 'status') {
+    // A status update may arrive before the shell renders the notice.
+    status.set({ ...msg.snapshot, rejected: status.get().rejected })
   } else if (msg.type === 'done') {
     waiting.get(msg.id)?.()
   }

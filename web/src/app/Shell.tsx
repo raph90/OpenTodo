@@ -15,7 +15,7 @@ import { lazy, preloadable } from '../lib/lazy'
 import type { User } from '../lib/types'
 import { openStartView, recordList } from './startView'
 import { describeRejected } from '../lib/sharing'
-import { useSyncStatus } from '../lib/sync'
+import { dismissRejected, useSyncStatus } from '../lib/sync'
 import { canonicalPath, navigate, offersQuickAdd, useRoute } from './router'
 import { useProjectViewMode } from '../lib/liveData'
 import type { ListRoute } from './task-list/useListModel'
@@ -279,6 +279,15 @@ function scrollerRoom(phoneChrome: boolean, addRoom: boolean): CSSProperties | u
   return phoneChrome ? { paddingBottom: addRoom ? `calc(${TAB_BAR_ROOM} + var(--add-room))` : TAB_BAR_ROOM } : undefined
 }
 
+function useRejectionToast() {
+  const { rejected } = useSyncStatus()
+  useEffect(() => {
+    if (!rejected) return
+    dismissRejected(rejected)
+    showActionToast(t('{rejected}. The server\'s values are shown again.', { rejected: describeRejected(rejected) }))
+  }, [rejected])
+}
+
 export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
   const route = useRoute()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -298,12 +307,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
     })
     return () => { gone = true; stop?.() }
   }, [])
-  // Changes the server refused after a role change (project-sharing): a toast, which never moves the page (app-shell "Notices are toasts").
-  const { rejected } = useSyncStatus()
-  useEffect(() => {
-    if (!rejected) return
-    showActionToast(t('{rejected}. The server\'s values are shown again.', { rejected: describeRejected(rejected) }))
-  }, [rejected])
+  useRejectionToast()
   // A travelling device: re-read the time zone whenever the app becomes visible
   // (absolute-datetimes), so zoned dues re-render in the new zone.
   useEffect(() => watchViewerZone(), [])
