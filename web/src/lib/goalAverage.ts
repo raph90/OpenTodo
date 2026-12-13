@@ -144,7 +144,7 @@ export interface AverageBounds {
 export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number[]>, b: AverageBounds, repeats?: (date: string) => boolean): AverageResult {
   const ws = b.weekStart ?? 1
   const week = s.group === 'week'
-  // Rule 1: only finished days and weeks; today once it has a value (daily).
+  // Rule 1: finished days and weeks; today once it has a value (daily); the current week below, once it helps.
   const lastFinished = week ? addDaysISO(periodStart(b.today, 'week', ws), -1) : values.has(b.today) ? b.today : addDaysISO(b.today, -1)
   let first: string | null = b.goalStart
   if (!first) for (const d of values.keys()) if (!first || d < first) first = d
@@ -191,6 +191,35 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
       if (!week && !list.length && repeats && !repeats(d)) continue
       const value = list.length ? combine(list) : s.fill
       buckets.push({ start: d, end, value, filled: !list.length && s.fill !== null, rolling: null })
+    }
+  }
+  // The week in progress joins once it helps (goal-live-progress D4): it moves the value toward
+  // the target's direction, or meets the target when no week has finished. A total that must stay
+  // Below waits for the week to end, since a part of a week always looks low.
+  if (week && !(s.combine === 'sum' && s.direction === 'below')) {
+    const cur = periodStart(b.today, 'week', ws)
+    let last = b.today
+    for (const bound of [b.goalEnd, b.period?.end, b.within?.end]) if (bound && bound < last) last = bound
+    const list: number[] = []
+    for (let day = cur; day <= last; day = addDaysISO(day, 1)) {
+      const v = day >= lower ? values.get(day) : undefined
+      if (v) list.push(...v)
+    }
+    if (list.length) {
+      const v = combine(list)
+      const kept = buckets.filter((x) => x.value !== null)
+      // A window of N weeks then holds this week and the N−1 before it.
+      const drop = s.windowWeeks > 0 && !b.period && buckets.length >= s.windowWeeks ? buckets[0] : null
+      const before = kept.length ? kept.reduce((a, x) => a + x.value!, 0) / kept.length : null
+      const rest = kept.filter((x) => x !== drop)
+      const after = (rest.reduce((a, x) => a + x.value!, 0) + v) / (rest.length + 1)
+      const better = s.direction === 'below' ? (before === null ? after <= s.target : after < before) : (before === null ? after >= s.target : after > before)
+      if (better) {
+        if (drop) buckets.shift()
+        buckets.push({ start: cur, end: addDaysISO(cur, 6), value: v, filled: false, rolling: null })
+        if (buckets[0].start > from) from = buckets[0].start
+        if (last > to) to = last
+      }
     }
   }
   // The rolling value at the end of each bucket, over the window (or since the start).

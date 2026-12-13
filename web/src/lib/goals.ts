@@ -4,7 +4,7 @@ import { addDaysISO } from './dates'
 import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
 import { dayStateOf } from './habitDay'
-import { habitRowsOf, habitTarget, periodStart, type HabitOptions } from './habits'
+import { habitRowsOf, habitTarget, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task } from './types'
 
 // Duration readings, starts and targets use the existing numeric fields in minutes.
@@ -22,6 +22,8 @@ export interface GoalEvalContext {
   projects: readonly Project[]
   labels: readonly Label[]
   habitOpts?: HabitOptions
+  /** The person's away period: its skipped habit days stay out of a goal (goal-live-progress D2). */
+  away?: { from: string; to: string } | null
   record?: (id: string, date: string, score: number) => void
 }
 
@@ -109,13 +111,15 @@ export function scoreHabitForGoal(
   today: string,
   opts?: HabitOptions,
   record?: (date: string, score: number) => void,
+  away?: { from: string; to: string } | null,
 ): { score: number; kept: number; total: number } {
-  const cutoff = end < today ? end : addDaysISO(today, -1)
+  // Today counts once settled (goal-live-progress D1): checked in, skipped, or a target reached.
+  const cutoff = end < today ? end : today
   if (cutoff < start) return { score: 0, kept: 0, total: 0 }
 
   const target = habitTarget(series)
   if (target) {
-    // Group completed days into calendar weeks (Mon..Sun) or months; exclude any period containing `today`.
+    // Group completed days into calendar weeks (Mon..Sun) or months; the one holding today counts once its target is met.
     const buckets = new Map<string, { kept: number; periodEnd: string }>()
     const span = Math.min(daysBetween(start, cutoff), 730)
     for (let i = 0; i <= span; i++) {
@@ -133,7 +137,6 @@ export function scoreHabitForGoal(
         const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))
         periodEnd = last.toISOString().slice(0, 10)
       }
-      if (periodEnd >= today) continue // current period excluded until it ends
       const b = buckets.get(key) ?? { kept: 0, periodEnd }
       const st = dayStateOf(series, rows, date, today, opts)
       if (st === 'done' || st === 'tiny') b.kept++
@@ -142,12 +145,14 @@ export function scoreHabitForGoal(
     let keptPeriods = 0
     let closed = 0
     for (const b of buckets.values()) {
-      if (b.kept >= target.target) keptPeriods++
+      const met = b.kept >= target.target
+      // The period in progress counts once its target is reached, never against the person before.
+      if (b.periodEnd >= today && !met) continue
+      if (met) keptPeriods++
       closed++
       record?.(addDaysISO(b.periodEnd, 1), keptPeriods / closed)
     }
-    const total = buckets.size
-    return { score: total > 0 ? clamp01(keptPeriods / total) : 0, kept: keptPeriods, total }
+    return { score: closed > 0 ? clamp01(keptPeriods / closed) : 0, kept: keptPeriods, total: closed }
   }
 
   let kept = 0
@@ -156,10 +161,12 @@ export function scoreHabitForGoal(
   for (let i = 0; i <= span; i++) {
     const date = addDaysISO(start, i)
     const st = dayStateOf(series, rows, date, today, opts)
+    // A skip counts as missed in a goal (D2), except inside the away period; today waits for a check-in.
+    const inAway = !!away && away.from <= date && date <= away.to
     if (st === 'done' || st === 'tiny') {
       kept++
       total++
-    } else if (st === 'missed' || st === 'partial' || st === 'pending') {
+    } else if (st === 'skipped' ? !inAway : date < today && (st === 'missed' || st === 'partial' || st === 'pending')) {
       total++
     } else continue
     record?.(addDaysISO(date, 1), kept / total)
@@ -279,14 +286,12 @@ export function evaluateGoal(
 ): GoalEvaluation {
   const dates = goal.metric_kind && !goal.start_date ? { ...goal, start_date: metricStartDate(goal, ctx.entries, today) } : goal
   let { start, end } = periodWindow(dates, period, today)
-  // A window on a goal measured by linked items (D3): the last N finished weeks within its dates.
+  // A window on a goal measured by linked items: the last 7×N days up to today, within its dates (goal-live-progress D3).
   const windowed = !goal.metric_kind && goal.metric_window_weeks > 0 && period === 'whole'
   if (windowed) {
-    const ws = ctx.habitOpts?.weekStart ?? 1
-    const lastEnd = addDaysISO(periodStart(today, 'week', ws), -1)
-    const first = addDaysISO(periodStart(lastEnd, 'week', ws), -7 * (Math.floor(goal.metric_window_weeks) - 1))
+    const first = addDaysISO(today, 1 - 7 * Math.floor(goal.metric_window_weeks))
     if (first > start) start = first
-    if (lastEnd < end) end = lastEnd
+    if (today < end) end = today
   }
   if (within) {
     if (within.start > start) start = within.start
@@ -322,7 +327,7 @@ export function evaluateGoal(
     } else if (link.target_kind === 'habit') {
       const series = ctx.tasks.find((t) => t.id === link.target_id && !t.deleted_at)
       if (!series) continue
-      const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
+      const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id), ctx.away)
       items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
     } else if (link.target_kind === 'project') {
       const proj = ctx.projects.find((p) => p.id === link.target_id && !p.deleted_at)

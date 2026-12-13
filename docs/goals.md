@@ -30,7 +30,7 @@ Choose a period and open **Calculation** beside **Progress**. Each item's contri
 
 An ongoing goal based on habits and ongoing **Average** or **Total** subgoals charts the cumulative percentage for the selected period. Habit days count once they close. Weekly and monthly habit targets count after the period ends. The chart uses current links, weights and records, so editing them can change earlier points.
 
-For a goal measured by linked items, **Last weeks** scores its habits and sub-goals over the last finished weeks only. With 4, a goal linking three eating habits at an 80% target reads 84% when they were kept on 84% of their due days in those four weeks, whatever happened before.
+For a goal measured by linked items, **Last weeks** scores its habits and sub-goals over the last 7 days per week up to today. With 4, a goal linking three eating habits at an 80% target reads 84% when they were kept on 84% of their due days in the last 28 days, whatever happened before.
 
 ## Track an average
 
@@ -42,7 +42,7 @@ Choose **Average**, then:
 - **Last weeks**: the window, or empty for since the start.
 - **Target**, **At or above** or **At or below**, and **Start**. The score is the distance from start to target. For At or below, set a start above the target.
 
-Only finished days and weeks count; today counts once it has a value. A habit's days off are left out.
+Today counts once it has a value. This week counts once it helps: when it moves the value toward the target, or, for a total that must stay below, when the week ends. A habit's days off are left out.
 
 - *Read 100 pages a week over 8 weeks*: from the habit, per week, Total, 0 if nothing is logged, 8 weeks, target 100. Weeks of 120, 90, nothing, 110, 100, 80, 130 and 70 pages give 87.5 / 100 pages: Behind, 87.5%.
 - *Sleep 7.5 hours a night over 4 weeks*: by hand, per day, Average, 6.5 if nothing is logged, 4 weeks, target 7.5, start 6.5.
@@ -71,14 +71,14 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 
 ## How progress is calculated
 
-- **Habits**: share of completed periods kept between the window's start and end dates, using the habit's own kept rule (no carry-over, current period excluded until it ends).
+- **Habits**: share of due days kept, or of periods for a habit with a target. A check-in counts at once; a skipped day counts as missed, except during your away period; today waits until you check in or skip. A target's current period counts once the target is met.
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
 - **Metrics**: total (entries add up), latest value (towards target, up or down), or average ([Track an average](#track-an-average)).
 - **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
 
 **Week** (Monday start), **Month**, **Quarter** and **Year** show calendar periods. For a dated weight or total, the pace line follows the full goal. December ends at the weight needed by 31 December, even if the deadline is in February.
 
-An **Average** goal's chart draws its value at the end of each finished day or week, each day's or week's own number as a point, and its target as a dashed line.
+An **Average** goal's chart draws its value at the end of each day or week counted, each day's or week's own number as a point, and its target as a dashed line.
 
 ## Milestones in ongoing goals
 
