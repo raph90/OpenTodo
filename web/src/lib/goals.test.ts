@@ -549,6 +549,14 @@ describe('average goals', () => {
     expect(ev.items[0].detail).toBe('1/2')
   })
 
+  it("a weekly target follows the person's week start (review)", () => {
+    const series = mkTask({ id: 'lift', habit: true, recurrence: 'every day', habit_target: 2, habit_period: 'week', due: { date: '2026-03-03' } } as Partial<Task>)
+    const rec = (date: string) => mkTask({ id: occurrenceId('lift', date), series_id: 'lift', due: { date }, completed_at: 100 })
+    const rows = [rec('2026-03-01'), rec('2026-03-02')]
+    expect(scoreHabitForGoal(series, rows, '2026-03-01', '2026-03-31', '2026-03-02', { weekStart: 0 })).toMatchObject({ kept: 1, total: 1 })
+    expect(scoreHabitForGoal(series, rows, '2026-03-01', '2026-03-31', '2026-03-02', { weekStart: 1 })).toMatchObject({ kept: 0, total: 1 })
+  })
+
   it('a target reached on Wednesday is recorded from Thursday (review)', () => {
     const series = mkTask({ id: 'lift', habit: true, recurrence: 'every day', habit_target: 2, habit_period: 'week', due: { date: '2026-03-05' } } as Partial<Task>)
     const rec = (date: string) => mkTask({ id: occurrenceId('lift', date), series_id: 'lift', due: { date }, completed_at: 100 })

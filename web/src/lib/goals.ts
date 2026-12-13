@@ -4,7 +4,7 @@ import { addDaysISO } from './dates'
 import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
 import { dayStateOf } from './habitDay'
-import { habitRowsOf, habitTarget, type HabitOptions } from './habits'
+import { habitRowsOf, habitTarget, periodStart, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task } from './types'
 
 // Duration readings, starts and targets use the existing numeric fields in minutes.
@@ -119,7 +119,7 @@ export function scoreHabitForGoal(
 
   const target = habitTarget(series)
   if (target) {
-    // Group completed days into calendar weeks (Mon..Sun) or months; the one holding today counts once its target is met.
+    // Group completed days into the person's weeks or calendar months; the one holding today counts once its target is met.
     const buckets = new Map<string, { kept: number; periodEnd: string; reached: string | null }>()
     const span = Math.min(daysBetween(start, cutoff), 730)
     for (let i = 0; i <= span; i++) {
@@ -128,10 +128,10 @@ export function scoreHabitForGoal(
       let key: string
       let periodEnd: string
       if (target.period === 'week') {
-        const dow = (d.getUTCDay() + 6) % 7
-        const mon = addDaysISO(date, -dow)
-        key = mon
-        periodEnd = addDaysISO(mon, 6)
+        // The person's week, as the habit itself counts its target.
+        const first = periodStart(date, 'week', opts?.weekStart ?? 1)
+        key = first
+        periodEnd = addDaysISO(first, 6)
       } else {
         key = date.slice(0, 7)
         const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))
