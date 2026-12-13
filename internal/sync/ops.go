@@ -1076,6 +1076,15 @@ var Schema = map[string]map[string]Field{
 		"metric_unit":           {Kind: kString, Default: `""`, Content: true},
 		"metric_direction":      {Kind: kString, Default: `""`},
 		"metric_window_weeks":   {Kind: kNumber, Default: `0`},
+		// The Average metric's settings (OpenSpec change goal-average-metric, D1):
+		// "" (by hand) or "habit" with the habit series; "" (not yet saved with
+		// them), "day" or "week"; "sum" or "mean" within a day or week; the
+		// number an empty day or week counts as, or null to leave it out.
+		"metric_source":   {Kind: kString, Default: `""`},
+		"metric_habit_id": {Kind: kNullableString, Default: `null`},
+		"metric_group":    {Kind: kString, Default: `""`},
+		"metric_combine":  {Kind: kString, Default: `""`},
+		"metric_fill":     {Kind: kNullableNumber, Default: `null`},
 		// The goal's description (OpenSpec change goal-description): Markdown in
 		// description, the mergeable document in notes_doc, written as a pair, as
 		// on tasks, projects and notes.

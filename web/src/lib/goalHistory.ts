@@ -1,3 +1,4 @@
+import { isAverageGoal } from './goalAverage'
 import { evaluateGoal, type GoalEvalContext, type GoalPeriod } from './goals'
 import type { Goal } from './types'
 
@@ -17,8 +18,7 @@ export function goalDetail(goal: Goal, ctx: GoalEvalContext, period: GoalPeriod,
     if (item.kind === 'habit') continue
     if (item.kind !== 'subgoal') return ev
     const child = ctx.goals.find((g) => g.id === item.id)
-    if (child?.metric_kind === 'daily_rating' && !child.target_date) continue
-    if (!child || child.target_date || !['average', 'total'].includes(child.metric_kind)
+    if (!child || child.target_date || !(isAverageGoal(child) || child.metric_kind === 'total')
       || ctx.links.some((l) => !l.deleted_at && l.target_kind !== 'habit_points' && l.goal_id === child.id)
       || ctx.goals.some((g) => !g.deleted_at && g.parent_id === child.id && g.counts_towards_parent)) return ev
   }

@@ -1446,6 +1446,17 @@ export interface GoalFields {
   metric_direction?: string
   metric_window_weeks?: number
   /**
+   * The Average metric's settings (OpenSpec change goal-average-metric, D1):
+   * "" (by hand) or "habit" with the habit series; "" (not yet saved with
+   * them), "day" or "week"; "sum" or "mean" within a day or week; the
+   * number an empty day or week counts as, or null to leave it out.
+   */
+  metric_source?: string
+  metric_habit_id?: string | null
+  metric_group?: string
+  metric_combine?: string
+  metric_fill?: number | null
+  /**
    * The goal's description (OpenSpec change goal-description): Markdown in
    * description, the mergeable document in notes_doc, written as a pair, as
    * on tasks, projects and notes.
@@ -1672,7 +1683,7 @@ export const OP_DEFAULTS = {
     title: '', period: '', position: 0, done_at: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Objective, 'id' | '_clock'>,
   goal: {
-    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
+    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, metric_source: '', metric_habit_id: null, metric_group: '', metric_combine: '', metric_fill: null, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Goal, 'id' | '_clock'>,
   goal_link: {
     goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,

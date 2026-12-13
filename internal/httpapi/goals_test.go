@@ -71,3 +71,42 @@ func TestGoalsCollection(t *testing.T) {
 	resp, out = e.do("DELETE", "/api/v1/goals/"+gid, nil)
 	e.mustStatus(resp, 204, out)
 }
+
+// goal-average-metric 1.2: the Average settings are checked: enum values, and a
+// habit source must name one of the person's habits; no token is 401.
+func TestGoalAverageSettings(t *testing.T) {
+	e := newEnv(t, true)
+	resp, out := e.do("PATCH", "/api/v1/goals/x", map[string]any{"metric_group": "week"})
+	e.mustStatus(resp, 401, out)
+	resp, out = e.do("POST", "/api/v1/auth/register", map[string]string{"email": "avg@example.com", "name": "A", "password": "correct horse battery"})
+	e.mustStatus(resp, 201, out)
+
+	resp, out = e.do("POST", "/api/v1/tasks", map[string]any{"title": "Read in bed", "recurrence": "every day", "due": map[string]any{"date": "2026-03-01"}, "habit": true, "habit_measure": true, "habit_unit": "pages"})
+	e.mustStatus(resp, 201, out)
+	habit := out["id"].(string)
+	resp, out = e.do("POST", "/api/v1/tasks", map[string]any{"title": "Not a habit"})
+	e.mustStatus(resp, 201, out)
+	plain := out["id"].(string)
+
+	resp, out = e.do("POST", "/api/v1/goals", map[string]any{"title": "Pages", "metric_kind": "average", "metric_group": "fortnight"})
+	if resp.StatusCode != 400 || errCode(out) != "invalid_input" {
+		t.Fatalf("bad group: %d %v", resp.StatusCode, out)
+	}
+	resp, out = e.do("POST", "/api/v1/goals", map[string]any{
+		"title": "Pages", "metric_kind": "average", "metric_source": "habit", "metric_habit_id": habit,
+		"metric_group": "week", "metric_combine": "sum", "metric_fill": 0, "metric_window_weeks": 8, "metric_target": 100,
+	})
+	e.mustStatus(resp, 201, out)
+	gid := out["id"].(string)
+	if out["metric_habit_id"] != habit || out["metric_combine"] != "sum" {
+		t.Fatalf("goal = %v", out)
+	}
+	resp, out = e.do("PATCH", "/api/v1/goals/"+gid, map[string]any{"metric_habit_id": plain})
+	if resp.StatusCode != 400 || errCode(out) != "invalid_input" {
+		t.Fatalf("not a habit: %d %v", resp.StatusCode, out)
+	}
+	resp, out = e.do("PATCH", "/api/v1/goals/"+gid, map[string]any{"metric_combine": "median"})
+	if resp.StatusCode != 400 || errCode(out) != "invalid_input" {
+		t.Fatalf("bad combine: %d %v", resp.StatusCode, out)
+	}
+}

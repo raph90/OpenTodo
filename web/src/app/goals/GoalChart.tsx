@@ -67,7 +67,10 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
   const target = targetText(c, false)
   const targetFull = targetText(c, true)
   const summary = [status, targetFull && t('Target {value}', { value: targetFull })].filter(Boolean).join('. ')
-  const tip = (i: number) => `${formatShort(c.actual[i].date)} · ${chartValue(c, c.actual[i].value)}`
+  // An Average goal's point names its own number, then the rolling value (goal-average-metric D5).
+  const tip = (i: number) => c.buckets?.[i]
+    ? `${formatShort(c.actual[i].date)} · ${chartValue(c, c.buckets[i].value)} · ${t('average {value}', { value: chartValue(c, c.actual[i].value) })}`
+    : `${formatShort(c.actual[i].date)} · ${chartValue(c, c.actual[i].value)}`
   const dotsAll = n <= 40
 
   // The pointer finds the nearest point by date, anywhere over the plot.
@@ -136,11 +139,15 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
             {todayX !== null && <line x1={todayX} x2={todayX} y1="0" y2="100" className="stroke-(--ot-border)" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" data-goal-today />}
             {n > 1 && <polygon points={`${x(first.date)},100 ${line(c.actual)} ${x(last.date)},100`} fill={`url(#${gradient})`} data-goal-area />}
             {c.target.length > 0 && <polyline points={line(c.target)} fill="none" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="6 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-target />}
-            {c.mean !== null && <line x1="0" x2="100" y1={y(c.mean)} y2={y(c.mean)} className="stroke-chart-base" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-mean />}
+            {c.mean !== null && !c.buckets && <line x1="0" x2="100" y1={y(c.mean)} y2={y(c.mean)} className="stroke-chart-base" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-mean />}
             {n > 1 && <polyline points={line(c.actual)} fill="none" className="stroke-chart-base" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-actual />}
           </svg>
           {/* Markers as HTML so they stay round at any width. */}
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            {c.buckets?.map((p, i) => (
+              <span key={`b${i}`} className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-chart-base bg-surface"
+                style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${x(p.date)}%`, top: `${y(p.value)}%` }} data-goal-bucket={p.date} />
+            ))}
             {activeX !== null && <span className="absolute inset-y-0 w-px -translate-x-1/2 bg-(--ot-border-input)" style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${activeX}%` }} />}
             {todayX !== null && paceY !== null && (
               <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-(--ot-border-input) bg-surface" style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${todayX}%`, top: `${paceY}%` }} data-goal-pace-dot />

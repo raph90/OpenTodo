@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
 
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
@@ -17,6 +20,17 @@ func goalWriteOK(w http.ResponseWriter, body map[string]json.RawMessage, existin
 		}
 		if _, has := body["title"]; !has {
 			writeError(w, http.StatusBadRequest, "invalid_input", "goal.title is required")
+			return false
+		}
+	}
+	for key, allowed := range goalEnums {
+		raw, has := body[key]
+		if !has {
+			continue
+		}
+		var v string
+		if json.Unmarshal(raw, &v) != nil || !slices.Contains(allowed, v) {
+			writeError(w, http.StatusBadRequest, "invalid_input", "goal."+key+" must be one of "+strings.Join(quoted(allowed), ", "))
 			return false
 		}
 	}
@@ -41,4 +55,43 @@ func goalDateField(body map[string]json.RawMessage, existing opsync.Entity, key 
 		return existing.String(key)
 	}
 	return ""
+}
+
+// goalEnums are the Average metric's settings (goal-average-metric D1).
+var goalEnums = map[string][]string{
+	"metric_source":  {"", "habit"},
+	"metric_group":   {"", "day", "week"},
+	"metric_combine": {"", "sum", "mean"},
+}
+
+func quoted(vs []string) []string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = `"` + v + `"`
+	}
+	return out
+}
+
+// goalHabitRef refuses a metric_habit_id that is not one of the person's live
+// habit series (goal-average-metric D1).
+func (s *Server) goalHabitRef(ctx context.Context, uid string, body map[string]json.RawMessage) (string, error) {
+	raw, has := body["metric_habit_id"]
+	if !has {
+		return "", nil
+	}
+	var id *string
+	if json.Unmarshal(raw, &id) != nil {
+		return "goal.metric_habit_id must be a habit id or null", nil
+	}
+	if id == nil {
+		return "", nil
+	}
+	t, err := s.sync.Get(ctx, uid, "task", *id)
+	if err != nil {
+		return "", err
+	}
+	if t == nil || t.Deleted() || !t.Bool("habit") {
+		return "goal.metric_habit_id must name one of your habits", nil
+	}
+	return "", nil
 }

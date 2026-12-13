@@ -291,6 +291,9 @@ func (s *Server) checkReferences(ctx context.Context, uid, entity string, body m
 			}
 		}
 	}
+	if entity == "goal" {
+		return s.goalHabitRef(ctx, uid, body)
+	}
 	if entity == "task" {
 		if raw, has := body["labels"]; has {
 			var ids []string

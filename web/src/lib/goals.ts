@@ -2,8 +2,9 @@
 // (OpenSpec change goals, design D2). Works 100% offline from local rows.
 import { addDaysISO } from './dates'
 import { formatMinutes } from './duration'
+import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
 import { dayStateOf } from './habitDay'
-import { habitRowsOf, habitTarget, type HabitOptions } from './habits'
+import { habitRowsOf, habitTarget, periodStart, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task } from './types'
 
 // Duration readings, starts and targets use the existing numeric fields in minutes.
@@ -29,7 +30,8 @@ export interface GoalItemScore {
   score: number // 0..1
   weight: number
   detail: string
-  average?: { count: number; detail: string }
+  /** An Average goal's days or weeks counted, its value against its target, and the result (goal-average-metric D2). */
+  average?: { count: number; detail: string; group?: 'day' | 'week'; result?: AverageResult }
 }
 
 export interface GoalEvaluation {
@@ -209,23 +211,18 @@ export function scoreMetricForGoal(
     .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && e.date <= end)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
 
-  const daily = goal.metric_kind === 'daily_rating'
-  const mStart = daily ? 0 : goal.metric_start ?? 0
-  const mTarget = daily ? 10 : goal.metric_target ?? 0
+  const mStart = goal.metric_start ?? 0
+  const mTarget = goal.metric_target ?? 0
 
-  if (goal.metric_kind === 'total' || goal.metric_kind === 'average' || daily) {
-    const average = goal.metric_kind !== 'total'
+  if (goal.metric_kind === 'total') {
     const denom = mTarget - mStart
     const scoreOf = (value: number) => denom === 0 ? (value >= mTarget ? 1 : 0) : clamp01((value - mStart) / denom)
     let sum = 0
-    for (const [i, e] of live.entries()) {
+    for (const e of live) {
       sum += e.value
-      record?.(goal.id, e.date!, scoreOf(average ? sum / (i + 1) : sum))
+      record?.(goal.id, e.date!, scoreOf(sum))
     }
-    if (!average) return { score: scoreOf(sum), detail: `${display(sum)} / ${display(mTarget)}` }
-    const value = live.length ? sum / live.length : 0
-    const detail = `${live.length ? display(Number(value.toFixed(2))) : '–'} / ${display(mTarget)}`
-    return { score: live.length ? scoreOf(value) : 0, detail, average: { count: live.length, detail } }
+    return { score: scoreOf(sum), detail: `${display(sum)} / ${display(mTarget)}` }
   }
 
   if (goal.metric_kind === 'latest' || goal.metric_kind === 'milestone') {
@@ -236,30 +233,33 @@ export function scoreMetricForGoal(
     return { score, detail: `${display(latest)} → ${display(mTarget)}` }
   }
 
-  if (goal.metric_kind === 'running_average') {
-    if (live.length === 0) return { score: 0, detail: `–` }
-    const byWeek = new Map<string, number[]>()
-    for (const e of live) {
-      const d = new Date(`${e.date}T00:00:00Z`)
-      const dow = (d.getUTCDay() + 6) % 7
-      const mon = addDaysISO(e.date!, -dow)
-      const list = byWeek.get(mon) ?? []
-      list.push(e.value)
-      byWeek.set(mon, list)
-    }
-    const weeks = [...byWeek.entries()].sort(([a], [b]) => a.localeCompare(b))
-    const slice = goal.metric_window_weeks > 0 ? weeks.slice(-goal.metric_window_weeks) : weeks
-    let kept = 0
-    for (const [, vals] of slice) {
-      const avg = vals.reduce((a, b) => a + b, 0) / vals.length
-      const ok = goal.metric_direction === 'below' ? avg <= mTarget : avg >= mTarget
-      if (ok) kept++
-    }
-    const score = slice.length > 0 ? clamp01(kept / slice.length) : 0
-    return { score, detail: `${kept}/${slice.length} wk` }
-  }
-
   return { score: 0, detail: '' }
+}
+
+/** A goal's value in its unit: durations as hours and minutes. */
+export function metricDisplay(goal: Pick<Goal, 'metric_unit'>, value: number): string {
+  const unit = goal.metric_unit ? ` ${goal.metric_unit}` : ''
+  return goal.metric_unit === DURATION_UNIT ? formatMinutes(Math.round(value)) : `${Number(value.toFixed(2))}${unit}`
+}
+
+/** Score an Average goal (goal-average-metric D2) over its window, a calendar period or a parent's window. */
+export function scoreAverageForGoal(
+  goal: Goal,
+  ctx: Pick<GoalEvalContext, 'entries' | 'tasks' | 'habitOpts' | 'record'>,
+  today: string,
+  period: { start: string; end: string } | undefined,
+  within: { start: string; end: string } | undefined,
+): Pick<GoalItemScore, 'score' | 'detail' | 'average'> {
+  const s = averageSettings(goal)!
+  const source = averageSource(goal, s, ctx, today)
+  const target = metricDisplay(goal, s.target)
+  if (!source) return { score: 0, detail: `– / ${target}`, average: { count: 0, detail: `– / ${target}`, group: s.group } }
+  const result = averageOf(s, source.values, { today, goalStart: goal.start_date, goalEnd: goal.target_date, weekStart: ctx.habitOpts?.weekStart, period, within }, source.repeats)
+  if (ctx.record) for (const b of result.buckets) if (b.rolling !== null) ctx.record(goal.id, s.group === 'day' ? b.end : addDaysISO(b.end, 1), averageScore(s, b.rolling))
+  // "87.5 / 100 pages": the unit once, on the target (spec: The Average goal's page).
+  const valueText = result.value === null ? '–' : goal.metric_unit === DURATION_UNIT ? metricDisplay(goal, result.value) : String(Number(result.value.toFixed(2)))
+  const detail = `${valueText} / ${target}`
+  return { score: result.score, detail, average: { count: result.count, detail, group: s.group, result } }
 }
 
 export function successPercent(goal: Goal): number | null {
@@ -273,15 +273,32 @@ export function evaluateGoal(
   period: GoalPeriod = 'whole',
   today: string = new Date().toISOString().slice(0, 10),
   visited: Set<string> = new Set(),
+  within?: { start: string; end: string },
 ): GoalEvaluation {
   const dates = goal.metric_kind && !goal.start_date ? { ...goal, start_date: metricStartDate(goal, ctx.entries, today) } : goal
-  const { start, end } = periodWindow(dates, period, today)
+  let { start, end } = periodWindow(dates, period, today)
+  // A window on a goal measured by linked items (D3): the last N finished weeks within its dates.
+  const windowed = !goal.metric_kind && goal.metric_window_weeks > 0 && period === 'whole'
+  if (windowed) {
+    const ws = ctx.habitOpts?.weekStart ?? 1
+    const lastEnd = addDaysISO(periodStart(today, 'week', ws), -1)
+    const first = addDaysISO(periodStart(lastEnd, 'week', ws), -7 * (Math.floor(goal.metric_window_weeks) - 1))
+    if (first > start) start = first
+    if (lastEnd < end) end = lastEnd
+  }
+  if (within) {
+    if (within.start > start) start = within.start
+    if (within.end < end) end = within.end
+  }
+  if (end < start) end = start
+  const averaging = isAverageGoal(goal)
   // The axis can be a single week, but a dated measurement still has its original deadline.
   const pace = hasDeadlinePace(goal) ? periodWindow(dates, 'whole', today) : { start, end }
   const totalDays = Math.max(1, daysBetween(pace.start, pace.end))
   const elapsed = daysBetween(pace.start, today)
   const threshold = successPercent(goal)
-  const expectedPace = threshold !== null ? threshold / 100
+  // An Average goal is achieving or behind, not on a pace (D5).
+  const expectedPace = threshold !== null ? threshold / 100 : averaging ? 1
     : today < pace.start ? 0 : today >= pace.end ? 1 : clamp01(elapsed / totalDays)
 
   if (visited.has(goal.id)) {
@@ -292,8 +309,7 @@ export function evaluateGoal(
 
   const items: GoalItemScore[] = []
   const rowsOf = habitRowsOf(ctx.tasks)
-  const daily = goal.metric_kind === 'daily_rating'
-  const myLinks = daily ? [] : ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
+  const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
   const childWeights = new Map<string, number>()
   for (const link of myLinks) {
@@ -319,16 +335,19 @@ export function evaluateGoal(
     }
   }
 
-  if (goal.metric_kind) {
+  if (averaging) {
+    const r = scoreAverageForGoal(goal, ctx, today, period === 'whole' ? undefined : { start, end }, within)
+    items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
+  } else if (goal.metric_kind) {
     const r = carriesReading(goal)
       ? scoreMetricForGoal(goal, ctx.entries, goal.start_date ?? '', today, ctx.record)
       : scoreMetricForGoal(goal, ctx.entries, pace.start, end < pace.end ? end : pace.end, ctx.record)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   }
 
-  const children = daily ? [] : ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
+  const children = ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
   for (const child of children) {
-    const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited)
+    const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited, windowed || within ? { start, end } : undefined)
     const target = successPercent(child) ?? 100
     const score = clamp01(ev.progress * 100 / target)
     items.push({ id: child.id, kind: 'subgoal', label: child.title, score, average: ev.items.length === 1 && ev.items[0].kind === 'metric' ? ev.items[0].average : undefined, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })

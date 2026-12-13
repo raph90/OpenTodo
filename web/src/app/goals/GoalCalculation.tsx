@@ -24,7 +24,7 @@ export function GoalCalculation({ goal, evaluation, goals }: { goal: Goal; evalu
               const child = item.kind === 'subgoal' && goals.find((g) => g.id === item.id)
               const target = child && successPercent(child)
               const detail = item.average
-                ? t('Average of {n} entries · {value}', { n: item.average.count, value: item.average.detail })
+                ? (item.average.group === 'week' ? t('{n, plural, one {Average of # week} other {Average of # weeks}} · {value}', { n: item.average.count, value: item.average.detail }) : t('{n, plural, one {Average of # day} other {Average of # days}} · {value}', { n: item.average.count, value: item.average.detail }))
                 : item.kind === 'habit' && item.detail === '0/0' ? t('No closed periods · counts as zero')
                   : item.kind === 'habit' ? t('{value} kept', { value: item.detail })
                     : target ? t('{value} of {target}% target', { value: item.detail, target }) : item.detail

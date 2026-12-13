@@ -1,11 +1,14 @@
 // Create / edit goal dialog (OpenSpec change goals): title, start & target dates,
 // parent goal + counts_towards_parent, pinned_to_today, and optional metric config.
+// The Average metric's settings and a window for linked-item goals (goal-average-metric D5).
 import { useRef, useState, type FormEvent } from 'react'
+import { averageSettings, isAverageGoal } from '../../lib/goalAverage'
 import { createGoal, updateGoal } from '../../lib/goalActions'
 import { DURATION_UNIT } from '../../lib/goals'
+import { habitGoal, measureUnit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
-import type { Goal, GoalMetricEntry } from '../../lib/types'
-import { Button, Dialog, DialogFooter, Field, Input, Select, Switch } from '../../ui'
+import type { Goal, GoalMetricEntry, Task } from '../../lib/types'
+import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
 
@@ -13,7 +16,14 @@ function wholeMinutes(value: number) {
   return Number.isSafeInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER - 60
 }
 
-export function GoalForm({ goal, goals, today, entries = [], onClose }: { entries?: readonly GoalMetricEntry[]; goal?: Goal | null; goals: readonly Goal[]; today: string; onClose: () => void }) {
+/** The habits an Average goal can read: measured habits and amount habits, with the unit each gives. */
+export function averageHabits(tasks: readonly Task[]): { task: Task; unit: string }[] {
+  return tasks.filter((x) => x.habit && !x.deleted_at && !x.series_id && !x.completed_at && (measureUnit(x) !== null || habitGoal(x) > 0))
+    .map((task) => ({ task, unit: measureUnit(task) ?? task.habit_unit ?? '' }))
+}
+
+export function GoalForm({ goal, goals, today, entries = [], habits = [], onClose }: { entries?: readonly GoalMetricEntry[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; onClose: () => void }) {
+  const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
   const [startDate, setStartDate] = useState(goal?.start_date ?? today)
@@ -21,12 +31,21 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
   const [parentId, setParentId] = useState(goal?.parent_id ?? '')
   const [countsTowardsParent, setCountsTowardsParent] = useState(goal?.counts_towards_parent ?? false)
   const [pinnedToToday, setPinnedToToday] = useState(goal?.pinned_to_today ?? false)
-  const [metricKind, setMetricKind] = useState(goal?.metric_kind ?? '')
-  const daily = metricKind === 'daily_rating'
-  const [baseline, setBaseline] = useState(String(goal?.metric_kind === 'daily_rating' ? goal.metric_start ?? 5 : 5))
+  // Older averaging kinds open as Average, so saving writes the Average fields (D4).
+  const [metricKind, setMetricKind] = useState(goal && isAverageGoal(goal) ? 'average' : goal?.metric_kind ?? '')
+  const average = metricKind === 'average'
+  const choices = averageHabits(habits)
+  const [source, setSource] = useState<'entries' | 'habit'>(avg?.source ?? 'entries')
+  const [habitId, setHabitId] = useState(avg?.habitId ?? '')
+  const [group, setGroup] = useState<'day' | 'week'>(avg?.group ?? 'day')
+  const [combine, setCombine] = useState<'sum' | 'mean'>(avg?.combine ?? 'mean')
+  const [fill, setFill] = useState(avg?.fill == null ? '' : String(avg.fill))
+  const [windowWeeks, setWindowWeeks] = useState(String((avg ? avg.windowWeeks : goal?.metric_window_weeks) || ''))
+  const [direction, setDirection] = useState<'above' | 'below'>(avg?.direction ?? 'above')
+  const fromHabit = average && source === 'habit'
   const [duration, setDuration] = useState(goal?.metric_unit === DURATION_UNIT)
-  const [metricStart, setMetricStart] = useState(goal?.metric_start != null ? String(goal.metric_start) : '')
-  const [metricTarget, setMetricTarget] = useState(goal?.metric_target != null ? String(goal.metric_target) : '')
+  const [metricStart, setMetricStart] = useState(avg ? (avg.start || goal?.metric_start != null ? String(avg.start) : '') : goal?.metric_start != null ? String(goal.metric_start) : '')
+  const [metricTarget, setMetricTarget] = useState(avg ? String(avg.target) : goal?.metric_target != null ? String(goal.metric_target) : '')
   const [metricUnit, setMetricUnit] = useState(duration ? 'min' : goal?.metric_unit ?? '')
   const form = useRef<HTMLFormElement>(null)
   const canChangeFormat = !entries.length || goal?.metric_unit === DURATION_UNIT || goal?.metric_unit === 'min'
@@ -50,7 +69,19 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
       setError(t('Target date must be on or after start date.'))
       return
     }
-    const time = !daily && metricKind && duration ? new FormData(e.currentTarget) : null
+    const time = metricKind && duration && !fromHabit ? new FormData(e.currentTarget) : null
+    const start = time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null
+    const target = time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null
+    if (average && direction === 'below' && (start === null || target === null || start <= target)) {
+      setError(t('For Below, set a start above the target.'))
+      return
+    }
+    if (fromHabit && !habitId) {
+      setError(t('Choose a habit.'))
+      return
+    }
+    const weeks = Math.max(0, Math.floor(Number(windowWeeks) || 0))
+    const habitUnit = choices.find((c) => c.task.id === habitId)?.unit ?? ''
     const payload = {
       title: title.trim(),
       success_percent: success === '' ? null : Number(success),
@@ -60,9 +91,16 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
       counts_towards_parent: parentId ? countsTowardsParent : false,
       pinned_to_today: pinnedToToday,
       metric_kind: metricKind,
-      metric_start: daily ? Number(baseline) : time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null,
-      metric_target: daily ? 10 : time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null,
-      metric_unit: daily ? '' : time ? DURATION_UNIT : metricKind ? metricUnit : '',
+      metric_start: start,
+      metric_target: target,
+      metric_unit: fromHabit ? habitUnit : time ? DURATION_UNIT : metricKind ? metricUnit : '',
+      // A window for a goal measured by linked items, or an Average goal's (D3, D5).
+      metric_window_weeks: !metricKind || average ? weeks : goal?.metric_window_weeks ?? 0,
+      ...(average ? {
+        metric_source: source === 'habit' ? 'habit' : '', metric_habit_id: fromHabit ? habitId : null,
+        metric_group: group, metric_combine: combine, metric_fill: fill === '' ? null : Number(fill),
+        metric_direction: direction,
+      } : goal && isAverageGoal(goal) ? { metric_group: '', metric_source: '', metric_habit_id: null } : {}),
     }
     act((async () => {
       if (goal) await updateGoal(goal.id, payload)
@@ -89,15 +127,18 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
             </Select>
           </Field>
         )}
-        {parentId && parents.find((p) => p.id === parentId)?.metric_kind !== 'daily_rating' && (
+        {parentId && (
           <Switch checked={countsTowardsParent} onChange={setCountsTowardsParent} label={t('Counts towards parent')} />
         )}
         <Switch checked={pinnedToToday} onChange={setPinnedToToday} label={t('Pin tracker to Today')} />
         {!metricKind && (
-          <Field label={t('Success target (%)')}>
-            <Input type="number" inputMode="numeric" min={1} max={100} step={1} placeholder="100"
-              value={success} onChange={(e) => setSuccess(e.target.value)} data-goal-success />
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('Success target (%)')}>
+              <Input type="number" inputMode="numeric" min={1} max={100} step={1} placeholder="100"
+                value={success} onChange={(e) => setSuccess(e.target.value)} data-goal-success />
+            </Field>
+            <WindowField value={windowWeeks} onChange={setWindowWeeks} />
+          </div>
         )}
         <Field label={t('Manual metric')}>
           <Select value={metricKind} onChange={(e) => setMetricKind(e.target.value)} data-goal-metric-kind>
@@ -105,17 +146,45 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
             <option value="total">{t('Total (adds up)')}</option>
             <option value="milestone">{t('Reach a target')}</option>
             <option value="latest">{t('Latest value')}</option>
-            {(!entries.length || goal?.metric_unit !== DURATION_UNIT) && <option value="daily_rating">{t('Daily rating (0–10)')}</option>}
-            <option value="average">{t('Average of entries')}</option>
-            <option value="running_average">{t('Running average')}</option>
+            <option value="average">{t('Average')}</option>
           </Select>
         </Field>
-        {daily ? (
-          <Field label={t('Daily baseline')}><Input type="number" min={0} max={10} step="any" required value={baseline} onChange={(e) => setBaseline(e.target.value)} /></Field>
-        ) : metricKind && (
+        {average && (
+          <div className="space-y-3" data-goal-average>
+            <SegmentedControl label={t('Values')} value={source} onChange={(v) => { setSource(v); setError(undefined) }}
+              options={[{ id: 'entries', label: t('Entered by hand') }, { id: 'habit', label: t('From a habit') }]} />
+            {fromHabit && (
+              <Field label={t('Habit')} error={error && !habitId ? error : undefined}>
+                <Select value={habitId} onChange={(e) => { setHabitId(e.target.value); setError(undefined) }} data-goal-habit>
+                  <option value="">{t('Choose…')}</option>
+                  {choices.map((c) => <option key={c.task.id} value={c.task.id}>{c.unit ? `${c.task.title} (${c.unit})` : c.task.title}</option>)}
+                </Select>
+              </Field>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <Field label={t('Per')}>
+                <SegmentedControl label={t('Per')} value={group} onChange={setGroup} options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }]} />
+              </Field>
+              <Field label={t('Within each')}>
+                <SegmentedControl label={t('Within each')} value={combine} onChange={setCombine} options={[{ id: 'sum', label: t('Total') }, { id: 'mean', label: t('Average') }]} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t('If nothing is logged')}>
+                <Input type="number" step="any" value={fill} onChange={(e) => setFill(e.target.value)} placeholder={t('Skip')} data-goal-fill />
+              </Field>
+              <WindowField value={windowWeeks} onChange={setWindowWeeks} />
+            </div>
+            <Field label={t('Success when the average is')}>
+              <SegmentedControl label={t('Success when the average is')} value={direction} onChange={(v) => { setDirection(v); setError(undefined) }}
+                options={[{ id: 'above', label: t('At or above') }, { id: 'below', label: t('At or below') }]} />
+            </Field>
+          </div>
+        )}
+        {metricKind && (
           <>
-            {canChangeFormat && <Switch checked={duration} disabled={!duration && !compatible} onChange={changeFormat} label={t('Hours and minutes')} />}
-            {duration ? (
+            {!fromHabit && canChangeFormat && <Switch checked={duration} disabled={!duration && !compatible} onChange={changeFormat} label={t('Hours and minutes')} />}
+            {duration && !fromHabit ? (
               <div className="flex flex-wrap gap-3">
                 <div>
                   <div className="mb-1 text-meta text-muted">{t('Start')}</div>
@@ -127,10 +196,10 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
-                <Field label={t('Start')}><Input type="number" step="any" value={metricStart} onChange={(e) => setMetricStart(e.target.value)} /></Field>
-                <Field label={t('Target')}><Input type="number" step="any" value={metricTarget} onChange={(e) => setMetricTarget(e.target.value)} /></Field>
-                <Field label={t('Unit')}><Input pattern="(?!h:mm$).*" value={metricUnit} maxLength={40} onChange={(e) => setMetricUnit(e.target.value)} placeholder="kg" /></Field>
+              <div className={`grid ${fromHabit ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
+                <Field label={t('Start')} error={average && error && direction === 'below' ? error : undefined}><Input type="number" step="any" value={metricStart} onChange={(e) => { setMetricStart(e.target.value); setError(undefined) }} placeholder="0" data-goal-metric-start /></Field>
+                <Field label={t('Target')}><Input type="number" step="any" value={metricTarget} onChange={(e) => setMetricTarget(e.target.value)} data-goal-metric-target /></Field>
+                {!fromHabit && <Field label={t('Unit')}><Input pattern="(?!h:mm$).*" value={metricUnit} maxLength={40} onChange={(e) => setMetricUnit(e.target.value)} placeholder="kg" /></Field>}
               </div>
             )}
           </>
@@ -141,5 +210,14 @@ export function GoalForm({ goal, goals, today, entries = [], onClose }: { entrie
         </DialogFooter>
       </form>
     </Dialog>
+  )
+}
+
+/** Since start (empty), or the last N weeks (D3, D5). */
+function WindowField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label={t('Last weeks')}>
+      <Input type="number" inputMode="numeric" min={1} max={520} step={1} value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('Since start')} data-goal-window />
+    </Field>
   )
 }

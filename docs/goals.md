@@ -28,19 +28,26 @@ Clear the percentage to restore the usual pace line. Manual metrics use their ow
 
 Choose a period and open **Calculation** beside **Progress**. Each item's contribution in percentage points is its score multiplied by its weight and divided by the combined weight. The final percentage uses unrounded contributions. An item without a score yet still counts towards the combined weight.
 
-For daily ratings, choose **Average of entries**, set the start to 0 and the target to 10. Logging 7 and 9 gives 8 out of 10, or 80%. Days without a rating add nothing to the count. Two ratings on one day both count.
+An ongoing goal based on habits and ongoing **Average** or **Total** subgoals charts the cumulative percentage for the selected period. Habit days count once they close. Weekly and monthly habit targets count after the period ends. The chart uses current links, weights and records, so editing them can change earlier points.
 
-An ongoing goal based on habits and ongoing **Average of entries** or **Total** subgoals charts the cumulative percentage for the selected period. Habit days count once they close. Weekly and monthly habit targets count after the period ends. The chart uses current links, weights and records, so editing them can change earlier points.
+For a goal measured by linked items, **Last weeks** scores its habits and sub-goals over the last finished weeks only. With 4, a goal linking three eating habits at an 80% target reads 84% when they were kept on 84% of their due days in those four weeks, whatever happened before.
 
-## Score a day from habits
+## Track an average
 
-Choose **Daily rating (0–10)** and set the **Daily baseline**. The default is 5. Under **Habit points**, choose a habit, enter a signed amount and select **Add**. Choose the same habit again to edit its points. Each goal has its own rules. A daily rating uses only daily scores. If you switch an existing goal to this metric, its ordinary weighted links and child contributions become inactive.
+Choose **Average**, then:
 
-For example, a salad worth +2.5 and a drink worth −3 give a day 4.5 out of 10. The same drink could subtract 1 from another daily rating. To use the result within a wider goal, create a daily rating subgoal and enable **Counts towards parent**.
+- **Values**: **Entered by hand**, or **From a habit** that [logs a number](habit-targets.md#log-a-number) or has a daily target.
+- **Per** day or week, and **Within each**: the **Total** or the **Average** of that day's or week's values.
+- **If nothing is logged**: a number an empty day or week counts as, or empty to leave it out.
+- **Last weeks**: the window, or empty for since the start.
+- **Target**, **At or above** or **At or below**, and **Start**. The score is the distance from start to target. For At or below, set a start above the target.
 
-Each full check-in counts once per habit per day. Skips, tiny versions and partial check-ins add nothing. Manual ratings replace the baseline for that day, using their mean if there are several. The final score stays between 0 and 10. Days without a full linked check-in or manual rating are excluded. A recorded zero counts.
+Only finished days and weeks count; today counts once it has a value. A habit's days off are left out.
 
-Open a date under **Daily scores** to see how it adds up. Editing rules or clearing check-ins recalculates past days. The original manual ratings remain editable under **Metric history**.
+- *Read 100 pages a week over 8 weeks*: from the habit, per week, Total, 0 if nothing is logged, 8 weeks, target 100. Weeks of 120, 90, nothing, 110, 100, 80, 130 and 70 pages give 87.5 / 100 pages: Behind, 87.5%.
+- *Sleep 7.5 hours a night over 4 weeks*: by hand, per day, Average, 6.5 if nothing is logged, 4 weeks, target 7.5, start 6.5.
+
+Goals saved as **Average of entries**, **Running average** or **Daily rating** read as Average: per day or per week, averaged, empty days left out. A daily rating keeps its 0 to 10 scale; habit points no longer count. A Running average now scores its distance to the target rather than the share of weeks kept. Saving the goal's form stores the new settings.
 
 ## Turn Goals on or off
 
@@ -66,12 +73,12 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 
 - **Habits**: share of completed periods kept between the window's start and end dates, using the habit's own kept rule (no carry-over, current period excluded until it ends).
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
-- **Metrics**: total (entries add up), latest value (towards target, up or down), average of entries (mean of the logged values), or running average (periods kept above or below a threshold).
+- **Metrics**: total (entries add up), latest value (towards target, up or down), or average ([Track an average](#track-an-average)).
 - **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
 
 **Week** (Monday start), **Month**, **Quarter** and **Year** show calendar periods. For a dated weight or total, the pace line follows the full goal. December ends at the weight needed by 31 December, even if the deadline is in February.
 
-**Running average** connects each reading. The dotted line shows the mean of the displayed readings. The dashed line marks the target. Weekly scores stay separate.
+An **Average** goal's chart draws its value at the end of each finished day or week, each day's or week's own number as a point, and its target as a dashed line.
 
 ## Milestones in ongoing goals
 

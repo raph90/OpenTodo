@@ -939,6 +939,9 @@
   "Accounts, passwords, sessions and tokens go back to the state in the backup. Anyone whose session started after it, possibly you, signs in again.": [
     "web/src/app/RestoreSection.tsx"
   ],
+  "Achieving": [
+    "web/src/app/goals/GoalPage.tsx"
+  ],
   "Actions": [
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/TaskListView.tsx",
@@ -1026,7 +1029,6 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
-    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",
     "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/palette/modes.ts",
@@ -2485,6 +2487,12 @@
   "At most {n} people take turns.": [
     "web/src/app/task-detail/RotationEditor.tsx"
   ],
+  "At or above": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
+  "At or below": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "At sign-in the server fetches the picture the provider names and makes it the profile picture. A picture someone uploaded themselves is never replaced.": [
     "web/src/app/SsoPanel.tsx"
   ],
@@ -2578,13 +2586,11 @@
     "web/src/app/filter/conditionText.ts"
   ],
   "Average": [
-    "web/src/app/goals/GoalChart.tsx"
-  ],
-  "Average of entries": [
+    "web/src/app/goals/GoalChart.tsx",
     "web/src/app/goals/GoalForm.tsx"
   ],
-  "Average of {n} entries · {value}": [
-    "web/src/app/goals/GoalCalculation.tsx"
+  "Average vs target": [
+    "web/src/app/goals/GoalPage.tsx"
   ],
   "Average {value}": [
     "web/src/app/goals/GoalChart.tsx"
@@ -2746,6 +2752,9 @@
   ],
   "Before you start": [
     "web/src/app/assistant/AssistantConsent.tsx"
+  ],
+  "Behind": [
+    "web/src/app/goals/GoalPage.tsx"
   ],
   "Behind pace": [
     "web/src/app/goals/GoalPage.tsx",
@@ -3517,8 +3526,8 @@
   "Choose a field": [
     "web/src/app/filter/ConditionEditor.tsx"
   ],
-  "Choose a habit": [
-    "web/src/app/goals/HabitRatings.tsx"
+  "Choose a habit.": [
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "Choose a label": [
     "web/src/app/filter/ConditionEditor.tsx",
@@ -3676,6 +3685,7 @@
     "web/src/app/palette/registry.ts"
   ],
   "Choose…": [
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Chosen:": [
@@ -4884,10 +4894,6 @@
   "Daily AI budget (tokens)": [
     "web/src/app/routines/AISettings.tsx"
   ],
-  "Daily baseline": [
-    "web/src/app/goals/GoalForm.tsx",
-    "web/src/app/goals/HabitRatings.tsx"
-  ],
   "Daily check|method": [
     "web/src/lib/method/vocabulary.json"
   ],
@@ -4903,12 +4909,6 @@
   ],
   "Daily notes, and the older notes Resurface brings back.": [
     "web/src/app/SettingsView.tsx"
-  ],
-  "Daily rating (0–10)": [
-    "web/src/app/goals/GoalForm.tsx"
-  ],
-  "Daily scores": [
-    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Daily target (optional)": [
     "web/src/app/habits/HabitForm.tsx"
@@ -5012,6 +5012,7 @@
     "web/src/app/DigestCard.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/lib/shortcuts.ts"
@@ -6550,6 +6551,9 @@
   "Enter your encryption passphrase to restore the key record.": [
     "web/src/lib/e2ee.ts"
   ],
+  "Entered by hand": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Errands and shopping": [
     "web/src/lib/review.ts"
   ],
@@ -7538,6 +7542,9 @@
   "Food|icon category": [
     "web/src/ui/icons/catalogue.ts"
   ],
+  "For Below, set a start above the target.": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "For Chromium and Firefox, in the repository under {path}.": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -7681,6 +7688,9 @@
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/away/AwayDialog.tsx",
     "web/src/lib/rules/sentence.ts"
+  ],
+  "From a habit": [
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "From a subscribed calendar. Edit it in its own app.": [
     "web/src/app/CalendarEvents.tsx",
@@ -8234,8 +8244,8 @@
   ],
   "Habit": [
     "web/src/app/filter/conditionText.ts",
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
-    "web/src/app/goals/HabitRatings.tsx",
     "web/src/lib/assistantBlocks.ts",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -8248,9 +8258,6 @@
   ],
   "Habit graduated": [
     "web/src/lib/habitActions.ts"
-  ],
-  "Habit points": [
-    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Habit resumed": [
     "web/src/lib/habitActions.ts"
@@ -8643,6 +8650,9 @@
   ],
   "If it is on your mind, it goes in the Inbox.": [
     "web/src/lib/method/vocabulary.json"
+  ],
+  "If nothing is logged": [
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "If {email} has an account on this server, they get an invitation to accept.": [
     "web/src/app/WorkspaceMembers.tsx"
@@ -9777,6 +9787,9 @@
     "web/src/app/review/StatsView.tsx",
     "web/src/lib/stats.ts"
   ],
+  "Last weeks": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Last year": [
     "web/src/app/review/StatsView.tsx"
   ],
@@ -10529,9 +10542,6 @@
   "Manual order": [
     "web/src/app/views/DisplayPanel.tsx",
     "web/src/lib/shortcuts.ts"
-  ],
-  "Manual rating": [
-    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Map": [
     "web/src/app/assistant/ChangeSetReview.tsx"
@@ -12133,9 +12143,6 @@
   ],
   "No saved locations yet.": [
     "web/src/app/locations/PlacesView.tsx"
-  ],
-  "No scores in this period": [
-    "web/src/app/goals/HabitRatings.tsx"
   ],
   "No section": [
     "web/src/app/BoardView.tsx",
@@ -14290,6 +14297,9 @@
   "People|icon category": [
     "web/src/ui/icons/catalogue.ts"
   ],
+  "Per": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Period": [
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/review/StatsView.tsx",
@@ -14509,9 +14519,6 @@
   "Please wait…": [
     "web/src/app/App.tsx",
     "web/src/app/AuthScreen.tsx"
-  ],
-  "Points to add or subtract": [
-    "web/src/app/goals/HabitRatings.tsx"
   ],
   "Policy for this server": [
     "web/src/lib/settingsCopy.ts"
@@ -15547,7 +15554,6 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalPage.tsx",
-    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/routines/wordPicker.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
@@ -16451,9 +16457,6 @@
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/palette/routineCommand.ts"
   ],
-  "Running average": [
-    "web/src/app/goals/GoalForm.tsx"
-  ],
   "Running since {when}": [
     "web/src/lib/backups.ts"
   ],
@@ -16550,7 +16553,6 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
-    "web/src/app/goals/HabitRatings.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
@@ -17561,6 +17563,7 @@
   "Show more": [
     "web/src/app/EntityNote.tsx",
     "web/src/app/UnlinkedMentions.tsx",
+    "web/src/app/goals/HabitValues.tsx",
     "web/src/app/habits/CheckIns.tsx",
     "web/src/app/notes/NotesPage.tsx",
     "web/src/app/notes/NotesStream.tsx",
@@ -17880,6 +17883,9 @@
   "Simple lists": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Since start": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Single occurrence of {title}": [
     "web/src/app/task-detail/TaskHead.tsx"
   ],
@@ -17923,6 +17929,7 @@
   "Skip": [
     "web/src/app/FirstRun.tsx",
     "web/src/app/TriageView.tsx",
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/review/ProjectWalk.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
@@ -18430,6 +18437,7 @@
   "Status": [
     "web/src/app/RuleEditor.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
+    "web/src/app/goals/GoalPage.tsx",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/themes/tokenNames.ts",
     "web/src/lib/settingsCopy.ts"
@@ -18668,6 +18676,9 @@
   ],
   "Success target {n}%": [
     "web/src/app/goals/GoalCalculation.tsx"
+  ],
+  "Success when the average is": [
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "Suggest after adding": [
     "web/src/lib/settingsCopy.ts"
@@ -19607,6 +19618,9 @@
   ],
   "The guides of this version, inside the app and offline.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "The habit this goal reads was deleted": [
+    "web/src/app/goals/HabitValues.tsx"
   ],
   "The history is read from the server; reconnect to see it.": [
     "web/src/app/task-detail/HistoryTab.tsx"
@@ -21733,7 +21747,8 @@
     "web/src/app/NotificationChannelEditor.tsx"
   ],
   "Total": [
-    "web/src/app/assistant/blocks/TimeBlock.tsx"
+    "web/src/app/assistant/blocks/TimeBlock.tsx",
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "Total (adds up)": [
     "web/src/app/goals/GoalForm.tsx"
@@ -22078,9 +22093,6 @@
     "web/src/app/views/DisplayOptionsBody.tsx",
     "web/src/app/views/useDisplayKeys.ts"
   ],
-  "Unavailable habit": [
-    "web/src/app/goals/HabitRatings.tsx"
-  ],
   "Unavailable offline": [
     "web/src/app/rules/RuleFields.tsx"
   ],
@@ -22352,6 +22364,7 @@
     "web/src/app/focus/startFocus.ts",
     "web/src/app/focus/useFocusTimer.ts",
     "web/src/app/goals/GoalsSidebar.tsx",
+    "web/src/app/goals/HabitValues.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/HabitBoard.tsx",
@@ -22772,6 +22785,10 @@
   "Value saved": [
     "web/src/lib/habitActions.ts"
   ],
+  "Values": [
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/HabitValues.tsx"
+  ],
   "Verify": [
     "web/src/app/AuthScreen.tsx",
     "web/src/app/RestoreSection.tsx"
@@ -23014,6 +23031,7 @@
   ],
   "Week": [
     "web/src/app/CalendarRange.tsx",
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
     "web/src/app/themes/ThemePreview.tsx",
@@ -23026,6 +23044,7 @@
     "web/src/app/notes/WeekInNotes.tsx"
   ],
   "Week of {date}": [
+    "web/src/app/goals/HabitValues.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/lib/assistantBlocks.ts"
   ],
@@ -23273,6 +23292,9 @@
   ],
   "Within days": [
     "web/src/app/rules/RuleFields.tsx"
+  ],
+  "Within each": [
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "Without a next action": [
     "web/src/app/method/MethodListView.tsx"
@@ -24220,6 +24242,9 @@
   ],
   "automations are turned off on this server": [
     "web/src/lib/rules/catalogue.ts"
+  ],
+  "average {value}": [
+    "web/src/app/goals/GoalChart.tsx"
   ],
   "back on track": [
     "web/src/app/routines/words.tsx"
@@ -27339,6 +27364,12 @@
   "{n, plural, one {Assistant: # change applied.} other {Assistant: # changes applied.}}": [
     "web/src/app/assistant/useAssistantConversation.ts"
   ],
+  "{n, plural, one {Average of # day} other {Average of # days}} · {value}": [
+    "web/src/app/goals/GoalCalculation.tsx"
+  ],
+  "{n, plural, one {Average of # week} other {Average of # weeks}} · {value}": [
+    "web/src/app/goals/GoalCalculation.tsx"
+  ],
   "{n, plural, one {Date removed from # task} other {Date removed from # tasks}}": [
     "web/src/lib/bulk.ts"
   ],
@@ -28207,9 +28238,6 @@
   ],
   "{when}: details": [
     "web/src/app/routines/StepCard.tsx"
-  ],
-  "± points": [
-    "web/src/app/goals/HabitRatings.tsx"
   ],
   "· ignored: {columns}": [
     "web/src/app/ImportScreen.tsx"
