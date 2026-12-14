@@ -9,12 +9,25 @@ import { resettable } from '../../lib/moduleState'
 export const DOUBLE_TAP_MS = 350
 
 let last: { id: string; at: number } | null = null
-resettable('calendar-double-tap', () => { last = null })
+// The pointer type of the latest pointer down: Safari (and the iOS app's web view) fires a
+// tap's click as a plain mouse event with no pointer type, so the down says what it was
+// (calendar-open-fixes).
+let lastDown = ''
+resettable('calendar-double-tap', () => { last = null; lastDown = '' })
 
-/** Whether a click came from a finger (a PointerEvent click, or a mouse event a touch fired). */
+/** Records a pointer down's type; installed once on the window, called directly by tests. */
+export function notePointerDown(type: string): void {
+  lastDown = type
+}
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => notePointerDown(e.pointerType), { capture: true, passive: true })
+
+/** Whether a click came from a finger (a PointerEvent click, a mouse event a touch fired, or a click after a touch's pointer down). */
 export function byTouch(e: MouseEvent): boolean {
   const n = e.nativeEvent as PointerEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } }
-  return n.pointerType === 'touch' || !!n.sourceCapabilities?.firesTouchEvents
+  if (n.pointerType === 'touch' || n.sourceCapabilities?.firesTouchEvents) return true
+  // A click that names a mouse or a pen is one; one that names nothing follows its down, unless
+  // the keyboard made it (no click count), which opens as before.
+  return !n.pointerType && lastDown === 'touch' && e.detail !== 0
 }
 
 /**

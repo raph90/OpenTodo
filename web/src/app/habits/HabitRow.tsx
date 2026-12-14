@@ -46,7 +46,7 @@ export function openHabit(id: string): void {
 /**
  * The other ways to check in (habits-home D5, habit-targets D2, habits-complete D5): an
  * amount habit's Add, Subtract and Set amount; any other habit's Check in, the tiny
- * version and Skip, the last for a habit due today or earlier without a target. With
+ * version and Skip, the last for a habit due today or earlier. With
  * `instances` (a habit made of instances, habit-times D6) each acts on the next pending instance.
  */
 export function checkInItems(series: Task, state: CheckState, today: string, o: { instances?: boolean } = {}): ActionItem[] {
@@ -63,8 +63,15 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
   return [
     { kind: 'action', id: 'done', label: t('Check in'), icon: 'check', shortcut: 'Space', onSelect: () => checkInWithUndo(series.id, false) },
     { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInWithUndo(series.id, true) },
-    ...(state === 'due' && !habitTarget(series) ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => skipWithUndo(series.id) }] : []),
+    // Skip this day, a target habit's too (habit-skip-fixes): its day reads skipped with the series untouched,
+    // since a target habit is offered every day until its period is met (fork: target-habit-log).
+    ...(state === 'due' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => skipToday(series, today) }] : []),
   ]
+}
+
+/** Skips today: the current occurrence, or for a target habit the day's record alone (habit-skip-fixes). */
+function skipToday(series: Task, today: string): Promise<unknown> {
+  return habitTarget(series) ? pickDay(series.id, today, 'skipped') : skipWithUndo(series.id)
 }
 
 /** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */
@@ -72,8 +79,8 @@ function instanceItems(series: Task, state: CheckState): ActionItem[] {
   return [
     { kind: 'action', id: 'done', label: t('Check in next'), icon: 'check', shortcut: 'Space', onSelect: () => checkInInstanceWithUndo(series.id, null) },
     { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version (next): {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version (next)'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInInstanceWithUndo(series.id, null, true) },
-    // Skip as the plain branch offers it: due today or earlier, no target.
-    ...(state === 'due' && !habitTarget(series) ? [{ kind: 'action' as const, id: 'skip', label: t('Skip next'), icon: 'arrow-right' as const, onSelect: () => skipInstanceWithUndo(series.id, null) }] : []),
+    // Skip as the plain branch offers it: due today or earlier.
+    ...(state === 'due' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip next'), icon: 'arrow-right' as const, onSelect: () => skipInstanceWithUndo(series.id, null) }] : []),
   ]
 }
 

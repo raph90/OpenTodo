@@ -34,7 +34,7 @@ By **Project**, headers show project icons; by **Deadline**, Today names passed 
 
 Today and Upcoming share one **Manual order**: arrange tomorrow in Upcoming, and Today keeps it. Drag a task between rows, press <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> (with <kbd>Shift</kbd>, to the top or bottom) or use **Move up** and **Move down** in its menu. It moves within its group, or its day in Upcoming; the first move switches to **Manual order**. Earlier and Blocked keep their order.
 
-Dropped at a line in another day or [part of the day](day-parts.md), a task takes it too, keeping its time, with one **Undo**. A date edited elsewhere keeps its place. With day parts on, **Due date** lists a day as Time of day does.
+Dropped at a line in another day or [part of the day](day-parts.md), a task takes it too, keeping its time, with one **Undo**. A date edited elsewhere keeps its place. With day parts on, **Due date** lists a day by part, untimed tasks last.
 
 ## Nest subtasks
 

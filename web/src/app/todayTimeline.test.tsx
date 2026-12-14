@@ -316,10 +316,10 @@ describe('a plain habit with several times (habit-times D6)', () => {
     const items = checkInItems(series, 'due', '2026-11-11', { instances: true })
     expect(items.map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny', 'skip'])
     expect(items.map((i) => i.kind === 'action' && i.label)).toEqual(['Check in next', 'Log the tiny version (next): one stretch', 'Skip next'])
-    // As the plain branch: no Skip for a habit due later, nor for a target habit.
+    // As the plain branch: no Skip for a habit due later; a target habit offers it too (habit-skip-fixes).
     expect(checkInItems(series, 'later', '2026-11-11', { instances: true }).map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny'])
     const target = { ...series, habit_target: 3, habit_period: 'week' } as typeof series
-    expect(checkInItems(target, 'due', '2026-11-11', { instances: true }).map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny'])
+    expect(checkInItems(target, 'due', '2026-11-11', { instances: true }).map((i) => i.kind === 'action' && i.id)).toEqual(['done', 'tiny', 'skip'])
     const skip = items.find((i) => i.kind === 'action' && i.id === 'skip')!
     if (skip.kind === 'action') await skip.onSelect()
     await waitFor(async () => (await db.habitInstances.toArray()).some((x) => x.series_id === h && x.time === '09:00' && x.outcome === 'skipped'), 'the first skipped')

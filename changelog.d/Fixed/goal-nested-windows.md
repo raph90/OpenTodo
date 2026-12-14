@@ -1,0 +1,1 @@
+- A goal with a Last weeks window inside another goal no longer counts check-ins made after either goal's deadline.

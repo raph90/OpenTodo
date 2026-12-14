@@ -50,6 +50,8 @@ interface Pending {
   blockDate: string
   lifted: boolean
   timer?: ReturnType<typeof setTimeout>
+  /** A finger moved after the lift: only then does lifting the finger drop (calendar-open-fixes: a still hold opens a habit's menu). */
+  moved?: boolean
 }
 
 const MOUSE_THRESHOLD = 4
@@ -114,7 +116,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     if (p?.timer) clearTimeout(p.timer)
     const target = targetRef.current
     setDrag(null)
-    if (commit && p?.lifted && target) optsRef.current.onDrop(p.taskId, target)
+    if (commit && p?.lifted && target && (p.pointerType === 'mouse' || p.moved)) optsRef.current.onDrop(p.taskId, target)
     if (p?.lifted) {
       suppressClick.current = true
       setTimeout(() => (suppressClick.current = false), 0)
@@ -140,6 +142,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
           return
         }
       }
+      if (dist > TOUCH_SLOP) p.moved = true
       e.preventDefault()
       const sc = optsRef.current.scroller.current
       if (sc) {

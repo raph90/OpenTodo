@@ -26,6 +26,7 @@ import { useCalendarProjectionsOn } from './projectionSwitches'
 import { act } from '../actionError'
 import { setPanelTaskId } from '../panel'
 import { startHold } from './hold'
+import { noteHold, stillHold } from './habitBlock'
 import { byTouch, tapTask } from './doubleTap'
 
 const OccurrenceMenu = lazy(() => import('./occurrenceMenu'))
@@ -189,14 +190,15 @@ const movable = (p: Projection): boolean => (!!p.actionable || !!p.movableRemind
  * press, Shift+F10 or the menu key; with `onDrag`, a mouse or pen drag for those who
  * may act on it (a finger's press is the long press, so it scrolls or opens the menu).
  * One of today's habit instances follows the habit block instead (fork habit-calendar-menu,
- * ruling R12): a finger's long press drags it and a double tap opens its menu, one tap selects.
+ * ruling R12): a finger's long press drags it, a still hold opens its menu where the finger lifts,
+ * a double tap opens it as a click does and one tap selects (calendar-open-fixes).
  */
 export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void, onSelect?: (id: string) => void) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const habit = !!p.instance && !!p.actionable
   // Click, tap or Enter opens the occurrence panel; see above for a habit instance's finger.
   const onClick = (e: React.MouseEvent) => {
-    if (habit && byTouch(e)) tapTask(e, p.id, onSelect ?? (() => {}), () => setAt({ x: e.clientX, y: e.clientY }))
+    if (habit && byTouch(e)) tapTask(e, p.id, onSelect ?? (() => {}), () => openProjection(p))
     else openProjection(p)
   }
   const handlers = {
@@ -208,7 +210,9 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
       const r = e.currentTarget.getBoundingClientRect()
       setAt({ x: r.left, y: r.bottom })
     },
+    onPointerUp: habit ? (e: React.PointerEvent) => { if (stillHold(e)) setAt({ x: e.clientX, y: e.clientY }) } : undefined,
     onPointerDown: (e: React.PointerEvent) => {
+      if (habit) noteHold(e)
       if (e.pointerType === 'touch' && !habit && !p.movableReminder) {
         startHold(e, (x, y) => {
           // The release that follows is not a tap.

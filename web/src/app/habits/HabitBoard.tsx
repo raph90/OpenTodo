@@ -69,10 +69,9 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
     act(pickDay(series.id, cell.date, kept ? 'clear' : 'done'))
   }
   // Right-click (a long press on touch): today's check-in menu, or an earlier day's Done / Tiny / Skipped / Clear (fork: habit-board-menu).
-  // Today also offers Skip this day on a times-per-week habit (a skipped record, the series untouched) and Note… once the day has a record (any day of a target habit).
+  // Today also offers Note… once the day has a record (any day of a target habit); Skip this day comes with the check-in menu (habit-skip-fixes).
   const recorded = kept || cell.state === 'skipped' || cell.state === 'partial'
   const todayExtra: ActionItem[] = [
-    ...(target && goal === 0 && check === 'due' && cell.state !== 'skipped' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => act(pickDay(series.id, today, 'skipped')) }] : []),
     ...(recorded || target ? [{ kind: 'action' as const, id: 'note', label: t('Note…'), icon: 'pencil' as const, onSelect: () => openDayNote(series.id, today) }] : []),
   ]
   const items = isToday ? [...checkInItems(series, check, today, { instances }), ...todayExtra]

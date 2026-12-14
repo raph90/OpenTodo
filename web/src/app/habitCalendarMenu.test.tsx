@@ -122,16 +122,57 @@ describe('The habit\'s own block', () => {
     await r.unmount()
   })
 
-  it('a finger\'s double tap opens the menu, not the panel; one tap only selects', async () => {
+  it('a finger\'s double tap opens the habit, as a double-click does; one tap only selects (calendar-open-fixes)', async () => {
     const id = await habit()
     const r = await week(id)
     const tap = () => act(async () => { r.container.querySelector(`[data-block="${id}"]`)!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
     await tap()
     await flush()
     expect(items()).toEqual([])
-    await tap()
-    await waitFor(() => item('done') !== null, 'the menu')
     expect(openedTask()).toBeNull()
+    await tap()
+    await waitFor(() => openedTask() !== null, 'the habit opened')
+    expect(items()).toEqual([])
+    await r.unmount()
+  })
+
+  it('a finger\'s still hold opens the menu where it lifts and moves nothing (calendar-open-fixes)', async () => {
+    const id = await habit()
+    const r = await week(id)
+    const top = (min: number) => min * PX_PER_MIN
+    // A grid whose column has scrolled an hour since the press: a drop on release would move the habit to 19:00.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (t: number, h: number) => ({ top: t, bottom: t + h, height: h, left: 0, right: 100, width: 100, x: 0, y: t, toJSON() {} }) as DOMRect
+      return this.hasAttribute('data-block') ? box(top(18 * 60), top(30)) : box(-top(60), top(24 * 60))
+    })
+    document.elementFromPoint = () => document.querySelector<HTMLElement>('[data-drop-day="2026-10-12"]')
+    const block = r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+    const at = { bubbles: true, pointerId: 4, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: top(18 * 60) + 5 }
+    await act(async () => { block.dispatchEvent(new PointerEvent('pointerdown', at)) })
+    // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the still-hold time (450 ms): a hold is measured in time
+    await act(async () => { await new Promise((res) => setTimeout(res, 500)) })
+    await act(async () => { block.dispatchEvent(new PointerEvent('pointerup', at)) })
+    await waitFor(() => item('done') !== null, 'the menu')
+    await flush()
+    expect((await db.habitInstances.toArray()).filter((x) => x.series_id === id && x.moved_to)).toEqual([])
+    expect(r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!.style.top).toBe(`${top(18 * 60)}px`)
+    vi.restoreAllMocks()
+    await r.unmount()
+  })
+
+  it('a finger that moved away and back is a drag, not a still hold: no menu (calendar-open-fixes)', async () => {
+    const id = await habit()
+    const r = await week(id)
+    const block = r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+    const at = { bubbles: true, pointerId: 6, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: 10 }
+    await act(async () => { block.dispatchEvent(new PointerEvent('pointerdown', at)) })
+    // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the lift and still-hold times
+    await act(async () => { await new Promise((res) => setTimeout(res, 500)) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...at, clientY: 60 })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', at)) })
+    await act(async () => { block.dispatchEvent(new PointerEvent('pointerup', at)) })
+    await flush()
+    expect(items()).toEqual([])
     await r.unmount()
   })
 
@@ -308,7 +349,7 @@ describe('A habit\'s instance blocks', () => {
     }
   })
 
-  it('a finger\'s double tap opens the instance menu, not the panel; one tap only selects', async () => {
+  it('a finger\'s double tap opens the instance as a click does; a still hold opens its menu (calendar-open-fixes)', async () => {
     const { id, r } = await instanceHabit()
     const tap = () => act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
     await tap()
@@ -316,9 +357,15 @@ describe('A habit\'s instance blocks', () => {
     expect(items()).toEqual([])
     expect(openedTask()).toBeNull()
     await tap()
+    await waitFor(() => openedTask() !== null, 'the instance opened')
+    expect(items()).toEqual([])
+    const el = block(id, '13:00')!
+    await act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: 10 })) })
+    // eslint-disable-next-line test-hygiene/no-fixed-wait -- past the still-hold time (450 ms): a hold is measured in time
+    await act(async () => { await new Promise((res) => setTimeout(res, 500)) })
+    await act(async () => { el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: 10 })) })
     await waitFor(() => item('done') !== null, 'the menu')
     expect(items()).toEqual(['done', 'tiny', 'skip', 'open', 'move'])
-    expect(openedTask()).toBeNull()
     await click(item('done')!)
     await waitFor(async () => (await record(id, '13:00'))?.outcome === 'done', 'the instance checked in')
     await r.unmount()

@@ -677,11 +677,11 @@ describe('built-in view options (builtin-view-options)', () => {
       expect(day(upcoming({ display: d('upcoming', { sortBy: 'due', sortDir: 'desc' }) }))).toEqual(['Loose', 'Wedding 1', 'Wedding 2', 'Breakfast', 'Shower', 'Dog'])
     })
 
-    it('with day parts on, a slotted task keeps its own part and sorts by the slot\'s start within it', () => {
+    it('with day parts on, a slotted task without a part takes its slot\'s part and sorts by its start (today-due-sort)', () => {
       const morningRun = task({ title: 'Run', due: { date: TOMORROW }, day_part: 'morning' })
       const all = [...tasks, morningRun]
-      // No part of their own: the slots' tasks rank with the untimed ones, before Morning, in slot order.
-      expect(day(upcoming({ tasks: all, dayParts: true }))).toEqual(['Shower', 'Dog', 'Wedding 1', 'Wedding 2', 'Loose', 'Breakfast', 'Run'])
+      // The 08:00 slot's tasks in Morning, the 13:30 slot's in Afternoon; a task with no time, part or slot last.
+      expect(day(upcoming({ tasks: all, dayParts: true }))).toEqual(['Shower', 'Dog', 'Breakfast', 'Run', 'Wedding 1', 'Wedding 2', 'Loose'])
     })
 
     it('Manual order keeps placed tasks and orders the others by the slot\'s start', () => {
@@ -710,7 +710,7 @@ describe('built-in view options (builtin-view-options)', () => {
     const h1 = task({ title: 'H1', due: { date: TODAY }, project_id: 'home', day_part: 'morning' })
     const stuck = task({ title: 'Stuck', due: { date: TODAY }, project_id: 'work' })
     const g = listGroups(today([late, w1, w2, h1, stuck], { blocked: new Set([stuck.id]), dayParts: true, display: d('today', { groupBy: 'project' }) }))
-    expect(shape(g)).toEqual([['earlier', 'Earlier', ['Late']], ['day:home', 'HOME', ['H1']], ['day:work', 'WORK', ['W1', 'W2']], ['blocked', 'Blocked', []]])
+    expect(shape(g)).toEqual([['earlier', 'Earlier', ['Late']], ['day:home', 'HOME', ['H1']], ['day:work', 'WORK', ['W2', 'W1']], ['blocked', 'Blocked', []]])  // today-due-sort: W1, with no part or time, after the evening W2
     expect(g[3]).toMatchObject({ folded: true, count: 1 })
     expect(g[1]).toMatchObject({ named: true })
     // The heading names the project, the date stays implied, and the part of the day shows on the row.

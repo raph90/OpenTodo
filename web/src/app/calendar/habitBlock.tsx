@@ -1,8 +1,9 @@
 // A habit's own block on the calendar (fork: habit-calendar-menu): its menu at a
-// right-click, Shift+F10, the menu key or a finger's double tap (where a task's double
-// tap opens it; Open is in the menu). A long press still lifts the block to drag.
+// right-click, Shift+F10, the menu key or a finger's still long press (calendar-open-fixes);
+// a finger's double tap opens the habit, as a double-click does. A long press that moves drags.
 import { Suspense, useState } from 'react'
 import { lazy } from '../../lib/lazy'
+import { resettable } from '../../lib/moduleState'
 import type { Task } from '../../lib/types'
 
 const HabitBlockMenu = lazy(() => import('./habitBlockMenu'))
@@ -20,9 +21,37 @@ export function useHabitBlockMenu(task: Task) {
       const r = e.currentTarget.getBoundingClientRect()
       setAt({ x: r.left, y: r.bottom })
     },
-    /** A finger's double tap (doubleTap.ts) opens the menu at the tap. */
+    /** A finger's still long press (stillHold) opens the menu where it lifts. */
     openAt: (x: number, y: number) => setAt({ x, y }),
   }
   const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
   return { handlers, menu }
+}
+
+/** How long a finger rests on a block before its release is a long press, not a tap. */
+const STILL_HOLD_MS = 450
+const STILL_SLOP_PX = 8
+let down: { id: number; x: number; y: number; at: number; moved: boolean } | null = null
+resettable('calendar-habit-hold', () => { down = null })
+// A finger that ever left the slop drags, even if it comes back; a cancelled gesture is no hold.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointermove', (e) => {
+    if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > STILL_SLOP_PX) down.moved = true
+  }, { capture: true, passive: true })
+  window.addEventListener('pointercancel', (e) => { if (down && e.pointerId === down.id) down = null }, { capture: true, passive: true })
+  // Another finger makes the gesture a pinch: no hold.
+  window.addEventListener('pointerdown', (e) => { if (down && e.pointerId !== down.id) down = null }, { capture: true, passive: true })
+}
+
+/** Notes a pointer down on a habit block, for stillHold. */
+export function noteHold(e: React.PointerEvent): void {
+  down = e.pointerType === 'touch' && e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false } : null
+}
+
+/** Whether a pointer up ends a finger's long press that did not move: a still hold, read as "show the menu". */
+export function stillHold(e: React.PointerEvent): boolean {
+  const d = down
+  down = null
+  return !!d && !d.moved && e.pointerType === 'touch' && d.id === e.pointerId && e.timeStamp - d.at >= STILL_HOLD_MS
+    && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= STILL_SLOP_PX
 }

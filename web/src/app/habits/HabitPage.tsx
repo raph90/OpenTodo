@@ -20,7 +20,7 @@ import { Button, Icon, PageBody, PageHeader, Skeleton, ActionMenu, Tooltip, type
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { HabitHistory } from '../HabitHistory'
-import { navigate } from '../router'
+import { navigate, routeBeforeHabit } from '../router'
 import { useToday } from '../useViews'
 import { openHabitForm } from './habitFormStore'
 import { habitFacts } from './habitRule'
@@ -82,13 +82,13 @@ function Tiles({ task, stats, rows, today, opts }: { task: Task; stats: HabitSta
  * habits-complete D4; Check in early for a habit due later; Add N for an amount habit), and
  * beside it the tiny version and Skip this day, on the terms their menu items had (D2).
  */
-function LogToday({ task, state }: { task: Task; state: CheckState }) {
+function LogToday({ task, state, today }: { task: Task; state: CheckState; today: string }) {
   const kept = state === 'kept'
   // An amount habit adds its step (habit-targets D2).
   const step = task.habit_amount ? task.habit_step || 1 : 0
   const tiny = !kept && !step
-  // Skip this day (habits-complete D5): not for a target habit, which rests, or an amount habit.
-  const skip = state === 'due' && !step && !habitTarget(task)
+  // Skip this day (habits-complete D5): not for an amount habit; a target habit's too (habit-skip-fixes).
+  const skip = state === 'due' && !step
   // A habit made of instances checks in the next one, as its row does (habit-times D6, D8); its own
   // habit_times is all hasInstances reads. Skip this day stays whole-day (D3).
   const multi = state === 'due' && hasInstances(task, habitTimesOf(task, []))
@@ -106,7 +106,7 @@ function LogToday({ task, state }: { task: Task; state: CheckState }) {
       {/* "Skip", named in full in its tooltip, so the three share one line on a 360 px phone. */}
       {skip && (
         <Tooltip label={t('Skip this day')}>
-          <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => act(skipWithUndo(task.id))} data-log-skip>{t('Skip')}</Button>
+          <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => act(habitTarget(task) ? pickDay(task.id, today, 'skipped') : skipWithUndo(task.id))} data-log-skip>{t('Skip')}</Button>
         </Tooltip>
       )}
     </div>
@@ -141,7 +141,11 @@ export function HabitPage({ id }: { id: string }) {
   const choice = useHabitsChoice()
   const task = tasks?.find((x) => x.id === id)
   const rows = useMemo(() => (tasks && task ? habitRowsOf(tasks)(task) : []), [tasks, task])
-  const back = { label: t('Habits'), onClick: () => navigate({ view: 'habits' }) }
+  // Back returns where the page was opened from: the Calendar or Today, else Habits (calendar-open-fixes).
+  const from = routeBeforeHabit()
+  const back = from
+    ? { label: from.view === 'today' ? t('Today') : t('Calendar'), onClick: () => navigate(from) }
+    : { label: t('Habits'), onClick: () => navigate({ view: 'habits' }) }
   if (tasks === undefined) return <PageBody width="form"><div className="py-6"><Skeleton shape="line" count={4} label={t('Loading habit')} /></div></PageBody>
   if (!task || task.deleted_at || !task.habit) {
     return (
@@ -163,7 +167,7 @@ export function HabitPage({ id }: { id: string }) {
           leading={<span className="h-3 w-3 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />}
           menu={<ActionMenu label={t('Habit actions')} groups={[{ items: menuItems(task, graduated, choice, today) }]} />} />
         <div className="max-w-[72rem] space-y-4 px-1 pb-8">
-          {!graduated && <LogToday task={task} state={state} />}
+          {!graduated && <LogToday task={task} state={state} today={today} />}
           <CheckInNote seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} />
           {graduated && (
             <div className="flex items-center gap-2" data-habit-graduated>

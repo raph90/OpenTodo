@@ -1,0 +1,2 @@
+- A habit with a weekly or monthly target offers Skip this day on its row, its page and the calendar.
+- Clearing today's check-in or skip from a habit's history brings the habit back to today, so it can be checked in or skipped again.
