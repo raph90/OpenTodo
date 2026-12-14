@@ -199,6 +199,15 @@ it('Done on a time\'s reminder notification checks in that time\'s instance only
   expect(await db.tasks.get(occurrenceId(h, T))).toBeUndefined()
 })
 
+it('Done on yesterday\'s notification after midnight leaves today\'s instances alone (#42 C20)', async () => {
+  const h = await reminding()
+  const T2 = '2026-11-12'
+  vi.setSystemTime(new Date(2026, 10, 12, 8, 0))
+  expect(await applyReminderAction(habitExtraReminderId(h, 1), 'done', Date.now(), at(13, 0))).toBe(true)
+  expect(await db.habitInstances.get(instanceId(h, T2, '13:00'))).toBeUndefined()
+  expect(await db.habitInstances.get(instanceId(h, T2, '09:00'))).toBeUndefined()
+})
+
 it('Done on a moved instance\'s one-off reminder checks in that instance; Done on an instance already done writes nothing', async () => {
   const h = await reminding()
   await moveInstance(h, '18:00', '19:00', { today: T })

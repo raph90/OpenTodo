@@ -31,8 +31,16 @@ export interface DayData {
    * never in the lane or on the grid; their capacity stays on the due day.
    */
   spans: DaySpan[]
+  /**
+   * The habits a slot of the day shows (fork: habits-in-slots): a timed habit block whose start
+   * falls inside a slot is a row of that slot instead of a block of its own. Keyed `slot:<id>`.
+   */
+  slotHabits: Map<string, SlotHabit[]>
   layout: DayLayout
 }
+
+/** A habit shown in a slot: today's habit task, or a projection (an instance, a later day's occurrence). */
+export type SlotHabit = { kind: 'task'; id: string; task: Task; start: number } | { kind: 'projection'; id: string; projection: Projection; start: number }
 
 /** A span task, or a projected occurrence of a span series, on one of its days. */
 export type DaySpan = { kind: 'task'; id: string; task: Task; span: Span } | { kind: 'projected'; id: string; projection: Projection; span: Span }
@@ -60,7 +68,8 @@ const NO_PROJECTIONS: readonly Projection[] = []
  * date-only tasks sit in the lane (by priority, then position). Events and slots share the
  * lanes and the overlap marker with task blocks; capacity counts events only when the device counts meetings (meeting-aware-capacity).
  */
-export function calendarDays(dates: readonly string[], shown: readonly Task[], events: readonly CalendarEvent[], zone?: string, slots: ReadonlyMap<string, SlotView[]> = NO_SLOT_VIEWS, projections: readonly Projection[] = NO_PROJECTIONS): DayData[] {
+export function calendarDays(dates: readonly string[], shown: readonly Task[], events: readonly CalendarEvent[], zone?: string, slots: ReadonlyMap<string, SlotView[]> = NO_SLOT_VIEWS, projections: readonly Projection[] = NO_PROJECTIONS,
+  habitOf: (task: Task) => boolean = (task) => !!task.habit): DayData[] {
   const spans = spanEntries(shown, projections)
   const spanIds = new Set(spans.map((x) => x.id))
   return dates.map((d) => {
@@ -68,9 +77,21 @@ export function calendarDays(dates: readonly string[], shown: readonly Task[], e
     const blocks = new Map<string, Block>()
     const views = slots.get(d) ?? []
     const held = heldTaskIds(views)
+    // The slot whose time holds a habit's start (fork: habits-in-slots), the earliest-starting on an overlap.
+    const holder = (start: number) => views.filter((v) => start >= v.start && start < v.end).sort((a, b) => a.start - b.start)[0]
+    const slotHabits = new Map<string, SlotHabit[]>()
+    const joinSlot = (start: number, entry: (start: number) => SlotHabit): boolean => {
+      const v = holder(start)
+      if (!v) return false
+      const list = slotHabits.get(v.key)
+      if (list) list.push(entry(start))
+      else slotHabits.set(v.key, [entry(start)])
+      return true
+    }
     for (const task of shown) {
       if (task.due?.date !== d || held.has(task.id) || spanIds.has(task.id)) continue
       const b = blockFor(task)
+      if (b && habitOf(task) && joinSlot(b.start, (start) => ({ kind: 'task', id: task.id, task, start }))) continue
       if (b) blocks.set(task.id, b)
       else lane.push(task)
     }
@@ -82,13 +103,15 @@ export function calendarDays(dates: readonly string[], shown: readonly Task[], e
     for (const p of projections) {
       if (p.date !== d || spanIds.has(p.id)) continue
       const block = blockFor({ id: p.id, due: { date: p.date, ...(p.time ? { time: p.time } : {}) }, estimate_minutes: p.estimate_minutes })
+      if (block && p.habit && joinSlot(block.start, (start) => ({ kind: 'projection', id: p.id, projection: p, start }))) continue
       if (block) projected.set(p.id, { block, projection: p })
       else laneProjected.push(p)
     }
     laneProjected.sort((a, b) => a.priority - b.priority || a.position - b.position)
     const items = [...blocks.values(), ...evs.values(), ...views.map((v) => ({ id: v.key, start: v.start, end: v.end })), ...[...projected.values()].map((x) => x.block)]
     const daySpans = spans.filter((x) => spanCovers(x.span, d))
-    return { date: d, lane, blocks, events: evs, slots: slotMap, allDay: allDayEvents(events, d), projected, laneProjected, spans: daySpans, layout: layoutDay(items, MAX_LANES, MIN_BLOCK_MINUTES) }
+    for (const list of slotHabits.values()) list.sort((a, b) => a.start - b.start)
+    return { slotHabits, date: d, lane, blocks, events: evs, slots: slotMap, allDay: allDayEvents(events, d), projected, laneProjected, spans: daySpans, layout: layoutDay(items, MAX_LANES, MIN_BLOCK_MINUTES) }
   })
 }
 

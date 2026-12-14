@@ -22,6 +22,7 @@ import type { DayDrop, GroupDrop } from '../../lib/viewOrderMove'
 import type { DragDepth } from './projectGroupPlacement'
 import type { SlotDrop } from './slotDrop'
 import { inlineDelta } from '../../lib/direction'
+import { holdMenuOf } from './rowHold'
 
 /** A drop Today or Upcoming plans: across project groups, or a line in the day order. */
 export type TodayListDrop = GroupDrop | DayDrop
@@ -155,7 +156,11 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
       },
       onHoldChange: (held) => row?.toggleAttribute('data-touch-hold', held),
       press: row,
-      onHoldRelease: grip ? undefined : (x, y) => dragState.current.openRowMenu(task, x, y, row),
+      onHoldRelease: grip ? undefined : (x, y) => {
+        const own = holdMenuOf(row)
+        if (own && row) own(x, y, row)
+        else dragState.current.openRowMenu(task, x, y, row)
+      },
       onMove: (target, x, y) => {
         // Over a sidebar target the list shows no drop line (the target shows its ring).
         const now = dragState.current

@@ -101,7 +101,8 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     let el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop-slot],[data-drop-day],[data-drop-lane]')
     // A task over a slot is added to it (calendar-slots D3); a slot or an event (calendar-event-edits D7) dragged over one lands on the grid.
     if (el?.dataset.dropSlot) {
-      if (!p.habitDate && !p.taskId.startsWith('slot:') && !isEventDrag(p.taskId)) return { type: 'into-slot', slotId: el.dataset.dropSlot }
+      // A projection (a habit's instance or occurrence) joins a slot by its time instead: it lands on the grid (fork: habits-in-slots).
+      if (!p.habitDate && !p.taskId.startsWith('slot:') && !p.taskId.startsWith('proj:') && !isEventDrag(p.taskId)) return { type: 'into-slot', slotId: el.dataset.dropSlot }
       el = el.closest<HTMLElement>('[data-drop-day]')
     }
     if (!el || (p.habitDate && el.dataset.dropDay !== p.habitDate)) return null

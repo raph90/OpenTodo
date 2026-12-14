@@ -12,6 +12,7 @@ import { instanceId } from '../lib/habitInstances'
 import { amountsOf } from '../lib/habits'
 import { occurrenceId } from '../lib/ids'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { createLabel } from '../lib/labels'
 import { createSection, saveCompletedInPlace, saveShowCompleted, saveViewMode } from '../lib/sections'
 import type { Task, User } from '../lib/types'
 import { click, render, waitFor } from '../ui/test-utils'
@@ -180,6 +181,55 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await r.unmount()
   })
 
+  it('a Ctrl-click on the habit row itself ticks it into a selection (project-habit-rows follow-ups)', async () => {
+    const { project, habit } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await act(async () => { habitRows()[0].querySelector('[data-entry-open]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })) })
+    await waitFor(() => !!taskRow(habit)?.hasAttribute('data-ticked'), 'the habit ticked, drawn as a task row')
+    await r.unmount()
+  })
+
+  it('a right-click opens the habit menu: Check in, Skip, Note…, and the task actions one step away (project-habit-rows follow-ups)', async () => {
+    const { project } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await act(async () => { habitRows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
+    const action = (id: string) => document.querySelector(`[data-occurrence-action="${id}"]`)
+    await waitFor(() => !!action('note'), 'the habit menu')
+    expect(!!action('done') && !!action('skip') && !!action('open') && !!action('task-menu')).toBe(true)
+    await click(action('task-menu')!)
+    await waitFor(() => !action('note') && document.querySelectorAll('[role="menuitem"]').length > 0, 'the task menu')
+    await r.unmount()
+  })
+
+  it('the menu\'s Note… opens the day\'s note in the project list (review of #66)', async () => {
+    const { project } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await act(async () => { habitRows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="note"]'), 'the habit menu')
+    await click(document.querySelector<HTMLElement>('[data-occurrence-action="note"]')!)
+    await waitFor(() => !!document.querySelector('[data-testid="day-note"]'), 'the note dialog')
+    expect(document.querySelectorAll('[data-testid="day-note"]').length).toBe(1)
+    await r.unmount()
+  })
+
+  it('a touch hold and release on the draggable habit row opens the habit menu, not the task menu (review of #66)', async () => {
+    const { project } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    const li = habitRows()[0]
+    const touch = (target: EventTarget, type: string) => act(() => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 3, pointerType: 'touch', clientX: 40, clientY: 20, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true }))
+    })
+    touch(li, 'pointerdown')
+    await waitFor(() => li.hasAttribute('data-touch-hold'), 'the row to arm')
+    touch(window, 'pointerup')
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="note"]'), 'the habit menu')
+    await r.unmount()
+  })
+
   it('cannot be checked in by a viewer of a shared project (4892162093)', async () => {
     const { project, habit } = await projectWithHabit()
     await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
@@ -243,6 +293,40 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await waitFor(() => habitRows().length === 1, 'the habit row')
     await waitFor(() => check().querySelector('[data-ring]')?.getAttribute('data-ring') === 'partial', 'the share')
     expect(check().getAttribute('aria-label')).toContain('1 of 3')
+    await r.unmount()
+  })
+})
+
+describe('a habit on a label\'s page (#48 follow-ups)', () => {
+  it('shows once, as the habit row, with its moved entry not listed, and checks in', async () => {
+    const label = await createLabel({ name: 'health' })
+    const plain = await createTask({ title: 'Book a check-up', labels: [label] })
+    const habit = await createTask({ title: 'Stretch', labels: [label], due: { date: TODAY }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    const series = await task(habit)
+    const moved = occurrenceId(habit, '2026-12-08')
+    await db.tasks.put({ ...series, id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' } } as never)
+    navigate({ view: 'label', id: label })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!taskRow(plain) && habitRows().length === 1, 'the rows')
+    expect(taskRow(habit)).toBeNull()
+    expect(anyRow(moved)).toBeNull()
+    await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(habit, TODAY)))?.completed_at, 'today kept')
+    await r.unmount()
+  })
+
+  it('an entry labelled on its own, its habit not, stays listed (review of #67)', async () => {
+    const label = await createLabel({ name: 'errands' })
+    const habit = await createTask({ title: 'Stretch', due: { date: TODAY }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    const series = await task(habit)
+    const moved = occurrenceId(habit, '2026-12-08')
+    await db.tasks.put({ ...series, id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' }, labels: [label] } as never)
+    navigate({ view: 'label', id: label })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!anyRow(moved), 'the labelled entry')
+    expect(habitRows()).toHaveLength(0)
     await r.unmount()
   })
 })

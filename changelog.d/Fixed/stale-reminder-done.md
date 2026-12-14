@@ -1,0 +1,1 @@
+- Done on a habit reminder from yesterday, tapped after midnight, no longer checks in today's time.

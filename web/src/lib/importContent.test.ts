@@ -115,6 +115,7 @@ const ALL_KINDS: Record<string, Entity> = {
   labels: 'label', places: 'place', projects: 'project', sections: 'section', fields: 'field', tasks: 'task', notes: 'note', comments: 'comment',
   reminders: 'reminder', views: 'view', rules: 'rule', themes: 'theme', objectives: 'objective', memory: 'memory', user_prefs: 'user_prefs',
   review: 'review', project_prefs: 'project_prefs', attachments: 'attachment', time_entries: 'time_entry',
+  habit_tallies: 'habit_tally', habit_instances: 'habit_instance',
 }
 
 /** The server's job: the structure's rows as ops of device "import", and its item list. */
@@ -486,6 +487,16 @@ describe('a hostile server (design D4)', () => {
     expect((await writeImportContent('job1')).written).toBeGreaterThan(5)
     expect((await db.tasks.get(T1))?.title).toBe('Prune the roses')
     expect(await pendingJobs()).toEqual([])
+  })
+})
+
+describe('habit records (#42 C3)', () => {
+  it('reach the server with the structure, amounts and check-ins intact', () => {
+    const tally = { id: 'ht1', series_id: 'h1', date: '2026-11-25', count: 2 }
+    const inst = { id: 'hi1', series_id: 'h1', date: '2026-11-25', time: '09:00', outcome: 'done', moved_to: null }
+    const { structure } = splitOwnExport({ format: 'opentodo-export', version: 1, habit_tallies: [tally], habit_instances: [inst] })
+    expect(structure.habit_tallies).toEqual([tally])
+    expect(structure.habit_instances).toEqual([inst])
   })
 })
 
