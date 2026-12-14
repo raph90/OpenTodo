@@ -109,3 +109,14 @@ describe('goals tree on the Goals screen', () => {
     await r.unmount()
   })
 })
+
+// New goal from the sidebar (fork: goals-sidebar-add).
+describe('New goal in the sidebar', () => {
+  it('the Active goals heading offers +, with no goal yet too, and opens the goal form', async () => {
+    const r = await mount()
+    await waitFor(() => !!document.querySelector('[data-sidebar-new-goal]'), 'the + button')
+    await click(document.querySelector<HTMLElement>('[data-sidebar-new-goal]')!)
+    await waitFor(() => !!document.querySelector('[role="dialog"]'), 'the goal form')
+    await r.unmount()
+  })
+})

@@ -1,0 +1,1 @@
+- Active goals in the sidebar has a + for a new goal.
