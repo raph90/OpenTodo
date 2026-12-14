@@ -98,6 +98,8 @@ export interface HabitInput {
   part: 'morning' | 'afternoon' | 'evening' | null
   /** A palette hex, or "" for automatic (habits-polish D5); left out keeps the stored one. */
   color?: string
+  /** An icon catalogue name, or "" for automatic (fork: habits-cards); left out keeps the stored one. */
+  icon?: string
   projectId?: string | null
   /** Times per week or month (habit-targets D1), with the rule every day; null for none; left out keeps the stored one. */
   target?: { count: number; period: 'week' | 'month' } | null
@@ -211,6 +213,7 @@ function habitPatch(input: HabitInput): Record<string, unknown> {
     habit: true, habit_tiny: input.tiny.trim(), habit_anchor: input.anchor.trim(),
     evening: input.part === 'evening', day_part: input.part === 'morning' || input.part === 'afternoon' ? input.part : null,
     ...(input.color !== undefined ? { habit_color: input.color } : {}),
+    ...(input.icon !== undefined ? { habit_icon: input.icon } : {}),
     ...(input.target !== undefined ? { habit_target: input.target ? Math.min(31, Math.max(1, Math.floor(input.target.count))) : 0, habit_period: input.target?.period ?? '' } : {}),
     ...(input.amount !== undefined ? {
       habit_amount: input.amount && input.amount.goal > 0 ? input.amount.goal : 0,

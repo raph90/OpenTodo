@@ -287,6 +287,19 @@ describe('habits-polish', () => {
     await r.unmount()
   })
 
+  it('Icon: a picked icon is saved and drawn in the card\'s tile; Automatic shows the title\'s emoji (fork: habits-cards)', async () => {
+    const read = await habit('📖 Read', 'every day', '2026-11-11')
+    const r = await render(<HabitFormDialog req={{ taskId: read }} task={(await db.tasks.get(read))!} />)
+    const trigger = () => document.querySelector<HTMLElement>('[data-habit-icon]')!
+    expect(trigger().querySelector('[data-habit-tile]')!.textContent).toBe('📖')
+    await click(trigger())
+    await waitFor(() => !!document.querySelector('[data-icon-option="book-open"]'), 'the picker')
+    await click(document.querySelector<HTMLElement>('[data-icon-option="book-open"]')!)
+    await click(document.querySelector('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(read))?.habit_icon === 'book-open', 'saved')
+    await r.unmount()
+  })
+
   it('Make it a habit gives a repeating task without a due date its first date', async () => {
     const stretch = await createTask({ title: 'Stretch' })
     await updateTask(stretch, { recurrence: 'every day' })
