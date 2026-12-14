@@ -76,7 +76,16 @@ function useProjections({ on, raw, viewed, projects, keeps, today, from, to, zon
       return !r || r.deleted_at || !r.completed_at ? null : r.skipped ? 'skipped' as const : r.tiny ? 'tiny' as const : 'done' as const
     }
     // Today's instances are acted on by an editor of the habit (series-exceptions D4's rule).
-    return withReminderInstances(projected, series, timesOf, from, to, instancesOf, today, dayStateOf, recordedOn(raw))
+    // The days each habit has live instance records on, for days the projections do not reach (#42 C12).
+    const recordDates = new Map<string, Set<string>>()
+    for (const r of records) {
+      if (r.deleted_at || !r.series_id || !r.date) continue
+      const days = recordDates.get(r.series_id)
+      if (days) days.add(r.date)
+      else recordDates.set(r.series_id, new Set([r.date]))
+    }
+    const recordDatesOf = (x: Task) => [...(recordDates.get(x.id) ?? [])]
+    return withReminderInstances(projected, series, timesOf, from, to, instancesOf, today, dayStateOf, recordedOn(raw), recordDatesOf)
       .map((p) => {
         if (p.date !== today || !p.habit) return p
         const editor = roleOf(projectOf.get(p.seriesId), memberships) !== 'viewer'

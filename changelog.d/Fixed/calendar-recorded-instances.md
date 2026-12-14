@@ -1,0 +1,1 @@
+- The calendar shows a habit's check-ins on an earlier day even when that day wasn't fully kept.

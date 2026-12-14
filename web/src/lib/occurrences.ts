@@ -160,6 +160,7 @@ export function withReminderInstances(
   instancesOf?: (habit: Task, date: string) => readonly DayInstance[], today?: string,
   dayStateOf?: (habit: Task, date: string) => Exclude<InstanceState, 'pending'> | null,
   recorded?: (series: Task, date: string) => boolean,
+  recordDatesOf?: (series: Task) => readonly string[],
 ): Projection[] {
   const multi = new Map<string, { s: Task; times: string[]; own: boolean }>()
   for (const s of series) {
@@ -205,6 +206,13 @@ export function withReminderInstances(
       continue
     }
     if (inRange(due) && !drawn.has(`${s.id}:${due}`)) { out.push(...ofDay(dayOf(s, due), s)); drawn.add(`${s.id}:${due}`) }
+    // Another day with instance records and no day record (some instances answered, the day not kept):
+    // its instances as recorded, read-only, where no projection or record draws that day (#42 C12).
+    for (const date of recordDatesOf?.(s) ?? []) {
+      if (date === today || !inRange(date) || drawn.has(`${s.id}:${date}`) || recorded?.(s, date)) continue
+      out.push(...ofDay(dayOf(s, date), s))
+      drawn.add(`${s.id}:${date}`)
+    }
     // Today kept or acted on stands before the series (now on a later day): still drawn while it has records.
     if (!inRange(today) || drawn.has(`${s.id}:${today}`)) continue
     const list = listOf(s, today)
