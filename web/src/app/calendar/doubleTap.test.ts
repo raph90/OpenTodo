@@ -34,6 +34,15 @@ describe('tapTask', () => {
     tapTask(plain, 'f', select, open, 30100)
     expect(open).toHaveBeenCalledTimes(1)
   })
+  it('a keyboard click after a touch is no tap: it is not counted toward a double tap', () => {
+    const select = vi.fn(); const open = vi.fn()
+    const keyboard = { nativeEvent: {}, detail: 0 } as unknown as MouseEvent
+    notePointerDown('touch')
+    tapTask(keyboard, 'g', select, open, 40000)
+    tapTask(keyboard, 'g', select, open, 40100)
+    expect(open).not.toHaveBeenCalled()
+    expect(select).toHaveBeenCalledTimes(2)
+  })
   it('a mouse click only selects (the double-click opens)', () => {
     const select = vi.fn(); const open = vi.fn()
     tapTask(mouse, 'd', select, open, 9000)

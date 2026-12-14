@@ -31,18 +31,25 @@ export function useHabitBlockMenu(task: Task) {
 /** How long a finger rests on a block before its release is a long press, not a tap. */
 const STILL_HOLD_MS = 450
 const STILL_SLOP_PX = 8
-let down: { id: number; x: number; y: number; at: number } | null = null
+let down: { id: number; x: number; y: number; at: number; moved: boolean } | null = null
 resettable('calendar-habit-hold', () => { down = null })
+// A finger that ever left the slop drags, even if it comes back; a cancelled gesture is no hold.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointermove', (e) => {
+    if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > STILL_SLOP_PX) down.moved = true
+  }, { capture: true, passive: true })
+  window.addEventListener('pointercancel', (e) => { if (down && e.pointerId === down.id) down = null }, { capture: true, passive: true })
+}
 
 /** Notes a pointer down on a habit block, for stillHold. */
 export function noteHold(e: React.PointerEvent): void {
-  down = e.pointerType === 'touch' ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp } : null
+  down = e.pointerType === 'touch' ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false } : null
 }
 
 /** Whether a pointer up ends a finger's long press that did not move: a still hold, read as "show the menu". */
 export function stillHold(e: React.PointerEvent): boolean {
   const d = down
   down = null
-  return !!d && e.pointerType === 'touch' && d.id === e.pointerId && e.timeStamp - d.at >= STILL_HOLD_MS
+  return !!d && !d.moved && e.pointerType === 'touch' && d.id === e.pointerId && e.timeStamp - d.at >= STILL_HOLD_MS
     && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= STILL_SLOP_PX
 }

@@ -25,8 +25,9 @@ if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) =>
 export function byTouch(e: MouseEvent): boolean {
   const n = e.nativeEvent as PointerEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } }
   if (n.pointerType === 'touch' || n.sourceCapabilities?.firesTouchEvents) return true
-  // A click that names a mouse or a pen is one; one that names nothing follows its down.
-  return !n.pointerType && lastDown === 'touch'
+  // A click that names a mouse or a pen is one; one that names nothing follows its down, unless
+  // the keyboard made it (no click count), which opens as before.
+  return !n.pointerType && lastDown === 'touch' && e.detail !== 0
 }
 
 /**
