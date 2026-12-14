@@ -4,7 +4,12 @@ import type { Task } from '../../lib/types'
 import { CatalogueIcon } from '../../ui'
 
 /** A title's leading emoji and the rest, "🧘 Morning stretch" → ["🧘", "Morning stretch"]. */
-const LEAD = /^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u
+const LEAD = /^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+function firstGrapheme(text: string): string | undefined {
+  return graphemes.segment(text)[Symbol.iterator]().next().value?.segment
+}
 
 export function splitLead(title: string): { emoji: string | null; rest: string } {
   const m = LEAD.exec(title)
@@ -25,8 +30,8 @@ export function HabitTile({ series, size = 'md' }: { series: Pick<Task, 'title' 
   const title = series.title ?? ''
   // The tile's emoji is the leading one even when it is the whole title ("💧"), which stays in the title.
   const emoji = LEAD.exec(title)?.[1] ?? null
-  // A whole code point, not half a surrogate pair.
-  const letter = ([...splitLead(title).rest.trim()][0] ?? '·').toLocaleUpperCase()
+  // A whole grapheme, not half a surrogate pair.
+  const letter = (firstGrapheme(splitLead(title).rest.trim()) ?? '·').toLocaleUpperCase()
   const fallback = emoji
     ? <span className={size === 'md' ? 'text-heading leading-none' : 'text-body leading-none'}>{emoji}</span>
     : <span className={`font-semibold text-hue ${size === 'md' ? 'text-body' : 'text-meta'}`}>{letter}</span>
