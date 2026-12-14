@@ -5,6 +5,12 @@ import { DRAG_THRESHOLD, swallowNextClick, trackHold } from '../../lib/dnd'
 type Press = (e: React.PointerEvent<HTMLLIElement>) => void
 type OpenMenu = (x: number, y: number, row: HTMLElement) => void
 
+// A row that draws its own menu (a project's habit row) names it here, so the drag's hold
+// release on a draggable row opens that menu rather than the list's task menu.
+const holdMenus = new WeakMap<Element, OpenMenu>()
+export const setHoldMenu = (row: Element, open: OpenMenu): void => { holdMenus.set(row, open) }
+export const holdMenuOf = (row: Element | null): OpenMenu | undefined => (row ? holdMenus.get(row) : undefined)
+
 /**
  * Touch hold on a row the drag does not own (task-row-context-menu "Touch: hold and
  * release"): the hold arms with a tint on the row, a release then opens the actions

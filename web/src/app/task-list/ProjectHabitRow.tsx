@@ -3,8 +3,9 @@
 // itself, so a check-in redraws it without the list's row cache knowing about the records.
 // Its check-in is the Habits board's: a habit due later checks in early with the "later" mark.
 // Loaded with the first habit a project list draws, outside the first load (bundle budget).
-import { Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { Suspense, useEffect, useMemo, useState, type MouseEvent, type PointerEvent } from 'react'
 import { createStore } from '../../lib/store'
+import { setHoldMenu } from './rowHold'
 import { localDueOf } from '../../lib/dates'
 import { lazy } from '../../lib/lazy'
 import { amountsOf, habitGoal, habitRowsOf, type HabitStats } from '../../lib/habits'
@@ -73,10 +74,13 @@ export default function ProjectHabitRow({ task, project, stats, separator, slots
     onContextMenu: (e: MouseEvent) => { e.preventDefault(); setMenuAt({ x: e.clientX, y: e.clientY, row: (e.currentTarget as HTMLElement) }) },
     onRowMenu: (x: number, y: number, row: HTMLElement) => setMenuAt({ x, y, row }),
   }
+  // A draggable row's touch hold belongs to the drag, whose release opens this menu too.
+  const drag = bind.onPointerDown
+  const onPointerDown = drag ? (e: PointerEvent<HTMLLIElement>) => { setHoldMenu(e.currentTarget.closest('li') ?? e.currentTarget, habitMenu.onRowMenu); drag(e) } : undefined
   const board = { onCheck: () => (multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state)), checkName: part ? `${name}, ${t('{done} of {total}', part)}` : name, later: state === 'later' }
   return (<>
     <HabitEntryRow entryKey={`habit:${task.id}`} task={task} kept={mark === 'kept'} skipped={mark === 'skipped'} share={share} time={time}
-      hue={habitHue(task, project?.color ?? null)} project={project} separator={separator} slotsOff={slotsOff} streak={stats} bind={{ ...bind, ...habitMenu, ...board }} />
+      hue={habitHue(task, project?.color ?? null)} project={project} separator={separator} slotsOff={slotsOff} streak={stats} bind={{ ...bind, ...habitMenu, onPointerDown, ...board }} />
     {menu}
     {hosts && <Suspense fallback={null}><DayNoteHost /><AmountHost /></Suspense>}
   </>)

@@ -214,6 +214,21 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await r.unmount()
   })
 
+  it('a touch hold and release on the draggable habit row opens the habit menu, not the task menu (review of #66)', async () => {
+    const { project } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    const li = habitRows()[0]
+    const touch = (target: EventTarget, type: string) => act(() => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 3, pointerType: 'touch', clientX: 40, clientY: 20, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true }))
+    })
+    touch(li, 'pointerdown')
+    await waitFor(() => li.hasAttribute('data-touch-hold'), 'the row to arm')
+    touch(window, 'pointerup')
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="note"]'), 'the habit menu')
+    await r.unmount()
+  })
+
   it('cannot be checked in by a viewer of a shared project (4892162093)', async () => {
     const { project, habit } = await projectWithHabit()
     await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
