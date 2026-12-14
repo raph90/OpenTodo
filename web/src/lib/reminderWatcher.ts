@@ -8,7 +8,7 @@ import { quietOn } from './away'
 import { logicalDay } from './dates'
 import { db, getMeta, setMeta } from './db'
 import { occurrenceId } from './ids'
-import { instanceQuiet } from './habitInstances'
+import { instanceQuiet, recordsBySeries } from './habitInstances'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'
 import type { HabitInstance, Project, Reminder, Task } from './types'
@@ -75,6 +75,8 @@ export function dueReminders(
   instances: ReadonlyMap<string, HabitInstance> = new Map(),
 ): DueReminder[] {
   const out: DueReminder[] = []
+  let series: ((id: string) => readonly HabitInstance[]) | null = null
+  const recordsOf = (id: string) => (series ??= recordsBySeries(instances.values()))(id)
   for (const stored of reminders) {
     const task = tasks.get(stored.task_id)
     // A repeating task left open fires again on each later occurrence day (missed-occurrence-reminders).
@@ -85,7 +87,7 @@ export function dueReminders(
     // A graduated habit fires no reminder (habits-home D7).
     if (task?.habit_graduated_at != null) continue
     // A habit time whose instance is done, skipped or moved stays quiet (habit-times D5).
-    if (task && instanceQuiet(task, r.id, r.fire_at as number, (id) => instances.get(id))) continue
+    if (task && instanceQuiet(task, r.id, r.fire_at as number, (id) => instances.get(id), recordsOf)) continue
     if (inQuietProject(task?.project_id, projects)) continue
     const s = shown[r.id]
     if (s && s.by === 'sw' && s.fireAt === r.fire_at) continue

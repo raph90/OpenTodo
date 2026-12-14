@@ -156,6 +156,21 @@ describe('reminder watcher', () => {
     expect((await checkReminders(now + 60_000)).map((d) => d.task.title).sort()).toEqual(['In Garden', 'In Work'])
   })
 
+  it('a check-in made before the times changed keeps the time it now stands for quiet (#42 C6)', async () => {
+    const T = '2026-11-11'
+    const h = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true, habit_times: ['09:00', '13:00'] })
+    const series = (await db.tasks.get(h))!
+    await mutateMany(planTimesReminders(h, series.due!, ['09:00', '13:00'], 0, [], 1))
+    const at = (hh: number, mm: number) => new Date(2026, 10, 11, hh, mm).getTime()
+    await checkInInstance(h, '13:00', false, { today: T, now: at(8, 0) })
+    await updateTask(h, { habit_times: ['09:00', '14:00'] })
+    const reminders = (await db.reminders.where('task_id').equals(h).toArray()).filter((r) => !r.deleted_at)
+    await mutateMany(planTimesReminders(h, series.due!, ['09:00', '14:00'], 0, reminders, 2))
+    const hours = (await checkReminders(at(14, 1))).map((d) => new Date(d.reminder.fire_at!).getHours())
+    expect(hours).toEqual([9])
+  })
+
   // C4/C19: the in-app delivery keeps a habit time quiet once its instance is done or moved (habit-times D5).
   it('a habit time checked in early or moved does not show; the moved one\'s one-off does, and a check-in elsewhere takes the card away', async () => {
     const T = '2026-11-11'
