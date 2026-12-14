@@ -552,6 +552,15 @@ export function habitStatsMap(tasks: readonly Task[], today: string, opts?: Habi
  * a series' own records, or the whole list for a piece of a split lineage.
  */
 export function habitRowsOf(tasks: readonly Task[]): (series: Task) => readonly Task[] {
+  // One index per snapshot: every habit row of a list asks with the same array (project-habit-rows follow-ups).
+  let index = rowsIndex.get(tasks)
+  if (!index) rowsIndex.set(tasks, (index = buildRowsIndex(tasks)))
+  return index
+}
+
+const rowsIndex = new WeakMap<readonly Task[], (series: Task) => readonly Task[]>()
+
+function buildRowsIndex(tasks: readonly Task[]): (series: Task) => readonly Task[] {
   const bySeries = new Map<string, Task[]>()
   const split = new Set<string>()
   for (const task of tasks) {
