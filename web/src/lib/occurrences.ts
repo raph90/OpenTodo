@@ -34,6 +34,8 @@ export interface Projection {
   afterCompletion?: true
   /** The series is a habit: Skip reads "Skip this day". */
   habit?: true
+  /** Drawn from an earlier day's instance records (#42 C12): it opens, and offers nothing to act on. */
+  recorded?: true
   /**
    * A span series' occurrence (multi-day-tasks D6): its first day, `date` being its
    * last; the series' current length ending on the projected date.
@@ -210,7 +212,7 @@ export function withReminderInstances(
     // its instances as recorded, read-only, where no projection or record draws that day (#42 C12).
     for (const date of recordDatesOf?.(s) ?? []) {
       if (date === today || !inRange(date) || drawn.has(`${s.id}:${date}`) || recorded?.(s, date)) continue
-      out.push(...ofDay(dayOf(s, date), s))
+      out.push(...ofDay(dayOf(s, date), s).map((p) => ({ ...p, recorded: true as const })))
       drawn.add(`${s.id}:${date}`)
     }
     // Today kept or acted on stands before the series (now on a later day): still drawn while it has records.

@@ -167,7 +167,7 @@ describe('withReminderInstances with instances', () => {
     const out = withReminderInstances(projectedOccurrences([h], [], TODAY, PAST, '2026-12-11'), [h], () => TIMES, PAST, '2026-12-11',
       (s, d) => dayInstances(s.id, d, TIMES, past), TODAY, undefined, (_s, d) => d === '2026-12-09', dates)
     const drawn = out.filter((p) => p.date === PAST)
-    expect(drawn.map((p) => [p.time, p.instance?.state, p.actionable])).toEqual([['09:00', 'done', false], ['13:00', 'skipped', false]])
+    expect(drawn.map((p) => [p.time, p.instance?.state, p.actionable, p.recorded])).toEqual([['09:00', 'done', false, true], ['13:00', 'skipped', false, true]])
     // Out of range, or a day its day record draws: nothing more.
     expect(out.some((p) => p.date === '2026-12-07' || p.date === '2026-12-09')).toBe(false)
   })

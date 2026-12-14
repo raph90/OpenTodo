@@ -220,3 +220,22 @@ describe('Projected occurrences in the Month', () => {
     }
   })
 })
+
+// Review of #67: an earlier day's recorded instances open, and offer nothing to act on.
+describe('a recorded instance block\'s menu', () => {
+  it('offers Open only; the same block not recorded offers Complete and Skip', async () => {
+    const id = await createTask({ title: 'Stretch', due: { date: '2026-10-12', time: '09:00' }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    const { default: OccurrenceMenu } = await import('./calendar/occurrenceMenu')
+    const p = { id: `proj:${id}:2026-10-10~0900`, seriesId: id, date: '2026-10-10', occurrence: '2026-10-10', title: 'Stretch', time: '09:00', estimate_minutes: null, priority: 4, position: 0, project_id: null, habit: true as const, actionable: false }
+    const action = (a: string) => document.querySelector(`[data-occurrence-action="${a}"]`)
+    const plain = await render(<OccurrenceMenu p={p} x={10} y={10} onClose={() => {}} />)
+    await waitFor(() => !!action('complete'), 'the actions')
+    await plain.unmount()
+    const r = await render(<OccurrenceMenu p={{ ...p, recorded: true }} x={10} y={10} onClose={() => {}} />)
+    await waitFor(() => !!action('open'), 'the menu')
+    for (let i = 0; i < 5; i++) await flush()
+    expect(action('complete') ?? action('skip') ?? action('move')).toBeNull()
+    await r.unmount()
+  })
+})
