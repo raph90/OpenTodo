@@ -1,6 +1,8 @@
 // The habit card's tile and title (fork: habits-cards).
 import { describe, expect, it } from 'vitest'
-import { splitLead, tileTitle } from './HabitTile'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { HabitTile, splitLead, tileTitle } from './HabitTile'
 
 describe('a habit\'s tile', () => {
   it('takes a leading emoji off the title, also a joined or toned one, and keeps a title that is only an emoji', () => {
@@ -13,5 +15,13 @@ describe('a habit\'s tile', () => {
     expect(tileTitle({ title: '🧘 Stretch', habit_icon: '' }, 'Untitled')).toBe('Stretch')
     expect(tileTitle({ title: '🧘 Stretch', habit_icon: 'leaf' }, 'Untitled')).toBe('🧘 Stretch')
     expect(tileTitle({ title: '', habit_icon: '' }, 'Untitled')).toBe('Untitled')
+  })
+})
+
+describe('the tile itself', () => {
+  it('shows a title that is only an emoji whole, and a non-BMP first letter whole', () => {
+    const tile = (title: string) => renderToStaticMarkup(createElement(HabitTile, { series: { title, habit_icon: '' } })).replace(/<[^>]+>/g, '')
+    expect(tile('💧')).toBe('💧')
+    expect(tile('𝒜lgebra')).toBe('𝒜')
   })
 })

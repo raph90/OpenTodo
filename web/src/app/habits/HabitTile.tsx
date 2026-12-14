@@ -22,8 +22,11 @@ export function tileTitle(series: Pick<Task, 'title' | 'habit_icon'>, untitled: 
 
 export function HabitTile({ series, size = 'md' }: { series: Pick<Task, 'title' | 'habit_icon'>; size?: 'sm' | 'md' }) {
   const box = size === 'md' ? 'h-10 w-10 rounded-control' : 'h-8 w-8 rounded-chip'
-  const { emoji, rest } = splitLead(series.title ?? '')
-  const letter = (rest.trim()[0] ?? '·').toLocaleUpperCase()
+  const title = series.title ?? ''
+  // The tile's emoji is the leading one even when it is the whole title ("💧"), which stays in the title.
+  const emoji = LEAD.exec(title)?.[1] ?? null
+  // A whole code point, not half a surrogate pair.
+  const letter = ([...splitLead(title).rest.trim()][0] ?? '·').toLocaleUpperCase()
   const fallback = emoji
     ? <span className={size === 'md' ? 'text-heading leading-none' : 'text-body leading-none'}>{emoji}</span>
     : <span className={`font-semibold text-hue ${size === 'md' ? 'text-body' : 'text-meta'}`}>{letter}</span>

@@ -83,10 +83,12 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
             <Icon name="flame" size="xs" />{streak}
           </span>
           {/* The week as small dots, a target's period as its bar (fork: habits-cards). */}
-          {!past && <span className="shrink-0" data-phone-week>{bar ? <TargetBar thread={bar} /> : <Thread days={days} today={today} notes={notes} goal={goal || undefined} unit={series.habit_unit} step={10} />}</span>}
+          {!past && !bar && <span className="shrink-0" data-phone-week><Thread days={days} today={today} notes={notes} goal={goal || undefined} unit={series.habit_unit} step={10} /></span>}
           {facts && <span className={`truncate ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
           {trend && <TrendChange trend={trend} span="week" />}
         </span>
+        {/* A target's period bar is wider than the line beside the streak: its own row (fork: habits-cards). */}
+        {!past && bar && <span className="mt-1 min-w-0 max-w-full overflow-hidden" data-phone-week><TargetBar thread={bar} /></span>}
       </button>
       <button type="button" onClick={tap} data-check-in={series.id} data-kept={kept || undefined} data-later={!past && check === 'later' || undefined}
         aria-label={t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
