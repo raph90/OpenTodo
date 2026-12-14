@@ -8,7 +8,8 @@ import { act, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { getTask } from '../lib/localData'
-import { createTask, resetDeviceId } from '../lib/ops'
+import { createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { occurrenceId } from '../lib/ids'
 import { createSlot } from '../lib/slots'
 import { click, key, minWidthPx, render, visibleText, waitFor } from '../ui/test-utils'
 import { CalendarView } from './CalendarView'
@@ -200,6 +201,26 @@ describe('phone and lists', () => {
     const cell = r.container.querySelector('[data-row-time]')!
     expect(visibleText(cell)).toBe('16:00')
     expect(cell.querySelector('svg')).not.toBeNull()
+    await r.unmount()
+  })
+})
+
+// fork: habits-in-slots: a habit whose time falls in a slot is listed in it, not drawn beside it.
+describe('a habit in a slot', () => {
+  it('today\'s habit at 16:30 is a row of the 16:00 slot, and checks in from there', async () => {
+    const { id } = await slotWith(1)
+    const h = await createTask({ title: 'Stretch', due: { date: DAY, time: '16:30' }, recurrence: 'every day', estimate_minutes: 10 })
+    await updateTask(h, { habit: true })
+    const r = await render(<Calendar />)
+    await waitFor(() => !!q(`[data-slot="${id}"] [data-slot-habit="${h}"]`), 'the habit row in the slot')
+    expect(q(`[data-block="${h}"]`)).toBeNull()
+    expect(q(`[data-slot="${id}"] [data-slot-habit="${h}"]`)!.textContent).toContain('16:30')
+    await click(q(`[data-slot-habit="${h}"] [data-slot-habit-check]`)!)
+    const rec = occurrenceId(h, DAY)
+    await waitFor(async () => !!(await db.tasks.get(rec))?.completed_at, 'today kept')
+    // Kept, it leaves the day as a habit block does (completed work is hidden unless shown).
+    await waitFor(() => !q(`[data-slot-habit="${h}"]`), 'the row leaves the slot')
+    expect(q(`[data-block="${rec}"]`)).toBeNull()
     await r.unmount()
   })
 })

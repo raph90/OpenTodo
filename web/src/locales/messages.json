@@ -3434,6 +3434,7 @@
     "web/src/app/habits/HabitRow.tsx"
   ],
   "Check in {title}": [
+    "web/src/app/calendar/SlotBlock.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/today/DayEntryRow.tsx",
