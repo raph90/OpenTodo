@@ -4,7 +4,7 @@
 // `estimate_minutes` edit (design D1, D5).
 import { addDaysISO, daysBetweenISO, hhmmOfMinutes, localDueOf } from './dates'
 import { archivedIds, listed } from './dayLists'
-import { isOpenHabit, recordedOn } from './habits'
+import { isGraduated, isOpenHabit, recordedOn } from './habits'
 import { formatMinutes, MAX_ESTIMATE_MINUTES } from './duration'
 import type { CalendarEvent, CalendarWhen, Due, Project, Task } from './types'
 import { spanClip, spanOf } from './span'
@@ -232,6 +232,17 @@ export function allDayEvents(events: readonly CalendarEvent[], date: string): Ca
       return ev.start.date <= date && date < end
     })
     .sort((a, b) => (a.start.date < b.start.date ? -1 : a.start.date > b.start.date ? 1 : a.summary.localeCompare(b.summary)))
+}
+
+/**
+ * A habit left on a missed day stands on today on the calendar, at its time, as it does on
+ * Today (fork: habit-overdue-today; calendar-overdue-habits): an amount habit whose day was
+ * not met stays on that day until a check-in, and would otherwise vanish from today's grid.
+ * Applied to the viewed copy only; edits read the stored task.
+ */
+export function standOnToday<T extends Task>(task: T, today: string): T {
+  if (!isOpenHabit(task) || isGraduated(task) || !task.due || task.due.date >= today) return task
+  return { ...task, due: { ...task.due, date: today } }
 }
 
 /** Live tasks due in [from, to], or spans covering a day of it, optionally including completed work; archived projects stay excluded. An open habit whose due day has a record is not drawn there, the record is (fork: calendar-habit-record). */

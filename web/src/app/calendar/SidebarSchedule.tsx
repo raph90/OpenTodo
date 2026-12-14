@@ -5,7 +5,7 @@
 // remembered on the device; it never scrolls on its own (interface budget), so it lists
 // a few items and links the rest to the Day calendar.
 import { useMemo, useState } from 'react'
-import { blockFor, calendarTasks, formatTime as toHHMM } from '../../lib/calendar'
+import { blockFor, calendarTasks, formatTime as toHHMM, standOnToday } from '../../lib/calendar'
 import { CALENDAR_COLOR_BY_KEY } from '../../lib/colorBy'
 import { formatTime as formatWallTime, viewedTask } from '../../lib/dates'
 import { t } from '../../lib/i18n'
@@ -69,7 +69,7 @@ function ScheduleBody() {
   const cal = useTodayCalendar(true, false, today, zone)
   const { hueOf } = useColorBy(CALENDAR_COLOR_BY_KEY)
   const items = useMemo(() => {
-    const tasks = calendarTasks(rawTasks.map((tk) => viewedTask(tk, zone)), projects, today, today)
+    const tasks = calendarTasks(rawTasks.map((tk) => standOnToday(viewedTask(tk, zone), today)), projects, today, today)
     return scheduleAhead(tasks, cal.timed, now)
   }, [rawTasks, zone, projects, today, cal.timed, now])
   const shown = items.slice(0, SCHEDULE_ROWS)

@@ -8,7 +8,7 @@ import { Button, DESKTOP_HEADER_QUERY, MenuItem, PageBody, useMediaQuery } from 
 import { CalendarLoading } from './calendar/calendarLoading'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
-import { calendarTasks, DEFAULT_BLOCK_MINUTES, formatTime as toHHMM, placementStart, weekDates, type GridPrefs } from '../lib/calendar'
+import { calendarTasks, DEFAULT_BLOCK_MINUTES, standOnToday, formatTime as toHHMM, placementStart, weekDates, type GridPrefs } from '../lib/calendar'
 import { fitInFrame, frameTarget, framesByDate, useFrames, type PlacedFrame } from '../lib/frames'
 import { clampSlotMinutes, slotAt, slotKey, slotName, type SlotView } from '../lib/slots'
 import { calendarDays, calendarOrder, type DayData } from '../lib/calendarDays'
@@ -133,7 +133,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // The grid shows every due in the viewer's zone (absolute-datetimes): zoned dues
   // are converted here and edits are converted back with dueFromView.
   const zone = useViewerZone()
-  const allTasks = useMemo(() => rawTasks.map((tk) => viewedTask(tk, zone)), [rawTasks, zone])
+  const allTasks = useMemo(() => rawTasks.map((tk) => standOnToday(viewedTask(tk, zone), today)), [rawTasks, zone, today])
   const rawMap = useMemo(() => new Map(rawTasks.map((item) => [item.id, item])), [rawTasks])
   const taskMap = useMemo(() => new Map(allTasks.map((task) => [task.id, task])), [allTasks])
   const chrome = useCalendarChrome(allTasks, projects, { projections: true }) // Colour by, the filter, the project scope, adding with the pointer (calendar-clarity)

@@ -5,7 +5,7 @@
 // may stack 2, 3 or 6 months (year-view D1); a phone always shows one. Loads on first use.
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, EmptyState, MenuItem, MenuSeparator, PageBody, useMediaQuery } from '../ui'
-import { calendarTasks, eventsByDay, nudgeDue, type DayEvents, type EventBlock } from '../lib/calendar'
+import { calendarTasks, eventsByDay, nudgeDue, standOnToday, type DayEvents, type EventBlock } from '../lib/calendar'
 import { MONTHS_SHOWN, monthsShown, rememberCalendarMode } from '../lib/calendarMode'
 import { addDaysISO, dueFromView, viewedTask, formatDateParts, formatDateRange, monthName } from '../lib/dates'
 import { getTask, useMembershipMap, useProjects } from '../lib/localData'
@@ -130,7 +130,7 @@ export function MonthView({ date }: { date?: string }) {
   const memberMap = useMembershipMap()
   const liveTasks = useCalendarLiveTasks()
   const rawTasks = liveTasks ?? NO_TASKS
-  const viewed = useMemo(() => rawTasks.map((task) => viewedTask(task, zone)), [rawTasks, zone])
+  const viewed = useMemo(() => rawTasks.map((task) => standOnToday(viewedTask(task, zone), today)), [rawTasks, zone, today])
   const chrome = useCalendarChrome(viewed, projects, { projections: true }) // Colour by, the filter, the project scope, adding with the pointer (calendar-clarity)
   const shownIds = useMemo(() => new Set(calendarTasks(viewed, projects, days[0], days[days.length - 1], showCompleted).map((tk) => tk.id)), [viewed, projects, days, showCompleted])
   const shownRaw = useMemo(() => rawTasks.filter((item) => shownIds.has(item.id)), [rawTasks, shownIds])

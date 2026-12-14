@@ -1,0 +1,1 @@
+- A habit left on a missed day (such as an amount habit whose day wasn't met) now shows on today in the calendar, as it does on Today.

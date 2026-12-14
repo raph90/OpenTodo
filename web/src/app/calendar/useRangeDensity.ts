@@ -2,7 +2,7 @@
 // quarter-view-and-plan-spans D2): Year and Quarter draw the same density marks, so
 // they share one pair of hooks that takes the range instead of a year or a quarter.
 import { useCallback, useMemo } from 'react'
-import { calendarTasks, eventsByDay } from '../../lib/calendar'
+import { calendarTasks, eventsByDay, standOnToday } from '../../lib/calendar'
 import { addDaysISO, viewedTask } from '../../lib/dates'
 import { NO_TASKS } from '../../lib/liveTasks'
 import { useCalendarLiveTasks } from '../../lib/allWorkspaces'
@@ -32,7 +32,7 @@ export function useRangeCounts(from: string, to: string, today: string, { colorB
   const zone = useViewerZone()
   const projects = useProjects()
   const rawTasks = useCalendarLiveTasks() ?? NO_TASKS
-  const viewed = useMemo(() => rawTasks.map((task) => viewedTask(task, zone)), [rawTasks, zone])
+  const viewed = useMemo(() => rawTasks.map((task) => standOnToday(viewedTask(task, zone), today)), [rawTasks, zone, today])
   const viewedMap = useMemo(() => new Map(viewed.map((task) => [task.id, task])), [viewed])
   const chrome = useCalendarChrome(viewed, projects, { projections: true, colorBy })
   const projectionsOn = useCalendarProjectionsOn()

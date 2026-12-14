@@ -8,7 +8,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { lazy } from '../lib/lazy'
 import { Button, Dialog, MenuItem, MenuSeparator, NumberInput, PageBody, Skeleton, Tooltip, useWide } from '../ui'
 import { focusFromKeyboard } from '../lib/focusSource'
-import { allDayEvents, calendarTasks, deadlineMarkers, eventBlocks, nudgeDue } from '../lib/calendar'
+import { allDayEvents, calendarTasks, deadlineMarkers, eventBlocks, nudgeDue, standOnToday } from '../lib/calendar'
 import { CalendarsToggle } from './calendar/CalendarsToggle'
 import { rememberCalendarMode } from '../lib/calendarMode'
 import { addDaysISO, daysBetweenISO, dueFromView, formatShort, viewedTask, formatDateParts } from '../lib/dates'
@@ -56,7 +56,7 @@ function usePlanDays(dates: string[], today: string, dayLength: number, showComp
   const rawTasks = live ?? NO_TASKS
   const from = dates[0], to = dates[dates.length - 1]
   const feeds = useCalendarFeeds(from, to)
-  const viewed = useMemo(() => rawTasks.map((task) => viewedTask(task, zone)), [rawTasks, zone])
+  const viewed = useMemo(() => rawTasks.map((task) => standOnToday(viewedTask(task, zone), today)), [rawTasks, zone, today])
   // Colour by, the filter, the project scope and adding (calendar-clarity).
   const chrome = useCalendarChrome(viewed, projects)
   const { keeps, inScope } = chrome
