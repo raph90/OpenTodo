@@ -307,7 +307,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         }
         const sv = day.slots.get(b.id)
         if (sv) {
-          return <SlotBlock key={b.id} view={sv} b={b} past={isPast} selected={selectedId === b.id} dragging={draggingId === b.id}
+          return <SlotBlock key={b.id} view={sv} habits={day.slotHabits.get(b.id)} b={b} past={isPast} selected={selectedId === b.id} dragging={draggingId === b.id}
             dropTarget={slotDrop === sv.slot.id} onSelect={onSelect} onOpen={onOpen} onDragStart={onDragStart} />
         }
         const task = taskMap.get(b.id)

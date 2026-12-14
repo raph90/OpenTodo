@@ -169,6 +169,27 @@ describe('taking back a habit made of instances (habit-times ruling R10)', () =>
     expect((await db.habitInstances.toArray()).length).toBe(before)
   })
 
+  it('a moved instance taken back has its one-off reminder set again (#42 C9)', async () => {
+    const { checkInInstance, moveInstance } = await import('./habitInstanceActions')
+    const { instanceReminderId, planTimesReminders } = await import('./habitTimes')
+    const { instanceId } = await import('./habitInstances')
+    const { mutateMany } = await import('./ops')
+    const times = ['09:00', '13:00']
+    const id = await habit('Stretch', 'every day', TODAY, { habit_times: times } as Partial<Task>)
+    await updateTask(id, { due: { date: TODAY, time: '09:00' } })
+    await mutateMany(planTimesReminders(id, { date: TODAY, time: '09:00' }, times, 0, [], NOW))
+    await moveInstance(id, '13:00', '19:00', { today: TODAY, now: NOW })
+    const rid = instanceReminderId(instanceId(id, TODAY, '13:00'))
+    expect((await db.reminders.get(rid))?.deleted_at ?? null).toBeNull()
+    await checkInInstance(id, '09:00', false, { today: TODAY, now: NOW + 1 })
+    await checkInInstance(id, '13:00', false, { today: TODAY, now: NOW + 1 })
+    expect((await db.reminders.get(rid))?.deleted_at).toBeTruthy()
+    await uncheckToday(id, NOW + 2, TODAY)
+    const back = await db.reminders.get(rid)
+    expect(back?.deleted_at ?? null).toBeNull()
+    expect(back?.fire_at).toBeGreaterThan(NOW)
+  })
+
   it('an unmoved last instance loses its record', async () => {
     const { checkInInstance } = await import('./habitInstanceActions')
     const id = await habit('Stretch', 'every day', TODAY, { habit_times: ['09:00', '13:00'] } as Partial<Task>)

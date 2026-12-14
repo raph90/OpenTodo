@@ -54,6 +54,10 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 		// TimeEntries are the entries the exporting account could read
 		// (time-tracking D11), its own and other members' on shared tasks.
 		TimeEntries []map[string]json.RawMessage `json:"time_entries"`
+		// HabitTallies and HabitInstances are the habit records of amount habits and habits
+		// with set times (habit-targets D2, habit-times D2), in their series' scope.
+		HabitTallies   []map[string]json.RawMessage `json:"habit_tallies"`
+		HabitInstances []map[string]json.RawMessage `json:"habit_instances"`
 		// Places are the exporting account's saved places (task-locations D1);
 		// tasks link to them by id in location.place_id.
 		Places []map[string]json.RawMessage `json:"places"`
@@ -141,6 +145,8 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 	add(KindProjectPrefs, "", doc.ProjectPrefs)
 	add(KindAttachment, "name", doc.Attachments)
 	add(KindTimeEntry, "", doc.TimeEntries)
+	add(KindHabitTally, "", doc.HabitTallies)
+	add(KindHabitInstance, "", doc.HabitInstances)
 	out.ExportedBy = doc.UserID
 	if files := countFileAttachments(doc.Attachments); files > 0 && opts.ownFiles == nil {
 		out.Notes = append(out.Notes, fmt.Sprintf("%d file %s not imported: the files are in the ZIP export (Settings → Data → Export with files)", files, plural(files, "attachment is", "attachments are")))
@@ -173,6 +179,12 @@ func kindRow(row *Row, e map[string]json.RawMessage, taskTitles map[string]strin
 		var task string
 		_ = json.Unmarshal(e["task_id"], &task)
 		row.Title = "Time entry: " + taskTitles[task]
+	}
+	if row.Kind == KindHabitTally || row.Kind == KindHabitInstance {
+		var series, date string
+		_ = json.Unmarshal(e["series_id"], &series)
+		_ = json.Unmarshal(e["date"], &date)
+		row.Title = "Habit record: " + taskTitles[series] + " " + date
 	}
 	if row.Kind == KindTheme {
 		var d struct {

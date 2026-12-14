@@ -75,6 +75,8 @@ export interface HabitRowBinding {
   dragging?: boolean
   /** A viewer's row (a shared project's read-only role): its check-in is disabled, as TaskRow's circle is. */
   readOnly?: boolean
+  /** Ctrl/⌘- or Shift-click on the title ticks the row into the list's selection, as a task row's does (`range` for Shift). */
+  onTick?: (range: boolean) => void
   /** The Habits board's check-in for the series (onCheck, or the next instance), its name, and whether it is due later. */
   onCheck?: () => Promise<void>
   checkName?: string
@@ -92,6 +94,12 @@ function boundRow(task: Task, bind: HabitRowBinding | undefined) {
     onPointerDown: (e: PointerEvent<HTMLLIElement>) => holdForRow(e, bind.onPointerDown, bind.onRowMenu),
     onContextMenu: bind.onContextMenu,
   }
+}
+
+/** The title's click: opens the habit, or with Ctrl/⌘ or Shift ticks the row into the list's selection (project-habit-rows follow-ups). */
+function openOrTick(e: MouseEvent, id: string, bind: HabitRowBinding | undefined): void {
+  if (bind?.onTick && !bind.readOnly && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); bind.onTick(e.shiftKey); return }
+  navigate({ view: 'habits', id })
 }
 
 /** The drop line on a bound row (TaskRow's "Drag feedback"). */
@@ -160,7 +168,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
           <DayMark state={mark} later={later} share={share} size="md" />
         </button>
         )}
-        <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open
+        <button type="button" onClick={(e) => openOrTick(e, task.id, bind)} data-entry-open
           className="press-selected flex min-h-(--phone-row)! min-w-0 flex-1 flex-col justify-center py-2 pe-4 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
           <span data-row-title className={`line-clamp-2 text-prose ${kept ? 'text-muted' : 'text-strong'}`}>{title}</span>
           {facts.length > 0 && (
@@ -194,7 +202,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         )}
       </span>
       {time && <span data-row-time className="flex h-5 shrink-0 items-center text-meta text-muted tabular-nums">{formatWallTime(time)}</span>}
-      <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-entry-open data-row-open
+      <button type="button" onClick={(e) => openOrTick(e, task.id, bind)} data-entry-open data-row-open
         className="flex min-w-0 flex-1 flex-col rounded-control text-start focus-visible:outline-2 focus-visible:outline-focus">
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>
           <span className={`min-w-0 truncate text-body ${kept ? 'text-muted' : 'text-default'}`}>{title}</span>

@@ -18,12 +18,14 @@ import { act } from '../actionError'
 import { useToday } from '../useViews'
 import { dayNote } from './dayNoteStore'
 import { pickDay } from './habitUndo'
+import { useSoleHost } from './soleHost'
 
 
 /** The open day's note, if any; rendered once by each screen that offers Note. */
 export function DayNoteHost() {
   const target = dayNote.use()
-  return target ? <DayNoteDialog seriesId={target.seriesId} date={target.date} onClose={() => dayNote.set(null)} /> : null
+  const mine = useSoleHost('DayNoteHost')
+  return target && mine ? <DayNoteDialog seriesId={target.seriesId} date={target.date} onClose={() => dayNote.set(null)} /> : null
 }
 
 export function DayNoteDialog({ seriesId, date, onClose }: { seriesId: string; date: string; onClose: () => void }) {

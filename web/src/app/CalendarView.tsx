@@ -146,7 +146,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // Slots (calendar-slots): one block per slot with the tasks it shows, which are not drawn again.
   const { slotViews, obstacles } = useSlotViews(dates, taskMap, today, loaded)
   const { projections, hue: projectionHue, own } = useCalendarProjections({ raw: rawTasks, viewed: taskMap, projects, keeps: chrome.keeps, reminderInstances: true, hueOf: chrome.color.hueOf, today, from, to, zone, own: { drawn, shown } })
-  const days = useMemo(() => calendarDays(dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections])
+  const days = useMemo(() => calendarDays(dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections,
+    // A habit, or a day record of one (a check-in), joins the slot its time falls in (fork: habits-in-slots).
+    (task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit)), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, taskMap])
   const { slotIndex, heldBy } = useSlotIndex(days)
   const taskOrder = useMemo(() => calendarOrder(days), [days])
   // Frames (calendar-frames): background bands of the shown days, never part of the order or capacity.

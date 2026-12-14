@@ -43,14 +43,29 @@ export const timeReminderIndex = (seriesId: string, times: readonly string[], re
  * day is done, tiny, skipped or moved (a moved instance fires only its one-off). The web twin of
  * instanceQuiet in internal/push, read by local delivery (the in-app watcher, the shell's schedule).
  */
-export function instanceQuiet(task: Pick<Task, 'id' | 'habit' | 'habit_times' | 'habit_amount'>, reminderId: string, fireAt: number, recordOf: (id: string) => HabitInstance | undefined): boolean {
+export function instanceQuiet(task: Pick<Task, 'id' | 'habit' | 'habit_times' | 'habit_amount'>, reminderId: string, fireAt: number, recordOf: (id: string) => HabitInstance | undefined,
+  recordsOf?: (seriesId: string) => readonly HabitInstance[]): boolean {
   if (!task.habit) return false
   const times = normaliseTimes(task.habit_times ?? [])
   if (!hasInstances(task, times)) return false
   const k = timeReminderIndex(task.id, times, reminderId)
   if (k < 0) return false
-  const r = recordOf(instanceId(task.id, logicalDay(fireAt), times[k]))
+  const date = logicalDay(fireAt)
+  let r = recordOf(instanceId(task.id, date, times[k]))
+  // No record at the set time: one left at a time a Times edit removed may stand in for it, as the app shows the day (#42 C6).
+  if ((!r || r.deleted_at) && recordsOf) r = dayInstances(task.id, date, times, recordsOf(task.id)).find((i) => i.standsFor === times[k])?.record ?? undefined
   return !!r && !r.deleted_at && (r.outcome !== 'open' || r.moved_to != null)
+}
+
+/** The instance records of each series, for instanceQuiet's stand-ins. */
+export function recordsBySeries(records: Iterable<HabitInstance>): (seriesId: string) => readonly HabitInstance[] {
+  const by = new Map<string, HabitInstance[]>()
+  for (const r of records) {
+    const list = by.get(r.series_id)
+    if (list) list.push(r)
+    else by.set(r.series_id, [r])
+  }
+  return (id) => by.get(id) ?? []
 }
 
 const stateOf = (r: HabitInstance | null): InstanceState =>

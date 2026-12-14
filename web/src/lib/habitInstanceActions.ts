@@ -9,7 +9,7 @@ import type { Change } from './ops'
 import type { Reminder, Task } from './types'
 import { habitReminderId, habitExtraReminderId, minutesOf } from './habitReminders'
 import { relativeFireAt } from './reminderTime'
-import { logicalToday } from './dates'
+import { logicalDay, logicalToday } from './dates'
 import { habitTarget, pieceFor } from './habits'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
@@ -74,11 +74,13 @@ export const checkInInstance = (seriesId: string, time: string | null, tiny = fa
  * A time's reminder that serves nothing does nothing; any other reminder checks in the next
  * pending one. An instance already checked in or skipped is left alone. Any other habit checks in as before.
  */
-export async function checkInFromReminder(seriesId: string, reminderId: string, o: Opts = {}) {
+export async function checkInFromReminder(seriesId: string, reminderId: string, o: Opts & { firedAt?: number } = {}) {
   const today = o.today ?? logicalToday()
   const s = await load(seriesId, today)
   if (!s) return null
   if (!hasInstances(s.series, s.times)) return checkIn(seriesId, false, { today, now: o.now })
+  // A notification from an earlier day served that day's instance, never today's (#42 C20).
+  if (o.firedAt !== undefined && logicalDay(o.firedAt) < today) return null
   const k = timeReminderIndex(seriesId, s.times, reminderId)
   // A time's reminder acts on its instance, else on the record standing in for it since a Times edit; neither: nothing.
   const target = k >= 0

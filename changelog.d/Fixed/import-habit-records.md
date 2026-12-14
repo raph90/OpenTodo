@@ -1,0 +1,1 @@
+- Importing an OpenTodo export brings back amount habits' tallies and the check-ins of habits with set times.

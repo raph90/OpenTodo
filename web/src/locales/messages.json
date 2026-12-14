@@ -3434,6 +3434,7 @@
     "web/src/app/habits/HabitRow.tsx"
   ],
   "Check in {title}": [
+    "web/src/app/calendar/SlotBlock.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/today/DayEntryRow.tsx",
@@ -11464,7 +11465,8 @@
   ],
   "New goal": [
     "web/src/app/goals/GoalForm.tsx",
-    "web/src/app/goals/GoalsScreen.tsx"
+    "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx"
   ],
   "New group": [
     "web/src/app/WorkspaceGroups.tsx"
@@ -12678,6 +12680,7 @@
     "web/src/app/CardNotes.tsx"
   ],
   "Note…": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/HabitBoard.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
@@ -18915,6 +18918,9 @@
   ],
   "Task actions": [
     "web/src/app/task-detail/TaskActionsMenu.tsx"
+  ],
+  "Task actions…": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
   ],
   "Task completed": [
     "web/src/app/focus/FocusView.tsx",

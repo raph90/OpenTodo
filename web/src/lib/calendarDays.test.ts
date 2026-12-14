@@ -1,6 +1,8 @@
 // The Day and Week grids as data (OpenSpec change web-component-structure).
 import { describe, expect, it } from 'vitest'
 import { calendarDays, calendarOrder } from './calendarDays'
+import type { Projection } from './occurrences'
+import type { SlotView } from './slots'
 import type { CalendarEvent, Task } from './types'
 
 function task(p: Partial<Task> = {}): Task {
@@ -37,5 +39,30 @@ describe('calendarDays', () => {
     expect(mon.layout.blocks.map((b) => b.id).sort()).toEqual(['event:m', 'timed'])
     expect(mon.layout.blocks.every((b) => b.overlap)).toBe(true)
     expect(calendarOrder([mon])).toEqual(['lane', 'timed'])
+  })
+})
+
+// fork: habits-in-slots: a habit whose time falls in a slot is a row of that slot, not a block.
+describe('habits in slots', () => {
+  const slot = { key: 'slot:s1', slot: { id: 's1', date: MON }, start: 9 * 60, end: 11 * 60, open: [], done: [], estimate: 0, counted: 120, overfull: false, instanceIds: [], instances: { done: 0, total: 0 } } as unknown as SlotView
+  const slots = new Map([[MON, [slot]]])
+  const proj = (id: string, time: string, habit = true): Projection => ({ id, seriesId: 's', date: MON, occurrence: MON, title: id, time, estimate_minutes: 15, priority: 4, position: 0, project_id: null, ...(habit ? { habit: true as const } : {}) })
+
+  it('takes a habit task and a habit projection inside the slot\'s time; leaves those outside and other tasks as blocks', () => {
+    const habit = task({ id: 'h', habit: true, due: { date: MON, time: '09:30' } } as Partial<Task>)
+    const late = task({ id: 'late', habit: true, due: { date: MON, time: '11:00' } } as Partial<Task>)
+    const plain = task({ id: 'p', due: { date: MON, time: '10:00' } })
+    const [mon] = calendarDays([MON], [habit, late, plain], [], undefined, slots, [proj('i1', '10:15'), proj('i2', '08:00'), proj('r', '10:30', false)])
+    expect(mon.slotHabits.get('slot:s1')!.map((x) => [x.id, x.start])).toEqual([['h', 570], ['i1', 615]])
+    expect([...mon.blocks.keys()].sort()).toEqual(['late', 'p'])
+    expect([...mon.projected.keys()].sort()).toEqual(['i2', 'r'])
+    expect(mon.layout.blocks.some((b) => b.id === 'h' || b.id === 'i1')).toBe(false)
+  })
+
+  it('a habit\'s day record joins too when the caller names it a habit', () => {
+    const record = task({ id: 'rec', series_id: 'h', due: { date: MON, time: '09:30' }, completed_at: 1 })
+    const [mon] = calendarDays([MON], [record], [], undefined, slots, [], (x) => x.series_id === 'h')
+    expect(mon.slotHabits.get('slot:s1')!.map((x) => x.id)).toEqual(['rec'])
+    expect(mon.blocks.has('rec')).toBe(false)
   })
 })

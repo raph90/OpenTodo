@@ -572,7 +572,15 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 			loc = z
 		}
 	}
-	date := time.UnixMilli(fireAt).In(loc).Format("2006-01-02")
+	// The record's date is the logical day of the firing, as the web keys it: before the
+	// user's day start it is still the day before (#42 C5).
+	dayStart := 0
+	if prefs, err := s.sync.Get(ctx, uid, "user_prefs", "me"); err != nil {
+		return false, err
+	} else if prefs != nil {
+		dayStart = digest.DayStart(opsync.StringOf(prefs["day_start"]))
+	}
+	date := habits.LogicalToday(time.UnixMilli(fireAt), loc, dayStart)
 	// A whole-day skip covers every reminder, including one-offs and single-time habits.
 	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, date))
 	if err != nil {
@@ -602,14 +610,94 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 		return false, nil
 	}
 	rec, err := s.sync.Get(ctx, uid, "habit_instance", ids.NameID("habit-instance", taskID+":"+date+":"+times[k]))
-	if err != nil || rec == nil || rec.Deleted() {
+	if err != nil {
 		return false, err
+	}
+	if rec == nil || rec.Deleted() {
+		// No record at the set time: one left at a time a Times edit removed may stand in for it (#42 C6).
+		if rec, err = s.standIn(ctx, uid, taskID, date, times, times[k]); err != nil || rec == nil {
+			return false, err
+		}
 	}
 	switch opsync.StringOf(rec["outcome"]) {
 	case "done", "tiny", "skipped":
 		return true, nil
 	}
 	return !opsync.IsNull(rec["moved_to"]), nil
+}
+
+// standIn is the day's record standing in for the set time `want`, as the web's dayInstances
+// matches them (web/src/lib/habitInstances.ts): each record at a time no longer set, in time
+// order, takes the nearest remaining free set time, the earlier on a tie. Nil when none does.
+func (s *Service) standIn(ctx context.Context, uid, taskID, date string, times []string, want string) (opsync.Entity, error) {
+	sid, _ := json.Marshal(taskID)
+	all, err := s.sync.ListWhere(ctx, uid, "habit_instance", false, &opsync.Match{Field: "series_id", Value: sid})
+	if err != nil {
+		return nil, err
+	}
+	byTime := map[string]bool{}
+	var mine []opsync.Entity
+	for _, r := range all {
+		if r.Deleted() || opsync.StringOf(r["date"]) != date {
+			continue
+		}
+		mine = append(mine, r)
+		byTime[opsync.StringOf(r["time"])] = true
+	}
+	set := map[string]bool{}
+	for _, t := range times {
+		set[t] = true
+	}
+	var orphans []opsync.Entity
+	for _, r := range mine {
+		if !set[opsync.StringOf(r["time"])] {
+			orphans = append(orphans, r)
+		}
+	}
+	sort.SliceStable(orphans, func(i, j int) bool { return opsync.StringOf(orphans[i]["time"]) < opsync.StringOf(orphans[j]["time"]) })
+	var free []string
+	for _, t := range times {
+		if !byTime[t] {
+			free = append(free, t)
+		}
+	}
+	replaced := map[string]bool{}
+	for _, r := range orphans {
+		at := clockMinutes(opsync.StringOf(r["time"]))
+		best := ""
+		for _, t := range free {
+			if replaced[t] {
+				continue
+			}
+			if best == "" || absInt(clockMinutes(t)-at) < absInt(clockMinutes(best)-at) {
+				best = t
+			}
+		}
+		if best == "" {
+			return nil, nil
+		}
+		replaced[best] = true
+		if best == want {
+			return r, nil
+		}
+	}
+	return nil, nil
+}
+
+func clockMinutes(hhmm string) int {
+	if len(hhmm) < 5 {
+		return 0
+	}
+	h, _ := strconv.Atoi(hhmm[:2])
+	m, _ := strconv.Atoi(hhmm[3:5])
+	return h*60 + m
+}
+
+func absInt(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 var habitTimeRE = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)

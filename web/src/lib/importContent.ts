@@ -27,6 +27,7 @@ const IMPORTED: Readonly<Record<string, Entity>> = {
   labels: 'label', places: 'place', projects: 'project', sections: 'section', fields: 'field', tasks: 'task', notes: 'note',
   comments: 'comment', reminders: 'reminder', views: 'view', rules: 'rule', themes: 'theme', objectives: 'objective', memory: 'memory',
   user_prefs: 'user_prefs', review: 'review', project_prefs: 'project_prefs', attachments: 'attachment', time_entries: 'time_entry',
+  habit_tallies: 'habit_tally', habit_instances: 'habit_instance',
 }
 
 /** Top-level keys of the export that are structure, not content. */

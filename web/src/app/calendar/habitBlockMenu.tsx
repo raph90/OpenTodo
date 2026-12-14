@@ -18,6 +18,7 @@ import { Menu, MenuGroup, MenuItem, type ActionItem } from '../../ui'
 import { act } from '../actionError'
 import { checkInItems, checkStateOf } from '../habits/HabitRow'
 import { checkInInstanceWithUndo, moveInstanceWithUndo, skipInstanceWithUndo } from '../habits/habitUndo'
+import { openDayNote } from '../habits/dayNoteStore'
 import { useHabitOptions } from '../habits/useHabitOptions'
 import { setPanelTaskId } from '../panel'
 import { useToday } from '../useViews'
@@ -36,8 +37,12 @@ function instanceItems(task: Task, i: Instance): ActionItem[] {
   ]
 }
 
-export default function HabitBlockMenu({ task, instance, at, x, y, onClose }: {
+export default function HabitBlockMenu({ task, instance, at, x, y, onClose, note = false, onTaskMenu }: {
   task: Task
+  /** Note… for today (a project's habit row, project-habit-rows follow-ups). */
+  note?: boolean
+  /** The task's own menu, from a project's habit row, whose task actions stay one step away. */
+  onTaskMenu?: () => void
   /** One of today's instances, standing at `at` (habit-times D6). */
   instance?: Instance
   at?: string
@@ -81,11 +86,13 @@ export default function HabitBlockMenu({ task, instance, at, x, y, onClose }: {
         {checks.map((c) => c.kind === 'action' && (
           <MenuItem key={c.id} label={c.label} icon={c.icon} data-occurrence-action={c.id} onSelect={c.onSelect} />
         ))}
+        {note && canAct && <MenuItem label={t('Note…')} icon="pencil" data-occurrence-action="note" onSelect={() => openDayNote(task.id, today)} />}
         <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => setPanelTaskId(task.id)} />
         {daySlots.map((x) => x.task_ids.includes(key)
           ? <MenuItem key={x.id} label={t('Take out of {slot}', { slot: slotName(x) })} icon="arrow-left" data-occurrence-action="slot-out" onSelect={() => { void runSlot(takeInstanceOutOfSlot(x.id, key)) }} />
           : <MenuItem key={x.id} label={t('Put in {slot}', { slot: slotName(x) })} icon="arrow-right" data-occurrence-action="slot-in" onSelect={() => { void runSlot(addInstanceToSlot(x.id, task.id, instance!.time)) }} />)}
         {canMove && <MenuItem label={t('Move to…')} icon="calendar-days" data-occurrence-action="move" onSelect={() => { movingRef.current = true; setMoving(true) }} />}
+        {onTaskMenu && <MenuItem label={t('Task actions…')} icon="ellipsis" data-occurrence-action="task-menu" onSelect={() => { movingRef.current = true; onClose(); setTimeout(onTaskMenu, 0) }} />}
       </MenuGroup>
     </Menu>
   )

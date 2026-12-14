@@ -25,7 +25,7 @@ describe('the grid draws at the live scale (fork: calendar-zoom)', () => {
 
 const day: DayData = {
   date: '2026-11-17', lane: [], blocks: new Map(), events: new Map(), slots: new Map(), allDay: [],
-  projected: new Map(), laneProjected: [], spans: [], layout: { blocks: [], overflow: [] },
+  projected: new Map(), laneProjected: [], spans: [], slotHabits: new Map(), layout: { blocks: [], overflow: [] },
 }
 
 describe('the add gestures follow the live scale', () => {

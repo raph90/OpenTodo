@@ -97,6 +97,15 @@ describe('reminders handed to the shell', () => {
     const list = shellReminders(rs, [habit], NOW, { titles: false, encrypted: false }, [], [rec('13:00', 'done'), rec('15:00', 'open', '16:00')])
     expect(list.map((r) => r.id)).toEqual(['one-off', habitExtraReminderId('h', 2)])
   })
+
+  it('leaves out a habit time a record left at a removed time stands in for (#42 C6)', () => {
+    const date = new Date(NOW).toISOString().slice(0, 10)
+    const habit = task('h', { habit: true, habit_times: ['13:00', '18:00'] } as Partial<Task>)
+    // Checked in at 14:00, then the times changed: the record stands in for 13:00, the nearest.
+    const rec = { id: instanceId('h', date, '14:00'), series_id: 'h', date, time: '14:00', moved_to: null, outcome: 'done', completed_at: 1, created_at: 0, deleted_at: null } as HabitInstance
+    const rs = [reminder(habitReminderId('h'), 'h', NOW + HOUR), reminder(habitExtraReminderId('h', 1), 'h', NOW + 6 * HOUR)]
+    expect(shellReminders(rs, [habit], NOW, { titles: false, encrypted: false }, [], [rec]).map((r) => r.id)).toEqual([habitExtraReminderId('h', 1)])
+  })
 })
 
 describe('the widgets\' Today list', () => {
