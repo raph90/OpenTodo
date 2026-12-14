@@ -220,11 +220,13 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
         </button>
         {/* Under a title that starts with an emoji, the count steps in by the emoji's side bearing to line up with the title text (fork: habit-count-indent). */}
         {measure ? (
-          <span className={stacked ? 'sr-only' : `flex min-w-0 items-center gap-1.5 ${emojiTitle ? 'ps-1' : ''}`}>
-            <span className="truncate text-hint text-muted tabular-nums" data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
-            {!stacked && <TrendChange trend={trend} span="week" />}
+          <span className={`flex min-w-0 items-center gap-1.5 ${stacked ? 'justify-center' : emojiTitle ? 'ps-1' : ''}`}>
+            {/* A stacked card has no room for the count: it is spoken, and the week's change shows (fork: habit-goal-trends). */}
+            <span className={stacked ? 'sr-only' : 'truncate text-hint text-muted tabular-nums'} data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
+            <TrendChange trend={trend} span="week" />
           </span>
-        ) : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
+        ) : stacked ? <TrendChange trend={trend} span="week" />
+          : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
       </div>
     </li>
   )

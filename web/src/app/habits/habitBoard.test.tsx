@@ -276,3 +276,31 @@ describe('a habit with times on the board (habit-times D6)', () => {
     await r.unmount()
   })
 })
+
+// Done today is scoped to a visit of the list (review of #68).
+describe('Done today across the habit page', () => {
+  it('a habit checked in on its page is under Done today back on the list', async () => {
+    const stretch = await habit('Stretch', 'every day', '2026-11-11')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(stretch, '2026-11-11'), 'the board')
+    await r.rerender(<HabitsScreen id={stretch} />)
+    await completeTask(stretch, { today: '2026-11-11' })
+    // The page shows the check-in before the person goes back.
+    await waitFor(() => document.querySelector('[data-habit-numbers] [data-tile="streak"] dd')?.textContent === '1 day', 'kept on the page')
+    await r.rerender(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector('[data-habit-group="done"]'), 'Done today')
+    expect(cell(stretch, '2026-11-11')).toBeNull()
+    await r.unmount()
+  })
+})
+
+// The week's change shows on the board's row (review of #68).
+describe('the week\'s change on the board', () => {
+  it('a habit due since last week shows its change under its title', async () => {
+    const read = await habit('Read', 'every day', '2026-11-02')
+    for (const d of ['02', '03', '04', '09', '10']) await completeTask(read, { today: `2026-11-${d}` })
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-board-row="${read}"] [data-trend]`), 'the change')
+    await r.unmount()
+  })
+})

@@ -17,9 +17,10 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Button, EmptyState, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, DayMark, DoneToday, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInInstanceWithUndo, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, DayMark, DoneToday, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInInstanceWithUndo, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
+import { habitTrends } from '../../lib/trends'
 
 /** A past day's choices (habits-home D6): its state, Clear and Note, as the thread's day menu offers them. */
 function pastItems(series: Task, date: string, state: DayState): ActionItem[] {
@@ -65,6 +66,8 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   ]
   const measure = measureText(stats, series.habit_unit)
   const facts = [series.habit_anchor, measure].filter(Boolean).join(' · ')
+  // The week's change, on today's list only (fork: habit-goal-trends).
+  const trend = day === today ? habitTrends(series, rows, today, opts).week : null
   return (
     <li ref={row} data-hue={hue} data-phone-habit={series.id} data-habit-row={series.id} className="relative min-w-0 bg-surface"
       onPointerDown={(e) => holdForRow(e, undefined, () => setMenu(true))}>
@@ -77,7 +80,12 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
       <button type="button" onClick={() => openHabit(series.id)} data-habit-open
         className="press-selected flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 pe-2 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
         <span data-habit-title className={`line-clamp-2 text-prose ${past && !editableDay({ date: day, state }, today, !!habitTarget(series)) ? 'text-muted' : 'text-strong'}`}>{title}</span>
-        {facts && <span className={`mt-0.5 truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+        {(facts || (trend && trend.delta !== null)) && (
+          <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+            {facts && <span className={`truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+            {trend && <TrendChange trend={trend} span="week" />}
+          </span>
+        )}
       </button>
       <span className="shrink-0 pe-3" data-phone-week>
         {bar ? <TargetBar thread={bar} /> : <Thread days={days} today={today} notes={notes} goal={goal || undefined} unit={series.habit_unit} step={14} />}
@@ -104,7 +112,7 @@ export function PhoneHabits({ id }: { id?: string }) {
   const strip = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - 6)), [today])
   const progress = useMemo(() => new Map(strip.map((d) => [d, dayProgress(model.open, model.rowsOf, d, today, model.opts)])), [strip, model.open, model.rowsOf, today, model.opts])
   // Habits done or skipped today wait in a folded group (fork: habits-done-today).
-  const split = useDoneSplit(model.groups, model.open, model.rowsOf, today, model.opts)
+  const split = useDoneSplit(model.groups, model.open, model.rowsOf, today, model.opts, id ?? null)
   if (!on) return model.loaded ? <HabitsOff /> : null
   if (id) return <HabitPage key={id} id={id} />
   const past = day !== today

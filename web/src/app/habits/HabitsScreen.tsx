@@ -54,7 +54,7 @@ export default function HabitsScreen({ id }: { id?: string } = {}) {
   // From 640 px the habits are a week board under the week's tiles (habits-board D1); below, the rows.
   const board = useMediaQuery('(min-width: 40rem)')
   // Habits done or skipped today leave their part of the day for a folded group (fork: habits-done-today).
-  const { groups, done } = useDoneSplit(model.groups, model.open, model.rowsOf, today, opts)
+  const { groups, done } = useDoneSplit(model.groups, model.open, model.rowsOf, today, opts, id ?? null)
   if (!on) return model.loaded ? <HabitsOff /> : null
   if (id) return <HabitPage key={id} id={id} />
   const hue = model.hue

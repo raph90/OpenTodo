@@ -23,6 +23,8 @@ import { measureText, threadDayLabel } from './habitText'
 import { checkInInstanceWithUndo, checkInWithUndo, pickDay } from './habitUndo'
 import { GROUP_TITLE, type HabitGroup, type InstancesView } from './useHabitsModel'
 import { DoneToday } from './DoneToday'
+import { habitTrends } from '../../lib/trends'
+import { TrendChange } from '../TrendChange'
 
 /** The board's columns: the habit, seven days, the streak, the menu. */
 // Compact when the board is narrower than 44 rem (a tablet with the sidebar open), full from there (a container query).
@@ -105,6 +107,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   const multi = check === 'due' && !!instances && hasInstances(series, instances.timesOf(series))
   const goal = habitGoal(series)
   const facts = [series.habit_anchor, measureText(stats, series.habit_unit)].filter(Boolean).join(' · ')
+  const trend = habitTrends(series, rows, today, opts).week
   const streak = stats?.current ?? 0
   const items = [
     ...checkInItems(series, check, today, { instances: multi }),
@@ -131,7 +134,12 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />
           <span className="min-w-0">
             <span className="block truncate text-body text-strong" data-habit-title>{title}</span>
-            {facts && <span className={`block truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+            {(facts || trend.delta !== null) && (
+              <span className="flex min-w-0 items-center gap-1.5">
+                {facts && <span className={`truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+                <TrendChange trend={trend} span="week" />
+              </span>
+            )}
           </span>
         </button>
         </Tooltip>

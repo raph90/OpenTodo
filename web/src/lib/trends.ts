@@ -39,7 +39,8 @@ export function keptRate(series: Task, rows: readonly Task[], from: string, to: 
   let due = 0
   for (const day of habitDays(series, rows, from, to, today, opts)) {
     if (day.state === 'done' || day.state === 'tiny') { kept++; due++ }
-    else if (day.state === 'partial' || day.state === 'missed') due++
+    // Today counts only once kept: an amount part-logged today is not yet due.
+    else if ((day.state === 'partial' || day.state === 'missed') && day.date !== today) due++
   }
   return due > 0 ? kept / due : null
 }
@@ -57,19 +58,25 @@ export function habitTrends(series: Task, rows: readonly Task[], today: string, 
 const endOf = (date: string): number => new Date(`${date}T23:59:59.999`).getTime()
 
 /**
- * The evidence as it stood at the end of `date`: tasks made later left out, tasks and subgoals
- * completed later open again, metric entries dated later left out.
+ * The evidence as it stood at the end of `date`: tasks, subgoals and links made later left out,
+ * tasks and goals completed later open again, metric entries dated later left out.
  */
 export function contextAsOf(ctx: GoalEvalContext, date: string): GoalEvalContext {
   const end = endOf(date)
   const asOf = (list: readonly Task[]) => list.flatMap((x) => (x.created_at > end ? [] : x.completed_at && x.completed_at > end ? [{ ...x, completed_at: null }] : [x]))
-  const goals = ctx.goals.map((g) => (g.done_at && g.done_at > end ? { ...g, done_at: 0 } : g))
-  return { ...ctx, goals, tasks: asOf(ctx.tasks), ...(ctx.allTasks ? { allTasks: asOf(ctx.allTasks) } : {}), entries: ctx.entries.filter((e) => !e.date || e.date <= date) }
+  const goals = ctx.goals.flatMap((g) => (g.created_at > end ? [] : g.done_at && g.done_at > end ? [{ ...g, done_at: 0 }] : [g]))
+  return { ...ctx, goals, links: ctx.links.filter((l) => l.created_at <= end), tasks: asOf(ctx.tasks), ...(ctx.allTasks ? { allTasks: asOf(ctx.allTasks) } : {}), entries: ctx.entries.filter((e) => !e.date || e.date <= date) }
 }
 
 /** A goal's progress now against a week and a month ago, each read from the evidence up to that day. */
 export function goalTrends(goal: Goal, ctx: GoalEvalContext, today: string): Trends {
-  const at = (date: string) => evaluateGoal(goal, date === today ? ctx : contextAsOf(ctx, date), 'whole', date).progress
+  const at = (date: string) => {
+    if (date === today) return evaluateGoal(goal, ctx, 'whole', date).progress
+    const then = contextAsOf(ctx, date)
+    // The goal as it stood then: not yet made is nothing to compare, done later is open again.
+    if (goal.created_at > endOf(date)) return null
+    return evaluateGoal(goal.done_at && goal.done_at > endOf(date) ? { ...goal, done_at: 0 } : goal, then, 'whole', date).progress
+  }
   const now = at(today)
   const weekAgo = addDaysISO(today, -7)
   const monthAgo = addMonthsISO(today, -1)

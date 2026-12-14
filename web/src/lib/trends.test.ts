@@ -40,6 +40,15 @@ describe('a habit\'s trend', () => {
   })
 })
 
+describe('a habit\'s trend today (review of #68)', () => {
+  it('counts an amount part-logged today for neither kept nor due', () => {
+    const series = task({ id: 'w', habit: true, recurrence: 'every day', due: { date: '2026-12-14' }, habit_amount: 8 })
+    const rows = [series, task({ id: occurrenceId('w', '2026-12-14'), series_id: 'w', due: { date: '2026-12-14' }, completed_at: 100 })]
+    const tallies = [{ id: 't', series_id: 'w', date: '2026-12-15', device: 'd', count: 3, created_at: 1, deleted_at: null, _clock: {} }]
+    expect(habitTrends(series, rows, '2026-12-15', { tallies }, monday).week.now).toBe(1)
+  })
+})
+
 describe('a goal\'s trend', () => {
   it('reads progress a week and a month ago from the evidence dated up to then', () => {
     const goal = { id: 'g', title: 'Ship', start_date: '2026-10-01', target_date: '2027-03-01', parent_id: null, counts_towards_parent: false, metric_kind: '', metric_window_weeks: 0, done_at: 0, deleted_at: null } as unknown as Goal
@@ -62,5 +71,19 @@ describe('a goal\'s trend', () => {
     const t = goalTrends(goal, { goals: [goal], links: [], entries: [], tasks: [], projects: [], labels: [] }, '2026-12-16')
     expect(t.week.prev).toBeNull()
     expect(t.month.prev).toBeNull()
+  })
+  it('leaves out subgoals made later, and reads a goal done today as open before (review of #68)', () => {
+    const base = { start_date: '2026-10-01', target_date: null, counts_towards_parent: true, metric_kind: '', metric_window_weeks: 0, deleted_at: null }
+    const parent = { ...base, id: 'p', title: 'Parent', parent_id: null, done_at: 0, created_at: ms('2026-10-01') } as unknown as Goal
+    const old = { ...base, id: 'a', title: 'Old', parent_id: 'p', done_at: ms('2026-11-01'), created_at: ms('2026-10-02') } as unknown as Goal
+    const fresh = { ...base, id: 'b', title: 'Fresh', parent_id: 'p', done_at: ms('2026-12-16'), created_at: ms('2026-12-16') } as unknown as Goal
+    const ctx = { goals: [parent, old, fresh], links: [], entries: [], tasks: [], projects: [], labels: [] }
+    const t = goalTrends(parent, ctx, '2026-12-16')
+    expect(t.week.prev).toBe(1)
+    expect(t.week.delta).toBe(0)
+    const solo = { ...base, id: 's', title: 'Solo', parent_id: null, done_at: ms('2026-12-16'), created_at: ms('2026-10-01') } as unknown as Goal
+    const s2 = goalTrends(solo, { ...ctx, goals: [solo] }, '2026-12-16')
+    expect(s2.week.now).toBe(1)
+    expect(s2.week.prev).toBe(0)
   })
 })
