@@ -1,0 +1,1 @@
+- A habit's reminder stays quiet for a check-in made before its times were changed, as the app shows it.

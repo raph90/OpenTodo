@@ -34,6 +34,10 @@ func TestInstanceReminderQuiet(t *testing.T) {
 		{"duplicate times are one time", []string{"09:00", "09:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
 		{"invalid times dropped", []string{"9:00", "09:00", "25:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
 		{"one time", []string{"13:00"}, map[string]any{"outcome": "done"}, "h", "", true},
+		// A record at a time a Times edit removed stands in for the nearest free set time, as on the web (#42 C6).
+		{"stand-in quiets its nearest time", []string{"09:00", "14:00"}, map[string]any{"outcome": "done"}, "h:1", "13:00", false},
+		{"stand-in leaves the farther time", []string{"09:00", "14:00"}, map[string]any{"outcome": "done"}, "h", "13:00", true},
+		{"open stand-in fires", []string{"09:00", "14:00"}, map[string]any{"outcome": "open"}, "h:1", "13:00", true},
 		// Every time removed in the form writes habit_times as [] (no times): nothing is quiet.
 		{"empty times", []string{}, map[string]any{"outcome": "done"}, "h", "13:00", true},
 	}
