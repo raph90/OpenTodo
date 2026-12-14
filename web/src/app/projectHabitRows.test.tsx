@@ -180,6 +180,28 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await r.unmount()
   })
 
+  it('a Ctrl-click on the habit row itself ticks it into a selection (project-habit-rows follow-ups)', async () => {
+    const { project, habit } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await act(async () => { habitRows()[0].querySelector('[data-entry-open]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })) })
+    await waitFor(() => !!taskRow(habit)?.hasAttribute('data-ticked'), 'the habit ticked, drawn as a task row')
+    await r.unmount()
+  })
+
+  it('a right-click opens the habit menu: Check in, Skip, Note…, and the task actions one step away (project-habit-rows follow-ups)', async () => {
+    const { project } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await act(async () => { habitRows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
+    const action = (id: string) => document.querySelector(`[data-occurrence-action="${id}"]`)
+    await waitFor(() => !!action('note'), 'the habit menu')
+    expect(!!action('done') && !!action('skip') && !!action('open') && !!action('task-menu')).toBe(true)
+    await click(action('task-menu')!)
+    await waitFor(() => !action('note') && document.querySelectorAll('[role="menuitem"]').length > 0, 'the task menu')
+    await r.unmount()
+  })
+
   it('cannot be checked in by a viewer of a shared project (4892162093)', async () => {
     const { project, habit } = await projectWithHabit()
     await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)

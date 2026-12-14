@@ -246,6 +246,7 @@ export function rowRenderer(c: RowContext): RenderRow {
               dropIndicator: c.dropAt?.id === r.task.id ? c.dropAt.zone : null,
               dragging: c.draggingId === r.task.id,
               readOnly,
+              onTick: (range) => c.actions.tick(r.task.id, range),
             }} />
         </Suspense>
       )

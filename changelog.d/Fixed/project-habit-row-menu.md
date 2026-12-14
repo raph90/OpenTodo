@@ -1,0 +1,1 @@
+- In a project's list, a habit's right-click menu offers Check in, Skip, the tiny version, Note… and Task actions…, and Ctrl-click selects it like any row.

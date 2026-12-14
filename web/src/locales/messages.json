@@ -12671,6 +12671,7 @@
     "web/src/app/CardNotes.tsx"
   ],
   "Note…": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/HabitBoard.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
@@ -18902,6 +18903,9 @@
   ],
   "Task actions": [
     "web/src/app/task-detail/TaskActionsMenu.tsx"
+  ],
+  "Task actions…": [
+    "web/src/app/calendar/habitBlockMenu.tsx"
   ],
   "Task completed": [
     "web/src/app/focus/FocusView.tsx",
