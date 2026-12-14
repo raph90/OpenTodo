@@ -10,6 +10,9 @@ import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
 import { useGoalsModel } from './useGoalsModel'
+import { buildGoalTree } from '../../lib/goalTree'
+import { flattenTree } from '../../lib/tree'
+import { MAX_INDENT } from '../TaskRow'
 
 export function GoalsOff() {
   return (
@@ -48,11 +51,12 @@ export default function GoalsScreen({ id }: { id?: string } = {}) {
 
       {model.open.length > 0 && (
         <ul className="mb-6 space-y-2" data-goals-list>
-          {model.open.map((g) => {
+          {flattenTree(buildGoalTree(model.open).roots).map(({ item: g, depth }) => {
             const ev = model.evaluate(g, 'whole')
             const pct = Math.round(ev.progress * 100)
+            // A subgoal sits under its goal, indented by its depth (fork: goals-nested-list).
             return (
-              <li key={g.id} data-goal-row={g.id}>
+              <li key={g.id} data-goal-row={g.id} data-goal-depth={depth || undefined} style={depth ? { marginInlineStart: `${Math.min(depth, MAX_INDENT) * 1.5}rem` } : undefined}>
                 <button
                   type="button"
                   onClick={() => navigate({ view: 'goals', id: g.id })}

@@ -89,3 +89,23 @@ describe('goals tree in the sidebar', () => {
     expect(item(a)!.querySelector('button[aria-label^="Collapse"]')).not.toBeNull()
   })
 })
+
+// The Goals screen's list nests subgoals under their goal too (fork: goals-nested-list).
+describe('goals tree on the Goals screen', () => {
+  it('lists a subgoal right under its goal, indented', async () => {
+    const { setGoalsOn } = await import('../../lib/goalPrefs')
+    const { default: GoalsScreen } = await import('./GoalsScreen')
+    await setGoalsOn(true)
+    const a = await createGoal({ title: 'Health', start_date: null, target_date: null }, 1)
+    const c = await createGoal({ title: 'Solo', start_date: null, target_date: null }, 2)
+    const b = await createGoal({ title: 'Run', start_date: null, target_date: null, parent_id: a }, 3)
+    const r = await render(<GoalsScreen />)
+    await waitFor(() => document.querySelectorAll('[data-goal-row]').length === 3, 'three goals')
+    const order = [...document.querySelectorAll<HTMLElement>('[data-goal-row]')].map((x) => x.dataset.goalRow)
+    expect(order.indexOf(b)).toBe(order.indexOf(a) + 1)
+    expect(order).toContain(c)
+    expect(document.querySelector<HTMLElement>(`[data-goal-row="${b}"]`)!.dataset.goalDepth).toBe('1')
+    expect(document.querySelector<HTMLElement>(`[data-goal-row="${a}"]`)!.dataset.goalDepth).toBeUndefined()
+    await r.unmount()
+  })
+})
