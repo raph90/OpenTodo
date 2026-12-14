@@ -1,0 +1,1 @@
+- With parts of the day on, Today and Upcoming ordered by due date list a calendar slot's tasks at the slot's time, and tasks with no time at the bottom.

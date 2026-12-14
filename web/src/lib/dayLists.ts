@@ -82,6 +82,9 @@ export interface TodayGroups {
 const PART_RANK = { none: 0, morning: 1, afternoon: 2, evening: 3 } as const
 
 /** A task's place in its day while day parts are on: its stored part, else the part of its due time, else none. */
+/** Each part's place in the Due date order (today-due-sort): a task with no part, time or slot after This Evening. */
+const DUE_PART_RANK = { morning: 0, afternoon: 1, evening: 2, none: 3 } as const
+
 export function partRank(task: Pick<Task, 'evening' | 'day_part' | 'due'>): number {
   return PART_RANK[placedPart(task) ?? 'none']
 }
@@ -90,7 +93,9 @@ export function partRank(task: Pick<Task, 'evening' | 'day_part' | 'due'>): numb
  * Due date order with the part of the day (day-parts "Part of the day in the due order"):
  * the date, then the part, then the time and the usual tie-breaks. `desc` reverses the
  * date, part and time, as Due date descending does, and keeps the tie-breaks ascending.
- * `slotStart` gives a task without a time its calendar slot's start (slot-list-order D2).
+ * `slotStart` gives a task without a time its calendar slot's start (slot-list-order D2), and
+ * without a part of its own the part that start falls in; a task with no part, time or slot
+ * comes after This Evening (today-due-sort).
  */
 export function compareDueWithParts(desc = false, slotStart?: (task: Task) => string | null): (a: Task, b: Task) => number {
   const sign = desc ? -1 : 1
@@ -102,9 +107,10 @@ export function compareDueWithParts(desc = false, slotStart?: (task: Task) => st
       const due = task.due ? localDueOf(task.due) : null
       const time = due?.time
       const own = dayPartOf(task)
-      // A slotted task keeps the part of its own fields and sorts at its slot's start within it (slot-list-order D2).
+      // A slotted task keeps the part of its own fields, else takes its slot's, and sorts at the slot's start (slot-list-order D2, today-due-sort).
       const slotted = due && !time ? slotStart?.(task) : null
-      key = { date: due?.date ?? null, part: PART_RANK[own ?? (time ? partOfTime(time) : 'none')], time: time ?? slotted ?? '99:99' }
+      const at = time ?? slotted
+      key = { date: due?.date ?? null, part: DUE_PART_RANK[own ?? (at ? partOfTime(at) : 'none')], time: at ?? '99:99' }
       keys.set(task, key)
     }
     return key
