@@ -5788,6 +5788,7 @@
   ],
   "Done today": [
     "web/src/app/display/DisplayScreen.tsx",
+    "web/src/app/habits/DoneToday.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/review/CloseDay.tsx",
     "web/src/app/surfaces/todayView.ts",
@@ -5808,6 +5809,12 @@
   ],
   "Down": [
     "web/src/app/palette/BarParts.tsx"
+  ],
+  "Down {n} points on last month": [
+    "web/src/app/TrendChange.tsx"
+  ],
+  "Down {n} points on last week": [
+    "web/src/app/TrendChange.tsx"
   ],
   "Download": [
     "web/src/app/DataSettings.tsx",
@@ -11457,7 +11464,8 @@
   ],
   "New goal": [
     "web/src/app/goals/GoalForm.tsx",
-    "web/src/app/goals/GoalsScreen.tsx"
+    "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx"
   ],
   "New group": [
     "web/src/app/WorkspaceGroups.tsx"
@@ -16511,6 +16519,12 @@
   ],
   "Safety copy from {instant}, {size}": [
     "web/src/app/RestoreSection.tsx"
+  ],
+  "Same as last month": [
+    "web/src/app/TrendChange.tsx"
+  ],
+  "Same as last week": [
+    "web/src/app/TrendChange.tsx"
   ],
   "Same name as a field from “{project}”. Rename one of them.": [
     "web/src/app/FieldsDialog.tsx"
@@ -22529,6 +22543,12 @@
   "Up to {max}.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Up {n} points on last month": [
+    "web/src/app/TrendChange.tsx"
+  ],
+  "Up {n} points on last week": [
+    "web/src/app/TrendChange.tsx"
+  ],
   "Upcoming": [
     "web/src/app/AppearanceSection.tsx",
     "web/src/app/PreferencesPanels.tsx",
@@ -25330,6 +25350,12 @@
   ],
   "on a check-list line or a selection of them": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "on last month": [
+    "web/src/app/TrendChange.tsx"
+  ],
+  "on last week": [
+    "web/src/app/TrendChange.tsx"
   ],
   "on or after": [
     "web/src/app/filter/ConditionEditor.tsx"

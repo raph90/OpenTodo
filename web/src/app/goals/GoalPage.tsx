@@ -4,6 +4,8 @@
 import { useState } from 'react'
 import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
 import { goalDetail } from '../../lib/goalHistory'
+import { goalTrends } from '../../lib/trends'
+import { TrendPair } from '../TrendChange'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { averageSettings } from '../../lib/goalAverage'
@@ -52,6 +54,8 @@ export function GoalPage({ id }: { id: string }) {
   }
 
   const ev = goalDetail(goal, model.ctx, period, today)
+  // Change over time on the whole goal, whatever period the chart shows (fork: habit-goal-trends).
+  const trends = goalTrends(goal, model.ctx, today)
   const pct = Math.round(ev.progress * 100)
   const overdue = goal.target_date && goal.target_date < today && !ev.onPace
   const expPct = Math.round(ev.expectedPace * 100)
@@ -100,8 +104,9 @@ export function GoalPage({ id }: { id: string }) {
             <>
               <dd className="text-display tabular-nums text-strong" data-goal-progress>{metricItem.average.detail}</dd>
               <span className="text-meta tabular-nums text-muted">{pct}%</span>
+              <TrendPair trends={trends} />
             </>
-          ) : <dd className="text-display tabular-nums text-strong" data-goal-progress>{pct}%</dd>}
+          ) : <><dd className="text-display tabular-nums text-strong" data-goal-progress>{pct}%</dd><TrendPair trends={trends} /></>}
         </div>
         <div className="surface-card p-3">
           <dt className="text-meta text-muted">{average ? t('Status') : t('Pace')}</dt>

@@ -37,8 +37,8 @@ export function HideEventActions({ ev, onDone }: { ev: CalendarEvent; onDone?: (
     act(changeHidden(ev, scope, true, calendars, scope === 'one' ? t('{title} hidden', { title }) : t('Every “{title}” hidden', { title })))
   }
   return (
-    // One under the other, text left-aligned and level with the details above; a long title wraps beside its icon.
-    <div className="-ms-2.5 flex flex-col items-start gap-0.5 pt-1.5" data-event-hide>
+    // Flush with the popover's lines: the ghost padding sits outside them, and a long label wraps from the start (fork: hide-event-align).
+    <div className="-mx-2.5 flex flex-col items-start gap-0.5 pt-1.5" data-event-hide>
       <Button size="sm" variant="ghost" icon="eye-off" className="justify-start text-start" onClick={() => hide('one')} data-hide-event="one">{t('Hide this event')}</Button>
       {repeating && <Button size="sm" variant="ghost" icon="eye-off" className="justify-start text-start" onClick={() => hide('series')} data-hide-event="series">{t('Hide every “{title}”', { title })}</Button>}
     </div>

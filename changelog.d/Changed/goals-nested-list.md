@@ -1,0 +1,1 @@
+- The Goals screen lists subgoals under their goal, as the sidebar does.

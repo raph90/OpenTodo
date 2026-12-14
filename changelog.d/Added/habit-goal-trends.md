@@ -1,0 +1,1 @@
+- Habits and goals show their change on last week and last month: a green arrow up or a red one down, on their pages, in the lists and on Today.

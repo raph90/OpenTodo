@@ -16,7 +16,7 @@ A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") w
 
 Write why the goal matters, what done looks like or the plan behind it in the goal's description. Choose **Add description** on the goal's page, or press <kbd>Shift</kbd>+<kbd>P</kbd>, and write in the same editor as project notes. Press <kbd>Esc</kbd> to save and close it.
 
-The description sits at the top of the page, above the period and the progress cards. A long description folds after about eight lines; **Show more** opens it, and the choice is kept on this device. Edits made on two devices at once merge, offline too, and an encrypted account encrypts the description like the goal's title.
+The description sits at the top of the page, above the period and the progress cards. The progress card shows the change on last week and last month, a green arrow up or a red one down; the Goals list and Today show the week's. A long description folds after about eight lines; **Show more** opens it, and the choice is kept on this device. Edits made on two devices at once merge, offline too, and an encrypted account encrypts the description like the goal's title.
 
 ## Set a success target
 

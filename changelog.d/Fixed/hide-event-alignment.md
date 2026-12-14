@@ -1,1 +1,0 @@
-- The Hide this event and Hide every … buttons in a calendar event line up with its details and wrap a long title neatly.
