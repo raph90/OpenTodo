@@ -34,6 +34,10 @@ func TestInstanceReminderQuiet(t *testing.T) {
 		{"duplicate times are one time", []string{"09:00", "09:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
 		{"invalid times dropped", []string{"9:00", "09:00", "25:00"}, map[string]any{"outcome": "done"}, "h", "09:00", true},
 		{"one time", []string{"13:00"}, map[string]any{"outcome": "done"}, "h", "", true},
+		// A record at a time a Times edit removed stands in for the nearest free set time, as on the web (#42 C6).
+		{"stand-in quiets its nearest time", []string{"09:00", "14:00"}, map[string]any{"outcome": "done"}, "h:1", "13:00", false},
+		{"stand-in leaves the farther time", []string{"09:00", "14:00"}, map[string]any{"outcome": "done"}, "h", "13:00", true},
+		{"open stand-in fires", []string{"09:00", "14:00"}, map[string]any{"outcome": "open"}, "h:1", "13:00", true},
 		// Every time removed in the form writes habit_times as [] (no times): nothing is quiet.
 		{"empty times", []string{}, map[string]any{"outcome": "done"}, "h", "13:00", true},
 	}
@@ -87,5 +91,29 @@ func TestSkippedDayQuietsOnlyThatDaysReminders(t *testing.T) {
 		}
 		*e.clock = e.clock.AddDate(0, 0, 1)
 		e.apply(t, "u1", map[string]map[string]any{"reminder:r": {"fire_at": e.clock.UnixMilli()}})
+	}
+}
+
+// A firing before the user's day start belongs to the day before, as the web keys its records (#42 C5).
+func TestInstanceQuietUsesLogicalDay(t *testing.T) {
+	e := newTestEnv(t)
+	s := e.service()
+	*e.clock = time.Date(2026, 11, 27, 0, 40, 0, 0, time.UTC)
+	at := time.Date(2026, 11, 27, 0, 30, 0, 0, time.UTC).UnixMilli()
+	e.apply(t, "u1", map[string]map[string]any{
+		"user_prefs:me": {"day_start": "02:00"},
+		"task:h":        {"title": "Stretch", "habit": true, "habit_times": []string{"09:00", "23:30"}, "completed_at": nil, "deleted_at": nil},
+		"habit_instance:" + ids.NameID("habit-instance", "h:2026-11-26:23:30"): {"series_id": "h", "date": "2026-11-26", "time": "23:30", "outcome": "open", "moved_to": "00:30", "created_at": 1},
+	})
+	rid := ids.NameID("habit-reminder", "h:1")
+	e.apply(t, "u1", map[string]map[string]any{
+		"reminder:" + rid: {"task_id": "h", "kind": "relative", "fire_at": at, "delivered_at": nil, "dismissed_at": nil, "deleted_at": nil},
+	})
+	got, err := s.dueReminders(context.Background(), e.clock.UnixMilli())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("the 23:30 time's reminder fired although its instance moved: %+v", got)
 	}
 }

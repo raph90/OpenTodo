@@ -65,7 +65,9 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, hourHeig
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
       e.preventDefault()
-      zoomTo(wheelScale(live.current, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY), e.clientY)
+      // In pixels whatever the wheel reports: a line is 16 px, a page the grid's height (calendar-zoom follow-ups).
+      const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * el.clientHeight : e.deltaY
+      zoomTo(wheelScale(live.current, px), e.clientY)
     }
     const touches = new Map<number, { x: number; y: number }>()
     let start: { dist: number; scale: number } | null = null
@@ -109,8 +111,9 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, hourHeig
     el.addEventListener('touchmove', hold, { passive: false })
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
+    // On the window: a finger lifted outside the grid must not stay counted as down.
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
     return () => {
       if (start) setPinching(false)
       el.removeEventListener('gesturestart', gestureStart)
@@ -119,8 +122,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, hourHeig
       el.removeEventListener('touchmove', hold)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-      el.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
     }
   }, [scroller, enabled, zoomTo])
 

@@ -11,10 +11,12 @@ import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { useToday } from '../useViews'
 import { amountTarget } from './amountStore'
+import { useSoleHost } from './soleHost'
 
 export function AmountHost() {
   const target = amountTarget.use()
-  return target ? <AmountDialog seriesId={target.seriesId} date={target.date} onClose={() => amountTarget.set(null)} /> : null
+  const mine = useSoleHost('AmountHost')
+  return target && mine ? <AmountDialog seriesId={target.seriesId} date={target.date} onClose={() => amountTarget.set(null)} /> : null
 }
 
 export function AmountDialog({ seriesId, date, onClose }: { seriesId: string; date: string; onClose: () => void }) {

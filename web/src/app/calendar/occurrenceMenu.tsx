@@ -44,7 +44,7 @@ function useCanAct(p: Projection): { canAct: boolean; amount: boolean } {
   const series = useTask(p.seriesId)
   const memberships = useMembershipMap()
   // An amount habit's day is logged by amount, never completed outright (fork: habit-calendar-menu).
-  return { canAct: !p.afterCompletion && !!series && canEditTasks(roleOf(series.project_id, memberships)), amount: !!series && habitGoal(series) > 0 }
+  return { canAct: !p.afterCompletion && !p.recorded && !!series && canEditTasks(roleOf(series.project_id, memberships)), amount: !!series && habitGoal(series) > 0 }
 }
 
 export default function OccurrenceMenu({ p, x, y, onClose }: { p: Projection; x: number; y: number; onClose: () => void }) {

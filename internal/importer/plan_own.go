@@ -69,6 +69,13 @@ func (pl *planner) planOwn(rows []Row) []change {
 				continue
 			}
 			fields = pl.ownReminder(fields, res)
+		case KindHabitTally, KindHabitInstance:
+			var series string
+			_ = json.Unmarshal(row.Entity["series_id"], &series)
+			if series == "" || (!fileTasks[series] && pl.byKind[KindTask][series] == nil) {
+				res.Outcome, res.Reason = OutcomeError, fmt.Sprintf("habit %s is neither in the file nor in your account", series)
+				continue
+			}
 		case KindTimeEntry:
 			var task, who string
 			_ = json.Unmarshal(row.Entity["task_id"], &task)

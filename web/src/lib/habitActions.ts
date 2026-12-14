@@ -483,8 +483,12 @@ async function reopenLastInstance(series: Task, today: string, now: number): Pro
     .sort((a, b) => (a.record!.completed_at ?? 0) - (b.record!.completed_at ?? 0) || (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
     .at(-1)
   if (!last) return []
-  const patch = last.record!.moved_to ? { outcome: 'open' as const, completed_at: null } : { deleted_at: now }
-  return [{ entity: 'habit_instance', entityId: last.id, patch }]
+  const moved = last.record!.moved_to
+  if (!moved) return [{ entity: 'habit_instance', entityId: last.id, patch: { deleted_at: now } }]
+  // A moved one turns open at its moved time, and its one-off reminder, quietened by the check-in, is set again (habit-times D5; #42 C9).
+  const own = await db.reminders.get(instanceReminderId(last.id))
+  return [{ entity: 'habit_instance', entityId: last.id, patch: { outcome: 'open', completed_at: null } },
+    ...planMovedReminder(series.id, today, last.id, moved, remindBeforeOf(series, day.reminders), own, now)]
 }
 
 /** Skip today (habits-complete D5): the current occurrence skipped as a repeating task's Skip does, with an Undo offer. */

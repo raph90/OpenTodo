@@ -66,6 +66,10 @@ const (
 	KindProjectPrefs = "project_prefs"
 	// KindTimeEntry is a time entry on a task (OpenSpec change time-tracking).
 	KindTimeEntry = "time_entry"
+	// KindHabitTally is one device's count toward a day of an amount habit (habit-targets D2).
+	KindHabitTally = "habit_tally"
+	// KindHabitInstance is one set time of one day of a habit (habit-times D2).
+	KindHabitInstance = "habit_instance"
 	// KindPlace is a saved place (OpenSpec change task-locations), restored
 	// verbatim from an own export like a label.
 	KindPlace = "place"

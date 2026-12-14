@@ -21,7 +21,7 @@ import { encryptionSnapshot, onEncryptionChange } from './e2ee'
 import { publishGeofences } from './geofences'
 import { has, publishWidget, scheduleReminders, shell, shellVisible, type ShellPermission, type ShellReminder, type ShellWidgetData, type ShellWidgetDetails } from './shell'
 import { heldAway, inQuietProject, skippedHabitDay, type ProjectLink } from './reminderWatcher'
-import { instanceQuiet } from './habitInstances'
+import { instanceQuiet, recordsBySeries } from './habitInstances'
 import { syncQuickAddReply } from './shellQuickAdd'
 import { currentUserId } from './sharing'
 import { compute, sharedIds } from './stats'
@@ -59,6 +59,7 @@ const DEBOUNCE_MS = 500
 export function shellReminders(reminders: readonly Reminder[], tasks: readonly Task[], now: number, opts: { titles: boolean; encrypted: boolean; away?: string }, projects: readonly ProjectLink[] = [], instances: readonly HabitInstance[] = []): ShellReminder[] {
   const byId = new Map(tasks.map((task) => [task.id, task]))
   const instanceById = new Map(instances.map((i) => [i.id, i]))
+  const recordsOf = recordsBySeries(instances)
   const projectById = new Map(projects.map((p) => [p.id, p]))
   const out: ShellReminder[] = []
   for (const r of reminders) {
@@ -73,7 +74,7 @@ export function shellReminders(reminders: readonly Reminder[], tasks: readonly T
       const day = byId.get(occurrenceId(task.id, logicalDay(r.fire_at)))
       if (skippedHabitDay(day)) continue
     }
-    if (instanceQuiet(task, r.id, r.fire_at, (id) => instanceById.get(id))) continue
+    if (instanceQuiet(task, r.id, r.fire_at, (id) => instanceById.get(id), recordsOf)) continue
     const item: ShellReminder = { id: r.id, taskId: r.task_id, fireAt: r.fire_at }
     if (opts.titles && !opts.encrypted) {
       if (task.title) item.title = task.title
