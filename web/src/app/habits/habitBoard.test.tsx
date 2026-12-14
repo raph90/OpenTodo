@@ -150,6 +150,11 @@ describe('the board\'s right-click menu', () => {
     const stretch = await habit('Stretch', 'every day', '2026-11-11')
     await completeTask(stretch, { today: '2026-11-11' })
     const r = await render(<HabitsScreen />)
+    // Kept before the screen opened, it waits in the folded Done today group (fork: habits-done-today).
+    const done = () => document.querySelector<HTMLElement>('[data-habit-group="done"]')
+    await waitFor(() => !!done(), 'Done today')
+    expect(cell(stretch, '2026-11-11')).toBeNull()
+    await click(done()!.querySelector<HTMLElement>('button')!)
     await waitFor(() => cell(stretch, '2026-11-11')?.dataset.state === 'done', 'kept')
     expect(rightClick(cell(stretch, '2026-11-11')!).defaultPrevented).toBe(true)
     await waitFor(() => !!item('Note…'), 'the menu')

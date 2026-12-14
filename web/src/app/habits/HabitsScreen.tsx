@@ -22,6 +22,7 @@ import { HabitRow } from './HabitRow'
 import { DayNoteHost } from './DayNoteDialog'
 import { AmountHost } from './AmountDialog'
 import { GROUP_TITLE, progressText, useHabitsModel, useInstancesView } from './useHabitsModel'
+import { DoneToday, useDoneSplit } from './DoneToday'
 
 export const STARTERS = [() => t('Drink water'), () => t('Read 10 minutes'), () => t('Walk after lunch')]
 
@@ -52,6 +53,8 @@ export default function HabitsScreen({ id }: { id?: string } = {}) {
   const instances = useInstancesView(model.open)
   // From 640 px the habits are a week board under the week's tiles (habits-board D1); below, the rows.
   const board = useMediaQuery('(min-width: 40rem)')
+  // Habits done or skipped today leave their part of the day for a folded group (fork: habits-done-today).
+  const { groups, done } = useDoneSplit(model.groups, model.open, model.rowsOf, today, opts)
   if (!on) return model.loaded ? <HabitsOff /> : null
   if (id) return <HabitPage key={id} id={id} />
   const hue = model.hue
@@ -94,7 +97,7 @@ export default function HabitsScreen({ id }: { id?: string } = {}) {
       )}
       {board && model.count > 0 && <HabitsOverview habits={model.open} rowsOf={model.rowsOf} today={today} opts={opts} progress={model.progress} />}
       <GoalTrackerStrip today={today} scope="habits" />
-      {board ? <HabitBoard groups={model.groups} rowsOf={model.rowsOf} hue={hue} today={today} opts={opts} instances={instances} /> : model.groups.map(({ g, items }) => (
+      {board ? <HabitBoard groups={groups} rowsOf={model.rowsOf} hue={hue} today={today} opts={opts} instances={instances} done={done} /> : groups.map(({ g, items }) => (
         <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g}>
           <ListGroupHeader title={GROUP_TITLE[g]()} />
           <ul className="space-y-0.5">
@@ -105,6 +108,11 @@ export default function HabitsScreen({ id }: { id?: string } = {}) {
           </ul>
         </section>
       ))}
+      {!board && (
+        <DoneToday habits={done}>
+          {(x) => <HabitRow key={x.id} series={x} rows={model.rowsOf(x)} stats={habitStats(x, model.rowsOf(x), today, opts)} hue={hue(x)} today={today} opts={opts} instances={instances} />}
+        </DoneToday>
+      )}
       <GraduatedGroup habits={model.graduated} rowsOf={model.rowsOf} hue={hue} />
       <DayNoteHost />
       <AmountHost />

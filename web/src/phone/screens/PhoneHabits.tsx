@@ -17,7 +17,7 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Button, EmptyState, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, DayMark, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInInstanceWithUndo, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, DayMark, DoneToday, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInInstanceWithUndo, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
 
@@ -103,13 +103,15 @@ export function PhoneHabits({ id }: { id?: string }) {
   const instances = useInstancesView(model.open)
   const strip = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - 6)), [today])
   const progress = useMemo(() => new Map(strip.map((d) => [d, dayProgress(model.open, model.rowsOf, d, today, model.opts)])), [strip, model.open, model.rowsOf, today, model.opts])
+  // Habits done or skipped today wait in a folded group (fork: habits-done-today).
+  const split = useDoneSplit(model.groups, model.open, model.rowsOf, today, model.opts)
   if (!on) return model.loaded ? <HabitsOff /> : null
   if (id) return <HabitPage key={id} id={id} />
   const past = day !== today
   // An earlier day lists the habits with that day in their history (D2).
   const groups = past
     ? model.groups.map((g) => ({ ...g, items: g.items.filter((x) => editableDay({ date: day, state: dayStateOf(x, model.rowsOf(x), day, today, model.opts) }, today, !!habitTarget(x))) })).filter((g) => g.items.length > 0)
-    : model.groups
+    : split.groups
   return (
     <PageBody width="form" data-habits-page data-phone-habits>
       <PageHeader title={t('Habits')} help="habits" meta={progressText(model.progress, !past)} barActions
@@ -133,6 +135,11 @@ export function PhoneHabits({ id }: { id?: string }) {
           </ul>
         </section>
       ))}
+      {!past && (
+        <DoneToday habits={split.done} className="mb-2">
+          {(x) => <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances} />}
+        </DoneToday>
+      )}
       {!past && <GraduatedGroup habits={model.graduated} rowsOf={model.rowsOf} hue={model.hue} />}
       <DayNoteHost />
       <AmountHost />

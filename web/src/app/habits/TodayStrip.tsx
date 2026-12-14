@@ -25,6 +25,7 @@ import { DayMark } from './DayMark'
 import { useHabitOptions } from './useHabitOptions'
 import { habitTrends, type Trend } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
+import { useSeenOpen } from './DoneToday'
 
 /** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
 const EMOJI_START = /^\p{Extended_Pictographic}/u
@@ -96,7 +97,11 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   // In All workspaces a habit of a workspace with Habits off stays out (all-workspaces D5).
   const taskOn = useTaskFeature()
   // Every habit of the day keeps its card, also one drawn as rows in Today's list (fork: today-habit-cards).
-  const habits = useMemo(() => stripHabits(tasks, today).filter((h) => taskOn(h.task, 'habits')), [tasks, today, taskOn])
+  // A habit kept or skipped today leaves the strip, unless that happened while the strip was in view:
+  // that card stays, to take back or add a note to, until Today opens again (fork: habits-done-today).
+  const strip = useMemo(() => stripHabits(tasks, today).filter((h) => taskOn(h.task, 'habits')), [tasks, today, taskOn])
+  const seen = useSeenOpen(useMemo(() => strip.filter((h) => !h.kept && !h.skipped).map((h) => h.task.id), [strip]))
+  const habits = useMemo(() => strip.filter((h) => (!h.kept && !h.skipped) || seen.has(h.task.id)), [strip, seen])
   const opts = useHabitOptions()
   const rowsOf = useMemo(() => habitRowsOf(tasks), [tasks])
   const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
