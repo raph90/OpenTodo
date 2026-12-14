@@ -77,10 +77,10 @@ function niceAxis(lo: number, hi: number): { yMin: number; yMax: number; ticks: 
  * highest plus 20%, widened only to keep the target in view; ticks at a nice step inside it.
  */
 export function recordedAxis(recorded: readonly number[], target: number): { yMin: number; yMax: number; ticks: number[] } {
-  if (recorded.length === 0) return niceAxis(Math.min(0, target), target)
-  const [lo0, hi0] = [Math.min(...recorded), Math.max(...recorded)]
-  let lo = Math.min(lo0 - Math.abs(lo0) * 0.2, target)
-  let hi = Math.max(hi0 + Math.abs(hi0) * 0.2, target)
+  // With nothing recorded, exactly zero to the target.
+  const [lo0, hi0] = recorded.length ? [Math.min(...recorded), Math.max(...recorded)] : [0, 0]
+  let lo = recorded.length ? Math.min(lo0 - Math.abs(lo0) * 0.2, target) : Math.min(0, target)
+  let hi = recorded.length ? Math.max(hi0 + Math.abs(hi0) * 0.2, target) : Math.max(0, target)
   if (!(hi > lo)) { lo -= 1; hi += 1 }
   lo = tidy(lo)
   hi = tidy(hi)

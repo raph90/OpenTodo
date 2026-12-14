@@ -628,6 +628,7 @@ describe('an Average goal\'s axis', () => {
   it('widens only to keep the target in view, and starts at zero with nothing recorded', () => {
     expect(recordedAxis([6, 7], 10).yMax).toBe(10)
     expect(recordedAxis([6, 7], 3).yMin).toBe(3)
-    expect(recordedAxis([], 7.5).yMin).toBe(0)
+    expect(recordedAxis([], 7.5)).toMatchObject({ yMin: 0, yMax: 7.5 })
+    expect(recordedAxis([], 0)).toMatchObject({ yMin: -1, yMax: 1 })
   })
 })

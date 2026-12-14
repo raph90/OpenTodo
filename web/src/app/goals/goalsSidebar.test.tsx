@@ -106,6 +106,9 @@ describe('goals tree on the Goals screen', () => {
     expect(order).toContain(c)
     expect(document.querySelector<HTMLElement>(`[data-goal-row="${b}"]`)!.dataset.goalDepth).toBe('1')
     expect(document.querySelector<HTMLElement>(`[data-goal-row="${a}"]`)!.dataset.goalDepth).toBeUndefined()
+    // The nesting is the list's own, for a screen reader too (review of #68).
+    expect(document.querySelector(`[data-goal-row="${a}"] [data-goal-row="${b}"]`)).not.toBeNull()
+    expect(document.querySelector(`[data-goal-row="${a}"] [data-goal-row="${c}"]`)).toBeNull()
     await r.unmount()
   })
 })

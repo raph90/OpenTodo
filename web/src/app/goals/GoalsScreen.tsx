@@ -1,6 +1,6 @@
 // The Goals screen (OpenSpec change goals): lists active goals with progress,
 // dates and on-pace status, plus a folded Completed group; /goals/<id> opens GoalPage.
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, ListGroupHeader, PageBody, PageHeader } from '../../ui'
@@ -10,8 +10,7 @@ import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
 import { useGoalsModel } from './useGoalsModel'
-import { buildGoalTree } from '../../lib/goalTree'
-import { flattenTree } from '../../lib/tree'
+import { buildGoalTree, type GoalNode } from '../../lib/goalTree'
 import { goalTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { MAX_INDENT } from '../TaskRow'
@@ -33,6 +32,32 @@ export default function GoalsScreen({ id }: { id?: string } = {}) {
   const [creating, setCreating] = useState(false)
   const [completedOpen, setCompletedOpen] = useState(false)
 
+  // A subgoal is listed inside its goal's item, so the nesting is the list's own (fork: goals-nested-list).
+  const row = ({ item: g, depth, children }: GoalNode): ReactNode => {
+    const ev = model.evaluate(g, 'whole')
+    const pct = Math.round(ev.progress * 100)
+    return (
+      <li key={g.id} data-goal-row={g.id} data-goal-depth={depth || undefined}>
+        <button
+          type="button"
+          onClick={() => navigate({ view: 'goals', id: g.id })}
+          className="surface-card flex w-full items-center justify-between gap-4 px-4 py-3 text-start transition-colors hover:bg-hover"
+        >
+          <div className="min-w-0">
+            <span className="block truncate text-body font-medium text-default">{g.title}</span>
+            <span className="text-meta text-muted">{goalDates(g)}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="text-meta text-muted">{ev.onPace ? t('On pace') : t('Behind pace')}</span>
+            <span className="text-body font-medium tabular-nums text-strong">{pct}%</span>
+            <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
+          </div>
+        </button>
+        {children.length > 0 && <ul className={`mt-2 space-y-2 ${depth < MAX_INDENT ? 'ms-6' : ''}`}>{children.map(row)}</ul>}
+      </li>
+    )
+  }
+
   if (!on) return <GoalsOff />
   if (id) return <GoalPage key={id} id={id} />
 
@@ -53,30 +78,7 @@ export default function GoalsScreen({ id }: { id?: string } = {}) {
 
       {model.open.length > 0 && (
         <ul className="mb-6 space-y-2" data-goals-list>
-          {flattenTree(buildGoalTree(model.open).roots).map(({ item: g, depth }) => {
-            const ev = model.evaluate(g, 'whole')
-            const pct = Math.round(ev.progress * 100)
-            // A subgoal sits under its goal, indented by its depth (fork: goals-nested-list).
-            return (
-              <li key={g.id} data-goal-row={g.id} data-goal-depth={depth || undefined} style={depth ? { marginInlineStart: `${Math.min(depth, MAX_INDENT) * 1.5}rem` } : undefined}>
-                <button
-                  type="button"
-                  onClick={() => navigate({ view: 'goals', id: g.id })}
-                  className="surface-card flex w-full items-center justify-between gap-4 px-4 py-3 text-start transition-colors hover:bg-hover"
-                >
-                  <div className="min-w-0">
-                    <span className="block truncate text-body font-medium text-default">{g.title}</span>
-                    <span className="text-meta text-muted">{goalDates(g)}</span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <span className="text-meta text-muted">{ev.onPace ? t('On pace') : t('Behind pace')}</span>
-                    <span className="text-body font-medium tabular-nums text-strong">{pct}%</span>
-                    <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
-                  </div>
-                </button>
-              </li>
-            )
-          })}
+          {buildGoalTree(model.open).roots.map(row)}
         </ul>
       )}
 
