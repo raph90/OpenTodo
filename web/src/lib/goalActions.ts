@@ -106,10 +106,13 @@ export async function deleteGoal(id: string, now = Date.now()): Promise<void> {
 
 export async function setGoalLink(goalId: string, targetKind: 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
   const id = nameId('goal-link', `${goalId}:${targetKind}:${targetId}`)
+  // A live link keeps when it was made: a new weight is no new evidence (a goal's trend reads it).
+  const live = await db.goalLinks.get(id)
+  const created = live && !live.deleted_at ? live.created_at : now
   await mutateMany([{
     entity: 'goal_link',
     entityId: id,
-    patch: { goal_id: goalId, target_kind: targetKind, target_id: targetId, weight, created_at: now, deleted_at: null },
+    patch: { goal_id: goalId, target_kind: targetKind, target_id: targetId, weight, created_at: created, deleted_at: null },
   }])
   return id
 }
