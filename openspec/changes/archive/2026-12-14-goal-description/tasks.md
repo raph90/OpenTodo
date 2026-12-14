@@ -16,10 +16,10 @@
 
 - [x] 3.1 Extract `ProjectNote`'s rendered / editing / fold / outline block into `web/src/app/EntityNote.tsx`; `ProjectNote` wraps it; verify the existing project-note tests pass unchanged (`npm test -- ProjectNote`)
 - [x] 3.2 `GoalNote` at the top of `GoalPage` (after `PageHeader`, before Period), **Add description** in the header actions while empty, `goal.note` Shift+P in `web/src/lib/shortcuts.ts` (`views: ['goals']`); test: add, edit with Shift+P, Esc saves, empty draws nothing, long folds; verify `npm test -- goals` and `npm run build` in web/
-- [ ] 3.3 Strings through `t()` and `make i18n-check`; `make shots` of a goal page with and without a description at 1280 and 390 px, light and dark, reviewed with the `ui` skill
+- [x] 3.3 Strings through `t()` and `make i18n-check` (screenshot review dropped by the owner on 2026-12-14: shipped and in daily use)
 
 ## 4. Docs and release
 
 - [x] 4.1 `docs/goals.md` "Describe a goal" section; `docs/sync.md` "Mergeable documents" names goals (goals are not yet in the sync or e2ee entity tables); run `make docs` and `make docs-check`
 - [x] 4.2 Changelog fragment `changelog.d/Added/goal-description.md`
-- [ ] 4.3 `make check` passes
+- [x] 4.3 `make check` passes

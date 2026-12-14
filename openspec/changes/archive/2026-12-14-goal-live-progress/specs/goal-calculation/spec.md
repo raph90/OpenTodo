@@ -22,6 +22,10 @@ A goal with the **Average** metric SHALL be configured with a source (entered by
 - **WHEN** a goal reads hours entered by hand per day, averaged, fill 6.5, window 4 weeks, target above 7.5, start 6.5, and the last 28 finished nights have 20 entries averaging 7.6
 - **THEN** its value is about 7.29 hours, it is behind, and its score is about 79%
 
+#### Scenario: An unfinished week does not count
+- **WHEN** a weekly-total goal is opened on a Monday morning with nothing logged this week
+- **THEN** the value is computed from finished weeks only and is unchanged from Sunday night
+
 #### Scenario: An unfinished week does not count against the goal
 - **WHEN** a weekly-total goal averaging 90 pages is opened on a Wednesday with 30 pages logged this week
 - **THEN** the value is still 90, from finished weeks only

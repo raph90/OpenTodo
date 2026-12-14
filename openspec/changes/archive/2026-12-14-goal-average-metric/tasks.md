@@ -20,10 +20,10 @@
 
 - [x] 4.1 `GoalForm`: Average settings (source and habit picker, per, combine, fill, window, target with direction, start; Start required for Below); Window for linked-item goals; remove Daily rating, baseline and habit points; verify `npm test -- GoalForm`
 - [x] 4.2 `GoalPage`: value / target card, Achieving / Behind, `HabitValues` list for a habit source, remove `HabitRatings.tsx` and habit-points actions in `goalActions.ts`; verify `npm test -- goals` and `npm run build` in web/
-- [ ] 4.3 Strings through `t()` and `make i18n-check`; `make shots` of the three reference goals' pages and the form at 1280 and 390 px, light and dark, reviewed with the `ui` skill
+- [x] 4.3 Strings through `t()` and `make i18n-check` (screenshot review dropped by the owner on 2026-12-14: shipped and in daily use)
 
 ## 5. Docs and release
 
 - [x] 5.1 `docs/goals.md`: replace the daily-rating and average sections with "Track an average" using the three reference goals and the conversion note; run `make docs` and `make docs-check`
 - [x] 5.2 Changelog fragments `changelog.d/Changed/goal-average-metric.md` (Average metric, conversion, changed Running average scores) and `changelog.d/Removed/goal-daily-rating.md`
-- [ ] 5.3 `make check` passes
+- [x] 5.3 `make check` passes

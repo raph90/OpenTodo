@@ -20,10 +20,10 @@
 - [x] 4.1 Habit form: Measure switch with unit, hidden while How often is Amount and cleared when Amount is chosen; `HabitInput` carries it; verify `npm test -- HabitForm`
 - [x] 4.2 `CheckInNote`: number field for a measured habit before the note, same focus, Enter, Escape and blur rules, touch shows the field at once; tests on the Habits screen, Today strip and habit page; verify `npm test -- CheckInNote`
 - [x] 4.3 Habit page: values in the month history and **Value** in the day menu (state first for a day without a record); verify `npm test -- HabitPage` and `npm run build` in web/
-- [ ] 4.4 Strings through `t()` and `make i18n-check`; `make shots` of the Habits screen right after checking in a measured habit and of its habit page, at 1280 and 390 px, light and dark, reviewed with the `ui` skill
+- [x] 4.4 Strings through `t()` and `make i18n-check` (screenshot review dropped by the owner on 2026-12-14: shipped and in daily use)
 
 ## 5. Docs and release
 
 - [x] 5.1 `docs/habit-targets.md` "Log a number" (linked from `docs/habits.md`, which is at its word limit) (one number a day; use Amount for counts that add up), `docs/api.md` log route `value`, `docs/mcp.md` `log_habit`; run `make docs` and `make docs-check`
 - [x] 5.2 Changelog fragment `changelog.d/Added/habit-measure.md`
-- [ ] 5.3 `make check` passes
+- [x] 5.3 `make check` passes
