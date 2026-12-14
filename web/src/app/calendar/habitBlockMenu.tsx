@@ -6,7 +6,6 @@
 // Today's instance rows open it too (DayEntryRow), the non-drag way to join or leave a slot.
 // Loaded on first use, so the calendar's first load carries none of it.
 import { useRef, useState } from 'react'
-import { habitTarget } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { Projection } from '../../lib/occurrences'
 import { useMembershipMap, useSeriesRecords, useTask } from '../../lib/localData'
@@ -27,13 +26,13 @@ import { runSlot } from './slotActions'
 
 type Instance = NonNullable<Projection['instance']>
 
-/** A pending instance's ways: Check in, the tiny version and (no target, as the day's Skip) Skip this instance. */
+/** A pending instance's ways: Check in, the tiny version and Skip this instance. */
 function instanceItems(task: Task, i: Instance): ActionItem[] {
   if (i.state !== 'pending') return []
   return [
     { kind: 'action', id: 'done', label: t('Check in'), icon: 'check', onSelect: () => act(checkInInstanceWithUndo(task.id, i.time)) },
     { kind: 'action', id: 'tiny', label: task.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: task.habit_tiny }) : t('Log the tiny version'), icon: 'circle', onSelect: () => act(checkInInstanceWithUndo(task.id, i.time, true)) },
-    ...(habitTarget(task) ? [] : [{ kind: 'action' as const, id: 'skip', label: t('Skip this instance'), icon: 'arrow-right' as const, onSelect: () => act(skipInstanceWithUndo(task.id, i.time)) }]),
+    { kind: 'action', id: 'skip', label: t('Skip this instance'), icon: 'arrow-right', onSelect: () => act(skipInstanceWithUndo(task.id, i.time)) },
   ]
 }
 

@@ -58,7 +58,7 @@ describe('the Habits screen', () => {
     await r.unmount()
   })
 
-  it('offers Skip this day, but not for a target habit', async () => {
+  it('offers Skip this day, a target habit too (habit-skip-fixes)', async () => {
     const run = await habit('Run', 'every mon, wed, fri', '2026-11-11')
     const gym = await habit('Gym', 'every day', '2026-11-11', { habit_target: 3, habit_period: 'week' })
     const r = await render(<HabitsScreen />)
@@ -69,7 +69,7 @@ describe('the Habits screen', () => {
       const out = [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent?.trim() ?? '')
       return out
     }
-    expect((await items(gym)).some((x) => x.includes('Skip this day'))).toBe(false)
+    expect((await items(gym)).some((x) => x.includes('Skip this day'))).toBe(true)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await waitFor(() => !document.querySelector('[role="menu"]'), 'closed')
     const runItems = await items(run)
@@ -129,12 +129,12 @@ describe('the habit page', () => {
     await r.unmount()
   })
 
-  it('skips today from the row, and offers no Skip for a target habit', async () => {
+  it('skips today from the page, a target habit too (habit-skip-fixes)', async () => {
     const run = await habit('Run', 'every mon, wed, fri', '2026-11-11')
     const gym = await habit('Gym', 'every day', '2026-11-11', { habit_target: 3, habit_period: 'week' })
     let r = await render(<HabitPage id={gym} />)
     await waitFor(() => log().length > 0, 'Gym')
-    expect(log()).toEqual(['Check in', 'Tiny version'])
+    expect(log()).toEqual(['Check in', 'Tiny version', 'Skip'])
     await r.unmount()
     r = await render(<HabitPage id={run} />)
     await waitFor(() => !!document.querySelector('[data-log-skip]'), 'Skip this day')
