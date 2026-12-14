@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/calsync/calsynctest"
 )
@@ -12,7 +13,8 @@ import (
 // fake CalDAV account holding one event on the harness's fixed day.
 func calendarHarness(t *testing.T) (*harness, *calsynctest.Server, func()) {
 	t.Helper()
-	h := newHarness(t)
+	// The sync window follows the server clock; pin it to the fixture day so the event stays in it.
+	h := newHarnessWith(t, func() time.Time { return fixedNow })
 	h.apiJSON("PUT", "/api/v1/settings/calendar-sync", map[string]any{"enabled": true})
 	h.apiJSON("PUT", "/api/v1/settings/webhooks", map[string]any{"allowPrivate": true})
 	cal := calsynctest.New()
