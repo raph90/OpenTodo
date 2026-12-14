@@ -1,0 +1,1 @@
+- A habit on a label's page shows once, as its habit row, as it does in a project.

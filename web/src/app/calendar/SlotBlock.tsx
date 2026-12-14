@@ -9,6 +9,7 @@ import { DAY_MINUTES, MIN_BLOCK_MINUTES } from '../../lib/calendar'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import type { PlacedBlock } from '../../lib/layout'
+import type { SlotHabit } from '../../lib/calendarDays'
 import { slotCount, slotName, slotTitleRequest, type SlotView } from '../../lib/slots'
 import type { Task } from '../../lib/types'
 import { hueFor, Icon, Popover } from '../../ui'
@@ -18,6 +19,7 @@ import { act } from '../actionError'
 import { formatTime, resizeZone } from './grid'
 import { useGridScale } from './gridScale'
 import { SlotDetails } from './SlotDetails'
+import { openProjection } from './projections'
 
 type DragStart = ReturnType<typeof useCalendarDrag>['start']
 
@@ -26,8 +28,10 @@ const ROW_PX = 24
 /** The header line's height in pixels. */
 const HEAD_PX = 22
 
-export function SlotBlock({ view, b, past, selected, dragging, dropTarget, onSelect, onOpen, onDragStart }: {
+export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, dragging, dropTarget, onSelect, onOpen, onDragStart }: {
   view: SlotView
+  /** The habits whose time falls in the slot (fork: habits-in-slots), drawn after its tasks. */
+  habits?: readonly SlotHabit[]
   b: PlacedBlock
   past: boolean
   selected: boolean
@@ -56,8 +60,11 @@ export function SlotBlock({ view, b, past, selected, dragging, dropTarget, onSel
   const height = Math.max(MIN_BLOCK_MINUTES * pxm, (Math.min(b.end, DAY_MINUTES) - b.start) * pxm)
   const rows = [...view.open, ...view.done]
   const room = Math.max(0, Math.floor((height - HEAD_PX - 2) / ROW_PX))
-  const fits = rows.length <= room ? rows.length : Math.max(0, room - 1)
-  const more = rows.length - fits
+  const total = rows.length + habits.length
+  const fitsAll = total <= room ? total : Math.max(0, room - 1)
+  const fits = Math.min(rows.length, fitsAll)
+  const habitFits = fitsAll - fits
+  const more = total - fitsAll
   const name = slotName(view.slot)
   const times = `${formatTime(view.start)}–${formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)}`
   const count = slotCount(view)
@@ -109,12 +116,13 @@ export function SlotBlock({ view, b, past, selected, dragging, dropTarget, onSel
         </button>
         {b.overlap && <span data-overlap-marker className="shrink-0 text-warning" aria-hidden>⧉</span>}
       </div>
-      {fits > 0 && (
+      {fitsAll > 0 && (
         <ul ref={rowsRef} className="min-h-0 shrink-0" aria-label={t('Tasks in {title}', { title: name })}>
           {rows.slice(0, fits).map((task, i) => (
             <SlotRow key={task.id} task={task} tabIndex={i === Math.min(active, fits - 1) ? 0 : -1} onKeyDown={(e) => rowKey(e, task, i)}
               onFocus={() => setActive(i)} onOpen={onOpen} onDragStart={onDragStart} />
           ))}
+          {habits.slice(0, habitFits).map((h) => <SlotHabitRow key={h.id} h={h} onOpen={onOpen} onDragStart={onDragStart} />)}
         </ul>
       )}
       {/* Only where a row fits: a short slot opens its full list from the title. */}
@@ -130,6 +138,47 @@ export function SlotBlock({ view, b, past, selected, dragging, dropTarget, onSel
         <SlotDetails view={view} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }} />
       </Popover>
     </div>
+  )
+}
+
+const NO_HABITS: readonly SlotHabit[] = []
+
+/**
+ * A habit in the slot (fork: habits-in-slots): its check, title and time. Today's habit checks in
+ * (an instance, that instance); a check-in, a skip or another day reads as it stands. Dragging it
+ * moves it as its block would, so dropped outside the slot's time it leaves the slot.
+ */
+function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: string) => void; onDragStart: DragStart }) {
+  const p = h.kind === 'projection' ? h.projection : null
+  const task = h.kind === 'task' ? h.task : null
+  const done = p ? !!p.done : !!task?.completed_at && !task.skipped
+  const skipped = p ? !!p.skipped : !!task?.skipped
+  // Today's series task, or one of today's instances still pending.
+  const check = task ? (task.habit && !task.completed_at ? () => act(import('../habits/habitUndo').then((m) => m.checkInWithUndo(task.id, false))) : null)
+    : p?.instance && p.actionable && !done && !skipped ? () => act(import('../habits/habitUndo').then((m) => m.checkInInstanceWithUndo(p.instance!.seriesId, p.instance!.time))) : null
+  const title = (p ? p.title : task?.title) || t('Untitled')
+  const open = () => (p ? openProjection(p) : onOpen(task!.series_id ?? task!.id))
+  // A drag moves it as its block does: today's habit task, an instance on its day, another occurrence to its day.
+  const drag = (e: React.PointerEvent) => {
+    e.stopPropagation()
+    if (done || skipped) return
+    if (task) onDragStart(e, { taskId: task.id, kind: 'move', habitDate: task.due?.date })
+    else if (p && p.actionable !== false) onDragStart(e, { taskId: p.id, habitDate: p.instance || p.movableReminder ? p.date : undefined, kind: 'move' })
+  }
+  return (
+    <li>
+      <div data-drag-id="calendar-block" data-slot-habit={h.id} data-cal-id={h.id} data-done={done || undefined} data-skipped={skipped || undefined}
+        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag} onDoubleClick={open}>
+        <button type="button" data-slot-habit-check aria-label={check ? t('Check in {title}', { title }) : title} disabled={!check} aria-pressed={done}
+          className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-focus ${done ? 'border-transparent bg-hue-solid text-on-accent' : 'border-current'} ${check ? 'cursor-pointer' : 'cursor-default'}`}
+          onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); check?.() }}>
+          {done && <Icon name="check" size="xs" />}
+        </button>
+        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); open() }}
+          className={`min-w-0 flex-1 truncate rounded-chip text-start outline-none focus-visible:ring-2 focus-visible:ring-focus ${done || skipped ? 'text-faint line-through' : ''}`}>{title}</button>
+        <span className="shrink-0 text-hint tabular-nums">{formatTime(h.start)}</span>
+      </div>
+    </li>
   )
 }
 

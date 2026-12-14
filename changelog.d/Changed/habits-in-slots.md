@@ -1,0 +1,1 @@
+- On the Day and Week calendar, a habit timed inside a slot is listed in the slot and checks in from there.
