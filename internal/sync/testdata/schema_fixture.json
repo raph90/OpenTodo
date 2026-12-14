@@ -305,6 +305,7 @@
       "habit_anchor",
       "habit_color",
       "habit_graduated_at",
+      "habit_icon",
       "habit_measure",
       "habit_period",
       "habit_step",

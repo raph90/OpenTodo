@@ -190,6 +190,10 @@ var Schema = map[string]map[string]Field{
 		// colour, else one picked from the id). Not content, like project
 		// colours; additive.
 		"habit_color": {Kind: kString, Default: `""`},
+		// The habit's icon (fork: habits-cards): a name from the app's icon
+		// catalogue, or "" for automatic (a leading emoji of the title, else the
+		// default). Not content, like a project's icon; additive.
+		"habit_icon": {Kind: kString, Default: `""`},
 		// habit-targets D1: check-ins a period needs (0 none, at most 31) and
 		// the period ("", "week", "month"). Not content.
 		"habit_target": {Kind: kNumber, Default: `0`},

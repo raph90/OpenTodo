@@ -3265,6 +3265,7 @@
     "web/src/app/CalendarSyncPanel.tsx",
     "web/src/app/DigestCard.tsx",
     "web/src/app/assistant/AssistantDevice.tsx",
+    "web/src/app/habits/HabitForm.tsx",
     "web/src/app/import/SwitchFromPicker.tsx",
     "web/src/page/TaskPageScreen.tsx"
   ],
@@ -3648,7 +3649,8 @@
     "web/src/app/habits/HabitForm.tsx"
   ],
   "Choose icon": [
-    "web/src/app/WorkspaceGeneral.tsx"
+    "web/src/app/WorkspaceGeneral.tsx",
+    "web/src/app/habits/HabitForm.tsx"
   ],
   "Choose light or dark": [
     "web/src/app/FirstRun.tsx"
@@ -8637,6 +8639,7 @@
   ],
   "Icon": [
     "web/src/app/WorkspaceGeneral.tsx",
+    "web/src/app/habits/HabitForm.tsx",
     "web/src/app/menus/objectMenu.tsx",
     "web/src/app/menus/stylePickers.tsx",
     "web/src/lib/rules/sentence.ts",

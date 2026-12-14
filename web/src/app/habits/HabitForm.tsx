@@ -8,13 +8,14 @@ import { habitTimesOf, normaliseTimes, remindBeforeOf, type RemindBefore } from 
 import { t } from '../../lib/i18n'
 import { useTask, useLoadedReminderRows } from '../../lib/localData'
 import type { Reminder, Task } from '../../lib/types'
-import { Button, Dialog, Field, HUES, hueFor, Icon, type IconName, Input, Switch } from '../../ui'
+import { Button, Dialog, Field, HUES, hueFor, Icon, IconPicker, type IconName, Input, Menu, Switch } from '../../ui'
 import { hueName } from '../../lib/colourNames'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { closeHabitForm, useHabitForm, type HabitFormRequest } from './habitFormStore'
 import { DAY_LABEL, DAYS, oftenOf, partOf, type Often, type Part } from './habitRule'
 import { HabitTimesField } from './HabitTimesField'
+import { HabitTile } from './HabitTile'
 
 const PART_TILES: { id: Part; label: () => string; icon: IconName }[] = [
   { id: 'morning', label: () => t('Morning'), icon: 'sunrise' },
@@ -34,6 +35,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const [anchor, setAnchor] = useState(task?.habit_anchor ?? '')
   const [part, setPart] = useState<Part>(partOf(task))
   const [color, setColor] = useState(task?.habit_color ?? '')
+  const [icon, setIcon] = useState(task?.habit_icon ?? '')
   const [times, setTimes] = useState(String(task?.habit_target || 3))
   const [goal, setGoal] = useState(task?.habit_amount ? String(task.habit_amount) : '')
   const [unit, setUnit] = useState(task?.habit_unit ?? '')
@@ -64,7 +66,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
     if (!title.trim() || problem || sameTimes(at)) return
     const amount = measure ? 0 : Number(goal)
     const input: HabitInput = {
-      title, rule, tiny, anchor, part: part === 'any' ? null : part, color,
+      title, rule, tiny, anchor, part: part === 'any' ? null : part, color, icon,
       target: periodic ? { count, period: often } : null,
       amount: !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1 } : null,
       measure: measure ? { unit } : null,
@@ -249,6 +251,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
           explain={normaliseTimes(at.filter((x): x is string => !!x)).length >= 2 && (periodic || !(Number(goal) > 0))} />
 
         <HabitColours value={color} onPick={setColor} />
+        <HabitIcon title={title} icon={icon} color={color} onPick={setIcon} />
       </form>
     </Dialog>
   )
@@ -301,4 +304,17 @@ export default function HabitFormHost() {
   const reminders = useLoadedReminderRows(taskId)
   if (!req || (req.taskId && (task === undefined || reminders?.taskId !== taskId))) return null
   return <HabitFormDialog key={req.taskId ?? req.title ?? ''} req={req} task={task ?? null} reminders={reminders?.rows ?? []} />
+}
+
+/** The card's icon (fork: habits-cards): Automatic (the title's emoji or first letter) or one from the catalogue. */
+function HabitIcon({ title, icon, color, onPick }: { title: string; icon: string; color: string; onPick: (name: string) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3" data-hue={hueFor(color || null)}>
+      <p className="text-body font-medium text-default">{t('Icon')}</p>
+      <Menu kind="dialog" label={t('Choose icon')} align="end" className="p-1 in-data-[overlay=sheet]:px-2" triggerClassName="ui-btn ui-btn--secondary ui-btn--md" triggerProps={{ 'data-habit-icon': icon } as Record<string, string>}
+        trigger={<><HabitTile series={{ title, habit_icon: icon }} size="sm" />{icon ? t('Change') : t('Automatic')}</>}>
+        {(close) => <IconPicker value={icon || null} onClose={close} onPick={(name) => { onPick(name ?? ''); close() }} />}
+      </Menu>
+    </div>
+  )
 }

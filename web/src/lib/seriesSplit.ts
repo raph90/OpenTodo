@@ -73,6 +73,9 @@ export function planSplit(
   delete fields.occurrence_date
   // The people who take turns go on with the piece (chore-rotation).
   if (series.rotation?.length) fields.rotation = series.rotation
+  // A habit's colour and icon go on with it; an edit in the same patch overrides them (fork: habits-cards).
+  if (series.habit_color) fields.habit_color = series.habit_color
+  if (series.habit_icon) fields.habit_icon = series.habit_icon
   const { due: _due, recurrence: _rule, ...rest } = patch
   Object.assign(fields, rest, {
     // The form a 1.0 client reads when one means the same thing (recurrence-1-0-compatible).

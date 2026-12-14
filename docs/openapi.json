@@ -1112,6 +1112,10 @@
               "null"
             ]
           },
+          "habit_icon": {
+            "description": "The habit's icon (fork: habits-cards): a name from the app's icon catalogue, or \"\" for automatic (a leading emoji of the title, else the default). Not content, like a project's icon; additive.",
+            "type": "string"
+          },
           "habit_measure": {
             "description": "habit-measure D1: a measured habit records one number a day (pages, km) as habit_value on that day's occurrence record, in habit_unit. Neither is content, like habit_amount and a tally's count.",
             "type": "boolean"
@@ -47359,6 +47363,9 @@
                       "null"
                     ]
                   },
+                  "habit_icon": {
+                    "type": "string"
+                  },
                   "habit_measure": {
                     "type": "boolean"
                   },
@@ -47895,6 +47902,9 @@
                       "number",
                       "null"
                     ]
+                  },
+                  "habit_icon": {
+                    "type": "string"
                   },
                   "habit_measure": {
                     "type": "boolean"

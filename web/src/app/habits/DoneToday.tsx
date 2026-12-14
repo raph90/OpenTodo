@@ -37,14 +37,14 @@ export function useSeenOpen(open: readonly string[], visit: unknown = null): Rea
   return current.seen
 }
 
-export function DoneToday({ habits, className = '', children }: { habits: readonly Task[]; className?: string; children: (x: Task) => ReactNode }) {
+export function DoneToday({ habits, className = '', listClassName = 'space-y-0.5', children }: { habits: readonly Task[]; className?: string; listClassName?: string; children: (x: Task) => ReactNode }) {
   const [open, setOpen] = useState(openNow)
   if (habits.length === 0) return null
   return (
     <section aria-label={t('Done today')} data-habit-group="done" className={className}>
       <ListGroupHeader title={t('Done today')} count={habits.length} collapsed={!open}
         onToggle={() => setOpen((v) => (openNow = !v))} />
-      {open && <ul className="space-y-0.5">{habits.map(children)}</ul>}
+      {open && <ul className={listClassName}>{habits.map(children)}</ul>}
     </section>
   )
 }

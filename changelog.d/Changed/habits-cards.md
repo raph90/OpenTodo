@@ -1,0 +1,1 @@
+- The Habits screen draws each habit as a card, with an icon tile in its colour, its streak and a big ring for today, on desktop and phone. A habit can have an icon, picked in its form.
