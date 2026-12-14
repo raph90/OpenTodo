@@ -239,7 +239,8 @@ export function rowRenderer(c: RowContext): RenderRow {
           <ProjectHabitRow task={r.task} project={r.task.project_id ? c.projectMap.get(r.task.project_id) : undefined} stats={c.habits.get(r.task.id)}
             separator={!!groupSeparator} slotsOff={c.slotsOff} timeColumn={c.timeColumn}
             bind={{
-              onPointerDown: readOnly ? undefined : (e) => c.actions.drag(e, r.task),
+              // A label's own order is personal: a habit you may only view still reorders there, as a task row does (review of #67).
+              onPointerDown: readOnly && !(c.view === 'label' && c.ownOrder) ? undefined : (e) => c.actions.drag(e, r.task),
               onContextMenu: (e) => c.actions.context(e, r.task),
               onRowMenu: (x, y, row) => c.actions.contextAt(r.task, x, y, row),
               dropKey: c.manual ? `task:${r.task.id}` : undefined,

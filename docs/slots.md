@@ -33,14 +33,15 @@ Adding a task sets its date to the slot's day without a time, so it shows in Tod
 The block shows a stack icon, the title, a count such as *2 of 5 done* and as many rows as fit; **+n** opens the rest. Completed tasks stay checked at the end.
 
 - Tick a row's circle to complete it.
+- A habit timed inside the slot is listed there too; tick it to check in.
 - **Tab** to a row, then **↑** and **↓** move, **Space** completes and **Enter** opens the task.
 - Choose the title or the count to rename the slot, see every task, take one out, change the colour or delete it.
 
 ## Move, resize, delete
 
-- **Drag** the slot to another time or day; its tasks follow it to the new day.
+- **Drag** the slot to another time or day; its tasks follow.
 - **Drag its lower edge** to change the length, 15 minutes to 8 hours.
-- Select it by clicking its edge: **↑** and **↓** move it 15 minutes, **←** and **→** a day, **Shift+↑** and **Shift+↓** change the length.
+- Click its edge to select it: **↑** and **↓** move it 15 minutes, **←** and **→** a day, **Shift+↑** and **Shift+↓** change the length.
 - **Drag a row out** onto the grid to give that task its own time.
 - **Delete slot** leaves its tasks on that day in the **Unscheduled** lane, with **Undo**.
 
@@ -55,6 +56,6 @@ By **Due date**, Today and Upcoming show a slot as one row at its start, its tas
 - Slots sync to your own devices only and work offline; people you share a project with only see the task's date.
 - With [end-to-end encryption](e2ee.md), the title is encrypted.
 - Slots are in your [export](import-export.md). The [REST API](api.md#calendar-slots), the [command line](cli.md#calendar-slots) (`ot slots`) and [MCP assistants](mcp.md) can read them; assistants cannot change them.
-- Calendar apps see the tasks as ordinary date-only tasks.
+- Calendar apps see its tasks as date-only tasks.
 
 Slots don't repeat yet; a frame with **Make a slot here** covers a daily habit.
