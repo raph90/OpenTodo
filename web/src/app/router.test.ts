@@ -3,7 +3,7 @@
 // /focus/<id> parse and print back, and Esc on the Focus screen returns to the
 // last view shown before it.
 import { describe, expect, it } from 'vitest'
-import { addressOf, navigate, NOTES_VIEW_KEY, parseRoute, routeBeforeFocus, routePath, setLeaveGuard, STATS_PERIODS } from './router'
+import { addressOf, navigate, NOTES_VIEW_KEY, parseRoute, routeBeforeFocus, routeBeforeHabit, routePath, setLeaveGuard, STATS_PERIODS } from './router'
 import { PERIOD_KINDS } from '../lib/stats'
 
 describe('focus routes', () => {
@@ -23,6 +23,20 @@ describe('focus routes', () => {
     navigate({ view: 'upcoming' })
     navigate({ view: 'focus' })
     expect(routeBeforeFocus()).toEqual({ view: 'upcoming' })
+  })
+})
+
+describe("a habit page's Back (calendar-open-fixes)", () => {
+  it('returns to the Calendar or Today it was opened from, else Habits', () => {
+    navigate({ view: 'week', date: '2026-12-14' })
+    navigate({ view: 'habits', id: 'h1' })
+    expect(routeBeforeHabit()).toEqual({ view: 'week', date: '2026-12-14' })
+    navigate({ view: 'today' })
+    navigate({ view: 'habits', id: 'h1' })
+    expect(routeBeforeHabit()).toEqual({ view: 'today' })
+    navigate({ view: 'habits' })
+    navigate({ view: 'habits', id: 'h2' })
+    expect(routeBeforeHabit()).toBe(null)
   })
 })
 

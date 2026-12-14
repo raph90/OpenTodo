@@ -1,0 +1,2 @@
+- A double-tap on a task or habit in the calendar now opens it on iPhone, as a double-click does on a computer; a habit's menu opens on a still long press.
+- A habit opened from the Calendar or Today goes Back there instead of to Habits.

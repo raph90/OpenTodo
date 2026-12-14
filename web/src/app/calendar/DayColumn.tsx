@@ -26,7 +26,7 @@ import { DeadlineDiamond, deadlineMark, DeadlineMarker } from './DeadlineMarker'
 import { FrameBands } from './FrameBand'
 import { SlotBlock } from './SlotBlock'
 import { ProjectedItem } from './projections'
-import { useHabitBlockMenu } from './habitBlock'
+import { noteHold, stillHold, useHabitBlockMenu } from './habitBlock'
 import type { Projection } from '../../lib/occurrences'
 import type { DayMeetings } from './meetingCapacity'
 import { formatTime, resizeZone, type Preview } from './grid'
@@ -374,7 +374,8 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
   const height = Math.max(MIN_BLOCK_MINUTES * pxm, (b.end - b.start) * pxm)
   const ghost = dragging ? 'opacity-40' : '' // tone-lint-allow: the dragged block's ghost
   const lines = blockTitleLines(height)
-  // A habit's block: its menu (fork: habit-calendar-menu); a finger's double tap opens it rather than the habit.
+  // A habit's block: its menu (fork: habit-calendar-menu) on a long press, a right-click or the keyboard;
+  // a finger's double tap opens the habit, as a double-click does (calendar-open-fixes).
   const habit = useHabitBlockMenu(task)
   return (
     <>
@@ -391,6 +392,7 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
       onKeyDown={habit.handlers?.onKeyDown}
       aria-haspopup={habit.handlers ? 'menu' : undefined}
       onPointerDown={(e) => {
+        noteHold(e)
         if (task.completed_at) return
         // The lowest few pixels resize the end, the highest few the start (GitHub issue 355); the rest moves the block.
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -403,7 +405,9 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
         else if (e.clientY <= rect.top + zone) onDragStart(e, { taskId: b.id, kind: 'resize-start', blockEnd: block.start + (task.estimate_minutes || DEFAULT_BLOCK_MINUTES), blockDate: date })
         else onDragStart(e, { taskId: b.id, kind: 'move', grabOffset: e.clientY - rect.top })
       }}
-      onClick={(e) => tapTask(e, b.id, onSelect, habit.handlers ? () => habit.handlers.openAt(e.clientX, e.clientY) : onOpen)}
+      onClick={(e) => tapTask(e, b.id, onSelect, onOpen)}
+      // A finger's still long press on a habit opens its menu where the finger lifts (calendar-open-fixes).
+      onPointerUp={habit.handlers ? (e) => { if (stillHold(e)) habit.handlers.openAt(e.clientX, e.clientY) } : undefined}
       onDoubleClick={() => onOpen(b.id)}
       // Filled, not outlined (surfaces-v2 D1): the project's soft fill, a hue edge, strong text; dashed edge without an estimate.
       className={`ui-block absolute z-raised ${task.completed_at ? '' : 'cursor-grab'} touch-manipulation overflow-hidden px-1.5 ${height < 20 ? 'py-0 text-hint leading-[10px]' : 'py-0.5 text-meta'} ${block.estimated ? '' : 'ui-block--dashed'} ${past || task.completed_at || movesTo !== undefined ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${ghost}`}

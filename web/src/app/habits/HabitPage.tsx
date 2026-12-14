@@ -20,7 +20,7 @@ import { Button, Icon, PageBody, PageHeader, Skeleton, ActionMenu, Tooltip, type
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { HabitHistory } from '../HabitHistory'
-import { navigate } from '../router'
+import { navigate, routeBeforeHabit } from '../router'
 import { useToday } from '../useViews'
 import { openHabitForm } from './habitFormStore'
 import { habitFacts } from './habitRule'
@@ -141,7 +141,11 @@ export function HabitPage({ id }: { id: string }) {
   const choice = useHabitsChoice()
   const task = tasks?.find((x) => x.id === id)
   const rows = useMemo(() => (tasks && task ? habitRowsOf(tasks)(task) : []), [tasks, task])
-  const back = { label: t('Habits'), onClick: () => navigate({ view: 'habits' }) }
+  // Back returns where the page was opened from: the Calendar or Today, else Habits (calendar-open-fixes).
+  const from = routeBeforeHabit()
+  const back = from
+    ? { label: from.view === 'today' ? t('Today') : t('Calendar'), onClick: () => navigate(from) }
+    : { label: t('Habits'), onClick: () => navigate({ view: 'habits' }) }
   if (tasks === undefined) return <PageBody width="form"><div className="py-6"><Skeleton shape="line" count={4} label={t('Loading habit')} /></div></PageBody>
   if (!task || task.deleted_at || !task.habit) {
     return (

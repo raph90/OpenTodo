@@ -528,9 +528,22 @@ resettable('routeShow', () => { show = swap })
 // The last address outside the Focus screen, where its Esc returns (focus-mode D7).
 let beforeFocus = current.startsWith('/focus') ? '/' : current
 const isFocusPath = (p: string) => p === '/focus' || p.startsWith('/focus/')
+// The last address outside a habit's page, where its Back returns (calendar-open-fixes).
+let beforeHabit = ''
+resettable('routeBeforeHabit', () => { beforeHabit = '' })
+const isHabitPage = (p: string) => p.startsWith('/habits/')
+const CALENDAR_VIEWS = new Set<string>(['day', 'week', 'month', 'quarter', 'plan'])
 function track(next: string): void {
   if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = current
+  if (!isHabitPage(current) && isHabitPage(next)) beforeHabit = current
   current = next
+}
+
+/** The Calendar or Today a habit's page was opened from, else null (its Back opens Habits). */
+export function routeBeforeHabit(): Route | null {
+  if (!beforeHabit) return null
+  const r = parseRoute(beforeHabit)
+  return CALENDAR_VIEWS.has(r.view) || r.view === 'today' ? r : null
 }
 
 /** The view to go back to from the Focus screen: the last one shown before it, else the Inbox. */
