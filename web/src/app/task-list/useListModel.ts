@@ -77,7 +77,12 @@ type HiddenRecord = ((task: Task) => boolean) | null
  * (`hiddenRecord`, fork: project-habit-rows); then the duration and query filters.
  */
 function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, todayHabits: boolean, projectHabits: boolean, taskMap: ReadonlyMap<string, Task>) {
-  const hiddenRecord = useMemo<HiddenRecord>(() => (projectHabits ? (x) => isOpenHabitRecord(x, taskMap) : null), [projectHabits, taskMap])
+  // A record is left out only when its habit is listed here as its row: a label may be on one entry alone (review of #67).
+  const hiddenRecord = useMemo<HiddenRecord>(() => {
+    if (!projectHabits) return null
+    const here = new Set(listed.map((x) => x.id))
+    return (x) => !!x.series_id && here.has(x.series_id) && isOpenHabitRecord(x, taskMap)
+  }, [projectHabits, taskMap, listed])
   const tasks = useMemo(() => {
     const own = todayHabits ? listed.filter((x) => !belongsToOpenHabit(x, taskMap)) : shownOf(listed, hiddenRecord)
     return keep ? own.filter(keep) : own

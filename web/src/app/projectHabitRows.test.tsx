@@ -315,4 +315,18 @@ describe('a habit on a label\'s page (#48 follow-ups)', () => {
     await waitFor(async () => !!(await db.tasks.get(occurrenceId(habit, TODAY)))?.completed_at, 'today kept')
     await r.unmount()
   })
+
+  it('an entry labelled on its own, its habit not, stays listed (review of #67)', async () => {
+    const label = await createLabel({ name: 'errands' })
+    const habit = await createTask({ title: 'Stretch', due: { date: TODAY }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    const series = await task(habit)
+    const moved = occurrenceId(habit, '2026-12-08')
+    await db.tasks.put({ ...series, id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' }, labels: [label] } as never)
+    navigate({ view: 'label', id: label })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!anyRow(moved), 'the labelled entry')
+    expect(habitRows()).toHaveLength(0)
+    await r.unmount()
+  })
 })
