@@ -12,6 +12,7 @@ import { instanceId } from '../lib/habitInstances'
 import { amountsOf } from '../lib/habits'
 import { occurrenceId } from '../lib/ids'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { createLabel } from '../lib/labels'
 import { createSection, saveCompletedInPlace, saveShowCompleted, saveViewMode } from '../lib/sections'
 import type { Task, User } from '../lib/types'
 import { click, render, waitFor } from '../ui/test-utils'
@@ -292,6 +293,26 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await waitFor(() => habitRows().length === 1, 'the habit row')
     await waitFor(() => check().querySelector('[data-ring]')?.getAttribute('data-ring') === 'partial', 'the share')
     expect(check().getAttribute('aria-label')).toContain('1 of 3')
+    await r.unmount()
+  })
+})
+
+describe('a habit on a label\'s page (#48 follow-ups)', () => {
+  it('shows once, as the habit row, with its moved entry not listed, and checks in', async () => {
+    const label = await createLabel({ name: 'health' })
+    const plain = await createTask({ title: 'Book a check-up', labels: [label] })
+    const habit = await createTask({ title: 'Stretch', labels: [label], due: { date: TODAY }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    const series = await task(habit)
+    const moved = occurrenceId(habit, '2026-12-08')
+    await db.tasks.put({ ...series, id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' } } as never)
+    navigate({ view: 'label', id: label })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!taskRow(plain) && habitRows().length === 1, 'the rows')
+    expect(taskRow(habit)).toBeNull()
+    expect(anyRow(moved)).toBeNull()
+    await click(habitRows()[0].querySelector<HTMLElement>('[data-entry-check]')!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(habit, TODAY)))?.completed_at, 'today kept')
     await r.unmount()
   })
 })

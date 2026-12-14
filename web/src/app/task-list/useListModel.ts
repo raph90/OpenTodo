@@ -313,7 +313,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
   // Only a project's list layout draws habit rows, so only it leaves out their records; its board, timeline and columns keep them.
   const layout = useProjectLayout(projectId, sectionHome)
-  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && route.view === 'project' && !layout.board && !layout.timeline && !layout.fieldColumns, taskMap)
+  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && (route.view === 'project' || route.view === 'label') && !layout.board && !layout.timeline && !layout.fieldColumns, taskMap)
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
