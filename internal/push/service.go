@@ -572,7 +572,15 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 			loc = z
 		}
 	}
-	date := time.UnixMilli(fireAt).In(loc).Format("2006-01-02")
+	// The record's date is the logical day of the firing, as the web keys it: before the
+	// user's day start it is still the day before (#42 C5).
+	dayStart := 0
+	if prefs, err := s.sync.Get(ctx, uid, "user_prefs", "me"); err != nil {
+		return false, err
+	} else if prefs != nil {
+		dayStart = digest.DayStart(opsync.StringOf(prefs["day_start"]))
+	}
+	date := habits.LogicalToday(time.UnixMilli(fireAt), loc, dayStart)
 	// A whole-day skip covers every reminder, including one-offs and single-time habits.
 	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, date))
 	if err != nil {
