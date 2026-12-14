@@ -1,0 +1,1 @@
+- Taking back a habit's check-in reopens a moved instance with its reminder at the moved time again.
