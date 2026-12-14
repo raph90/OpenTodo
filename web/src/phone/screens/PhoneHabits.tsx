@@ -11,16 +11,16 @@ import { dayProgress, dayStateOf } from '../../lib/habitDay'
 import { editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayState, type HabitOptions } from '../../lib/habits'
 import { hasInstances } from '../../lib/habitTimes'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
-import { noteDatesOf } from '../../lib/habitNotes'
 import { targetThread } from '../../lib/habitTargets'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
-import { Button, EmptyState, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
+import { Button, EmptyState, Icon, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, DayMark, DoneToday, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, Thread, checkInInstanceWithUndo, checkInItems, checkStateOf, measureText, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, cardMeasureText, DayMark, DoneToday, Thread, HabitTile, tileTitle, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, checkInInstanceWithUndo, checkInItems, checkStateOf, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
 import { habitTrends } from '../../lib/trends'
+import { noteDatesOf } from '../../lib/habitNotes'
 
 /** A past day's choices (habits-home D6): its state, Clear and Note, as the thread's day menu offers them. */
 function pastItems(series: Task, date: string, state: DayState): ActionItem[] {
@@ -52,7 +52,6 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   const part = days.find((d) => d.date === day)?.share
   const share = goal > 0 ? Math.min(1, (amount ?? 0) / goal) : part && !kept ? part.done / part.total : undefined
   const bar = habitTarget(series) ? targetThread(series, rows, today, opts) : null
-  const notes = useMemo(() => noteDatesOf(series, rows), [series, rows])
   // Today: check in or take back, as the desktop button does (D3). An earlier day: kept is cleared, anything else is done; an amount opens Set amount.
   const tap = () => {
     if (!past) return act(next ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check))
@@ -64,38 +63,42 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
     { kind: 'action', id: 'open', label: t('Open'), icon: 'panel-right', onSelect: () => openHabit(series.id) },
     { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: series.id }) },
   ]
-  const measure = measureText(stats, series.habit_unit)
+  const measure = cardMeasureText(stats, series.habit_unit)
   const facts = [series.habit_anchor, measure].filter(Boolean).join(' · ')
+  const notes = useMemo(() => noteDatesOf(series, rows), [series, rows])
+  const streak = stats?.current ?? 0
   // The week's change, on today's list only (fork: habit-goal-trends).
   const trend = day === today ? habitTrends(series, rows, today, opts).week : null
   return (
-    <li ref={row} data-hue={hue} data-phone-habit={series.id} data-habit-row={series.id} className="relative min-w-0 bg-surface"
+    <li ref={row} data-hue={hue} data-phone-habit={series.id} data-habit-row={series.id} className="surface-card relative min-w-0 rounded-card"
       onPointerDown={(e) => holdForRow(e, undefined, () => setMenu(true))}>
-      <div className="flex min-w-0 items-center">
+      {/* A card (fork: habits-cards): the icon tile, the title with its streak and measure, today's big ring at the end. */}
+      <div className="flex min-w-0 items-center gap-3 ps-3">
+      <HabitTile series={series} />
+      <button type="button" onClick={() => openHabit(series.id)} data-habit-open
+        className="press-selected flex min-h-16 min-w-0 flex-1 flex-col justify-center py-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
+        <span data-habit-title className={`line-clamp-2 text-prose font-medium ${past && !editableDay({ date: day, state }, today, !!habitTarget(series)) ? 'text-muted' : 'text-strong'}`}>{tileTitle(series, t('Untitled'))}</span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-meta">
+          <span className={`flex shrink-0 items-center gap-0.5 tabular-nums ${streak > 0 ? 'font-semibold text-hue-solid' : 'text-faint'}`} data-phone-streak={streak}>
+            <Icon name="flame" size="xs" />{streak}
+          </span>
+          {/* The week as small dots, a target's period as its bar (fork: habits-cards). */}
+          {!past && <span className="shrink-0" data-phone-week>{bar ? <TargetBar thread={bar} /> : <Thread days={days} today={today} notes={notes} goal={goal || undefined} unit={series.habit_unit} step={10} />}</span>}
+          {facts && <span className={`truncate ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+          {trend && <TrendChange trend={trend} span="week" />}
+        </span>
+      </button>
       <button type="button" onClick={tap} data-check-in={series.id} data-kept={kept || undefined} data-later={!past && check === 'later' || undefined}
         aria-label={t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
-        className="press-selected flex h-14 w-12 shrink-0 items-center justify-center rounded-full bg-clip-content px-2 py-3 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
-        <DayMark state={state} later={!past && check === 'later'} share={share} />
+        className="press-selected flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-clip-content p-2 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
+        <DayMark state={state} later={!past && check === 'later'} share={share} size="xl" />
       </button>
-      <button type="button" onClick={() => openHabit(series.id)} data-habit-open
-        className="press-selected flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 pe-2 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
-        <span data-habit-title className={`line-clamp-2 text-prose ${past && !editableDay({ date: day, state }, today, !!habitTarget(series)) ? 'text-muted' : 'text-strong'}`}>{title}</span>
-        {(facts || (trend && trend.delta !== null)) && (
-          <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-            {facts && <span className={`truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
-            {trend && <TrendChange trend={trend} span="week" />}
-          </span>
-        )}
-      </button>
-      <span className="shrink-0 pe-3" data-phone-week>
-        {bar ? <TargetBar thread={bar} /> : <Thread days={days} today={today} notes={notes} goal={goal || undefined} unit={series.habit_unit} step={14} />}
-      </span>
       {/* The hold's menu, also a button for a keyboard or a screen reader (the hold is touch only). */}
       <ActionMenu label={t('More ways to check in {title}', { title })} title={title} open={menu} onOpenChange={setMenu} anchor={row} groups={[{ items }]}
         trigger={<span className="sr-only">{t('More ways to check in {title}', { title })}</span>} triggerClassName="sr-only" />
       </div>
-      {/* "How did it go?" under the row after a check-in (habit-notes D2). */}
-      {!past && <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="ps-12 pe-3 pb-2" />}
+      {/* "How did it go?" under the card after a check-in (habit-notes D2). */}
+      {!past && <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="ps-16 pe-3 pb-2" />}
     </li>
   )
 }
@@ -134,9 +137,9 @@ export function PhoneHabits({ id }: { id?: string }) {
           )} />
       )}
       {groups.map(({ g, items }) => (
-        <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mb-2">
+        <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mb-3">
           <ListGroupHeader title={GROUP_TITLE[g]()} />
-          <ul>
+          <ul className="space-y-2">
             {items.map((x) => (
               <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances} />
             ))}
@@ -144,7 +147,7 @@ export function PhoneHabits({ id }: { id?: string }) {
         </section>
       ))}
       {!past && (
-        <DoneToday habits={split.done} className="mb-2">
+        <DoneToday habits={split.done} className="mb-3" listClassName="space-y-2">
           {(x) => <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances} />}
         </DoneToday>
       )}

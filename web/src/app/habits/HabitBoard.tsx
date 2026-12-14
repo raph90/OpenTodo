@@ -10,7 +10,7 @@ import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { weekday } from '../../lib/dates'
-import { Icon, ListGroupHeader, Tooltip, type HueName, ActionMenu, type ActionItem } from '../../ui'
+import { Icon, Tooltip, type HueName, ActionMenu, type ActionItem } from '../../ui'
 import { act } from '../actionError'
 import { openSetAmount } from './amountStore'
 import { CheckInNote } from './CheckInNote'
@@ -19,20 +19,23 @@ import { dayMenuItems } from './DayMenu'
 import { openDayNote } from './dayNoteStore'
 import { openHabitForm } from './habitFormStore'
 import { checkInItems, checkStateOf, onCheck, openHabit, threadDaysOf, type CheckState } from './HabitRow'
-import { measureText, threadDayLabel } from './habitText'
+import { cardMeasureText, threadDayLabel } from './habitText'
 import { checkInInstanceWithUndo, checkInWithUndo, pickDay } from './habitUndo'
 import { GROUP_TITLE, type HabitGroup, type InstancesView } from './useHabitsModel'
 import { DoneToday } from './DoneToday'
+import { HabitTile, tileTitle } from './HabitTile'
 import { habitTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 
-/** The board's columns: the habit, seven days, the streak, the menu. */
+/** A card's columns (fork: habits-cards): the icon tile, the habit, its menu (shown on hover), six earlier days, today's ring at the end. */
 // Compact when the board is narrower than 44 rem (a tablet with the sidebar open), full from there (a container query).
-const COLS = 'grid grid-cols-[minmax(6rem,1fr)_repeat(7,2.25rem)_2.5rem_2.75rem] @[44rem]:grid-cols-[minmax(10rem,1fr)_repeat(7,2.75rem)_3.5rem_2.75rem] items-center gap-x-1'
+const COLS = 'grid grid-cols-[2.5rem_minmax(6rem,1fr)_2.25rem_repeat(6,2rem)_3rem] @[44rem]:grid-cols-[2.5rem_minmax(10rem,1fr)_2.75rem_repeat(6,2.5rem)_3.5rem] items-center gap-x-1.5'
 
 function Header({ days, today }: { days: readonly string[]; today: string }) {
   return (
-    <div className={`${COLS} sticky top-0 z-1 bg-surface pb-1 pt-2`} aria-hidden="true" data-board-head>
+    <div className={`${COLS} sticky top-0 z-1 bg-surface px-3 pb-1 pt-2`} aria-hidden="true" data-board-head>
+      <span />
+      <span />
       <span />
       {days.map((d) => (
         <span key={d} className={`flex flex-col items-center leading-tight ${d === today ? 'text-accent' : 'text-muted'}`} data-board-day={d}>
@@ -40,8 +43,6 @@ function Header({ days, today }: { days: readonly string[]; today: string }) {
           <span className={`text-meta tabular-nums ${d === today ? 'font-semibold' : ''}`}>{Number(d.slice(8))}</span>
         </span>
       ))}
-      <span className="flex justify-center text-faint"><Icon name="flame" size="sm" /></span>
-      <span />
     </div>
   )
 }
@@ -88,8 +89,9 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
     <>
     <button ref={ref} type="button" onClick={tap} onContextMenu={onMenu} aria-label={name} aria-pressed={goal > 0 ? undefined : kept} tabIndex={isToday ? 0 : -1}
       data-board-cell={cell.date} data-state={cell.state} data-check-in={isToday ? series.id : undefined} data-kept={kept || undefined}
-      className="touch-target relative flex h-9 w-9 @[44rem]:h-11 @[44rem]:w-11 items-center justify-center rounded-full hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus dark:hover:bg-raised">
-      <DayMark state={later ? 'pending' : cell.state} later={later} share={share} size="lg" />
+      className={`touch-target relative flex items-center justify-center justify-self-center rounded-full hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus dark:hover:bg-raised ${isToday ? 'h-12 w-12' : 'h-8 w-8 @[44rem]:h-10 @[44rem]:w-10'}`}>
+      {/* Today is the card's big ring; the days before it, smaller (fork: habits-cards). */}
+      <DayMark state={later ? 'pending' : cell.state} later={later} share={share} size={isToday ? 'xl' : 'md'} />
       {note && <span aria-hidden className="absolute bottom-1 h-1 w-1 rounded-full bg-accent" data-note-mark={cell.date} />}
     </button>
     {menu && <ActionMenu label={name} title={name} groups={[{ items }]} headless open onOpenChange={setMenu} anchor={ref} align="start" width="sm:w-56" />}
@@ -106,7 +108,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   // Only a habit due today acts on today's next instance; one due later checks in early, as before.
   const multi = check === 'due' && !!instances && hasInstances(series, instances.timesOf(series))
   const goal = habitGoal(series)
-  const facts = [series.habit_anchor, measureText(stats, series.habit_unit)].filter(Boolean).join(' · ')
+  const facts = [series.habit_anchor, cardMeasureText(stats, series.habit_unit)].filter(Boolean).join(' · ')
   const trend = habitTrends(series, rows, today, opts).week
   const streak = stats?.current ?? 0
   const items = [
@@ -127,31 +129,27 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   }
   return (
     <li tabIndex={0} onKeyDown={onKey} data-hue={hue} data-habit-row={series.id} data-board-row={series.id}
-      className="group rounded-control focus-visible:outline-2 focus-visible:outline-focus">
-      <div className={`${COLS} rounded-control py-1 hover:bg-sunken/60`}>
+      className="group surface-card rounded-card px-3 py-2 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+      <div className={COLS}>
+        <HabitTile series={series} />
         <Tooltip label={title}>
-        <button type="button" onClick={() => openHabit(series.id)} tabIndex={-1} className="flex min-w-0 items-center gap-3 px-2 text-start" data-habit-open>
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />
-          <span className="min-w-0">
-            <span className="block truncate text-body text-strong" data-habit-title>{title}</span>
-            {(facts || trend.delta !== null) && (
-              <span className="flex min-w-0 items-center gap-1.5">
-                {facts && <span className={`truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
-                <TrendChange trend={trend} span="week" />
-              </span>
-            )}
+        <button type="button" onClick={() => openHabit(series.id)} tabIndex={-1} className="min-w-0 text-start" data-habit-open>
+          <span className="block truncate text-body font-medium text-strong" data-habit-title>{tileTitle(series, t('Untitled'))}</span>
+          <span className="flex min-w-0 items-center gap-2 text-meta">
+            {/* The streak leads, in the habit's colour while it runs (fork: habits-cards). */}
+            <span className={`flex shrink-0 items-center gap-0.5 tabular-nums ${streak > 0 ? 'font-semibold text-hue-solid' : 'text-faint'}`} data-board-streak={streak}>
+              <Icon name="flame" size="xs" />{streak}
+            </span>
+            {facts && <span className={`truncate ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+            <TrendChange trend={trend} span="week" />
           </span>
         </button>
         </Tooltip>
-        {days.map((c) => <Day key={c.date} series={series} cell={c} today={today} check={check} goal={goal} unit={series.habit_unit} note={notes.has(c.date)} instances={multi} />)}
-        <span className={`flex items-center justify-center gap-0.5 text-meta tabular-nums ${streak > 0 ? 'text-hue font-semibold' : 'text-faint'}`}
-          data-board-streak={streak}>
-          <Icon name="flame" size="xs" />{streak}
-        </span>
         <ActionMenu label={t('More ways to check in {title}', { title })} align="end" width="sm:w-56" groups={[{ items }]}
           trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-1 text-faint opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100" />
+        {days.map((c) => <Day key={c.date} series={series} cell={c} today={today} check={check} goal={goal} unit={series.habit_unit} note={notes.has(c.date)} instances={multi} />)}
       </div>
-      <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="ms-8 max-w-md pb-1" />
+      <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="ms-13 max-w-md pt-1" />
     </li>
   )
 }
@@ -175,14 +173,15 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done =
     <div className="@container max-w-[60rem]" data-habit-board>
       <Header days={days} today={today} />
       {groups.map(({ g, items }) => (
-        <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mt-2">
-          <ListGroupHeader title={GROUP_TITLE[g]()} />
-          <ul className="space-y-0.5">
+        <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mt-3">
+          {/* A plain heading over the cards: a band would compete with them (fork: habits-cards). */}
+          <h3 className="px-1 pb-1.5 pt-2 text-meta font-medium text-muted">{GROUP_TITLE[g]()}</h3>
+          <ul className="space-y-2">
             {items.map((x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} />)}
           </ul>
         </section>
       ))}
-      <DoneToday habits={done} className="mt-2">
+      <DoneToday habits={done} className="mt-2" listClassName="space-y-2">
         {(x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} />}
       </DoneToday>
     </div>

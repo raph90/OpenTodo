@@ -70,3 +70,8 @@ export function addStepName(step: number, unit: string | undefined, title: strin
     ? t('{step, plural, =1 {Add one to {title}} other {Add # {unit} to {title}}}', { step, unit, title })
     : t('{step, plural, =1 {Add one to {title}} other {Add # to {title}}}', { step, title })
 }
+
+/** A habit card's measure (fork: habits-cards): a target's period, an amount or Back on track; a plain habit's "6 of 7" is left to its marks. */
+export function cardMeasureText(stats: HabitStats | null, unit?: string): string | null {
+  return stats && (stats.period || stats.goal || stats.backOnTrack) ? measureText(stats, unit) : null
+}
