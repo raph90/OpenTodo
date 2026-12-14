@@ -3,6 +3,7 @@
 // a finger's double tap opens the habit, as a double-click does. A long press that moves drags.
 import { Suspense, useState } from 'react'
 import { lazy } from '../../lib/lazy'
+import { resettable } from '../../lib/moduleState'
 import type { Task } from '../../lib/types'
 
 const HabitBlockMenu = lazy(() => import('./habitBlockMenu'))
@@ -31,6 +32,7 @@ export function useHabitBlockMenu(task: Task) {
 const STILL_HOLD_MS = 450
 const STILL_SLOP_PX = 8
 let down: { id: number; x: number; y: number; at: number } | null = null
+resettable('calendar-habit-hold', () => { down = null })
 
 /** Notes a pointer down on a habit block, for stillHold. */
 export function noteHold(e: React.PointerEvent): void {

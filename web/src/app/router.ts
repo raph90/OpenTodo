@@ -531,7 +531,8 @@ const isFocusPath = (p: string) => p === '/focus' || p.startsWith('/focus/')
 // The last address outside a habit's page, where its Back returns (calendar-open-fixes).
 let beforeHabit = ''
 resettable('routeBeforeHabit', () => { beforeHabit = '' })
-const isHabitPage = (p: string) => p.startsWith('/habits/')
+// A habit's page: /habits/<id>, or /task/<id>, where TaskPage shows an open habit as its habit page (the Calendar opens it so).
+const isHabitPage = (p: string) => p.startsWith('/habits/') || p.startsWith('/task/')
 const CALENDAR_VIEWS = new Set<string>(['day', 'week', 'month', 'quarter', 'plan'])
 function track(next: string): void {
   if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = current

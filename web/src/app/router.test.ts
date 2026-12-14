@@ -37,6 +37,10 @@ describe("a habit page's Back (calendar-open-fixes)", () => {
     navigate({ view: 'habits' })
     navigate({ view: 'habits', id: 'h2' })
     expect(routeBeforeHabit()).toBe(null)
+    // The Calendar opens a habit at /task/<id>, which shows its habit page.
+    navigate({ view: 'day', date: '2026-12-14' })
+    navigate({ view: 'task', id: 'h1' })
+    expect(routeBeforeHabit()).toEqual({ view: 'day', date: '2026-12-14' })
   })
 })
 

@@ -28,6 +28,14 @@ describe("clearing today's record", () => {
     expect(move?.patch).toMatchObject({ due: { date: '2026-12-14', time: '15:00' } })
   })
 
+  it("leaves the habit on its later day when a later day has a live record (an early check-in)", () => {
+    const changes = planPastDay(series, [series, rec('2026-12-14', { skipped: true }), rec('2026-12-15')], '2026-12-14', 'clear', 2, '2026-12-14')!
+    expect(changes.some((c) => c.entityId === 'car')).toBe(false)
+    // A deleted later record does not hold it there.
+    const back = planPastDay(series, [series, rec('2026-12-14', { skipped: true }), rec('2026-12-15', { deleted_at: 1 })], '2026-12-14', 'clear', 2, '2026-12-14')!
+    expect(back.some((c) => c.entityId === 'car')).toBe(true)
+  })
+
   it("leaves the habit where it stands for an earlier day", () => {
     const changes = planPastDay(series, [series, rec('2026-12-11', { skipped: true })], '2026-12-11', 'clear', 2, '2026-12-14')!
     expect(changes.some((c) => c.entityId === 'car')).toBe(false)
