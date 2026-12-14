@@ -40,6 +40,8 @@ import { DayNoteHost } from './DayNoteDialog'
 import { openDayNote } from './dayNoteStore'
 import { AmountHost } from './AmountDialog'
 import { useHabitOptions } from './useHabitOptions'
+import { habitTrends } from '../../lib/trends'
+import { TrendPair } from '../TrendChange'
 
 
 type Undoable = Promise<{ entry: { id: string } | null; label: string } | null>
@@ -71,6 +73,7 @@ function Tiles({ task, stats, rows, today, opts }: { task: Task; stats: HabitSta
         <dt className="text-meta text-muted">{t('Last 30 days')}</dt>
         <dd className="text-display tabular-nums text-strong">{recent.of ? t('{kept} of {of}', { kept: recent.kept, of: recent.of }) : '–'}</dd>
         {measure && <dd className="text-hint text-faint">{measure}</dd>}
+        <dd className="mt-0.5"><TrendPair trends={habitTrends(task, rows, today, opts)} /></dd>
       </div>
     </dl>
   )

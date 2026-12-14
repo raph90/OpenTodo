@@ -23,6 +23,8 @@ import { useHabitInstances, useRemindersOf } from '../../lib/localData'
 import { CheckInNoteSlot } from './CheckInNoteSlot'
 import { DayMark } from './DayMark'
 import { useHabitOptions } from './useHabitOptions'
+import { habitTrends, type Trend } from '../../lib/trends'
+import { TrendChange } from '../TrendChange'
 
 /** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
 const EMOJI_START = /^\p{Extended_Pictographic}/u
@@ -122,6 +124,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
     task, kept, skipped,
     day: kept || skipped ? null : instanceShare(task, today, reminders, records),
     stats: habitStats(task, rowsOf(task), today, opts),
+    trend: habitTrends(task, rowsOf(task), today, opts).week,
     state: threadDays(task, rowsOf(task), today, opts).at(-1)?.state ?? 'pending' as DayState,
     hue: habitHue(task, task.project_id ? colours.get(task.project_id) : null),
   })), [habits, rowsOf, today, opts, colours, reminders, records])
@@ -179,7 +182,7 @@ function cardMeasure(stats: HabitStats | null, unit?: string): string | null {
  * the check-in back (habits-complete D4); an amount habit's mark keeps adding and fills
  * by its share. The title's button covers the rest of the card and opens the habit.
  */
-function HabitCard({ task, kept, skipped, day, stacked, measured, stats, state, hue }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; state: DayState; hue: string }) {
+function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, state, hue }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; trend: Trend; state: DayState; hue: string }) {
   const title = task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   // A habit made of instances fills by the share done and reads "1/3"; its mark checks in the next pending one (habit-times D6).
@@ -211,8 +214,12 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, state, 
           {stacked ? <span className="line-clamp-2 break-words">{title}</span> : title}
         </button>
         {/* Under a title that starts with an emoji, the count steps in by the emoji's side bearing to line up with the title text (fork: habit-count-indent). */}
-        {measure ? <span className={stacked ? 'sr-only' : `truncate text-hint text-muted tabular-nums ${emojiTitle ? 'ps-1' : ''}`} data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
-          : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
+        {measure ? (
+          <span className={stacked ? 'sr-only' : `flex min-w-0 items-center gap-1.5 ${emojiTitle ? 'ps-1' : ''}`}>
+            <span className="truncate text-hint text-muted tabular-nums" data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
+            {!stacked && <TrendChange trend={trend} span="week" />}
+          </span>
+        ) : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
       </div>
     </li>
   )

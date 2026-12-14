@@ -37,11 +37,11 @@ The week board has a column per day and a row per habit by part of the day: its 
 
 While Habits is on, Today starts with a card per habit due today: its ring, title and, when wide, a measure such as **5 of last 7**. The ring checks in (again undoes), the card opens the habit. **+N** opens the rest. None takes a [Today limit](today-limit.md) slot. Habits with their own time or part of day are rows among tasks.
 
-A habit can have several times a day. Each time is done on its own; the day counts when all of them are done. In the Day or Week calendar, drag a block to change its time for today. On a phone, press and hold before dragging. The reminder moves with the block and keeps the same lead time. Other times and future days stay as scheduled. You can also drag a time onto a slot in Today.
+A habit can have several times a day. Each time is done on its own; the day counts when all of them are done. In the Day or Week calendar, drag a block to change its time for today. On a phone, press and hold first. The reminder moves with the block, same lead time. Other times and days stay. You can also drag a time onto a slot in Today.
 
 ## A habit's page
 
-A habit opens a page of its own: **Check in**, its streak, best, strength and last 30 days, its note and tiny version, and **Check-ins**. Its menu has **Edit**, **Graduate**, **Open as a task**, **Stop tracking as a habit** and **Delete**.
+A habit opens a page of its own: **Check in**, its streak, best, strength and last 30 days with its change on last week and month, its note and tiny version, and **Check-ins**. Its menu has **Edit**, **Graduate**, **Open as a task**, **Stop tracking as a habit** and **Delete**.
 
 ## Notes
 

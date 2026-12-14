@@ -12,6 +12,8 @@ import { GoalPage } from './GoalPage'
 import { useGoalsModel } from './useGoalsModel'
 import { buildGoalTree } from '../../lib/goalTree'
 import { flattenTree } from '../../lib/tree'
+import { goalTrends } from '../../lib/trends'
+import { TrendChange } from '../TrendChange'
 import { MAX_INDENT } from '../TaskRow'
 
 export function GoalsOff() {
@@ -69,6 +71,7 @@ export default function GoalsScreen({ id }: { id?: string } = {}) {
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="text-meta text-muted">{ev.onPace ? t('On pace') : t('Behind pace')}</span>
                     <span className="text-body font-medium tabular-nums text-strong">{pct}%</span>
+                    <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
                   </div>
                 </button>
               </li>

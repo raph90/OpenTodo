@@ -24,6 +24,8 @@ import { openSetAmount } from './amountStore'
 import { CheckInNote } from './CheckInNote'
 import { openDayNote } from './dayNoteStore'
 import type { InstancesView } from './useHabitsModel'
+import { habitTrends } from '../../lib/trends'
+import { TrendChange } from '../TrendChange'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
 export type CheckState = 'kept' | 'due' | 'later'
@@ -173,7 +175,10 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />
       <HabitTitle title={title} anchor={series.habit_anchor} onOpen={() => openHabit(series.id)} />
       <span className="hidden sm:block">{thread}</span>
-      <span className={`shrink-0 text-end text-meta tabular-nums sm:w-24 ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{measure}</span>
+      <span className="flex shrink-0 items-center justify-end gap-1.5 sm:min-w-24">
+        <span className={`text-end text-meta tabular-nums ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{measure}</span>
+        <TrendChange trend={habitTrends(series, rows, today, opts).week} span="week" />
+      </span>
       <CheckButton series={series} state={state} today={today} instances={multi} />
       <span className="col-start-2 col-end-[-1] sm:hidden">{thread}</span>
       <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="col-start-2 col-end-[-1] pb-1" />
