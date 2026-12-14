@@ -202,6 +202,18 @@ describe('a habit row in its project list, as its other rows (Copilot review on 
     await r.unmount()
   })
 
+  it('the menu\'s Note… opens the day\'s note in the project list (review of #66)', async () => {
+    const { project } = await projectWithHabit()
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'the habit row')
+    await act(async () => { habitRows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })) })
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="note"]'), 'the habit menu')
+    await click(document.querySelector<HTMLElement>('[data-occurrence-action="note"]')!)
+    await waitFor(() => !!document.querySelector('[data-testid="day-note"]'), 'the note dialog')
+    expect(document.querySelectorAll('[data-testid="day-note"]').length).toBe(1)
+    await r.unmount()
+  })
+
   it('cannot be checked in by a viewer of a shared project (4892162093)', async () => {
     const { project, habit } = await projectWithHabit()
     await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
