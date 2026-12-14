@@ -1,15 +1,16 @@
 // The sidebar's Goals space (OpenSpec change goals): lists open goals with
 // their progress percentage; lazy-loaded like HabitsSidebar. Subgoals nest under
 // their goal and goals fold (fork: goals-sidebar-tree), as the projects do.
-import { type KeyboardEvent, useMemo } from 'react'
+import { type KeyboardEvent, useMemo, useState } from 'react'
 import { inlineKey } from '../../lib/direction'
 import { buildGoalTree, toggleCollapsedGoal, useCollapsedGoals, type GoalNode } from '../../lib/goalTree'
 import { t } from '../../lib/i18n'
 import { flattenTree } from '../../lib/tree'
-import { Icon, SidebarGroup, SidebarItem } from '../../ui'
+import { Icon, SidebarGroup, SidebarGroupAction, SidebarItem } from '../../ui'
 import { navigate, type Route } from '../router'
 import { MAX_INDENT } from '../TaskRow'
 import { useToday } from '../useViews'
+import { GoalForm } from './GoalForm'
 import { useGoalsModel } from './useGoalsModel'
 
 const INDENT_REM = 1
@@ -24,6 +25,7 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
   const model = useGoalsModel(today)
   const openId = route.view === 'goals' ? route.id : undefined
   const folded = useCollapsedGoals() ?? EMPTY
+  const [creating, setCreating] = useState(false)
   const tree = useMemo(() => buildGoalTree(model.open), [model.open])
   const rows = useMemo(() => flattenTree(tree.roots, (id) => folded.has(id)), [tree, folded])
 
@@ -43,8 +45,9 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
 
   return (
     <div data-sidebar-goals>
-      {model.open.length > 0 && (
-        <SidebarGroup title={t('Active goals')} collapsed={collapsed} testId="sidebar-goals-active">
+      {/* The heading stays with no goal open, for its New goal (fork: goals-sidebar-add). */}
+      <SidebarGroup title={t('Active goals')} collapsed={collapsed} testId="sidebar-goals-active"
+        actions={<SidebarGroupAction onClick={() => setCreating(true)} aria-label={t('New goal')} data-sidebar-new-goal><Icon name="plus" size="xs" /></SidebarGroupAction>}>
           <ul role="tree">
             {rows.map((n) => {
               const g = n.item
@@ -83,7 +86,7 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
             })}
           </ul>
         </SidebarGroup>
-      )}
+      {creating && <GoalForm goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
     </div>
   )
 }

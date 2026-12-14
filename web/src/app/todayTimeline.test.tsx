@@ -107,19 +107,24 @@ describe('habit rows on a phone and skipped habits (fork: habit-phone-row, habit
     await r.unmount()
   })
 
-  it('a timed habit skipped today is no row; its card in the strip shows the skip', async () => {
+  it('a timed habit skipped today is no row; its card in the strip shows the skip, and is gone next time (fork: habits-done-today)', async () => {
     const stretch = await habit('Stretch', { date: '2026-11-11', time: '09:00' })
     await createTask({ title: 'Late review', due: { date: '2026-11-11', time: '10:00' } })
-    await skipToday(stretch, { today: '2026-11-11' })
     navigate({ view: 'today' })
-    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    let r = await render(<TaskListView route={{ view: 'today' }} />)
     const card = () => document.querySelector<HTMLElement>(`[data-strip-chip="${stretch}"]`)
-    await waitFor(() => !!card(), 'the skipped card')
+    await waitFor(() => !!card(), 'the card')
+    await skipToday(stretch, { today: '2026-11-11' })
+    await waitFor(() => !!card()?.hasAttribute('data-skipped-card'), 'the skipped card')
     expect(document.querySelector(`[data-entry-key="habit:${stretch}"]`)).toBeNull()
     expect(card()!.hasAttribute('data-skipped-card')).toBe(true)
     expect(card()!.querySelector('[data-ring="skipped"]')).not.toBeNull()
     // Its mark is no check-in: a skip is taken back with Undo or on the habit's page.
     expect(card()!.querySelector('[data-strip-check]')).toBeNull()
+    await r.unmount()
+    r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => document.body.textContent?.includes('Late review') ?? false, 'Today again')
+    expect(card()).toBeNull()
     await r.unmount()
   })
 })

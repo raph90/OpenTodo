@@ -1,0 +1,1 @@
+- A calendar event's Hide buttons line up with the popover's text, and a long label wraps from the start.

@@ -148,9 +148,11 @@ describe('the habit page', () => {
 describe('Today\'s strip', () => {
   it('a kept ring takes the check-in back', async () => {
     const read = await habit('Read', 'every day', '2026-11-11')
-    await completeTask(read, { today: '2026-11-11' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     const ring = () => document.querySelector<HTMLElement>(`[data-strip-chip="${read}"] [data-strip-check]`)
+    await waitFor(() => !!ring(), 'the card')
+    // Kept while Today is open, the card stays to be taken back (fork: habits-done-today).
+    await completeTask(read, { today: '2026-11-11' })
     await waitFor(() => ring()?.getAttribute('aria-pressed') === 'true', 'kept')
     await click(ring()!)
     await waitFor(async () => !!(await record(read))?.deleted_at, 'taken back')

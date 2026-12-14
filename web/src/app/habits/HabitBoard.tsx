@@ -22,6 +22,9 @@ import { checkInItems, checkStateOf, onCheck, openHabit, threadDaysOf, type Chec
 import { measureText, threadDayLabel } from './habitText'
 import { checkInInstanceWithUndo, checkInWithUndo, pickDay } from './habitUndo'
 import { GROUP_TITLE, type HabitGroup, type InstancesView } from './useHabitsModel'
+import { DoneToday } from './DoneToday'
+import { habitTrends } from '../../lib/trends'
+import { TrendChange } from '../TrendChange'
 
 /** The board's columns: the habit, seven days, the streak, the menu. */
 // Compact when the board is narrower than 44 rem (a tablet with the sidebar open), full from there (a container query).
@@ -104,6 +107,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   const multi = check === 'due' && !!instances && hasInstances(series, instances.timesOf(series))
   const goal = habitGoal(series)
   const facts = [series.habit_anchor, measureText(stats, series.habit_unit)].filter(Boolean).join(' · ')
+  const trend = habitTrends(series, rows, today, opts).week
   const streak = stats?.current ?? 0
   const items = [
     ...checkInItems(series, check, today, { instances: multi }),
@@ -130,7 +134,12 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />
           <span className="min-w-0">
             <span className="block truncate text-body text-strong" data-habit-title>{title}</span>
-            {facts && <span className={`block truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+            {(facts || trend.delta !== null) && (
+              <span className="flex min-w-0 items-center gap-1.5">
+                {facts && <span className={`truncate text-meta ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{facts}</span>}
+                <TrendChange trend={trend} span="week" />
+              </span>
+            )}
           </span>
         </button>
         </Tooltip>
@@ -147,7 +156,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   )
 }
 
-export function HabitBoard({ groups, rowsOf, hue, today, opts, instances }: {
+export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done = [] }: {
   groups: readonly { g: HabitGroup; items: readonly Task[] }[]
   rowsOf: (t: Task) => readonly Task[]
   hue: (t: Task) => HueName
@@ -155,6 +164,8 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts, instances }: {
   opts?: HabitOptions
   /** The times and instance records of habits made of instances (habit-times D6). */
   instances?: InstancesView
+  /** Habits done or skipped today, folded at the end (fork: habits-done-today). */
+  done?: readonly Task[]
 }) {
   const days = useMemo(() => {
     const d = new Date(`${today}T00:00:00Z`)
@@ -171,6 +182,9 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts, instances }: {
           </ul>
         </section>
       ))}
+      <DoneToday habits={done} className="mt-2">
+        {(x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} />}
+      </DoneToday>
     </div>
   )
 }

@@ -1,0 +1,1 @@
+- Habits done or skipped today move to a folded Done today group on the Habits screen and leave Today's cards; one done while you look stays until you come back.

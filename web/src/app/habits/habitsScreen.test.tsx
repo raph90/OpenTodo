@@ -82,8 +82,10 @@ describe('the Habits screen', () => {
   it('the control that opens the other ways to check in shows by touch, and on hover or focus with a mouse (touch-open-and-controls)', async () => {
     const read = await habit('Read', 'every day', '2026-11-11')
     const walk = await habit('Walk', 'every day', '2026-11-11')
-    await completeTask(walk, { today: '2026-11-11' })
     const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`), 'the rows')
+    // Kept while the screen is open, the row stays in place (fork: habits-done-today).
+    await completeTask(walk, { today: '2026-11-11' })
     await waitFor(() => !!document.querySelector(`[data-habit-row="${read}"]`) && !!document.querySelector(`[data-habit-row="${walk}"] [data-check-in][data-kept]`), 'the rows')
     const trigger = document.querySelector<HTMLElement>(`[data-habit-row="${read}"] button[aria-label="More ways to check in Read"]`)!
     // happy-dom applies no CSS, so the classes are what can be read here: hidden at rest,
@@ -195,11 +197,14 @@ describe('the Today strip', () => {
 
   it('A card shows the measure and keeps the mark of the day: tinted when kept, an amount filled by its share (today-habits-cards D1)', async () => {
     const read = await habit('Read', 'every day', '2026-11-08')
-    for (const d of ['08', '09', '10', '11']) await completeTask(read, { today: `2026-11-${d}` })
+    for (const d of ['08', '09', '10']) await completeTask(read, { today: `2026-11-${d}` })
     const water = await habit('Water', 'every day', '2026-11-11', { habit_amount: 8, habit_unit: 'glasses' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
-    await waitFor(() => !!document.querySelector(`[data-strip-chip="${water}"]`), 'the cards')
+    await waitFor(() => !!document.querySelector(`[data-strip-chip="${water}"]`) && !!document.querySelector(`[data-strip-chip="${read}"]`), 'the cards')
     const card = (id: string) => document.querySelector<HTMLElement>(`[data-strip-chip="${id}"]`)!
+    // Kept while Today is open, the card stays, tinted (fork: habits-done-today).
+    await completeTask(read, { today: '2026-11-11' })
+    await waitFor(() => card(read).hasAttribute('data-kept-card'), 'kept')
     expect(card(read).hasAttribute('data-kept-card')).toBe(true)
     expect(card(read).querySelector('[data-ring="done"]')).not.toBeNull()
     expect(card(read).querySelector('[data-strip-measure]')!.textContent).toBe('4 of last 4')
@@ -352,7 +357,7 @@ describe('Habits off (task 3.2)', () => {
 
 describe('the card count under an emoji title (fork: habit-count-indent)', () => {
   it('steps in to line up with the title text when the title starts with an emoji, and not otherwise', async () => {
-    const dinner = await habit('🥘 Eat a home-cooked dinner', 'every day', '2026-11-11')
+    const dinner = await habit('🥘 Eat a home-cooked dinner', 'every day', '2026-11-10')
     const read = await habit('Read', 'every day', '2026-11-08')
     for (const d of ['08', '09', '10']) await completeTask(read, { today: `2026-11-${d}` })
     await completeTask(dinner, { today: '2026-11-10' })

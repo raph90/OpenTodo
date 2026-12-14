@@ -1,0 +1,1 @@
+- An average goal's chart fits its values: from 20% below the lowest to 20% above the highest, instead of starting at zero.

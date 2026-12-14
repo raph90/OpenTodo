@@ -68,6 +68,9 @@ describe('hiding from the popover', () => {
     await click(row('review')!)
     await waitFor(() => !!document.querySelector('[data-hide-event="one"]'), 'the hide button')
     expect(document.querySelector('[data-hide-event="series"]')).toBeNull()
+    // Its label starts flush with the popover's lines, wrapping from the start (fork: hide-event-align).
+    expect(document.querySelector('[data-event-hide]')!.className.split(/\s+/)).toEqual(expect.arrayContaining(['-mx-2.5', 'items-start']))
+    expect(document.querySelector('[data-hide-event="one"]')!.className.split(/\s+/)).toEqual(expect.arrayContaining(['justify-start', 'text-start']))
     await click(document.querySelector<HTMLElement>('[data-hide-event="one"]')!)
     await waitFor(() => !row('review'), 'the event gone')
     expect(row('standup-22')).not.toBeNull()

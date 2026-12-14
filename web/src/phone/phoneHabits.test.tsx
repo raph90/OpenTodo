@@ -146,3 +146,14 @@ describe('a habit with times on a phone (habit-times D6)', () => {
     await r.unmount()
   })
 })
+
+// The week's change shows on a phone's habit row too (review of #68).
+describe('the week\'s change on a phone', () => {
+  it('a habit due since last week shows its change beside its measure', async () => {
+    const read = await habit('Read', 'every day', '2026-11-02')
+    for (const d of ['02', '03', '04', '09', '10']) await completeTask(read, { today: `2026-11-${d}` })
+    const r = await open()
+    await waitFor(() => !!document.querySelector(`[data-phone-habit="${read}"] [data-trend]`), 'the change')
+    await r.unmount()
+  })
+})
