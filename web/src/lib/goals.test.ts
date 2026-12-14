@@ -3,7 +3,7 @@ import { occurrenceId } from './ids'
 import { goalDetail } from './goalHistory'
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
-import { goalChart } from './goalChart'
+import { goalChart, recordedAxis } from './goalChart'
 import { evaluateGoal, periodWindow, scoreHabitForGoal, scoreMetricForGoal, scoreTasksForGoal } from './goals'
 import { planSubGoalDateClamps } from './goalActions'
 import { planResume } from './habitActions'
@@ -613,5 +613,21 @@ describe('average goals', () => {
     expect(evaluateGoal(g, ctx(g, { tasks: [...tasks, tonight], links: [link] }), 'whole', '2026-03-02').items[0].detail).toBe('24/28')
     const withProject = evaluateGoal(g, ctx(g, { tasks, links: [proj], projects: [{ id: 'p1', name: 'Kitchen', deleted_at: null } as Project] }), 'whole', '2026-03-02')
     expect(withProject.items[0].detail).toBe('1/2')
+  })
+})
+
+// fork: goal-average-bounds: an Average goal's axis hugs what was recorded, not zero.
+describe('an Average goal\'s axis', () => {
+  it('runs from the lowest recorded value less 20% to the highest plus 20%', () => {
+    const a = recordedAxis([6, 7, 8], 7.5)
+    expect(a.yMin).toBeCloseTo(4.8)
+    expect(a.yMax).toBeCloseTo(9.6)
+    expect(a.ticks.every((v) => v >= a.yMin && v <= a.yMax)).toBe(true)
+    expect(a.ticks.length).toBeGreaterThan(1)
+  })
+  it('widens only to keep the target in view, and starts at zero with nothing recorded', () => {
+    expect(recordedAxis([6, 7], 10).yMax).toBe(10)
+    expect(recordedAxis([6, 7], 3).yMin).toBe(3)
+    expect(recordedAxis([], 7.5).yMin).toBe(0)
   })
 })

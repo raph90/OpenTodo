@@ -72,6 +72,24 @@ function niceAxis(lo: number, hi: number): { yMin: number; yMax: number; ticks: 
   return { yMin, yMax: ticks[ticks.length - 1], ticks }
 }
 
+/**
+ * An Average goal's axis (fork: goal-average-bounds): from the lowest recorded value less 20% to the
+ * highest plus 20%, widened only to keep the target in view; ticks at a nice step inside it.
+ */
+export function recordedAxis(recorded: readonly number[], target: number): { yMin: number; yMax: number; ticks: number[] } {
+  if (recorded.length === 0) return niceAxis(Math.min(0, target), target)
+  const [lo0, hi0] = [Math.min(...recorded), Math.max(...recorded)]
+  let lo = Math.min(lo0 - Math.abs(lo0) * 0.2, target)
+  let hi = Math.max(hi0 + Math.abs(hi0) * 0.2, target)
+  if (!(hi > lo)) { lo -= 1; hi += 1 }
+  lo = tidy(lo)
+  hi = tidy(hi)
+  const step = niceStep(hi - lo)
+  const ticks: number[] = []
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) ticks.push(tidy(v))
+  return { yMin: lo, yMax: hi, ticks }
+}
+
 /** The value of a two-point line on `date`, held level outside its ends. */
 function lineAt(line: readonly GoalChartPoint[], date: string): number | null {
   if (line.length === 0) return null
@@ -251,8 +269,7 @@ function averageChart(goal: Goal, targetValue: number, r: AverageResult, today: 
   const lastDay = r.buckets.at(-1)?.end ?? r.to
   const bounds = axisDates ?? { start: first, end: lastDay > addDaysISO(first, 6) ? lastDay : addDaysISO(first, 6) }
   const target = [{ date: bounds.start, value: targetValue }, { date: bounds.end, value: targetValue }]
-  const vals = [...actual.map((p) => p.value), ...buckets.map((p) => p.value), targetValue]
-  const axis = niceAxis(Math.min(0, ...vals), Math.max(...vals))
+  const axis = recordedAxis([...actual.map((p) => p.value), ...buckets.map((p) => p.value)], targetValue)
   const now = r.value
   return {
     ...bounds,
