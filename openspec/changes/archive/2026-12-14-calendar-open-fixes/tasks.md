@@ -11,4 +11,4 @@
 
 ## 3. Checks
 
-- [ ] 3.1 Changelog fragment, `make docs`, `make check`
+- [x] 3.1 Changelog fragment, `make docs`, `make check`

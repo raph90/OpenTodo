@@ -577,17 +577,6 @@ While Habits is on, the check control of a habit kept today (its row's button, t
 - **WHEN** Water has reached 8 of 8 glasses and the person presses its button
 - **THEN** a glass is added, as before
 
-### Requirement: Skip this day
-While Habits is on, a habit's row menu, the phone row's sheet and the habit page's log row (as **Skip**) SHALL offer **Skip this day** when its current occurrence is due today or earlier and is not kept, unless the habit has a target or an amount. It SHALL skip the current occurrence exactly as Skip does in a repeating task's menu, keeping the streak, with one Undo, offline too.
-
-#### Scenario: A rest day
-- **WHEN** the person chooses Skip this day on Run on a Wednesday
-- **THEN** Wednesday reads skipped, Run's streak holds, and Run is due on Friday
-
-#### Scenario: Not for a target
-- **WHEN** the person opens Gym's menu, "3 times a week"
-- **THEN** Skip this day is not offered
-
 ### Requirement: A reminder in the habit form
 The habit form SHALL have **Remind me at**, an optional time. Saving a time SHALL set the habit's due time and one reminder at that time on every scheduled day, in the form's one batch with one Undo, with an id derived from the habit so two devices setting it offline end with one reminder. The field SHALL show the habit's due time when the habit has a reminder at that time. Clearing it SHALL remove that reminder and the due time. It SHALL work offline, on an end-to-end encrypted account too.
 
@@ -769,3 +758,28 @@ Wherever an amount habit's day mark is shown filled by its share of the day's am
 #### Scenario: Reduced motion
 - **WHEN** reduced motion is on and the user adds a step
 - **THEN** the mark shows the new share at once
+
+### Requirement: A habit page returns where it was opened from
+A habit's page opened from the Calendar or Today SHALL offer Back to that view, named for it ("Calendar", "Today"), and SHALL return to it as it was (its mode and date). Opened from anywhere else, Back SHALL open the Habits screen as before.
+
+#### Scenario: From the calendar
+- **WHEN** the user double-clicks a habit's block in the Week and then selects Back on the habit's page
+- **THEN** the Week opens again on the same week
+
+### Requirement: Skip a day
+While Habits is on, a habit's row menu, the phone row's sheet, the calendar block's menu and the habit page's log row (as **Skip**) SHALL offer **Skip this day** when its current occurrence is due today or earlier and is not kept, unless the habit has an amount. For a habit without a target it SHALL skip the current occurrence exactly as Skip does in a repeating task's menu, keeping the streak, with one Undo, offline too. For a habit with a target it SHALL record today as skipped and leave the series where it stands, since the habit is offered every day until its period is met, with one Undo, offline too. A habit made of instances SHALL offer **Skip next** and **Skip this instance** on the same terms.
+
+#### Scenario: A rest day
+- **WHEN** the person chooses Skip this day on Run on a Wednesday
+- **THEN** Wednesday reads skipped, Run's streak holds, and Run is due on Friday
+
+#### Scenario: A target habit
+- **WHEN** the person opens Gym's menu, "3 times a week", and chooses Skip this day
+- **THEN** today reads skipped and Gym is still offered tomorrow
+
+### Requirement: Clearing today brings the habit back
+Clear on today in a habit's history or on the Habits board SHALL remove today's record and, when the habit's current occurrence is on a later day and no later day has a record, SHALL move the habit back to today, as taking a check-in back does, in the same batch with one Undo. Clear on an earlier day SHALL leave the habit where it stands.
+
+#### Scenario: Cleared after a check-in
+- **WHEN** Charge your car was checked in today, which moved it to tomorrow, and the person clears today in its history
+- **THEN** today is due again and Skip this day is offered
