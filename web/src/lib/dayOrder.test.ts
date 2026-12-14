@@ -126,13 +126,13 @@ describe('Manual order of the day', () => {
 })
 
 describe('Part of the day in the due order', () => {
-  it('lists Thursday as Time of day would: no part, then Morning by time then untimed, then Evening', () => {
+  it('lists Thursday by part: Morning by time then untimed, then Evening, then no part last (today-due-sort)', () => {
     const eve = task({ title: 'Evening', due: { date: THURSDAY }, evening: true })
     const none = task({ title: 'Untimed', due: { date: THURSDAY } })
     const morning = task({ title: 'Morning', due: { date: THURSDAY }, day_part: 'morning' })
     const nine = task({ title: '09:00', due: { date: THURSDAY, time: '09:00' } })
     const on = listGroups(input({ view: 'upcoming', tasks: [eve, none, morning, nine], dayParts: true }))
-    expect(on.map(titles)).toEqual([['Untimed', '09:00', 'Morning', 'Evening']])
+    expect(on.map(titles)).toEqual([['09:00', 'Morning', 'Evening', 'Untimed']])
     // Day parts off: Due date as before (the time, then the rest by position).
     const off = listGroups(input({ view: 'upcoming', tasks: [eve, none, morning, nine] }))
     expect(off.map(titles)).toEqual([['Evening', 'Untimed', 'Morning', '09:00']])
@@ -151,7 +151,7 @@ describe('Part of the day in the due order', () => {
     const todayNone = task({ title: 't-none', due: { date: TODAY } })
     const none = task({ title: 'undated' })
     const sorted = (desc: boolean) => [none, todayMorning, yesterdayEve, todayNone].sort(compareDueWithParts(desc)).map((x) => x.title)
-    expect(sorted(false)).toEqual(['y-eve', 't-none', 't-morning', 'undated'])
-    expect(sorted(true)).toEqual(['t-morning', 't-none', 'y-eve', 'undated'])
+    expect(sorted(false)).toEqual(['y-eve', 't-morning', 't-none', 'undated'])
+    expect(sorted(true)).toEqual(['t-none', 't-morning', 'y-eve', 'undated'])
   })
 })
