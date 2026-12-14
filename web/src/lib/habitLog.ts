@@ -28,6 +28,14 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
   const existing = tasks.find((x) => x.id === id && !x.deleted_at)
   if (choice === 'clear') {
     const changes: Change[] = existing ? [{ entity: 'task', entityId: id, patch: { deleted_at: now } }] : []
+    // Clearing today's check-in or skip brings the habit back to today, as taking it back does, so
+    // today is due again rather than missed with the habit stood on a later day (habit-skip-fixes).
+    const due = series.due?.date
+    if (existing && date === today && piece.id === series.id && due && due > today) {
+      const pieces = new Set(lineageOf(series, tasks).map((p) => p.task.id))
+      const later = tasks.some((x) => !x.deleted_at && x.id !== id && !!x.series_id && pieces.has(x.series_id) && (recordDate(x) ?? '') > today)
+      if (!later) changes.push({ entity: 'task', entityId: series.id, patch: moveDates(series, today, today) })
+    }
     if (habitGoal(series) > 0) {
       const ids = new Set(lineageOf(series, tasks).map((p) => p.task.id))
       for (const x of tallies) if (x.date === date && ids.has(x.series_id) && !x.deleted_at && x.count > 0) changes.push({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } })
