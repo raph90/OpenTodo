@@ -498,6 +498,12 @@ describe('average goals', () => {
     expect(plan.changes[0].patch).toMatchObject({ habit_measure: true, habit_unit: 'pages' })
   })
 
+  it('resuming a habit keeps its colour and icon (fork: habits-cards)', () => {
+    const series = mkTask({ id: 'h', habit: true, habit_color: '#22c55e', habit_icon: 'book-open', recurrence: 'every day', due: { date: '2026-03-01' }, habit_graduated_at: 1, completed_at: 1 } as Partial<Task>)
+    const plan = planResume(series, [series], 2, '2026-03-04')!
+    expect(plan.changes[0].patch).toMatchObject({ habit_color: '#22c55e', habit_icon: 'book-open' })
+  })
+
   it('a calendar period draws its rolling line over the whole period, not the stored window (review)', () => {
     const s = averageSettings(avg({ metric_window_weeks: 1, metric_target: 10 }))!
     const values = new Map<string, number[]>()

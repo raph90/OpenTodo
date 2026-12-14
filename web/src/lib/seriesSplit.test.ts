@@ -49,6 +49,14 @@ describe('This and following', () => {
     expect(draw(piece)).toEqual(['2026-10-15 19:00', '2026-10-16 19:00'])
   })
 
+  it('a habit\'s piece keeps its colour and icon unless the edit changes them (fork: habits-cards)', () => {
+    const read = series({ habit: true, habit_color: '#22c55e', habit_icon: 'book-open', recurrence: 'every day', due: { date: '2026-10-12' } } as Partial<Task>)
+    const kept = planSplit(read, '2026-10-14', { title: 'Read more' }, [read], 1000, TODAY)!
+    expect(kept.changes.find((c) => c.entityId === kept.pieceId)!.patch).toMatchObject({ habit_color: '#22c55e', habit_icon: 'book-open' })
+    const edited = planSplit(read, '2026-10-14', { habit_icon: 'leaf' }, [read], 1000, TODAY)!
+    expect(edited.changes.find((c) => c.entityId === edited.pieceId)!.patch).toMatchObject({ habit_icon: 'leaf' })
+  })
+
   it('offers no split at the current occurrence or for a completion-relative rule', () => {
     expect(splittable(study, '2026-10-12', [study], TODAY)).toBe(false)
     expect(splittable(study, '2026-10-14', [study], TODAY)).toBe(true)

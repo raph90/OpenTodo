@@ -4,7 +4,7 @@ import type { Task } from '../../lib/types'
 import { CatalogueIcon } from '../../ui'
 
 /** A title's leading emoji and the rest, "🧘 Morning stretch" → ["🧘", "Morning stretch"]. */
-const LEAD = /^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u
+const LEAD = /^(\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 function firstGrapheme(text: string): string | undefined {

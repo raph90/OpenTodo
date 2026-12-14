@@ -79,6 +79,9 @@ export function planResume(series: Task, tasks: readonly Task[], now: number, to
     created_at: now, completed_at: null, deleted_at: null, habit: true, habit_graduated_at: null,
     ...(series.habit_tiny ? { habit_tiny: series.habit_tiny } : {}),
     ...(series.habit_anchor ? { habit_anchor: series.habit_anchor } : {}),
+    // The card keeps its look (fork: habits-cards).
+    ...(series.habit_color ? { habit_color: series.habit_color } : {}),
+    ...(series.habit_icon ? { habit_icon: series.habit_icon } : {}),
     // A measured habit goes on measuring in its unit (habit-measure D1).
     ...(series.habit_measure ? { habit_measure: true, habit_unit: series.habit_unit } : {}),
     ...(series.rotation?.length ? { rotation: series.rotation } : {}),
