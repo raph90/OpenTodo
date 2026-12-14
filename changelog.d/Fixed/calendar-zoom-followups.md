@@ -1,0 +1,1 @@
+- Calendar zoom: a page-scrolling mouse wheel zooms by a sensible step, and fingers lifted outside the grid no longer stop the next pinch.
