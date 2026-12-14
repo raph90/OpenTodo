@@ -852,7 +852,7 @@ body {
   /* A tab panel or a scroll region draws its ring inside its edge, never under the tabs above it or a neighbour. */
   :where([role="tabpanel"], [data-scroll-x], [data-main-scroller], [role="region"][tabindex]):focus-visible { outline-offset: -2px; }
   /* A sidebar row's ring stays inside the row, so the sidebar's scroller never cuts it. */
-  :where([data-sidebar-scroll] :focus-visible) { outline-offset: -2px; }
+  :where([data-sidebar-scroll], [data-sidebar-pinned]) :where(:focus-visible) { outline-offset: -2px; }
   :where([data-tap]:focus-visible) { outline: none; }
 }
 
@@ -1972,6 +1972,9 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
    the scrollbar's room, so a space that overflows and one that fits lay out the same; the icon
    rail draws no scrollbar (its fades show what is hidden), so its icons stay centred. */
 [data-sidebar-scroll] { scrollbar-gutter: stable; }
+/* The pinned destinations keep the scroller's gutter, so their right edge lines up with the rows below (sidebar-pinned-destinations). */
+[data-sidebar-pinned] { overflow-y: hidden; scrollbar-gutter: stable; }
+[data-sidebar-collapsed] [data-sidebar-pinned] { scrollbar-gutter: auto; }
 [data-sidebar-collapsed] [data-sidebar-scroll] { scrollbar-width: none; }
 [data-sidebar-collapsed] [data-sidebar-scroll]::-webkit-scrollbar { display: none; }
 /* The sidebar's edge toggle (sidebar-edge-toggle D2): with a mouse, shown while the pointer is

@@ -37,6 +37,14 @@ function touchScreen() {
     return { matches, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }
   }) as typeof window.matchMedia
 }
+/** A short window (sidebar-pinned-destinations): below 640 px tall the destinations scroll with the groups. */
+function shortWindow() {
+  const before = window.matchMedia
+  window.matchMedia = ((q: string) => {
+    const matches = /min-height/.test(q) ? false : before.call(window, q).matches
+    return { matches, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }
+  }) as typeof window.matchMedia
+}
 afterEach(() => { window.matchMedia = realMatchMedia })
 
 beforeEach(async () => {
@@ -56,7 +64,8 @@ function openGroups(...ids: ('labels' | 'filters')[]) {
 
 
 describe('one scroller', () => {
-  it('everything between the workspace row and the footer scrolls as one, the destinations included (sidebar-small-screens, issue 2193)', async () => {
+  it('on a window under 640 px tall, everything between the workspace row and the footer scrolls as one, the destinations included (sidebar-small-screens, issue 2193)', async () => {
+    shortWindow()
     for (let i = 0; i < 40; i++) await createProject({ name: `Project ${i}` })
     await createLabel({ name: 'errand' })
     openGroups('labels')
@@ -96,6 +105,22 @@ const moreToggle = (root: ParentNode) => moreOf(root).querySelector<HTMLButtonEl
 describe('primary destinations and More (ux-overhaul 4.1)', () => {
   // The inline More group is the touch layout (sidebar-compact-desktop); the desktop menu is tested below.
   beforeEach(touchScreen)
+
+  it('on a desktop window 640 px tall or more, the space switch and destinations are pinned and only Favourites down scrolls (sidebar-pinned-destinations)', async () => {
+    for (let i = 0; i < 40; i++) await createProject({ name: `Project ${i}` })
+    const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+    await waitFor(() => r.container.textContent!.includes('Project 39'), 'the projects')
+    const side = r.container.querySelector('[data-sidebar]')!
+    const pinned = side.querySelector('[data-sidebar-pinned]')!
+    const scroller = side.querySelector('[data-sidebar-scroll]')!
+    expect(pinned).not.toBeNull()
+    expect(pinned.contains(side.querySelector('nav[data-sidebar-primary]'))).toBe(true)
+    expect(scroller.contains(side.querySelector('nav[data-sidebar-primary]'))).toBe(false)
+    expect(scroller.contains(side.querySelector('nav[aria-label="Projects"]'))).toBe(true)
+    // Still one scroller: the pinned block does not scroll.
+    expect([...side.querySelectorAll('*')].filter((el) => /\boverflow-y-auto\b/.test(el.className))).toHaveLength(1)
+    await r.unmount()
+  })
 
   it('on a touch screen the More group scrolls with the groups, so opening it on a short phone screen cannot squeeze the scroller away (sidebar-drawer-scroll)', async () => {
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
@@ -765,6 +790,7 @@ describe('find in the drawer and the budget (sidebar-groups 3.4)', () => {
   })
 
   it('the find field adds no scroller: the sidebar still scrolls as one', async () => {
+    shortWindow()
     for (let i = 0; i < 20; i++) await createProject({ name: `Project ${i}` })
     await createLabel({ name: 'errand' })
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
