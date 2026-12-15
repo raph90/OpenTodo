@@ -23,13 +23,14 @@ func init() {
 				"An automatic measure is recorded by OpenTodo and is refused. value is a number or text in the measure's terms (81.6, £50, 7h 20m, 40%). "+
 				"A day after today is refused. The answer gives the measure's new value.",
 			object([]string{"value"}, map[string]any{
-				"id":       map[string]any{"type": "string", "description": "Measure id. Give id or name."},
-				"name":     map[string]any{"type": "string", "description": "The measure's name or the start of a word in it (\"squat\"); refused when it matches more than one."},
-				"value":    map[string]any{"type": "string", "description": "The reading or amount, in the measure's terms: 81.6, £50, 7h 20m, 40%."},
-				"add":      map[string]any{"type": "boolean", "default": false, "description": "A counted measure only: add value to it instead of setting it."},
-				"date":     map[string]any{"type": "string", "format": "date", "description": "Local day, YYYY-MM-DD. Default: today in timezone."},
-				"note":     map[string]any{"type": "string", "maxLength": 2000, "description": "A note on the reading."},
-				"timezone": timezoneProp,
+				"id":         map[string]any{"type": "string", "description": "Measure id. Give id or name."},
+				"name":       map[string]any{"type": "string", "description": "The measure's name or the start of a word in it (\"squat\"); refused when it matches more than one."},
+				"value":      map[string]any{"type": "string", "description": "The reading or amount, in the measure's terms: 81.6, £50, 7h 20m, 40%."},
+				"add":        map[string]any{"type": "boolean", "default": false, "description": "A counted measure only: add value to it instead of setting it."},
+				"date":       map[string]any{"type": "string", "format": "date", "description": "Local day, YYYY-MM-DD. Default: today in timezone."},
+				"note":       map[string]any{"type": "string", "maxLength": 2000, "description": "A note on the reading."},
+				"reading_id": map[string]any{"type": "string", "description": "Optional id (a UUID) you choose for the new reading; refused as conflict when anything already has it."},
+				"timezone":   timezoneProp,
 			}), false, false, []string{"note"}, false)
 	}, plan: (*Registry).planRecordMeasure})
 	register(tool{def: func(Caller) Definition {
@@ -38,6 +39,7 @@ func init() {
 				"or automatic (OpenTodo records one reading a day from the user's tasks: auto_source inbox, overdue, open, done7, share7 (percent of the week's completed tasks), "+
 				"minutes7 (minutes tracked) in a scope of all, project, label or view; or since: days since the habit auto_target_id was last kept, optionally with a note containing auto_match).",
 			object([]string{"title"}, map[string]any{
+				"id":              chosenIDProp,
 				"title":           map[string]any{"type": "string", "maxLength": 140},
 				"unit":            map[string]any{"type": "string", "maxLength": 40, "description": "kg, km, £, steps… A currency symbol shows before the number."},
 				"kind":            map[string]any{"type": "string", "enum": []string{measures.KindRead, measures.KindCounted, measures.KindAutomatic}, "default": measures.KindRead},
@@ -100,7 +102,7 @@ func (d *measureData) resolveMeasure(id, name string) (opsync.Entity, error) {
 }
 
 func (r *Registry) planRecordMeasure(ctx context.Context, c Caller, a args, _ ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "name", "value", "add", "date", "note", "timezone"); err != nil {
+	if err := a.only("", "id", "name", "value", "add", "date", "note", "reading_id", "timezone"); err != nil {
 		return Plan{}, err
 	}
 	id, err := a.str("id")
@@ -162,7 +164,17 @@ func (r *Registry) planRecordMeasure(ctx context.Context, c Caller, a args, _ Ch
 	if kind == measures.KindCounted && !add {
 		mode = measures.ModeSet
 	}
-	entryID := ids.New()
+	// A chosen reading id lets `ot mcp --decrypt` seal the note for it before the call.
+	entryID := ""
+	if rid, has := a["reading_id"]; has {
+		if entryID, err = (args{"id": rid}).chosenID("reading_"); err != nil {
+			return Plan{}, err
+		}
+	}
+	chosen := entryID != ""
+	if !chosen {
+		entryID = ids.New()
+	}
 	now := r.now().UnixMilli()
 	patch := map[string]json.RawMessage{"goal_id": raw(""), "measure_id": raw(m.String("id")), "date": raw(date), "value": raw(value),
 		"mode": raw(mode), "note": raw(note), "created_at": raw(now), "deleted_at": raw(nil)}
@@ -171,8 +183,13 @@ func (r *Registry) planRecordMeasure(ctx context.Context, c Caller, a args, _ Ch
 	view := measureView(m, rs, today)
 	item := map[string]any{"id": entryID, "measure_id": m.String("id"), "untrusted_text": view["untrusted_text"], "date": date, "value": value,
 		"new_value": view["value"], "new_display": view["display"], "status": "recorded"}
-	return Plan{Result: result("record_measure", []map[string]any{item}, 1),
-		Changes: ChangeSet{{Entity: "goal_metric_entry", EntityID: entryID, Create: true, Patch: patch}}, Count: 1}, nil
+	cs := ChangeSet{{Entity: "goal_metric_entry", EntityID: entryID, Create: true, Patch: patch}}
+	if chosen {
+		if err := r.claimIDs(ctx, c, cs, map[string]bool{entryID: true}); err != nil {
+			return Plan{}, err
+		}
+	}
+	return Plan{Result: result("record_measure", []map[string]any{item}, 1), Changes: cs, Count: 1}, nil
 }
 
 // measureValueArg reads a value given as a number or as text in the measure's terms.
@@ -197,7 +214,7 @@ func measureValueArg(v json.RawMessage, m opsync.Entity) (float64, bool) {
 }
 
 func (r *Registry) planCreateMeasure(ctx context.Context, c Caller, a args, _ ChangeSet) (Plan, error) {
-	if err := a.only("", "title", "unit", "kind", "format", "places", "direction", "auto_source", "auto_scope_kind", "auto_scope_id", "auto_target_id", "auto_match"); err != nil {
+	if err := a.only("", "id", "title", "unit", "kind", "format", "places", "direction", "auto_source", "auto_scope_kind", "auto_scope_id", "auto_target_id", "auto_match"); err != nil {
 		return Plan{}, err
 	}
 	title, _, err := a.contentText(c, "title", true, 140)
@@ -263,20 +280,20 @@ func (r *Registry) planCreateMeasure(ctx context.Context, c Caller, a args, _ Ch
 	if err != nil {
 		return Plan{}, err
 	}
-	switch {
-	case kind == measures.KindAutomatic && source == "":
-		return Plan{}, argErr("auto_source: an automatic measure needs its source")
-	case kind != measures.KindAutomatic && source != "":
-		return Plan{}, argErr("auto_source: only an automatic measure has a source")
-	case source == measures.SourceSince && target == "":
-		return Plan{}, argErr("auto_target_id: since needs the habit to count from")
-	case source != "" && source != measures.SourceInbox && source != measures.SourceSince && scope == "":
+	if source != "" && source != measures.SourceInbox && source != measures.SourceSince && scope == "" {
 		scope = measures.ScopeAll
 	}
-	if scope != "" && scope != measures.ScopeAll && scopeID == "" {
-		return Plan{}, argErr("auto_scope_id: a " + scope + " scope needs its id")
+	if field, why := measures.CheckAuto(kind, source, scope, scopeID, target); field != "" {
+		return Plan{}, argErr(field + ": " + why)
 	}
-	id := ids.New()
+	id, err := a.chosenID("")
+	if err != nil {
+		return Plan{}, err
+	}
+	chosen := id != ""
+	if !chosen {
+		id = ids.New()
+	}
 	patch := map[string]json.RawMessage{"title": raw(title), "unit": raw(unit), "kind": raw(kind), "format": raw(format), "places": raw(places),
 		"direction": raw(direction), "auto_source": raw(source), "auto_scope_kind": raw(scope), "auto_match": raw(match),
 		"created_at": raw(r.now().UnixMilli()), "deleted_at": raw(nil)}
@@ -287,8 +304,13 @@ func (r *Registry) planCreateMeasure(ctx context.Context, c Caller, a args, _ Ch
 		patch["auto_target_id"] = raw(target)
 	}
 	item := map[string]any{"id": id, "untrusted_text": map[string]any{"title": title}, "kind": kind, "status": "created"}
-	return Plan{Result: result("create_measure", []map[string]any{item}, 1),
-		Changes: ChangeSet{{Entity: "measure", EntityID: id, Create: true, Patch: patch}}, Count: 1}, nil
+	cs := ChangeSet{{Entity: "measure", EntityID: id, Create: true, Patch: patch}}
+	if chosen {
+		if err := r.claimIDs(ctx, c, cs, map[string]bool{id: true}); err != nil {
+			return Plan{}, err
+		}
+	}
+	return Plan{Result: result("create_measure", []map[string]any{item}, 1), Changes: cs, Count: 1}, nil
 }
 
 // PlanMeasureReading plans POST /api/v1/measures/{id}/readings (id may be

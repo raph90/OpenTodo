@@ -2880,9 +2880,6 @@
   "Body text.": [
     "web/src/app/themes/templateText.ts"
   ],
-  "Body weight": [
-    "web/src/app/goals/MeasureForm.tsx"
-  ],
   "Bold": [
     "web/src/app/EditorChrome.tsx",
     "web/src/app/editorCommands.ts"
@@ -4537,6 +4534,10 @@
   ],
   "Corners": [
     "web/src/app/themes/EditorSections.tsx"
+  ],
+  "Corrected the reading": [
+    "web/src/app/goals/MeasurePage.tsx",
+    "web/src/lib/measureActions.ts"
   ],
   "Cost": [
     "web/src/app/FieldsDialog.tsx"
@@ -6590,6 +6591,9 @@
   "Enter an address that starts with https://, http:// or mailto:.": [
     "web/src/app/LinkDialog.tsx"
   ],
+  "Enter an amount other than zero": [
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "Enter common, organizations, consumers, a tenant ID or a domain name.": [
     "web/src/app/CalendarSyncDialogs.tsx"
   ],
@@ -7803,8 +7807,7 @@
     "web/src/app/goals/MeasuresTab.tsx"
   ],
   "From tasks": [
-    "web/src/app/goals/MeasureForm.tsx",
-    "web/src/app/goals/MeasurePage.tsx"
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "From template…": [
     "web/src/app/notes/NotesPage.tsx",
@@ -12013,9 +12016,6 @@
   "No further occurrences: the next completion ends the series.": [
     "web/src/app/RecurrenceField.tsx"
   ],
-  "No goals": [
-    "web/src/app/goals/MeasurePage.tsx"
-  ],
   "No grouping": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -13921,6 +13921,9 @@
   "OpenTodo reads {path}.": [
     "web/src/app/SsoPanel.tsx"
   ],
+  "OpenTodo records this measure itself.": [
+    "web/src/lib/goalActions.ts"
+  ],
   "OpenTodo recovery codes ({host})": [
     "web/src/app/TwoFactorPanel.tsx"
   ],
@@ -15482,8 +15485,7 @@
     "web/src/app/notes/NotePageDialog.tsx"
   ],
   "Reading": [
-    "web/src/app/goals/MeasureForm.tsx",
-    "web/src/app/goals/MeasurePage.tsx"
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Reads everything you can; every change is refused.": [
     "web/src/app/TokensSection.tsx"
@@ -16637,8 +16639,7 @@
     "web/src/app/help/HelpView.tsx"
   ],
   "Running total": [
-    "web/src/app/goals/MeasureForm.tsx",
-    "web/src/app/goals/MeasurePage.tsx"
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Running {name}…": [
     "web/src/app/RelayIndicator.tsx",
@@ -20932,6 +20933,9 @@
   ],
   "This form needs email confirmation, which this server can’t send.": [
     "web/src/lib/i18n/errors.ts"
+  ],
+  "This goal reads a habit; log the habit instead.": [
+    "web/src/lib/goalActions.ts"
   ],
   "This habit no longer exists.": [
     "web/src/app/habits/HabitPage.tsx"

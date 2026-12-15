@@ -68,15 +68,19 @@ func (c *client) measures(ctx context.Context, query string) ([]measureRow, erro
 }
 
 // resolveMeasure finds a measure by id, unique id prefix, name, or the start
-// of its name or of a word in it, as record_measure does.
+// of its name or of a word in it, as record_measure does. An exact id wins; an
+// exact name wins only when one measure has it.
 func resolveMeasure(rows []measureRow, ref string) (*measureRow, error) {
 	q := strings.ToLower(strings.TrimSpace(ref))
-	var hits []*measureRow
+	var hits, exact []*measureRow
 	for i := range rows {
 		r := &rows[i]
 		title := strings.ToLower(r.Untrusted.Title)
-		if r.ID == ref || title == q {
+		if r.ID == ref {
 			return r, nil
+		}
+		if title == q {
+			exact = append(exact, r)
 		}
 		match := strings.HasPrefix(r.ID, ref) || strings.HasPrefix(title, q)
 		for w := range strings.FieldsSeq(title) {
@@ -85,6 +89,12 @@ func resolveMeasure(rows []measureRow, ref string) (*measureRow, error) {
 		if match {
 			hits = append(hits, r)
 		}
+	}
+	if len(exact) == 1 {
+		return exact[0], nil
+	}
+	if len(exact) > 1 {
+		hits = exact
 	}
 	switch len(hits) {
 	case 0:

@@ -35,7 +35,7 @@ func Format(format, unit string, places float64, value float64) string {
 	case FormatPercent:
 		return sign + group(strconv.FormatFloat(math.Round(abs), 'f', 0, 64)) + "%"
 	}
-	s := strconv.FormatFloat(abs, 'f', Places(places), 64)
+	s := halfExpand(abs, Places(places))
 	whole, frac, _ := strings.Cut(s, ".")
 	n := group(whole)
 	if frac != "" {
@@ -153,4 +153,31 @@ func parseDuration(text string) (float64, bool) {
 func mustFloat(s string) float64 {
 	f, _ := strconv.ParseFloat(s, 64)
 	return f
+}
+
+// halfExpand writes v with n decimals, a half rounded away from zero, as the
+// web's Intl.NumberFormat does (strconv rounds a half to even: 1.25 → "1.2").
+// Like Intl it rounds the shortest decimal that reads back as v, so 9.95
+// shows as 10.0 in both.
+func halfExpand(v float64, n int) string {
+	whole, frac, _ := strings.Cut(strconv.FormatFloat(v, 'f', -1, 64), ".")
+	frac += strings.Repeat("0", n+1)
+	digits := []byte(whole + frac[:n])
+	if frac[n] >= '5' {
+		i := len(digits) - 1
+		for ; i >= 0 && digits[i] == '9'; i-- {
+			digits[i] = '0'
+		}
+		if i < 0 {
+			digits = append([]byte{'1'}, digits...)
+			whole += "0"
+		} else {
+			digits[i]++
+		}
+	}
+	w := len(digits) - n
+	if n == 0 {
+		return string(digits)
+	}
+	return string(digits[:w]) + "." + string(digits[w:])
 }

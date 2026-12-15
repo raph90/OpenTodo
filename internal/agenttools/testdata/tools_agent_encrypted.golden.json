@@ -2040,6 +2040,10 @@
             "description": "A note on the reading. This account uses end-to-end encryption: ciphertext only, an enc:v1: envelope made with the account key on the user's machine (ot mcp --decrypt does it); plaintext is refused.",
             "type": "string"
           },
+          "reading_id": {
+            "description": "Optional id (a UUID) you choose for the new reading; refused as conflict when anything already has it.",
+            "type": "string"
+          },
           "timezone": {
             "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
             "type": "string"
@@ -2120,6 +2124,10 @@
               "duration",
               "percent"
             ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Optional id (a UUID) you choose for the new item; refused as conflict when anything already has it.",
             "type": "string"
           },
           "kind": {

@@ -28,9 +28,24 @@ func TestMeasuresRoutes(t *testing.T) {
 	resp, out = e.do("POST", "/api/v1/measures", map[string]any{"title": "Savings", "unit": "£", "kind": "counted", "places": 2})
 	e.mustStatus(resp, 201, out)
 	savings := out["id"].(string)
+	// An automatic measure Count could never read is refused whole (PR #78 review).
+	for _, bad := range []map[string]any{
+		{"title": "Inbox", "kind": "automatic"},
+		{"title": "Tom", "kind": "automatic", "auto_source": "since"},
+		{"title": "Admin", "kind": "automatic", "auto_source": "overdue", "auto_scope_kind": "label"},
+	} {
+		resp, out = e.do("POST", "/api/v1/measures", bad)
+		if resp.StatusCode != 400 || errCode(out) != "invalid_input" {
+			t.Fatalf("%v: %d %v", bad, resp.StatusCode, out)
+		}
+	}
 	resp, out = e.do("POST", "/api/v1/measures", map[string]any{"title": "Inbox", "kind": "automatic", "auto_source": "inbox"})
 	e.mustStatus(resp, 201, out)
 	inbox := out["id"].(string)
+	resp, out = e.do("PATCH", "/api/v1/measures/"+inbox, map[string]any{"auto_source": "since"})
+	if resp.StatusCode != 400 || errCode(out) != "invalid_input" {
+		t.Fatalf("patch to since without a habit: %d %v", resp.StatusCode, out)
+	}
 
 	resp, out = e.do("POST", "/api/v1/measures/readings", map[string]any{"name": "squat", "value": 92.5})
 	e.mustStatus(resp, 201, out)

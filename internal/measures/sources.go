@@ -284,6 +284,24 @@ func (w *World) since(m opsync.Entity) (float64, bool) {
 			last = d
 		}
 	}
+	// A day logged short of its amount has a tally and no record (D4); a tally
+	// carries no note, so only a measure without auto_match reads it.
+	if match == "" {
+		lineage := map[string]bool{}
+		for _, t := range w.Tasks {
+			if t.String("id") == target {
+				for _, p := range opsync.Lineage(target, t, w.Tasks) {
+					lineage[p.ID] = true
+				}
+			}
+		}
+		lineage[target] = true
+		for d, v := range habits.AmountsOf(lineage, w.Tallies) {
+			if v > 0 && d <= w.Today && d > last {
+				last = d
+			}
+		}
+	}
 	if last == "" {
 		last = w.dayOf(m.Number("created_at"))
 	}
@@ -297,4 +315,22 @@ func daysBetween(from, to string) int {
 		return 0
 	}
 	return int(b.Sub(a).Hours() / 24)
+}
+
+// CheckAuto checks a measure's automatic configuration as a whole (kind,
+// source, scope and their ids), as REST and create_measure write it. It
+// answers the field at fault and why; "" when it is complete. An empty scope
+// counts as all.
+func CheckAuto(kind, source, scope, scopeID, target string) (field, why string) {
+	switch {
+	case kind == KindAutomatic && source == "":
+		return "auto_source", "an automatic measure needs its source"
+	case kind != KindAutomatic && source != "":
+		return "auto_source", "only an automatic measure has a source"
+	case source == SourceSince && target == "":
+		return "auto_target_id", "since needs the habit to count from"
+	case source != "" && scope != "" && scope != ScopeAll && scopeID == "":
+		return "auto_scope_id", "a " + scope + " scope needs its id"
+	}
+	return "", ""
 }

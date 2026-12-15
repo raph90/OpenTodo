@@ -6,7 +6,7 @@ import { toProposed } from './bulk'
 import { getDeviceId, mutate, mutateMany } from './ops'
 import { uuid } from './ids'
 import { t } from './i18n'
-import type { Measure } from './types'
+import type { Measure, GoalMetricEntry } from './types'
 
 export type MeasureInput = Pick<Measure, 'title' | 'unit' | 'kind' | 'format' | 'places' | 'direction'>
   & Partial<Pick<Measure, 'icon' | 'auto_source' | 'auto_scope_kind' | 'auto_scope_id' | 'auto_target_id' | 'auto_match'>>
@@ -42,6 +42,21 @@ export async function recordReading(measureId: string, date: string, value: numb
   const id = uuid()
   await mutate('goal_metric_entry', id, { goal_id: '', measure_id: measureId, date, value, mode: set ? 'set' : '', note, created_at: now, deleted_at: null })
   return id
+}
+
+/**
+ * Correct a reading as one undoable batch (spec: correction with Undo); returns
+ * the undo entry's id for the toast, or null when nothing changed.
+ */
+export async function correctReading(original: GoalMetricEntry, date: string, value: number, note: string): Promise<string | null> {
+  const patch: Record<string, unknown> = {}
+  if (date !== original.date) patch.date = date
+  if (value !== original.value) patch.value = value
+  if (note !== (original.note ?? '')) patch.note = note
+  if (Object.keys(patch).length === 0) return null
+  await getDeviceId()
+  const entry = await applyBatch(await toProposed([{ entity: 'goal_metric_entry', entityId: original.id, patch }]), { source: 'action', label: t('Corrected the reading') })
+  return entry?.id ?? null
 }
 
 /** Delete a reading as one undoable batch; returns the undo entry's id for the toast. */

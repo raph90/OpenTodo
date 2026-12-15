@@ -251,6 +251,42 @@
       "value": 81.6,
       "locale": "de",
       "expect": "81,6 kg"
+    },
+    {
+      "name": "an exact half rounds away from zero",
+      "format": "number",
+      "unit": "kg",
+      "places": 1,
+      "value": 1.25,
+      "locale": "en",
+      "expect": "1.3 kg"
+    },
+    {
+      "name": "an exact half at two places",
+      "format": "number",
+      "unit": "",
+      "places": 2,
+      "value": 0.125,
+      "locale": "en",
+      "expect": "0.13"
+    },
+    {
+      "name": "a half in its shortest form rounds up",
+      "format": "number",
+      "unit": "",
+      "places": 1,
+      "value": 9.95,
+      "locale": "en",
+      "expect": "10.0"
+    },
+    {
+      "name": "a half carries into the whole",
+      "format": "number",
+      "unit": "",
+      "places": 0,
+      "value": 99.5,
+      "locale": "en",
+      "expect": "100"
     }
   ],
   "parse": [

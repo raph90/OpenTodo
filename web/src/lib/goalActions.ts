@@ -2,6 +2,7 @@
 // through mutate or mutateMany (the op log), works offline, and clamps sub-goal dates in
 // the same batch when a parent's dates narrow.
 import { db } from './db'
+import { t } from './i18n'
 import { nameId, uuid } from './ids'
 import { isHabitNumber } from './measures'
 import { mutate, mutateMany, type Change } from './ops'
@@ -131,7 +132,10 @@ export async function logGoalMetric(goalOrId: string | Pick<Goal, 'id' | 'metric
   // The stored goal, not the caller's copy: its measure may have just been made (measures D3).
   const goalId = typeof goalOrId === 'string' ? goalOrId : goalOrId.id
   const goal = (await db.goals.get(goalId)) ?? (typeof goalOrId === 'string' ? { id: goalId, metric_measure_id: null } : goalOrId)
-  const measureId = goal.metric_measure_id && !isHabitNumber(goal.metric_measure_id) ? goal.metric_measure_id : null
+  // A habit's number is worked out from the habit, an automatic measure is recorded by the server (measures D4, D5).
+  if (isHabitNumber(goal.metric_measure_id)) throw new Error(t('This goal reads a habit; log the habit instead.'))
+  const measureId = goal.metric_measure_id || null
+  if (measureId && (await db.measures.get(measureId))?.kind === 'automatic') throw new Error(t('OpenTodo records this measure itself.'))
   await mutateMany([{
     entity: 'goal_metric_entry',
     entityId: id,
@@ -142,6 +146,7 @@ export async function logGoalMetric(goalOrId: string | Pick<Goal, 'id' | 'metric
 
 // Do not overwrite another device's changes to fields the user left alone.
 export async function editGoalMetric(original: GoalMetricEntry, date: string, value: number, note: string): Promise<void> {
+  if (original.measure_id && (await db.measures.get(original.measure_id))?.kind === 'automatic') throw new Error(t('OpenTodo records this measure itself.'))
   const patch: Record<string, unknown> = {}
   if (date !== original.date) patch.date = date
   if (value !== original.value) patch.value = value

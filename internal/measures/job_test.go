@@ -211,3 +211,44 @@ func TestMinutesTracked(t *testing.T) {
 	e.tick()
 	e.want("u1", "mins", "2026-12-15", 90)
 }
+
+// A day logged short of an amount habit's target leaves a tally and no
+// record: days since still counts from it (D4; PR #78 review).
+func TestDaysSinceAPartialAmount(t *testing.T) {
+	e := newJobEnv(t)
+	e.task("u1", "read", map[string]any{"habit": true, "recurrence": "every day", "due": day("2026-12-15"), "habit_amount": 30})
+	e.put("u1", "habit_tally", "tally-1", map[string]any{"series_id": "read", "date": "2026-12-12", "device": "dev", "count": 10, "created_at": 1})
+	e.measure("u1", "since-read", map[string]any{"auto_source": SourceSince, "auto_target_id": "read"})
+	e.tick()
+	e.want("u1", "since-read", "2026-12-15", 3)
+}
+
+// A measure Count refuses (its saved view is gone) waits for the next day
+// instead of keeping the job due every pass (PR #78 review).
+func TestAnUnreadableMeasureWaitsForTheNextDay(t *testing.T) {
+	e := newJobEnv(t)
+	e.measure("u1", "gone", map[string]any{"auto_source": SourceOpen, "auto_scope_kind": ScopeView, "auto_scope_id": "no-such-view"})
+	e.tick()
+	at, ok, err := e.svc.NextDue(context.Background())
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if !at.After(e.clock) {
+		t.Fatalf("due again at %v, the same moment", at)
+	}
+}
+
+// Thirty measures catching up seven days write 1,260 ops: more than one
+// ApplyStrict call takes, so they go in batches and every reading lands.
+func TestACatchUpLargerThanOneBatch(t *testing.T) {
+	e := newJobEnv(t)
+	created := e.clock.AddDate(0, 0, -10).UnixMilli()
+	for i := range 30 {
+		e.measure("u1", "m"+string(rune('a'+i%26))+string(rune('a'+i/26)), map[string]any{"auto_source": SourceOpen, "auto_scope_kind": ScopeAll, "created_at": created})
+	}
+	if n := e.tick(); n != 30*7 {
+		t.Fatalf("wrote %d readings, want %d", n, 30*7)
+	}
+	e.want("u1", "mda", "2026-12-09", 0)
+	e.want("u1", "mdb", "2026-12-15", 0)
+}

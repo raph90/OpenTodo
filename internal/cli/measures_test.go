@@ -45,3 +45,21 @@ func TestMeasuresCommands(t *testing.T) {
 		t.Fatal("--add on a read measure was accepted")
 	}
 }
+
+// Two measures named Savings: the name alone is ambiguous and refused, the id
+// still works (PR #78 review).
+func TestResolveMeasureRefusesADuplicateName(t *testing.T) {
+	rows := make([]measureRow, 3)
+	for i, r := range []struct{ id, title string }{{"m1", "Savings"}, {"m2", "Savings"}, {"m3", "Sleep"}} {
+		rows[i].ID, rows[i].Untrusted.Title = r.id, r.title
+	}
+	if _, err := resolveMeasure(rows, "savings"); err == nil || !strings.Contains(err.Error(), "more than one") {
+		t.Fatalf("got %v, want an ambiguous-name error", err)
+	}
+	if r, err := resolveMeasure(rows, "m2"); err != nil || r.ID != "m2" {
+		t.Fatalf("by id: %v %v", r, err)
+	}
+	if r, err := resolveMeasure(rows, "sleep"); err != nil || r.ID != "m3" {
+		t.Fatalf("unique name: %v %v", r, err)
+	}
+}

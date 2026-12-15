@@ -74,3 +74,36 @@ func TestHabitNumberVectors(t *testing.T) {
 		})
 	}
 }
+
+// A day logged short of its amount has a tally and no record: the history
+// starts there, as on the web (PR #78 review).
+func TestHabitSeriesStartsOnAPartialDay(t *testing.T) {
+	const id = "read-1"
+	series := ent(map[string]any{"id": id, "recurrence": "every day", "due": map[string]string{"date": "2026-12-15"}, "habit": true,
+		"habit_amount": 30, "habit_unit": "min", "completed_at": nil, "deleted_at": nil})
+	tally := ent(map[string]any{"id": "t1", "series_id": id, "date": "2026-12-13", "device": "d", "count": 10, "deleted_at": nil})
+	ref, _ := ParseHabitRef("habit:" + id + ":amount:1")
+	got := HabitSeries(ref, series, []opsync.Entity{series}, "2026-12-15", habits.Options{Tallies: []opsync.Entity{tally}}, "")
+	if len(got) == 0 || got[0].Date != "2026-12-13" || got[0].Value != 10 {
+		t.Fatalf("got %+v, want a first reading of 10 on 2026-12-13", got)
+	}
+}
+
+// A measured day changed to skipped keeps its old habit_value on the record:
+// it no longer counts, as the web's dayValuesOf leaves it out.
+func TestHabitValueLeavesOutASkippedDay(t *testing.T) {
+	const id = "weigh-1"
+	series := ent(map[string]any{"id": id, "recurrence": "every day", "due": map[string]string{"date": "2026-12-15"}, "habit": true,
+		"habit_measure": true, "completed_at": nil, "deleted_at": nil})
+	rec := func(d string, v float64, skipped bool) opsync.Entity {
+		return ent(map[string]any{"id": opsync.OccurrenceID(id, d), "series_id": id, "due": map[string]string{"date": d},
+			"completed_at": 100, "skipped": skipped, "habit_value": v})
+	}
+	tasks := []opsync.Entity{series, rec("2026-12-13", 82, false), rec("2026-12-14", 99, true)}
+	ref, _ := ParseHabitRef("habit:" + id + ":value")
+	for _, r := range HabitSeries(ref, series, tasks, "2026-12-15", habits.Options{}, "") {
+		if r.Date == "2026-12-14" {
+			t.Fatalf("a skipped day reads %v", r.Value)
+		}
+	}
+}

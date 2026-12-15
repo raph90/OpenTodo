@@ -172,7 +172,8 @@ export function goalChart(
       let sum = 0
       if (live.length) actual.push({ date: start, value: 0 })
       for (const e of live) {
-        sum += e.value
+        // A counted measure's set value starts the sum again, as the scorer does (measures D2).
+        sum = e.mode === 'set' ? e.value : sum + e.value
         if (e.date! < start) {
           actual[0].value = sum
           continue

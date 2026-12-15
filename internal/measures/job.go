@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/digest"
@@ -23,6 +24,27 @@ type Service struct {
 	now  func() time.Time
 	zone func(ctx context.Context, uid string) *time.Location
 	log  *slog.Logger
+
+	// unreadable holds, per measure id, the owner's day on which Count refused it
+	// (a deleted or encrypted view, an encrypted match): it waits for the next day
+	// instead of being retried every pass (PR #78 review).
+	mu         sync.Mutex
+	unreadable map[string]string
+}
+
+func (s *Service) skipToday(o owner, m opsync.Entity) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.unreadable[m.String("id")] == o.today
+}
+
+func (s *Service) markUnreadable(o owner, m opsync.Entity) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.unreadable == nil {
+		s.unreadable = map[string]string{}
+	}
+	s.unreadable[m.String("id")] = o.today
 }
 
 // New builds the service; now and log may be nil.
@@ -126,6 +148,9 @@ func (s *Service) NextDue(ctx context.Context) (time.Time, bool, error) {
 	var next time.Time
 	for _, o := range owners {
 		for _, m := range o.measures {
+			if s.skipToday(o, m) {
+				continue
+			}
 			days, err := s.missing(ctx, o, m)
 			if err != nil {
 				return time.Time{}, false, err
@@ -170,6 +195,9 @@ func (s *Service) record(ctx context.Context, o owner) (int, error) {
 	nowMS := s.now().UnixMilli()
 	n := 0
 	for _, m := range o.measures {
+		if s.skipToday(o, m) {
+			continue
+		}
 		days, err := s.missing(ctx, o, m)
 		if err != nil || len(days) == 0 {
 			if err != nil {
@@ -184,6 +212,7 @@ func (s *Service) record(ctx context.Context, o owner) (int, error) {
 		}
 		value, ok := w.Count(m)
 		if !ok {
+			s.markUnreadable(o, m)
 			continue
 		}
 		for _, d := range days {
@@ -196,24 +225,34 @@ func (s *Service) record(ctx context.Context, o owner) (int, error) {
 			n++
 		}
 	}
-	if len(ops) == 0 {
+	// ApplyStrict takes at most maxBatchOps ops; a reading's ops stay together,
+	// and each batch that lands is kept even if a later one fails (PR #78 review).
+	if n == 0 {
 		return 0, nil
 	}
-	res, err := s.sync.ApplyStrict(ctx, o.uid, ops)
-	if err != nil {
-		return 0, err
-	}
-	if res.Applied > 0 {
-		s.sync.NotifyApplied(res, opsync.MeasuresDevice)
+	per := len(ops) / n // every reading writes the same fields
+	for len(ops) > 0 {
+		end := min(len(ops), maxBatchOps/per*per)
+		res, err := s.sync.ApplyStrict(ctx, o.uid, ops[:end])
+		if err != nil {
+			return 0, err
+		}
+		if res.Applied > 0 {
+			s.sync.NotifyApplied(res, opsync.MeasuresDevice)
+		}
+		ops = ops[end:]
 	}
 	return n, nil
 }
+
+// maxBatchOps stays under ApplyStrict's limit of 1,000 ops a call.
+const maxBatchOps = 900
 
 // world reads what an owner's measures count.
 func (s *Service) world(ctx context.Context, o owner) (*World, error) {
 	w := &World{Me: o.uid, Today: o.today, Zone: o.loc, DayStart: o.dayStart, WeekStart: o.week, Now: s.now()}
 	for entity, dst := range map[string]*[]opsync.Entity{"task": &w.Tasks, "project": &w.Projects, "label": &w.Labels,
-		"section": &w.Sections, "field": &w.Fields, "view": &w.Views, "time_entry": &w.Entries} {
+		"section": &w.Sections, "field": &w.Fields, "view": &w.Views, "time_entry": &w.Entries, "habit_tally": &w.Tallies} {
 		rows, err := s.sync.List(ctx, o.uid, entity, false)
 		if err != nil {
 			return nil, err

@@ -5,6 +5,7 @@
 import { addDaysISO } from './dateParts'
 import { habitValues } from './goalAverage'
 import { habitGoal, habitRowsOf, habitStats, measureUnit, type HabitOptions } from './habits'
+import { lineageOf } from './lineage'
 import { isRecordOf, recordDate } from './recurring'
 import { keptRate } from './trends'
 import type { GoalMetricEntry, HabitTally, Measure, Task } from './types'
@@ -53,8 +54,9 @@ export function habitNumberMeasure(series: Task, ref: HabitRef): Pick<Measure, '
 }
 
 /** The rows and tallies of a habit as they stood at the end of `date`. */
-function asOf(series: Task, rows: readonly Task[], tallies: readonly HabitTally[], date: string): { series: Task; rows: Task[]; tallies: HabitTally[] } {
-  const kept = rows.filter((t) => !(isRecordOf(series.id, t) && (recordDate(t) ?? '') > date))
+function asOf(series: Task, ids: readonly string[], rows: readonly Task[], tallies: readonly HabitTally[], date: string): { series: Task; rows: Task[]; tallies: HabitTally[] } {
+  // Records after that day, of any piece of the habit's lineage, had not happened yet.
+  const kept = rows.filter((t) => !(ids.some((id) => isRecordOf(id, t)) && (recordDate(t) ?? '') > date))
   const next = addDaysISO(date, 1)
   // The current occurrence then was after that day: the next day, or the real one if earlier.
   const due = series.due?.date && series.due.date < next ? series.due : { ...(series.due ?? { date: next }), date: next }
@@ -88,14 +90,16 @@ function numberOn(series: Task, rows: readonly Task[], ref: HabitRef, date: stri
   }
 }
 
-/** The first day a habit has a record: where its history starts. */
-function firstDay(series: Task, rows: readonly Task[]): string | null {
+/**
+ * The first day a habit has anything logged: where its history starts. Records of
+ * every piece of its lineage count (a resumed habit keeps its past), and so do
+ * live tallies (a day logged short of its amount has no record).
+ */
+function firstDay(ids: readonly string[], rows: readonly Task[], tallies: readonly HabitTally[]): string | null {
   let first: string | null = null
-  for (const t of rows) {
-    if (t.deleted_at || !isRecordOf(series.id, t)) continue
-    const d = recordDate(t)
-    if (d && (!first || d < first)) first = d
-  }
+  const see = (d: string | null | undefined) => { if (d && (!first || d < first)) first = d }
+  for (const t of rows) if (!t.deleted_at && ids.some((id) => isRecordOf(id, t))) see(recordDate(t))
+  for (const x of tallies) if (!x.deleted_at && x.count > 0 && ids.includes(x.series_id)) see(x.date)
   return first
 }
 
@@ -115,14 +119,20 @@ export function habitNumberSeries(
   const rows = habitRowsOf(tasks)(series)
   const all = [series, ...rows.filter((r) => r.id !== series.id)]
   const tallies = [...(opts.tallies ?? [])]
-  const start = [firstDay(series, rows), from].filter((d): d is string => !!d).sort().pop()
+  const ids = lineageOf(series, tasks).map((p) => p.task.id)
+  const start = [firstDay(ids, rows, tallies), from].filter((d): d is string => !!d).sort().pop()
   if (!start || start > today) return []
   const out: GoalMetricEntry[] = []
   const refText = habitRef(ref.seriesId, ref.number, ref.weeks)
   for (let d = start; d <= today; d = addDaysISO(d, 1)) {
     const value = d === today
       ? numberOn(series, all, ref, d, today, opts)
-      : (() => { const a = asOf(series, all, tallies, d); return numberOn(a.series, a.rows, ref, d, d, { ...opts, tallies: a.tallies }) })()
+      : (() => {
+        const a = asOf(series, ids, all, tallies, d)
+        // A past day is over: a rate counts its last day as missed if it was, as
+        // a clock on the next day sees it; only the real today is still open.
+        return numberOn(a.series, a.rows, ref, d, ref.number === 'rate' ? addDaysISO(d, 1) : d, { ...opts, tallies: a.tallies })
+      })()
     if (value === null) continue
     out.push({
       id: `${refText}:${d}`, goal_id: '', date: d, value, note: '', measure_id: refText, mode: '',

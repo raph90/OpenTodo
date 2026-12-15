@@ -9,7 +9,7 @@ import { TrendPair } from '../TrendChange'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { averageSettings } from '../../lib/goalAverage'
-import { goalHistory } from '../../lib/measures'
+import { goalHistory, isHabitNumber } from '../../lib/measures'
 import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -186,7 +186,8 @@ export function GoalPage({ id }: { id: string }) {
 
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />
-        : goal.metric_kind && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today} />}
+        : goal.metric_kind && !isHabitNumber(goal.metric_measure_id) && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today}
+          recordable={model.measures.find((m) => m.id === goal.metric_measure_id)?.kind !== 'automatic'} />}
 
       {subGoals.length > 0 && (
         <section aria-label={t('Sub-goals')}>

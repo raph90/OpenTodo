@@ -133,7 +133,13 @@ func measureView(m opsync.Entity, rs []measures.Reading, today string) map[strin
 	if kind == measures.KindAutomatic {
 		out["source"], out["scope"], out["scope_id"] = m.String("auto_source"), m.String("auto_scope_kind"), m.String("auto_scope_id")
 	}
-	addValue(out, kind, rs, today, format, unit, places)
+	// An encrypted unit stays out of display, which is not untrusted_text: the
+	// number alone, the unit in untrusted_text (ot mcp --decrypt opens it there).
+	shownUnit := unit
+	if e2ee.IsCiphertext(m.String("unit")) {
+		shownUnit = ""
+	}
+	addValue(out, kind, rs, today, format, shownUnit, places)
 	return out
 }
 

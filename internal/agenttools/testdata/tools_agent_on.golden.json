@@ -2135,6 +2135,10 @@
             "maxLength": 2000,
             "type": "string"
           },
+          "reading_id": {
+            "description": "Optional id (a UUID) you choose for the new reading; refused as conflict when anything already has it.",
+            "type": "string"
+          },
           "timezone": {
             "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
             "type": "string"
@@ -2216,6 +2220,10 @@
               "duration",
               "percent"
             ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Optional id (a UUID) you choose for the new item; refused as conflict when anything already has it.",
             "type": "string"
           },
           "kind": {

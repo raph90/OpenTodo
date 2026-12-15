@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/OpenTodoApp/opentodo/internal/agenttools"
@@ -28,6 +29,13 @@ func (s *Server) registerMeasureRoutes(mux *routes) {
 }
 
 func (s *Server) handleListMeasures(w http.ResponseWriter, r *http.Request) {
+	// rows=1: the stored rows, as GET /api/v1/{collection} gives any other
+	// entity, which `ot mcp --decrypt` opens on an encrypted account.
+	if r.URL.Query().Get("rows") == "1" {
+		r.SetPathValue("collection", "measures")
+		s.handleList(w, r)
+		return
+	}
 	out, err := s.agentTools.MeasuresRoute(r.Context(), userFrom(r.Context()).ID, "", habitQuery(r, map[string]string{"timezone": "timezone"}))
 	if err != nil {
 		s.writeAgentError(w, err)
@@ -62,9 +70,10 @@ func (s *Server) handleRecordMeasure(w http.ResponseWriter, r *http.Request) {
 	}
 	if v, ok := body["value"]; ok {
 		// REST takes a number; text in the measure's terms is accepted too.
+		// As plain decimal text, so 1e3 reads as 1000 (measures.Parse takes no exponent).
 		var n float64
 		if json.Unmarshal(v, &n) == nil {
-			body["value"] = mustJSON(strings.TrimSpace(string(v)))
+			body["value"] = mustJSON(strconv.FormatFloat(n, 'f', -1, 64))
 		}
 	} else {
 		writeError(w, http.StatusBadRequest, "invalid_input", "value: is required")
@@ -98,7 +107,7 @@ func agentRecordMeasureCalls(id string, body map[string]json.RawMessage) []agent
 	if v, ok := args["value"]; ok {
 		var n float64
 		if json.Unmarshal(v, &n) == nil {
-			args["value"] = mustJSON(strings.TrimSpace(string(v)))
+			args["value"] = mustJSON(strconv.FormatFloat(n, 'f', -1, 64))
 		}
 	}
 	if id != "" {
@@ -141,6 +150,27 @@ func measureWriteOK(w http.ResponseWriter, body map[string]json.RawMessage, exis
 			writeError(w, http.StatusBadRequest, "invalid_input", "measure.places must be a whole number from 0 to 3")
 			return false
 		}
+	}
+	// The automatic configuration as it will stand after the write: the body
+	// over the stored measure. A measure Count can't read never gets readings.
+	merged := func(key string) string {
+		if raw, has := body[key]; has {
+			var v string
+			_ = json.Unmarshal(raw, &v)
+			return v
+		}
+		if existing != nil {
+			return existing.String(key)
+		}
+		return ""
+	}
+	kind := merged("kind")
+	if kind == "" {
+		kind = measures.KindRead
+	}
+	if field, why := measures.CheckAuto(kind, merged("auto_source"), merged("auto_scope_kind"), merged("auto_scope_id"), merged("auto_target_id")); field != "" {
+		writeError(w, http.StatusBadRequest, "invalid_input", "measure."+field+": "+why)
+		return false
 	}
 	return true
 }

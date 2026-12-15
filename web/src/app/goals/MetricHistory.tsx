@@ -12,6 +12,8 @@ interface Props {
   goal: Goal
   today: string
   entries: GoalMetricEntry[]
+  /** False for a goal on an automatic measure: its readings can be deleted, not recorded or changed (measures D4). */
+  recordable?: boolean
 }
 
 function EntryForm({ goal, today, entry, close }: Omit<Props, 'entries'> & { entry?: GoalMetricEntry; close?: () => void }) {
@@ -71,13 +73,13 @@ function EntryForm({ goal, today, entry, close }: Omit<Props, 'entries'> & { ent
   )
 }
 
-export function MetricHistory({ goal, entries, today }: Props) {
+export function MetricHistory({ goal, entries, today, recordable = true }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const active = entries.some((entry) => entry.id === editing)
   return (
     <section className="mb-6" aria-label={t('Metric history')}>
       <h2 className="mb-2 text-meta font-medium text-muted">{t('Metric history')}</h2>
-      <EntryForm goal={goal} today={today} />
+      {recordable && <EntryForm goal={goal} today={today} />}
       <ul className="mt-3 space-y-1">
         {entries.map((entry) => (
           <li key={entry.id}>
@@ -88,7 +90,9 @@ export function MetricHistory({ goal, entries, today }: Props) {
                 <span className="shrink-0 tabular-nums text-muted">{entry.date}</span>
                 <span className="font-medium tabular-nums text-default">{goal.metric_unit === DURATION_UNIT ? formatMinutes(entry.value) : `${entry.value} ${goal.metric_unit}`}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{entry.note}</span>
-                <Button type="button" size="sm" variant="ghost" disabled={active} onClick={() => setEditing(entry.id)}>{t('Edit')}</Button>
+                {recordable
+                  ? <Button type="button" size="sm" variant="ghost" disabled={active} onClick={() => setEditing(entry.id)}>{t('Edit')}</Button>
+                  : <Button type="button" size="sm" variant="ghost" onClick={() => act(deleteGoalMetric(entry.id))}>{t('Delete')}</Button>}
               </div>
             )}
           </li>

@@ -56,6 +56,21 @@ describe('a habit number\'s history', () => {
     expect(rate.at(-1)?.value).toBeCloseTo(83.3, 1)
   })
 
+  it('counts a past window\'s missed last day in its kept rate', () => {
+    // Kept 12-02 to 12-07, missed 12-08: the week ending 12-08 kept 6 of 7.
+    const rows = [series, ...['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'].map((d) => rec(d))]
+    const rate = habitNumberSeries({ seriesId: 'h', number: 'rate', weeks: 1 }, rows, TODAY)
+    expect(rate.find((r) => r.date === '2026-12-08')?.value).toBeCloseTo(85.7, 1)
+  })
+
+  it('starts on a day logged short of its amount, which has a tally and no record', () => {
+    const read = task({ id: 'r', title: 'Read', habit: true, recurrence: 'every day', due: { date: TODAY }, habit_amount: 30, habit_unit: 'min' } as Partial<Task>)
+    const tallies = [{ id: 't1', series_id: 'r', date: '2026-12-13', device: 'd', count: 10, created_at: 1, deleted_at: null, _clock: {} }]
+    const s = habitNumberSeries({ seriesId: 'r', number: 'amount', weeks: 1 }, [read], TODAY, { tallies } as never)
+    expect(s[0]).toMatchObject({ date: '2026-12-13', value: 10 })
+    expect(s.at(-1)?.value).toBe(10)
+  })
+
   it('gives a goal on Call mum › strength the strength its page shows', () => {
     const rows = year(['2026-12-01', '2026-12-05'])
     const goal = {

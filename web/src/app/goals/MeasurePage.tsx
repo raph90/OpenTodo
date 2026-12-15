@@ -4,12 +4,11 @@
 // a habit number are recorded by OpenTodo, so they have no input.
 import { useState, type FormEvent } from 'react'
 import { addDaysISO, formatShort } from '../../lib/dates'
-import { editGoalMetric } from '../../lib/goalActions'
 import { measureChart } from '../../lib/goalChart'
 import { DURATION_UNIT } from '../../lib/goals'
 import { habitNumberMeasure, habitNumberSeries, parseHabitRef } from '../../lib/habitNumbers'
 import { currentLocale, t } from '../../lib/i18n'
-import { deleteMeasure, deleteReading, recordReading } from '../../lib/measureActions'
+import { correctReading, deleteMeasure, deleteReading, recordReading } from '../../lib/measureActions'
 import { formatMeasure, measureChange, measureReadings, measureValueAt, parseMeasure, runningValues, shownAs } from '../../lib/measures'
 import type { GoalMetricEntry, Measure } from '../../lib/types'
 import { Button, EmptyState, ErrorText, Input, MenuItem, PageBody, PageHeader } from '../../ui'
@@ -44,6 +43,8 @@ function RecordForm({ measure, m, today }: { measure: Measure; m: Shown; today: 
     e?.preventDefault()
     const value = parseMeasure(m, text, currentLocale())
     if (value === null) return setError(t('Not a number'))
+    // An amount of nothing records nothing; Set to zero is a value (spec: Recording readings).
+    if (counted && !set && value === 0) return setError(t('Enter an amount other than zero'))
     if (!date || date > today) return setError(t('Choose today or an earlier day'))
     act((async () => {
       await recordReading(measure.id, date, value, note.trim(), counted && set)
@@ -80,16 +81,21 @@ function readingText(m: Shown, r: GoalMetricEntry): string {
 
 function EditReading({ m, reading, today, close }: { m: Shown; reading: GoalMetricEntry; today: string; close: () => void }) {
   const [date, setDate] = useState(reading.date ?? today)
-  const [text, setText] = useState(formatMeasure(m, reading.value, currentLocale()))
+  const shown = formatMeasure(m, reading.value, currentLocale())
+  const [text, setText] = useState(shown)
   const [note, setNote] = useState(reading.note ?? '')
   const [error, setError] = useState<string>()
   return (
     <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
       e.preventDefault()
-      const value = parseMeasure(m, text, currentLocale())
+      // An untouched value keeps every stored digit: the field shows it rounded.
+      const value = text === shown ? reading.value : parseMeasure(m, text, currentLocale())
       if (value === null) return setError(t('Not a number'))
       if (!date || date > today) return setError(t('Choose today or an earlier day'))
-      act(editGoalMetric(reading, date, value, note).then(close))
+      act(correctReading(reading, date, value, note).then((undo) => {
+        if (undo) showUndoToast(t('Corrected the reading'), undo)
+        close()
+      }))
     }}>
       <Input autoFocus type="date" aria-label={t('Date')} required max={today} value={date} onChange={(e) => setDate(e.target.value)} className="w-40" />
       <Input aria-label={t('Value')} required value={text} onChange={(e) => { setText(e.target.value); setError(undefined) }} className="w-32" aria-invalid={!!error || undefined} />
@@ -102,6 +108,7 @@ function EditReading({ m, reading, today, close }: { m: Shown; reading: GoalMetr
   )
 }
 
+/** `editable`: readings can be changed; an automatic measure's can only be deleted (spec: Recording readings). */
 function History({ m, readings, today, editable }: { m: Shown; readings: readonly GoalMetricEntry[]; today: string; editable: boolean }) {
   const [editing, setEditing] = useState<string | null>(null)
   const newest = [...readings].reverse()
@@ -117,7 +124,9 @@ function History({ m, readings, today, editable }: { m: Shown; readings: readonl
                 <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(r.date ?? '')}</span>
                 <span className="font-medium tabular-nums text-default">{readingText(m, r)}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{r.note}</span>
-                {editable && <Button type="button" size="sm" variant="ghost" disabled={editing !== null} onClick={() => setEditing(r.id)}>{t('Edit')}</Button>}
+                {editable
+                  ? <Button type="button" size="sm" variant="ghost" disabled={editing !== null} onClick={() => setEditing(r.id)}>{t('Edit')}</Button>
+                  : <Button type="button" size="sm" variant="ghost" onClick={() => act(deleteReading(r.id).then((undo) => showUndoToast(t('Deleted the reading'), undo)))}>{t('Delete')}</Button>}
               </div>
             )}
           </li>
