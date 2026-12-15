@@ -1,6 +1,6 @@
 // A habit's own block on the calendar (fork: habit-calendar-menu): its menu at a
 // right-click, Shift+F10, the menu key or a finger's still long press (calendar-open-fixes);
-// a finger's double tap opens the habit, as a double-click does. A long press that moves drags.
+// a tap or double-click opens the habit. A long press that moves drags.
 import { Suspense, useState } from 'react'
 import { lazy } from '../../lib/lazy'
 import { resettable } from '../../lib/moduleState'

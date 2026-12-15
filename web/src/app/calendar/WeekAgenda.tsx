@@ -1,4 +1,4 @@
-import { tapTask } from './doubleTap'
+import { tapTask } from './tapTask'
 import { use, useState } from 'react'
 import type { DayData } from '../../lib/calendarDays'
 import { formatDateParts } from '../../lib/dates'

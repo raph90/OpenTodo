@@ -1,7 +1,7 @@
 // The Day and Week grid columns (OpenSpec `time-blocking`): the hour gutter, each
 // day's header with capacity and unscheduled lane, and the day column with its
 // task blocks, calendar events, "+N" overflow lists, ghosts and the now line.
-import { tapTask } from './doubleTap'
+import { tapTask } from './tapTask'
 import { useRef } from 'react'
 import { DAY_MINUTES, dayLoad, DEFAULT_BLOCK_MINUTES, MIN_BLOCK_MINUTES, SLOT_MINUTES, slotFromOffset, type GridPrefs } from '../../lib/calendar'
 import type { DayData } from '../../lib/calendarDays'
@@ -298,7 +298,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         if (pj) {
           // A projected occurrence (series-occurrences D3): read-only, in the overlap layout like an event.
           // Dragged by an editor, it moves this occurrence alone (series-exceptions D4).
-          return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block" onSelect={onSelect}
+          return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block"
             className={draggingId === b.id ? 'opacity-40' : selectedId === b.id ? 'ring-2 ring-accent' : ''} // tone-lint-allow: dragged block ghost
             onDrag={(e) => onDragStart(e, { taskId: pj.projection.id, habitDate: pj.projection.instance || pj.projection.movableReminder ? pj.projection.date : undefined, kind: 'move', grabOffset: e.clientY - e.currentTarget.getBoundingClientRect().top })} style={{
             top: b.start * pxm, height: Math.max(MIN_BLOCK_MINUTES * pxm, (b.end - b.start) * pxm),
@@ -375,7 +375,7 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
   const ghost = dragging ? 'opacity-40' : '' // tone-lint-allow: the dragged block's ghost
   const lines = blockTitleLines(height)
   // A habit's block: its menu (fork: habit-calendar-menu) on a long press, a right-click or the keyboard;
-  // a finger's double tap opens the habit, as a double-click does (calendar-open-fixes).
+  // a tap or double-click opens the habit.
   const habit = useHabitBlockMenu(task)
   return (
     <>

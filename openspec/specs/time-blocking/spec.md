@@ -542,31 +542,39 @@ Where the panel slot covers the calendar (below 1024 px), tapping a task in the 
 - **WHEN** on a 1280 px screen the user taps a task in the planning list
 - **THEN** no placement starts and dragging it onto a time still plans it
 
-### Requirement: A second tap opens a calendar task
-On a touch screen, a second tap on the same task in the calendar (a Day or Week block, a lane or overflow row, Week's agenda or a Month row) within 350 ms of the first SHALL open the task as a double-click does; a habit's block, and one of today's habit instances, SHALL open as a double-click or click does, and its menu SHALL open on a finger's long press released without moving, a right-click and the keyboard; a long press that moves still drags it, and one released without moving SHALL move nothing. The first tap SHALL select it as before. A tap SHALL count as a touch when its pointer down came from a finger, whatever the browser reports for the click itself (Safari and the iOS app). A tap on another task, or a second tap later than that, SHALL only select. Mouse and pen clicks SHALL be unchanged.
-
-#### Scenario: Double-tap a block
-- **WHEN** the user taps a task's block in Week on a phone and taps it again at once
-- **THEN** the task opens
-
-#### Scenario: Double-tap on an iPhone
-- **WHEN** the user double-taps a task's block in Safari on an iPhone, whose click carries no pointer type
-- **THEN** the task opens
-
-#### Scenario: Double-tap a habit
-- **WHEN** the user double-taps a habit's block in Day on a phone
-- **THEN** the habit's page opens, as a double-click opens it on a computer
-
-#### Scenario: Hold a habit still
-- **WHEN** the user holds a finger still on a habit's block for half a second and lifts it
-- **THEN** the habit's menu opens where the finger lifted and the habit keeps its time
-
-#### Scenario: Slow taps
-- **WHEN** the second tap comes a second after the first
-- **THEN** the task stays selected and does not open
-
 ### Requirement: Remember grid zoom
 Day and Week SHALL share one device-local hour height between 24 and 192 CSS pixels, defaulting to 48. Wheel, pinch, Safari gestures and the existing menu SHALL share the same scale without changing a drag in flight.
 #### Scenario: Return to the grid
 - **WHEN** a person zooms the grid and returns after the setting is saved
 - **THEN** the saved hour height is restored and other calendar preferences remain unchanged
+
+### Requirement: One tap opens a calendar item
+One tap SHALL open a Calendar task in blocks, lanes, multi-day bars, slot rows, overflow rows, Week agenda and Month rows. Tapping a habit block or instance SHALL open its habit. A touch press SHALL count even if the click reports a mouse or no pointer type. Mouse, pen and keyboard behavior SHALL stay unchanged. A still long press on a habit block SHALL open its menu on release, as shall right-click and keyboard menu commands. Moving a held block SHALL retain drag behavior.
+
+#### Scenario: Tap a task on an iPhone
+- **WHEN** a finger taps a Week task once and Safari reports a mouse click or omits the pointer type
+- **THEN** the task opens
+
+#### Scenario: Tap one of several habit times
+- **WHEN** a person taps the afternoon instance in Day
+- **THEN** the habit opens without a check-in
+
+#### Scenario: Hold a habit still
+- **WHEN** a person holds a habit block still for half a second and lifts their finger
+- **THEN** the menu opens at release and the habit keeps its time
+
+#### Scenario: Tap a task block
+- **WHEN** a person taps a Day task once
+- **THEN** its task view opens
+
+#### Scenario: Tap a habit block
+- **WHEN** a person taps a Week habit block once
+- **THEN** the habit opens
+
+#### Scenario: Slow taps
+- **WHEN** a person returns to Calendar and taps another task a second later
+- **THEN** the other task opens immediately
+
+#### Scenario: Tap a task in a slot
+- **WHEN** a person taps the task title in a slot
+- **THEN** the task opens without being completed

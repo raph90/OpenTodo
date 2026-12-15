@@ -12,6 +12,7 @@ import { createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { occurrenceId } from '../lib/ids'
 import { createSlot } from '../lib/slots'
 import { click, key, minWidthPx, render, visibleText, waitFor } from '../ui/test-utils'
+import { openedTask, resetTaskPage } from './taskPage.testkit'
 import { CalendarView } from './CalendarView'
 import { closePanelIfStale, resetPanel } from './panel'
 import { navigate, useRoute } from './router'
@@ -70,6 +71,18 @@ async function slotWith(n: number, over: { start?: string; minutes?: number; tit
 }
 
 describe('a slot on the grid', () => {
+  it('one tap opens a slotted task on a phone', async () => {
+    viewport(390)
+    const { ids: [id] } = await slotWith(1)
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    const row = () => r.container.querySelector(`[data-slot-row="${id}"]`)
+    await waitFor(() => !!row(), 'the task')
+    await act(async () => { row()!.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch' })) })
+    expect(openedTask()).toBe(id)
+    await r.unmount()
+    resetTaskPage()
+  })
+
   it('"Ten small tasks, one block": one block, the rows that fit and +n; no blocks or lane rows for the ten', async () => {
     const { id, ids } = await slotWith(10)
     const r = await render(<Calendar />)

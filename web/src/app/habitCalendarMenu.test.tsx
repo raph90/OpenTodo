@@ -122,16 +122,11 @@ describe('The habit\'s own block', () => {
     await r.unmount()
   })
 
-  it('a finger\'s double tap opens the habit, as a double-click does; one tap only selects (calendar-open-fixes)', async () => {
+  it('one tap on a habit block opens the habit', async () => {
     const id = await habit()
     const r = await week(id)
-    const tap = () => act(async () => { r.container.querySelector(`[data-block="${id}"]`)!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
-    await tap()
-    await flush()
-    expect(items()).toEqual([])
-    expect(openedTask()).toBeNull()
-    await tap()
-    await waitFor(() => openedTask() !== null, 'the habit opened')
+    await act(async () => { r.container.querySelector(`[data-block="${id}"]`)!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+    await waitFor(() => openedTask() === id, 'the habit opened')
     expect(items()).toEqual([])
     await r.unmount()
   })
@@ -349,15 +344,10 @@ describe('A habit\'s instance blocks', () => {
     }
   })
 
-  it('a finger\'s double tap opens the instance as a click does; a still hold opens its menu (calendar-open-fixes)', async () => {
+  it('one tap on an instance opens its habit and a still hold opens its menu', async () => {
     const { id, r } = await instanceHabit()
-    const tap = () => act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
-    await tap()
-    await flush()
-    expect(items()).toEqual([])
-    expect(openedTask()).toBeNull()
-    await tap()
-    await waitFor(() => openedTask() !== null, 'the instance opened')
+    await act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+    await waitFor(() => openedTask() === id, 'the instance opened')
     expect(items()).toEqual([])
     const el = block(id, '13:00')!
     await act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: 10 })) })
@@ -419,7 +409,7 @@ describe('A habit\'s instance blocks', () => {
       await r.unmount()
     })
 
-    // Ruling R12 (fork habit-calendar-menu): on touch a long press drags an instance block, a double tap opens its menu.
+    // Ruling R12 (fork habit-calendar-menu): on touch a long press drags an instance block, a still hold opens its menu.
     it('a finger\'s long press lifts the block and moves that instance; no menu opens', async () => {
       const { id, r } = await instanceHabit('day')
       layout(13 * 60, T)
