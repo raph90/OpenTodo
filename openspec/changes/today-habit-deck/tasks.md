@@ -39,7 +39,7 @@
 
 ## 4. Skipped / Failed on the Habits screen
 
-- [ ] 4.1 `useDoneSplit` splits `done` (kept or tiny) from `settled` (skipped or failed), and a titled `SettledGroup` with its own session fold replaces `DoneToday` on `HabitsScreen`, `HabitBoard` and `PhoneHabits` (D7). Verify with tests in `habitsScreen.test.tsx` and `phoneHabits.test.tsx`: skipped → Skipped / Failed, failed → Skipped / Failed with a cross, kept → Done today, marked while open → stays, no skips → no group.
+- [x] 4.1 `useDoneSplit` splits `done` (kept or tiny) from `settled` (skipped or failed), and a titled `SettledGroup` with its own session fold replaces `DoneToday` on `HabitsScreen`, `HabitBoard` and `PhoneHabits` (D7). Verify with tests in `habitsScreen.test.tsx` and `phoneHabits.test.tsx`: skipped → Skipped / Failed, failed → Skipped / Failed with a cross, kept → Done today, marked while open → stays, no skips → no group.
 
 ## 5. Docs, screens and checks
 

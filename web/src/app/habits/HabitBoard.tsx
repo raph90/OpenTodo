@@ -155,7 +155,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   )
 }
 
-export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done = [] }: {
+export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done = [], settled = [] }: {
   groups: readonly { g: HabitGroup; items: readonly Task[] }[]
   rowsOf: (t: Task) => readonly Task[]
   hue: (t: Task) => HueName
@@ -165,6 +165,8 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done =
   instances?: InstancesView
   /** Habits done or skipped today, folded at the end (fork: habits-done-today). */
   done?: readonly Task[]
+  /** Habits skipped or failed today, folded after them (today-habit-deck D7). */
+  settled?: readonly Task[]
 }) {
   const days = useMemo(() => {
     const d = new Date(`${today}T00:00:00Z`)
@@ -182,9 +184,11 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done =
           </ul>
         </section>
       ))}
-      <DoneToday habits={done} className="mt-2" listClassName="space-y-2">
-        {(x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} />}
-      </DoneToday>
+      {(['done', 'settled'] as const).map((kind) => (
+        <DoneToday key={kind} kind={kind} habits={kind === 'done' ? done : settled} className="mt-2" listClassName="space-y-2">
+          {(x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} />}
+        </DoneToday>
+      ))}
     </div>
   )
 }

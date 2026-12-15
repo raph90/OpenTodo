@@ -322,3 +322,55 @@ describe('the week\'s change on the board', () => {
     await r.unmount()
   })
 })
+
+// Skipped or failed today get their own folded group after Done today (today-habit-deck D7).
+describe('Skipped / Failed', () => {
+  async function settledScreen(w: number) {
+    width = w
+    const { skipToday } = await import('../../lib/habitActions')
+    const read = await habit('Read', 'every day', '2026-11-11')
+    await completeTask(read, { today: '2026-11-11' })
+    const run = await habit('Run', 'every day', '2026-11-11')
+    await skipToday(run, { today: '2026-11-11' })
+    const journal = await habit('Journal', 'every day', '2026-11-11')
+    await skipToday(journal, { today: '2026-11-11', failed: true })
+    const stretch = await habit('Stretch', 'every day', '2026-11-11')
+    const r = await render(<HabitsScreen />)
+    const group = (k: string) => document.querySelector<HTMLElement>(`[data-habit-group="${k}"]`)
+    await waitFor(() => !!group('settled') && !!group('done'), 'the groups')
+    return { r, group, read, run, journal, stretch }
+  }
+
+  it('on the board, a kept habit is under Done today and skipped or failed ones under Skipped / Failed, its own fold', async () => {
+    const { r, group, read, run, journal } = await settledScreen(1280)
+    expect(group('settled')!.textContent).toContain('Skipped / Failed')
+    expect(group('settled')!.textContent).toContain('2')
+    expect(group('done')!.textContent).toContain('1')
+    await click(group('settled')!.querySelector<HTMLElement>('button')!)
+    await waitFor(() => !!group('settled')!.querySelector(`[data-board-row="${journal}"]`), 'unfolded')
+    expect(group('settled')!.querySelector(`[data-board-row="${run}"]`)).not.toBeNull()
+    expect(group('settled')!.querySelector(`[data-board-row="${read}"]`)).toBeNull()
+    expect(cell(journal, '2026-11-11')!.querySelector('[data-ring="failed"]')).not.toBeNull()
+    // Done today keeps its own fold.
+    expect(group('done')!.querySelector(`[data-board-row="${read}"]`)).toBeNull()
+    await r.unmount()
+  })
+
+  it('on a narrow screen too; one skipped while looking stays until the screen opens again; none, no group', async () => {
+    const { r, group, stretch } = await settledScreen(390)
+    expect(group('settled')).not.toBeNull()
+    const { skipToday } = await import('../../lib/habitActions')
+    const inPart = () => [...document.querySelectorAll<HTMLElement>('[data-habit-group]')].filter((g) => g.dataset.habitGroup !== 'settled' && g.dataset.habitGroup !== 'done').some((g) => g.textContent?.includes('Stretch'))
+    expect(inPart()).toBe(true)
+    await act(async () => { await skipToday(stretch, { today: '2026-11-11' }) })
+    await waitFor(() => group('settled')!.textContent!.includes('2'), 'still two')
+    expect(inPart()).toBe(true)
+    await r.unmount()
+    await db.tasks.clear()
+    await habit('Walk', 'every day', '2026-11-11')
+    const again = await render(<HabitsScreen />)
+    await waitFor(() => document.body.textContent!.includes('Walk'), 'the list')
+    expect(group('settled')).toBeNull()
+    await again.unmount()
+  })
+})
