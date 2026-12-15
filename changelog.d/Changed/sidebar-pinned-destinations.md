@@ -1,0 +1,1 @@
+- On a desktop, the Tasks/Notes/Habits/Goals switch and the destinations stay pinned at the top of the sidebar; only Favourites and below scroll.
