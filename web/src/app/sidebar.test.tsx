@@ -165,6 +165,27 @@ describe('primary destinations and More (ux-overhaul 4.1)', () => {
     }
   })
 
+  it('a pixel lost to rounding once pinned does not unpin: the layout settles (sidebar-pinned-destinations, review)', async () => {
+    // Unpinned the room reads 200 px; pinned, rounding makes it 199 px.
+    const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+    const oh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { return this.querySelector(':scope > [data-space-switch]') ? 250 : 0 } })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() {
+      if (!this.hasAttribute('data-sidebar-scroll')) return 0
+      return this.parentElement?.querySelector(':scope > [data-sidebar-pinned]') ? 199 : 450
+    } })
+    try {
+      const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+      await flush()
+      await flush()
+      expect(r.container.querySelector('[data-sidebar-pinned]')).not.toBeNull()
+      await r.unmount()
+    } finally {
+      restore('clientHeight', ch)
+      restore('offsetHeight', oh)
+    }
+  })
+
   it('on a touch screen the More group scrolls with the groups, so opening it on a short phone screen cannot squeeze the scroller away (sidebar-drawer-scroll)', async () => {
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
     await waitFor(() => !!r.container.querySelector('[data-testid="sidebar-more"] button[aria-expanded]'), 'the More group')

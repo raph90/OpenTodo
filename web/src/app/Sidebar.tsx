@@ -37,11 +37,13 @@ import { type GroupId, useSidebarGroups } from './useSidebarGroups'
 const PIN_QUERY = '(min-height: 40rem)'
 /** The least room the scroller keeps for Favourites and the groups while the destinations are pinned: about six rows. */
 const PIN_ROOM_PX = 200
+/** How far under PIN_ROOM_PX the room may fall before pinned destinations unpin. */
+const PIN_SLACK_PX = 8
 
 /**
  * Whether pinning the destinations leaves the scroller PIN_ROOM_PX. The scroller's room with
- * them pinned is its height when pinned, and its height less theirs when not, so the answer is
- * the same either way and the layout does not flip. Before a measurement (or without layout,
+ * them pinned is its height when pinned, and its height less theirs when not; with the slack
+ * below, rounding in either cannot make the layout flip. Before a measurement (or without layout,
  * as in tests) the window's height decides.
  */
 function useRoomToPin(scroller: RefObject<HTMLDivElement | null>, top: RefObject<HTMLDivElement | null>, tall: boolean): boolean {
@@ -51,7 +53,9 @@ function useRoomToPin(scroller: RefObject<HTMLDivElement | null>, top: RefObject
     if (!s || !t || typeof ResizeObserver === 'undefined') return
     const measure = () => {
       if (!s.clientHeight) return
-      setRoom((s.contains(t) ? s.clientHeight - t.offsetHeight : s.clientHeight) >= PIN_ROOM_PX)
+      const r = s.contains(t) ? s.clientHeight - t.offsetHeight : s.clientHeight
+      // Hysteresis: once pinned, unpin only well under the line, so rounding in either measurement cannot flip it back and forth.
+      setRoom((was) => r >= (was ? PIN_ROOM_PX - PIN_SLACK_PX : PIN_ROOM_PX))
     }
     const ro = new ResizeObserver(measure)
     ro.observe(s); ro.observe(t)
