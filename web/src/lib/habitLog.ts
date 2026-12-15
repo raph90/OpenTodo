@@ -11,10 +11,11 @@ import { planActOn } from './seriesPlan'
 import type { HabitTally, Task } from './types'
 
 /** What a past day can be set to (habits-home D6). */
-export type DayChoice = 'done' | 'tiny' | 'skipped' | 'clear'
+/** `failed`: a skip that counts against the habit (habit-failed D1). */
+export type DayChoice = 'done' | 'tiny' | 'skipped' | 'failed' | 'clear'
 
 /**
- * Setting a past scheduled day (D6): Done, Tiny and Skipped write that date's
+ * Setting a past scheduled day (D6): Done, Tiny, Skipped and Failed write that date's
  * record (the derived id of the piece whose range holds it) without moving the
  * series; Clear tombstones it so the day reads as missed. On an amount habit
  * Clear also zeroes the day's `tallies` (as a Subtract does), since the day
@@ -42,7 +43,7 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
     }
     return changes.length ? changes : null
   }
-  const state = { completed_at: now, skipped: choice === 'skipped', tiny: choice === 'tiny' }
+  const state = { completed_at: now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny: choice === 'tiny' }
   if (existing) return [{ entity: 'task', entityId: id, patch: state }]
   return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today), ...state } }]
 }
@@ -66,7 +67,7 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
     return cs
   }
   if (due && (date === due || (date === today && due < today))) {
-    const plan = planActOn(due < today ? standOn(series, today, today) : series, null, state === 'skipped' ? { kind: 'skip' } : { kind: 'complete', tiny: state === 'tiny' }, tasks, now, today)
+    const plan = planActOn(due < today ? standOn(series, today, today) : series, null, state === 'skipped' || state === 'failed' ? { kind: 'skip', failed: state === 'failed' } : { kind: 'complete', tiny: state === 'tiny' }, tasks, now, today)
     if (!plan) return 'invalid_input'
     if (plan.end) return [{ entity: 'task', entityId: series.id, patch: { completed_at: now, tiny: state === 'tiny' } }]
     return withNote(plan.changes, plan.recordId)

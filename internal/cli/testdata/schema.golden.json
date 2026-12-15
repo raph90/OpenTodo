@@ -799,7 +799,7 @@
     },
     {
       "name": "habits log",
-      "summary": "log a habit for today or an earlier day (done unless --tiny, --skip or --clear) and print its new kept and strength",
+      "summary": "log a habit for today or an earlier day (done unless --tiny, --skip, --fail or --clear) and print its new kept and strength",
       "args": [
         {
           "name": "ref",
@@ -821,7 +821,12 @@
         {
           "name": "skip",
           "type": "bool",
-          "description": "skip the day (keeps the streak)"
+          "description": "skip the day (excused: keeps the streak)"
+        },
+        {
+          "name": "fail",
+          "type": "bool",
+          "description": "mark the day failed (breaks the streak, counts against the habit)"
         },
         {
           "name": "clear",

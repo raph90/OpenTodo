@@ -494,11 +494,14 @@ async function reopenLastInstance(series: Task, today: string, now: number): Pro
     ...planMovedReminder(series.id, today, last.id, moved, remindBeforeOf(series, day.reminders), own, now)]
 }
 
-/** Skip today (habits-complete D5): the current occurrence skipped as a repeating task's Skip does, with an Undo offer. */
-export async function skipToday(seriesId: string, opts: { now?: number; today?: string } = {}) {
+/**
+ * Skip today (habits-complete D5): the current occurrence skipped as a repeating task's Skip does, with an Undo offer.
+ * `failed` marks it failed instead (habit-failed D1): the same move, a day that counts against the habit.
+ */
+export async function skipToday(seriesId: string, opts: { now?: number; today?: string; failed?: boolean } = {}) {
   const series = await db.tasks.get(seriesId)
   const day = series ? await instanceDay(series, opts.today ?? logicalToday()) : null
   // A habit made of instances: its moved instances' one-off reminders go in the skip's batch (D5).
   const quiet = day ? movedQuiet(day.records, day.reminders, opts.now ?? Date.now()) : []
-  return actOnOccurrenceUndoable(seriesId, null, { kind: 'skip' }, quiet.length ? { ...opts, also: async () => quiet } : opts)
+  return actOnOccurrenceUndoable(seriesId, null, { kind: 'skip', failed: opts.failed }, quiet.length ? { ...opts, also: async () => quiet } : opts)
 }

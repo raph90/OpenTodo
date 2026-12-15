@@ -250,7 +250,9 @@ const (
 	LogDone    = "done"
 	LogTiny    = "tiny"
 	LogSkipped = "skipped"
-	LogClear   = "clear"
+	// LogFailed is a skip that counts against the habit (habit-failed D1).
+	LogFailed = "failed"
+	LogClear  = "clear"
 )
 
 // Errors of PlanLog; callers turn them into their own codes.
@@ -310,7 +312,7 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		}
 		return []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}, nil
 	}
-	patch := map[string]json.RawMessage{"completed_at": opsync.JSONOf(now), "skipped": opsync.JSONOf(state == LogSkipped), "tiny": opsync.JSONOf(state == LogTiny)}
+	patch := map[string]json.RawMessage{"completed_at": opsync.JSONOf(now), "skipped": opsync.JSONOf(state == LogSkipped || state == LogFailed), "failed": opsync.JSONOf(state == LogFailed), "tiny": opsync.JSONOf(state == LogTiny)}
 	if note != "" {
 		patch["description"] = opsync.JSONOf(note)
 	}
@@ -334,10 +336,10 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 // moving the series, through the planner every writer shares (opsync.PlanActOn).
 func planCurrent(id string, row opsync.Entity, tasks []opsync.Entity, state, note string, now int64, today string) ([]Write, error) {
 	kind := "complete"
-	if state == LogSkipped {
+	if state == LogSkipped || state == LogFailed {
 		kind = "skip"
 	}
-	plan, err := opsync.PlanActOn(id, row, "", opsync.OccurrenceAction{Kind: kind}, tasks, now, today)
+	plan, err := opsync.PlanActOn(id, row, "", opsync.OccurrenceAction{Kind: kind, Failed: state == LogFailed}, tasks, now, today)
 	if errors.Is(err, opsync.ErrNotRecurring) || errors.Is(err, opsync.ErrNotAnOccurrence) {
 		return nil, ErrNotADay
 	}

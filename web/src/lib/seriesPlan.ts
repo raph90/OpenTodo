@@ -29,7 +29,8 @@ export function planDetach(series: Task, now: number, today: string, tasks: Iter
 export type OccurrenceAction =
   /** `tiny`: a habit logged as its tiny version (habits-home D5), set on the record in the same batch. */
   | { kind: 'complete'; tiny?: boolean }
-  | { kind: 'skip' }
+  /** `failed`: a habit day marked failed (habit-failed D1), a skip that counts against the habit. */
+  | { kind: 'skip'; failed?: boolean }
   | { kind: 'move'; due: Due }
   | { kind: 'edit'; patch: Record<string, unknown> }
   | { kind: 'detach' }
@@ -100,6 +101,8 @@ export function planActOn(
     if (changes?.kind === 'roll' && action.kind === 'complete' && action.tiny) changes.changes[0].patch.tiny = true
     if (changes) return changes.kind === 'roll' ? { recordId, existed: false, base, changes: changes.changes } : { recordId, existed: false, base, changes: [], end: true }
     const skip = planSkip(series, rule, now, today, list)
+    // The habit's record leads planSkip's changes (a plain series writes only its move).
+    if (skip && series.habit && action.kind === 'skip' && action.failed) skip[0].patch.failed = true
     return skip ? { recordId, existed: false, base, changes: skip } : null
   }
   const changes: Change[] = [{ entity: 'task', entityId: recordId, patch: { ...base, ...state } }]
@@ -117,8 +120,8 @@ export function planActOn(
 /** The fields an action writes on a record. */
 function statePatch(action: OccurrenceAction, now: number): Record<string, unknown> {
   switch (action.kind) {
-    case 'complete': return { completed_at: now, skipped: false }
-    case 'skip': return { completed_at: now, skipped: true }
+    case 'complete': return { completed_at: now, skipped: false, failed: false }
+    case 'skip': return { completed_at: now, skipped: true, failed: !!action.failed }
     case 'move': return { due: action.due }
     case 'edit': return { ...action.patch }
     case 'detach': return {}

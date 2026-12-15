@@ -103,6 +103,33 @@ func TestSkipToday(t *testing.T) {
 	}
 }
 
+// habit-failed: failing today moves the habit on like a skip, a past day takes the mark
+// in place, and done afterwards clears it.
+func TestFailHabit(t *testing.T) {
+	f := habitFixture(t)
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "read", "state": "failed"})
+	today := opsync.OccurrenceID("read", "2026-10-12")
+	if rec := f.get("u1", today); rec == nil || string(rec["skipped"]) != "true" || string(rec["failed"]) != "true" || opsync.IsNull(rec["completed_at"]) {
+		t.Fatalf("today's record = %v", rec)
+	}
+	if s := f.get("u1", "read"); string(s["due"]) != `{"date":"2026-10-13"}` {
+		t.Fatalf("series due = %s", s["due"])
+	}
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "read", "state": "done"})
+	if rec := f.get("u1", today); string(rec["skipped"]) != "false" || string(rec["failed"]) != "false" {
+		t.Fatalf("done after failed = %v", rec)
+	}
+	past := opsync.OccurrenceID("run", "2026-10-09")
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "run", "date": "2026-10-09", "state": "failed"})
+	if rec := f.get("u1", past); rec == nil || string(rec["skipped"]) != "true" || string(rec["failed"]) != "true" {
+		t.Fatalf("past record = %v", rec)
+	}
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "run", "date": "2026-10-09", "state": "skipped"})
+	if rec := f.get("u1", past); string(rec["skipped"]) != "true" || string(rec["failed"]) != "false" {
+		t.Fatalf("skipped after failed = %v", rec)
+	}
+}
+
 func TestLogHabitRefusals(t *testing.T) {
 	f := habitFixture(t)
 	before := f.opsOn("task")
