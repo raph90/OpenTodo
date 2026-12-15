@@ -64,14 +64,4 @@ describe('an untimed habit in the calendar', () => {
     expect((await getTask(id))?.due?.time).toBeUndefined()
     await r.unmount()
   })
-
-  it('an untimed habit still on a missed day, placed today, has its block at the placed time', async () => {
-    const id = await createTask({ title: 'Journal', due: { date: '2026-10-13' }, recurrence: 'every day' })
-    await updateTask(id, { habit: true })
-    await placeHabit(id, '10:00', { today: DAY })
-    const r = await render(<CalendarView mode="day" />)
-    await waitFor(() => !!r.container.querySelector(`[data-drop-day="${DAY}"] [data-projected]`), 'today\'s block on the grid')
-    expect(r.container.querySelector(`[data-drop-lane="${DAY}"] [data-projected]`)).toBeNull()
-    await r.unmount()
-  })
 })

@@ -107,14 +107,8 @@ function useProjections({ on, raw, viewed, projects, keeps, today, from, to, zon
  */
 export function useCalendarProjections(args: Omit<Parameters<typeof useProjections>[0], 'on'> & { hueOf: (task: Task) => HueName; own?: { drawn: Task[]; shown: Task[] } }) {
   const on = useCalendarProjectionsOn()
-  const { projections: raw, moved } = useProjections({ ...args, on })
+  const { projections, moved } = useProjections({ ...args, on })
   const { viewed, hueOf, own: tasks, today } = args
-  // Today's occurrence of an untimed habit still standing on a missed day, placed today: at its placed time.
-  const projections = useMemo(() => raw.map((p) => {
-    if (!p.habit || p.date !== today || p.time) return p
-    const time = moved(p.seriesId, '')
-    return time ? { ...p, time } : p
-  }), [raw, today, moved])
   const hue = useCallback((p: Projection) => { const series = viewed.get(p.seriesId); return series ? hueOf(series) : undefined }, [viewed, hueOf])
   const own = useMemo(() => {
     const place = (rows: Task[]) => withoutInstanceHabits(rows, projections, today).map((task) => {
