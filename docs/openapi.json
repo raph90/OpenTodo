@@ -393,6 +393,13 @@
           "metric_kind": {
             "type": "string"
           },
+          "metric_measure_id": {
+            "description": "The measure the goal's number is read from (OpenSpec change measures, D3): a measure id, a habit number \"habit:\u003ctask\u003e:\u003cnumber\u003e[:\u003cweeks\u003e]\", or null while the goal still reads its own entries.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "metric_source": {
             "description": "The Average metric's settings (OpenSpec change goal-average-metric, D1): \"\" (by hand) or \"habit\" with the habit series; \"\" (not yet saved with them), \"day\" or \"week\"; \"sum\" or \"mean\" within a day or week; the number an empty day or week counts as, or null to leave it out.",
             "type": "string"
@@ -526,6 +533,16 @@
             "description": "The goal metric entry's id.",
             "type": "string"
           },
+          "measure_id": {
+            "description": "The measure this entry is a reading of (OpenSpec change measures, D1), and whether it sets the value (\"\") or adds an amount (\"add\", counted measures only).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
           "note": {
             "type": "string"
           },
@@ -624,6 +641,79 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "Measure": {
+        "description": "measure: a number the owner tracks (OpenSpec change measures, D2), read by goals and later stats. Its readings are goal_metric_entry rows with its measure_id. Personal scope, unique id on the server.",
+        "properties": {
+          "auto_match": {
+            "type": "string"
+          },
+          "auto_scope_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auto_scope_kind": {
+            "type": "string"
+          },
+          "auto_source": {
+            "description": "An automatic measure's source and scope (D4).",
+            "type": "string"
+          },
+          "auto_target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "number"
+          },
+          "deleted_at": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "direction": {
+            "type": "string"
+          },
+          "format": {
+            "description": "\"number\" (with places decimals), \"duration\" (minutes) or \"percent\".",
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The measure's id.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "\"read\", \"counted\" or \"automatic\".",
+            "type": "string"
+          },
+          "places": {
+            "type": "number"
+          },
+          "position": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
         "type": "object"
       },
       "Note": {
@@ -14141,6 +14231,8 @@
                       "deleted_at": 1794906000000,
                       "goal_id": "00000000-0000-4000-8000-000000000001",
                       "id": "00000000-0000-4000-8000-000000000001",
+                      "measure_id": "00000000-0000-4000-8000-000000000001",
+                      "mode": "example",
                       "note": "example",
                       "position": 1,
                       "value": 1
@@ -14188,6 +14280,8 @@
                 "date": "2026-11-20",
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
+                "measure_id": "00000000-0000-4000-8000-000000000001",
+                "mode": "example",
                 "note": "example",
                 "position": 1,
                 "value": 1
@@ -14212,6 +14306,15 @@
                     ]
                   },
                   "goal_id": {
+                    "type": "string"
+                  },
+                  "measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
                     "type": "string"
                   },
                   "note": {
@@ -14240,6 +14343,8 @@
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "measure_id": "00000000-0000-4000-8000-000000000001",
+                  "mode": "example",
                   "note": "example",
                   "position": 1,
                   "value": 1
@@ -14317,6 +14422,8 @@
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "measure_id": "00000000-0000-4000-8000-000000000001",
+                  "mode": "example",
                   "note": "example",
                   "position": 1,
                   "value": 1
@@ -14361,6 +14468,8 @@
                 "date": "2026-11-20",
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
+                "measure_id": "00000000-0000-4000-8000-000000000001",
+                "mode": "example",
                 "note": "example",
                 "position": 1,
                 "value": 1
@@ -14385,6 +14494,15 @@
                     ]
                   },
                   "goal_id": {
+                    "type": "string"
+                  },
+                  "measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
                     "type": "string"
                   },
                   "note": {
@@ -14413,6 +14531,8 @@
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "measure_id": "00000000-0000-4000-8000-000000000001",
+                  "mode": "example",
                   "note": "example",
                   "position": 1,
                   "value": 1
@@ -14462,6 +14582,7 @@
                       "metric_group": "example",
                       "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                       "metric_kind": "example",
+                      "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                       "metric_source": "example",
                       "metric_start": 1,
                       "metric_target": 1,
@@ -14528,6 +14649,7 @@
                 "metric_group": "example",
                 "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                 "metric_kind": "example",
+                "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                 "metric_source": "example",
                 "metric_start": 1,
                 "metric_target": 1,
@@ -14594,6 +14716,12 @@
                   },
                   "metric_kind": {
                     "type": "string"
+                  },
+                  "metric_measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "metric_source": {
                     "type": "string"
@@ -14683,6 +14811,7 @@
                   "metric_group": "example",
                   "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                   "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
@@ -14779,6 +14908,7 @@
                   "metric_group": "example",
                   "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                   "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
@@ -14842,6 +14972,7 @@
                 "metric_group": "example",
                 "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                 "metric_kind": "example",
+                "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                 "metric_source": "example",
                 "metric_start": 1,
                 "metric_target": 1,
@@ -14908,6 +15039,12 @@
                   },
                   "metric_kind": {
                     "type": "string"
+                  },
+                  "metric_measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "metric_source": {
                     "type": "string"
@@ -14997,6 +15134,7 @@
                   "metric_group": "example",
                   "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                   "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
@@ -26297,6 +26435,422 @@
           "Your account and credentials"
         ],
         "x-opentodo-policy": "signed-in.session-only.recent"
+      }
+    },
+    "/api/v1/measures": {
+      "get": {
+        "operationId": "getMeasures",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "measures": [
+                    {
+                      "auto_match": "example",
+                      "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                      "auto_scope_kind": "example",
+                      "auto_source": "example",
+                      "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                      "created_at": 1794906000000,
+                      "deleted_at": 1794906000000,
+                      "direction": "example",
+                      "format": "example",
+                      "icon": "example",
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "kind": "example",
+                      "places": 1,
+                      "position": 1,
+                      "title": "Buy paint for the fence",
+                      "unit": "example"
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "measures": {
+                      "items": {
+                        "$ref": "#/components/schemas/Measure"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "measures"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List measures",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "operationId": "postMeasures",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "auto_match": "example",
+                "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                "auto_scope_kind": "example",
+                "auto_source": "example",
+                "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "direction": "example",
+                "format": "example",
+                "icon": "example",
+                "kind": "example",
+                "places": 1,
+                "position": 1,
+                "title": "Buy paint for the fence",
+                "unit": "example"
+              },
+              "schema": {
+                "properties": {
+                  "auto_match": {
+                    "type": "string"
+                  },
+                  "auto_scope_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "auto_scope_kind": {
+                    "type": "string"
+                  },
+                  "auto_source": {
+                    "type": "string"
+                  },
+                  "auto_target_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "places": {
+                    "type": "number"
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "auto_match": "example",
+                  "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                  "auto_scope_kind": "example",
+                  "auto_source": "example",
+                  "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "direction": "example",
+                  "format": "example",
+                  "icon": "example",
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "kind": "example",
+                  "places": 1,
+                  "position": 1,
+                  "title": "Buy paint for the fence",
+                  "unit": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Measure"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a measure",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/measures/{id}": {
+      "delete": {
+        "operationId": "deleteMeasuresById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a measure",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "get": {
+        "operationId": "getMeasuresById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "auto_match": "example",
+                  "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                  "auto_scope_kind": "example",
+                  "auto_source": "example",
+                  "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "direction": "example",
+                  "format": "example",
+                  "icon": "example",
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "kind": "example",
+                  "places": 1,
+                  "position": 1,
+                  "title": "Buy paint for the fence",
+                  "unit": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Measure"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get a measure",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "patch": {
+        "operationId": "patchMeasuresById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "auto_match": "example",
+                "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                "auto_scope_kind": "example",
+                "auto_source": "example",
+                "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "direction": "example",
+                "format": "example",
+                "icon": "example",
+                "kind": "example",
+                "places": 1,
+                "position": 1,
+                "title": "Buy paint for the fence",
+                "unit": "example"
+              },
+              "schema": {
+                "properties": {
+                  "auto_match": {
+                    "type": "string"
+                  },
+                  "auto_scope_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "auto_scope_kind": {
+                    "type": "string"
+                  },
+                  "auto_source": {
+                    "type": "string"
+                  },
+                  "auto_target_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "places": {
+                    "type": "number"
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "auto_match": "example",
+                  "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                  "auto_scope_kind": "example",
+                  "auto_source": "example",
+                  "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "direction": "example",
+                  "format": "example",
+                  "icon": "example",
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "kind": "example",
+                  "places": 1,
+                  "position": 1,
+                  "title": "Buy paint for the fence",
+                  "unit": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Measure"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update a measure",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
       }
     },
     "/api/v1/members/{id}/mfa/reset": {
@@ -57840,6 +58394,13 @@
         "url": "https://open-todo.app/docs/api/#maps"
       },
       "name": "Maps"
+    },
+    {
+      "description": "The Measures routes.",
+      "externalDocs": {
+        "url": "https://open-todo.app/docs/api/#measures"
+      },
+      "name": "Measures"
     },
     {
       "description": "A person's delivery channels: ntfy, Pushover, Gotify, or a signed webhook (OpenSpec `notification-channels`; guide: [notification-channels.md](https://open-todo.app/docs/notification-channels/)). Every `/api/v1/notification-channels` route answers `404 channels_disabled` while the owner's switch is off; these routes and the setting answer `403 demo_restricted` on the public demo. Channels are server data: never operations, never synced or exported, and their tokens, user keys and signing secrets live in `\u003cdata\u003e/secrets/notification-channels.json` only.",

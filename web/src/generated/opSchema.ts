@@ -2,7 +2,7 @@
 // Declare a field in internal/sync/ops.go, then run
 // UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema
 import type {
-  Attachment, Comment, CustomTheme, Due, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
+  Attachment, Comment, CustomTheme, Due, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
 } from '../lib/types'
 
 /**
@@ -1468,6 +1468,12 @@ export interface GoalFields {
   metric_combine?: string
   metric_fill?: number | null
   /**
+   * The measure the goal's number is read from (OpenSpec change measures,
+   * D3): a measure id, a habit number "habit:<task>:<number>[:<weeks>]",
+   * or null while the goal still reads its own entries.
+   */
+  metric_measure_id?: string | null
+  /**
    * The goal's description (OpenSpec change goal-description): Markdown in
    * description, the mergeable document in notes_doc, written as a pair, as
    * on tasks, projects and notes.
@@ -1505,6 +1511,40 @@ export interface GoalMetricEntryFields {
   date?: string | null
   value?: number
   note?: string
+  /**
+   * The measure this entry is a reading of (OpenSpec change measures, D1),
+   * and whether it sets the value ("") or adds an amount ("add", counted
+   * measures only).
+   */
+  measure_id?: string | null
+  mode?: string
+  position?: number
+  created_at?: number
+  deleted_at?: number | null
+}
+
+/**
+ * measure: a number the owner tracks (OpenSpec change measures, D2), read
+ * by goals and later stats. Its readings are goal_metric_entry rows with
+ * its measure_id. Personal scope, unique id on the server.
+ * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
+ */
+export interface MeasureFields {
+  title?: string
+  unit?: string
+  icon?: string | null
+  direction?: string
+  /** "read", "counted" or "automatic". */
+  kind?: string
+  /** "number" (with places decimals), "duration" (minutes) or "percent". */
+  format?: string
+  places?: number
+  /** An automatic measure's source and scope (D4). */
+  auto_source?: string
+  auto_scope_kind?: string
+  auto_scope_id?: string | null
+  auto_target_id?: string | null
+  auto_match?: string
   position?: number
   created_at?: number
   deleted_at?: number | null
@@ -1694,14 +1734,17 @@ export const OP_DEFAULTS = {
     title: '', period: '', position: 0, done_at: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Objective, 'id' | '_clock'>,
   goal: {
-    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, metric_source: '', metric_habit_id: null, metric_group: '', metric_combine: '', metric_fill: null, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
+    title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, metric_source: '', metric_habit_id: null, metric_group: '', metric_combine: '', metric_fill: null, metric_measure_id: null, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Goal, 'id' | '_clock'>,
   goal_link: {
     goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalLink, 'id' | '_clock'>,
   goal_metric_entry: {
-    goal_id: '', date: null, value: 0, note: '', position: 0, created_at: 0, deleted_at: null,
+    goal_id: '', date: null, value: 0, note: '', measure_id: null, mode: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalMetricEntry, 'id' | '_clock'>,
+  measure: {
+    title: '', unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,
+  } satisfies Omit<Measure, 'id' | '_clock'>,
   memory: {
     text: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<MemoryItem, 'id' | '_clock'>,
@@ -1740,6 +1783,7 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   objective: ['title'],
   goal: ['title', 'metric_unit', 'description', 'notes_doc'],
   goal_metric_entry: ['note'],
+  measure: ['title', 'unit', 'auto_match'],
   memory: ['text'],
   review: ['tomorrow_note'],
 }

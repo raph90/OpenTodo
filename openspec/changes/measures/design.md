@@ -73,7 +73,7 @@
 **Rules:**
 - Personal and in `uniqueIDs`, as a goal is.
 - `title` and `auto_match` are e2ee content fields.
-- In the trash, a measure takes its readings with it: they are hidden while it is deleted, the way a goal's entries follow the goal.
+- Deleting a measure is a soft delete with Undo, as for goals (which have no Trash listing). Readers skip readings of a deleted measure, so they hide and come back with it.
 
 **Units and formats:**
 - Values are op numbers (IEEE doubles), so fractions need nothing new.

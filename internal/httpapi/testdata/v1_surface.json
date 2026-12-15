@@ -2482,6 +2482,8 @@
         "deleted_at": "nullable_number",
         "goal_id": "string",
         "id": "string",
+        "measure_id": "nullable_string",
+        "mode": "string",
         "note": "string",
         "position": "number",
         "value": "number"
@@ -2501,6 +2503,7 @@
         "metric_group": "string",
         "metric_habit_id": "nullable_string",
         "metric_kind": "string",
+        "metric_measure_id": "nullable_string",
         "metric_source": "string",
         "metric_start": "nullable_number",
         "metric_target": "nullable_number",
@@ -2529,6 +2532,24 @@
         "sort_by": "string",
         "sort_dir": "string",
         "workspace_id": "nullable_string"
+      },
+      "measures": {
+        "auto_match": "string",
+        "auto_scope_id": "nullable_string",
+        "auto_scope_kind": "string",
+        "auto_source": "string",
+        "auto_target_id": "nullable_string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "direction": "string",
+        "format": "string",
+        "icon": "nullable_string",
+        "id": "string",
+        "kind": "string",
+        "places": "number",
+        "position": "number",
+        "title": "objective_title",
+        "unit": "string"
       },
       "notes": {
         "created_at": "number",
@@ -2890,6 +2911,7 @@
       "habit_instances": "array",
       "habit_tallies": "array",
       "labels": "array",
+      "measures": "array",
       "memory": "array",
       "notes": "array",
       "objectives": "array",
@@ -3781,6 +3803,7 @@
       "metric_group": "string",
       "metric_habit_id": "nullable_string",
       "metric_kind": "string",
+      "metric_measure_id": "nullable_string",
       "metric_source": "string",
       "metric_start": "nullable_number",
       "metric_target": "nullable_number",
@@ -3809,6 +3832,8 @@
       "date": "date",
       "deleted_at": "nullable_number",
       "goal_id": "string",
+      "measure_id": "nullable_string",
+      "mode": "string",
       "note": "string",
       "position": "number",
       "value": "number"
@@ -3844,6 +3869,23 @@
       "sort_by": "string",
       "sort_dir": "string",
       "workspace_id": "nullable_string"
+    },
+    "measure": {
+      "auto_match": "string",
+      "auto_scope_id": "nullable_string",
+      "auto_scope_kind": "string",
+      "auto_source": "string",
+      "auto_target_id": "nullable_string",
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "direction": "string",
+      "format": "string",
+      "icon": "nullable_string",
+      "kind": "string",
+      "places": "number",
+      "position": "number",
+      "title": "objective_title",
+      "unit": "string"
     },
     "memory": {
       "created_at": "number",
@@ -4320,6 +4362,9 @@
     },
     "DELETE /api/v1/me/rules/proposals/{id}": {
       "policy": "signed-in.full-tokens"
+    },
+    "DELETE /api/v1/measures/{id}": {
+      "policy": "signed-in"
     },
     "DELETE /api/v1/mfa/totp": {
       "policy": "signed-in.credential.recent"
@@ -5426,6 +5471,8 @@
         "goal_metric_entries[].deleted_at": "nullable_number",
         "goal_metric_entries[].goal_id": "string",
         "goal_metric_entries[].id": "string",
+        "goal_metric_entries[].measure_id": "nullable_string",
+        "goal_metric_entries[].mode": "string",
         "goal_metric_entries[].note": "string",
         "goal_metric_entries[].position": "number",
         "goal_metric_entries[].value": "number"
@@ -5439,6 +5486,8 @@
         "deleted_at": "nullable_number",
         "goal_id": "string",
         "id": "string",
+        "measure_id": "nullable_string",
+        "mode": "string",
         "note": "string",
         "position": "number",
         "value": "number"
@@ -5462,6 +5511,7 @@
         "goals[].metric_group": "string",
         "goals[].metric_habit_id": "nullable_string",
         "goals[].metric_kind": "string",
+        "goals[].metric_measure_id": "nullable_string",
         "goals[].metric_source": "string",
         "goals[].metric_start": "nullable_number",
         "goals[].metric_target": "nullable_number",
@@ -5494,6 +5544,7 @@
         "metric_group": "string",
         "metric_habit_id": "nullable_string",
         "metric_kind": "string",
+        "metric_measure_id": "nullable_string",
         "metric_source": "string",
         "metric_start": "nullable_number",
         "metric_target": "nullable_number",
@@ -6309,6 +6360,49 @@
       "statuses": [
         "200"
       ]
+    },
+    "GET /api/v1/measures": {
+      "policy": "signed-in",
+      "response": {
+        "measures": "array",
+        "measures[].auto_match": "string",
+        "measures[].auto_scope_id": "nullable_string",
+        "measures[].auto_scope_kind": "string",
+        "measures[].auto_source": "string",
+        "measures[].auto_target_id": "nullable_string",
+        "measures[].created_at": "number",
+        "measures[].deleted_at": "nullable_number",
+        "measures[].direction": "string",
+        "measures[].format": "string",
+        "measures[].icon": "nullable_string",
+        "measures[].id": "string",
+        "measures[].kind": "string",
+        "measures[].places": "number",
+        "measures[].position": "number",
+        "measures[].title": "objective_title",
+        "measures[].unit": "string"
+      }
+    },
+    "GET /api/v1/measures/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "auto_match": "string",
+        "auto_scope_id": "nullable_string",
+        "auto_scope_kind": "string",
+        "auto_source": "string",
+        "auto_target_id": "nullable_string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "direction": "string",
+        "format": "string",
+        "icon": "nullable_string",
+        "id": "string",
+        "kind": "string",
+        "places": "number",
+        "position": "number",
+        "title": "objective_title",
+        "unit": "string"
+      }
     },
     "GET /api/v1/mfa": {
       "policy": "signed-in",
@@ -8538,6 +8632,8 @@
         "date": "date?",
         "deleted_at": "nullable_number?",
         "goal_id": "string?",
+        "measure_id": "nullable_string?",
+        "mode": "string?",
         "note": "string?",
         "position": "number?",
         "value": "number?"
@@ -8548,6 +8644,8 @@
         "deleted_at": "nullable_number",
         "goal_id": "string",
         "id": "string",
+        "measure_id": "nullable_string",
+        "mode": "string",
         "note": "string",
         "position": "number",
         "value": "number"
@@ -8569,6 +8667,7 @@
         "metric_group": "string?",
         "metric_habit_id": "nullable_string?",
         "metric_kind": "string?",
+        "metric_measure_id": "nullable_string?",
         "metric_source": "string?",
         "metric_start": "nullable_number?",
         "metric_target": "nullable_number?",
@@ -8598,6 +8697,7 @@
         "metric_group": "string",
         "metric_habit_id": "nullable_string",
         "metric_kind": "string",
+        "metric_measure_id": "nullable_string",
         "metric_source": "string",
         "metric_start": "nullable_number",
         "metric_target": "nullable_number",
@@ -8721,6 +8821,44 @@
       "statuses": [
         "200"
       ]
+    },
+    "PATCH /api/v1/measures/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "auto_match": "string?",
+        "auto_scope_id": "nullable_string?",
+        "auto_scope_kind": "string?",
+        "auto_source": "string?",
+        "auto_target_id": "nullable_string?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "direction": "string?",
+        "format": "string?",
+        "icon": "nullable_string?",
+        "kind": "string?",
+        "places": "number?",
+        "position": "number?",
+        "title": "objective_title?",
+        "unit": "string?"
+      },
+      "response": {
+        "auto_match": "string",
+        "auto_scope_id": "nullable_string",
+        "auto_scope_kind": "string",
+        "auto_source": "string",
+        "auto_target_id": "nullable_string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "direction": "string",
+        "format": "string",
+        "icon": "nullable_string",
+        "id": "string",
+        "kind": "string",
+        "places": "number",
+        "position": "number",
+        "title": "objective_title",
+        "unit": "string"
+      }
     },
     "PATCH /api/v1/notes/{id}": {
       "policy": "signed-in",
@@ -10249,6 +10387,8 @@
         "date": "date?",
         "deleted_at": "nullable_number?",
         "goal_id": "string?",
+        "measure_id": "nullable_string?",
+        "mode": "string?",
         "note": "string?",
         "position": "number?",
         "value": "number?"
@@ -10259,6 +10399,8 @@
         "deleted_at": "nullable_number",
         "goal_id": "string",
         "id": "string",
+        "measure_id": "nullable_string",
+        "mode": "string",
         "note": "string",
         "position": "number",
         "value": "number"
@@ -10280,6 +10422,7 @@
         "metric_group": "string?",
         "metric_habit_id": "nullable_string?",
         "metric_kind": "string?",
+        "metric_measure_id": "nullable_string?",
         "metric_source": "string?",
         "metric_start": "nullable_number?",
         "metric_target": "nullable_number?",
@@ -10309,6 +10452,7 @@
         "metric_group": "string",
         "metric_habit_id": "nullable_string",
         "metric_kind": "string",
+        "metric_measure_id": "nullable_string",
         "metric_source": "string",
         "metric_start": "nullable_number",
         "metric_target": "nullable_number",
@@ -11188,6 +11332,44 @@
     },
     "POST /api/v1/me/sign-out-everywhere": {
       "policy": "signed-in.session-only.recent"
+    },
+    "POST /api/v1/measures": {
+      "policy": "signed-in",
+      "request": {
+        "auto_match": "string?",
+        "auto_scope_id": "nullable_string?",
+        "auto_scope_kind": "string?",
+        "auto_source": "string?",
+        "auto_target_id": "nullable_string?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "direction": "string?",
+        "format": "string?",
+        "icon": "nullable_string?",
+        "kind": "string?",
+        "places": "number?",
+        "position": "number?",
+        "title": "objective_title?",
+        "unit": "string?"
+      },
+      "response": {
+        "auto_match": "string",
+        "auto_scope_id": "nullable_string",
+        "auto_scope_kind": "string",
+        "auto_source": "string",
+        "auto_target_id": "nullable_string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "direction": "string",
+        "format": "string",
+        "icon": "nullable_string",
+        "id": "string",
+        "kind": "string",
+        "places": "number",
+        "position": "number",
+        "title": "objective_title",
+        "unit": "string"
+      }
     },
     "POST /api/v1/members/{id}/mfa/reset": {
       "policy": "owner-only.credential.recent"

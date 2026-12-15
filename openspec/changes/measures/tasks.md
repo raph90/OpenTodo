@@ -2,8 +2,8 @@
 
 ## 1. Data
 
-- [ ] 1.1 `measure` entity (D2), `goal_metric_entry.measure_id` and `mode`, `goal.metric_measure_id` in `internal/sync/ops.go`; `collections.go`, `uniqueIDs`, e2ee content fields, export and trash; regenerate with `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, `go test ./internal/httpapi -run TestV1SurfaceIsAdditive -update`, `UPDATE_OPENAPI=1 go test ./internal/httpapi -run TestOpenAPIDescription`; `go test ./internal/sync ./internal/httpapi ./internal/e2ee` passes
-- [ ] 1.2 Web types, Dexie table and readers for `measure` and the new fields (`types.ts`, `db.ts`, `localData.ts`, `ops.ts`); a deleted measure hides its readings and restores them; `npx vitest run src/lib/goals src/lib/db` passes
+- [x] 1.1 `measure` entity (D2), `goal_metric_entry.measure_id` and `mode`, `goal.metric_measure_id` in `internal/sync/ops.go`; `collections.go`, `uniqueIDs`, e2ee content fields, export and trash; regenerate with `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, `go test ./internal/httpapi -run TestV1SurfaceIsAdditive -update`, `UPDATE_OPENAPI=1 go test ./internal/httpapi -run TestOpenAPIDescription`; `go test ./internal/sync ./internal/httpapi ./internal/e2ee` passes
+- [x] 1.2 Web types, Dexie table and readers for `measure` and the new fields (`types.ts`, `db.ts`, `localData.ts`, `ops.ts`); a deleted measure hides its readings and restores them; `npx vitest run src/lib/goals src/lib/db` passes
 
 ## 2. Values and goals
 

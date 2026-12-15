@@ -84,6 +84,7 @@
       "metric_group",
       "metric_habit_id",
       "metric_kind",
+      "metric_measure_id",
       "metric_source",
       "metric_start",
       "metric_target",
@@ -112,6 +113,8 @@
       "date",
       "deleted_at",
       "goal_id",
+      "measure_id",
+      "mode",
       "note",
       "position",
       "value"
@@ -147,6 +150,23 @@
       "sort_by",
       "sort_dir",
       "workspace_id"
+    ],
+    "measure": [
+      "auto_match",
+      "auto_scope_id",
+      "auto_scope_kind",
+      "auto_source",
+      "auto_target_id",
+      "created_at",
+      "deleted_at",
+      "direction",
+      "format",
+      "icon",
+      "kind",
+      "places",
+      "position",
+      "title",
+      "unit"
     ],
     "memory": [
       "created_at",
@@ -534,6 +554,11 @@
     ],
     "label": [
       "name"
+    ],
+    "measure": [
+      "auto_match",
+      "title",
+      "unit"
     ],
     "memory": [
       "text"

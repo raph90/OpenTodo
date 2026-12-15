@@ -53,14 +53,14 @@ describe('goals scoring & actions', () => {
   it('scores total and latest metrics in both directions', () => {
     const savings = mkGoal({ metric_kind: 'total', metric_start: 0, metric_target: 1000, metric_unit: 'EUR' })
     const entries: GoalMetricEntry[] = [
-      { id: 'e1', goal_id: 'g1', date: '2026-02-01', value: 400, note: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
-      { id: 'e2', goal_id: 'g1', date: '2026-03-01', value: 350, note: '', position: 0, created_at: 2, deleted_at: null, _clock: {} },
+      { id: 'e1', goal_id: 'g1', date: '2026-02-01', value: 400, note: '', measure_id: null, mode: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
+      { id: 'e2', goal_id: 'g1', date: '2026-03-01', value: 350, note: '', measure_id: null, mode: '', position: 0, created_at: 2, deleted_at: null, _clock: {} },
     ]
     expect(scoreMetricForGoal(savings, entries, '2026-01-01', '2026-06-30').score).toBeCloseTo(0.75)
 
     const weight = mkGoal({ metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
     const wEntries: GoalMetricEntry[] = [
-      { id: 'w1', goal_id: 'g1', date: '2026-02-01', value: 85, note: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
+      { id: 'w1', goal_id: 'g1', date: '2026-02-01', value: 85, note: '', measure_id: null, mode: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
     ]
     expect(scoreMetricForGoal(weight, wEntries, '2026-01-01', '2026-06-30').score).toBeCloseTo(0.5)
   })
@@ -101,7 +101,7 @@ describe('goals scoring & actions', () => {
 })
 
 const entry = (date: string, value: number, created_at = 1): GoalMetricEntry => ({
-  id: `e-${date}-${created_at}`, goal_id: 'g1', date, value, note: '', position: 0, created_at, deleted_at: null, _clock: {},
+  id: `e-${date}-${created_at}`, goal_id: 'g1', date, value, note: '', measure_id: null, mode: '', position: 0, created_at, deleted_at: null, _clock: {},
 })
 const win = (g: Goal, today: string, progress = 0) => {
   const w = periodWindow(g, 'whole', today)

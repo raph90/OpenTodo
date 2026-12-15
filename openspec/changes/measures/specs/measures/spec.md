@@ -14,7 +14,7 @@ The owner SHALL be able to create measures: numbers they track, each with a titl
 - Creating, editing and deleting a measure, and recording a reading, SHALL be ops, so they work offline.
 - Readings recorded on two devices SHALL both be kept once they sync.
 - A measure edited on two devices SHALL converge field by field, as any entity does.
-- A deleted measure SHALL go to the trash with its readings, and come back with them when restored.
+- Deleting a measure SHALL hide it and its readings, as deleting a goal does, and Undo SHALL bring both back.
 
 #### Scenario: A read measure
 - **WHEN** Body weight is read in kg and readings of 82.4 on Monday and 81.9 on Thursday are recorded
