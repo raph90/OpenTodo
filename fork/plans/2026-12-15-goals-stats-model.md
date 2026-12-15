@@ -69,7 +69,10 @@ Stat ──> Stat (composite)        Stat ──> Goal ("Strength to Excellent")
 ### M2. A measure is its own entity; its readings are today's goal entries
 
 **Choice:**
-- New entity `measure`: title, unit, direction (higher or lower is better), icon, created_at.
+- New entity `measure`: title, unit, direction (higher or lower is better), icon, `kind`, created_at.
+- **Two kinds:**
+  - **Read:** you check the number and record it (Body weight, Squat 1RM). Its value is the latest reading. Only a reading moves it.
+  - **Counted:** its value is the sum of what is logged into it since it began (Savings, km run, Takeaway spend). A reading can still set it outright (today's bank balance), and logs add from there.
 - `goal_metric_entry` gains `measure_id`. The entries table stays, and a reading is an entry with a `measure_id`.
 - A goal gets `metric_measure_id`. A goal with a manual metric reads its measure's readings.
 - **Migration:** one server pass, as ops. It creates a measure for each goal with a manual metric, sets the goal's `metric_measure_id`, and sets `measure_id` on its entries.
@@ -86,12 +89,12 @@ Stat ──> Stat (composite)        Stat ──> Goal ("Strength to Excellent")
 - `kind`: `effort`, `measured` or `composite` (M4–M6)
 - the settings of its kind
 
-Links go in a new `stat_link` entity:
-- `stat_id`
-- `target_kind`: `habit`, `activity`, `task`, `measure` or `stat`
-- `target_id`
-- `points` (signed number) or `holds` (bool)
-- `weight` (number)
+Everything that moves a stat or a measure is one new `effect` entity, from a source to a target:
+- `source_kind`: `activity`, `habit`, `task`, `measure` or `stat`, and `source_id`
+- `target_kind`: `stat`, `measure` or `goal`, and `target_id`
+- one of: `points` (signed, on an effort stat), `holds` (bool, on a measured stat), `amount` (added to a counted measure or a goal's total), `weight` (a measure under a measured stat, a stat in a composite)
+
+One entity serves both dashboards: the Activities dashboard edits an activity's effects (source = the activity), and a stat's page lists the effects that target it.
 
 **Why not a goal kind** (the earlier spec's choice): stats and goals behave in opposite ways. A goal achieves a target by a date and can finish. A stat maintains a level now, fades and never finishes. Forcing one into the other made the spec awkward (a 0–100 cap, progress meaning "level").
 
@@ -118,7 +121,7 @@ This is for stats on a measure, such as Strength on Squat 1RM.
 **The estimate E:** in the measure's unit, for example kg.
 - A reading sets E to the reading, and sets the last-tested value T.
 - **Fading:** with none of the stat's holding actions in the last G days, E fades toward the floor F each day: `E = F + (E − F) × 0.5^(1/H)`.
-- **Holding:** a holding action (a stat link with `holds`) stops the fade for G days from that day.
+- **Holding:** a holding action (an effect with `holds`) stops the fade for G days from that day.
 - **Regaining:** on a holding day with E below T, E closes a share of the gap to T: `E += (T − E) × R`. You regain lost strength faster than you build new. Going above T needs a new reading.
 
 **Settings:**
@@ -172,18 +175,50 @@ Kept from the earlier design (D1, D6–D8):
 - **Value per unit:** `habit_rate` and `habit_rate_unit`.
 - **Totals:** the Average's "linked activities" source gives daily or weekly totals with a limit (≤ 600 treat kcal a day).
 
-New here:
-- **Running sum:** a goal measured by a number can take a running sum of linked activities since the goal began, for example "Saved £" logs towards Save £10k (question 5 without a measure).
+**Effects:** an activity's effects are a list, each one of:
+- **Points on an effort stat:** Pizza −3 Nutrition, per usual serving.
+- **Holding a measured stat:** Gym holds Strength.
+- **Adding to a counted measure:** Pizza +£14 to Takeaway spend, or Saved +amount to Savings.
+- **Counting towards a goal's total:** Pizza 1,200 kcal towards ≤ 600 treat kcal a day.
 
-### M10. Where stats live
+A Save £10k goal reads the Savings measure, whether the owner records the balance or logs each deposit. That replaces a separate running-sum source.
 
-- **Stats page:** stats get a **Stats** page inside the Goals space, as a second tab beside Goals. It reads like a character sheet: level, band and change for each stat, with composites first.
-- **No new sidebar destination:** `MAX_PRIMARY_DESTINATIONS` stays as it is.
+### M10. Two dashboards
+
+No new sidebar destination: each dashboard is a tab in an existing space, so `MAX_PRIMARY_DESTINATIONS` stays as it is.
+
+**Stats dashboard**, the **Stats** tab of the Goals space:
+- **Period:** a switch for 1, 4 or 12 weeks, remembered on the device.
+- **Stats:** one row per stat, composites first. Each row has the level, band, change over the period, a sparkline and, for a measured stat, its estimate ("Squat ≈ 83 kg, tested 90").
+- **Over time:** one chart of the stats you tick, with band stripes behind.
+- **Measures:** latest value and change over the period for each measure.
+- One vertical scroller. The chart and the rows share it.
+
+**Activities dashboard**, the **Activities** tab of the Habits space:
+- **Library:** one row per saved activity, with its unit, usual serving, value per unit and its effects in one line ("−3 Nutrition · +£14 Takeaway spend").
+- **New activity and editing:** name, icon, unit, usual serving, value per unit, then the effects list (M9). Each effect is a picker (stat, measure or goal) and a number, added and removed in place.
+- **Logging:** a tap on a row logs its usual serving. A long press, right-click or the context-menu key asks for an amount.
+- **Recent logs:** today's and yesterday's logs, each with Undo.
+- **Quick log:** the chip row on the Habits screen (earlier design D7) stays.
 - **A stat's page:**
   - **Header:** the level, the band, the period's change and one generated sentence on how it moves.
   - **Body:** the chart with band stripes, then "What moved it".
 - **Activities row:** stays on the Habits screen, as in the earlier design (D7).
 - **Habit and activity pages:** list the goals and stats they move (one "Moves" fact group).
+
+### M13. Guides in the app
+
+Each guide is a `docs/` page under 600 words, with `screens:` front matter, so `?` opens it from the screen it explains. Each ships in the change that builds its screen.
+
+| Guide | Covers | Opened from | Change |
+|---|---|---|---|
+| **Goals, stats and measures** | The model on one page: achieve, maintain, record. A "you want → use" table and one example of each | Goals space, Stats tab | `stats` |
+| **Measures** | Read or counted, recording a reading, how goals and stats use them | A measure's page | `measures` |
+| **Activities** | Activity or habit; saving one; effects; logging ("choc 45", phone, offline, two devices) | Activities tab, chip row | `activities` |
+| **Stats** | Effort, measured and composite; fading and regaining in plain words; bands; "What moved it"; Strength and Nutrition worked end to end | Stats dashboard, a stat's page | `stats`, extended by the next two |
+
+- **Empty states:** an empty Stats or Activities tab shows one line and a link to its guide. Nothing more.
+- **Existing pages:** `goals.md`, `habits.md`, `mcp.md` and `cli.md` each get one line and a link.
 
 ### M11. Assistant, REST and CLI
 
@@ -219,23 +254,23 @@ All of this is additive. Defaults keep today's behaviour.
 
 | Entity | New or changed | Fields |
 |---|---|---|
-| `measure` | new | title, unit, direction, icon, created_at, deleted_at |
+| `measure` | new | title, unit, direction, icon, kind (read or counted), created_at, deleted_at |
 | `goal_metric_entry` | + | `measure_id` |
-| `goal` | + | `metric_measure_id`; a running-sum source value for `metric_source` |
+| `goal` | + | `metric_measure_id` |
 | `stat` | new | title, icon, colour, kind, baseline, hold, bands, measure_id, floor, zero, hundred, fade, created_at, position, deleted_at |
-| `stat_link` | new | stat_id, target_kind, target_id, points, holds, weight, position, created_at, deleted_at |
 | task (habit) | + | `habit_activity`, `habit_rate`, `habit_rate_unit` |
+| `effect` | new | source_kind, source_id, target_kind, target_id, points, holds, amount, weight, position, created_at, deleted_at |
 | `goal_link` | + | `target_kind: "stat"` (a goal on a stat's level) |
 
-`goal_link.points` and the `balance` goal kind from the earlier spec are dropped: effects live on `stat_link`.
+`goal_link.points` and the `balance` goal kind from the earlier spec are dropped: effects live on `effect`. An activity's total towards a goal (≤ 600 kcal a day) is an `effect` with an `amount`, so the Average's linked-activities source reads effects, not `goal_link`.
 
 **Scope:** stats and measures are personal, like goals.
 
 ## Plan: five changes, in order
 
-1. **`measures`**: the entity, migrating goal entries (M2), a measure's page and recording a reading, and MCP, REST and `ot`. Goals look the same.
-2. **`activities`**: the activity flag, logging, the Activities row, "Log activity…", the linked-activities total and the running sum (M9). This is most of the earlier spec, minus scores.
-3. **`stats`**: the entity, effort stats (M4), bands (M7), the Stats tab and a stat's page (M10), effects from activities, habits and tasks, MCP, REST and `ot`, and the guides.
+1. **`measures`**: the entity, read and counted (M2), migrating goal entries, a measure's page and recording a reading, MCP, REST and `ot`, and the Measures guide. Goals look the same.
+2. **`activities`**: the activity flag, the Activities dashboard and effects on measures and goals (M9, M10), logging, the chip row, "Log activity…", the linked-activities total, and the Activities guide.
+3. **`stats`**: the entity, effort stats (M4), bands (M7), the Stats dashboard and a stat's page (M10), effects from activities, habits and tasks, MCP, REST and `ot`, and the Stats and "Goals, stats and measures" guides.
 4. **`stats-measured`**: measured stats (M5), with holds, fading and regaining, and the zero and hundred points from the goal.
 5. **`stats-composite-trends`**: composite stats (M6), and change over a period on stats and habits (M8).
 
