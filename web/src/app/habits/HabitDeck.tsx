@@ -44,7 +44,7 @@ export function HabitDeck({ cards, today, render, lift }: {
   /** One card as the strip draws it, at the deck's width. */
   render: (id: string) => ReactNode
   /** The top card's hold: placing it into the day (today-habit-deck D5); undefined lifts nothing. */
-  lift?: (id: string, e: ReactPointerEvent) => void
+  lift?: (id: string, e: ReactPointerEvent, onLift: () => void) => void
 }) {
   const [back, setBack] = useState<string[]>(() => (swiped.day === today ? swiped.back : []))
   const order = deckOrder(cards, back)
@@ -71,7 +71,8 @@ export function HabitDeck({ cards, today, render, lift }: {
     if (e.button !== 0) return
     drag.current = { x: e.clientX, y: e.clientY, t: performance.now(), locked: false, dead: false, width: e.currentTarget.clientWidth || 300 }
     swipedNow.current = false
-    lift?.(top.id, e)
+    // Lifted for placing, the press is no longer a swipe (D2).
+    lift?.(top.id, e, () => { if (drag.current) drag.current.dead = true; setDx(0) })
   }
   const move = (e: ReactPointerEvent<HTMLUListElement>) => {
     const d = drag.current

@@ -76,7 +76,7 @@ What a placement moves:
 - A habit with one time SHALL move today's time, as "Drag a timed habit in the calendar" does.
 - A habit with no time SHALL be given that time for today only, written as today's instance record of the habit with no set time; its row and block SHALL show at that time today, it SHALL get no reminder, and tomorrow it SHALL have no time again. A client that does not know this record SHALL show the habit untimed.
 
-The card SHALL show how many placements are left today: for a habit with instances, its pending instances not yet moved ("2 to place"); for any other habit, one until it is placed. With none left, or once the habit is kept or skipped today, the card SHALL not lift and SHALL show no count. Undo SHALL restore the time and the count.
+A habit with instances SHALL show on its card how many placements are left today: its pending instances not yet moved ("2 to place"). Any other habit SHALL show no count, and SHALL lift until it is placed. With none left, or once the habit is kept or skipped today, the card SHALL not lift and SHALL show no count. Undo SHALL restore the time and the count.
 
 The placement's confirmation SHALL offer **Every day at 16:30** (the placed time). Choosing it SHALL make that time the habit's own: it SHALL replace the placed instance's set time in the habit's times, or set the habit's time when it had one time or none, for every later day, through the habit's times as the habit form writes them, with its own Undo.
 

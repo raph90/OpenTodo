@@ -32,10 +32,10 @@
 
 ## 3. Lifting and dropping a card
 
-- [ ] 3.1 Lift a card (the deck's top card, or a row card on a wide list) with a still hold or a mouse drag via `beginDrag`. There is no lift when the count is 0 or for a viewer. Verify with tests that a hold lifts, a count of 0 doesn't, and a viewer doesn't.
+- [x] 3.1 Lift a card (the deck's top card, or a row card on a wide list) with a still hold or a mouse drag via `beginDrag`. There is no lift when the count is 0 or for a viewer. Verify with tests that a hold lifts, a count of 0 doesn't, and a viewer doesn't.
 - [ ] 3.2 Dropping on today's calendar slot or a Today timeline time places it at that time. Dropping on another day or outside settles back. Verify with `todayHabitPlace.test.tsx`: a calendar drop gives 09:30, and another day writes nothing.
-- [ ] 3.3 Dropping on a part heading, or on the list while parts are off, opens the `When?` sheet (`TimeField`) at 09:00, 13:00 or 18:00. Done places it; dismiss places nothing. Verify with tests for the Afternoon heading → 13:00 → 16:30, and for dismiss.
-- [ ] 3.4 The confirmation toast names the moved instance and offers Undo and **Every day at HH:MM**. Verify with a test that both actions work and the toast text is right.
+- [x] 3.3 Dropping on a part heading, or on the list while parts are off, opens the `When?` sheet (`TimeField`) at 09:00, 13:00 or 18:00. Done places it; dismiss places nothing. Verify with tests for the Afternoon heading → 13:00 → 16:30, and for dismiss.
+- [x] 3.4 The confirmation toast names the moved instance and offers Undo and **Every day at HH:MM**. Verify with a test that both actions work and the toast text is right.
 
 ## 4. Skipped / Failed on the Habits screen
 
