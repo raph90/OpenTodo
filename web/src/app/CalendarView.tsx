@@ -4,7 +4,7 @@
 // by pointer or keyboard, is one `updateTask` call (an ordinary field op). Since
 // web-component-structure the days come from lib/calendarDays, the live reads from
 // lib/liveData, and the columns, agenda, planning list and keys live in ./calendar.
-import { Button, DESKTOP_HEADER_QUERY, MenuItem, PageBody, useMediaQuery } from '../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, MenuItem, PageBody, Tooltip, useMediaQuery } from '../ui'
 import { CalendarLoading } from './calendar/calendarLoading'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
@@ -58,6 +58,7 @@ import { commitHabitDrop, commitProjectionDrop, useCalendarProjections } from '.
 import { bandLayout, startExtend, uniqueSpans, usePreloadSpanDrag, useSpanEditable } from './calendar/spanModel'
 import { ALL_DAY_CAP, useAllDayExpanded } from './calendar/allDayExpanded'
 import { LANE_REGION_MAX, useCompactLane } from './calendar/laneFold'
+import { setAllDayFold, useAllDayFold } from './calendar/allDayFold'
 
 // The re-plan bar and sheet load only when someone re-plans (replan-the-day).
 const ReplanPreview = lazy(() => import('./calendar/ReplanPreview'))
@@ -222,7 +223,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     const task = taskMap.get(id)
     if (commitHabitDrop(task, target, today, toHHMM)) return
     if (isEventDrag(id)) commitEvent(id, target)
-    else if (!commitProjectionDrop(id, target, toHHMM)) commit(id, target)
+    else if (!commitProjectionDrop(id, target, toHHMM, setSelectedId)) commit(id, target)
   } })
   const startDrag = useCallback<typeof start>((event, info) => {
     if (!taskMap.get(info.taskId)?.completed_at) start(event, info)
@@ -466,6 +467,13 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
   const compact = useCompactLane()
   const { pieces: cappedPieces, hiddenOn } = bandLayout(dates, spans, ALL_DAY_CAP)
   const spanRowsOn = (date: string) => cappedPieces.filter((p) => p.first <= date && date <= p.last).length
+  // The whole all-day section folds to one row of counts (calendar-allday-fold D2); a selected item of it shows it (D5).
+  const foldChoice = useAllDayFold()
+  // Folding can switch header layouts, which remounts the toggle: give it its focus back.
+  const refocusFold = useRef(false)
+  const inSection = selectedId !== null && days.some((d) => d.lane.some((tk) => tk.id === selectedId) || d.spans.some((sp) => sp.id === selectedId) || (deadlines.get(d.date) ?? []).some((tk) => tk.id === selectedId) || d.allDay.some((ev) => `event:${ev.id}` === selectedId))
+  const folded = foldChoice === 'closed' && !inSection
+  const foldedCount = (d: DayData) => d.allDay.length + (deadlines.get(d.date)?.length ?? 0) + spanRowsOn(d.date) + (hiddenOn.get(d.date) ?? 0) + d.lane.length + d.laneProjected.length
   const editable = useSpanEditable()
   usePreloadSpanDrag(true)
   const extend = (e: React.PointerEvent, task: Task) => {
@@ -476,17 +484,27 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
       laneTarget={drag?.target?.type === 'lane' && drag.target.date === d.date} onSelect={onSelect} onOpen={onOpen}
       onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move' })} hueOf={hueOf} projectionHue={projectionHue}
       deadlines={deadlines.get(d.date)} hidden={hidden.get(d.date) ?? 0} gestures={gestures}
-      spanRows={spanRowsOn(d.date)} spanHidden={hiddenOn.get(d.date) ?? 0} onExtend={extend} compact={compact} />
+      spanRows={spanRowsOn(d.date)} spanHidden={hiddenOn.get(d.date) ?? 0} onExtend={extend} compact={compact} folded={folded ? foldedCount(d) : undefined} />
   )
+  // The label is the section's fold (calendar-allday-fold D1): no new row, nothing added to the header.
   const gutter = (label: boolean) => (
-    <div className="w-12 shrink-0 pt-1 text-end text-hint text-faint" aria-hidden>
-      {label && <span className="pe-1">{t('all day')}</span>}
+    <div className="flex w-12 shrink-0 text-faint">
+      {label && (
+        // The whole gutter cell is the control, so a thumb finds it (interface guide: touch targets).
+        <Tooltip label={t('All day')}>
+          <button type="button" data-all-day-fold aria-expanded={!folded} aria-label={t('All day')} onClick={() => { refocusFold.current = true; setAllDayFold(foldChoice === 'closed' ? null : 'closed') }}
+            ref={(el) => { if (el && refocusFold.current) { refocusFold.current = false; el.focus() } }}
+            className="flex min-h-7 w-full touch-manipulation items-start justify-center pt-1.5 hover:text-muted focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:min-h-11">
+            <Icon name="chevron-down" size="sm" className={folded ? '-rotate-90' : ''} />
+          </button>
+        </Tooltip>
+      )}
     </div>
   )
   return (
     <div className="min-w-full" style={{ width: mode === 'week' ? 'max(100%, 56rem)' : undefined }}>
       {/* Sticky header: day name, capacity, the span band, the all-day strip and the unscheduled lane of each column. */}
-      {spans.length === 0 && !compact ? (
+      {(spans.length === 0 || folded) && (!compact || folded) ? (
         <div className="sticky top-0 z-sticky flex border-b border-default bg-surface">
           {gutter(true)}
           {days.map((d) => header(d, 'all'))}
