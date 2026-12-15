@@ -30,11 +30,11 @@ function kindName(kind: string): string {
   return kind === 'counted' ? t('Running total') : kind === 'automatic' ? t('From tasks') : t('Reading')
 }
 
-/** The example a value field shows, in the measure's terms. */
+/** The hint a value field shows: its unit, or how to write it. */
 function placeholder(m: Shown): string {
-  if (m.format === 'duration') return '7h 20m'
-  if (m.format === 'percent') return '40%'
-  return formatMeasure(m, 0, currentLocale()).replace(/0(?:[.,]0+)?/, '…')
+  if (m.format === 'duration') return t('7h 20m')
+  if (m.format === 'percent') return '%'
+  return m.unit || t('Value')
 }
 
 function RecordForm({ measure, m, today }: { measure: Measure; m: Shown; today: string }) {

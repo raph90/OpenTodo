@@ -27,7 +27,7 @@
 - [x] 5.1 Goals space tab bar (Goals, Measures) in place of its title row, tab remembered per device; the Measures tab (rows, period in the header menu, New measure in the New menu, empty state with the guide link, "From habits" group); test renders it and finds the 4-week change of Body weight (−2.1 kg, an improvement)
 - [x] 5.2 A measure's page (chart, history with correction and Undo, Record / Add / Set, settings, Value and Used by facts, no input on automatic measures, future date refused); tests for each
 - [x] 5.3 Goal form measure picker (existing, New measure… inline, habit numbers per habit); test creates a goal on a new Squat 1RM measure and one on Gym › strength
-- [ ] 5.4 Stories for the new components; `make ui-lint`; `make shots` of the Measures tab, a measure's page and the goal form at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows (`budget.json`)
+- [x] 5.4 Stories for the new components; `make ui-lint`; `make shots` of the Measures tab, a measure's page and the goal form at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows (`budget.json`)
 
 ## 6. Assistant, REST, CLI
 
@@ -37,6 +37,6 @@
 
 ## 7. Docs and checks
 
-- [ ] 7.1 `docs/measures.md` (D8) with `screens:`; one line and a link in `goals.md`; tools in `mcp.md`; commands in `cli.md`; help test that `?` on the tab and on a measure's page opens it
-- [ ] 7.2 `fork/CHANGES.md` row, changelog fragment `changelog.d/Added/measures.md`; `make docs` and `make docs-check` pass
+- [x] 7.1 `docs/measures.md` (D8) with `screens:`; one line and a link in `goals.md`; tools in `mcp.md`; commands in `cli.md`; help test that `?` on the tab and on a measure's page opens it
+- [x] 7.2 `fork/CHANGES.md` row, changelog fragment `changelog.d/Added/measures.md`; `make docs` and `make docs-check` pass
 - [ ] 7.3 `node scripts/i18n/extract.mjs --write`; `npm test` and `npm run build` in `web/`; `go test ./...`; `make check`

@@ -52,14 +52,17 @@ function MeasureRow({ row, today, weeks }: { row: RowData; today: string; weeks:
   return (
     <li data-measure-row={row.id}>
       <button type="button" onClick={open} className="surface-card flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-hover">
-        <span className="min-w-0 flex-1 truncate text-body font-medium text-default">{row.title}</span>
-        {changeText && (
-          <span className={`shrink-0 text-meta tabular-nums ${change.better ? 'text-success' : 'text-danger'}`} data-measure-change={change.better ? 'better' : 'worse'}>
-            {changeText}<span className="sr-only">{' '}{t('over {period}', { period: periodName(weeks) })}</span>
-          </span>
-        )}
+        {/* On a phone the change sits under the name, so the name keeps its room. */}
+        <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+          <span className="min-w-0 truncate text-body font-medium text-default sm:flex-1">{row.title}</span>
+          {changeText && (
+            <span className={`shrink-0 text-meta tabular-nums ${change.better ? 'text-success' : 'text-danger'}`} data-measure-change={change.better ? 'better' : 'worse'}>
+              {changeText}<span className="sr-only">{' '}{t('over {period}', { period: periodName(weeks) })}</span>
+            </span>
+          )}
+        </span>
         <Sparkline values={measureSpark(m.kind, readings, today, weeks, addDaysISO)} />
-        <span className="w-24 shrink-0 text-end text-body font-medium tabular-nums text-strong" data-measure-value>{value ?? '–'}</span>
+        <span className="shrink-0 text-end text-body font-medium tabular-nums text-strong sm:w-24" data-measure-value>{value ?? '–'}</span>
         <Icon name="chevron-right" size="sm" className="shrink-0 text-faint rtl:-scale-x-100" />
       </button>
     </li>

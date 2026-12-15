@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
+import { loadHelp } from '../../lib/help'
+import { useHelpRequest } from '../../lib/helpRequest'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { mutate, resetDeviceId } from '../../lib/ops'
 import { click, render, type, waitFor } from '../../ui/test-utils'
@@ -96,6 +98,7 @@ it('adds to and sets a counted measure; an automatic one has no input', async ()
   await type(value(), '3000')
   await click(q('[data-measure-set]')!)
   await waitFor(() => q('[data-measure-now]')!.textContent === '£3,000.00', 'set')
+  vi.setSystemTime(new Date(2026, 1, 1, 12, 5)) // later than the Set, as a real one is
   await type(value(), '£50')
   await click(q('[data-measure-add]')!)
   await waitFor(() => q('[data-measure-now]')!.textContent === '£3,050.00', 'added')
@@ -137,4 +140,20 @@ it('creates a goal on a new Squat 1RM measure and one on Gym › strength', asyn
   expect((await db.goals.toArray()).find((g) => g.title === 'Strong habit')!.metric_measure_id).toBe('habit:gym:strength')
   expect(await db.measures.count()).toBe(1)
   await r2.unmount()
+})
+
+it('opens the Measures guide from the tab and from a measure\'s page', async () => {
+  const { bundle } = await loadHelp()
+  expect(bundle.screens.measures?.page).toBe('measures')
+  let asked: string | undefined
+  function Probe() { asked = useHelpRequest()?.screen; return null }
+  const id = await createMeasure({ title: 'Sleep', unit: '', kind: 'read', format: 'duration', places: 0, direction: 'up' })
+  for (const ui of [<GoalsScreen key="tab" tab="measures" />, <MeasurePage key="page" id={id} />]) {
+    asked = undefined
+    const r = await render(<><Probe />{ui}</>)
+    await waitFor(() => !!q('button[data-help-screen="measures"]'), 'the Help action')
+    await click(q('button[data-help-screen="measures"]')!)
+    await waitFor(() => asked === 'measures', 'the guide asked for')
+    await r.unmount()
+  }
 })

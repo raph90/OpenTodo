@@ -148,6 +148,9 @@
   "1 task": [
     "web/src/lib/rules/sentence.ts"
   ],
+  "1 week": [
+    "web/src/app/goals/MeasuresTab.tsx"
+  ],
   "1 week before": [
     "web/src/app/DefaultRemindersSettings.tsx",
     "web/src/lib/relativeDoOn.ts"
@@ -193,6 +196,9 @@
   ],
   "7 days": [
     "web/src/app/WorkspaceInvites.tsx"
+  ],
+  "7h 20m": [
+    "web/src/app/goals/MeasurePage.tsx"
   ],
   ": open the method guide": [
     "web/src/app/help/MethodLink.tsx"
@@ -414,6 +420,9 @@
   "A key is set. Type a new one to replace it.": [
     "web/src/app/SpeechServerPanel.tsx"
   ],
+  "A label": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "A label is added": [
     "web/src/app/rules/RuleFields.tsx"
   ],
@@ -527,7 +536,8 @@
     "web/src/app/CalendarFeedsPanel.tsx"
   ],
   "A project": [
-    "web/src/app/IssuesPanel.tsx"
+    "web/src/app/IssuesPanel.tsx",
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "A project by its name": [
     "web/src/lib/rules/sentence.ts"
@@ -577,6 +587,9 @@
   ],
   "A saved location needs a name": [
     "web/src/lib/locations.ts"
+  ],
+  "A saved view": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "A secret is stored. Enter a new one to replace it.": [
     "web/src/app/CalendarSyncDialogs.tsx"
@@ -1029,6 +1042,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",
     "web/src/app/palette/CommandPalette.tsx",
@@ -1736,6 +1750,7 @@
     "web/src/app/task-list/ListChrome.tsx"
   ],
   "All tasks": [
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/views/ViewResults.tsx"
   ],
@@ -1892,6 +1907,7 @@
     "web/src/app/review/StatsView.tsx"
   ],
   "Amount": [
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/habits/AmountDialog.tsx"
   ],
   "Amount ({unit})": [
@@ -2030,6 +2046,9 @@
   "Any": [
     "web/src/app/AuditPanel.tsx",
     "web/src/app/rules/RuleFields.tsx"
+  ],
+  "Any note": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Any of these": [
     "web/src/app/filter/FilterBuilder.tsx"
@@ -2636,6 +2655,9 @@
   "Back to Goals": [
     "web/src/app/goals/GoalPage.tsx"
   ],
+  "Back to Measures": [
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "Back to Today": [
     "web/src/app/review/DoneForToday.tsx"
   ],
@@ -2778,6 +2800,9 @@
   "Best: {n, plural, one {# day} other {# days}} in the last 53 weeks": [
     "web/src/app/review/StatsView.tsx"
   ],
+  "Better when": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Between 7 and 3650 days. Older events are deleted.": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -2854,6 +2879,9 @@
   ],
   "Body text.": [
     "web/src/app/themes/templateText.ts"
+  ],
+  "Body weight": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Bold": [
     "web/src/app/EditorChrome.tsx",
@@ -3191,6 +3219,8 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
@@ -3288,6 +3318,9 @@
   ],
   "Change notes": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "Change over {period}": [
+    "web/src/app/goals/GoalsScreen.tsx"
   ],
   "Change passphrase": [
     "web/src/app/EncryptionPanel.tsx"
@@ -3402,6 +3435,7 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Chart": [
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/themes/tokenNames.ts"
   ],
   "Chart step 1": [
@@ -3690,12 +3724,16 @@
   "Choose the tasks the selected task waits for (Blocked by)": [
     "web/src/lib/shortcuts.ts"
   ],
+  "Choose today or an earlier day": [
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "Choose what {title} waits for": [
     "web/src/app/palette/registry.ts"
   ],
   "Choose…": [
     "web/src/app/goals/GoalForm.tsx",
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Chosen:": [
     "web/src/app/filter/ConditionEditor.tsx"
@@ -4573,6 +4611,9 @@
   "Counted from the due time.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Counts": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Counts towards parent": [
     "web/src/app/goals/GoalForm.tsx"
   ],
@@ -4665,6 +4706,9 @@
     "web/src/app/UsersPanel.tsx",
     "web/src/app/WorkspaceInvites.tsx",
     "web/src/app/desk/FormShareDialog.tsx"
+  ],
+  "Create measure": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Create my account": [
     "web/src/app/EmailScreens.tsx"
@@ -4978,6 +5022,7 @@
     "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/editorCommands.ts",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/review/CloseDay.tsx",
     "web/src/app/rules/RuleFields.tsx",
@@ -5085,6 +5130,9 @@
   "Days of the week": [
     "web/src/app/habits/HabitForm.tsx"
   ],
+  "Days since a habit": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Days to keep audit events": [
     "web/src/app/AuditPanel.tsx"
   ],
@@ -5156,6 +5204,9 @@
   ],
   "Decide once|method": [
     "web/src/lib/method/vocabulary.json"
+  ],
+  "Decimals": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Decisions": [
     "web/src/app/TriageBar.tsx",
@@ -5242,6 +5293,7 @@
     "web/src/app/calendar/FrameBand.tsx",
     "web/src/app/desk/DeskDialog.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/notes/NoteRow.tsx",
@@ -5414,8 +5466,14 @@
     "web/src/app/routines/StepCard.tsx",
     "web/src/lib/rules/proposal.ts"
   ],
+  "Deleted the reading": [
+    "web/src/app/goals/MeasurePage.tsx",
+    "web/src/lib/measureActions.ts"
+  ],
   "Deleted {title}": [
-    "web/src/app/calendar/eventActions.ts"
+    "web/src/app/calendar/eventActions.ts",
+    "web/src/app/goals/MeasurePage.tsx",
+    "web/src/lib/measureActions.ts"
   ],
   "Deletes earlier (superseded) versions of your titles, descriptions and names from the server's history, including any plaintext from before encryption was on. Revision history for those fields is gone afterwards. Backups made before now, and copies of the database, may still contain plaintext: delete them if that matters to you.": [
     "web/src/app/EncryptionPanel.tsx"
@@ -6078,6 +6136,7 @@
     "web/src/app/calendar/FrameBand.tsx",
     "web/src/app/desk/DeskDialog.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/profile/ProfileSection.tsx",
     "web/src/app/task-detail/CommentsTab.tsx",
@@ -6127,6 +6186,9 @@
   ],
   "Edit link": [
     "web/src/app/LinkDialog.tsx"
+  ],
+  "Edit measure": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Edit memory": [
     "web/src/app/assistant/MemorySettings.tsx"
@@ -7737,6 +7799,13 @@
   "From earlier steps": [
     "web/src/app/routines/wordPicker.tsx"
   ],
+  "From habits": [
+    "web/src/app/goals/MeasuresTab.tsx"
+  ],
+  "From tasks": [
+    "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "From template…": [
     "web/src/app/notes/NotesPage.tsx",
     "web/src/app/notes/TemplatePicker.tsx"
@@ -7762,6 +7831,9 @@
   ],
   "From {date} on: a change here starts a new repeating task from this date; earlier occurrences stay as they are.": [
     "web/src/app/task-detail/OccurrenceScope.tsx"
+  ],
+  "From {habit}": [
+    "web/src/app/goals/MeasurePage.tsx"
   ],
   "From {min} to {max} minutes": [
     "web/src/app/focus/FocusParts.tsx",
@@ -8078,6 +8150,9 @@
   "Goals is off": [
     "web/src/app/goals/GoalsScreen.tsx"
   ],
+  "Goals space": [
+    "web/src/app/goals/GoalsScreen.tsx"
+  ],
   "Good afternoon, {name}.": [
     "web/src/app/assistant/AssistantWelcome.tsx"
   ],
@@ -8270,6 +8345,7 @@
     "web/src/app/filter/conditionText.ts",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/lib/assistantBlocks.ts",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -8488,6 +8564,9 @@
   "Hide what is not now|method": [
     "web/src/lib/method/vocabulary.json"
   ],
+  "Higher": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Highlight, then dismiss the last chip": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -8498,6 +8577,7 @@
     "web/src/app/HistoryPanel.tsx",
     "web/src/app/assistant/AssistantPage.tsx",
     "web/src/app/assistant/AssistantPanel.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/menus/useProjectMenu.tsx",
     "web/src/app/routines/RoutineEditor.tsx",
     "web/src/app/routines/RoutinesView.tsx"
@@ -8539,7 +8619,8 @@
     "web/src/app/goals/DurationFields.tsx"
   ],
   "Hours and minutes": [
-    "web/src/app/goals/GoalForm.tsx"
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Household": [
     "web/src/lib/aisles/index.ts"
@@ -8589,6 +8670,9 @@
   ],
   "How many tasks Today holds, and what you got done. On all your devices.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "How measures work": [
+    "web/src/app/goals/MeasuresTab.tsx"
   ],
   "How much of the Open Loops method the app shows. Synced; never changes a task.": [
     "web/src/lib/settingsCopy.ts"
@@ -8758,6 +8842,9 @@
   ],
   "Importing…": [
     "web/src/app/ImportScreen.tsx"
+  ],
+  "In": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "In 2 weeks": [
     "web/src/lib/dates.ts"
@@ -9368,6 +9455,9 @@
   "Its link stops working. Requests it created stay.": [
     "web/src/app/desk/DeskDialog.tsx"
   ],
+  "Its own entries": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Its tasks one at a time, in list order": [
     "web/src/app/menus/flowMenu.ts"
   ],
@@ -9573,6 +9663,7 @@
     "web/src/app/FeedView.tsx",
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/WorkspaceActivity.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/themes/EditorSections.tsx"
   ],
   "Kitchen plan": [
@@ -9586,6 +9677,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/quickadd/FieldRows.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/routines/Starters.tsx",
@@ -10431,6 +10523,9 @@
   "Low energy": [
     "web/src/lib/energy.ts"
   ],
+  "Lower": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Made by": [
     "web/src/app/RestoreSection.tsx"
   ],
@@ -10656,6 +10751,18 @@
   ],
   "Maybe one day: parked without a date.": [
     "web/src/lib/method/vocabulary.json"
+  ],
+  "Measure": [
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
+  "Measure not found": [
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
+  "Measures": [
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/MeasurePage.tsx"
   ],
   "Measuring…": [
     "web/src/app/themes/ContrastPanel.tsx",
@@ -11329,6 +11436,7 @@
     "web/src/app/WorkspaceInviteScreen.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/desk/FormBuilder.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/profile/ProfileSection.tsx",
     "web/src/app/routines/RoutineEditor.tsx",
@@ -11519,6 +11627,12 @@
   ],
   "New location": [
     "web/src/app/locations/PlacesView.tsx"
+  ],
+  "New measure": [
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/goals/MeasuresTab.tsx"
   ],
   "New name for {name}": [
     "web/src/app/SecurityPanel.tsx"
@@ -11898,6 +12012,9 @@
   ],
   "No further occurrences: the next completion ends the series.": [
     "web/src/app/RecurrenceField.tsx"
+  ],
+  "No goals": [
+    "web/src/app/goals/MeasurePage.tsx"
   ],
   "No grouping": [
     "web/src/lib/shortcuts.ts"
@@ -12384,6 +12501,9 @@
     "web/src/app/filter/FilterBuilder.tsx",
     "web/src/app/views/FilterChips.tsx"
   ],
+  "Not a number": [
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "Not a place on the map": [
     "web/src/app/locations/LocationEditor.tsx"
   ],
@@ -12599,10 +12719,14 @@
     "web/src/page/NotePageScreen.tsx"
   ],
   "Note (optional)": [
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx"
   ],
   "Note actions": [
     "web/src/app/notes/NoteRow.tsx"
+  ],
+  "Note contains": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Note contains {text}": [
     "web/src/app/filter/conditionText.ts"
@@ -12936,6 +13060,7 @@
     "web/src/app/calendar/SidebarSchedule.tsx"
   ],
   "Number": [
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/lib/fields.ts",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -13671,6 +13796,7 @@
   "Open tasks": [
     "web/src/app/AgentAccountsSection.tsx",
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/quickadd/TickedSuggest.tsx",
     "web/src/lib/settingsCopy.ts"
   ],
@@ -14335,6 +14461,9 @@
   "Per": [
     "web/src/app/goals/GoalForm.tsx"
   ],
+  "Percent": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Period": [
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/review/StatsView.tsx",
@@ -14828,6 +14957,7 @@
     "web/src/app/display/DisplayScreen.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/notes/NoteEditor.tsx",
     "web/src/app/palette/index.ts",
     "web/src/app/palette/notesSection.tsx",
@@ -15351,6 +15481,10 @@
   "Readers see the open comments on passages, with names.": [
     "web/src/app/notes/NotePageDialog.tsx"
   ],
+  "Reading": [
+    "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "Reads everything you can; every change is refused.": [
     "web/src/app/TokensSection.tsx"
   ],
@@ -15411,6 +15545,7 @@
     "web/src/app/CalendarSyncDialogs.tsx"
   ],
   "Record": [
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/notes/VoiceNoteDialog.tsx"
   ],
   "Record client addresses (IP)": [
@@ -16501,6 +16636,10 @@
   "Running the server, integrations and screenshots of every guide are on the <a>documentation website</a>.": [
     "web/src/app/help/HelpView.tsx"
   ],
+  "Running total": [
+    "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "Running {name}…": [
     "web/src/app/RelayIndicator.tsx",
     "web/src/app/routines/RoutinesDevice.tsx"
@@ -16597,6 +16736,8 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
@@ -17182,6 +17323,7 @@
     "web/src/lib/focus/timer.ts"
   ],
   "Set": [
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/review/BentoSlots.tsx"
   ],
   "Set a date": [
@@ -17423,6 +17565,9 @@
   ],
   "Share feedback or report a problem": [
     "web/src/app/WelcomeDialog.tsx"
+  ],
+  "Share of the week’s completed tasks": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Share project": [
     "web/src/app/ProjectHeader.tsx"
@@ -17716,6 +17861,9 @@
   ],
   "Shown after the link’s secret. The server can read it, so keep the task’s content out of it.": [
     "web/src/app/task-detail/TaskPageDialog.tsx"
+  ],
+  "Shown as": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Shown as \"Sign in with …\".": [
     "web/src/app/SsoPanel.tsx"
@@ -19064,6 +19212,12 @@
   "Tasks and projects without notes": [
     "web/src/app/notes/NotesPage.tsx"
   ],
+  "Tasks completed in the last 7 days": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
+  "Tasks due on earlier days": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Tasks for today’s focus": [
     "web/src/lib/rules/sentence.ts"
   ],
@@ -19081,6 +19235,9 @@
   ],
   "Tasks in a list": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "Tasks in the Inbox": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Tasks in {title}": [
     "web/src/app/calendar/SlotBlock.tsx",
@@ -21421,6 +21578,9 @@
     "web/src/lib/activity.ts",
     "web/src/lib/feed.ts"
   ],
+  "Time tracked in the last 7 days": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "Time tracking": [
     "web/src/lib/features.ts"
   ],
@@ -21808,6 +21968,9 @@
   ],
   "Total {duration}": [
     "web/src/app/task-detail/TimeTab.tsx"
+  ],
+  "Track a number over time, such as your weight or savings.": [
+    "web/src/app/goals/MeasuresTab.tsx"
   ],
   "Track as a habit": [
     "web/src/app/habits/HabitSection.tsx"
@@ -22239,6 +22402,7 @@
   ],
   "Unit": [
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/habits/HabitForm.tsx"
   ],
   "Unknown": [
@@ -22779,6 +22943,9 @@
   "Use “{name}”": [
     "web/src/app/locations/LocationEditor.tsx"
   ],
+  "Used by": [
+    "web/src/app/goals/MeasurePage.tsx"
+  ],
   "Used only on devices that have this font installed; others show the system font. It is never downloaded.": [
     "web/src/app/themes/EditorSections.tsx"
   ],
@@ -22826,6 +22993,7 @@
   ],
   "Value": [
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/CheckInNote.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
@@ -22877,6 +23045,7 @@
   ],
   "View": [
     "web/src/app/display/DisplayScreen.tsx",
+    "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/routines/words.tsx",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -24199,10 +24368,12 @@
   ],
   "all day": [
     "web/src/app/CalendarEvents.tsx",
-    "web/src/app/CalendarView.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
     "web/src/app/calendar/projections.tsx",
     "web/src/phone/screens/PhoneCalendarRow.tsx"
+  ],
+  "amount": [
+    "web/src/app/goals/MeasuresTab.tsx"
   ],
   "an A2A agent": [
     "web/src/lib/history.ts"
@@ -24298,6 +24469,9 @@
   ],
   "audit log": [
     "web/src/app/AuditPanel.tsx"
+  ],
+  "automatic measures": [
+    "web/src/lib/history.ts"
   ],
   "automations are turned off on this server": [
     "web/src/lib/rules/catalogue.ts"
@@ -25001,6 +25175,12 @@
   "keep, where, only, select": [
     "web/src/lib/rules/sentence.ts"
   ],
+  "kept rate": [
+    "web/src/app/goals/MeasuresTab.tsx"
+  ],
+  "kg": [
+    "web/src/app/goals/MeasureForm.tsx"
+  ],
   "kind must be light or dark.": [
     "web/src/lib/theme/files.ts"
   ],
@@ -25484,6 +25664,9 @@
   "over with meetings": [
     "web/src/app/calendar/CapacityLine.tsx"
   ],
+  "over {period}": [
+    "web/src/app/goals/MeasuresTab.tsx"
+  ],
   "overlaps another item": [
     "web/src/app/calendar/DayColumn.tsx"
   ],
@@ -25785,6 +25968,12 @@
   ],
   "stopped waiting for other tasks": [
     "web/src/lib/activity.ts"
+  ],
+  "streak": [
+    "web/src/app/goals/MeasuresTab.tsx"
+  ],
+  "strength": [
+    "web/src/app/goals/MeasuresTab.tsx"
   ],
   "summary, summarize, digest, recap, ai": [
     "web/src/lib/rules/sentence.ts"
@@ -26302,6 +26491,7 @@
     "web/src/app/settingsSections.ts"
   ],
   "value": [
+    "web/src/app/goals/MeasuresTab.tsx",
     "web/src/app/routines/pickers.tsx"
   ],
   "via {method}": [
@@ -26505,6 +26695,9 @@
   ],
   "{changes}; {r, plural, one {# repeating task stays scheduled} other {# repeating tasks stay scheduled}}": [
     "web/src/app/bulk/BulkReview.tsx"
+  ],
+  "{change} over {period}": [
+    "web/src/app/goals/MeasurePage.tsx"
   ],
   "{checked} of {count} selected": [
     "web/src/app/assistant/ChangeSetReview.tsx"
@@ -27996,6 +28189,9 @@
   ],
   "{n} waiting": [
     "web/src/app/calendar/SectorGroups.tsx"
+  ],
+  "{n} weeks": [
+    "web/src/app/goals/MeasuresTab.tsx"
   ],
   "{n} with deadlines": [
     "web/src/app/ImportScreen.tsx"

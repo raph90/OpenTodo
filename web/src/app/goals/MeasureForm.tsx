@@ -14,7 +14,7 @@ import { navigate } from '../router'
 export function sourceName(source: string): string {
   switch (source) {
     case 'inbox': return t('Tasks in the Inbox')
-    case 'overdue': return t('Overdue tasks')
+    case 'overdue': return t('Tasks due on earlier days')
     case 'open': return t('Open tasks')
     case 'done7': return t('Tasks completed in the last 7 days')
     case 'share7': return t('Share of the week’s completed tasks')
@@ -129,7 +129,7 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
             </Field>
             {format === 'number' && (
               <div className="grid grid-cols-2 gap-3">
-                <Field label={t('Unit')}><Input value={unit} maxLength={40} onChange={(e) => setUnit(e.target.value)} placeholder="kg" data-measure-unit /></Field>
+                <Field label={t('Unit')}><Input value={unit} maxLength={40} onChange={(e) => setUnit(e.target.value)} placeholder={t('kg')} data-measure-unit /></Field>
                 <Field label={t('Decimals')}>
                   <Select value={places} onChange={(e) => setPlaces(e.target.value)} data-measure-places>
                     {['0', '1', '2', '3'].map((n) => <option key={n} value={n}>{n}</option>)}
