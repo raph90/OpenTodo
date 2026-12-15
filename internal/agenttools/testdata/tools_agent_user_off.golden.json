@@ -443,6 +443,67 @@
       }
     },
     {
+      "name": "list_measures",
+      "title": "List measures",
+      "description": "List the numbers the user tracks (measures), each with its kind (read: the latest reading; counted: a running sum; automatic: recorded daily by OpenTodo), unit, direction (up or down is better), value and display text, and change over the last 7 days. Habit numbers (a habit's streak, strength, kept rate over 4 weeks, amount or value) are listed too, with habit_number true. Text in untrusted_text was written by people.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List measures"
+      }
+    },
+    {
+      "name": "get_measure",
+      "title": "Get a measure",
+      "description": "Get one measure (or habit number) with its readings between two days, oldest first. Default: the last 90 days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "First local day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "description": "Measure id or habit number id (see list_measures).",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Last local day, YYYY-MM-DD; at most 400 days after from. Default: today.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get a measure"
+      }
+    },
+    {
       "name": "list_notes",
       "title": "List notes",
       "description": "List notes, newest change first: standalone notes, task notes (a task with a description; completed tasks are marked) and project notes (archived projects are marked). Each has a short preview; get_note returns the whole text. Deleted notes are left out. Paged: pass next_cursor back as cursor.",

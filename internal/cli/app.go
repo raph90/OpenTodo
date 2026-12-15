@@ -190,6 +190,8 @@ func init() {
 		{"frames", "calendar frames: list, add, rm", "ot frames\not frames add <title> [--days mon-fri] [--from HH:MM] [--to HH:MM] [--color #rrggbb] [--source label:<id>]\not frames rm <id> [--yes]", cmdFrames},
 		{"objectives", "quarterly and weekly objectives: list, add, done, undone, edit, delete", objectivesUsage, cmdObjectives},
 		{"habits", "habits: list, show, log", habitsUsage, cmdHabits},
+		{"measures", "measures: list, show", measuresUsage, cmdMeasures},
+		{"measure", "record a reading of a measure", measureUsage, cmdMeasure},
 		{"away", "set or end an away period: skip repeating tasks and pause reminders", awayUsage, cmdAway},
 		{"slots", "calendar slots: list, add, put, rm", "ot slots [--from <day>] [--to <day>]\not slots add <title> [--date <day>] [--at HH:MM] [--for 45m] [--color #rrggbb]\not slots put <slot> <task>…\not slots rm <id> [--yes]", cmdSlots},
 		{"time", "track time: start, stop, status, log, list, export", "ot time start <ref> [--note <text>]\not time stop\not time status\not time log <ref> <duration> [--on <day>] [--note <text>]\not time log <ref> --from HH:MM --to HH:MM [--on <day>] [--note <text>]\not time list [--task <ref>] [--from <day>] [--to <day>] [--running] [--limit <n>]\not time export [--from <day>] [--to <day>] [-o <file>]", cmdTime},

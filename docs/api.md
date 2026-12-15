@@ -314,6 +314,10 @@ Auth column: **none** = public; **yes** = any session or token (a `read` token o
 | DELETE | `/api/v1/time-entries/{id}` | yes (not `read`, not `agent`) | tombstone an entry (author, project admin or owner) → 204 |
 | GET | `/api/v1/habits` | yes | your open habits with their numbers (`list_habits`' shape); `graduated=true`, `timezone`; see [Habits](#habits) |
 | GET | `/api/v1/habits/{id}` | yes | one habit and its scheduled days with their states and notes (`get_habit`'s shape); `from`, `to` (at most 400 days apart, the last 31 by default), `timezone` |
+| GET | `/api/v1/measures` | yes | your measures and habit numbers with their values (`list_measures`' shape); `timezone`; see [Measures](#measures) |
+| GET | `/api/v1/measures/{id}` | yes | one measure (or habit number `habit:<task>:<number>`) and its readings (`get_measure`'s shape); `from`, `to` (at most 400 days apart, the last 90 by default), `timezone` |
+| POST | `/api/v1/measures/{id}/readings` | yes (not `read`; `agent` through the [agent routes](#agent-tokens)) | `{value, add?, date?, note?, timezone?}` records a reading as the app does → `record_measure`'s answer with the new value |
+| POST | `/api/v1/measures/readings` | yes (not `read`; `agent` through the [agent routes](#agent-tokens)) | the same with `name` instead of the id: the measure whose name, or a word of it, starts with it; 400 listing them when more than one does |
 | POST | `/api/v1/habits/{id}/log` | yes (not `read`; `agent` through the [agent routes](#agent-tokens)) | `{state, date?, note?, timezone?}` logs a day as the app does, or `{amount}` / `{set_amount}` for an amount habit, or `{value}` for a measured habit → the habit with its days |
 | GET | `/api/v1/export` | yes | full JSON export (`projects`, `tasks`, `labels`, `views`, `reminders`, `sections`, `comments`, `time_entries`, `places`, `themes` (your custom themes, [Themes](themes.md)), `objectives` (your quarterly and weekly [objectives](objectives.md), deleted ones included), `memory` (what the [assistant remembers](assistant-memory.md), deleted items included; only for a session or a `full` or `admin` token), `user_prefs`, `workspaces` (each with your role; for those you own, the members' ids and roles and the groups), `encryption`, and `userId`, the exporting account), every task with its `origin` (`null` when unset), including deleted items and the projects shared with you (with `role` and `owner_id`); never contains audit events or push subscriptions; reminders are personal, so only your own |
 | POST | `/api/v1/import/preview` | yes | multipart `file` + options → dry run `{format, totals, rows, …}`, see [Import](#import) |
@@ -673,6 +677,7 @@ An `agent` token may write through REST on this fixed list of routes only, and o
 | `POST /api/v1/time-entries` | `{taskId}` starts a timer (409 `timer_running` while another of yours runs, unless `stopRunning: true`, which ends it at this start), or `{taskId, startedAt, endedAt, note?}` logs a closed entry (at most 24 hours, not in the future) |
 | `POST /api/v1/time-entries/stop` | stops your running entry |
 | `POST /api/v1/habits/{id}/log` | `state`, `date`, `note`, `amount`, `set_amount`, `value`, `timezone`, as `log_habit` |
+| `POST /api/v1/measures/{id}/readings`, `POST /api/v1/measures/readings` | `name`, `value`, `add`, `date`, `note`, `timezone`, as `record_measure` |
 | `PATCH /api/v1/time-entries/{id}` | `startedAt`, `endedAt`, `note`, only for entries the same token created (403 `not_permitted` otherwise) |
 
 These requests never reach the regular handlers: they are translated into calls of the same tool registry as the [MCP write tools](mcp.md#letting-an-assistant-make-changes) (one request is one write call) and applied in one batch through the operation log with device `agent:<token-id>`, so they show in history as "AI assistant (*token name*)", are recorded as `agent.write` in the audit log, share the token's limits with MCP (30 write calls a minute, 1,000 changed items a day; beyond that 429 `rate_limited` with `Retry-After`), and follow the same rules for end-to-end encrypted accounts. Responses have the usual REST shapes.
@@ -1888,6 +1893,10 @@ A target habit ("3 times a week", [Targets and amounts](habit-targets.md)) adds 
 curl -sS -X POST "$OT/api/v1/habits/<habit>/log" -H "Authorization: Bearer $TOKEN" -d '{"state":"done","note":"5k"}'
 # 200 {"habit":{"id":"<habit>","kept":6,"kept_of":7,"strength":71,"streak":4,…},"days":[…],"server_time":"…"}
 ```
+
+### Measures
+
+A measure (OpenSpec `measures`, see [the guide](measures.md)) is a number you track: `read` (the latest reading counts), `counted` (a running sum) or `automatic` (OpenTodo records one reading a day from your tasks). Measures are created, edited and deleted through the generic `/api/v1/measures` collection; the routes above give values as every device computes them and record readings. A measure is `{id, untrusted_text: {title, unit}, kind, format, direction, value, display, change_7d}` plus `source`, `scope` and `scope_id` for an automatic one, and `habit_number: true` for a habit's number. A reading is `{id, date, value, mode?, created_at, untrusted_text?: {note}}`; `mode` `set` sets a counted measure's value, and a counted reading without it is an amount added. An automatic measure refuses readings (400 naming `measure`), and a day after today is refused (400 naming `date`).
 
 ### Time entries
 

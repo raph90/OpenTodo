@@ -342,6 +342,33 @@
           "(type)": "object"
         }
       },
+      "measure": {
+        "args": {
+          "ref": "required",
+          "value": "required"
+        },
+        "flags": {
+          "add": "bool",
+          "date": "string",
+          "note": "string"
+        },
+        "output": {
+          "(type)": "ref:measure_reading"
+        }
+      },
+      "measures list": {
+        "output": {
+          "(type)": "array"
+        }
+      },
+      "measures show": {
+        "args": {
+          "ref": "required"
+        },
+        "output": {
+          "(type)": "ref:measure_detail"
+        }
+      },
       "notes add": {
         "args": {
           "title": "required"
@@ -1308,6 +1335,54 @@
         "id": "string",
         "name": "string",
         "position": "number"
+      },
+      "measure": {
+        "(type)": "object",
+        "change_7d": "number|null",
+        "direction": "string",
+        "display": "string",
+        "format": "string",
+        "habit_number": "boolean",
+        "id": "string",
+        "kind": "string",
+        "scope": "string",
+        "scope_id": "string",
+        "source": "string",
+        "untrusted_text": "object",
+        "untrusted_text.title": "string",
+        "untrusted_text.unit": "string",
+        "value": "number|null"
+      },
+      "measure_detail": {
+        "(type)": "object",
+        "from": "string",
+        "measure": "ref:measure",
+        "readings": "array",
+        "readings[].created_at": "integer",
+        "readings[].date": "string",
+        "readings[].id": "string",
+        "readings[].mode": "string",
+        "readings[].untrusted_text": "object",
+        "readings[].untrusted_text.note": "string",
+        "readings[].value": "number",
+        "server_time": "string",
+        "timezone": "string",
+        "to": "string",
+        "today": "string"
+      },
+      "measure_reading": {
+        "(type)": "object",
+        "results": "array",
+        "results[].date": "string",
+        "results[].id": "string",
+        "results[].measure_id": "string",
+        "results[].new_display": "string",
+        "results[].new_value": "number|null",
+        "results[].status": "string",
+        "results[].untrusted_text": "object",
+        "results[].untrusted_text.title": "string",
+        "results[].untrusted_text.unit": "string",
+        "results[].value": "number"
       },
       "note": {
         "(type)": "object",
@@ -2994,6 +3069,22 @@
       },
       "kind": "write"
     },
+    "create_measure": {
+      "arguments": {
+        "auto_match": "string?",
+        "auto_scope_id": "string?",
+        "auto_scope_kind": "string?",
+        "auto_source": "string?",
+        "auto_target_id": "string?",
+        "direction": "string?",
+        "format": "string?",
+        "kind": "string?",
+        "places": "integer?",
+        "title": "string",
+        "unit": "string?"
+      },
+      "kind": "write"
+    },
     "create_note": {
       "arguments": {
         "description": "string?",
@@ -3133,6 +3224,15 @@
       },
       "kind": "read"
     },
+    "get_measure": {
+      "arguments": {
+        "from": "string?",
+        "id": "string",
+        "timezone": "string?",
+        "to": "string?"
+      },
+      "kind": "read"
+    },
     "get_note": {
       "arguments": {
         "id": "string",
@@ -3211,6 +3311,19 @@
         "icons[].name": "string",
         "total": "number",
         "truncated": "boolean"
+      }
+    },
+    "list_measures": {
+      "arguments": {
+        "timezone": "string?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "measures": "array",
+        "server_time": "string",
+        "timezone": "string",
+        "today": "string"
       }
     },
     "list_notes": {
@@ -3412,6 +3525,18 @@
     "note_to_task": {
       "arguments": {
         "id": "string"
+      },
+      "kind": "write"
+    },
+    "record_measure": {
+      "arguments": {
+        "add": "boolean?",
+        "date": "string?",
+        "id": "string?",
+        "name": "string?",
+        "note": "string?",
+        "timezone": "string?",
+        "value": "string"
       },
       "kind": "write"
     },
@@ -6363,46 +6488,15 @@
     },
     "GET /api/v1/measures": {
       "policy": "signed-in",
-      "response": {
-        "measures": "array",
-        "measures[].auto_match": "string",
-        "measures[].auto_scope_id": "nullable_string",
-        "measures[].auto_scope_kind": "string",
-        "measures[].auto_source": "string",
-        "measures[].auto_target_id": "nullable_string",
-        "measures[].created_at": "number",
-        "measures[].deleted_at": "nullable_number",
-        "measures[].direction": "string",
-        "measures[].format": "string",
-        "measures[].icon": "nullable_string",
-        "measures[].id": "string",
-        "measures[].kind": "string",
-        "measures[].places": "number",
-        "measures[].position": "number",
-        "measures[].title": "objective_title",
-        "measures[].unit": "string"
-      }
+      "statuses": [
+        "200"
+      ]
     },
     "GET /api/v1/measures/{id}": {
       "policy": "signed-in",
-      "response": {
-        "auto_match": "string",
-        "auto_scope_id": "nullable_string",
-        "auto_scope_kind": "string",
-        "auto_source": "string",
-        "auto_target_id": "nullable_string",
-        "created_at": "number",
-        "deleted_at": "nullable_number",
-        "direction": "string",
-        "format": "string",
-        "icon": "nullable_string",
-        "id": "string",
-        "kind": "string",
-        "places": "number",
-        "position": "number",
-        "title": "objective_title",
-        "unit": "string"
-      }
+      "statuses": [
+        "200"
+      ]
     },
     "GET /api/v1/mfa": {
       "policy": "signed-in",
@@ -11370,6 +11464,18 @@
         "title": "objective_title",
         "unit": "string"
       }
+    },
+    "POST /api/v1/measures/readings": {
+      "policy": "signed-in",
+      "statuses": [
+        "201"
+      ]
+    },
+    "POST /api/v1/measures/{id}/readings": {
+      "policy": "signed-in",
+      "statuses": [
+        "201"
+      ]
     },
     "POST /api/v1/members/{id}/mfa/reset": {
       "policy": "owner-only.credential.recent"

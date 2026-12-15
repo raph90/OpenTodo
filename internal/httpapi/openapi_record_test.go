@@ -215,6 +215,13 @@ func recordMore(x *exampleRecorder, note string) {
 	habit := x.create(map[string]any{"title": "Stretch", "habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-11-17"}})
 	x.call("GET /api/v1/habits", "/api/v1/habits", nil, 200)
 	x.call("GET /api/v1/habits/{id}", "/api/v1/habits/"+habit, nil, 200)
+	// A measure and its readings (measures).
+	m := x.call("POST /api/v1/measures", "/api/v1/measures", map[string]any{"title": "Body weight", "unit": "kg", "kind": "read", "direction": "down", "places": 1}, 201)
+	mid, _ := m["id"].(string)
+	x.call("POST /api/v1/measures/{id}/readings", "/api/v1/measures/"+mid+"/readings", map[string]any{"value": 81.6, "date": "2026-11-16"}, 201)
+	x.call("POST /api/v1/measures/readings", "/api/v1/measures/readings", map[string]any{"name": "body", "value": "81.4 kg", "note": "After the run"}, 201)
+	x.call("GET /api/v1/measures", "/api/v1/measures", nil, 200)
+	x.call("GET /api/v1/measures/{id}", "/api/v1/measures/"+mid, nil, 200)
 	series := x.create(map[string]any{"title": "Water the plants", "recurrence": "every week", "due": map[string]any{"date": "2026-11-20"}})
 	occ := "/api/v1/tasks/" + series + "/occurrences/"
 	x.call("PATCH /api/v1/tasks/{id}/occurrences/{date}", occ+"2026-11-27", map[string]any{"title": "Water the plants and the herbs"}, 200)

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "measure_reading",
+  "description": "The answer to recording a reading (OpenSpec measures): the reading and the measure's new value.",
+  "type": "object",
+  "required": ["results"],
+  "properties": {
+    "results": {"type": "array", "items": {"type": "object", "required": ["id", "measure_id", "date", "value", "new_value", "new_display", "status"], "properties": {
+      "id": {"type": "string"},
+      "measure_id": {"type": "string"},
+      "untrusted_text": {"type": "object", "properties": {"title": {"type": "string"}, "unit": {"type": "string"}}},
+      "date": {"type": "string"},
+      "value": {"type": "number"},
+      "new_value": {"type": ["number", "null"]},
+      "new_display": {"type": "string"},
+      "status": {"type": "string", "enum": ["recorded"]}
+    }}}
+  }
+}

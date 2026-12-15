@@ -189,7 +189,9 @@
 | `POST /api/v1/measures/readings` | Record by `name` |
 
 - Every route goes through `routes.handle` with the default policy.
-- Writes are `.demoDenied()`, with entries in `demo.go`.
+- Writes are ordinary data writes: on the demo they count against its write budget, as a habit log does (not `.demoDenied()`).
+- An agent token records through `record_measure` (agent_rest.go), as it logs a habit through `log_habit`.
+- The in-app assistant does not offer the measure tools (`notInApp`), as with objectives: its disclosure does not name measures, and its review screen does not describe a reading.
 - `{id}` may be a habit-number reference for `GET`.
 
 **MCP**, in `internal/agenttools`:

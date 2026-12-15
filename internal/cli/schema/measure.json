@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "measure",
+  "description": "A measure or habit number with its value as the measures route returns it (OpenSpec measures): the same as every device computes. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+  "type": "object",
+  "required": ["id", "untrusted_text", "kind", "format", "direction", "value", "display", "change_7d"],
+  "properties": {
+    "id": {"type": "string", "description": "a measure id, or habit:<task>:<number>[:<weeks>] for a habit number"},
+    "untrusted_text": {"type": "object", "properties": {"title": {"type": "string"}, "unit": {"type": "string"}}},
+    "kind": {"type": "string", "enum": ["read", "counted", "automatic"]},
+    "habit_number": {"type": "boolean"},
+    "format": {"type": "string", "enum": ["number", "duration", "percent"]},
+    "direction": {"type": "string", "enum": ["up", "down"]},
+    "value": {"type": ["number", "null"], "description": "null before the first reading; minutes for a duration"},
+    "display": {"type": "string", "description": "the value as the app shows it: £3,050.00, 7h 20m, 40%"},
+    "change_7d": {"type": ["number", "null"]},
+    "source": {"type": "string"},
+    "scope": {"type": "string"},
+    "scope_id": {"type": "string"}
+  }
+}

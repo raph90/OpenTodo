@@ -179,7 +179,7 @@ The MCP tools, `/api/v1/measures` and `ot` SHALL let a caller:
 
 **Habit numbers:** they SHALL be readable through the same list, marked as habit numbers.
 
-**Authentication:** the routes SHALL require a session or token like every `/api/v1` route, and answer 401 without one. Writes SHALL be refused on the public demo.
+**Authentication:** the routes SHALL require a session or token like every `/api/v1` route, and answer 401 without one. On the public demo, writes SHALL count against its write budget, as other data writes do.
 
 **Writes:** an assistant's writes SHALL be ops labelled as the assistant's, and undoable.
 

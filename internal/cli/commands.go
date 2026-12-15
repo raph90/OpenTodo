@@ -350,6 +350,15 @@ var cmdSpecs = []cmdSpec{
 	{Name: "frames rm", Aliases: []string{"frames delete"}, Summary: "delete a calendar frame", Args: []argSpec{{Name: "ref", Required: true}}, Flags: []flagSpec{yesFlag}, Writes: true, Destructive: true, DryRun: true, Output: ref("frame")},
 	{Name: "habits list", Aliases: []string{"habits ls"}, Summary: "list open habits with kept, strength and streak, as every device computes them", Output: arrayOf("habit")},
 	{Name: "habits show", Summary: "print one habit's numbers and its last 31 days with their states and notes", Args: []argSpec{{Name: "ref", Required: true, Repeatable: true}}, Output: ref("habit_detail")},
+	{Name: "measures list", Aliases: []string{"measures ls"}, Summary: "list measures and habit numbers with their values and change over 7 days, as every device computes them", Output: arrayOf("measure")},
+	{Name: "measures show", Summary: "print one measure (or habit number) and its readings of the last 90 days, newest first", Args: []argSpec{{Name: "ref", Required: true, Repeatable: true}}, Output: ref("measure_detail")},
+	{Name: "measure", Summary: "record a reading of a measure for today or an earlier day (with --add, an amount added to a counted measure) and print its new value",
+		Args: []argSpec{{Name: "ref", Required: true, Repeatable: true}, {Name: "value", Required: true}},
+		Flags: []flagSpec{
+			{Name: "add", Type: "bool", Description: "a counted measure: add the value to it instead of setting it"},
+			{Name: "date", Type: "string", Description: "the day: YYYY-MM-DD, today or yesterday (default today)"},
+			{Name: "note", Type: "string", Description: "a note on the reading"},
+		}, Writes: true, DryRun: true, Output: ref("measure_reading")},
 	{Name: "away", Summary: "set an away period: skip the occurrences of repeating tasks from one day to another and pause reminders and the digest; or end it with --end (its skips stay)",
 		Args: []argSpec{{Name: "from"}, {Name: "to"}},
 		Flags: []flagSpec{

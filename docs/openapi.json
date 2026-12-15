@@ -534,7 +534,7 @@
             "type": "string"
           },
           "measure_id": {
-            "description": "The measure this entry is a reading of (OpenSpec change measures, D1), and whether it sets the value (\"\") or adds an amount (\"add\", counted measures only).",
+            "description": "The measure this entry is a reading of (OpenSpec change measures, D1), and its mode: \"\" a reading (on a counted measure, an amount added, as a total goal's entries always were) or \"set\" (a counted measure's value set outright).",
             "type": [
               "string",
               "null"
@@ -22279,11 +22279,11 @@
                 "example": {
                   "grants": [
                     {
-                      "clientId": "00000000-0000-4000-8000-000000000019",
+                      "clientId": "00000000-0000-4000-8000-000000000022",
                       "clientName": "Gemini",
-                      "createdAt": 1794906000170,
-                      "id": "00000000-0000-4000-8000-000000000020",
-                      "lastUsedAt": 1794906000173,
+                      "createdAt": 1794906000198,
+                      "id": "00000000-0000-4000-8000-000000000023",
+                      "lastUsedAt": 1794906000201,
                       "scope": "agent",
                       "workspaces": []
                     }
@@ -26439,6 +26439,10 @@
     },
     "/api/v1/measures": {
       "get": {
+        "description": "your measures and habit numbers with their values (`list_measures`' shape); `timezone`; see [Measures](https://open-todo.app/docs/api/#measures)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
         "operationId": "getMeasures",
         "responses": {
           "200": {
@@ -26447,38 +26451,22 @@
                 "example": {
                   "measures": [
                     {
-                      "auto_match": "example",
-                      "auto_scope_id": "00000000-0000-4000-8000-000000000001",
-                      "auto_scope_kind": "example",
-                      "auto_source": "example",
-                      "auto_target_id": "00000000-0000-4000-8000-000000000001",
-                      "created_at": 1794906000000,
-                      "deleted_at": 1794906000000,
-                      "direction": "example",
-                      "format": "example",
-                      "icon": "example",
-                      "id": "00000000-0000-4000-8000-000000000001",
-                      "kind": "example",
-                      "places": 1,
-                      "position": 1,
-                      "title": "Buy paint for the fence",
-                      "unit": "example"
-                    }
-                  ]
-                },
-                "schema": {
-                  "properties": {
-                    "measures": {
-                      "items": {
-                        "$ref": "#/components/schemas/Measure"
+                      "change_7d": null,
+                      "direction": "down",
+                      "display": "81.4 kg",
+                      "format": "number",
+                      "id": "00000000-0000-4000-8000-000000000013",
+                      "kind": "read",
+                      "untrusted_text": {
+                        "title": "Body weight",
+                        "unit": "kg"
                       },
-                      "type": "array"
+                      "value": 81.4
                     }
-                  },
-                  "required": [
-                    "measures"
                   ],
-                  "type": "object"
+                  "server_time": "2026-11-17T09:00:00Z",
+                  "timezone": "",
+                  "today": "2026-11-17"
                 }
               }
             },
@@ -26493,7 +26481,7 @@
         },
         "summary": "List measures",
         "tags": [
-          "Measures"
+          "Tasks, projects and other synced data"
         ],
         "x-opentodo-policy": "signed-in"
       },
@@ -26503,21 +26491,11 @@
           "content": {
             "application/json": {
               "example": {
-                "auto_match": "example",
-                "auto_scope_id": "00000000-0000-4000-8000-000000000001",
-                "auto_scope_kind": "example",
-                "auto_source": "example",
-                "auto_target_id": "00000000-0000-4000-8000-000000000001",
-                "created_at": 1794906000000,
-                "deleted_at": 1794906000000,
-                "direction": "example",
-                "format": "example",
-                "icon": "example",
-                "kind": "example",
+                "direction": "down",
+                "kind": "read",
                 "places": 1,
-                "position": 1,
-                "title": "Buy paint for the fence",
-                "unit": "example"
+                "title": "Body weight",
+                "unit": "kg"
               },
               "schema": {
                 "properties": {
@@ -26586,33 +26564,25 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "example": {
-                  "auto_match": "example",
-                  "auto_scope_id": "00000000-0000-4000-8000-000000000001",
-                  "auto_scope_kind": "example",
-                  "auto_source": "example",
-                  "auto_target_id": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000000,
-                  "deleted_at": 1794906000000,
-                  "direction": "example",
-                  "format": "example",
-                  "icon": "example",
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "kind": "example",
+                  "created_at": 1794906000126,
+                  "direction": "down",
+                  "id": "00000000-0000-4000-8000-000000000013",
+                  "kind": "read",
                   "places": 1,
-                  "position": 1,
-                  "title": "Buy paint for the fence",
-                  "unit": "example"
+                  "position": 1794906000126,
+                  "title": "Body weight",
+                  "unit": "kg"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Measure"
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -26624,6 +26594,67 @@
         "summary": "Create a measure",
         "tags": [
           "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/measures/readings": {
+      "post": {
+        "description": "the same with `name` instead of the id: the measure whose name, or a word of it, starts with it; 400 listing them when more than one does",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postMeasuresReadings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "body",
+                "note": "After the run",
+                "value": "81.4 kg"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-17",
+                      "id": "00000000-0000-4000-8000-000000000015",
+                      "measure_id": "00000000-0000-4000-8000-000000000013",
+                      "new_display": "81.4 kg",
+                      "new_value": 81.4,
+                      "status": "recorded",
+                      "untrusted_text": {
+                        "title": "Body weight",
+                        "unit": "kg"
+                      },
+                      "value": 81.4
+                    }
+                  ],
+                  "tool": "record_measure",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a measures reading",
+        "tags": [
+          "Tasks, projects and other synced data"
         ],
         "x-opentodo-policy": "signed-in"
       }
@@ -26659,6 +26690,10 @@
         "x-opentodo-policy": "signed-in"
       },
       "get": {
+        "description": "one measure (or habit number `habit:\u003ctask\u003e:\u003cnumber\u003e`) and its readings (`get_measure`'s shape); `from`, `to` (at most 400 days apart, the last 90 by default), `timezone`",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
         "operationId": "getMeasuresById",
         "parameters": [
           {
@@ -26675,25 +26710,32 @@
             "content": {
               "application/json": {
                 "example": {
-                  "auto_match": "example",
-                  "auto_scope_id": "00000000-0000-4000-8000-000000000001",
-                  "auto_scope_kind": "example",
-                  "auto_source": "example",
-                  "auto_target_id": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000000,
-                  "deleted_at": 1794906000000,
-                  "direction": "example",
-                  "format": "example",
-                  "icon": "example",
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "kind": "example",
-                  "places": 1,
-                  "position": 1,
-                  "title": "Buy paint for the fence",
-                  "unit": "example"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Measure"
+                  "from": "2026-08-20",
+                  "measure": {
+                    "change_7d": null,
+                    "direction": "down",
+                    "display": "81.4 kg",
+                    "format": "number",
+                    "id": "00000000-0000-4000-8000-000000000013",
+                    "kind": "read",
+                    "untrusted_text": {
+                      "title": "Body weight",
+                      "unit": "kg"
+                    },
+                    "value": 81.4
+                  },
+                  "readings": [
+                    {
+                      "created_at": 1794906000133,
+                      "date": "2026-11-16",
+                      "id": "00000000-0000-4000-8000-000000000014",
+                      "value": 81.6
+                    }
+                  ],
+                  "server_time": "2026-11-17T09:00:00Z",
+                  "timezone": "",
+                  "to": "2026-11-17",
+                  "today": "2026-11-17"
                 }
               }
             },
@@ -26708,7 +26750,7 @@
         },
         "summary": "Get a measure",
         "tags": [
-          "Measures"
+          "Tasks, projects and other synced data"
         ],
         "x-opentodo-policy": "signed-in"
       },
@@ -26849,6 +26891,76 @@
         "summary": "Update a measure",
         "tags": [
           "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/measures/{id}/readings": {
+      "post": {
+        "description": "`{value, add?, date?, note?, timezone?}` records a reading as the app does → `record_measure`'s answer with the new value",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postMeasuresByIdReadings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "date": "2026-11-16",
+                "value": 81.6
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-16",
+                      "id": "00000000-0000-4000-8000-000000000014",
+                      "measure_id": "00000000-0000-4000-8000-000000000013",
+                      "new_display": "81.6 kg",
+                      "new_value": 81.6,
+                      "status": "recorded",
+                      "untrusted_text": {
+                        "title": "Body weight",
+                        "unit": "kg"
+                      },
+                      "value": 81.6
+                    }
+                  ],
+                  "tool": "record_measure",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a measure reading",
+        "tags": [
+          "Tasks, projects and other synced data"
         ],
         "x-opentodo-policy": "signed-in"
       }
@@ -49636,23 +49748,23 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000130,
+                  "created_at": 1794906000158,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-27"
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000013",
+                  "id": "00000000-0000-4000-8000-000000000016",
                   "occurrence_date": "2026-11-27",
                   "origin": null,
-                  "position": 1794906000126,
+                  "position": 1794906000154,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000014",
+                  "series_id": "00000000-0000-4000-8000-000000000017",
                   "skipped": false,
                   "title": "Water the plants and the herbs"
                 }
@@ -49706,9 +49818,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000140,
+                  "completed_at": 1794906000168,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000140,
+                  "created_at": 1794906000168,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-20"
@@ -49716,16 +49828,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000016",
+                  "id": "00000000-0000-4000-8000-000000000019",
                   "occurrence_date": "2026-11-20",
                   "origin": null,
-                  "position": 1794906000126,
+                  "position": 1794906000154,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000014",
+                  "series_id": "00000000-0000-4000-8000-000000000017",
                   "skipped": false,
                   "title": "Water the plants"
                 }
@@ -49779,9 +49891,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000135,
+                  "completed_at": 1794906000163,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000135,
+                  "created_at": 1794906000163,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-12-04"
@@ -49789,16 +49901,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000015",
+                  "id": "00000000-0000-4000-8000-000000000018",
                   "occurrence_date": "2026-12-04",
                   "origin": null,
-                  "position": 1794906000126,
+                  "position": 1794906000154,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000014",
+                  "series_id": "00000000-0000-4000-8000-000000000017",
                   "skipped": true,
                   "title": "Water the plants"
                 }
@@ -50500,7 +50612,7 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000149,
+                  "created_at": 1794906000177,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-25",
@@ -50508,9 +50620,9 @@
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000017",
+                  "id": "00000000-0000-4000-8000-000000000020",
                   "origin": null,
-                  "position": 1794906000145,
+                  "position": 1794906000173,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": "every weekday",
@@ -50520,7 +50632,7 @@
                   "skipped": false,
                   "split_from": {
                     "date": "2026-11-25",
-                    "series": "00000000-0000-4000-8000-000000000018"
+                    "series": "00000000-0000-4000-8000-000000000021"
                   },
                   "title": "Study with Ada"
                 }
@@ -58396,7 +58508,7 @@
       "name": "Maps"
     },
     {
-      "description": "The Measures routes.",
+      "description": "A measure (OpenSpec `measures`, see [the guide](https://open-todo.app/docs/measures/)) is a number you track: `read` (the latest reading counts), `counted` (a running sum) or `automatic` (OpenTodo records one reading a day from your tasks). Measures are created, edited and deleted through the generic `/api/v1/measures` collection; the routes above give values as every device computes them and record readings. A measure is `{id, untrusted_text: {title, unit}, kind, format, direction, value, display, change_7d}` plus `source`, `scope` and `scope_id` for an automatic one, and `habit_number: true` for a habit's number. A reading is `{id, date, value, mode?, created_at, untrusted_text?: {note}}`; `mode` `set` sets a counted measure's value, and a counted reading without it is an amount added. An automatic measure refuses readings (400 naming `measure`), and a day after today is refused (400 naming `date`).",
       "externalDocs": {
         "url": "https://open-todo.app/docs/api/#measures"
       },

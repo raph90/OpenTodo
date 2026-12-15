@@ -31,9 +31,9 @@
 
 ## 6. Assistant, REST, CLI
 
-- [ ] 6.1 `/api/v1/measures` routes (D7) with default auth, `.demoDenied()` writes and `demo.go` entries; tests: list, get with habit-number id, record by id and by name, ambiguous name 400 listing both, unknown 404, automatic 400 naming `measure`, future date 400 naming `date`, 401 without auth
-- [ ] 6.2 MCP `list_measures`, `get_measure`, `record_measure`, `create_measure`; tests in `internal/agenttools` including the assistant author and Undo
-- [ ] 6.3 `ot measures` and `ot measure <name> <value> [--add] [--date] [--note]`; tests in `internal/cli` including `ot measure savings 50 --add`
+- [x] 6.1 `/api/v1/measures` routes (D7) with default auth, agent tokens through `record_measure`; tests: list, get with habit-number id, record by id and by name, ambiguous name 400 listing both, unknown 404, automatic 400 naming `measure`, future date 400 naming `date`, 401 without auth
+- [x] 6.2 MCP `list_measures`, `get_measure`, `record_measure`, `create_measure`; tests in `internal/agenttools` including the assistant author and Undo
+- [x] 6.3 `ot measures` and `ot measure <name> <value> [--add] [--date] [--note]`; tests in `internal/cli` including `ot measure savings 50 --add`
 
 ## 7. Docs and checks
 
