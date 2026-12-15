@@ -61,6 +61,8 @@
 | `icon` | string | `""` |
 | `direction` | `up` or `down` | `up` |
 | `kind` | `read`, `counted` or `automatic` | `read` |
+| `format` | `number`, `duration` or `percent` | `number` |
+| `places` | number: decimal places for `number`, 0–3 | `1` |
 | `auto_source` | `inbox`, `overdue`, `open`, `done7`, `share7`, `minutes7` or `since` | `""` |
 | `auto_scope_kind` | `all`, `project`, `label` or `view` | `""` |
 | `auto_scope_id` | nullable string | `null` |
@@ -72,6 +74,15 @@
 - Personal and in `uniqueIDs`, as a goal is.
 - `title` and `auto_match` are e2ee content fields.
 - In the trash, a measure takes its readings with it: they are hidden while it is deleted, the way a goal's entries follow the goal.
+
+**Units and formats:**
+- Values are op numbers (IEEE doubles), so fractions need nothing new.
+- `format` and `places` only affect input and display.
+- `formatMeasure(measure, value)` and `parseMeasure(measure, text)` live in `measures.ts`:
+  - **Duration** reuses `lib/duration.ts` and the goals' existing `h:mm` display (`DURATION_UNIT`). It accepts `1:30`, `1h 30m`, `90m` and `1.5h`.
+  - **Number** parses with the locale's decimal separator, rounds only for display, and puts a currency-symbol unit first (`Intl.NumberFormat` with the owner's locale).
+- **Server:** the Go twin formats the same way for MCP, REST and `ot`. A REST reading takes a number. MCP and `ot` also accept the text forms (`ot measure sleep 7h20m`).
+- **Upgrade:** an existing goal's `metric_unit` of `h:mm` becomes `format: duration`; any other unit becomes `number` with the places its entries need, up to 3.
 
 **The value** is computed, not stored:
 - `read` and `automatic`: the latest reading.

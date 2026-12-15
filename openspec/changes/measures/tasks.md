@@ -8,9 +8,10 @@
 ## 2. Values and goals
 
 - [ ] 2.1 `web/src/lib/measures.ts`: `measureValueAt` (read, counted, automatic) and `readingsOf` (D1, D3 fallback); `measures.vectors.json` with the spec's read, counted and offline-adds cases; `npx vitest run src/lib/measures` passes
-- [ ] 2.2 `internal/measures` value functions run the same vectors; `go test ./internal/measures` passes
-- [ ] 2.3 Every goal reader (`goals.ts`, `goalAverage.ts`, `goalChart.ts`, `GoalCalculation`, `MetricHistory`, `useGoalsModel`) reads through `readingsOf`; existing goal tests pass unchanged, and a new test shows two goals on one measure (85 of 90, 85 of 100)
-- [ ] 2.4 The upgrade (D3): idempotent `measure-of-<goal>` batch on load and in the server job; tests: results identical before and after for `total`, `latest`, `milestone` and `average` goals ("Save £5k" stays £3,200 / 64%); two devices upgrading offline converge on one measure with each entry once
+- [ ] 2.2 `formatMeasure` and `parseMeasure` (number with 0–3 places, duration, percent; locale separators; currency symbol first) and their Go twin; tests: 81.65 → 81.7 kg, "7h 20m" → 440 → 7:20, £3,170.50, "seven" refused naming the value, `81,6` in a comma locale
+- [ ] 2.3 `internal/measures` value functions run the same vectors; `go test ./internal/measures` passes
+- [ ] 2.4 Every goal reader (`goals.ts`, `goalAverage.ts`, `goalChart.ts`, `GoalCalculation`, `MetricHistory`, `useGoalsModel`) reads through `readingsOf`; existing goal tests pass unchanged, and a new test shows two goals on one measure (85 of 90, 85 of 100)
+- [ ] 2.5 The upgrade (D3): idempotent `measure-of-<goal>` batch on load and in the server job; tests: results identical before and after for `total`, `latest`, `milestone` and `average` goals ("Save £5k" stays £3,200 / 64%); two devices upgrading offline converge on one measure with each entry once
 
 ## 3. Habit numbers
 

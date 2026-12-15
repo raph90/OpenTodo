@@ -28,6 +28,40 @@ The owner SHALL be able to create measures: numbers they track, each with a titl
 - **WHEN** a phone adds £50 to Savings and a laptop adds £20 while both are offline, and both then sync
 - **THEN** every device shows Savings £70 higher than before
 
+### Requirement: Units and formats
+A measure SHALL have a unit, written by the owner (kg, km, £, kcal, h, steps), and a format.
+
+**Formats:**
+- **Number,** with 0 to 3 decimal places (default 1). Values SHALL be stored exactly as entered, and shown rounded to the measure's places.
+- **Duration.** Values SHALL be entered and shown in hours and minutes. `1:30`, `1h 30m`, `90m` and `1.5h` SHALL all read as 90 minutes. Values SHALL be stored in minutes and MAY include seconds as a fraction.
+- **Percent.** Values SHALL be entered and shown with `%`. 40 SHALL mean 40%.
+
+**Input and display:**
+- Input SHALL accept the owner's decimal separator (`81.6` or `81,6`).
+- Display SHALL follow the owner's language and region.
+- A currency symbol unit (£, $, €, ¥ and the like) SHALL show before the number (£3,170.50). Any other unit SHALL show after it (81.6 kg).
+- Changing a measure's format or places SHALL change only how its readings are shown, never their stored values.
+
+**Automatic measures:** their format SHALL follow their source. Counts are numbers with 0 places, `share7` is a percent and `minutes7` is a duration.
+
+**Habit numbers:** they SHALL show in the habit's own unit.
+
+#### Scenario: Fractional kg
+- **WHEN** Body weight has 1 decimal place and the owner records 81.65
+- **THEN** 81.65 is stored, and the page shows 81.7 kg
+
+#### Scenario: Hours and minutes
+- **WHEN** Sleep is a duration measure and the owner records "7h 20m"
+- **THEN** 440 minutes is stored, and the page shows 7:20
+
+#### Scenario: Currency
+- **WHEN** Savings has unit £, 2 decimal places, and holds 3170.5
+- **THEN** it shows £3,170.50
+
+#### Scenario: Unreadable input
+- **WHEN** the owner types "seven" as a reading
+- **THEN** the form refuses it, naming the value, and nothing is recorded
+
 ### Requirement: Recording readings
 A reading SHALL have a date, a value and an optional note.
 
