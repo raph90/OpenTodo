@@ -121,7 +121,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
           {agenda.toggle && <TodayAgenda cal={agenda.cal} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}
 
           {/* Close ends the selection whole (phone-lists "Selecting tasks"): nothing stays ticked behind rows that show their checks again. */}
-          <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked}
+          <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked} row={{ ...s.menuItems, expandedId: s.expandedId }}
             onMenuOpenChange={actions.onOpenChange} startPicker={actions.picker} onDone={selectMode ? () => { selection.clear(); setSelectMode(false) } : undefined} />
           {actions.forCursor && selectedId && (
             <BulkActionsMenu ids={[selectedId]} open onOpenChange={actions.onOpenChange} startPicker={actions.picker} anchor={actionsFrom} {...s.menuItems} expandedId={s.expandedId}

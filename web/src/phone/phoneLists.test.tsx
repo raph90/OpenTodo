@@ -412,3 +412,55 @@ describe('a project the person can only read', () => {
     await r.unmount()
   })
 })
+
+describe('a hold in the phone list (hold-to-select)', () => {
+  const coarse = () => {
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('min-width') ? minWidthPx(q) <= width : /pointer:\s*coarse/.test(q), media: q, onchange: null,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+    })) as typeof window.matchMedia
+  }
+  const press = (target: EventTarget, type: string, id: number, y = 30) => new Promise<void>((done) => {
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: 30, clientY: y, isPrimary: true }))
+    done()
+  })
+  async function hold(el: HTMLElement, id: number, moveTo?: number) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { act } = await import('react')
+    await act(async () => { await press(el, 'pointerdown', id) })
+    await act(async () => { vi.advanceTimersByTime(400) })
+    let lifted = false
+    if (moveTo !== undefined) {
+      await act(async () => { await press(window, 'pointermove', id, moveTo) })
+      lifted = !!document.querySelector('[data-dragging], [data-drag-ghost]')
+    }
+    await act(async () => { await press(window, 'pointerup', id, moveTo ?? 30) })
+    await act(async () => { vi.advanceTimersByTime(10) })
+    vi.useRealTimers()
+    return lifted
+  }
+
+  it('the bar\'s Actions offer one task\'s Edit, Duplicate and Open details, and a second hold then a move still drags', async () => {
+    coarse()
+    const a = await createTask({ title: 'Alpha' })
+    const b = await createTask({ title: 'Bravo' })
+    navigate({ view: 'inbox' })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(a) && !!row(b), 'the inbox rows')
+    await hold(row(a), 11)
+    await waitFor(() => row(a).closest('[data-task-id]')!.hasAttribute('data-ticked') || !!document.querySelector(`[data-task-id="${a}"][data-ticked]`), 'Alpha ticked')
+    const actions = () => [...document.querySelectorAll<HTMLElement>('[data-selection-bar] button')].find((el) => el.textContent?.includes('Actions'))
+    await waitFor(() => !!actions(), 'the bar\'s Actions')
+    await click(actions()!)
+    const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.textContent ?? '')
+    await waitFor(() => items().length > 0, 'the Actions menu')
+    for (const want of ['Edit', 'Duplicate', 'Open details']) expect(items().some((x) => x.includes(want))).toBe(true)
+    const { act } = await import('react')
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await waitFor(() => items().length === 0, 'the menu closed')
+    // A second press, in selection mode: hold, then move — the drag lifts.
+    document.elementFromPoint = () => row(a)
+    expect(await hold(row(b), 12, 120)).toBe(true)
+    await r.unmount()
+  })
+})

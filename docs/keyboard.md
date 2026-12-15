@@ -454,7 +454,7 @@ On a Mac, use <kbd>⌘</kbd> where this page says <kbd>Ctrl</kbd>, and <kbd>Opti
 
 ## With the pointer
 
-Right-click or press and hold a row to open its menu at the pointer; tap its grip or <kbd>x</kbd> to tick a few rows.
+Right-click a row to open its menu at the pointer; on a phone, press and hold a row, tap its grip or <kbd>x</kbd> to tick a few rows.
 
 ## Vim keybindings
 

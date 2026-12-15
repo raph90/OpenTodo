@@ -176,7 +176,7 @@ describe('swipe actions on a touch list', () => {
     expect(row(id).hasAttribute('data-swipeable')).toBe(false)
   })
 
-  it('a tap on the grip ticks with one haptic; a long press on the row body never ticks', async () => {
+  it('a tap on the grip ticks with one haptic; a long press on the row body ticks too, without the menu (hold-to-select)', async () => {
     const vibrate = vi.fn()
     Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
     const [gripId, bodyId] = await inbox('Tap me', 'Body hold')
@@ -185,7 +185,7 @@ describe('swipe actions on a touch list', () => {
     await waitFor(() => row(gripId).hasAttribute('data-ticked'))
     expect(vibrate).toHaveBeenCalledWith(10)
     expect(document.querySelector('[data-selection-bar]')).toBeTruthy()
-    // The body's own hold is the menu's gesture now: it tints, but never ticks.
+    // On a touch screen the body's hold starts selection as the grip's does (hold-to-select): it ticks, and opens no menu.
     const body = row(bodyId)
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     await act(async () => { body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, pointerType: 'touch', clientX: 30, clientY: 60 })) })
@@ -195,7 +195,8 @@ describe('swipe actions on a touch list', () => {
     await act(async () => { vi.advanceTimersByTime(10) })
     vi.useRealTimers()
     vi.useFakeTimers({ toFake: ['Date'] })
-    expect(body.hasAttribute('data-ticked')).toBeFalsy()
+    await waitFor(() => body.hasAttribute('data-ticked'), 'the held row ticked')
+    expect(document.querySelector('[role="menu"]')).toBeNull()
   })
 
   it('the one-time cue: shown once per device, the toast names the gesture and its menu twin', async () => {

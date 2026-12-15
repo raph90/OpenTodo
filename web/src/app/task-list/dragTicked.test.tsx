@@ -77,3 +77,54 @@ describe('dragging ticked rows within a list', () => {
     await waitFor(async () => (await order()).join() === 'E,A,B,C,D', 'E alone above A')
   })
 })
+
+describe('a phone\'s hold, then a drag (hold-to-select)', () => {
+  it('holding an unticked row ticks it, and the same press then drags the whole selection', async () => {
+    const real = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: /pointer:\s*coarse/.test(q) ? true : /pointer:\s*fine/.test(q) ? false : real.call(window, q).matches, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    try {
+      const ids = await inbox('A', 'B', 'C', 'D', 'E')
+      await click(tick('B'))
+      await click(tick('D'))
+      document.elementFromPoint = () => row(ids.A)
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+      await act(async () => { row(ids.E).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 4, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+      await act(async () => { vi.advanceTimersByTime(400) })
+      expect(row(ids.E).hasAttribute('data-ticked')).toBe(true)
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 4, pointerType: 'touch', clientX: 10, clientY: 60 })) })
+      const ghost = document.querySelector('[data-drag-ghost]')?.textContent ?? document.body.lastElementChild?.textContent ?? ''
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 4, pointerType: 'touch', clientX: 10, clientY: 60 })) })
+      vi.useRealTimers()
+      vi.useFakeTimers({ toFake: ['Date'] })
+      expect(ghost).toContain('3 tasks')
+      await waitFor(async () => (await order()).join() === 'B,D,E,A,C', 'B, D and E above A')
+    } finally { window.matchMedia = real }
+  })
+})
+
+describe('a phone\'s hold on a row that cannot be ticked (hold-to-select)', () => {
+  it('a read-only task on Today keeps its menu: the hold neither ticks nor swallows it', async () => {
+    const real = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: /pointer:\s*coarse/.test(q) ? true : /pointer:\s*fine/.test(q) ? false : real.call(window, q).matches, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    try {
+      const { createProject } = await import('../../lib/ops')
+      const project = await createProject({ name: 'Shared' })
+      await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
+      const mine = await createTask({ title: 'Mine', due: { date: '2026-10-14' } })
+      const theirs = await createTask({ title: 'Theirs', project_id: project, due: { date: '2026-10-14' } })
+      const r = await render(<><TaskListView route={{ view: 'today' }} /><PanelHost /><UndoToast /></>)
+      mounted.push(r)
+      await waitFor(() => !!document.querySelector(`[data-task-id="${theirs}"]`) && !!document.querySelector(`[data-task-id="${mine}"]`), 'both rows')
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+      await act(async () => { row(theirs).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 6, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+      await act(async () => { vi.advanceTimersByTime(400) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 6, pointerType: 'touch', clientX: 10, clientY: 10 })) })
+      await act(async () => { vi.advanceTimersByTime(10) })
+      vi.useRealTimers()
+      vi.useFakeTimers({ toFake: ['Date'] })
+      await waitFor(() => !!document.querySelector('[role="menu"]'), 'the row menu')
+      expect(row(theirs).hasAttribute('data-ticked')).toBe(false)
+      expect(document.querySelector('[data-selection-bar]')).toBeNull()
+    } finally { window.matchMedia = real }
+  })
+})

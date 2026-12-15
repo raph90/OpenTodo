@@ -28,7 +28,7 @@ New tasks without a project land in the **Inbox**; tasks added in a project go t
 
 ## Complete, reopen and delete
 
-Click a task's circle or press <kbd>c</kbd>. On a phone, swipe right to complete, left to schedule, or tap its grip to select. Completed tasks move to **Completed**, where you can reopen them.
+Click a task's circle or press <kbd>c</kbd>. On a phone, swipe right to complete, left to schedule, or press and hold to select. Completed tasks move to **Completed**, where you can reopen them.
 
 Deleting a task (the **Delete** button in the panel, or <kbd>Delete</kbd> in the list) moves it to the Trash, along with its subtasks, where you can restore it. See [Trash and history](trash-and-history.md).
 
@@ -58,7 +58,7 @@ With a mouse on a wide screen, hovering a row shows **Edit**, **Schedule**, **Pr
 | <kbd>s</kbd> | Schedule it on the Day calendar |
 | <kbd>Delete</kbd> | Move it to the Trash |
 
-Right-click or hold a row: its menu opens at the pointer and acts on all ticked rows; tap its grip to tick several at once.
+Right-click a row: its menu opens at the pointer and acts on all ticked rows. On a phone, holding a row ticks it instead.
 
 ## Put things in order
 

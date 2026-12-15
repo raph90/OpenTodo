@@ -499,8 +499,10 @@ function useFrameBox(active: boolean): { left: number; width: number } | null {
  * button stands (the button steps aside while it shows), so it appearing or leaving
  * never moves a row, and it stays in sight while the list scrolls.
  */
-export function SelectionBar({ ids, onClear, menuOpen, onMenuOpenChange, startPicker, onDone, menu }: {
+export function SelectionBar({ ids, onClear, menuOpen, onMenuOpenChange, startPicker, onDone, menu, row }: {
   ids: readonly string[]
+  /** One ticked task's own items (Edit, Show and Open details), as its row menu has them: a phone's hold ticks instead of opening that menu (hold-to-select). */
+  row?: RowMenuItems
   onClear: () => void
   menuOpen: boolean
   onMenuOpenChange: (open: boolean) => void
@@ -538,7 +540,7 @@ export function SelectionBar({ ids, onClear, menuOpen, onMenuOpenChange, startPi
         <span role="status" className="min-w-0 flex-1 font-medium text-strong">{t('{count} selected', { count: ids.length })}</span>
         {ids.length > 0 && (menu
           ? menu(<>{t('Actions')} <Kbd hint k={keysOf('list.actions')} only className="ms-1" /></>, 'ui-btn ui-btn--ghost ui-btn--sm px-2 py-1 text-body')
-          : <BulkActionsMenu ids={ids} open={menuOpen} onOpenChange={onMenuOpenChange} startPicker={startPicker}
+          : <BulkActionsMenu ids={ids} open={menuOpen} onOpenChange={onMenuOpenChange} startPicker={startPicker} {...row}
             trigger={<>{t('Actions')} <Kbd hint k={keysOf('list.actions')} only className="ms-1" /></>} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm px-2 py-1 text-body" />)}
         {ids.length > 0 && (
           <Tooltip label={t('Clear the selection')} shortcut="Esc">

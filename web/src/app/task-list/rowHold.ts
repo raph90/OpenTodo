@@ -20,10 +20,18 @@ export const holdMenuOf = (row: Element | null): OpenMenu | undefined => (row ? 
  * gesture on a coarse pointer as on a fine one. A draggable row gets the same hold
  * inside beginDrag, so exactly one owner per row.
  */
-export function holdForRow(e: React.PointerEvent<HTMLLIElement>, drag: Press | undefined, open: OpenMenu | undefined): void {
+/** A coarse pointer (a finger) is the primary one: a phone or a tablet without a mouse (hold-to-select). */
+export function coarsePrimary(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+}
+
+export function holdForRow(e: React.PointerEvent<HTMLLIElement>, drag: Press | undefined, open: OpenMenu | undefined, select?: () => void): void {
   drag?.(e)
-  if (drag || e.pointerType !== 'touch' || !open) return
+  // Where a finger is the primary pointer a hold ticks the row instead (hold-to-select), when the row can be ticked.
+  const selects = !!select && coarsePrimary()
+  if (drag || e.pointerType !== 'touch' || (!open && !selects)) return
   const fire = open
+  let selected = false
   const li = e.currentTarget
   const x0 = e.clientX
   const y0 = e.clientY
@@ -31,7 +39,10 @@ export function holdForRow(e: React.PointerEvent<HTMLLIElement>, drag: Press | u
   let done = false
   // The shared hold: the timer, the armed latch and the scroll block live in lib/dnd.
   const hold = trackHold(e, {
-    onArmed: () => li.setAttribute('data-touch-hold', ''),
+    onArmed: () => {
+      li.setAttribute('data-touch-hold', '')
+      if (selects) { selected = true; select!() }
+    },
     onEnd: () => li.removeAttribute('data-touch-hold'),
     press: li,
   })
@@ -55,7 +66,7 @@ export function holdForRow(e: React.PointerEvent<HTMLLIElement>, drag: Press | u
     stop()
     if (!held) return
     swallowNextClick()
-    fire(x, y, li)
+    if (!selected) fire?.(x, y, li)
   }
   window.addEventListener('pointermove', move, true)
   window.addEventListener('pointerup', up)

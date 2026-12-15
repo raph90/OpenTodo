@@ -22,7 +22,7 @@ import type { DayDrop, GroupDrop } from '../../lib/viewOrderMove'
 import type { DragDepth } from './projectGroupPlacement'
 import type { SlotDrop } from './slotDrop'
 import { inlineDelta } from '../../lib/direction'
-import { holdMenuOf } from './rowHold'
+import { coarsePrimary, holdMenuOf } from './rowHold'
 
 /** A drop Today or Upcoming plans: across project groups, or a line in the day order. */
 export type TodayListDrop = GroupDrop | DayDrop
@@ -113,12 +113,16 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
     // A ticked row dragged with other ticked rows of a tree list takes them all
     // along, in display order (drag-ticked-together D1); its rows and the subtrees
     // they carry take no drop, except a ticked row, which gathers them after it (D2).
-    const group = manual && !st.board && !st.reorder && !st.today && !!st.tree && !!st.ticked?.has(task.id) && st.ticked.size > 1
-      ? st.rows.filter((r) => st.ticked?.has(r.task.id)).map((r) => r.task.id) : null
-    const own = new Set(group
-      ? group.flatMap((id) => { const n = st.tree?.nodes.get(id); return n ? flattenTree([n]).map((x) => x.id) : [id] })
+    // Worked out from the ticked set, and again after a hold ticks the pressed row (hold-to-select),
+    // so the same press then drags the whole selection.
+    const groupFor = (ticked: ReadonlySet<string> | undefined) => manual && !st.board && !st.reorder && !st.today && !!st.tree && !!ticked?.has(task.id) && ticked.size > 1
+      ? st.rows.filter((r) => ticked?.has(r.task.id)).map((r) => r.task.id) : null
+    const ownFor = (g: string[] | null) => new Set(g
+      ? g.flatMap((id) => { const n = st.tree?.nodes.get(id); return n ? flattenTree([n]).map((x) => x.id) : [id] })
       : node ? flattenTree([node]).map((n) => n.id) : [task.id])
-    const gather = new Set(group?.filter((id) => id !== task.id) ?? [])
+    let group = groupFor(st.ticked)
+    let own = ownFor(group)
+    let gather = new Set(group?.filter((id) => id !== task.id) ?? [])
     // A tree list's drop line takes a depth from the pointer's sideways movement (drop-depth).
     const startX = e.clientX
     const startDepth = st.rows.find((r) => r.task.id === task.id)?.depth ?? 0
@@ -127,7 +131,8 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
     const blocks = !st.reorder && !!st.groups?.some((g) => g.subProject && g.rows.length)
     const projectOfRow = (id: string) => st.rows.find((r) => r.task.id === id)?.task.project_id
     // Ticked tasks of several projects take no place among rows: each project keeps its own order.
-    const mixed = !!group && blocks && group.some((id) => projectOfRow(id) !== task.project_id)
+    const mixedFor = (g: string[] | null) => !!g && blocks && g.some((id) => projectOfRow(id) !== task.project_id)
+    let mixed = mixedFor(group)
     const step = indentStep(row)
     const height = host?.offsetHeight ?? 0
     let column: string | null = null
@@ -143,12 +148,25 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
       setDropAt(d)
     }
     const hold = st.onHold
-    beginDrag(e, {
+    const labelFor = (g: string[] | null) => g ? t('{n, plural, one {# task} other {# tasks}}', { n: g.length }) : task.title
+    // A hold that ticks the pressed row: the drag that may follow carries the new selection.
+    const holdSelects = () => {
+      hold?.(task)
+      group = groupFor(new Set([...(st.ticked ?? []), task.id]))
+      own = ownFor(group)
+      gather = new Set(group?.filter((id) => id !== task.id) ?? [])
+      mixed = mixedFor(group)
+      options.label = labelFor(group)
+    }
+    const options: Parameters<typeof beginDrag>[1] = {
       grip,
-      label: group ? t('{n, plural, one {# task} other {# tasks}}', { n: group.length }) : task.title,
+      label: labelFor(group),
       taskDrops: !contextual,
-      // Only the grip's hold selects (bulk-actions on touch); the row body's hold is the menu's.
-      onHold: grip && hold ? () => hold(task) : undefined,
+      // The grip's hold selects (bulk-actions on touch), and so does the row body's where a coarse pointer is the
+      // primary one (hold-to-select): a phone's long press starts selection, and the selection bar carries the
+      // row's actions. A contextual or read-only row cannot be ticked and a row with its own menu (a project's habit)
+      // keeps it, so their hold stays the menu's.
+      onHold: hold && (grip || (!contextual && !st.readOnly?.(task) && !holdMenuOf(row) && coarsePrimary())) ? holdSelects : undefined,
       onStart: () => {
         setDraggingId(task.id)
         // A hold may have opened the menu (a native touch context menu); the drag wins.
@@ -242,10 +260,11 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
           const beside = typeof at === 'object' ? ('before' in at ? at.before : at.after) : r.task.id
           const section = entry.parent_id === null ? secs.get(beside) : undefined
           onReorder?.()
-          if (group) {
+          const moving = group
+          if (moving) {
             const where: TaskTarget = { ...entry, ...(section !== undefined ? { section_id: section } : {}) }
-            act(withListTransition(group.length, async () => {
-              const res = await moveTasksUndoable(group, where)
+            act(withListTransition(moving.length, async () => {
+              const res = await moveTasksUndoable(moving, where)
               if (res?.entry) showUndoToast(res.label, res.entry.id)
             }))
             onDropped(task.id)
@@ -278,7 +297,8 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
         if (document.elementFromPoint(x, y)?.closest('[data-task-id]')) showBulkToast(t('Lists sorted by date or priority keep their order.'), null)
       },
       onEnd: () => { show(null); setDropGroup(null); showColumn(null); setDraggingId(null) },
-    })
+    }
+    beginDrag(e, options)
   }, [manual, moveToSection, onDropped, onReorder, onDragStart])
 
   /** The section map of the latest render, for code that runs later (an `o` insertion). */

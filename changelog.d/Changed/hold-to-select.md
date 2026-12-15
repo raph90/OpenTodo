@@ -1,0 +1,1 @@
+- On a phone, pressing and holding a task starts multi-select: the task is ticked and the selection bar shows its actions.

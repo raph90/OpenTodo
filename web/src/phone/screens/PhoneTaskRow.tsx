@@ -19,7 +19,7 @@ import { openTaskFromList } from '../transition'
 import { TaskDateSheet } from './TaskDateSheet'
 
 export function PhoneTaskRow({ task, selected = false, contextual, depth = 0, inSlot = false, project, showProject = true, progress, labels, omitLabel, hidden, implied, hasChildren, collapsed, readOnly = false, swipe = false, selectMode = false, ticked = false, dragging = false, held = false,
-  dropIndicator, dropDepth, dropNote, dropKey, inline, treeItem, motion, logbook = false, onToggle, onTick, onToggleCollapse, onPointerDown, onRowMenu, onContextMenu, onEditTitle }: TaskRowProps) {
+  dropIndicator, dropDepth, dropNote, dropKey, inline, treeItem, motion, logbook = false, onToggle, onTick, onToggleCollapse, onPointerDown, onRowMenu, onHoldSelect, onContextMenu, onEditTitle }: TaskRowProps) {
   const today = useToday()
   const zone = useViewerZone()
   const dateTime = useDateTimeFormat().resolved
@@ -61,8 +61,9 @@ export function PhoneTaskRow({ task, selected = false, contextual, depth = 0, in
           'aria-current': selected && !departing ? true : undefined,
           'aria-level': treeItem ? depth + 1 : undefined,
           'aria-hidden': departing || undefined,
-          // The screen's drag owns the hold on a row it can lift; elsewhere the row's own hold opens the menu.
-          onPointerDown: selectMode || departing ? undefined : (e) => holdForRow(e, drag, onRowMenu),
+          // The screen's drag owns the hold on a row it can lift; elsewhere the row's own hold opens the menu. In selection
+          // mode too (hold-to-select): a tap ticks through the row's button, a hold keeps the tick, and a hold then a move drags.
+          onPointerDown: departing ? undefined : (e) => holdForRow(e, drag, onRowMenu, readOnly || contextual ? undefined : onHoldSelect),
           onContextMenu,
         }} />
       {dating && <TaskDateSheet task={task} schedule onClose={() => setDating(false)} />}
