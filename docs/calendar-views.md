@@ -22,7 +22,7 @@ Choose **Calendar** in the sidebar, then a view in its header (on a phone, tap t
 - Tasks with a date **and** a time appear as blocks at that time, in their project's colour. The block is as tall as the estimate.
 - A timed task without an estimate gets a 30-minute block with a dashed edge.
 - Tasks with a date but no time wait in the **Unscheduled** lane above their day. On a touch screen, more than three fold under a tappable count.
-- **all day** at the top left folds that section to one row of counts, to see more hours.
+- The arrow at the top left folds that section to the day names and counts, to see more hours.
 - Past days are dimmed; a red line marks the time.
 - **+N** shows more all-day events.
 - Tinted bands are [frames](frames.md); checklist blocks are [slots](slots.md).

@@ -4,7 +4,7 @@
 // by pointer or keyboard, is one `updateTask` call (an ordinary field op). Since
 // web-component-structure the days come from lib/calendarDays, the live reads from
 // lib/liveData, and the columns, agenda, planning list and keys live in ./calendar.
-import { Button, DESKTOP_HEADER_QUERY, Icon, MenuItem, PageBody, useMediaQuery } from '../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, MenuItem, PageBody, Tooltip, useMediaQuery } from '../ui'
 import { CalendarLoading } from './calendar/calendarLoading'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
@@ -487,13 +487,15 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
   )
   // The label is the section's fold (calendar-allday-fold D1): no new row, nothing added to the header.
   const gutter = (label: boolean) => (
-    <div className="w-12 shrink-0 pt-1 text-end text-hint text-faint">
+    <div className="flex w-12 shrink-0 text-faint">
       {label && (
-        <button type="button" data-all-day-fold aria-expanded={!folded} aria-label={t('All day')} onClick={() => setAllDayFold(foldChoice === 'closed' ? null : 'closed')}
-          className="inline-flex min-h-6 touch-manipulation items-center gap-0.5 rounded-chip pe-1 ps-0.5 text-hint text-faint hover:bg-hover hover:text-muted focus-visible:outline-2 focus-visible:outline-focus">
-          <Icon name="chevron-down" size="xs" className={`shrink-0 ${folded ? '-rotate-90' : ''}`} />
-          <span aria-hidden>{t('all day')}</span>
-        </button>
+        // The whole gutter cell is the control, so a thumb finds it (interface guide: touch targets).
+        <Tooltip label={t('All day')}>
+          <button type="button" data-all-day-fold aria-expanded={!folded} aria-label={t('All day')} onClick={() => setAllDayFold(foldChoice === 'closed' ? null : 'closed')}
+            className="flex min-h-7 w-full touch-manipulation items-start justify-center pt-1.5 hover:text-muted focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:min-h-11">
+            <Icon name="chevron-down" size="sm" className={folded ? '-rotate-90' : ''} />
+          </button>
+        </Tooltip>
       )}
     </div>
   )

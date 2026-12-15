@@ -14,16 +14,16 @@
 
 ## Decisions
 
-### D1. The gutter label is the toggle
-The "all day" label becomes a ghost button with a chevron, in the gutter where it already is: no new chrome row, nothing added to the header's right side (the interface budget stays the same). `aria-expanded` states the section; its accessible name is "All day".
+### D1. A chevron in the gutter is the toggle
+The gutter cell beside the section (where "all day" sat) becomes a chevron button, the whole 48 px cell its target, 44 px tall on a coarse pointer; "All day" is its accessible name and tooltip. The word with a chevron did not fit the 48 px gutter (design review). No new chrome row, nothing added to the header's right side (the interface budget stays the same). `aria-expanded` states whether the section is shown.
 **Alternative:** an item in the view's ⋯ menu. **Why not:** two taps away, and the place a person looks is the section itself.
 
-### D2. Folded: one row of counts per day
-Folded, `DayHeader` renders its name and capacity, then one row (`min-h-8`, the lane's own height) holding a count chip of the day's items: all-day events + deadlines + bars on that day + unscheduled tasks. A day with none shows an empty row. The span band is not drawn. The chip uses the lane header's chip style (`data-lane-count` look), so it reads as the same kind of number.
+### D2. Folded: the count on the day's header line
+Folded, `DayHeader` keeps only its header line and puts the day's count there as tabular muted text, after the day name in Week and at the start in Day (where the capacity sits at the end): all-day events + deadlines + bars on that day + unscheduled tasks. A day with none shows nothing. A separate row of count chips saved only ~20 px on a phone (design review).
 **Alternative:** keep the bars and hide only the chips and lanes. **Why not:** bars alone still take rows on a busy week, and the request is to see more grid.
 
-### D3. The folded row is the lane's drop target
-The row carries `data-drop-lane={date}` and the lane's add gestures, so `calendarDrag` resolves it exactly as today; no drag code changes. A drop selects the task, as any drop does, so D5 shows the section with it until the selection moves on; the kept choice stays folded. The usual Undo toast follows.
+### D3. The folded header is the lane's drop target
+The header line carries `data-drop-lane={date}` and the lane's add gestures, so `calendarDrag` resolves it exactly as today; no drag code changes. A drop selects the task, as any drop does, so D5 shows the section with it until the selection moves on; the kept choice stays folded. The usual Undo toast follows.
 
 ### D4. A device value, open by default
 `calendar.allDayFold` through `createStoredValue` (as `laneFold.ts`): `'closed'` or absent. One value for Day and Week. It sits next to the lane fold, which keeps its own value and rules inside a shown section.

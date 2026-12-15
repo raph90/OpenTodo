@@ -17,5 +17,5 @@
 ## 3. Docs and checks
 
 - [x] 3.1 One sentence in the calendar guide; `fork/CHANGES.md` row; changelog fragment `changelog.d/Added/calendar-allday-fold.md`; `node scripts/i18n/extract.mjs --write`; `make docs` and `make docs-check`
-- [ ] 3.2 Stories for the folded header at 375 and 1280; `make shots SCREENS=day,week` at 390 and 1280 px, light and dark, before and after, reviewed by the `ui-reviewer` agent
-- [ ] 3.3 `make check` and `make bundle-budget`
+- [x] 3.2 Stories for the folded header at 375 and 1280; `make shots SCREENS=day,week` at 390 and 1280 px, light and dark, before and after, reviewed by the `ui-reviewer` agent
+- [x] 3.3 `make check` and `make bundle-budget`

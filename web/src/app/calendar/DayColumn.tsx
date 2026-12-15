@@ -128,15 +128,23 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
   const open = shape.open || (selectedId !== null && day.lane.some((tk) => tk.id === selectedId))
   // The Week's head names the day; a day over capacity is a quiet tint, said to a screen reader (rows-one-system D7).
   const over = showName ? (load.overTasks ? 'tasks' : load.overWithEvents ? 'meetings' : null) : null
+  // Folded: the day's count sits on the head line, and the head is the lane's drop target (calendar-allday-fold D2, D3).
+  const foldedMark = folded ? <span data-folded-count className="shrink-0 text-hint tabular-nums text-muted">{folded}</span> : null
+  const dropFolded = folded !== undefined ? {
+    'data-drop-lane': day.date, 'data-all-day-folded': day.date, ...addHandlers(gestures, () => ({ date: day.date })), role: 'group',
+    'aria-label': t('Unscheduled on {date}', { date: day.date }),
+    className: `@container/dayhead rounded-control ${laneTarget ? 'bg-accent-soft ring-1 ring-accent' : ''}`,
+  } : { className: '@container/dayhead' }
   const head = (
-    <div className="@container/dayhead">
+    <div {...dropFolded}>
       <div data-day-over={over ?? undefined} className={`flex flex-col items-start px-1 @min-[10rem]/dayhead:flex-row @min-[10rem]/dayhead:items-baseline @min-[10rem]/dayhead:justify-between @min-[10rem]/dayhead:gap-1 ${over ? `rounded-chip ${over === 'tasks' ? 'bg-danger-soft' : 'bg-warning-soft'}` : ''}`}>
         {showName ? (
           <span className="min-w-0 max-w-full">
             <TruncatedText data-day-name="" className={`max-w-full text-meta font-medium ${day.date === today ? 'text-accent' : 'text-muted'}`} text={`${weekdayName} ${d}`} />
             {over && <span className="sr-only">{capacityState(load)}</span>}
+            {foldedMark && <> {foldedMark}</>}
           </span>
-        ) : <span />}
+        ) : foldedMark ?? <span />}
         {/* The Week's heads name the day only (rows-one-system D7): the Plan's bar and the Day view carry the load. */}
         {!showName && (
           <Tooltip label={[capacityTooltip(load, prefs.dayLength, meetings), hiddenByFilter(hidden)].filter(Boolean).join(' ')}>
@@ -147,13 +155,7 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
     </div>
   )
   // Folded: one row, the day's count, still the lane's drop target (calendar-allday-fold D2, D3).
-  const body = folded !== undefined ? (
-    <div data-drop-lane={day.date} data-all-day-folded={day.date} {...addHandlers(gestures, () => ({ date: day.date }))} role="group"
-      aria-label={t('Unscheduled on {date}', { date: day.date })}
-      className={`flex min-h-8 items-center rounded-control px-1 ${laneTarget ? 'bg-accent-soft ring-1 ring-accent' : ''}`}>
-      {folded > 0 && <span data-folded-count className="rounded-full bg-sunken px-1.5 text-hint tabular-nums text-strong">{folded}</span>}
-    </div>
-  ) : <>
+  const body = folded !== undefined ? null : <>
       {day.allDay.length + deadlines.length + spanHidden > 0 && <AllDayStrip day={day} deadlines={deadlines} today={today} subMap={subMap} zone={zone} onOpen={onOpen} spanRows={spanRows} spanHidden={spanHidden} />}
       <div
         data-drop-lane={day.date}
