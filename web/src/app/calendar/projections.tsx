@@ -179,6 +179,19 @@ export function commitProjectionDrop(id: string, target: { type: string; date?: 
   return true
 }
 
+/**
+ * A habit's own block dropped on a time of today (true when it was one): a timed habit moves today's
+ * time (habit-times D4); an untimed one, from the top row or its placed block, is placed for today
+ * only (today-habit-deck D5). Anything else is the plain task drop.
+ */
+export function commitHabitDrop(task: Task | undefined, target: { type: string; date?: string; start?: number }, today: string, hhmm: (minutes: number) => string): boolean {
+  if (!task?.habit || task.due?.date !== today || target.type !== 'slot' || target.date !== today || target.start === undefined) return false
+  const to = hhmm(target.start)
+  if (task.due.time) act(moveInstanceTo(task.id, task.due.time, to))
+  else act(import('../habits/HabitPlace').then((m) => m.placeWithUndo(task.id, task.title || t('Untitled'), to)))
+  return true
+}
+
 /** Move one of today's habit instances to a time that day, with Undo (habit-times D4). */
 export function moveInstanceTo(seriesId: string, time: string, to: string): Promise<void> {
   return import('../habits/habitUndo').then((m) => m.moveInstanceWithUndo(seriesId, time, to))
