@@ -91,7 +91,7 @@ Each change's tests and guides use these four.
     - Quality time, an amount habit: +2 per 30 min.
 - **Read it:**
   - The Stats dashboard: habits show kept commitments, activities show the care beyond them, and "days since" catches the person slipping.
-  - A habit can feed by `strength` instead.
+  - A habit can feed by its strength instead, as a habit number ("Call mum › strength").
 
 **4. How much am I working on high-value tasks?**
 - **Setup:**
@@ -137,6 +137,23 @@ Each change's tests and guides use these four.
     **Scope:** everything, a project, a label, or a **saved view**. A view's filter can cover anything a view can express (priority P1, due this week, a label and a project together). The scope is read through the view's filter as it stands each day.
 
     A day's reading is taken at the owner's day start and recorded as an ordinary reading, so charts, goals ("Inbox zero by Friday", "≤ 5 overdue") and stats read it like any other. Past days are not back-filled: the series starts on the day the measure is made. The server records it, so it doesn't depend on a device being open.
+
+  - **Habit numbers** are automatic measures too, but **computed, not stored**:
+
+    | Number | Example |
+    |---|---|
+    | Streak | Call mum: 6 weeks |
+    | Strength | Gym: 82 |
+    | Rate over a period (1, 4 or 12 weeks) | Gym: 3.1 a week |
+    | Amount over a period | Quality time: 3.5 h this week |
+
+    - **Computed, not stored:** they come from the habit's own records through `web/src/lib/habits.ts` and `internal/habits`, the same code as the habit's page. A habit number is never recorded, has full history from the habit's first day, and always agrees with the habit's page.
+    - **Nothing to create:** no `measure` row exists for one. Every picker that takes a measure (a stat's inputs, a goal's number, an effect's threshold) lists each habit's numbers under the habit ("Gym › strength", "Gym › rate per week"). They stay out of the measures list.
+    - **How it's referenced:** a habit number is `habit:<task id>:<number>[:<weeks>]`, in the same place as a measure's id.
+    - **What it makes possible:**
+      - A stat reading a habit's strength is a measure input with a weight ("Family = 50% Call mum › strength + …"), the same link as Squat 1RM → Strength.
+      - A goal on a habit number ("Gym 3 a week for 8 weeks", "Call mum: a 10-week streak by Christmas").
+      - A threshold effect ("Call mum › streak under 1: −3 Family").
 - `goal_metric_entry` gains `measure_id`. The entries table stays, and a reading is an entry with a `measure_id`.
 - A goal gets `metric_measure_id`. A goal with a manual metric reads its measure's readings.
 - **Migration:** one server pass, as ops. It creates a measure for each goal with a manual metric, sets the goal's `metric_measure_id`, and sets `measure_id` on its entries.
@@ -156,7 +173,7 @@ Each change's tests and guides use these four.
 Everything that moves a stat or a measure is one new `effect` entity, from a source to a target:
 - `source_kind`: `activity`, `habit`, `task`, `label`, `project`, `measure` or `stat`, and `source_id`
 - `trigger`, for habit, label, project and measure sources:
-  - **Habit:** one effect per trigger. `done` (a due day done), `tiny` (a tiny day; by default half of `done`'s points when no tiny effect is set), `missed` (a due day that ended undone and not skipped; usually negative), or `strength` (M4). A skipped day never moves anything.
+  - **Habit:** one effect per trigger. `done` (a due day done), `tiny` (a tiny day; by default half of `done`'s points when no tiny effect is set), or `missed` (a due day that ended undone and not skipped; usually negative). A skipped day never moves anything. A habit's strength, streak or rate reaches a stat as a habit number (M2), not as a trigger.
   - **Label or project:** `done` (each task completed in it) or `overdue` (each day each of its tasks is overdue).
   - **Measure:** `over` or `under` a `threshold` (each day the measure's latest reading is past it).
 - `cap`: optional, the most the effect adds or takes in one day
@@ -184,7 +201,7 @@ This is for stats with no measure, such as Nutrition and Focus.
     - `tiny`: its own points, or half of `done`'s.
     - `missed`: its points on the day after a due day ends undone and not skipped. The habit's own day-end rules decide it, as for its streak.
     - Skipped: nothing, always. Skip is how the owner says "this doesn't count".
-    - `strength`: instead of day-by-day points, the stat reads the habit's strength (0–100, from `internal/habits`) as a member, weighted like a composite's member (M6). Its "What moved it" reads "Call mum strength 82 → 74".
+    - Instead of day-by-day points, a stat can read the habit's strength as a weighted input: a habit number (M2) used like any measure. Its "What moved it" reads "Call mum › strength 82 → 74".
   - Task: `points` once, on the day it is completed.
   - Label or project, `done`: `points` for each task completed in it that day. `overdue`: `points` (usually negative) for each of its tasks overdue that day, so neglect pulls the stat down, not only inaction.
   - Measure, `over` or `under`: `points` each day the latest reading is past the threshold ("Inbox over 20: −3 a day").
@@ -254,7 +271,7 @@ Five fixed names: Very bad, Bad, OK, Good, Excellent.
 ### M8. Trends: change over a period
 
 - **Stat pages:** every stat page, the Stats list and the assistant's summary show the change over a period the page offers: 1, 4 or 12 weeks. For example, "Strength +11 in 4 wk".
-- **Fitness habits:** a habit's page shows its rate over the same periods against the period before ("Gym 3.1 a week, up from 2.0").
+- **Habits:** a habit's rate is a habit number (M2), so its trend is that measure's change over the period, shown on the habit's page and, when used, on the Stats dashboard's measures ("Gym › rate 3.1 a week, up from 2.0"). Nothing habit-specific is added.
 - **Period breakdown:** for the chosen period, "What moved it" also gives one summary that sums the effects by action and follows them through composites, ending with the drift:
   > This week Health −2: Pizza ×2 −6 Nutrition · Gym ×3 +9 Fitness · Chocolate 140 g −7 Nutrition · slept 6.1 h avg −4 Sleep · drift +1
   - A composite member's share is scaled by its weight, so the parts add up to the composite's change (rounded, with the rest named "other").
@@ -353,7 +370,7 @@ All of this is additive. Defaults keep today's behaviour.
 | `goal` | + | `metric_measure_id` |
 | `stat` | new | title, icon, colour, kind, baseline, hold, bands, measure_id, floor, zero, hundred, fade, created_at, position, deleted_at |
 | task (habit) | + | `habit_activity`, `habit_rate`, `habit_rate_unit` |
-| `effect` | new | source_kind, source_id, target_kind, target_id, trigger (done, tiny, missed, strength, overdue, over, under), threshold, cap, points, holds, amount, weight, position, created_at, deleted_at |
+| `effect` | new | source_kind, source_id, target_kind, target_id, trigger (done, tiny, missed, overdue, over, under), threshold, cap, points, holds, amount, weight, position, created_at, deleted_at |
 | `stat` (measured) | | + `read` (estimate or average) |
 | `goal_link` | + | `target_kind: "stat"` (a goal on a stat's level) |
 
@@ -363,9 +380,9 @@ All of this is additive. Defaults keep today's behaviour.
 
 ## Plan: five changes, in order
 
-1. **`measures`**: the entity, read, counted and automatic (M2), the daily server job that records automatic readings (inbox, overdue, open, done, share, minutes tracked, days since; scoped by project, label or saved view), migrating goal entries, a measure's page and recording a reading, MCP, REST and `ot`, and the Measures guide. Goals look the same.
+1. **`measures`**: the entity, read, counted and automatic (M2), the daily server job that records automatic readings (inbox, overdue, open, done, share, minutes tracked, days since; scoped by project, label or saved view), habit numbers (streak, strength, rate, amount) computed with full history and listed in every measure picker, migrating goal entries, a measure's page and recording a reading, MCP, REST and `ot`, and the Measures guide. Goals look the same.
 2. **`activities`**: the activity flag, the Activities dashboard and effects on measures and goals (M9, M10), logging, the chip row, "Log activity…", the linked-activities total, and the Activities guide.
-3. **`stats`**: the entity, effort stats (M4), bands (M7), the Stats dashboard and a stat's page (M10), effects from activities, habits (done, tiny, missed, amount-scaled, strength), tasks, labels and projects (with triggers and daily caps) and measure thresholds, MCP, REST and `ot`, and the Stats and "Goals, stats and measures" guides.
+3. **`stats`**: the entity, effort stats (M4), bands (M7), the Stats dashboard and a stat's page (M10), effects from activities, habits (done, tiny, missed, amount-scaled), tasks, labels and projects (with triggers and daily caps) and measure thresholds, MCP, REST and `ot`, and the Stats and "Goals, stats and measures" guides.
 4. **`stats-measured`**: measured stats (M5), with holds, fading and regaining, averaged measures (sleep, weight), and the zero and hundred points from the goal.
 5. **`stats-composite-trends`**: composite stats (M6), change over a period on stats and habits, and the period breakdown through composites (M8).
 
