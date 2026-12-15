@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { hueFor, Icon, ReadAs, SidebarGroup, SidebarGroupAction, SidebarHeader, SidebarItem, useMediaQuery, useScrollEdges } from '../ui'
 // ProjectHeader imports through this re-export to preserve the entry chunk split (see the bundle budget).
 export { ProjectMark } from './ProjectMark'
@@ -33,8 +33,33 @@ import { openTasksLabel, useSidebarCounts } from './useSidebarCounts'
 import { useSidebarFind } from './useSidebarFind'
 import { type GroupId, useSidebarGroups } from './useSidebarGroups'
 
-/** Tall enough to pin the destinations above the scroller (sidebar-pinned-destinations). */
+/** Tall enough to pin the destinations above the scroller, before the sidebar is measured (sidebar-pinned-destinations). */
 const PIN_QUERY = '(min-height: 40rem)'
+/** The least room the scroller keeps for Favourites and the groups while the destinations are pinned: about six rows. */
+const PIN_ROOM_PX = 200
+
+/**
+ * Whether pinning the destinations leaves the scroller PIN_ROOM_PX. The scroller's room with
+ * them pinned is its height when pinned, and its height less theirs when not, so the answer is
+ * the same either way and the layout does not flip. Before a measurement (or without layout,
+ * as in tests) the window's height decides.
+ */
+function useRoomToPin(scroller: RefObject<HTMLDivElement | null>, top: RefObject<HTMLDivElement | null>, tall: boolean): boolean {
+  const [room, setRoom] = useState<boolean | null>(null)
+  useLayoutEffect(() => {
+    const s = scroller.current, t = top.current
+    if (!s || !t || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      if (!s.clientHeight) return
+      setRoom((s.contains(t) ? s.clientHeight - t.offsetHeight : s.clientHeight) >= PIN_ROOM_PX)
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(s); ro.observe(t)
+    measure()
+    return () => ro.disconnect()
+  })
+  return room ?? tall
+}
 
 // The Resurface row's dot (notes-resurface D2): its own chunk, loaded with the Notes space.
 const ResurfaceDot = lazy(() => import('./notes/ResurfaceDot').then((m) => ({ default: m.ResurfaceDot })))
@@ -80,11 +105,13 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const moreAsMenu = useMediaQuery(MORE_MENU_QUERY)
   // Below 768 px the sidebar is the phone drawer, under a tab bar with Today, Inbox and Upcoming (phone-v2 D7).
   const drawer = !useMediaQuery('(min-width: 48rem)')
-  // Pinned above the scroller on a desktop window at least 640 px tall (sidebar-pinned-destinations).
-  const tall = useMediaQuery(PIN_QUERY)
-  const pin = !drawer && tall
   const projectCountMode = useMediaQuery('(pointer: coarse)') ? 'always' : 'hover'
   const scroller = useRef<HTMLDivElement>(null)
+  // Pinned above the scroller while the scroller keeps room for the groups (sidebar-pinned-destinations):
+  // measured, so a rail, many promoted destinations or an open Schedule fall back to one scroller.
+  const topRef = useRef<HTMLDivElement>(null)
+  const roomy = useRoomToPin(scroller, topRef, useMediaQuery(PIN_QUERY))
+  const pin = !drawer && roomy
   useScrollEdges(scroller)
   const prefsRow = useUserPrefsRow()
   // Every count on (sidebar-polish D1, D2): counts at rest, the row's menu in their place on hover.
@@ -133,7 +160,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const top = (
     <>
       {/* The block above the groups: its top padding, not the scroller's, keeps a focus ring's room at the top edge while the group headers stick at 0. */}
-      <div className="pt-1">
+      <div className="pt-1" ref={topRef}>
         <SpaceSwitch space={space} collapsed={collapsed} />
         {space === 'notes' ? (
           <nav className="space-y-0.5" aria-label={t('Notes')} data-sidebar-primary>

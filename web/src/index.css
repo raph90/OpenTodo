@@ -1973,7 +1973,8 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
    rail draws no scrollbar (its fades show what is hidden), so its icons stay centred. */
 [data-sidebar-scroll] { scrollbar-gutter: stable; }
 /* The pinned destinations keep the scroller's gutter, so their right edge lines up with the rows below (sidebar-pinned-destinations). */
-[data-sidebar-pinned] { overflow-y: hidden; scrollbar-gutter: stable; }
+[data-sidebar-pinned] { overflow-y: hidden; scrollbar-gutter: stable; scrollbar-width: thin; }
+[data-sidebar-pinned]::-webkit-scrollbar { width: 6px; }
 [data-sidebar-collapsed] [data-sidebar-pinned] { scrollbar-gutter: auto; }
 [data-sidebar-collapsed] [data-sidebar-scroll] { scrollbar-width: none; }
 [data-sidebar-collapsed] [data-sidebar-scroll]::-webkit-scrollbar { display: none; }

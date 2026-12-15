@@ -122,6 +122,17 @@ describe('primary destinations and More (ux-overhaul 4.1)', () => {
     await r.unmount()
   })
 
+  it('a tall window whose scroller would keep under 200 px falls back to one scroller (sidebar-pinned-destinations, review)', async () => {
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return this.hasAttribute('data-sidebar-scroll') ? 150 : 0 } })
+    try {
+      const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+      await waitFor(() => !r.container.querySelector('[data-sidebar-pinned]'), 'the single scroller')
+      expect(r.container.querySelector('[data-sidebar-scroll]')!.contains(r.container.querySelector('nav[data-sidebar-primary]'))).toBe(true)
+      await r.unmount()
+    } finally { if (height) Object.defineProperty(HTMLElement.prototype, 'clientHeight', height) }
+  })
+
   it('on a touch screen the More group scrolls with the groups, so opening it on a short phone screen cannot squeeze the scroller away (sidebar-drawer-scroll)', async () => {
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
     await waitFor(() => !!r.container.querySelector('[data-testid="sidebar-more"] button[aria-expanded]'), 'the More group')
