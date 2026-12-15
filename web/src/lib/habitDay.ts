@@ -4,8 +4,8 @@
 import { habitDays, isGraduated, type DayState, type HabitOptions } from './habits'
 import type { Task } from './types'
 
-/** A day's state that counts as due: what the person was expected to do that day. A skip is a rest, not due. */
-const DUE: ReadonlySet<DayState> = new Set(['pending', 'done', 'tiny', 'partial', 'missed'])
+/** A day's state that counts as due: what the person was expected to do that day. A skip is a rest, not due; a failed day is due and not kept (habit-failed). */
+const DUE: ReadonlySet<DayState> = new Set(['pending', 'done', 'tiny', 'partial', 'missed', 'failed'])
 
 export interface DayProgress { kept: number; due: number }
 
@@ -44,14 +44,14 @@ const KEPT: ReadonlySet<DayState> = new Set(['done', 'tiny', 'partial'])
 
 /**
  * One habit's kept days among its due ones over the `n` days ending on `today`
- * (habits-board D4): done, tiny and partial are kept; a miss is due and not kept;
+ * (habits-board D4): done, tiny and partial are kept; a miss or a failed day is due and not kept;
  * today's pending occurrence, a skip and a rest day are neither.
  */
 export function recentKept(series: Task, rows: readonly Task[], today: string, n: number, opts?: HabitOptions): { kept: number; of: number } {
   let kept = 0
   let of = 0
   for (const c of habitDays(series, rows, addDays(today, 1 - n), today, today, opts)) {
-    if (KEPT.has(c.state)) { kept++; of++ } else if (c.state === 'missed') of++
+    if (KEPT.has(c.state)) { kept++; of++ } else if (c.state === 'missed' || c.state === 'failed') of++
   }
   return { kept, of }
 }
@@ -64,7 +64,7 @@ export function weekdayRates(series: Task, rows: readonly Task[], today: string,
   const out = Array.from({ length: 7 }, () => ({ kept: 0, of: 0 }))
   for (const c of habitDays(series, rows, addDays(today, 1 - weeks * 7), today, today, opts)) {
     const wd = new Date(`${c.date}T00:00:00Z`).getUTCDay()
-    if (KEPT.has(c.state)) { out[wd].kept++; out[wd].of++ } else if (c.state === 'missed') out[wd].of++
+    if (KEPT.has(c.state)) { out[wd].kept++; out[wd].of++ } else if (c.state === 'missed' || c.state === 'failed') out[wd].of++
   }
   return out
 }

@@ -91,7 +91,8 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
       data-board-cell={cell.date} data-state={cell.state} data-check-in={isToday ? series.id : undefined} data-kept={kept || undefined}
       className={`touch-target relative flex items-center justify-center justify-self-center rounded-full hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus dark:hover:bg-raised ${isToday ? 'h-12 w-12' : 'h-8 w-8 @[44rem]:h-10 @[44rem]:w-10'}`}>
       {/* Today is the card's big ring; the days before it, smaller (fork: habits-cards). */}
-      <DayMark state={later ? 'pending' : cell.state} later={later} share={share} size={isToday ? 'xl' : 'md'} />
+      {/* Failed today moves the habit on, yet today still shows its cross (habit-failed). */}
+      <DayMark state={later && cell.state !== 'failed' ? 'pending' : cell.state} later={later && cell.state !== 'failed'} share={share} size={isToday ? 'xl' : 'md'} />
       {note && <span aria-hidden className="absolute bottom-1 h-1 w-1 rounded-full bg-accent" data-note-mark={cell.date} />}
     </button>
     {menu && <ActionMenu label={name} title={name} groups={[{ items }]} headless open onOpenChange={setMenu} anchor={ref} align="start" width="sm:w-56" />}

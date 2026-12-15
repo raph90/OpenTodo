@@ -46,7 +46,7 @@ export function HabitYear({ series, rows, today, opts }: { series: Task; rows: r
     let kept = 0
     let of = 0
     for (const d of days) {
-      if (d.state === 'done' || d.state === 'tiny' || d.state === 'partial') { kept++; of++ } else if (d.state === 'missed') of++
+      if (d.state === 'done' || d.state === 'tiny' || d.state === 'partial') { kept++; of++ } else if (d.state === 'missed' || d.state === 'failed') of++
     }
     return { weeks, states, kept, of }
   }, [series, rows, today, weekStart, opts])
