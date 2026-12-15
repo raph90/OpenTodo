@@ -10,7 +10,7 @@ import { t } from '../../lib/i18n'
 import { createStore } from '../../lib/store'
 import { Button, Dialog } from '../../ui'
 import { act } from '../actionError'
-import { ACTION_TOAST_MS, showBulkToast } from '../bulk/toastStore'
+import { ACTION_TOAST_MS, showBulkToast, showUndoToast } from '../bulk/toastStore'
 import { TimeField } from '../datetime/TimeField'
 import { useSoleHost } from './soleHost'
 
@@ -50,7 +50,7 @@ export async function placeWithUndo(seriesId: string, title: string, to: string)
   const r = await placeHabit(seriesId, to)
   if (!r?.entry) return
   const label = r.from ? t('{title} {from} moved to {time}', { title, from: r.from, time: to }) : t('{title} at {time} today', { title, time: to })
-  showBulkToast(label, r.entry.id, { ttl: ACTION_TOAST_MS, action: { label: t('Every day at {time}', { time: to }), run: () => act(everyDayAt(seriesId, r.from, to).then(() => undefined)) } })
+  showBulkToast(label, r.entry.id, { ttl: ACTION_TOAST_MS, action: { label: t('Every day at {time}', { time: to }), run: () => act(everyDayAt(seriesId, r.from, to).then((e) => { if (e?.entry) showUndoToast(e.label, e.entry.id) })) } })
 }
 
 /** The "When?" dialog of a dropped card; Today's strip renders it once. */

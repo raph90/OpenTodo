@@ -11,7 +11,7 @@ import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/o
 import { click, render, waitFor } from '../../ui/test-utils'
 import { resetPanel } from '../panel'
 import { TaskListView } from '../TaskListView'
-import { deckCount, deckOrder } from './HabitDeck'
+import { deckCount, deckOrder, turnDeck } from './HabitDeck'
 
 const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
 const originalMedia = window.matchMedia
@@ -56,11 +56,16 @@ function swipe(el: HTMLElement, dx: number, dy = 0) {
 }
 
 describe('the deck order (2.1)', () => {
-  it('due first, then settled; swiped ones go to the back in turn', () => {
+  it('due first, then settled; turning goes round the whole pile, both ways', () => {
     const cards = [{ id: 'a', settled: false, title: 'A' }, { id: 'b', settled: true, title: 'B' }, { id: 'c', settled: false, title: 'C' }]
-    expect(deckOrder(cards, []).map((c) => c.id)).toEqual(['a', 'c', 'b'])
-    expect(deckOrder(cards, ['a']).map((c) => c.id)).toEqual(['c', 'a', 'b'])
-    expect(deckOrder(cards, ['a', 'c']).map((c) => c.id)).toEqual(['a', 'c', 'b'])
+    const start = deckOrder(cards, []).map((c) => c.id)
+    expect(start).toEqual(['a', 'c', 'b'])
+    // The settled card comes round too, so its check-in can be taken back from the deck.
+    expect(turnDeck(start, 1)).toEqual(['c', 'b', 'a'])
+    expect(turnDeck(turnDeck(start, 1), 1)).toEqual(['b', 'a', 'c'])
+    // Previous on a fresh deck brings the last card to the top.
+    expect(turnDeck(start, -1)).toEqual(['b', 'a', 'c'])
+    expect(deckOrder(cards, ['c', 'b', 'a']).map((c) => c.id)).toEqual(['c', 'b', 'a'])
     expect(deckCount(cards)).toBe('2 left')
     expect(deckCount(cards.map((c) => ({ ...c, settled: true })))).toBe('All done')
   })
@@ -115,6 +120,23 @@ describe('the deck on Today (2.1 to 2.3)', () => {
     await waitFor(() => top() === read, 'Read back on top')
     await act(async () => { await completeTask(read, { today: '2026-11-11' }); await completeTask(walk, { today: '2026-11-11' }) })
     await waitFor(() => count() === 'All done', 'all done')
+    await r.unmount()
+  })
+
+  it('every habit settled before Today opens: the deck still shows them, All done', async () => {
+    const read = await habit('Read', 'morning')
+    await completeTask(read, { today: '2026-11-11' })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => top() === read && count() === 'All done', 'the settled deck')
+    await r.unmount()
+  })
+
+  it('with a mouse a drag swipes, and a right-click on the top card asks When? to place it', async () => {
+    const read = await habit('Read', 'morning')
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => top() === read, 'the deck')
+    act(() => { document.querySelector<HTMLElement>('[data-deck-top] [data-strip-chip]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    await waitFor(() => !!document.querySelector('[data-testid="habit-place-when"]'), 'When?')
     await r.unmount()
   })
 })

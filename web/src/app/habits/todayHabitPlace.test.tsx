@@ -86,6 +86,10 @@ describe('placing from a card (3.1, 3.3, 3.4)', () => {
     const every = [...toast()!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Every day at 09:00')!
     await click(every)
     await waitFor(async () => (await db.tasks.get(vitamins))?.habit_times?.join() === '09:00,13:00,20:00', 'every day')
+    // Its own Undo, which puts the times back.
+    await waitFor(() => !!toast()?.textContent?.includes('Vitamins every day at 09:00'), 'the Every day toast')
+    await click([...toast()!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Undo')!)
+    await waitFor(async () => (await db.tasks.get(vitamins))?.habit_times?.join() === '08:00,13:00,20:00', 'undone')
     await r.unmount()
   })
 

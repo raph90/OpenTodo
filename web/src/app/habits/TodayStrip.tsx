@@ -128,7 +128,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [any])
+  }, [any, strip.length > 0])
   // A habit made of instances shows the day's share until it is kept (habit-times D6).
   const reminders = useRemindersOf(useMemo(() => habits.map((h) => h.task.id), [habits]))
   const records = useHabitInstances()
@@ -143,7 +143,9 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
     state: threadDays(task, rowsOf(task), today, opts).at(-1)?.state ?? 'pending' as DayState,
     hue: habitHue(task, task.project_id ? colours.get(task.project_id) : null),
   })), [habits, rowsOf, today, opts, colours, reminders, records, memberships])
-  if (!any) return null
+  // Every habit settled before Today opened: an empty box still measures the list, so a narrow one
+  // turns into the deck that keeps them (today-habit-deck D1).
+  if (!any) return strip.length ? <div ref={box} aria-hidden data-today-habits-measure /> : null
   // Before the first measure (and in tests without layout) every card is drawn, wide.
   const grid = size.width > 0 && !deck ? stripGrid(size.width, size.rem, cards.length) : null
   const shown = grid ? cards.slice(0, grid.shown) : cards
@@ -164,7 +166,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
       </div>
       <div ref={box}>
       {deck ? (
-        <HabitDeck cards={deckCards} today={today}
+        <HabitDeck key={today} cards={deckCards} today={today}
           lift={(id, e, onLift) => { const c = cards.find((x) => x.task.id === id); if (c && c.toPlace > 0 && e.pointerType !== 'mouse') liftCard(id, c.task.title || t('Untitled'), e, onLift) }}
           render={(id) => { const c = cards.find((x) => x.task.id === id); return c ? <HabitCard {...c} stacked={false} measured big /> : null }} />
       ) : (

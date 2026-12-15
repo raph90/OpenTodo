@@ -1,15 +1,16 @@
 // Today's habits on a narrow list as one stacked deck (OpenSpec change today-habit-deck D1, D2):
 // the top card at the list's width with two peeking behind it; a sideways swipe sends it to the
-// back of the pile, the habits still due before those kept, skipped or failed today. The order is
+// back of the pile and Previous brings the last one back, round the whole pile. It starts with the
+// habits still due before those kept, skipped or failed today, and a card that settles goes to the back. The order is
 // the device's own (never written), kept until the app reloads or the day changes. The top card is
 // the strip's own card, so its ring checks in with Undo and the rest of it opens the habit.
-import { type ReactNode, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { type ReactNode, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { t } from '../../lib/i18n'
 import { resettable } from '../../lib/moduleState'
 
-/** The swiped order of one day: the ids sent to the back, last swiped last. */
-let swiped: { day: string; back: string[] } = { day: '', back: [] }
-resettable('habits.deckOrder', () => { swiped = { day: '', back: [] } })
+/** The pile's order on one day, top first. */
+let saved: { day: string; ring: string[] } = { day: '', ring: [] }
+resettable('habits.deckOrder', () => { saved = { day: '', ring: [] } })
 
 /** Past this share of the card's width, or a flick, a swipe sends the card back (D2). */
 const SEND_SHARE = 0.35
@@ -21,15 +22,20 @@ const FLICK_MIN_PX = 32
 export interface DeckCard { id: string; settled: boolean; title: string }
 
 /**
- * The deck's order (D1): the habits still due first, then those settled today, each in the strip's
- * order with the ones swiped to the back after the rest, in the order they were swiped.
+ * The deck's order (D1): the pile as it stands (`ring`, top first), then any card not in it yet,
+ * those still due before those settled. An empty pile is the strip's order, due first.
  */
-export function deckOrder(cards: readonly DeckCard[], back: readonly string[]): DeckCard[] {
-  const by = (list: readonly DeckCard[]) => {
-    const rank = new Map(back.map((id, i) => [id, i]))
-    return [...list.filter((c) => !rank.has(c.id)), ...list.filter((c) => rank.has(c.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)]
-  }
-  return [...by(cards.filter((c) => !c.settled)), ...by(cards.filter((c) => c.settled))]
+export function deckOrder(cards: readonly DeckCard[], ring: readonly string[]): DeckCard[] {
+  const byId = new Map(cards.map((c) => [c.id, c]))
+  const known = ring.flatMap((id) => byId.get(id) ?? [])
+  const rest = cards.filter((c) => !ring.includes(c.id))
+  return [...known, ...rest.filter((c) => !c.settled), ...rest.filter((c) => c.settled)]
+}
+
+/** The pile turned one card on (the top to the back) or back (the last to the top). */
+export function turnDeck(ids: readonly string[], dir: 1 | -1): string[] {
+  if (ids.length < 2) return [...ids]
+  return dir === 1 ? [...ids.slice(1), ids[0]] : [ids[ids.length - 1], ...ids.slice(0, -1)]
 }
 
 /** The deck's count: "4 left", or "All done" once nothing is left today. */
@@ -46,23 +52,32 @@ export function HabitDeck({ cards, today, render, lift }: {
   /** The top card's hold: placing it into the day (today-habit-deck D5); undefined lifts nothing. */
   lift?: (id: string, e: ReactPointerEvent, onLift: () => void) => void
 }) {
-  const [back, setBack] = useState<string[]>(() => (swiped.day === today ? swiped.back : []))
-  const order = deckOrder(cards, back)
+  const [ring, setRing] = useState<string[]>(() => (saved.day === today ? saved.ring : []))
+  const order = deckOrder(cards, ring)
   const top = order[0]
+  const commit = (next: string[]) => {
+    saved = { day: today, ring: next }
+    setRing(next)
+  }
+  // A card that settles today (kept, skipped, failed) goes to the back, so the next one due is on top.
+  const settled = cards.filter((c) => c.settled).map((c) => c.id).join()
+  const wasSettled = useRef(settled)
+  useEffect(() => {
+    const before = new Set(wasSettled.current.split(','))
+    wasSettled.current = settled
+    const fresh = settled ? settled.split(',').filter((id) => !before.has(id)) : []
+    if (!fresh.length) return
+    const ids = deckOrder(cards, ring).map((c) => c.id)
+    commit([...ids.filter((id) => !fresh.includes(id)), ...fresh])
+  })
   const [dx, setDx] = useState(0)
   const drag = useRef<{ x: number; y: number; t: number; locked: boolean; dead: boolean; width: number } | null>(null)
   const swipedNow = useRef(false)
   const [said, setSaid] = useState('')
   if (!top) return null
-  const commit = (next: string[]) => {
-    swiped = { day: today, back: next }
-    setBack(next)
-  }
   const step = (dir: 1 | -1) => {
     if (order.length < 2) return
-    const next = dir === 1
-      ? [...back.filter((id) => id !== top.id), top.id]
-      : (() => { const last = order[order.length - 1]; return back.filter((id) => id !== last.id) })()
+    const next = turnDeck(order.map((c) => c.id), dir)
     commit(next)
     const now = deckOrder(cards, next)[0]
     setSaid(`${now.title}, ${deckCount(cards)}`)
