@@ -146,6 +146,10 @@ describe('the deck on Today (2.1 to 2.3)', () => {
         const touch = (x: number, y: number) => ({ identifier: 1, target: el, clientX: x, clientY: y }) as unknown as Touch
         const pointer = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 100, button: 0, pointerId: 1, pointerType: 'touch' }))
         act(() => { pointer('pointerdown', 200); el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(200, 100)] })) })
+        // Held from the first clearly sideways move, before the swipe locks (8 px), so WebKit never starts its pan.
+        const early = new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [touch(200 + dir * 5, 101)] })
+        act(() => { pointer('pointermove', 200 + dir * 5); el.dispatchEvent(early) })
+        expect(early.defaultPrevented).toBe(true)
         const moved = new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [touch(200 + dir * 10, 101)] })
         act(() => { pointer('pointermove', 200 + dir * 10); el.dispatchEvent(moved) })
         expect(moved.defaultPrevented).toBe(true)
@@ -159,6 +163,8 @@ describe('the deck on Today (2.1 to 2.3)', () => {
       act(() => { el.dispatchEvent(scroll) })
       expect(scroll.defaultPrevented).toBe(false)
     } finally {
+      // End the open press, so no drag listener outlives the test.
+      act(() => { window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, pointerType: 'touch' })) })
       vi.useRealTimers()
     }
     await r.unmount()
