@@ -223,7 +223,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     const task = taskMap.get(id)
     if (commitHabitDrop(task, target, today, toHHMM)) return
     if (isEventDrag(id)) commitEvent(id, target)
-    else if (!commitProjectionDrop(id, target, toHHMM)) commit(id, target)
+    else if (!commitProjectionDrop(id, target, toHHMM, setSelectedId)) commit(id, target)
   } })
   const startDrag = useCallback<typeof start>((event, info) => {
     if (!taskMap.get(info.taskId)?.completed_at) start(event, info)

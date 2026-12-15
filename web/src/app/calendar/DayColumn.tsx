@@ -128,15 +128,14 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
   const open = shape.open || (selectedId !== null && day.lane.some((tk) => tk.id === selectedId))
   // The Week's head names the day; a day over capacity is a quiet tint, said to a screen reader (rows-one-system D7).
   const over = showName ? (load.overTasks ? 'tasks' : load.overWithEvents ? 'meetings' : null) : null
-  // Folded: the day's count sits on the head line, and the head is the lane's drop target (calendar-allday-fold D2, D3).
+  // Folded: the day's count sits on the head line, and the whole day cell is the lane's drop target (calendar-allday-fold D2, D3).
   const foldedMark = folded ? <span data-folded-count className="shrink-0 text-hint tabular-nums text-muted">{folded}</span> : null
   const dropFolded = folded !== undefined ? {
     'data-drop-lane': day.date, 'data-all-day-folded': day.date, ...addHandlers(gestures, () => ({ date: day.date })), role: 'group',
     'aria-label': t('Unscheduled on {date}', { date: day.date }),
-    className: `@container/dayhead rounded-control ${laneTarget ? 'bg-accent-soft ring-1 ring-accent' : ''}`,
-  } : { className: '@container/dayhead' }
+  } : {}
   const head = (
-    <div {...dropFolded}>
+    <div className="@container/dayhead">
       <div data-day-over={over ?? undefined} className={`flex flex-col items-start px-1 @min-[10rem]/dayhead:flex-row @min-[10rem]/dayhead:items-baseline @min-[10rem]/dayhead:justify-between @min-[10rem]/dayhead:gap-1 ${over ? `rounded-chip ${over === 'tasks' ? 'bg-danger-soft' : 'bg-warning-soft'}` : ''}`}>
         {showName ? (
           <span className="min-w-0 max-w-full">
@@ -201,7 +200,7 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
   if (part === 'head') return <div className="min-w-0 flex-1 border-s border-default px-1 pt-1" data-day-header={day.date}>{head}</div>
   if (part === 'body') return <div className="min-w-0 flex-1 border-s border-default px-1 pb-1" data-day-strip={day.date}>{body}</div>
   return (
-    <div className="min-w-0 flex-1 border-s border-default px-1 pb-1 pt-1" data-day-header={day.date}>
+    <div {...dropFolded} className={`min-w-0 flex-1 border-s border-default px-1 pb-1 pt-1 ${folded !== undefined && laneTarget ? 'bg-accent-soft ring-1 ring-inset ring-accent' : ''}`} data-day-header={day.date}>
       {head}
       {body}
     </div>

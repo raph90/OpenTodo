@@ -81,6 +81,32 @@ describe('folding the all-day section', () => {
     await r.unmount()
   })
 
+  it('the whole folded day cell takes the drop, and a dropped occurrence of a repeating task shows', async () => {
+    await createTask({ title: 'Water the plants', due: { date: DAY, time: '10:00' }, estimate_minutes: 30, recurrence: 'every day' })
+    localStorage.setItem(ALL_DAY_FOLD_KEY, 'closed')
+    const NEXT = '2026-10-15'
+    const r = await render(<CalendarView mode="week" />)
+    const block = () => r.container.querySelector<HTMLElement>(`[data-drop-day="${NEXT}"] [data-projected]`)
+    await waitFor(() => !!block() && !!folded(NEXT), 'the projected block and the folded header')
+    // The drop target is the day's whole header cell, not only its text line.
+    expect(folded(NEXT)!.hasAttribute('data-day-header')).toBe(true)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
+      if (this.hasAttribute('data-projected')) return box(y(10 * 60), y(30))
+      return box(0, y(24 * 60))
+    })
+    document.elementFromPoint = () => folded(NEXT)!
+    const el = block()!
+    const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 50 }
+    await act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientY: y(10 * 60 + 5) })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: y(10 * 60 + 11) })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 5 })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 5 })) })
+    await waitFor(() => !!document.querySelector(`[data-drop-lane="${NEXT}"] [data-lane-task]`), 'the occurrence shown in its lane')
+    expect(localStorage.getItem(ALL_DAY_FOLD_KEY)).toBe('closed')
+    await r.unmount()
+  })
+
   it('stays shown while one of its tasks is selected, and folds when the selection leaves', async () => {
     const lane = await createTask({ title: 'Call the bank', due: { date: DAY } })
     const timed = await createTask({ title: 'Standup', due: { date: DAY, time: '09:00' }, estimate_minutes: 30 })
