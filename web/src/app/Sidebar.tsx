@@ -200,7 +200,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           collapsed={collapsed} onAdd={space === 'tasks' && !drawer ? onAddTask : undefined} addLabel={t('Add task')} addShortcut={keysOf('list.quick-add')} addSlot={!drawer}
           onSearch={onSearch} searchLabel={t('Search and commands')} searchShortcut={keysOf('global.palette')} />
       </div>
-      {pin && <div className={`shrink-0 pb-1 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-pinned>{top}</div>}
+      {pin && <div className={`shrink-0 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-pinned>{top}</div>}
       <div ref={scroller} className={`ui-scroller relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-scroll onPointerDown={holdForRowMenu} onContextMenu={contextForRowMenu}>
       {!pin && top}
       {all ? null : space === 'notes' ? <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>

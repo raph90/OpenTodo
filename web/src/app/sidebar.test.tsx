@@ -46,6 +46,11 @@ function shortWindow() {
   }) as typeof window.matchMedia
 }
 afterEach(() => { window.matchMedia = realMatchMedia })
+/** Puts back a layout getter mocked on HTMLElement.prototype: the own one, or none (the inherited one then applies again). */
+function restore(name: 'clientHeight' | 'offsetHeight', own: PropertyDescriptor | undefined) {
+  if (own) Object.defineProperty(HTMLElement.prototype, name, own)
+  else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]
+}
 
 beforeEach(async () => {
   await db.delete()
@@ -130,7 +135,34 @@ describe('primary destinations and More (ux-overhaul 4.1)', () => {
       await waitFor(() => !r.container.querySelector('[data-sidebar-pinned]'), 'the single scroller')
       expect(r.container.querySelector('[data-sidebar-scroll]')!.contains(r.container.querySelector('nav[data-sidebar-primary]'))).toBe(true)
       await r.unmount()
-    } finally { if (height) Object.defineProperty(HTMLElement.prototype, 'clientHeight', height) }
+    } finally { restore('clientHeight', height) }
+  })
+
+  it('at exactly 200 px of room the layout settles pinned: pinning takes no height beyond the destinations themselves (sidebar-pinned-destinations, review)', async () => {
+    // A 450 px sidebar body: the scroller gets what the pinned block (the destinations plus its own padding) leaves.
+    const TOP = 250, BODY = 450
+    const pad = (el: Element) => [...el.className.matchAll(/\b(?:pb|pt|py)-(\d+(?:\.\d+)?)\b/g)].reduce((n, m) => n + Number(m[1]) * 4 * (m[0].startsWith('py') ? 2 : 1), 0)
+    const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
+    const oh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() {
+      if (this.hasAttribute('data-sidebar-pinned')) return TOP + pad(this)
+      return this.querySelector(':scope > [data-space-switch], :scope > nav[data-sidebar-primary]') ? TOP : 0
+    } })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() {
+      if (!this.hasAttribute('data-sidebar-scroll')) return 0
+      const pinned = this.parentElement?.querySelector(':scope > [data-sidebar-pinned]') as HTMLElement | null
+      return BODY - (pinned ? pinned.offsetHeight : 0)
+    } })
+    try {
+      const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+      await flush()
+      await flush()
+      expect(r.container.querySelector('[data-sidebar-pinned]')).not.toBeNull()
+      await r.unmount()
+    } finally {
+      restore('clientHeight', ch)
+      restore('offsetHeight', oh)
+    }
   })
 
   it('on a touch screen the More group scrolls with the groups, so opening it on a short phone screen cannot squeeze the scroller away (sidebar-drawer-scroll)', async () => {
