@@ -87,6 +87,8 @@ describe('the deck on Today (2.1 to 2.3)', () => {
     expect(top()).toBe(stretch)
     swipe(document.querySelector<HTMLElement>('[data-deck-top]')!, -200)
     await waitFor(() => top() === read, 'Read on top')
+    swipe(document.querySelector<HTMLElement>('[data-deck-top]')!, 200)
+    await waitFor(() => top() !== read, 'a right swipe turns the deck too')
     expect(count()).toBe('3 left')
     expect(await db.outbox.count()).toBe(writes)
     expect(water).toBeTruthy()
@@ -128,6 +130,37 @@ describe('the deck on Today (2.1 to 2.3)', () => {
     await completeTask(read, { today: '2026-11-11' })
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     await waitFor(() => top() === read && count() === 'All done', 'the settled deck')
+    await r.unmount()
+  })
+
+  it('on a touch screen a sideways swipe holds the touch, right as left, so WebKit does not pan and cancel it', async () => {
+    await habit('Read', 'morning')
+    await habit('Walk', 'afternoon')
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => !!top(), 'the deck')
+    // The touch hold lifts a card for placing; here only the swipe is under test.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      for (const dir of [1, -1]) {
+        const el = document.querySelector<HTMLElement>('[data-deck-top]')!
+        const touch = (x: number, y: number) => ({ identifier: 1, target: el, clientX: x, clientY: y }) as unknown as Touch
+        const pointer = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 100, button: 0, pointerId: 1, pointerType: 'touch' }))
+        act(() => { pointer('pointerdown', 200); el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(200, 100)] })) })
+        const moved = new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [touch(200 + dir * 10, 101)] })
+        act(() => { pointer('pointermove', 200 + dir * 10); el.dispatchEvent(moved) })
+        expect(moved.defaultPrevented).toBe(true)
+        act(() => { pointer('pointerup', 200 + dir * 10) })
+      }
+      // An upward move is left to the list's scroll.
+      const el = document.querySelector<HTMLElement>('[data-deck-top]')!
+      const touch = (x: number, y: number) => ({ identifier: 1, target: el, clientX: x, clientY: y }) as unknown as Touch
+      act(() => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200, clientY: 100, button: 0, pointerId: 1, pointerType: 'touch' })); el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(200, 100)] })) })
+      const scroll = new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [touch(201, 80)] })
+      act(() => { el.dispatchEvent(scroll) })
+      expect(scroll.defaultPrevented).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
     await r.unmount()
   })
 
