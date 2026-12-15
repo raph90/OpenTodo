@@ -1,0 +1,1 @@
+Habits: mark a day **Failed** from any day menu, today's check-in menu, the calendar, the phone or the assistant (`log_habit` `state: "failed"`, `ot habits log --fail`). A failed day shows a cross and counts against the habit: it breaks the streak and counts in strength, trends and goals. **Skipped** is now excused everywhere, goals included.
