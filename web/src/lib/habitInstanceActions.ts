@@ -154,7 +154,9 @@ export async function placeHabit(seriesId: string, to: string, o: Opts = {}): Pr
     // Placed at its own time: recorded as placed, so the next drag takes the next time (the calendar's move back still clears it).
     const target = s.list.find((i) => i.time === from) ?? dayInstances(seriesId, today, [from], s.records)[0]
     if (!target) return null
-    const r = await applyChanges([planInstance(target, seriesId, today, { moved_to: to }, now)], t('{title} at {time}', { title: s.series.title, time: to }))
+    // A placed instance's regular reminder is quiet, so it gets its one-off reminder, as a move does.
+    const remind = hasInstances(s.series, s.times) ? movedReminder(seriesId, today, target, to, s.series, s.reminders, now) : []
+    const r = await applyChanges([planInstance(target, seriesId, today, { moved_to: to }, now), ...remind], t('{title} at {time}', { title: s.series.title, time: to }))
     return r ? { ...r, from } : null
   }
   const record = s.records.find((r) => r.id === placedId && !r.deleted_at) ?? null

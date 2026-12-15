@@ -217,7 +217,9 @@ export function planEveryDayAt(task: Task, from: string, to: string, reminders: 
   // outcome onto the new time's record, so today's 21:00 stays done (today-habit-deck D6).
   const placed = records.filter((r) => r.series_id === task.id && r.date === today && r.time === from && !r.deleted_at && (r.outcome === 'open' || from !== ''))
     .flatMap((r): Change[] => {
-      const { id: _id, time: _time, moved_to: _moved, created_at: _created, deleted_at: _deleted, ...answer } = r
+      const { id: _id, time: _time, moved_to: _moved, created_at: _created, deleted_at: _deleted, ...rest } = r
+      // Only synced fields: local metadata such as `_clock` is no op field and the server refuses it.
+      const answer = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('_')))
       const kept: Change[] = r.outcome === 'open' || from === '' ? [] : [{ entity: 'habit_instance', entityId: instanceId(task.id, today, to), patch: { ...answer, time: to, moved_to: null, created_at: now, deleted_at: null } }]
       return [
         { entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } },

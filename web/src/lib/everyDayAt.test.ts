@@ -29,11 +29,13 @@ describe('Every day at… after a placement', () => {
   })
 
   it('a placement already checked in keeps its outcome, on the new time', () => {
-    const done = record('08:00', { moved_to: '21:00', outcome: 'done', completed_at: NOW - 1 })
+    const done = record('08:00', { moved_to: '21:00', outcome: 'done', completed_at: NOW - 1, _clock: { outcome: 5 } } as Partial<HabitInstance>)
     const times = ['08:00', '13:00', '20:00']
     const changes = planEveryDayAt(habit({ habit_times: times }), '08:00', '21:00', [], [done], TODAY, NOW)!
     const moved = changes.find((c) => c.entity === 'habit_instance' && c.entityId === instanceId('h', TODAY, '21:00'))
     expect(moved?.patch).toMatchObject({ time: '21:00', outcome: 'done', completed_at: NOW - 1, moved_to: null })
+    // Local metadata never becomes an op field.
+    expect(Object.keys(moved!.patch).filter((k) => k.startsWith('_'))).toEqual([])
     // Read with the new times, 21:00 is done and 13:00 is still pending.
     const after = [{ ...done, deleted_at: NOW }, { ...done, ...(moved!.patch as object), id: moved!.entityId } as HabitInstance]
     const list = dayInstances('h', TODAY, ['13:00', '20:00', '21:00'], after)

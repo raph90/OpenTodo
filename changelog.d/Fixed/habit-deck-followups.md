@@ -1,0 +1,1 @@
+Making a placed habit's time permanent after it was checked in on another device no longer leaves a change that cannot sync; a habit placed at its own time keeps its reminder; an untimed habit missed yesterday and placed today shows at its time on the calendar.
