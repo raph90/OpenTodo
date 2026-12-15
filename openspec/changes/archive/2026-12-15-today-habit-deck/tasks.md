@@ -45,5 +45,5 @@
 
 - [x] 5.1 Update `docs/habits.md` (or `docs/habit-days.md`): the deck and placing from a card, within the 600-word page limit. Verify with `make docs` and `make docs-check`.
 - [x] 5.2 Add the changelog fragment `changelog.d/Added/today-habit-deck.md`, a `fork/CHANGES.md` row, and English strings via `node scripts/i18n/extract.mjs --write`. Verify with `node --test scripts/repo-checks.test.mjs`.
-- [ ] 5.3 Shots of Today and the Habits screen at 390 and 1280 px, light and dark, with the deck, a lifted card, the `When?` sheet and the Skipped / Failed group; then an independent `ui-reviewer` pass and its findings fixed. Deliverable: the shots attached to the PR.
-- [ ] 5.4 Run `npm test` and `npm run build` in `web/`, `go test ./...`, `make check`, and `npx --yes @fission-ai/openspec@1.13.2 validate --all --strict`. All must pass before the last box is ticked.
+- [x] 5.3 Shots of Today and the Habits screen at 390 and 1280 px, light and dark, with the deck, a lifted card, the `When?` sheet and the Skipped / Failed group; then an independent `ui-reviewer` pass and its findings fixed. Deliverable: the shots attached to the PR.
+- [x] 5.4 Run `npm test` and `npm run build` in `web/`, `go test ./...`, `make check`, and `npx --yes @fission-ai/openspec@1.13.2 validate --all --strict`. All must pass before the last box is ticked.
