@@ -154,16 +154,17 @@ export function openProjection(p: Projection): void {
 }
 
 /** Move a projection's occurrence alone to a day (and time), with Undo (series-exceptions D4). */
-export function moveProjectionTo(p: Pick<Projection, 'seriesId' | 'occurrence'>, date: string, time?: string | null): Promise<void> {
-  return import('./occurrenceMenu').then((m) => m.moveProjection(p, date, time))
+export function moveProjectionTo(p: Pick<Projection, 'seriesId' | 'occurrence'>, date: string, time?: string | null, onMoved?: (recordId: string) => void): Promise<void> {
+  return import('./occurrenceMenu').then((m) => m.moveProjection(p, date, time, onMoved))
 }
 
 /**
  * A Day or Week drop of a projection (its drag carries the projection's id): true when it was one.
  * A habit instance's block (`~HHMM`, its set time) moves that instance within its day (habit-times D4);
  * dropped on another day or the lane it snaps back.
+ * `onLane` gets the occurrence's record once one lands in a lane, so the view can select it (calendar-allday-fold D5).
  */
-export function commitProjectionDrop(id: string, target: { type: string; date?: string; start?: number }, hhmm: (minutes: number) => string): boolean {
+export function commitProjectionDrop(id: string, target: { type: string; date?: string; start?: number }, hhmm: (minutes: number) => string, onLane?: (recordId: string) => void): boolean {
   if (!id.startsWith('proj:')) return false
   const tilde = id.indexOf('~')
   if (tilde >= 0) {
@@ -175,7 +176,7 @@ export function commitProjectionDrop(id: string, target: { type: string; date?: 
   const occurrence = id.slice(id.lastIndexOf(':') + 1)
   const seriesId = id.slice('proj:'.length, id.lastIndexOf(':'))
   if (target.type === 'slot' && target.date && target.start !== undefined) act(moveProjectionTo({ seriesId, occurrence }, target.date, hhmm(target.start)))
-  else if (target.type === 'lane' && target.date) act(moveProjectionTo({ seriesId, occurrence }, target.date, null))
+  else if (target.type === 'lane' && target.date) act(moveProjectionTo({ seriesId, occurrence }, target.date, null, onLane))
   return true
 }
 

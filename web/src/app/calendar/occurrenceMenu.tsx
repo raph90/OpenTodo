@@ -27,9 +27,10 @@ export async function actOnProjection(seriesId: string, occurrence: string, acti
  * occurrence moves alone, at the series' time unless the drop names one, read in the
  * viewer's zone like any drop (absolute-datetimes).
  */
-export async function moveProjection(p: Pick<Projection, 'seriesId' | 'occurrence'>, date: string, time?: string | null): Promise<void> {
+export async function moveProjection(p: Pick<Projection, 'seriesId' | 'occurrence'>, date: string, time?: string | null, onMoved?: (recordId: string) => void): Promise<void> {
   const r = await moveOccurrenceFromView(p.seriesId, p.occurrence, date, time)
   if (r?.entry) showUndoToast(r.label, r.entry.id)
+  if (r?.recordId) onMoved?.(r.recordId)
 }
 
 /** "Delete this and following" (series-split D6): the series ends the day before, with the Undo toast. */
