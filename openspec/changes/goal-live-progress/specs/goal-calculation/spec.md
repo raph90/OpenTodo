@@ -48,15 +48,15 @@ A goal without a metric SHALL offer the same window (since start, or the last N 
 ## ADDED Requirements
 
 ### Requirement: Habit days in a goal score at once
-A goal measured by linked habits SHALL count each due day of a habit as kept when it is checked in done or tiny, and as missed when it is missed or skipped, past days and today alike. A skipped day inside the person's current away period SHALL be left out. Today SHALL be left out until it is checked in or skipped. A habit with a weekly or monthly target SHALL use the person's week start and SHALL count a finished period as kept or missed by its target, and the current period as kept once its target is reached, left out until then. The score, status, chart and a parent goal's progress SHALL change on the next render after a check-in, offline too. The habit's own streak and strength SHALL be unchanged.
+A goal measured by linked habits SHALL count each due day of a habit as kept when it is checked in done or tiny, and as missed when it is missed or failed, past days and today alike. A skipped day SHALL be left out (habit-failed: a skip is excused). Today SHALL be left out until it is checked in, failed or skipped. A habit with a weekly or monthly target SHALL use the person's week start and SHALL count a finished period as kept or missed by its target, and the current period as kept once its target is reached, left out until then. The score, status, chart and a parent goal's progress SHALL change on the next render after a check-in, offline too. The habit's own streak and strength SHALL be unchanged.
 
 #### Scenario: Tonight's dinner
 - **WHEN** a goal links "Eat a home-cooked dinner", which was not yet checked in today, and the person checks it in done
 - **THEN** the goal's progress counts today as kept at once
 
-#### Scenario: Skips count against the goal
-- **WHEN** this week the habit was tiny on two days, done on one and skipped on three
-- **THEN** those six days count as three kept of six
+#### Scenario: Skips are excused, failed days count
+- **WHEN** this week the habit was tiny on two days, done on one, failed on one and skipped on two
+- **THEN** those days count as three kept of four
 
 #### Scenario: Not yet checked in
 - **WHEN** today has no check-in yet
