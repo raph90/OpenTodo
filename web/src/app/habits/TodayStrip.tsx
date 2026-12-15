@@ -115,6 +115,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   const rowsOf = useMemo(() => habitRowsOf(tasks), [tasks])
   const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
   const any = habits.length > 0
+  const anyToday = strip.length > 0
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
@@ -128,7 +129,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [any, strip.length > 0])
+  }, [any, anyToday])
   // A habit made of instances shows the day's share until it is kept (habit-times D6).
   const reminders = useRemindersOf(useMemo(() => habits.map((h) => h.task.id), [habits]))
   const records = useHabitInstances()
@@ -145,7 +146,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   })), [habits, rowsOf, today, opts, colours, reminders, records, memberships])
   // Every habit settled before Today opened: an empty box still measures the list, so a narrow one
   // turns into the deck that keeps them (today-habit-deck D1).
-  if (!any) return strip.length ? <div ref={box} aria-hidden data-today-habits-measure /> : null
+  if (!any) return anyToday ? <div ref={box} aria-hidden data-today-habits-measure /> : null
   // Before the first measure (and in tests without layout) every card is drawn, wide.
   const grid = size.width > 0 && !deck ? stripGrid(size.width, size.rem, cards.length) : null
   const shown = grid ? cards.slice(0, grid.shown) : cards
