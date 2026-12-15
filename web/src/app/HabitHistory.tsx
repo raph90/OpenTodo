@@ -31,6 +31,8 @@ const CELL: Record<DayState, string> = {
   // Part of an amount (habit-targets D3): filled from the bottom, a dotted outline so it differs by shape.
   partial: 'border border-dotted border-success bg-[linear-gradient(0deg,var(--color-success-soft)_50%,transparent_50%)] text-default',
   skipped: 'border border-input bg-sunken text-muted',
+  // Marked failed (habit-failed D5): a bold cross in the danger tone, apart from a skip and a missed day.
+  failed: 'border border-danger bg-surface text-danger',
   // No danger colour for a missed day (habits-home "Forgiving measure"): a dashed outline.
   missed: 'border border-dashed border-strong bg-surface text-muted',
   // A target habit's day without a check-in (habit-targets D1): never missed, so no outline.
@@ -46,7 +48,7 @@ const HUED: Partial<Record<DayState, string>> = {
   partial: 'border border-dotted border-hue-solid bg-[linear-gradient(0deg,var(--hue-soft)_50%,transparent_50%)] text-default',
   pending: 'bg-hue-soft text-default',
 }
-const GLYPH: Partial<Record<DayState, IconName>> = { done: 'check', skipped: 'minus', pending: 'circle' }
+const GLYPH: Partial<Record<DayState, IconName>> = { done: 'check', skipped: 'minus', failed: 'x', pending: 'circle' }
 
 function monthOf(iso: string): { year: number; month: number } {
   const [y, m] = iso.split('-').map(Number)
@@ -184,7 +186,7 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
   )
 }
 
-/** A glyph for done, skipped and pending; the day number elsewhere, for orientation. */
+/** A glyph for done, skipped, failed and pending; the day number elsewhere, for orientation. */
 function Glyph({ state, date, value }: { state: DayState; date: string; value?: number }) {
   if (value !== undefined) return <span aria-hidden="true" className="text-hint font-medium tabular-nums" data-day-value>{Math.round(value * 10) / 10}</span>
   return GLYPH[state] ? <Icon name={GLYPH[state]!} size="xs" /> : <span aria-hidden="true" className="text-hint tabular-nums">{Number(date.slice(8))}</span>

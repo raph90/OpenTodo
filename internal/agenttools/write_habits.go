@@ -17,15 +17,15 @@ import (
 func init() {
 	register(tool{def: func(Caller) Definition {
 		return writeDef("log_habit", "Log a habit",
-			"Log a habit for a day as the app does: done, tiny (the tiny version, which counts as done), skipped (keeps the streak) or clear (the day reads as missed). "+
-				"Today, or the habit's current occurrence, completes or skips it and moves it to its next date; an earlier scheduled day only gets its record. "+
+			"Log a habit for a day as the app does: done, tiny (the tiny version, which counts as done), skipped (excused: keeps the streak and counts nowhere), failed (did not do it: breaks the streak and counts against the habit) or clear (the day reads as missed). "+
+				"Today, or the habit's current occurrence, completes, skips or fails it and moves it to its next date; an earlier scheduled day only gets its record. "+
 				"A day after today is refused. note is that day's check-in note. "+
 				"For an amount habit (amount in list_habits, such as 8 glasses), give amount to add to the day or set_amount for the day's exact amount instead of state: the day is done once it reaches the habit's amount. "+
 				"For a measured habit (measure in list_habits, such as pages), give value for the day's number: alone it logs the day done, or give it with state done or tiny.",
 			object([]string{"id"}, map[string]any{
 				"id":         map[string]any{"type": "string", "description": "Habit id (see list_habits)."},
 				"date":       map[string]any{"type": "string", "format": "date", "description": "Local day, YYYY-MM-DD. Default: today in timezone."},
-				"state":      map[string]any{"type": "string", "enum": []string{habits.LogDone, habits.LogTiny, habits.LogSkipped, habits.LogClear}, "description": "Required unless amount or set_amount is given."},
+				"state":      map[string]any{"type": "string", "enum": []string{habits.LogDone, habits.LogTiny, habits.LogSkipped, habits.LogFailed, habits.LogClear}, "description": "Required unless amount or set_amount is given."},
 				"amount":     map[string]any{"type": "number", "exclusiveMinimum": 0, "description": "An amount habit only: how much to add to the day (1 glass)."},
 				"set_amount": map[string]any{"type": "number", "minimum": 0, "description": "An amount habit only: the day's exact amount."},
 				"value":      map[string]any{"type": "number", "description": "A measured habit only: the day's number (25 pages); replaces the day's earlier value."},
@@ -205,9 +205,9 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	case amount != nil && state != "":
 		return Plan{}, argErr("state: give state, amount or set_amount, not more than one")
 	case amount != nil:
-	case state == habits.LogDone, state == habits.LogTiny, state == habits.LogSkipped, state == habits.LogClear:
+	case state == habits.LogDone, state == habits.LogTiny, state == habits.LogSkipped, state == habits.LogFailed, state == habits.LogClear:
 	default:
-		return Plan{}, argErr("state: must be done, tiny, skipped or clear (or give amount or set_amount)")
+		return Plan{}, argErr("state: must be done, tiny, skipped, failed or clear (or give amount or set_amount)")
 	}
 	note, _, err := a.contentText(c, "note", false, 2000)
 	if err != nil {

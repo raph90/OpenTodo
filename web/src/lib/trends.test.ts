@@ -40,6 +40,25 @@ describe('a habit\'s trend', () => {
   })
 })
 
+describe('a failed day in a habit\'s trend (habit-failed)', () => {
+  const series = task({ id: 'e', habit: true, recurrence: 'every day', due: { date: '2026-12-15' } })
+  const rec = (date: string, extra: Partial<Task> = {}) => task({ id: occurrenceId('e', date), series_id: 'e', due: { date }, completed_at: 100, ...extra })
+  const lastWeek = [rec('2026-12-07'), rec('2026-12-08')]
+  it('a failed Monday reads down 100%', () => {
+    const t = habitTrends(series, [series, ...lastWeek, rec('2026-12-14', { skipped: true, failed: true })], '2026-12-15', undefined, monday)
+    expect(t.week).toEqual({ now: 0, prev: 1, delta: -1 })
+  })
+  it('a skipped Monday is excused: nothing due yet, no change', () => {
+    const t = habitTrends(series, [series, ...lastWeek, rec('2026-12-14', { skipped: true })], '2026-12-15', undefined, monday)
+    expect(t.week.now).toBeNull()
+    expect(t.week.delta).toBeNull()
+  })
+  it('failing today counts at once', () => {
+    const t = habitTrends(series, [series, ...lastWeek, rec('2026-12-14'), rec('2026-12-15', { skipped: true, failed: true })], '2026-12-15', undefined, monday)
+    expect(t.week.now).toBe(0.5)
+  })
+})
+
 describe('a habit\'s trend today (review of #68)', () => {
   it('counts an amount part-logged today for neither kept nor due', () => {
     const series = task({ id: 'w', habit: true, recurrence: 'every day', due: { date: '2026-12-14' }, habit_amount: 8 })

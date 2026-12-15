@@ -68,6 +68,9 @@ export default function OccurrenceMenu({ p, x, y, onClose }: { p: Projection; x:
                   onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'complete', tiny: true }))} />}
                 <MenuItem label={p.habit ? t('Skip this day') : t('Skip this occurrence')} icon="arrow-right" data-occurrence-action="skip"
                   onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'skip' }))} />
+                {/* A habit's day marked failed (habit-failed D5): a skip that counts against it. */}
+                {p.habit && <MenuItem label={t('Mark as failed')} icon="x" data-occurrence-action="failed"
+                  onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'skip', failed: true }))} />}
                 <MenuItem label={t('Move to…')} icon="calendar-days" data-occurrence-action="move" onSelect={() => setMoving(true)} />
                 <MenuItem label={t('Delete this and following')} icon="trash-2" danger data-occurrence-action="end-from" onSelect={() => act(endFromProjection(p))} />
               </>

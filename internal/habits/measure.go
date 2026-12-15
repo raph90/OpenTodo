@@ -12,7 +12,7 @@ import (
 // ErrNoMeasure refuses a value for a habit without a measure.
 var ErrNoMeasure = errors.New("the habit has no measure")
 
-// ErrValueState refuses a value with skipped or clear: a value belongs to a kept day.
+// ErrValueState refuses a value with skipped, failed or clear: a value belongs to a kept day.
 var ErrValueState = errors.New("a value needs a kept day")
 
 // Measured reports whether the habit records a number a day: habit_measure,

@@ -45,7 +45,8 @@ export function stripHabits(tasks: readonly Task[], today: string): StripHabit[]
     const last = threadDays(x, rowsOf(x), today).at(-1)
     const kept = last?.state === 'done' || last?.state === 'tiny'
     // Skipped today, it stays a card showing the skip, as a kept one stays filled, whichever day its series stands on (fork: habit-skip-card).
-    if (last?.date === today && last.state === 'skipped') { out.push({ task: x, kept: false, skipped: true }); continue }
+    // Failed today stays a card too, showing its cross (habit-failed D5).
+    if (last?.date === today && (last.state === 'skipped' || last.state === 'failed')) { out.push({ task: x, kept: false, skipped: true }); continue }
     // A target habit whose period is met rests until the next one (habit-targets D1).
     if (!kept && habitTarget(x) && last?.state === 'rest') continue
     // A target habit is offered every day until its period is met, wherever its series stands (fork: target-habit-log).
@@ -202,7 +203,7 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
         ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
         ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
       {/* A skip has no check-in to take back here: the mark only shows it; Undo or the habit's page changes it (fork: habit-skip-card). */}
-      {skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size="lg" /><span className="sr-only">{t('Skipped')}</span></span> : (
+      {skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size="lg" /><span className="sr-only">{mark === 'failed' ? t('Failed') : t('Skipped')}</span></span> : (
       <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
         onClick={check}

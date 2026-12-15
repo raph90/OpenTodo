@@ -24,10 +24,10 @@ import { noteDatesOf } from '../../lib/habitNotes'
 
 /** A past day's choices (habits-home D6): its state, Clear and Note, as the thread's day menu offers them. */
 function pastItems(series: Task, date: string, state: DayState): ActionItem[] {
-  const pick = (c: 'done' | 'tiny' | 'skipped' | 'clear') => act(pickDay(series.id, date, c))
-  const check = (id: 'done' | 'tiny' | 'skipped', label: string): ActionItem => ({ kind: 'check', id, label, checked: state === id, onSelect: () => pick(id) })
+  const pick = (c: 'done' | 'tiny' | 'skipped' | 'failed' | 'clear') => act(pickDay(series.id, date, c))
+  const check = (id: 'done' | 'tiny' | 'skipped' | 'failed', label: string): ActionItem => ({ kind: 'check', id, label, checked: state === id, onSelect: () => pick(id) })
   return [
-    check('done', t('Done')), check('tiny', t('Tiny version')), check('skipped', t('Skipped')),
+    check('done', t('Done')), check('tiny', t('Tiny version')), check('skipped', t('Skipped')), check('failed', t('Failed')),
     ...(state !== 'missed' && state !== 'rest' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear'), icon: 'x' as const, onSelect: () => pick('clear') }] : []),
     ...(habitGoal(series) > 0 ? [{ kind: 'action' as const, id: 'set', label: t('Set amount…'), icon: 'pencil' as const, onSelect: () => openSetAmount(series.id, date) }] : []),
     { kind: 'action', id: 'note', label: t('Note…'), icon: 'pencil', onSelect: () => openDayNote(series.id, date) },

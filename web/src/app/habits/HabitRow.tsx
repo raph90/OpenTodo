@@ -68,13 +68,15 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
     { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInWithUndo(series.id, true) },
     // Skip this day, a target habit's too (habit-skip-fixes): its day reads skipped with the series untouched,
     // since a target habit is offered every day until its period is met (fork: target-habit-log).
-    ...(state === 'due' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => skipToday(series, today) }] : []),
+    ...(state === 'due' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip this day'), icon: 'arrow-right' as const, onSelect: () => skipToday(series, today) },
+      // Failed (habit-failed D5): the same move as Skip, a day that counts against the habit.
+      { kind: 'action' as const, id: 'failed', label: t('Mark as failed'), icon: 'x' as const, onSelect: () => skipToday(series, today, true) }] : []),
   ]
 }
 
-/** Skips today: the current occurrence, or for a target habit the day's record alone (habit-skip-fixes). */
-function skipToday(series: Task, today: string): Promise<unknown> {
-  return habitTarget(series) ? pickDay(series.id, today, 'skipped') : skipWithUndo(series.id)
+/** Skips today: the current occurrence, or for a target habit the day's record alone (habit-skip-fixes); `failed` marks it failed. */
+function skipToday(series: Task, today: string, failed = false): Promise<unknown> {
+  return habitTarget(series) ? pickDay(series.id, today, failed ? 'failed' : 'skipped') : skipWithUndo(series.id, failed)
 }
 
 /** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */

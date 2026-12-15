@@ -39,10 +39,10 @@ export async function uncheckWithUndo(seriesId: string): Promise<void> {
   if (notes.pendingFor(seriesId)) notes.closeNote()
 }
 
-/** Skip today (habits-complete D5) with the Undo toast. */
-export async function skipWithUndo(seriesId: string): Promise<void> {
+/** Skip today (habits-complete D5) with the Undo toast; `failed` marks it failed instead (habit-failed D1). */
+export async function skipWithUndo(seriesId: string, failed = false): Promise<void> {
   const { skipToday } = await import('../../lib/habitActions')
-  const r = await skipToday(seriesId)
+  const r = await skipToday(seriesId, { failed })
   if (r?.entry) showUndoToast(r.label, r.entry.id)
 }
 

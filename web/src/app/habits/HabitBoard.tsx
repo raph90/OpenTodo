@@ -74,7 +74,7 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
   }
   // Right-click (a long press on touch): today's check-in menu, or an earlier day's Done / Tiny / Skipped / Clear (fork: habit-board-menu).
   // Today also offers Note… once the day has a record (any day of a target habit); Skip this day comes with the check-in menu (habit-skip-fixes).
-  const recorded = kept || cell.state === 'skipped' || cell.state === 'partial'
+  const recorded = kept || cell.state === 'skipped' || cell.state === 'failed' || cell.state === 'partial'
   const todayExtra: ActionItem[] = [
     ...(recorded || target ? [{ kind: 'action' as const, id: 'note', label: t('Note…'), icon: 'pencil' as const, onSelect: () => openDayNote(series.id, today) }] : []),
   ]

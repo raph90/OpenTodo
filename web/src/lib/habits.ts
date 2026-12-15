@@ -15,7 +15,7 @@ import type { TaskChange } from './taskDelta'
 import { t } from './i18n'
 import { daysInMonth } from './dates'
 
-export type DayState = 'blank' | 'done' | 'tiny' | 'partial' | 'skipped' | 'missed' | 'rest' | 'pending' | 'upcoming'
+export type DayState = 'blank' | 'done' | 'tiny' | 'partial' | 'skipped' | 'failed' | 'missed' | 'rest' | 'pending' | 'upcoming'
 
 export interface HabitStats {
   /** Consecutive scheduled days with a record, walking back from the day before the current occurrence. */
@@ -211,7 +211,7 @@ export function recordsByDate(seriesId: string, tasks: Iterable<Task>): Map<stri
   const out = new Map<string, RecordMark>()
   for (const task of tasks) {
     if (task.deleted_at || !isRecordOf(seriesId, task)) continue
-    out.set(recordDate(task) as string, task.completed_at ? (task.skipped ? 'skipped' : task.tiny ? 'tiny' : 'done') : 'open')
+    out.set(recordDate(task) as string, task.completed_at ? (task.skipped ? (task.failed ? 'failed' : 'skipped') : task.tiny ? 'tiny' : 'done') : 'open')
   }
   return out
 }
@@ -240,10 +240,12 @@ export function recordedOn(tasks: readonly Task[]): (series: Task, date: string)
  * A record's mark: done, done as the tiny version (habits-home D5), skipped, or
  * open; partial is a day of an amount habit with some of its amount (habit-targets D3).
  */
-export type RecordMark = 'done' | 'tiny' | 'partial' | 'skipped' | 'open'
+export type RecordMark = 'done' | 'tiny' | 'partial' | 'skipped' | 'failed' | 'open'
 
-/** Done, tiny, partial and skipped days; an open record is not (yet) a record of its day. */
-const marks = (r: RecordMark | undefined): r is 'done' | 'tiny' | 'partial' | 'skipped' => r === 'done' || r === 'tiny' || r === 'partial' || r === 'skipped'
+/** Done, tiny, partial, skipped and failed days; an open record is not (yet) a record of its day. */
+const marks = (r: RecordMark | undefined): r is 'done' | 'tiny' | 'partial' | 'skipped' | 'failed' => r === 'done' || r === 'tiny' || r === 'partial' || r === 'skipped' || r === 'failed'
+/** A day that breaks the streak: no record, or marked failed (habit-failed D2). A skip is excused. */
+const breaks = (r: RecordMark | undefined): boolean => !marks(r) || r === 'failed'
 /** A kept day: done, or its tiny version or a partial amount, which count as done everywhere. */
 const kept = (r: RecordMark | undefined): boolean => r === 'done' || r === 'tiny' || r === 'partial'
 
@@ -317,7 +319,7 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): Me
     // A day of an amount habit is done at its goal, partial below it (habit-targets D3).
     for (const [d, n] of amountsOf(m.ids, opts?.tallies)) {
       const r = m.records.get(d)
-      if (r === 'done' || r === 'tiny' || r === 'skipped') continue
+      if (r === 'done' || r === 'tiny' || r === 'skipped' || r === 'failed') continue
       m.records.set(d, n >= goal ? 'done' : 'partial')
     }
     m.amounts = amountsOf(m.ids, opts?.tallies)
@@ -431,14 +433,14 @@ export function habitStats(series: Task, tasks: Iterable<Task>, today: string, o
   let run = 0
   for (const date of past) {
     const r = records.get(date)
-    if (!marks(r)) run = 0
+    if (breaks(r)) run = 0
     else if (kept(r)) best = Math.max(best, ++run)
   }
   // Current: the run that reaches the day before the current occurrence.
   let current = 0
   for (let i = past.length - 1; i >= 0; i--) {
     const r = records.get(past[i])
-    if (!marks(r)) break
+    if (breaks(r)) break
     if (kept(r)) current++
   }
   // A concurrent completion on another device can leave a record on the current day.
@@ -456,7 +458,7 @@ export function habitStats(series: Task, tasks: Iterable<Task>, today: string, o
     if (r === 'skipped') continue
     s = s * (1 - a) + a * (kept(r) ? 1 : 0)
   }
-  const missed = (d: string | undefined) => d !== undefined && !marks(records.get(d))
+  const missed = (d: string | undefined) => d !== undefined && breaks(records.get(d))
   const n = past.length
   const atRisk = missed(past[n - 1]) && missed(past[n - 2])
   let gap = 0
@@ -657,7 +659,7 @@ export function threadDays(series: Task, tasks: Iterable<Task>, today: string, o
  */
 export function editableDay(cell: Pick<DayCell, 'date' | 'state'>, today: string, target = false): boolean {
   if (target) return cell.date <= today
-  return cell.date <= today && (cell.state === 'done' || cell.state === 'tiny' || cell.state === 'partial' || cell.state === 'skipped' || cell.state === 'missed' || cell.state === 'rest')
+  return cell.date <= today && (cell.state === 'done' || cell.state === 'tiny' || cell.state === 'partial' || cell.state === 'skipped' || cell.state === 'failed' || cell.state === 'missed' || cell.state === 'rest')
 }
 
 /** The piece of the habit's lineage a record of `date` belongs to (the series when it was never split). */

@@ -296,6 +296,9 @@ func recordFields(row Entity, id, from, date string, now int64) map[string]json.
 type OccurrenceAction struct {
 	Kind  string
 	Patch map[string]json.RawMessage
+	// Failed marks a habit's skip as failed (fork: habit-failed D1): it counts
+	// against the habit; a client that does not know the field reads a skip.
+	Failed bool
 }
 
 // ActPlan is the writes of acting on one occurrence.
@@ -410,9 +413,9 @@ func actionFields(a OccurrenceAction, now int64) map[string]json.RawMessage {
 	out := map[string]json.RawMessage{}
 	switch a.Kind {
 	case "complete":
-		out["completed_at"], out["skipped"] = JSONOf(now), json.RawMessage("false")
+		out["completed_at"], out["skipped"], out["failed"] = JSONOf(now), json.RawMessage("false"), json.RawMessage("false")
 	case "skip":
-		out["completed_at"], out["skipped"] = JSONOf(now), json.RawMessage("true")
+		out["completed_at"], out["skipped"], out["failed"] = JSONOf(now), json.RawMessage("true"), JSONOf(a.Failed)
 	default:
 		maps.Copy(out, a.Patch)
 	}

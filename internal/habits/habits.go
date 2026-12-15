@@ -23,6 +23,7 @@ const (
 	Done     = "done"
 	Tiny     = "tiny"
 	Skipped  = "skipped"
+	Failed   = "failed"
 	Missed   = "missed"
 	Partial  = "partial"
 	Rest     = "rest"
@@ -148,6 +149,8 @@ func markOf(t opsync.Entity) string {
 	switch {
 	case opsync.IsNull(t["completed_at"]):
 		return markOpen
+	case string(t["skipped"]) == "true" && string(t["failed"]) == "true":
+		return Failed
 	case string(t["skipped"]) == "true":
 		return Skipped
 	case string(t["tiny"]) == "true":
@@ -156,8 +159,13 @@ func markOf(t opsync.Entity) string {
 	return Done
 }
 
-func marks(r string) bool { return r == Done || r == Tiny || r == Partial || r == Skipped }
-func kept(r string) bool  { return r == Done || r == Tiny || r == Partial }
+func marks(r string) bool {
+	return r == Done || r == Tiny || r == Partial || r == Skipped || r == Failed
+}
+
+// breaks is a day that ends the streak: no record, or failed (habit-failed D2).
+func breaks(r string) bool { return !marks(r) || r == Failed }
+func kept(r string) bool   { return r == Done || r == Tiny || r == Partial }
 
 type part struct {
 	id         string
@@ -200,7 +208,7 @@ func measureOf(id string, series opsync.Entity, tasks []opsync.Entity, opts Opti
 		}
 		m.amounts = AmountsOf(ids, opts.Tallies)
 		for d, n := range m.amounts {
-			if r := m.records[d]; r == Done || r == Tiny || r == Skipped {
+			if r := m.records[d]; r == Done || r == Tiny || r == Skipped || r == Failed {
 				continue
 			}
 			if n >= goal {
@@ -325,7 +333,7 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 	best, run := 0, 0
 	for _, d := range past {
 		r := m.records[d]
-		if !marks(r) {
+		if breaks(r) {
 			run = 0
 		} else if kept(r) {
 			run++
@@ -335,7 +343,7 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 	current := 0
 	for _, p := range slices.Backward(past) {
 		r := m.records[p]
-		if !marks(r) {
+		if breaks(r) {
 			break
 		}
 		if kept(r) {
@@ -373,7 +381,7 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 		s = s*(1-a) + a*v
 	}
 	n := len(past)
-	missed := func(i int) bool { return i >= 0 && i < n && !marks(m.records[past[i]]) }
+	missed := func(i int) bool { return i >= 0 && i < n && breaks(m.records[past[i]]) }
 	gap := 0
 	for i := n - 2; i >= 0 && missed(i); i-- {
 		gap++
@@ -470,7 +478,7 @@ func dayState(m *measure, due, first string, records map[string]string, date, to
 // Editable reports a day that can be set to done, tiny, skipped or cleared
 // (web editableDay): a scheduled day of the habit's history up to today.
 func Editable(d Day, today string) bool {
-	return d.Date <= today && (d.State == Done || d.State == Tiny || d.State == Partial || d.State == Skipped || d.State == Missed || d.State == Rest)
+	return d.Date <= today && (d.State == Done || d.State == Tiny || d.State == Partial || d.State == Skipped || d.State == Failed || d.State == Missed || d.State == Rest)
 }
 
 // PreviousScheduled is the latest scheduled date strictly before before, ""

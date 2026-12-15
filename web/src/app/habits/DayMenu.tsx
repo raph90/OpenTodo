@@ -1,4 +1,4 @@
-// A past day's menu (OpenSpec change habits-home, design D6): Done, Tiny, Skipped
+// A past day's menu (OpenSpec change habits-home, design D6): Done, Tiny, Skipped, Failed (habit-failed)
 // and Clear on a scheduled day before the current occurrence, in the thread and the
 // month grid. The current state is marked; Clear is offered only when a record exists.
 // Note (habit-notes) opens the day's note.
@@ -16,6 +16,7 @@ export function dayMenuItems(cell: Pick<DayCell, 'state'>, onPick: (choice: DayC
     item('done', t('Done'), 'done'),
     item('tiny', t('Tiny version'), 'tiny'),
     item('skipped', t('Skipped'), 'skipped'),
+    item('failed', t('Failed'), 'failed'),
     ...(cell.state !== 'missed' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear'), icon: 'x' as const, onSelect: () => onPick('clear') }] : []),
     ...(onNote ? [{ kind: 'action' as const, id: 'note', label: noteLabel, icon: 'pencil' as const, onSelect: onNote }] : []),
   ]

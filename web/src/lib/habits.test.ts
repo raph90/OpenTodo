@@ -32,7 +32,7 @@ function targetsOf(v: Case): { fields: Partial<Task>; opts: HabitOptions } {
 interface Split { from: string; rule: string; due: string; completed?: boolean; records: Record<string, string> }
 const vectors = rawVectors as unknown as Vectors
 
-const CHAR: Record<DayState, string> = { blank: '.', done: 'D', tiny: 'T', partial: 'A', skipped: 'S', missed: 'M', rest: 'R', pending: 'P', upcoming: 'U' }
+const CHAR: Record<DayState, string> = { blank: '.', done: 'D', tiny: 'T', partial: 'A', skipped: 'S', failed: 'F', missed: 'M', rest: 'R', pending: 'P', upcoming: 'U' }
 
 function task(over: Partial<Task>): Task {
   return {
@@ -60,7 +60,7 @@ function recordRows(seriesId: string, records: Record<string, string>): Task[] {
     const [state, movedTo] = mark.split('>')
     return task({
       id: occurrenceId(seriesId, date), series_id: seriesId, due: { date: movedTo ?? date }, completed_at: state === 'open' ? null : 100,
-      skipped: state === 'skipped', ...(state === 'tiny' ? { tiny: true } : {}), ...(movedTo || state === 'open' ? { occurrence_date: date } : {}),
+      skipped: state === 'skipped' || state === 'failed', ...(state === 'failed' ? { failed: true } : {}), ...(state === 'tiny' ? { tiny: true } : {}), ...(movedTo || state === 'open' ? { occurrence_date: date } : {}),
     })
   })
 }

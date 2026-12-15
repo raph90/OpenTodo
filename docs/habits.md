@@ -30,10 +30,10 @@ The week board has a column per day and a row per habit by part of the day: its 
 - **Check in**: today's mark, or `Space` on a focused row, with one Undo. A habit due later checks in early from its dashed mark.
 - **Take it back**: press a kept mark again.
 - **The tiny version**: the row's menu or `Shift+Space`.
-- **Skip this day**: the row's menu; the streak holds. Not for a target or an amount.
+- **Skip this day** (excused) or **Mark as failed** (counts against it): the row's menu; not for targets or amounts.
 - **Open the habit**: its title, or `Enter` on a focused row.
 
-Habits done or skipped today wait folded under **Done today**.
+Habits settled today wait folded under **Done today**.
 
 ## Habits in Today
 

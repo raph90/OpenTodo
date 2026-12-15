@@ -1086,6 +1086,10 @@
           "evening": {
             "type": "boolean"
           },
+          "failed": {
+            "description": "failed marks a skipped record as failed (fork: habit-failed D1): it counts against the habit, and a client that does not know it reads the day as skipped, never done.",
+            "type": "boolean"
+          },
           "flow_mode": {
             "description": "How the task's own subtasks flow (OpenSpec change subtask-flow, GitHub issue 1046): \"sequential\" offers its open subtasks one at a time in list order; empty, \"parallel\", missing or unknown read as parallel, as on a project. Sync checks the kind only, so a later value stays additive; a client that does not know it shows every subtask as available. Not user text, so not content.",
             "type": "string"
@@ -47342,6 +47346,9 @@
                   "evening": {
                     "type": "boolean"
                   },
+                  "failed": {
+                    "type": "boolean"
+                  },
                   "flow_mode": {
                     "type": "string"
                   },
@@ -47880,6 +47887,9 @@
                     ]
                   },
                   "evening": {
+                    "type": "boolean"
+                  },
+                  "failed": {
                     "type": "boolean"
                   },
                   "flow_mode": {
@@ -49150,6 +49160,7 @@
                     "date": "2026-11-20"
                   },
                   "energy": null,
+                  "failed": false,
                   "fields": {},
                   "id": "00000000-0000-4000-8000-000000000016",
                   "occurrence_date": "2026-11-20",
@@ -49222,6 +49233,7 @@
                     "date": "2026-12-04"
                   },
                   "energy": null,
+                  "failed": false,
                   "fields": {},
                   "id": "00000000-0000-4000-8000-000000000015",
                   "occurrence_date": "2026-12-04",

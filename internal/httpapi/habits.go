@@ -81,7 +81,7 @@ func (s *Server) handleLogHabit(w http.ResponseWriter, r *http.Request) {
 	_, hasSet := body["set_amount"]
 	_, hasValue := body["value"]
 	if _, ok := body["state"]; !ok && !hasAmount && !hasSet && !hasValue {
-		writeError(w, http.StatusBadRequest, "invalid_input", "state: is required (done, tiny, skipped or clear), or amount or set_amount for an amount habit, or value for a measured habit")
+		writeError(w, http.StatusBadRequest, "invalid_input", "state: is required (done, tiny, skipped, failed or clear), or amount or set_amount for an amount habit, or value for a measured habit")
 		return
 	}
 	encrypted, err := s.keys().Enabled(ctx, uid)

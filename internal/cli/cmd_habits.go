@@ -15,7 +15,7 @@ import (
 // with their numbers, show one habit's last 31 days and log a day, through
 // /api/v1/habits. The numbers are the server's, the same as every device's.
 
-const habitsUsage = "ot habits\not habits show <id|title>\not habits log <id|title> [--date D] [--tiny|--skip|--clear] [--note text]"
+const habitsUsage = "ot habits\not habits show <id|title>\not habits log <id|title> [--date D] [--tiny|--skip|--fail|--clear] [--note text]"
 
 // habitRow is a habit as the habits route returns it.
 type habitRow struct {
@@ -198,7 +198,8 @@ func habitsLog(a *App, ctx context.Context, g *globalFlags, args []string) error
 	fs := a.flagSet("habits log", g)
 	date := fs.String("date", "", "the day to log: YYYY-MM-DD, today or yesterday (default today)")
 	tiny := fs.Bool("tiny", false, "log the tiny version")
-	skip := fs.Bool("skip", false, "skip the day (keeps the streak)")
+	skip := fs.Bool("skip", false, "skip the day (excused: keeps the streak)")
+	fail := fs.Bool("fail", false, "mark the day failed (breaks the streak, counts against the habit)")
 	clear := fs.Bool("clear", false, "clear the day (reads as missed)")
 	note := fs.String("note", "", "the day's check-in note")
 	pos, err := a.parse(g, fs, "habits log", args)
@@ -206,16 +207,16 @@ func habitsLog(a *App, ctx context.Context, g *globalFlags, args []string) error
 		return a.helpOr("habits", err)
 	}
 	if len(pos) == 0 {
-		return usageErr("usage: ot habits log <id|title> [--date D] [--tiny|--skip|--clear] [--note text]")
+		return usageErr("usage: ot habits log <id|title> [--date D] [--tiny|--skip|--fail|--clear] [--note text]")
 	}
 	state, n := "done", 0
-	for flag, s := range map[*bool]string{tiny: "tiny", skip: "skipped", clear: "clear"} {
+	for flag, s := range map[*bool]string{tiny: "tiny", skip: "skipped", fail: "failed", clear: "clear"} {
 		if *flag {
 			state, n = s, n+1
 		}
 	}
 	if n > 1 {
-		return usageErr("--tiny, --skip and --clear: give at most one")
+		return usageErr("--tiny, --skip, --fail and --clear: give at most one")
 	}
 	body := map[string]any{"state": state}
 	switch d := strings.TrimSpace(*date); d {
