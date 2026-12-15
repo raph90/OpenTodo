@@ -1,0 +1,1 @@
+Today's habits are a swipeable deck on a phone. Drag a habit's card into Today's list and say when to place its next time for today, with an offer to keep that time every day. Habits skipped or failed today fold under their own **Skipped / Failed** group on the Habits screen.

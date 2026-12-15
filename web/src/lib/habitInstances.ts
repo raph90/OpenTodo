@@ -149,3 +149,30 @@ export function withShares(cells: DayCell[], series: Task, times: readonly strin
     return { ...c, share: { done, total }, ...(c.state === 'blank' && !c.today ? { state: 'missed' as const } : {}) }
   })
 }
+
+/**
+ * Today's time a card's placement moves (OpenSpec change today-habit-deck D3): the first pending
+ * instance not yet moved today, in set-time order; a habit without instances its first time, or ''
+ * when it has none (its untimed record). Null when nothing is left to place: the day is kept or
+ * skipped (the habit stands on another day), or that time was already placed.
+ */
+export function placeTarget(series: Pick<Task, 'id' | 'habit' | 'habit_amount' | 'habit_times' | 'due' | 'completed_at' | 'deleted_at'>, times: readonly string[], records: readonly HabitInstance[], today: string): string | null {
+  // A series standing on a missed day is still today's to place (stripHabits keeps it); a later one is not.
+  if (!series.habit || series.completed_at || series.deleted_at || !series.due?.date || series.due.date > today) return null
+  if (hasInstances(series, times)) {
+    const set = [...times].sort()
+    const list = dayInstances(series.id, today, times, records)
+    return set.find((time) => list.some((i) => i.time === time && i.state === 'pending' && !i.record?.moved_to)) ?? null
+  }
+  const time = times[0] ?? series.due.time ?? ''
+  if (time && !series.due.time) return null
+  const placed = records.some((r) => r.series_id === series.id && r.date === today && r.time === time && !r.deleted_at && (r.moved_to || r.outcome !== 'open'))
+  return placed ? null : time
+}
+
+/** How many placements are left today (D4): a habit with instances its pending ones not yet moved, any other 1 or 0. */
+export function placeCount(series: Parameters<typeof placeTarget>[0], times: readonly string[], records: readonly HabitInstance[], today: string): number {
+  if (placeTarget(series, times, records, today) === null) return 0
+  if (!hasInstances(series, times)) return 1
+  return dayInstances(series.id, today, times, records).filter((i) => i.state === 'pending' && !i.record?.moved_to && !i.standsFor).length
+}

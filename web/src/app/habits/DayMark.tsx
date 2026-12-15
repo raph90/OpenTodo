@@ -9,7 +9,8 @@ export function DayMark({ state, later, share, size = 'md' }: { state: DayState;
   // `sm` is a task row's completion circle (20 px), for a habit drawn among tasks (fork: today-timeline-polish).
   // `xl` is today's ring on a habit's card (fork: habits-cards).
   const base = `flex ${size === 'xl' ? 'h-10 w-10 border-2' : size === 'lg' ? 'h-8 w-8 border-2' : size === 'sm' ? 'h-5 w-5 border-2' : 'h-7 w-7 border-2'} items-center justify-center rounded-full transition-[color,background-color,border-color,--share] duration-(--duration-moment)`
-  if (share !== undefined && share < 1 && state !== 'done') {
+  // A failed day shows its cross whatever share was logged (habit-failed).
+  if (share !== undefined && share < 1 && state !== 'done' && state !== 'failed') {
     // index.css draws the share as a conic gradient and sweeps it when it changes (habit-mark-sweep).
     const style = { '--share': `${Math.round(share * 360)}deg` } as CSSProperties
     return <span aria-hidden data-ring="partial" className={`${base} border-hue-solid`} style={style} />

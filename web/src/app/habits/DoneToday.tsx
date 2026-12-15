@@ -1,5 +1,6 @@
-// Habits done or skipped today move to a folded group at the end of the Habits screen
-// (fork: habits-done-today), as completed tasks do; the fold is kept for the session.
+// Habits done today move to a folded group at the end of the Habits screen (fork:
+// habits-done-today), as completed tasks do, and those skipped or failed today to a second
+// one after it (today-habit-deck D7); each fold is kept for the session.
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { t } from '../../lib/i18n'
 import { threadDays, type HabitOptions } from '../../lib/habits'
@@ -14,8 +15,14 @@ export function doneToday(series: Task, rows: readonly Task[], today: string, op
   return last?.date === today && (last.state === 'done' || last.state === 'tiny' || last.state === 'skipped' || last.state === 'failed')
 }
 
-let openNow = false
-resettable('habits.doneTodayOpen', () => { openNow = false })
+/** Whether today ended kept (also its tiny version) rather than skipped or failed. */
+function keptToday(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): boolean {
+  const last = threadDays(series, rows, today, opts).at(-1)
+  return last?.state === 'done' || last?.state === 'tiny'
+}
+
+const openNow = { done: false, settled: false }
+resettable('habits.doneTodayOpen', () => { openNow.done = false; openNow.settled = false })
 
 /**
  * The ids seen not done while this view is open: one checked in or skipped here stays in place
@@ -37,13 +44,15 @@ export function useSeenOpen(open: readonly string[], visit: unknown = null): Rea
   return current.seen
 }
 
-export function DoneToday({ habits, className = '', listClassName = 'space-y-0.5', children }: { habits: readonly Task[]; className?: string; listClassName?: string; children: (x: Task) => ReactNode }) {
-  const [open, setOpen] = useState(openNow)
+/** A folded group of the habits settled today: Done today, or Skipped / Failed with `kind` settled. */
+export function DoneToday({ habits, kind = 'done', className = '', listClassName = 'space-y-0.5', children }: { habits: readonly Task[]; kind?: 'done' | 'settled'; className?: string; listClassName?: string; children: (x: Task) => ReactNode }) {
+  const [open, setOpen] = useState(openNow[kind])
   if (habits.length === 0) return null
+  const title = kind === 'done' ? t('Done today') : t('Skipped / Failed')
   return (
-    <section aria-label={t('Done today')} data-habit-group="done" className={className}>
-      <ListGroupHeader title={t('Done today')} count={habits.length} collapsed={!open}
-        onToggle={() => setOpen((v) => (openNow = !v))} />
+    <section aria-label={title} data-habit-group={kind} className={className}>
+      <ListGroupHeader title={title} count={habits.length} collapsed={!open}
+        onToggle={() => setOpen((v) => (openNow[kind] = !v))} />
       {open && <ul className={listClassName}>{habits.map(children)}</ul>}
     </section>
   )
@@ -55,14 +64,15 @@ type Groups = readonly { g: HabitGroup; items: readonly Task[] }[]
  * The screen's groups without the habits done or skipped today, and those habits; one done while the
  * list is open stays in place until the next visit. `visit` changes when the list is left and shown again.
  */
-export function useDoneSplit(groups: Groups, open: readonly Task[], rowsOf: (t: Task) => readonly Task[], today: string, opts: HabitOptions | undefined, visit: unknown): { groups: Groups; done: readonly Task[] } {
+export function useDoneSplit(groups: Groups, open: readonly Task[], rowsOf: (t: Task) => readonly Task[], today: string, opts: HabitOptions | undefined, visit: unknown): { groups: Groups; done: readonly Task[]; settled: readonly Task[] } {
   const doneIds = useMemo(() => new Set(open.filter((x) => doneToday(x, rowsOf(x), today, opts)).map((x) => x.id)), [open, rowsOf, today, opts])
   const seen = useSeenOpen(useMemo(() => open.filter((x) => !doneIds.has(x.id)).map((x) => x.id), [open, doneIds]), visit)
   return useMemo(() => {
     const isDone = (x: Task) => doneIds.has(x.id) && !seen.has(x.id)
     return {
       groups: groups.map(({ g, items }) => ({ g, items: items.filter((x) => !isDone(x)) })).filter((x) => x.items.length > 0),
-      done: open.filter(isDone),
+      done: open.filter((x) => isDone(x) && keptToday(x, rowsOf(x), today, opts)),
+      settled: open.filter((x) => isDone(x) && !keptToday(x, rowsOf(x), today, opts)),
     }
-  }, [groups, open, doneIds, seen])
+  }, [groups, open, doneIds, seen, rowsOf, today, opts])
 }

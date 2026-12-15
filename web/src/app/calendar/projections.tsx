@@ -113,9 +113,10 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
   const own = useMemo(() => {
     const place = (rows: Task[]) => withoutInstanceHabits(rows, projections, today).map((task) => {
       const due = task.due
-      if (!task.habit || task.completed_at || due?.date !== today || !due.time) return task
-      const time = moved(task.id, due.time)
-      return time === due.time ? task : { ...task, due: { ...due, time } }
+      if (!task.habit || task.completed_at || due?.date !== today) return task
+      // An untimed habit placed today has a block at its placed time (today-habit-deck D3).
+      const time = moved(task.id, due.time ?? '')
+      return !time || time === due.time ? task : { ...task, due: { ...due, time } }
     })
     return { drawn: place(tasks?.drawn ?? []), shown: place(tasks?.shown ?? []) }
   }, [tasks?.drawn, tasks?.shown, projections, today, moved])
@@ -175,6 +176,19 @@ export function commitProjectionDrop(id: string, target: { type: string; date?: 
   const seriesId = id.slice('proj:'.length, id.lastIndexOf(':'))
   if (target.type === 'slot' && target.date && target.start !== undefined) act(moveProjectionTo({ seriesId, occurrence }, target.date, hhmm(target.start)))
   else if (target.type === 'lane' && target.date) act(moveProjectionTo({ seriesId, occurrence }, target.date, null))
+  return true
+}
+
+/**
+ * A habit's own block dropped on a time of today (true when it was one): a timed habit moves today's
+ * time (habit-times D4); an untimed one, from the top row or its placed block, is placed for today
+ * only (today-habit-deck D5). Anything else is the plain task drop.
+ */
+export function commitHabitDrop(task: Task | undefined, target: { type: string; date?: string; start?: number }, today: string, hhmm: (minutes: number) => string): boolean {
+  if (!task?.habit || task.due?.date !== today || target.type !== 'slot' || target.date !== today || target.start === undefined) return false
+  const to = hhmm(target.start)
+  if (task.due.time) act(moveInstanceTo(task.id, task.due.time, to))
+  else act(import('../habits/HabitPlace').then((m) => m.placeWithUndo(task.id, task.title || t('Untitled'), to)))
   return true
 }
 

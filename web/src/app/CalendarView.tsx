@@ -54,7 +54,7 @@ import { meetingsByDay, type DayMeetings } from './calendar/meetingCapacity'
 import { useNowMinutes } from './calendar/useNowMinutes'
 import { useReplanPreview, type ReplanPreviewState } from './calendar/useReplanPreview'
 import type { ProjectionHue, ReplanGhosts } from './calendar/DayColumn'
-import { commitProjectionDrop, moveInstanceTo, useCalendarProjections } from './calendar/projections'
+import { commitHabitDrop, commitProjectionDrop, useCalendarProjections } from './calendar/projections'
 import { bandLayout, startExtend, uniqueSpans, usePreloadSpanDrag, useSpanEditable } from './calendar/spanModel'
 import { ALL_DAY_CAP, useAllDayExpanded } from './calendar/allDayExpanded'
 import { LANE_REGION_MAX, useCompactLane } from './calendar/laneFold'
@@ -221,9 +221,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
 
   const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, busy: dragBusy, onDrop: (id, target) => {
     const task = taskMap.get(id)
-    if (task?.habit && task.due?.time && task.due.date === today && target.type === 'slot' && target.date === today) {
-      act(moveInstanceTo(id, task.due.time, toHHMM(target.start)))
-    } else if (isEventDrag(id)) commitEvent(id, target)
+    if (commitHabitDrop(task, target, today, toHHMM)) return
+    if (isEventDrag(id)) commitEvent(id, target)
     else if (!commitProjectionDrop(id, target, toHHMM)) commit(id, target)
   } })
   const startDrag = useCallback<typeof start>((event, info) => {

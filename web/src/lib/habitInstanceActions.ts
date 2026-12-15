@@ -3,7 +3,7 @@
 import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
-import { completesDay, dayInstances, nextPending, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
+import { completesDay, dayInstances, instanceId, nextPending, placeTarget, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, planMovedReminder, remindBeforeOf } from './habitTimes'
 import type { Change } from './ops'
 import type { Reminder, Task } from './types'
@@ -112,14 +112,14 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   if (!separate) {
     // One check-in, possibly several reminders. Move only this firing. The relative
     // offset stays intact so reminderFollowUps restores the schedule on rollover.
-    if (!due?.time || due.date !== today) return null
+    if (!due?.time || due.date > today) return null
     const changes = [planInstance(target, seriesId, today, { moved_to: to === time ? null : to }, now)]
     const k = scheduled.indexOf(time)
     const id = k === 0 ? habitReminderId(seriesId) : habitExtraReminderId(seriesId, k)
     for (const r of reminders) {
       if (r.deleted_at || r.kind !== 'relative' || (scheduled.length > 1 && r.id !== id)) continue
       const offset = (r.offset_minutes ?? 0) - (minutesOf(time) - minutesOf(due.time))
-      const fire = relativeFireAt({ ...due, time: to }, offset)
+      const fire = relativeFireAt({ ...due, date: today, time: to }, offset)
       changes.push({ entity: 'reminder', entityId: r.id, patch: { fire_at: fire, delivered_at: null, dismissed_at: fire !== null && fire <= now ? now : null } })
     }
     return applyChanges(changes, t('Moved to {time}', { time: to }))
@@ -127,4 +127,40 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   const back = to === time
   const changes = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
   return applyChanges(changes, t('Moved to {time}', { time: to }))
+}
+
+/**
+ * Place today's next unplaced time of a habit at `to` (OpenSpec change today-habit-deck D3):
+ * an instance's move, a one-time habit's move, or an untimed habit's record keyed by the empty
+ * set time, which gives it `to` for today only and no reminder. Null when nothing is left to place
+ * or the person only views the habit's project. `from` is the set time moved ('' for an untimed habit).
+ */
+export async function placeHabit(seriesId: string, to: string, o: Opts = {}): Promise<{ entry: { id: string }; label: string; from: string } | null> {
+  const today = o.today ?? logicalToday()
+  const now = o.now ?? Date.now()
+  const s = await load(seriesId, today)
+  if (!s) return null
+  if (s.series.project_id && (await db.memberships.get(s.series.project_id))?.role === 'viewer') return null
+  const placedId = instanceId(seriesId, today, '')
+  // An untimed habit already placed today moves again from its block (today-habit-deck D3).
+  const replace = !s.series.due?.time && !s.times.length && s.records.some((r) => r.id === placedId && !r.deleted_at && r.moved_to && r.outcome === 'open')
+  const from = replace ? '' : placeTarget(s.series, s.times, s.records, today)
+  if (from === null) return null
+  if (from !== '' && from !== to) {
+    const r = await moveInstance(seriesId, from, to, { today, now })
+    return r ? { ...r, from } : null
+  }
+  if (from !== '') {
+    // Placed at its own time: recorded as placed, so the next drag takes the next time (the calendar's move back still clears it).
+    const target = s.list.find((i) => i.time === from) ?? dayInstances(seriesId, today, [from], s.records)[0]
+    if (!target) return null
+    // A placed instance's regular reminder is quiet, so it gets its one-off reminder, as a move does.
+    const remind = hasInstances(s.series, s.times) ? movedReminder(seriesId, today, target, to, s.series, s.reminders, now) : []
+    const r = await applyChanges([planInstance(target, seriesId, today, { moved_to: to }, now), ...remind], t('{title} at {time}', { title: s.series.title, time: to }))
+    return r ? { ...r, from } : null
+  }
+  const record = s.records.find((r) => r.id === placedId && !r.deleted_at) ?? null
+  const write = planInstance({ id: placedId, time: '', at: '', state: 'pending', record }, seriesId, today, { moved_to: to }, now)
+  const r = await applyChanges([write], t('{title} at {time}', { title: s.series.title, time: to }))
+  return r ? { ...r, from } : null
 }

@@ -10,7 +10,7 @@ import type { Task } from './types'
 /** A record of a habit with a note (habit-notes D3): its date, its state and the record itself. */
 export interface CheckIn {
   date: string
-  state: 'done' | 'tiny' | 'skipped'
+  state: 'done' | 'tiny' | 'skipped' | 'failed'
   record: Task
 }
 
@@ -30,7 +30,7 @@ export function checkInsOf(series: Task, rows: Iterable<Task>): CheckIn[] {
       const note = record.description.trim()
       if (!note || note === copied) continue
       const date = recordDate(record) as string
-      out.push({ date, state: record.skipped ? 'skipped' : record.tiny ? 'tiny' : 'done', record })
+      out.push({ date, state: record.skipped ? (record.failed ? 'failed' : 'skipped') : record.tiny ? 'tiny' : 'done', record })
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))
@@ -59,15 +59,15 @@ export function noteDatesOf(series: Task, rows: Iterable<Task>): Set<string> {
 
 /**
  * The kept measure of a span of days (habit-notes D6, the weekly review): done or tiny
- * days among the scheduled days that have passed, skipped ones included as in the
- * Kept number; today counts once it is kept, later days not at all.
+ * days among the scheduled days that have passed, failed ones included; a skip is
+ * excused (habit-failed). Today counts once it is kept, later days not at all.
  */
 export function spanMeasure(days: readonly DayCell[]): { kept: number; of: number } {
   let kept = 0
   let of = 0
   for (const d of days) {
     if (d.state === 'done' || d.state === 'tiny') { kept++; of++ }
-    else if (d.state === 'skipped' || d.state === 'missed') of++
+    else if (d.state === 'failed' || d.state === 'missed') of++
   }
   return { kept, of }
 }
