@@ -2,6 +2,7 @@
 // views; bulk-edit tasks 1.2 and 2.4): the selection, the bar, the cursor menu and
 // the row props, in one hook.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMembershipMap } from '../../lib/localData'
 import type { Task } from '../../lib/types'
 import { useSelection, type SelectionApi } from '../selection'
 import { BulkActionsMenu, SelectionBar } from './BulkActions'
@@ -10,6 +11,8 @@ import { fromTouch, nativeMenuWins } from '../task-list/useListBindings'
 import { useRowMenu } from './useRowMenu'
 import { t } from '../../lib/i18n'
 import { tick } from '../motion'
+import { roleOf } from '../../lib/sharing'
+import { coarsePrimary } from '../task-list/rowHold'
 
 export interface BulkList {
   selection: SelectionApi
@@ -24,17 +27,23 @@ export interface BulkList {
   rowProps: (task: Task) => {
     ticked: boolean
     showCheckbox: boolean
+    /** On a touch screen a ticked row puts the list in selection mode: a tap ticks (the phone's rows draw boxes only then). */
+    selectMode: boolean
     onTick: (range: boolean) => void
     onContextMenu: (e: React.MouseEvent) => void
     onRowMenu: (x: number, y: number, row: HTMLElement) => void
-    /** A finger's hold: tick the row and show the checkboxes and the bar (hold-to-select). */
-    onHoldSelect: () => void
+    /** A finger's hold: tick the row and show the checkboxes and the bar (hold-to-select); none for a row that cannot be ticked. */
+    onHoldSelect: (() => void) | undefined
   }
 }
 
 export function useBulkList(tasks: readonly Task[]): BulkList {
   const order = useMemo(() => [...new Set(tasks.map((task) => task.id))], [tasks])
-  const selection = useSelection(order, () => false)
+  // A viewer's task cannot be ticked (bulk-actions), here as on every task list.
+  const memberMap = useMembershipMap()
+  const projectOf = useMemo(() => new Map(tasks.map((task) => [task.id, task.project_id])), [tasks])
+  const readOnly = useCallback((id: string) => roleOf(projectOf.get(id) ?? null, memberMap) === 'viewer', [projectOf, memberMap])
+  const selection = useSelection(order, readOnly)
   const ticked = useMemo(() => order.filter((id) => selection.ticked.has(id)), [order, selection.ticked])
   const actions = useActionsOpen(ticked.length)
   const { picker, onOpenChange } = actions
@@ -55,7 +64,7 @@ export function useBulkList(tasks: readonly Task[]): BulkList {
       </>
     ),
     rowProps: (task) => ({
-      ticked: selection.ticked.has(task.id), showCheckbox: selection.ticked.size > 0,
+      ticked: selection.ticked.has(task.id), showCheckbox: selection.ticked.size > 0, selectMode: selection.ticked.size > 0 && coarsePrimary(),
       onTick: (range) => { if (range) selection.extendTo(task.id); else selection.toggle(task.id) },
       // A right-click: the shared rule at the pointer. A link, a field or the row's
       // selected text keeps the browser's own menu; a touch long press is only
@@ -69,7 +78,7 @@ export function useBulkList(tasks: readonly Task[]): BulkList {
       },
       // A touch hold's release: the same menu at the finger, with no event to guard.
       onRowMenu: (x, y, row) => rowMenu.open(task, x, y, row),
-      onHoldSelect: () => { if (!selection.ticked.has(task.id)) selection.toggle(task.id); tick() },
+      onHoldSelect: readOnly(task.id) ? undefined : () => { if (!selection.ticked.has(task.id)) selection.toggle(task.id); tick() },
     }),
   }
 }

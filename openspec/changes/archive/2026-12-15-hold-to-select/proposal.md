@@ -10,6 +10,6 @@ On 2026-12-15 the owner asked that a long press on a task on a phone start multi
 - The selection bar already offers the row menu's actions for one ticked task: Edit, Add subtask, Add task below, Duplicate, Date, Move, Labels and the rest. Nothing is lost.
 - With a mouse or trackpad as the primary pointer, a touch hold still opens the menu. Right-click is unchanged.
 - This applies on every task list, including Filter results and saved views. Rows that cannot be ticked (contextual or read-only rows) keep the menu on a hold. Rows that draw their own menu (a project's habit row) keep it too.
-- After the hold, moving drags the selection, the held row included.
+- After the hold, moving drags the selection, the held row included, on lists that drag ticked rows together. A saved view's own order still moves one row, as it does with a pointer.
 
 ROADMAP: no row. No op, no new environment variable.

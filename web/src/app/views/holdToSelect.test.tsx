@@ -62,4 +62,48 @@ describe('a phone\'s hold on a view\'s row (hold-to-select)', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull()
     await r.unmount()
   })
+
+  it('on a narrow phone screen the hold ticks too, the boxes show, and a tap then ticks rather than opens', async () => {
+    const coarse = window.matchMedia
+    window.matchMedia = ((q: string) => {
+      const r = coarse.call(window, q)
+      return /min-width/.test(q) ? { ...r, matches: false } : r
+    }) as typeof window.matchMedia
+    const a = await createTask({ title: 'Renew passport', priority: 1 })
+    const b = await createTask({ title: 'Book dentist', priority: 1 })
+    const view = await createView({ name: 'Urgent', query: 'p1', pinned: true })
+    const row = (id: string) => document.querySelector<HTMLElement>(`li[data-task-id="${id}"]`)!
+    for (const route of [{ view: 'filter', q: 'p1' }, { view: 'view', id: view }] as const) {
+      navigate(route)
+      const r = await render(<Shell user={user} onLogout={() => {}} />)
+      await waitFor(() => !!row(a) && !!row(b), `the rows of ${route.view}`)
+      await holdStill(row(a))
+      await waitFor(() => row(a).hasAttribute('data-ticked'), `the held row ticked in ${route.view}`)
+      expect(document.querySelector('[role="menu"]')).toBeNull()
+      await waitFor(() => !!row(b).querySelector('[data-phone-tick]'), `the boxes in ${route.view}`)
+      // A tap on the row's body, not its box: in selection mode it ticks rather than opens.
+      await act(async () => { row(b).querySelector<HTMLElement>('[data-phone-open]')!.click() })
+      await waitFor(() => row(b).hasAttribute('data-ticked'), `a tap ticks in ${route.view}`)
+      expect(location.pathname.startsWith('/task/')).toBe(false)
+      await r.unmount()
+    }
+  })
+
+  it('a viewer\'s task keeps its menu in the Filter results and in a saved view: the hold does not tick it', async () => {
+    const { createProject } = await import('../../lib/ops')
+    const project = await createProject({ name: 'Shared' })
+    await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
+    const id = await createTask({ title: 'Their task', project_id: project, priority: 1 })
+    const view = await createView({ name: 'Urgent', query: 'p1', pinned: true })
+    const row = () => document.querySelector<HTMLElement>(`li[data-task-id="${id}"]`)!
+    for (const route of [{ view: 'filter', q: 'p1' }, { view: 'view', id: view }] as const) {
+      navigate(route)
+      const r = await render(<Shell user={user} onLogout={() => {}} />)
+      await waitFor(() => !!row(), `the row in ${route.view}`)
+      await holdStill(row())
+      await waitFor(() => !!document.querySelector('[role="menu"], [role="dialog"]'), `the row menu in ${route.view}`)
+      expect(row().hasAttribute('data-ticked')).toBe(false)
+      await r.unmount()
+    }
+  })
 })
