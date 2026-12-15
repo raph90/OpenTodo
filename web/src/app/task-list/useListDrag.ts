@@ -147,8 +147,11 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
       grip,
       label: group ? t('{n, plural, one {# task} other {# tasks}}', { n: group.length }) : task.title,
       taskDrops: !contextual,
-      // Only the grip's hold selects (bulk-actions on touch); the row body's hold is the menu's.
-      onHold: grip && hold ? () => hold(task) : undefined,
+      // The grip's hold selects (bulk-actions on touch), and so does the row body's where a coarse pointer is the
+      // primary one (hold-to-select): a phone's long press starts selection, and the selection bar carries the
+      // row's actions. A contextual row cannot be ticked and a row with its own menu (a project's habit) keeps it, so
+      // their hold stays the menu's.
+      onHold: hold && (grip || (!contextual && !holdMenuOf(row) && coarsePrimary())) ? () => hold(task) : undefined,
       onStart: () => {
         setDraggingId(task.id)
         // A hold may have opened the menu (a native touch context menu); the drag wins.
@@ -294,4 +297,9 @@ function completedMove(sectionOf: Map<string, string>, dragId: string, overId: s
   const from = sectionOf.get(dragId), to = sectionOf.get(overId)
   if (to === undefined || (from !== COMPLETED_COLUMN && to !== COMPLETED_COLUMN)) return null
   return to
+}
+
+/** A coarse pointer (a finger) is the primary one: a phone or a tablet without a mouse (hold-to-select). */
+function coarsePrimary(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 }
