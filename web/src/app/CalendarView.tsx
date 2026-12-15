@@ -470,7 +470,9 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
   const spanRowsOn = (date: string) => cappedPieces.filter((p) => p.first <= date && date <= p.last).length
   // The whole all-day section folds to one row of counts (calendar-allday-fold D2); a selected item of it shows it (D5).
   const foldChoice = useAllDayFold()
-  const inSection = selectedId !== null && days.some((d) => d.lane.some((tk) => tk.id === selectedId) || d.spans.some((sp) => sp.id === selectedId) || (deadlines.get(d.date) ?? []).some((tk) => tk.id === selectedId))
+  // Folding can switch header layouts, which remounts the toggle: give it its focus back.
+  const refocusFold = useRef(false)
+  const inSection = selectedId !== null && days.some((d) => d.lane.some((tk) => tk.id === selectedId) || d.spans.some((sp) => sp.id === selectedId) || (deadlines.get(d.date) ?? []).some((tk) => tk.id === selectedId) || d.allDay.some((ev) => `event:${ev.id}` === selectedId))
   const folded = foldChoice === 'closed' && !inSection
   const foldedCount = (d: DayData) => d.allDay.length + (deadlines.get(d.date)?.length ?? 0) + spanRowsOn(d.date) + (hiddenOn.get(d.date) ?? 0) + d.lane.length + d.laneProjected.length
   const editable = useSpanEditable()
@@ -491,7 +493,8 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
       {label && (
         // The whole gutter cell is the control, so a thumb finds it (interface guide: touch targets).
         <Tooltip label={t('All day')}>
-          <button type="button" data-all-day-fold aria-expanded={!folded} aria-label={t('All day')} onClick={() => setAllDayFold(foldChoice === 'closed' ? null : 'closed')}
+          <button type="button" data-all-day-fold aria-expanded={!folded} aria-label={t('All day')} onClick={() => { refocusFold.current = true; setAllDayFold(foldChoice === 'closed' ? null : 'closed') }}
+            ref={(el) => { if (el && refocusFold.current) { refocusFold.current = false; el.focus() } }}
             className="flex min-h-7 w-full touch-manipulation items-start justify-center pt-1.5 hover:text-muted focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:min-h-11">
             <Icon name="chevron-down" size="sm" className={folded ? '-rotate-90' : ''} />
           </button>

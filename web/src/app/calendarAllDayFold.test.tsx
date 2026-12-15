@@ -114,4 +114,23 @@ describe('folding the all-day section', () => {
       window.matchMedia = original
     }
   })
+
+  it('the toggle keeps keyboard focus when folding switches the header layout', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((media: string) => ({ matches: true, media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true })) as typeof window.matchMedia
+    try {
+      for (let i = 0; i < 5; i++) await createTask({ title: `Errand ${i}`, due: { date: DAY } })
+      const r = await render(<CalendarView mode="day" />)
+      await waitFor(() => !!document.querySelector(`[data-lane-toggle="${DAY}"]`), 'the compact layout')
+      for (const state of ['false', 'true']) {
+        toggle().focus()
+        await click(toggle())
+        await waitFor(() => toggle().getAttribute('aria-expanded') === state, `expanded ${state}`)
+        expect(document.activeElement).toBe(toggle())
+      }
+      await r.unmount()
+    } finally {
+      window.matchMedia = original
+    }
+  })
 })
