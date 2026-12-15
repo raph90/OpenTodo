@@ -17,6 +17,7 @@ On 2026-12-15 the owner also asked to plan the day from the cards: hold a habit'
   - On a time in Today's timeline or the Day or Week calendar, it lands at that time.
   - On a part of the day in Today, or anywhere in Today's list when parts are off, a small "When?" time picker opens on that part's first hour, and the choice places it.
   - Placing is for today only, with Undo. The confirmation also offers **Every day at 16:30**, which makes that time the habit's own.
+- **Skipped / Failed on the Habits screen.** A habit skipped or failed today moves to its own folded **Skipped / Failed** group after **Done today**, which now holds only kept habits. It works the same on the phone and the desktop, and a habit marked while you're looking stays in place until the screen opens again.
 - **Counting down.** A habit with several times can be placed once per time. Each placement moves the next pending instance that hasn't been placed today, and the card shows "2 to place", then "1 to place". With none left, the card no longer lifts. A habit with one time or none can be placed once a day.
 - Out of scope:
   - Placing a habit on another day.
@@ -35,7 +36,8 @@ On 2026-12-15 the owner also asked to plan the day from the cards: hold a habit'
 
 - `habits`:
   - "Habits strip in Today" gains the phone deck.
-  - New requirements: "The habit deck on a phone" and "Placing a habit from its card".
+  - New requirements: "The habit deck on a phone", "Placing a habit from its card" and "Skipped or failed today".
+  - The unarchived `habits-done-today` change's "Habits done today step aside" is edited in place so that Done today holds kept habits only.
 
 ## Impact
 
@@ -44,6 +46,7 @@ On 2026-12-15 the owner also asked to plan the day from the cards: hold a habit'
   - The phone Today list (`web/src/phone/screens/PhoneList.tsx`).
   - Today's list and part headings as drop targets (`web/src/app/TaskListView.tsx`, the day-parts drop code).
   - The Day/Week calendar and Today's timeline drop targets (`web/src/app/calendar/projections.tsx`).
+  - The Habits screen's done split (`web/src/app/habits/DoneToday.tsx`, `HabitsScreen.tsx`, `HabitBoard.tsx`, `PhoneHabits.tsx`).
   - Placing reuses `moveInstanceWithUndo` (`web/src/app/habits/habitUndo.ts`) for instances, and the one-day move of a habit occurrence for a habit without instances.
 - Data:
   - No new op field. Placing writes an instance's existing `moved_to`, or today's occurrence's existing one-day move.

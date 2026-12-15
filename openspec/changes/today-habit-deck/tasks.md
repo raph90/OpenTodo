@@ -37,9 +37,13 @@
 - [ ] 3.3 Dropping on a part heading, or on the list while parts are off, opens the `When?` sheet (`TimeField`) at 09:00, 13:00 or 18:00. Done places it; dismiss places nothing. Verify with tests for the Afternoon heading → 13:00 → 16:30, and for dismiss.
 - [ ] 3.4 The confirmation toast names the moved instance and offers Undo and **Every day at HH:MM**. Verify with a test that both actions work and the toast text is right.
 
-## 4. Docs, screens and checks
+## 4. Skipped / Failed on the Habits screen
 
-- [ ] 4.1 Update `docs/habits.md` (or `docs/habit-days.md`): the deck and placing from a card, within the 600-word page limit. Verify with `make docs` and `make docs-check`.
-- [ ] 4.2 Add the changelog fragment `changelog.d/Added/today-habit-deck.md`, a `fork/CHANGES.md` row, and English strings via `node scripts/i18n/extract.mjs --write`. Verify with `node --test scripts/repo-checks.test.mjs`.
-- [ ] 4.3 Shots of Today at 390 and 1280 px, light and dark, with the deck, a lifted card and the `When?` sheet; then an independent `ui-reviewer` pass and its findings fixed. Deliverable: the shots attached to the PR.
-- [ ] 4.4 Run `npm test` and `npm run build` in `web/`, `go test ./...`, `make check`, and `npx --yes @fission-ai/openspec@1.13.2 validate --all --strict`. All must pass before the last box is ticked.
+- [ ] 4.1 `useDoneSplit` splits `done` (kept or tiny) from `settled` (skipped or failed), and a titled `SettledGroup` with its own session fold replaces `DoneToday` on `HabitsScreen`, `HabitBoard` and `PhoneHabits` (D7). Verify with tests in `habitsScreen.test.tsx` and `phoneHabits.test.tsx`: skipped → Skipped / Failed, failed → Skipped / Failed with a cross, kept → Done today, marked while open → stays, no skips → no group.
+
+## 5. Docs, screens and checks
+
+- [ ] 5.1 Update `docs/habits.md` (or `docs/habit-days.md`): the deck and placing from a card, within the 600-word page limit. Verify with `make docs` and `make docs-check`.
+- [ ] 5.2 Add the changelog fragment `changelog.d/Added/today-habit-deck.md`, a `fork/CHANGES.md` row, and English strings via `node scripts/i18n/extract.mjs --write`. Verify with `node --test scripts/repo-checks.test.mjs`.
+- [ ] 5.3 Shots of Today and the Habits screen at 390 and 1280 px, light and dark, with the deck, a lifted card, the `When?` sheet and the Skipped / Failed group; then an independent `ui-reviewer` pass and its findings fixed. Deliverable: the shots attached to the PR.
+- [ ] 5.4 Run `npm test` and `npm run build` in `web/`, `go test ./...`, `make check`, and `npx --yes @fission-ai/openspec@1.13.2 validate --all --strict`. All must pass before the last box is ticked.

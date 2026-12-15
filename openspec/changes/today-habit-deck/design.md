@@ -69,9 +69,15 @@
 - The placement's toast carries Undo and **Every day at HH:MM**. The action writes `habit_times` through the habit form's existing save path: it replaces the moved set time and re-sorts, or sets the due time for a one-time or untimed habit, and gets its own Undo.
 - The instance's `moved_to` is then cleared, because the set time now equals it.
 
+**D7. Skipped / Failed group.**
+- `useDoneSplit` returns `done` (kept or tiny) and `settled` (skipped or failed) separately, both with the same "seen open" rule.
+- `DoneToday` becomes a small `SettledGroup` that takes a title and its own fold flag. It renders twice: Done today, then Skipped / Failed. The screens get one extra line each.
+- Alternative considered: one group with sub-headings. Rejected, because two plain folds match how completed tasks read and keep each count honest.
+
 **Interface budget.**
 - The deck takes the strip's place above the list. It adds no chrome row and no task property, and it scrolls with the list, adding no scroll region.
 - The deck's count sits in the existing "Habits" link row.
+- The Skipped / Failed group is a folded group at the end of the list, like Done today, so it adds no chrome row and no scroll region.
 - No new shortcut. The deck's Left and Right arrows act only while it has focus, through the registry's scoped keys.
 
 **Data model.** No new field.
