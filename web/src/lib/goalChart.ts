@@ -288,3 +288,25 @@ function averageChart(goal: Goal, targetValue: number, r: AverageResult, today: 
     status: { now, pace: targetValue, delta: now === null ? null : now - targetValue, state: now === null ? 'empty' : r.achieving ? 'on' : 'behind' },
   }
 }
+
+/**
+ * A measure's chart (measures D6): its value after each reading over the last
+ * `days` days (from its first reading, if later) to today, in its unit, with no
+ * target. `percent` draws values as 0..100, like a goal's percent chart.
+ */
+export function measureChart(points: readonly GoalChartPoint[], today: string, days: number, unit: string, percent: boolean): GoalChart {
+  const from = addDaysISO(today, -days)
+  const shown = points.filter((p) => p.date >= from && p.date <= today)
+  // The value carried in from before the window starts the line.
+  const before = points.filter((p) => p.date < from).pop()
+  const actual = before ? [{ date: from, value: before.value }, ...shown] : [...shown]
+  const start = actual[0]?.date ?? from
+  const values = actual.map((p) => p.value)
+  const axis = values.length ? niceAxis(Math.min(...values), Math.max(...values)) : niceAxis(0, 1)
+  const now = actual.length ? actual[actual.length - 1].value : null
+  return {
+    start: start < today ? start : addDaysISO(today, -1), end: today, today, percent, milestone: false, mean: null, unit,
+    ...axis, target: [], level: false, targetValue: null, targetDate: null, actual,
+    status: { now, pace: null, delta: null, state: 'empty' },
+  }
+}

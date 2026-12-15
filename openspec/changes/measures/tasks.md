@@ -24,9 +24,9 @@
 
 ## 5. Screens
 
-- [ ] 5.1 Goals space tab bar (Goals, Measures) in place of its title row, tab remembered per device; the Measures tab (rows, period in the header menu, New measure in the New menu, empty state with the guide link, "From habits" group); test renders it and finds the 4-week change of Body weight (−2.1 kg, an improvement)
-- [ ] 5.2 A measure's page (chart, history with correction and Undo, Record / Add / Set, settings, Value and Used by facts, no input on automatic measures, future date refused); tests for each
-- [ ] 5.3 Goal form measure picker (existing, New measure… inline, habit numbers per habit); test creates a goal on a new Squat 1RM measure and one on Gym › strength
+- [x] 5.1 Goals space tab bar (Goals, Measures) in place of its title row, tab remembered per device; the Measures tab (rows, period in the header menu, New measure in the New menu, empty state with the guide link, "From habits" group); test renders it and finds the 4-week change of Body weight (−2.1 kg, an improvement)
+- [x] 5.2 A measure's page (chart, history with correction and Undo, Record / Add / Set, settings, Value and Used by facts, no input on automatic measures, future date refused); tests for each
+- [x] 5.3 Goal form measure picker (existing, New measure… inline, habit numbers per habit); test creates a goal on a new Squat 1RM measure and one on Gym › strength
 - [ ] 5.4 Stories for the new components; `make ui-lint`; `make shots` of the Measures tab, a measure's page and the goal form at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows (`budget.json`)
 
 ## 6. Assistant, REST, CLI

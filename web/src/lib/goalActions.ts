@@ -29,6 +29,8 @@ export interface GoalInput {
   metric_group?: string
   metric_combine?: string
   metric_fill?: number | null
+  /** The measure or habit number the goal reads (measures D3). */
+  metric_measure_id?: string | null
 }
 
 /** Pure planner: clamp sub-goal dates when a parent's start/target dates narrow. */
@@ -83,6 +85,7 @@ export async function createGoal(input: GoalInput, now = Date.now()): Promise<st
       metric_group: input.metric_group ?? '',
       metric_combine: input.metric_combine ?? '',
       metric_fill: input.metric_fill ?? null,
+      metric_measure_id: input.metric_measure_id ?? null,
       done_at: 0,
       position: now,
       created_at: now,

@@ -156,7 +156,7 @@
 
 **Goals space:**
 - It gains a tab bar: **Goals** and **Measures**, with Stats to come.
-- The tab bar takes the place of the Goals space's title row. Chrome stays at 2 rows.
+- The switch (a segmented control: Goals | Measures) sits in the page header's actions, and the title names the tab. Chrome stays at 2 rows. Routes: `/goals/measures` and `/goals/measures/<id>` (a habit number's id too).
 - No new sidebar destination.
 - The tab is remembered per device (`createStoredValue`).
 
@@ -164,7 +164,7 @@
 - One list, one vertical scroller.
 - Each row: icon, title, value with unit, change over the period (green when it moves in the measure's direction), and a sparkline.
 - The period switch (1, 4 or 12 weeks) sits in the page header's menu, not as a new chrome row.
-- New measure sits in the header's existing New menu.
+- On the Measures tab the header's primary action is New measure.
 - Habit numbers appear only when a goal uses one, under a "From habits" group.
 
 **A measure's page** reuses the goal page's parts:

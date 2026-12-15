@@ -5,12 +5,15 @@ import { useRef, useState, type FormEvent } from 'react'
 import { averageSettings, isAverageGoal } from '../../lib/goalAverage'
 import { createGoal, updateGoal } from '../../lib/goalActions'
 import { DURATION_UNIT } from '../../lib/goals'
-import { habitGoal, measureUnit } from '../../lib/habits'
+import { habitGoal, isOpenHabit, measureUnit } from '../../lib/habits'
+import { habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
 import { t } from '../../lib/i18n'
-import type { Goal, GoalMetricEntry, Task } from '../../lib/types'
+import { createMeasure } from '../../lib/measureActions'
+import type { Goal, GoalMetricEntry, Measure, Task } from '../../lib/types'
 import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
+import { habitNumberTitle } from './MeasuresTab'
 
 function wholeMinutes(value: number) {
   return Number.isSafeInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER - 60
@@ -22,7 +25,7 @@ export function averageHabits(tasks: readonly Task[]): { task: Task; unit: strin
     .map((task) => ({ task, unit: measureUnit(task) ?? task.habit_unit ?? '' }))
 }
 
-export function GoalForm({ goal, goals, today, entries = [], habits = [], onClose }: { entries?: readonly GoalMetricEntry[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; onClose: () => void }) {
+export function GoalForm({ goal, goals, today, entries = [], habits = [], measures = [], onClose }: { entries?: readonly GoalMetricEntry[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; onClose: () => void }) {
   const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
@@ -61,6 +64,15 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], onClos
     setDuration(next)
   }
   const [error, setError] = useState<string | undefined>()
+  // The number the goal reads (measures D3, D6): a measure, a habit's number, or a new measure made from this form.
+  const [measureRef, setMeasureRef] = useState(goal?.metric_measure_id ?? '')
+  const liveMeasures = measures.filter((m) => !m.deleted_at)
+  const chosenMeasure = liveMeasures.find((m) => m.id === measureRef)
+  const chosenHabit = parseHabitRef(measureRef)
+  const picked = !average && (!!chosenMeasure || !!chosenHabit)
+  const numberHabits = habits.filter((h) => isOpenHabit(h) && !h.deleted_at)
+  // A chosen measure brings its own format (D6).
+  const timeFormat = picked ? chosenMeasure?.format === 'duration' : duration
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -69,7 +81,7 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], onClos
       setError(t('Target date must be on or after start date.'))
       return
     }
-    const time = metricKind && duration && !fromHabit ? new FormData(e.currentTarget) : null
+    const time = metricKind && timeFormat && !fromHabit ? new FormData(e.currentTarget) : null
     const start = time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null
     const target = time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null
     if (average && direction === 'below' && (start === null || target === null || start <= target)) {
@@ -108,8 +120,15 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], onClos
       } : goal && isAverageGoal(goal) ? { metric_group: '', metric_source: '', metric_habit_id: null } : {}),
     }
     act((async () => {
-      if (goal) await updateGoal(goal.id, payload)
-      else await createGoal(payload)
+      let measureId: string | null = measureRef || null
+      if (metricKind && !average && !measureId && !goal) {
+        // A new goal with its own unit gets a measure of that name (measures D3).
+        measureId = await createMeasure({ title: payload.title, unit: time ? '' : metricUnit, kind: metricKind === 'total' ? 'counted' : 'read', format: time ? 'duration' : 'number', places: 1, direction: 'up' })
+      }
+      const withMeasure = { ...payload, ...(metricKind && !average && measureId ? { metric_measure_id: measureId } : {}),
+        ...(picked ? { metric_unit: chosenMeasure?.format === 'duration' ? DURATION_UNIT : chosenMeasure?.unit ?? '' } : {}) }
+      if (goal) await updateGoal(goal.id, withMeasure)
+      else await createGoal(withMeasure)
       onClose()
     })())
   }
@@ -186,10 +205,27 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], onClos
             </Field>
           </div>
         )}
+        {metricKind && !average && (
+          <Field label={t('Measure')}>
+            <Select value={measureRef} onChange={(e) => setMeasureRef(e.target.value)} data-goal-measure>
+              <option value="">{goal ? t('Its own entries') : t('New measure')}</option>
+              {liveMeasures.length > 0 && (
+                <optgroup label={t('Measures')}>
+                  {liveMeasures.map((m) => <option key={m.id} value={m.id}>{m.unit ? `${m.title} (${m.unit})` : m.title}</option>)}
+                </optgroup>
+              )}
+              {numberHabits.map((h) => (
+                <optgroup key={h.id} label={h.title}>
+                  {numbersOf(h).map((n) => <option key={n} value={habitRef(h.id, n)}>{habitNumberTitle(h.title, n)}</option>)}
+                </optgroup>
+              ))}
+            </Select>
+          </Field>
+        )}
         {metricKind && (
           <>
-            {!fromHabit && canChangeFormat && <Switch checked={duration} disabled={!duration && !compatible} onChange={changeFormat} label={t('Hours and minutes')} />}
-            {duration && !fromHabit ? (
+            {!fromHabit && !picked && canChangeFormat && <Switch checked={duration} disabled={!duration && !compatible} onChange={changeFormat} label={t('Hours and minutes')} />}
+            {timeFormat && !fromHabit ? (
               <div className="flex flex-wrap gap-3">
                 <div>
                   <div className="mb-1 text-meta text-muted">{t('Start')}</div>
@@ -201,10 +237,10 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], onClos
                 </div>
               </div>
             ) : (
-              <div className={`grid ${fromHabit ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
+              <div className={`grid ${fromHabit || picked ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
                 <Field label={t('Start')} error={average && error && error !== t('Choose a habit.') ? error : undefined}><Input type="number" step="any" value={metricStart} onChange={(e) => { setMetricStart(e.target.value); setError(undefined) }} placeholder="0" data-goal-metric-start /></Field>
                 <Field label={t('Target')}><Input type="number" step="any" value={metricTarget} onChange={(e) => setMetricTarget(e.target.value)} data-goal-metric-target /></Field>
-                {!fromHabit && <Field label={t('Unit')}><Input pattern="(?!h:mm$).*" value={metricUnit} maxLength={40} onChange={(e) => setMetricUnit(e.target.value)} placeholder="kg" /></Field>}
+                {!fromHabit && !picked && <Field label={t('Unit')}><Input pattern="(?!h:mm$).*" value={metricUnit} maxLength={40} onChange={(e) => setMetricUnit(e.target.value)} placeholder="kg" /></Field>}
               </div>
             )}
           </>

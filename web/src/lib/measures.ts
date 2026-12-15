@@ -179,3 +179,58 @@ function parseDecimal(s: string, decimal: string): number | null {
   }
   return /^\d+(?:\.\d+)?$|^\.\d+$/.test(t) ? Number(t) : null
 }
+
+// ---- the Measures tab and a measure's page (D6) ----
+
+/**
+ * A measure's readings as recorded, oldest first: its own, and the entries of
+ * goals reading it that are not yet tagged with it (D3).
+ */
+export function measureReadings(measureId: string, goals: readonly Pick<Goal, 'id' | 'metric_measure_id' | 'deleted_at'>[], entries: readonly GoalMetricEntry[]): GoalMetricEntry[] {
+  const goalIds = new Set(goals.filter((g) => g.metric_measure_id === measureId).map((g) => g.id))
+  return entries
+    .filter((e) => (e.measure_id === measureId || (!e.measure_id && goalIds.has(e.goal_id))) && !e.deleted_at && e.date)
+    .sort(byTime)
+}
+
+export interface MeasureChange {
+  /** The change in the measure's unit over the period, null with nothing to compare. */
+  delta: number | null
+  /** The change is in the measure's better direction. */
+  better: boolean
+}
+
+/** A measure's change over `weeks` up to `today`: its value now less its value then (D6). */
+export function measureChange(m: Pick<Measure, 'kind' | 'direction'>, readings: readonly GoalMetricEntry[], today: string, weeks: number, addDays: (d: string, n: number) => string): MeasureChange {
+  const now = measureValueAt(m.kind, readings, today)
+  const then = measureValueAt(m.kind, readings, addDays(today, -7 * weeks))
+  if (now === null || then === null) return { delta: null, better: false }
+  const delta = now - then
+  return { delta, better: m.direction === 'down' ? delta < 0 : delta > 0 }
+}
+
+/** The measure's value at the end of each day of the period, for its sparkline; days before its first reading are left out. */
+export function measureSpark(kind: string, readings: readonly GoalMetricEntry[], today: string, weeks: number, addDays: (d: string, n: number) => string): number[] {
+  const out: number[] = []
+  for (let i = 7 * weeks - 1; i >= 0; i--) {
+    const v = measureValueAt(kind, readings, addDays(today, -i))
+    if (v !== null) out.push(v)
+  }
+  return out
+}
+
+// ---- automatic measures (D4): the sources the server's daily job counts ----
+
+export const AUTO_SOURCES = ['inbox', 'overdue', 'open', 'done7', 'share7', 'minutes7', 'since'] as const
+export type AutoSource = typeof AUTO_SOURCES[number]
+export const AUTO_SCOPES = ['all', 'project', 'label', 'view'] as const
+/** Sources counted in a scope: Inbox has none, and since counts a habit. */
+export const SCOPED_SOURCES: readonly string[] = ['overdue', 'open', 'done7', 'share7', 'minutes7']
+
+/** How a measure's values show: an automatic one in its source's format, without a unit but for counts (D4). */
+export function shownAs(m: Pick<Measure, 'kind' | 'unit' | 'format' | 'places' | 'auto_source'>): Pick<Measure, 'unit' | 'format' | 'places'> {
+  if (m.kind !== 'automatic') return { unit: m.unit, format: m.format || 'number', places: m.places ?? 1 }
+  if (m.auto_source === 'share7') return { unit: '', format: 'percent', places: 0 }
+  if (m.auto_source === 'minutes7') return { unit: '', format: 'duration', places: 0 }
+  return { unit: m.auto_source === 'since' ? 'days' : m.unit, format: 'number', places: 0 }
+}
