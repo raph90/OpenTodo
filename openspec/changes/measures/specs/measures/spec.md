@@ -1,0 +1,172 @@
+## ADDED Requirements
+
+### Requirement: Measures
+The owner SHALL be able to create measures: numbers they track, each with a title, a unit, an icon and a direction (higher is better or lower is better).
+
+**Kinds.** A measure SHALL be one of three kinds:
+- **Read:** its value is its latest reading.
+- **Counted:** its value is the sum of the amounts added since its latest set value.
+- **Automatic:** OpenTodo records its readings.
+
+**Ownership.** A measure SHALL be personal to its owner and SHALL never be shared, even when it counts a shared project's tasks.
+
+**Offline and sync.**
+- Creating, editing and deleting a measure, and recording a reading, SHALL be ops, so they work offline.
+- Readings recorded on two devices SHALL both be kept once they sync.
+- A measure edited on two devices SHALL converge field by field, as any entity does.
+- A deleted measure SHALL go to the trash with its readings, and come back with them when restored.
+
+#### Scenario: A read measure
+- **WHEN** Body weight is read in kg and readings of 82.4 on Monday and 81.9 on Thursday are recorded
+- **THEN** its value is 81.9 kg
+
+#### Scenario: A counted measure
+- **WHEN** Savings is counted in £, set to £3,000 on 1 December, then has £50 and £120 added
+- **THEN** its value is £3,170
+
+#### Scenario: Offline on two devices
+- **WHEN** a phone adds £50 to Savings and a laptop adds £20 while both are offline, and both then sync
+- **THEN** every device shows Savings £70 higher than before
+
+### Requirement: Recording readings
+A reading SHALL have a date, a value and an optional note.
+
+**Read measures:**
+- A reading SHALL set the value.
+- Several readings on one day SHALL all be kept, and the latest SHALL be the day's value.
+
+**Counted measures:**
+- A reading SHALL either add an amount or set the value.
+- An amount SHALL NOT be zero, and MAY be negative, as a withdrawal is.
+
+**Every reading:**
+- A reading SHALL be correctable and deletable from the measure's history, with Undo.
+- A reading SHALL NOT be dated in the future.
+
+**Automatic measures:** their readings SHALL NOT be recorded by hand, but MAY be deleted.
+
+#### Scenario: Correcting a reading
+- **WHEN** the owner changes Thursday's Body weight reading from 81.9 to 81.6
+- **THEN** the value and the chart read 81.6 for Thursday, and Undo puts 81.9 back
+
+#### Scenario: A future date
+- **WHEN** the owner records a reading dated tomorrow
+- **THEN** the form refuses it, naming the date
+
+### Requirement: Automatic measures
+An automatic measure SHALL record one reading each day at the owner's day start, in the owner's time zone. The server records it, so the reading SHALL NOT depend on any device being open.
+
+**Sources.** Each automatic measure SHALL count one of:
+- Open tasks in the Inbox.
+- Overdue tasks in a scope.
+- Open tasks in a scope.
+- Tasks completed in the last 7 days in a scope.
+- The share of tasks completed in the last 7 days that are in a scope, as a percentage.
+- Minutes tracked in the last 7 days on tasks in a scope.
+- Days since an activity or habit was last logged, optionally counting only logs whose note contains a word.
+
+**Scopes.** A scope SHALL be everything, a project, a label or a saved view. A view SHALL be read through its filter as the filter stands that day.
+
+**History.**
+- Readings SHALL start on the day the measure is made. No earlier day SHALL be filled in.
+- A day missed because the server was down SHALL be recorded when it next runs, for the days it missed in the last 7 days, each counted as it stands then.
+
+**What counts:** only tasks the owner can see SHALL be counted.
+
+#### Scenario: Overdue in a label
+- **WHEN** "Overdue #admin" is an automatic measure and four #admin tasks are overdue at the owner's day start
+- **THEN** today's reading is 4
+
+#### Scenario: Share in a saved view
+- **WHEN** "P1 share" uses the saved view "P1", and of the 20 tasks completed in the last 7 days 8 are in that view
+- **THEN** today's reading is 40%
+
+#### Scenario: Days since a person
+- **WHEN** "Days since Tom" counts days since Called a friend was last logged with a note containing "Tom", and that was 34 days ago
+- **THEN** today's reading is 34
+
+#### Scenario: No back-fill
+- **WHEN** the owner makes "Inbox" today
+- **THEN** its history starts today, with one reading
+
+### Requirement: Habit numbers
+Every habit SHALL offer numbers that can be read like a measure wherever one is picked:
+- its streak
+- its strength
+- its kept rate over 1, 4 or 12 weeks
+- its amount over 1, 4 or 12 weeks, for a habit with an amount
+- its value, for a measured habit
+
+**How they behave:**
+- They SHALL be computed from the habit's records and SHALL NOT be stored.
+- They SHALL have history from the habit's first day.
+- They SHALL always equal what the habit's own page shows.
+- They SHALL be listed under the habit ("Gym › strength") and SHALL NOT appear in the Measures tab until a goal uses one.
+
+**Offline:** they work offline and converge as the habit's records do.
+
+#### Scenario: Strength as a goal's number
+- **WHEN** a goal "Gym strength 80" reads Gym › strength, and Gym's page shows strength 72
+- **THEN** the goal reads 72 against a target of 80
+
+#### Scenario: Full history
+- **WHEN** a goal is made today on Call mum › streak, and Call mum has been kept for a year
+- **THEN** the goal's chart shows the streak over the whole year
+
+### Requirement: Measures tab and a measure's page
+The Goals space SHALL have a Measures tab listing each measure with:
+- its value and unit
+- its change over the period chosen on the tab (1, 4 or 12 weeks), with the period remembered on the device
+- a sparkline
+
+A measure's page SHALL show its value, its chart and its history, a way to record a reading or add an amount (unless it is automatic) and its settings. Help on the tab or a page SHALL open the Measures guide. An empty Measures tab SHALL show one line and a link to the guide.
+
+#### Scenario: Change over four weeks
+- **WHEN** Body weight read 84.0 four weeks ago and reads 81.9 now, and lower is better
+- **THEN** the tab shows −2.1 kg over 4 weeks as an improvement
+
+#### Scenario: Help from the tab
+- **WHEN** the owner opens help on the Measures tab
+- **THEN** the Measures guide opens
+
+### Requirement: Measures for the assistant, REST and the CLI
+The MCP tools, `/api/v1/measures` and `ot` SHALL let a caller:
+- list measures with their kind, unit, direction, value and change over 7 days
+- read one measure with its readings between two dates
+- record a reading or add an amount, by id or by name matched loosely, with an optional date (default today in the given time zone) and note
+- create a measure
+
+**Answers:**
+- Recording SHALL answer with the measure's new value.
+- A name matching more than one measure SHALL be refused with 400 `invalid_input`, listing the matches.
+- An unknown name or id SHALL be refused with 404.
+- Recording on an automatic measure SHALL be refused with 400 `invalid_input` naming `measure`.
+- A future date SHALL be refused with 400 `invalid_input` naming `date`.
+
+**Habit numbers:** they SHALL be readable through the same list, marked as habit numbers.
+
+**Authentication:** the routes SHALL require a session or token like every `/api/v1` route, and answer 401 without one. Writes SHALL be refused on the public demo.
+
+**Writes:** an assistant's writes SHALL be ops labelled as the assistant's, and undoable.
+
+`ot measures` SHALL list measures, and `ot measure <name> <value>` SHALL record a reading (with `--add` for a counted measure's amount).
+
+#### Scenario: Record by name
+- **WHEN** an assistant records "squat" with value 92.5 and Squat 1RM is the only match
+- **THEN** a reading of 92.5 kg is recorded today and the answer gives the new value
+
+#### Scenario: Ambiguous name
+- **WHEN** a caller records "s" and both Savings and Squat 1RM are measures
+- **THEN** the call is refused with 400 `invalid_input` listing both, and nothing is recorded
+
+#### Scenario: Without authentication
+- **WHEN** `POST /api/v1/measures/{id}/readings` is called with no session or token
+- **THEN** it answers 401 and nothing is recorded
+
+#### Scenario: Recording an automatic measure
+- **WHEN** a caller records a value on "Inbox", an automatic measure
+- **THEN** it answers 400 `invalid_input` naming `measure`
+
+#### Scenario: The CLI adds to a counted measure
+- **WHEN** the owner runs `ot measure savings 50 --add`
+- **THEN** £50 is added to Savings today and the new value is printed
