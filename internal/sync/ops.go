@@ -210,7 +210,11 @@ var Schema = map[string]map[string]Field{
 		// as habit_value on that day's occurrence record, in habit_unit. Neither
 		// is content, like habit_amount and a tally's count.
 		"habit_measure": {Kind: kBool, Default: `false`},
-		"habit_value":   {Kind: kNullableNumber, Default: `null`},
+		// activities D1: an activity is a habit logged whenever it happens, with
+		// no recurrence, streak or reminders; habit_step is its usual serving.
+		// It never shows in a habit view. Not content.
+		"habit_activity": {Kind: kBool, Default: `false`},
+		"habit_value":    {Kind: kNullableNumber, Default: `null`},
 		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
 		"habit_times": {Kind: kStringList, Default: `[]`},
 		// An occurrence record logged as the habit's tiny version (habits-home
@@ -1156,6 +1160,21 @@ var Schema = map[string]map[string]Field{
 		"position":        {Kind: kNumber, Default: `0`},
 		"created_at":      {Kind: kNumber, Default: `0`},
 		"deleted_at":      {Kind: kNullableNumber, Default: `null`},
+	},
+	// effect: what logging an activity moves (OpenSpec change activities, D3):
+	// amount per unit logged, added to a counted measure or counted towards an
+	// Average goal "from activities". Ids and a number only, so nothing is
+	// content. Personal, unique id on the server; skipped by readers while its
+	// source or target is deleted.
+	"effect": {
+		"source_kind": {Kind: kString, Default: `"activity"`},
+		"source_id":   {Kind: kString, Default: `""`},
+		"target_kind": {Kind: kString, Default: `""`},
+		"target_id":   {Kind: kString, Default: `""`},
+		"amount":      {Kind: kNumber, Default: `0`},
+		"position":    {Kind: kNumber, Default: `0`},
+		"created_at":  {Kind: kNumber, Default: `0`},
+		"deleted_at":  {Kind: kNullableNumber, Default: `null`},
 	},
 	// memory: one fact the user told the in-app assistant to remember (OpenSpec
 	// change assistant-memory, design D1), such as "Does not work on Fridays".

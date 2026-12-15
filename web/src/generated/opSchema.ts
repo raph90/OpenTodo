@@ -2,7 +2,7 @@
 // Declare a field in internal/sync/ops.go, then run
 // UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema
 import type {
-  Attachment, Comment, CustomTheme, Due, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
+  Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
 } from '../lib/types'
 
 /**
@@ -272,6 +272,12 @@ export interface TaskFields {
    * is content, like habit_amount and a tally's count.
    */
   habit_measure?: boolean
+  /**
+   * activities D1: an activity is a habit logged whenever it happens, with
+   * no recurrence, streak or reminders; habit_step is its usual serving.
+   * It never shows in a habit view. Not content.
+   */
+  habit_activity?: boolean
   habit_value?: number | null
   /** habit-times D1: the habit's times of day, sorted "HH:MM"; not content. */
   habit_times?: string[]
@@ -1552,6 +1558,25 @@ export interface MeasureFields {
 }
 
 /**
+ * effect: what logging an activity moves (OpenSpec change activities, D3):
+ * amount per unit logged, added to a counted measure or counted towards an
+ * Average goal "from activities". Ids and a number only, so nothing is
+ * content. Personal, unique id on the server; skipped by readers while its
+ * source or target is deleted.
+ * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
+ */
+export interface EffectFields {
+  source_kind?: string
+  source_id?: string
+  target_kind?: string
+  target_id?: string
+  amount?: number
+  position?: number
+  created_at?: number
+  deleted_at?: number | null
+}
+
+/**
  * memory: one fact the user told the in-app assistant to remember (OpenSpec
  * change assistant-memory, design D1), such as "Does not work on Fridays".
  * Personal like an objective, with ids unique on the server; sent with every
@@ -1678,7 +1703,7 @@ export const OP_DEFAULTS = {
     name: '', color: '#64748b', position: 0, archived: false, parent_id: null, created_at: 0, deleted_at: null, icon: null, description: '', notes_doc: '', workspace_id: null, flow_mode: '', status: '', reusable: false, aisles: false, no_next_action: false, billable: false, desk: false,
   } satisfies Omit<Project, 'id' | '_clock'>,
   task: {
-    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, failed: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_icon: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_value: null, habit_times: [], tiny: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
+    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, failed: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_icon: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_activity: false, habit_value: null, habit_times: [], tiny: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
   } satisfies Omit<Task, 'id' | '_clock'>,
   section: {
     name: '', project_id: '', position: 0, created_at: 0, deleted_at: null, color: null, icon: null, flow_mode: '', aisle: null,
@@ -1746,6 +1771,9 @@ export const OP_DEFAULTS = {
   measure: {
     title: '', unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Measure, 'id' | '_clock'>,
+  effect: {
+    source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null,
+  } satisfies Omit<Effect, 'id' | '_clock'>,
   memory: {
     text: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<MemoryItem, 'id' | '_clock'>,

@@ -2516,6 +2516,17 @@
         "task_id": "id",
         "visibility": "string"
       },
+      "effects": {
+        "amount": "number",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "position": "number",
+        "source_id": "string",
+        "source_kind": "string",
+        "target_id": "string",
+        "target_kind": "string"
+      },
       "fields": {
         "created_at": "number",
         "deleted_at": "nullable_number",
@@ -2779,6 +2790,7 @@
         "failed": "bool",
         "flow_mode": "string",
         "habit": "bool",
+        "habit_activity": "bool",
         "habit_amount": "number",
         "habit_anchor": "string",
         "habit_color": "string",
@@ -2974,6 +2986,7 @@
     "members": {
       "attachments": "array",
       "comments": "array",
+      "effects": "array",
       "encryption": "object|null",
       "exportedAt": "string",
       "fields": "array",
@@ -3879,6 +3892,16 @@
       "task_id": "id",
       "visibility": "string"
     },
+    "effect": {
+      "amount": "number",
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "position": "number",
+      "source_id": "string",
+      "source_kind": "string",
+      "target_id": "string",
+      "target_kind": "string"
+    },
     "field": {
       "created_at": "number",
       "deleted_at": "nullable_number",
@@ -4168,6 +4191,7 @@
       "failed": "bool",
       "flow_mode": "string",
       "habit": "bool",
+      "habit_activity": "bool",
       "habit_amount": "number",
       "habit_anchor": "string",
       "habit_color": "string",
@@ -4402,6 +4426,9 @@
       "statuses": [
         "204"
       ]
+    },
+    "DELETE /api/v1/effects/{id}": {
+      "policy": "signed-in"
     },
     "DELETE /api/v1/encryption/keys": {
       "policy": "signed-in.credential.recent"
@@ -5413,6 +5440,35 @@
     },
     "GET /api/v1/calendar-sync/microsoft/callback": {
       "policy": "signed-in.session-only"
+    },
+    "GET /api/v1/effects": {
+      "policy": "signed-in",
+      "response": {
+        "effects": "array",
+        "effects[].amount": "number",
+        "effects[].created_at": "number",
+        "effects[].deleted_at": "nullable_number",
+        "effects[].id": "string",
+        "effects[].position": "number",
+        "effects[].source_id": "string",
+        "effects[].source_kind": "string",
+        "effects[].target_id": "string",
+        "effects[].target_kind": "string"
+      }
+    },
+    "GET /api/v1/effects/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "amount": "number",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "position": "number",
+        "source_id": "string",
+        "source_kind": "string",
+        "target_id": "string",
+        "target_kind": "string"
+      }
     },
     "GET /api/v1/email-inbox": {
       "policy": "signed-in.full-tokens",
@@ -7797,6 +7853,7 @@
         "tasks[].fields": "object",
         "tasks[].flow_mode": "string",
         "tasks[].habit": "bool",
+        "tasks[].habit_activity": "bool",
         "tasks[].habit_amount": "number",
         "tasks[].habit_anchor": "string",
         "tasks[].habit_color": "string",
@@ -7863,6 +7920,7 @@
         "fields": "object",
         "flow_mode": "string",
         "habit": "bool",
+        "habit_activity": "bool",
         "habit_amount": "number",
         "habit_anchor": "string",
         "habit_color": "string",
@@ -8637,6 +8695,30 @@
         "200"
       ]
     },
+    "PATCH /api/v1/effects/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "amount": "number?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "position": "number?",
+        "source_id": "string?",
+        "source_kind": "string?",
+        "target_id": "string?",
+        "target_kind": "string?"
+      },
+      "response": {
+        "amount": "number",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "position": "number",
+        "source_id": "string",
+        "source_kind": "string",
+        "target_id": "string",
+        "target_kind": "string"
+      }
+    },
     "PATCH /api/v1/email-inbox": {
       "policy": "signed-in.full-tokens",
       "request": {
@@ -9281,6 +9363,7 @@
         "failed": "bool?",
         "flow_mode": "string?",
         "habit": "bool?",
+        "habit_activity": "bool?",
         "habit_amount": "number?",
         "habit_anchor": "string?",
         "habit_color": "string?",
@@ -9343,6 +9426,7 @@
         "fields": "object",
         "flow_mode": "string",
         "habit": "bool",
+        "habit_activity": "bool",
         "habit_amount": "number",
         "habit_anchor": "string",
         "habit_color": "string",
@@ -10342,6 +10426,30 @@
       "statuses": [
         "201"
       ]
+    },
+    "POST /api/v1/effects": {
+      "policy": "signed-in",
+      "request": {
+        "amount": "number?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "position": "number?",
+        "source_id": "string?",
+        "source_kind": "string?",
+        "target_id": "string?",
+        "target_kind": "string?"
+      },
+      "response": {
+        "amount": "number",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "position": "number",
+        "source_id": "string",
+        "source_kind": "string",
+        "target_id": "string",
+        "target_kind": "string"
+      }
     },
     "POST /api/v1/email-inbox/rotate": {
       "policy": "signed-in.full-tokens",
@@ -12778,6 +12886,7 @@
         "failed": "bool?",
         "flow_mode": "string?",
         "habit": "bool?",
+        "habit_activity": "bool?",
         "habit_amount": "number?",
         "habit_anchor": "string?",
         "habit_color": "string?",
@@ -12840,6 +12949,7 @@
         "fields": "object",
         "flow_mode": "string",
         "habit": "bool",
+        "habit_activity": "bool",
         "habit_amount": "number",
         "habit_anchor": "string",
         "habit_color": "string",

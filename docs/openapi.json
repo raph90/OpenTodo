@@ -81,6 +81,46 @@
         ],
         "type": "object"
       },
+      "Effect": {
+        "description": "effect: what logging an activity moves (OpenSpec change activities, D3): amount per unit logged, added to a counted measure or counted towards an Average goal \"from activities\". Ids and a number only, so nothing is content. Personal, unique id on the server; skipped by readers while its source or target is deleted.",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "number"
+          },
+          "deleted_at": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The effect's id.",
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_kind": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "Error": {
         "description": "Every error answer: a stable machine-readable code and an English message (docs/api.md, top).",
         "properties": {
@@ -1186,6 +1226,10 @@
           },
           "habit": {
             "description": "Habit tracking (habits D1): habit flags a series as a habit; skipped marks a record written by a skip. Additive booleans, not content.",
+            "type": "boolean"
+          },
+          "habit_activity": {
+            "description": "activities D1: an activity is a habit logged whenever it happens, with no recurrence, streak or reminders; habit_step is its usual serving. It never shows in a habit view. Not content.",
             "type": "boolean"
           },
           "habit_amount": {
@@ -11882,6 +11926,320 @@
           "Health and authentication"
         ],
         "x-opentodo-policy": "public"
+      }
+    },
+    "/api/v1/effects": {
+      "get": {
+        "operationId": "getEffects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "effects": [
+                    {
+                      "amount": 1,
+                      "created_at": 1794906000000,
+                      "deleted_at": 1794906000000,
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "position": 1,
+                      "source_id": "00000000-0000-4000-8000-000000000001",
+                      "source_kind": "example",
+                      "target_id": "00000000-0000-4000-8000-000000000001",
+                      "target_kind": "example"
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "effects": {
+                      "items": {
+                        "$ref": "#/components/schemas/Effect"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "effects"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List effects",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "operationId": "postEffects",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 1,
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "position": 1,
+                "source_id": "00000000-0000-4000-8000-000000000001",
+                "source_kind": "example",
+                "target_id": "00000000-0000-4000-8000-000000000001",
+                "target_kind": "example"
+              },
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "source_id": {
+                    "type": "string"
+                  },
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "target_id": {
+                    "type": "string"
+                  },
+                  "target_kind": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "amount": 1,
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "position": 1,
+                  "source_id": "00000000-0000-4000-8000-000000000001",
+                  "source_kind": "example",
+                  "target_id": "00000000-0000-4000-8000-000000000001",
+                  "target_kind": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/effects/{id}": {
+      "delete": {
+        "operationId": "deleteEffectsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "get": {
+        "operationId": "getEffectsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "amount": 1,
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "position": 1,
+                  "source_id": "00000000-0000-4000-8000-000000000001",
+                  "source_kind": "example",
+                  "target_id": "00000000-0000-4000-8000-000000000001",
+                  "target_kind": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "patch": {
+        "operationId": "patchEffectsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 1,
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "position": 1,
+                "source_id": "00000000-0000-4000-8000-000000000001",
+                "source_kind": "example",
+                "target_id": "00000000-0000-4000-8000-000000000001",
+                "target_kind": "example"
+              },
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "source_id": {
+                    "type": "string"
+                  },
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "target_id": {
+                    "type": "string"
+                  },
+                  "target_kind": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "amount": 1,
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "position": 1,
+                  "source_id": "00000000-0000-4000-8000-000000000001",
+                  "source_kind": "example",
+                  "target_id": "00000000-0000-4000-8000-000000000001",
+                  "target_kind": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
       }
     },
     "/api/v1/email-inbox": {
@@ -48021,6 +48379,9 @@
                   "habit": {
                     "type": "boolean"
                   },
+                  "habit_activity": {
+                    "type": "boolean"
+                  },
                   "habit_amount": {
                     "type": "number"
                   },
@@ -48562,6 +48923,9 @@
                     "type": "string"
                   },
                   "habit": {
+                    "type": "boolean"
+                  },
+                  "habit_activity": {
                     "type": "boolean"
                   },
                   "habit_amount": {
@@ -58429,6 +58793,13 @@
         "url": "https://open-todo.app/docs/api/#device-relay"
       },
       "name": "Device relay"
+    },
+    {
+      "description": "The Effects routes.",
+      "externalDocs": {
+        "url": "https://open-todo.app/docs/api/#effects"
+      },
+      "name": "Effects"
     },
     {
       "description": "The Goal links routes.",

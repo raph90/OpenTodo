@@ -6,6 +6,7 @@ import { averageSettings, isAverageGoal } from '../../lib/goalAverage'
 import { createGoal, updateGoal } from '../../lib/goalActions'
 import { DURATION_UNIT } from '../../lib/goals'
 import { habitGoal, isOpenHabit, measureUnit } from '../../lib/habits'
+import { isActivity } from '../../lib/activities'
 import { habitNumberMeasure, habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
 import { t } from '../../lib/i18n'
 import { createMeasure } from '../../lib/measureActions'
@@ -22,7 +23,7 @@ function wholeMinutes(value: number) {
 
 /** The habits an Average goal can read: measured habits and amount habits, with the unit each gives. */
 export function averageHabits(tasks: readonly Task[]): { task: Task; unit: string }[] {
-  return tasks.filter((x) => x.habit && !x.deleted_at && !x.series_id && !x.completed_at && (measureUnit(x) !== null || habitGoal(x) > 0))
+  return tasks.filter((x) => x.habit && !isActivity(x) && !x.deleted_at && !x.series_id && !x.completed_at && (measureUnit(x) !== null || habitGoal(x) > 0))
     .map((task) => ({ task, unit: measureUnit(task) ?? task.habit_unit ?? '' }))
 }
 

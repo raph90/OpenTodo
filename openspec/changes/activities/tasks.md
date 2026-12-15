@@ -2,13 +2,13 @@
 
 ## 1. Data
 
-- [ ] 1.1 `task.habit_activity` and the `effect` entity (D1, D3) in `internal/sync/ops.go`; `collections.go`, `uniqueIDs`, personal scope, export and trash with the source; regenerate with `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, `go test ./internal/httpapi -run TestV1SurfaceIsAdditive -update`, `UPDATE_OPENAPI=1 go test ./internal/httpapi -run TestOpenAPIDescription`; `go test ./internal/sync ./internal/httpapi` passes
-- [ ] 1.2 Web types, Dexie table and readers for `effect` and `habit_activity` (`types.ts`, `db.ts`, `localData.ts`, `ops.ts`); an effect of a trashed activity is hidden and comes back on restore; `npx vitest run src/lib/db src/lib/ops` passes
+- [x] 1.1 `task.habit_activity` and the `effect` entity (D1, D3) in `internal/sync/ops.go`; `collections.go`, `uniqueIDs`, personal scope, export and trash with the source; regenerate with `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, `go test ./internal/httpapi -run TestV1SurfaceIsAdditive -update`, `UPDATE_OPENAPI=1 go test ./internal/httpapi -run TestOpenAPIDescription`; `go test ./internal/sync ./internal/httpapi` passes
+- [x] 1.2 Web types, Dexie table and readers for `effect` and `habit_activity` (`types.ts`, `db.ts`, `localData.ts`, `ops.ts`); an effect of a trashed activity is hidden and comes back on restore; `npx vitest run src/lib/db src/lib/ops` passes
 
 ## 2. Activities out of habit views
 
-- [ ] 2.1 `isActivity` in `web/src/lib/activities.ts`, used by every habit view selector (D1); a test renders the Habits list, board, overview, Today strip and deck, week at a glance, calendar, weekly review and habit pickers with Gym and Takeaway and finds only Gym
-- [ ] 2.2 `habits.IsActivity` in Go, used by habit readers, streaks, strength, reminders, the habit job and `list_habits` / `get_habit` / `log_habit`; a Go test lists each reader with an activity present; `go test ./internal/habits ./internal/agenttools ./internal/reminders` passes
+- [x] 2.1 `isActivity` in `web/src/lib/activities.ts`, used by every habit view selector (D1); a test renders the Habits list, board, overview, Today strip and deck, week at a glance, calendar, weekly review and habit pickers with Gym and Takeaway and finds only Gym
+- [x] 2.2 `habits.IsActivity` in Go, used by habit readers, streaks, strength, reminders, the habit job and `list_habits` / `get_habit` / `log_habit`; a Go test lists each reader with an activity present; `go test ./internal/habits ./internal/agenttools ./internal/reminders` passes
 
 ## 3. Logging
 

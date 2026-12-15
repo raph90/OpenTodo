@@ -31,7 +31,7 @@ import { ownIn, Partition, projectsIn, readWorkspaceState, tasksIn, type Workspa
 import { pinnedNoteIds } from './favourites'
 import { dropKept } from './subtasks'
 import type {
-  AppNotification, Attachment, CalendarConnection, Goal, GoalLink, GoalMetricEntry, Measure, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitInstance, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Resurface, Review, Section, Task, UserPrefs, View,
+  AppNotification, Attachment, CalendarConnection, Goal, GoalLink, GoalMetricEntry, Measure, Effect, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitInstance, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Resurface, Review, Section, Task, UserPrefs, View,
 } from './types'
 
 export type { AttachmentBlob }
@@ -364,6 +364,12 @@ export function useGoalLinkRows(): GoalLink[] {
 /** Every goal metric entry on the device, deleted ones too. */
 export function useGoalMetricEntryRows(): GoalMetricEntry[] {
   return useLiveQuery(() => db.goalMetricEntries.toArray(), [], NO_GOAL_ENTRIES)
+}
+
+const NO_EFFECTS: Effect[] = []
+/** Every effect on the device, deleted ones too (activities D3). */
+export function useEffectRows(): Effect[] {
+  return useLiveQuery(() => db.effects.toArray(), [], NO_EFFECTS)
 }
 
 /** Every measure on the device, deleted ones too (measures D2). */

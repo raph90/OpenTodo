@@ -3,6 +3,8 @@ package agenttools
 import (
 	"context"
 	"fmt"
+
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 )
 
 // Kinds of entity the in-app assistant's display tools name (OpenSpec change
@@ -35,7 +37,7 @@ func (r *Registry) Shown(ctx context.Context, userID, kind string, ids []string)
 		}
 	case ShownHabit:
 		for _, t := range snap.tasks {
-			if snap.visible(t, true) && t.Bool("habit") {
+			if snap.visible(t, true) && t.Bool("habit") && !habits.IsActivity(t) {
 				live[t.String("id")] = true
 			}
 		}

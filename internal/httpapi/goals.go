@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/OpenTodoApp/opentodo/internal/habits"
+
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -94,7 +96,7 @@ func (s *Server) goalHabitRef(ctx context.Context, uid string, body map[string]j
 	if err != nil {
 		return "", err
 	}
-	if t == nil || t.Deleted() || !t.Bool("habit") {
+	if t == nil || !habits.IsHabit(t) {
 		return "goal.metric_habit_id must name one of your habits", nil
 	}
 	return "", nil

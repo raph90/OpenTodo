@@ -33,6 +33,16 @@
       "task_id",
       "visibility"
     ],
+    "effect": [
+      "amount",
+      "created_at",
+      "deleted_at",
+      "position",
+      "source_id",
+      "source_kind",
+      "target_id",
+      "target_kind"
+    ],
     "field": [
       "created_at",
       "deleted_at",
@@ -322,6 +332,7 @@
       "failed",
       "flow_mode",
       "habit",
+      "habit_activity",
       "habit_amount",
       "habit_anchor",
       "habit_color",
