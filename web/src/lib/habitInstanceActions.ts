@@ -141,15 +141,17 @@ export async function placeHabit(seriesId: string, to: string, o: Opts = {}): Pr
   const s = await load(seriesId, today)
   if (!s) return null
   if (s.series.project_id && (await db.memberships.get(s.series.project_id))?.role === 'viewer') return null
-  const from = placeTarget(s.series, s.times, s.records, today)
+  const placedId = instanceId(seriesId, today, '')
+  // An untimed habit already placed today moves again from its block (today-habit-deck D3).
+  const replace = !s.series.due?.time && !s.times.length && s.records.some((r) => r.id === placedId && !r.deleted_at && r.moved_to && r.outcome === 'open')
+  const from = replace ? '' : placeTarget(s.series, s.times, s.records, today)
   if (from === null) return null
   if (from !== '') {
     const r = await moveInstance(seriesId, from, to, { today, now })
     return r ? { ...r, from } : null
   }
-  const id = instanceId(seriesId, today, '')
-  const record = s.records.find((r) => r.id === id && !r.deleted_at) ?? null
-  const write = planInstance({ id, time: '', at: '', state: 'pending', record }, seriesId, today, { moved_to: to }, now)
+  const record = s.records.find((r) => r.id === placedId && !r.deleted_at) ?? null
+  const write = planInstance({ id: placedId, time: '', at: '', state: 'pending', record }, seriesId, today, { moved_to: to }, now)
   const r = await applyChanges([write], t('{title} at {time}', { title: s.series.title, time: to }))
   return r ? { ...r, from } : null
 }

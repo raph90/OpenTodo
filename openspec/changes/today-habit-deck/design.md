@@ -58,7 +58,7 @@
 
 **D5. Drop targets.**
 - The lift uses `beginDrag` with an `onDrop(key)` that understands:
-  - The calendar's slot keys, today's date only.
+  - The calendar: an untimed habit's drag from today's top row onto a slot of today (`CalendarView` onDrop), and its placed block's drag again. A timed habit's block keeps its own move.
   - Today's timeline time keys.
   - Today's part headings and list area (`GroupDrop` / `DayDrop` for today).
 - A time places directly.

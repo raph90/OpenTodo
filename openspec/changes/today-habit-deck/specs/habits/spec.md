@@ -67,7 +67,7 @@ On a narrow Today list, the habits of "Habits strip in Today" SHALL be one stack
 ### Requirement: Placing a habit from its card
 An editor SHALL be able to lift a habit's card on Today, the deck's top card on a phone or a card of the row on a wide list, with a touch long press or a mouse or pen drag, and drop it into today to place today's next unplaced occurrence of the habit, offline too, with one Undo. A placement SHALL be for today only.
 
-- Dropped on a time of Today's timeline or of today in the Day or Week calendar, it SHALL be placed at that time.
+- In the Day or Week calendar, a habit with no time SHALL sit in today's top row, with the day's untimed tasks; dragged onto a time of today, it SHALL be placed there, and its placed block SHALL move again the same way, today only. A habit with a time already has its block, which moves as "Drag a timed habit in the calendar" says.
 - Dropped on a part of the day's heading in Today, or anywhere in Today's list while parts of the day are off, a "When?" time picker SHALL open on the first hour of that part (Morning 09:00, Afternoon 13:00, This Evening 18:00, the day 09:00); choosing a time SHALL place it, and dismissing the picker SHALL place nothing.
 - Dropped anywhere else, it SHALL settle back and write nothing.
 
@@ -95,8 +95,8 @@ Viewers SHALL get no lift. Two devices placing the same instance offline SHALL c
 - **THEN** a "When?" picker opens on 13:00, and choosing 16:30 lists Read under Afternoon at 16:30 today, with one Undo
 
 #### Scenario: An untimed habit
-- **WHEN** Journal has no time and the person drops its card on 21:00 in the Day calendar
-- **THEN** Journal's block is at 21:00 today, no reminder is added, and tomorrow Journal has no time
+- **WHEN** Journal has no time and the person drags it from the Day calendar's top row onto 21:00
+- **THEN** Journal's block is at 21:00 today, no reminder is added, Journal itself keeps no time, and tomorrow it is in the top row again
 
 #### Scenario: Make it permanent
 - **WHEN** the person places Read at 16:30 and chooses Every day at 16:30

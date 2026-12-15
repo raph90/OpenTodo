@@ -1029,6 +1029,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",
     "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/palette/modes.ts",
@@ -3192,7 +3193,6 @@
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
-    "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/locations/LocationEditor.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/noteCommentsView.tsx",
@@ -5768,7 +5768,6 @@
     "web/src/app/desk/FormShareDialog.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
-    "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/notes/VoiceNoteDialog.tsx",
     "web/src/app/objectives/ReviewObjectives.tsx",
     "web/src/app/review/StatsView.tsx",
@@ -27986,9 +27985,6 @@
   ],
   "{n} to create": [
     "web/src/app/ImportScreen.tsx"
-  ],
-  "{n} to place": [
-    "web/src/app/habits/TodayStrip.tsx"
   ],
   "{n} to sort": [
     "web/src/app/surfaces/useListView.ts",

@@ -222,6 +222,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     const task = taskMap.get(id)
     if (task?.habit && task.due?.time && task.due.date === today && target.type === 'slot' && target.date === today) {
       act(moveInstanceTo(id, task.due.time, toHHMM(target.start)))
+    } else if (task?.habit && !task.due?.time && task.due?.date === today && target.type === 'slot' && target.date === today) {
+      // An untimed habit from the top row is placed for today only (today-habit-deck D5).
+      act(import('./habits/HabitPlace').then((m) => m.placeWithUndo(id, task.title || t('Untitled'), toHHMM(target.start))))
     } else if (isEventDrag(id)) commitEvent(id, target)
     else if (!commitProjectionDrop(id, target, toHHMM)) commit(id, target)
   } })

@@ -88,6 +88,17 @@ describe('placing other habits (1.1, 1.2, 1.3)', () => {
     expect(await count(id)).toBe(1)
   })
 
+  it('an untimed habit placed today moves again from its block, still today only', async () => {
+    const id = await habit('Journal')
+    await placeHabit(id, '21:00', o)
+    const again = await placeHabit(id, '19:30', o)
+    expect(again?.from).toBe('')
+    expect(movedTimes(await records(), TODAY)(id, '')).toBe('19:30')
+    expect((await row(id)).due?.time).toBeUndefined()
+    await undoBatch(again!.entry.id)
+    expect(movedTimes(await records(), TODAY)(id, '')).toBe('21:00')
+  })
+
   it('nothing is left once the day is kept or skipped', async () => {
     const kept = await habit('Read', {}, '08:00')
     await checkIn(kept, false, o)
