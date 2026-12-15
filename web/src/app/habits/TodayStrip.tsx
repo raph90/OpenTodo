@@ -137,7 +137,6 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
     task, kept, skipped,
     // Today's placements left (today-habit-deck D4); a viewer places nothing.
     toPlace: roleOf(task.project_id, memberships) === 'viewer' ? 0 : placeCount(task, habitTimesOf(task, reminders), records, today),
-    instanced: hasInstances(task, habitTimesOf(task, reminders)),
     day: kept || skipped ? null : instanceShare(task, today, reminders, records),
     stats: habitStats(task, rowsOf(task), today, opts),
     trend: habitTrends(task, rowsOf(task), today, opts).week,
@@ -211,7 +210,7 @@ function cardMeasure(stats: HabitStats | null, unit?: string): string | null {
  * the check-in back (habits-complete D4); an amount habit's mark keeps adding and fills
  * by its share. The title's button covers the rest of the card and opens the habit.
  */
-function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, state, hue, big = false, toPlace = 0, instanced = false, lift = false }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; trend: Trend; state: DayState; hue: string; big?: boolean; toPlace?: number; instanced?: boolean; lift?: boolean }) {
+function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, state, hue, big = false, toPlace = 0, lift = false }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; trend: Trend; state: DayState; hue: string; big?: boolean; toPlace?: number; lift?: boolean }) {
   // `big`: the deck's card (today-habit-deck D1): the habit's tile, the title without its leading emoji, and a large ring at the end.
   const title = big ? tileTitle(task, t('Untitled')) : task.title || t('Untitled')
   const amount = habitGoal(task) > 0
@@ -253,7 +252,6 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
             {/* A stacked card has no room for the count: it is spoken, and the week's change shows (fork: habit-goal-trends). */}
             <span className={stacked ? 'sr-only' : 'truncate text-hint text-muted tabular-nums'} data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
             <TrendChange trend={trend} span="week" />
-            {instanced && toPlace > 0 && <span className="shrink-0 text-hint text-muted tabular-nums" data-place-count>{t('{n} to place', { n: toPlace })}</span>}
           </span>
         ) : stacked ? <TrendChange trend={trend} span="week" />
           : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}

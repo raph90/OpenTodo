@@ -76,7 +76,7 @@ What a placement moves:
 - A habit with one time SHALL move today's time, as "Drag a timed habit in the calendar" does.
 - A habit with no time SHALL be given that time for today only, written as today's instance record of the habit with no set time; its row and block SHALL show at that time today, it SHALL get no reminder, and tomorrow it SHALL have no time again. A client that does not know this record SHALL show the habit untimed.
 
-A habit with instances SHALL show on its card how many placements are left today: its pending instances not yet moved ("2 to place"). Any other habit SHALL show no count, and SHALL lift until it is placed. With none left, or once the habit is kept or skipped today, the card SHALL not lift and SHALL show no count. Undo SHALL restore the time and the count.
+The card SHALL show no separate placement count: its own measure (such as "0/3") and today's rows already say what is left. A card SHALL lift while it has a time left to place. With none left, or once the habit is kept or skipped today, the card SHALL not lift. Undo SHALL restore the time.
 
 The placement's confirmation SHALL offer **Every day at 16:30** (the placed time). Choosing it SHALL make that time the habit's own: it SHALL replace the placed instance's set time in the habit's times, or set the habit's time when it had one time or none, for every later day, through the habit's times as the habit form writes them, with its own Undo.
 
@@ -84,7 +84,7 @@ Viewers SHALL get no lift. Two devices placing the same instance offline SHALL c
 
 #### Scenario: Three times a day
 - **WHEN** Vitamins has times 08:00, 13:00 and 20:00, none done, and the person drags its card onto 09:30 on today's timeline
-- **THEN** the 08:00 instance is at 09:30 today, its reminder follows, and the card reads "2 to place"
+- **THEN** the 08:00 instance is at 09:30 today, its reminder follows, and the card still lifts for its 13:00 and 20:00
 
 #### Scenario: Placing each one
 - **WHEN** the person then drags Vitamins' card onto 14:00 and then onto 21:00

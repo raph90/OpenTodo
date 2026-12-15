@@ -65,13 +65,10 @@ function WhenDialog({ target, onClose }: { target: WhenTarget; onClose: () => vo
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); done() }}>
         <TimeField value={at} onChange={setAt} label={t('{title} today at', { title: target.title })} />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
-          <Button type="submit" disabled={!at} data-place-done>{t('Done')}</Button>
+          <Button type="submit" disabled={!at} data-place-done>{t('Add')}</Button>
         </div>
       </form>
     </Dialog>
   )
 }
 
-/** Open "When?" for a card without dragging (tests, and the keyboard's own path). @internal */
-export const openWhen = (seriesId: string, title: string, group: string) => when.set({ seriesId, title, at: startOfGroup(group) })

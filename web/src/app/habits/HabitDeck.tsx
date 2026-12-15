@@ -105,14 +105,14 @@ export function HabitDeck({ cards, today, render, lift }: {
   }
   const behind = order.slice(1, 3)
   return (
-    <div className="relative" data-habit-deck tabIndex={0} onKeyDown={keys} aria-roledescription={t('deck')}
+    <div role="group" className="relative" data-habit-deck tabIndex={0} onKeyDown={keys} aria-roledescription={t('deck')}
       aria-label={`${t('Habits')}, ${deckCount(cards)}`}
       // Space for the two cards peeking out under the top one.
-      style={{ paddingBottom: `${behind.length * 0.375}rem` }}>
+      style={{ paddingBottom: `${behind.length * 0.625}rem` }}>
       {behind.map((c, i) => (
         <ul key={c.id} aria-hidden inert data-deck-behind={c.id}
           className="pointer-events-none absolute inset-x-0 top-0 [&>li]:max-w-none"
-          style={{ transform: `translateY(${(i + 1) * 0.375}rem) scale(${1 - (i + 1) * 0.04})`, zIndex: -1 - i, opacity: 1 - (i + 1) * 0.25 }}>
+          style={{ transform: `translateY(${(i + 1) * 0.625}rem) scale(${1 - (i + 1) * 0.06})`, zIndex: -1 - i, opacity: 1 - (i + 1) * 0.15 }}>
           {render(c.id)}
         </ul>
       ))}

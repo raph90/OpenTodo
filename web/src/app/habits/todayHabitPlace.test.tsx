@@ -77,7 +77,6 @@ describe('placing from a card (3.1, 3.3, 3.4)', () => {
     const r = await shell()
     await waitFor(() => !!card(vitamins) && !!document.querySelector(`[data-task-id="${errand}"]`), 'the card and the list')
     expect(card(vitamins)!.dataset.toPlace).toBe('3')
-    expect(card(vitamins)!.querySelector('[data-place-count]')?.textContent).toBe('3 to place')
     await drag(card(vitamins)!, document.querySelector(`[data-task-id="${errand}"]`)!)
     await waitFor(() => !!document.querySelector('[data-testid="habit-place-when"]'), 'When?')
     await click(document.querySelector<HTMLElement>('[data-place-done]')!)
@@ -90,7 +89,7 @@ describe('placing from a card (3.1, 3.3, 3.4)', () => {
     await r.unmount()
   })
 
-  it('a drop back on the strip asks nothing; Cancel places nothing', async () => {
+  it('a drop back on the strip asks nothing', async () => {
     const read = await habit('Read', {}, '08:00')
     const r = await shell()
     await waitFor(() => !!card(read), 'the card')

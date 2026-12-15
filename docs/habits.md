@@ -41,7 +41,7 @@ While Habits is on, Today starts with a card per habit due today: its ring, titl
 
 On a phone the cards are a deck: swipe the top one aside for the next.
 
-To plan the day, drag a card (press and hold on a phone) into Today's list and choose **When?**. Today's next time moves there, for today only; **Every day at…** keeps it. A habit with several times shows how many are left to place.
+To plan the day, drag a card (press and hold on a phone) into Today's list and choose **When?**. Today's next time moves there, for today only; **Every day at…** keeps it.
 
 A habit can have several times a day; the day counts when all are done. In the Day or Week calendar, drag a block to move it for today; its reminder follows.
 
