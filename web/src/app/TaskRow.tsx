@@ -518,6 +518,8 @@ export interface TaskRowProps {
   onContextMenu?: (e: React.MouseEvent<HTMLLIElement>) => void
   /** A touch hold's release: the same menu at those coordinates — no event, so no cast (task-row-context-menu). */
   onRowMenu?: (x: number, y: number, row: HTMLElement) => void
+  /** A finger's hold ticks the row (hold-to-select) on a list whose own hold does not (no drag owner, or a view's). */
+  onHoldSelect?: () => void
   /** Starts a drag from the row's touch grip (right edge): hold selects, hold then move drags. */
   onGripDown?: (e: React.PointerEvent<HTMLElement>) => void
   /** A tap on the grip: tick the row and enter Select mode (bulk-actions on touch). */
@@ -779,7 +781,7 @@ function rowDeadline(task: Task, off: boolean, asDate: boolean, resolved: Resolv
   return { deadline: asDate ? { ...countdown, label: formatDate(task.deadline!, 'compact', resolved) } : countdown, deadlineLabel }
 }
 
-function FullRow({ task, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEditTitle, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
+function FullRow({ task, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEditTitle, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onHoldSelect, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
   const card = shape === 'card'
   // The row's layout (row-layouts D1): the list's own choice, else the account's; a card keeps its shape.
   const accountLayout = useAccountRowLayout()
@@ -907,7 +909,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   const handlePointerDown = (e: React.PointerEvent<HTMLLIElement>) => {
     recordPress(e)
     if (swipe) swiping.onPointerDown(e)
-    holdForRow(e, onPointerDown, onRowMenu)
+    holdForRow(e, onPointerDown, onRowMenu, readOnly || contextual ? undefined : onHoldSelect)
   }
 
   return (

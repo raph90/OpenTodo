@@ -209,7 +209,7 @@ export function SavedViewView({ view, data }: { view: View; data: ViewData }) {
     depthOf: (k) => nested.get(k)?.depth ?? 0,
   }), [opts.groupBy, display.layout, projectMap, memberships, nest, nested])
   const [selectDropped, wasDropped] = useDropSelect(selected, setSelected)
-  const drag = useViewOrderDrag(host, rows, { projectGroups, ticked: bulk.ticked, openRowMenu: (tk, x, y, el) => bulk.rowProps(tk).onRowMenu(x, y, el), onDropped: selectDropped })
+  const drag = useViewOrderDrag(host, rows, { projectGroups, ticked: bulk.ticked, openRowMenu: (tk, x, y, el) => bulk.rowProps(tk).onRowMenu(x, y, el), holdSelect: (tk) => bulk.rowProps(tk).onHoldSelect(), onDropped: selectDropped })
 
   useListKeys({
     ...list.keys(display.layout),

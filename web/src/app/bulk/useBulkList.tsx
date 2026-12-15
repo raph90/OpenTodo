@@ -9,6 +9,7 @@ import { RowScheduleHost } from '../task-list/RowSwipe'
 import { fromTouch, nativeMenuWins } from '../task-list/useListBindings'
 import { useRowMenu } from './useRowMenu'
 import { t } from '../../lib/i18n'
+import { tick } from '../motion'
 
 export interface BulkList {
   selection: SelectionApi
@@ -26,6 +27,8 @@ export interface BulkList {
     onTick: (range: boolean) => void
     onContextMenu: (e: React.MouseEvent) => void
     onRowMenu: (x: number, y: number, row: HTMLElement) => void
+    /** A finger's hold: tick the row and show the checkboxes and the bar (hold-to-select). */
+    onHoldSelect: () => void
   }
 }
 
@@ -66,6 +69,7 @@ export function useBulkList(tasks: readonly Task[]): BulkList {
       },
       // A touch hold's release: the same menu at the finger, with no event to guard.
       onRowMenu: (x, y, row) => rowMenu.open(task, x, y, row),
+      onHoldSelect: () => { if (!selection.ticked.has(task.id)) selection.toggle(task.id); tick() },
     }),
   }
 }

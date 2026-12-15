@@ -20,6 +20,7 @@ import { indentStep } from '../task-list/dropDepth'
 import { t } from '../../lib/i18n'
 import { projectGroupPlacement, type DragDepth } from '../task-list/projectGroupPlacement'
 import { inlineDelta } from '../../lib/direction'
+import { coarsePrimary } from '../task-list/rowHold'
 
 /** A row of the view: its key is `<group key>:<task id>` (a task may be in several groups). */
 export interface ViewRow {
@@ -55,6 +56,8 @@ export function useViewOrderDrag(host: OrderHost | null, rows: readonly ViewRow[
   ticked: readonly string[]
   /** A touch hold's release: the row's menu at the finger (task-row-context-menu). */
   openRowMenu: (task: Task, x: number, y: number, row: HTMLElement) => void
+  /** A finger's hold ticks the row instead of opening the menu (hold-to-select). */
+  holdSelect?: (task: Task) => void
   /** The dropped row, to select it. */
   onDropped: (key: string) => void
 }) {
@@ -80,6 +83,8 @@ export function useViewOrderDrag(host: OrderHost | null, rows: readonly ViewRow[
       taskDrops: true,
       onStart: () => setDraggingKey(key),
       onHoldChange: (held) => el.toggleAttribute('data-touch-hold', held),
+      // A finger's hold ticks the row (hold-to-select); the release then opens no menu.
+      onHold: latest.current.opts.holdSelect && coarsePrimary() ? () => latest.current.opts.holdSelect?.(task) : undefined,
       onHoldRelease: (x, y) => latest.current.opts.openRowMenu(task, x, y, el),
       onMove: (target, x, y) => {
         const k = target?.startsWith('vrow:') ? target.slice('vrow:'.length) : null
