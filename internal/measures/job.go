@@ -1,0 +1,224 @@
+package measures
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"time"
+
+	"github.com/OpenTodoApp/opentodo/internal/digest"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
+	"github.com/OpenTodoApp/opentodo/internal/ids"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+)
+
+// CatchUpDays is how far back a missed day is still recorded (D4).
+const CatchUpDays = 7
+
+// Service records the daily readings of automatic measures (D4): at each
+// owner's day start, one reading per automatic measure, written by the server
+// so no device needs to be open.
+type Service struct {
+	sync *opsync.Service
+	now  func() time.Time
+	zone func(ctx context.Context, uid string) *time.Location
+	log  *slog.Logger
+}
+
+// New builds the service; now and log may be nil.
+func New(syncSvc *opsync.Service, now func() time.Time, log *slog.Logger) *Service {
+	if now == nil {
+		now = time.Now
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Service{sync: syncSvc, now: now, log: log}
+}
+
+// SetUserZone installs the owner's time zone, the one reminders read; UTC without it.
+func (s *Service) SetUserZone(f func(ctx context.Context, uid string) *time.Location) { s.zone = f }
+
+// ReadingID is the id of an automatic measure's reading on a day: the same on
+// every run and every server process, so recording is idempotent.
+func ReadingID(measureID, date string) string { return ids.NameID("measure-auto", measureID+":"+date) }
+
+type owner struct {
+	uid      string
+	loc      *time.Location
+	dayStart int
+	week     int
+	today    string
+	measures []opsync.Entity
+}
+
+func (s *Service) owners(ctx context.Context) ([]owner, error) {
+	uids, err := s.sync.PersonalOwnersWith(ctx, "measure", "kind", json.RawMessage(`"automatic"`))
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	var out []owner
+	for _, uid := range uids {
+		list, err := s.sync.List(ctx, uid, "measure", false)
+		if err != nil {
+			return nil, err
+		}
+		o := owner{uid: uid, loc: time.UTC}
+		for _, m := range list {
+			if m.String("kind") == KindAutomatic && !m.Deleted() {
+				o.measures = append(o.measures, m)
+			}
+		}
+		if len(o.measures) == 0 {
+			continue
+		}
+		if s.zone != nil {
+			if loc := s.zone(ctx, uid); loc != nil {
+				o.loc = loc
+			}
+		}
+		prefs, err := s.sync.Get(ctx, uid, "user_prefs", "me")
+		if err != nil {
+			return nil, err
+		}
+		o.dayStart = digest.DayStart(prefs.String("day_start"))
+		o.week = digest.WeekStart(prefs.String("week_start"))
+		o.today = habits.LogicalToday(now, o.loc, o.dayStart)
+		out = append(out, o)
+	}
+	return out, nil
+}
+
+// missing is the days in the last CatchUpDays, from the measure's first day,
+// that have no reading yet.
+func (s *Service) missing(ctx context.Context, o owner, m opsync.Entity) ([]string, error) {
+	first := habits.LogicalToday(time.UnixMilli(int64(m.Number("created_at"))), o.loc, o.dayStart)
+	var out []string
+	for i := CatchUpDays - 1; i >= 0; i-- {
+		d := habits.AddDays(o.today, -i)
+		if d < first {
+			continue
+		}
+		e, err := s.sync.Get(ctx, o.uid, "goal_metric_entry", ReadingID(m.String("id"), d))
+		if err != nil {
+			return nil, err
+		}
+		if e == nil {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+// nextDayStart is when the owner's next logical day begins.
+func nextDayStart(o owner) time.Time {
+	d, _ := time.ParseInLocation(time.DateOnly, habits.AddDays(o.today, 1), o.loc)
+	return d.Add(time.Duration(o.dayStart) * time.Minute)
+}
+
+// NextDue is now while an owner's today lacks a reading, else the next day start.
+func (s *Service) NextDue(ctx context.Context) (time.Time, bool, error) {
+	owners, err := s.owners(ctx)
+	if err != nil || len(owners) == 0 {
+		return time.Time{}, false, err
+	}
+	var next time.Time
+	for _, o := range owners {
+		for _, m := range o.measures {
+			days, err := s.missing(ctx, o, m)
+			if err != nil {
+				return time.Time{}, false, err
+			}
+			if len(days) > 0 {
+				return s.now(), true, nil
+			}
+		}
+		if at := nextDayStart(o); next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+	return next, true, nil
+}
+
+// Tick records every missing reading and answers how many it wrote. A missed
+// day is counted as things stand now (D4).
+func (s *Service) Tick(ctx context.Context) (int, error) {
+	owners, err := s.owners(ctx)
+	if err != nil {
+		return 0, err
+	}
+	written := 0
+	for _, o := range owners {
+		n, err := s.record(ctx, o)
+		if err != nil {
+			if ctx.Err() != nil {
+				return written, err
+			}
+			s.log.Warn("measures: record automatic readings", "user", o.uid, "err", err)
+			continue
+		}
+		written += n
+	}
+	return written, nil
+}
+
+func (s *Service) record(ctx context.Context, o owner) (int, error) {
+	var w *World
+	var ops []opsync.Op
+	ts := s.sync.ServerTS()
+	nowMS := s.now().UnixMilli()
+	n := 0
+	for _, m := range o.measures {
+		days, err := s.missing(ctx, o, m)
+		if err != nil || len(days) == 0 {
+			if err != nil {
+				return n, err
+			}
+			continue
+		}
+		if w == nil {
+			if w, err = s.world(ctx, o); err != nil {
+				return n, err
+			}
+		}
+		value, ok := w.Count(m)
+		if !ok {
+			continue
+		}
+		for _, d := range days {
+			id := ReadingID(m.String("id"), d)
+			fields := map[string]any{"measure_id": m.String("id"), "date": d, "value": value, "mode": "", "created_at": nowMS, "deleted_at": nil}
+			for f, v := range fields {
+				ops = append(ops, opsync.Op{ID: ids.NameID("measure-auto-op", id+":"+f), Entity: "goal_metric_entry", EntityID: id,
+					Field: f, Value: opsync.JSONOf(v), TS: ts, Device: opsync.MeasuresDevice})
+			}
+			n++
+		}
+	}
+	if len(ops) == 0 {
+		return 0, nil
+	}
+	res, err := s.sync.ApplyStrict(ctx, o.uid, ops)
+	if err != nil {
+		return 0, err
+	}
+	if res.Applied > 0 {
+		s.sync.NotifyApplied(res, opsync.MeasuresDevice)
+	}
+	return n, nil
+}
+
+// world reads what an owner's measures count.
+func (s *Service) world(ctx context.Context, o owner) (*World, error) {
+	w := &World{Me: o.uid, Today: o.today, Zone: o.loc, DayStart: o.dayStart, WeekStart: o.week, Now: s.now()}
+	for entity, dst := range map[string]*[]opsync.Entity{"task": &w.Tasks, "project": &w.Projects, "label": &w.Labels,
+		"section": &w.Sections, "field": &w.Fields, "view": &w.Views, "time_entry": &w.Entries} {
+		rows, err := s.sync.List(ctx, o.uid, entity, false)
+		if err != nil {
+			return nil, err
+		}
+		*dst = rows
+	}
+	return w, nil
+}

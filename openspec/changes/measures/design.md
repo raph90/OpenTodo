@@ -112,11 +112,11 @@
 ### D4. Automatic readings: a daily job on the server
 
 **The job:** `internal/measures` adds `jobs.Measures`.
-- **When it's due:** the next day start of any owner who has an automatic measure, in their zone. Zone and day start are read as `internal/digest` does.
+- **When it's due:** now while an owner's today lacks a reading, else the next day start of any owner who has an automatic measure, in the zone reminders use. Owners are found with `sync.PersonalOwnersWith` (`scope_fields`). The runner asks again after data changes, so a new measure's first reading comes within seconds.
 - **What it does:** for each such owner, it writes one entry per automatic measure for each missed day in the last 7, including today, if no entry exists yet for that day.
 - **Value:** the value is computed as the data stands now. A missed day's count is therefore today's count; the spec accepts this.
 - **Ids:** `auto-<measure id>-<date>`. A rerun or a second server process writes the same op, so the job is idempotent.
-- **Writes:** ops through `ApplyStrict` with the owner as `uid` and author "OpenTodo", then `NotifyApplied`, as automation rules write.
+- **Writes:** ops through `ApplyStrict` with the owner as `uid` and the reserved device `measures:auto` (history: "automatic measures"), then `NotifyApplied`. Op ids are derived from the reading's, so a rerun writes nothing new.
 
 **Sources:**
 
@@ -131,6 +131,8 @@
 | `since` | Days from the latest log of `auto_target_id` (a done habit day or a tally row) whose note contains `auto_match` (case-insensitive), or from the measure's creation if none |
 
 **Scope:**
+- A view names no state, so it lists open tasks. For `done7`, `share7` and `minutes7` it is read as `(query) & (open | completed)`.
+- On an encrypted account the server cannot read a view's filter or a `since` word: such a measure records nothing, and the guide says so.
 - A project or label is matched as the task lists match it: a project includes its sub-projects; a label matches by id.
 - A view is compiled with `filter.Evaluate` using the owner's context.
 - Only tasks the owner can read are counted, through the same scope reader the sync pull uses.

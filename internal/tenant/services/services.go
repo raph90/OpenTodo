@@ -34,6 +34,7 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/maps"
 	"github.com/OpenTodoApp/opentodo/internal/mcp"
 	"github.com/OpenTodoApp/opentodo/internal/mcpoauth"
+	"github.com/OpenTodoApp/opentodo/internal/measures"
 	"github.com/OpenTodoApp/opentodo/internal/notify"
 	"github.com/OpenTodoApp/opentodo/internal/oidc"
 	"github.com/OpenTodoApp/opentodo/internal/poll"
@@ -126,6 +127,7 @@ type Set struct {
 	DavPush  *davpush.Job
 	Mail     *mail.Service     // nil on a demo instance
 	Digest   *digest.Service   // weekly digests (stats-and-review); nil with Mail
+	Measures *measures.Service // automatic measures' daily readings (measures)
 	Demo     *demo.Service     // nil unless OPENTODO_DEMO
 	Rules    *rules.Engine     // automation rules (automation-rules); nil on a demo instance
 	Channels *channels.Service // notification channels (notification-channels); nil on a demo instance
@@ -260,6 +262,7 @@ func Build(ctx context.Context, cfg config.Config, db, reader *sql.DB, o Options
 		s.A2A.SetClock(o.Now)
 	}
 	s.Mail, s.Digest = openMail(cfg, o, db, s.Auth, s.Sync, log)
+	s.Measures = measures.New(s.Sync, o.Now, log)
 	if s.Mail != nil {
 		s.Mail.KeepLimits(s.Limits)
 	}

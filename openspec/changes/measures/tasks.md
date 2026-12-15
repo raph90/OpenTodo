@@ -19,8 +19,8 @@
 
 ## 4. Automatic measures (server)
 
-- [ ] 4.1 `jobs.Measures` in `internal/measures` (D4): due at each owner's day start, idempotent `auto-<measure>-<date>` entries, the last 7 missed days; tests with a fixed clock: one reading a day, rerun writes nothing new, a 3-day outage fills 3 days
-- [ ] 4.2 Sources `inbox`, `overdue`, `open`, `done7`, `share7`, `minutes7`, `since` with scopes all, project (with sub-projects), label and view (`filter.Evaluate`), counting only readable tasks; one test per spec scenario (Overdue #admin 4, P1 share 40%, Days since Tom 34, no back-fill) and one for a shared project's hidden task; `go test ./internal/measures` passes
+- [x] 4.1 `jobs.Measures` in `internal/measures` (D4): due at each owner's day start, idempotent `auto-<measure>-<date>` entries, the last 7 missed days; tests with a fixed clock: one reading a day, rerun writes nothing new, a 3-day outage fills 3 days
+- [x] 4.2 Sources `inbox`, `overdue`, `open`, `done7`, `share7`, `minutes7`, `since` with scopes all, project (with sub-projects), label and view (`filter.Evaluate`), counting only readable tasks; one test per spec scenario (Overdue #admin 4, P1 share 40%, Days since Tom 34, no back-fill) and one for a shared project's hidden task; `go test ./internal/measures` passes
 
 ## 5. Screens
 

@@ -21,6 +21,8 @@ const (
 	// housekeepingRetry: a deadline still past after a run (an item the purge
 	// cannot remove) waits the old hourly pace.
 	housekeepingRetry = time.Hour
+	// measuresCheck: automatic measures are due once a day.
+	measuresCheck = 10 * time.Minute
 	// writesEvery is how often the jobs leader looks for other processes' writes.
 	writesEvery = time.Second
 )
@@ -57,6 +59,10 @@ func (t *Tenant) buildJobs() []jobs.Job {
 	if t.Rules != nil {
 		list = append(list, jobs.Job{Name: jobs.Rules, Next: t.Rules.NextDue, Run: t.Rules.RunOnce})
 	}
+	if t.Measures != nil {
+		// Data changes ask again at once (a new automatic measure's first reading).
+		list = append(list, jobs.Job{Name: jobs.Measures, Next: t.Measures.NextDue, Run: t.measures, Check: measuresCheck})
+	}
 	list = append(list, jobs.Job{Name: jobs.Housekeeping, Next: t.nextHousekeeping, Run: t.housekeeping, Retry: housekeepingRetry})
 	// Superseded note history (op-log-compaction): its own job, so a long pass
 	// never delays retention; registered on a demo too, where it finds nothing.
@@ -90,6 +96,16 @@ func (t *Tenant) reminders(ctx context.Context) {
 		}
 	} else if n > 0 {
 		t.log.Debug("reminders delivered", "count", n)
+	}
+}
+
+func (t *Tenant) measures(ctx context.Context) {
+	if n, err := t.Measures.Tick(ctx); err != nil {
+		if ctx.Err() == nil {
+			t.log.Error("automatic measures", "err", err)
+		}
+	} else if n > 0 {
+		t.log.Debug("automatic measure readings recorded", "count", n)
 	}
 }
 

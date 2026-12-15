@@ -322,6 +322,9 @@ func newServer(set *services.Set, web http.Handler) *Server {
 	if set.Digest != nil {
 		set.Digest.SetUserZone(s.reportedZone)
 	}
+	if set.Measures != nil {
+		set.Measures.SetUserZone(s.tzLocation)
+	}
 	if set.Hosted != nil {
 		s.assistantSlots = set.Hosted.AssistantSlots
 	}
