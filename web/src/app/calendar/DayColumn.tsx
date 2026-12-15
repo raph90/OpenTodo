@@ -76,8 +76,10 @@ export function HourGutter() {
   )
 }
 
-export function DayHeader({ day, today, tasks, meetings, prefs, showName, selectedId, subMap, zone, laneTarget, onSelect, onOpen, onPointerDown, hueOf, projectionHue, deadlines = NO_TASKS, hidden = 0, gestures, part = 'all', spanRows = 0, spanHidden = 0, onExtend, compact = false }: {
+export function DayHeader({ day, today, tasks, meetings, prefs, showName, selectedId, subMap, zone, laneTarget, onSelect, onOpen, onPointerDown, hueOf, projectionHue, deadlines = NO_TASKS, hidden = 0, gestures, part = 'all', spanRows = 0, spanHidden = 0, onExtend, compact = false, folded }: {
   day: DayData
+  /** The all-day section folded (calendar-allday-fold D2): the day's count of hidden items, else undefined. */
+  folded?: number
   /**
    * A touch screen or a narrow window (GitHub issue 775): a lane of more than a few
    * items folds behind an "Unscheduled (n)" header, the choice kept on this device.
@@ -144,7 +146,14 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
       </div>
     </div>
   )
-  const body = <>
+  // Folded: one row, the day's count, still the lane's drop target (calendar-allday-fold D2, D3).
+  const body = folded !== undefined ? (
+    <div data-drop-lane={day.date} data-all-day-folded={day.date} {...addHandlers(gestures, () => ({ date: day.date }))} role="group"
+      aria-label={t('Unscheduled on {date}', { date: day.date })}
+      className={`flex min-h-8 items-center rounded-control px-1 ${laneTarget ? 'bg-accent-soft ring-1 ring-accent' : ''}`}>
+      {folded > 0 && <span data-folded-count className="rounded-full bg-sunken px-1.5 text-hint tabular-nums text-strong">{folded}</span>}
+    </div>
+  ) : <>
       {day.allDay.length + deadlines.length + spanHidden > 0 && <AllDayStrip day={day} deadlines={deadlines} today={today} subMap={subMap} zone={zone} onOpen={onOpen} spanRows={spanRows} spanHidden={spanHidden} />}
       <div
         data-drop-lane={day.date}

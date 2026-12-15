@@ -23,7 +23,7 @@ Folded, `DayHeader` renders its name and capacity, then one row (`min-h-8`, the 
 **Alternative:** keep the bars and hide only the chips and lanes. **Why not:** bars alone still take rows on a busy week, and the request is to see more grid.
 
 ### D3. The folded row is the lane's drop target
-The row carries `data-drop-lane={date}` and the lane's add gestures, so `calendarDrag` resolves it exactly as today; no drag code changes. A drop leaves the section folded, with the usual Undo toast.
+The row carries `data-drop-lane={date}` and the lane's add gestures, so `calendarDrag` resolves it exactly as today; no drag code changes. A drop selects the task, as any drop does, so D5 shows the section with it until the selection moves on; the kept choice stays folded. The usual Undo toast follows.
 
 ### D4. A device value, open by default
 `calendar.allDayFold` through `createStoredValue` (as `laneFold.ts`): `'closed'` or absent. One value for Day and Week. It sits next to the lane fold, which keeps its own value and rules inside a shown section.

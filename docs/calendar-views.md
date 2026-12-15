@@ -17,11 +17,12 @@ The calendar shows dated tasks by day, week, [month](months-and-year.md), [quart
 
 ## Open the calendar
 
-Choose **Calendar** in the sidebar, then **Day**, **Week**, **Month**, **Quarter** or **Plan** in its header (on a phone, tap the view's name), or press <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>w</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>q</kbd> or <kbd>g</kbd> <kbd>Shift+C</kbd>. The sidebar remembers the last one on each device.
+Choose **Calendar** in the sidebar, then a view in its header (on a phone, tap the view's name), or press <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>w</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>q</kbd> or <kbd>g</kbd> <kbd>Shift+C</kbd>. The sidebar remembers the last one on each device.
 
 - Tasks with a date **and** a time appear as blocks at that time, in their project's colour. The block is as tall as the estimate.
 - A timed task without an estimate gets a 30-minute block with a dashed edge.
 - Tasks with a date but no time wait in the **Unscheduled** lane above their day. On a touch screen, more than three fold under a tappable count.
+- **all day** at the top left folds that section to one row of counts, to see more hours.
 - Past days are dimmed; a red line marks the time.
 - **+N** shows more all-day events.
 - Tinted bands are [frames](frames.md); checklist blocks are [slots](slots.md).
@@ -37,14 +38,14 @@ See also [Add and colour](calendar-add-and-colour.md) and [Filter the calendar](
 
 ## See the month
 
-**Month** shows six weeks from your first day of the week, with today marked and other months dimmed. Each day lists its open tasks: the timed ones first by time, then the rest by priority. [Events](other-calendars.md) follow them. A crowded day shows **+N more**, which expands it in place. With estimates, a day shows the planned total against your day length: red when over, amber when [counted meetings](place-tasks-on-the-calendar.md#see-whether-the-day-fits) tip it over.
+**Month** shows six weeks from your first day of the week, with today marked and other months dimmed. Each day lists its open tasks, timed ones first, then [events](other-calendars.md). A crowded day shows **+N more**, which expands it in place. With estimates, a day shows the planned total against your day length: red when over, amber when [counted meetings](place-tasks-on-the-calendar.md#see-whether-the-day-fits) tip it over.
 
 - Drag a task onto another day to move it. It keeps its time.
 - Select a task with <kbd>j</kbd> and <kbd>k</kbd>, or by clicking it. The arrows then move it a day (<kbd>←</kbd> <kbd>→</kbd>) or a week (<kbd>↑</kbd> <kbd>↓</kbd>), into the next month if needed. <kbd>Enter</kbd> opens it, and <kbd>Esc</kbd> clears the selection.
 - With no task selected, the arrows move between days. <kbd>q</kbd> adds a task due on the day you're on.
 - <kbd>[</kbd> and <kbd>]</kbd> go to the previous and next month, and <kbd>t</kbd> comes back to today.
 
-Switching views keeps the date you're looking at. The day you choose is filled in. On a phone, tasks are bars in their [colour](calendar-add-and-colour.md#colour-by-project-label-or-priority), and the day you tap is listed under the month. Tasks in projects you only view can't be moved.
+Switching views keeps the date. On a phone, tasks are bars in their [colour](calendar-add-and-colour.md#colour-by-project-label-or-priority), and the day you tap is listed under the month. Tasks in projects you only view can't be moved.
 
 ## Plan the next two weeks
 

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Folding the all-day section
-In Day and Week, at every width and with any pointer, the label at the start of the section above the hour grid (its multi-day bars, all-day strips and unscheduled lanes) SHALL be a toggle that folds and shows that section. Folded, the section SHALL be one row in which each day shows the number of items it holds (all-day events, deadlines, bars and unscheduled tasks) and nothing for a day with none, and the hour grid SHALL take the space it frees. A day's folded row SHALL remain that day's unscheduled lane drop target. The choice SHALL be kept on this device only, never synced, apply to Day and Week alike and survive reloads, offline included; without a choice the section SHALL be shown. While the keyboard selection is an item of the folded section, the section SHALL show. The toggle SHALL be a button reachable with Tab that states whether the section is shown. Inside a shown section, the unscheduled lane SHALL fold on a touch screen or a narrow window as "Unscheduled lane on a touch screen" says.
+In Day and Week, at every width and with any pointer, the label at the start of the section above the hour grid (its multi-day bars, all-day strips and unscheduled lanes) SHALL be a toggle that folds and shows that section. Folded, the section SHALL be one row in which each day shows the number of items it holds (all-day events, deadlines, bars and unscheduled tasks) and nothing for a day with none, and the hour grid SHALL take the space it frees. A day's folded row SHALL remain that day's unscheduled lane drop target. The choice SHALL be kept on this device only, never synced, apply to Day and Week alike and survive reloads, offline included; without a choice the section SHALL be shown. While the selection is an item of the folded section (chosen from the keyboard, or a task just dropped there), the section SHALL show; it SHALL fold again when the selection leaves it, without changing the kept choice. The toggle SHALL be a button reachable with Tab that states whether the section is shown. Inside a shown section, the unscheduled lane SHALL fold on a touch screen or a narrow window as "Unscheduled lane on a touch screen" says.
 
 #### Scenario: Fold a busy Week
 - **WHEN** Tuesday holds nine unscheduled tasks in a desktop Week and the owner activates "all day"
@@ -17,7 +17,7 @@ In Day and Week, at every width and with any pointer, the label at the start of 
 
 #### Scenario: Dropping on the folded row
 - **WHEN** a block is dragged from 10:00 onto Thursday's folded row
-- **THEN** the task becomes unscheduled on Thursday, as a drop on its lane does, and the section stays folded
+- **THEN** the task becomes unscheduled on Thursday, as a drop on its lane does; the section shows it while it is selected and folds again when the selection leaves it
 
 #### Scenario: Selected from the keyboard
 - **WHEN** the section is folded and the keyboard selection moves to an unscheduled task of the day

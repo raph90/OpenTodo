@@ -1667,6 +1667,7 @@
   ],
   "All day": [
     "web/src/app/CalendarEvents.tsx",
+    "web/src/app/CalendarView.tsx",
     "web/src/app/calendar/NewEventDialog.tsx",
     "web/src/app/calendar/TodayAgenda.tsx",
     "web/src/app/surfaces/useListView.ts",
