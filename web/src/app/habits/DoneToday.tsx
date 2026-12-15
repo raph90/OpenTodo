@@ -8,10 +8,10 @@ import type { HabitGroup } from './useHabitsModel'
 import { resettable } from '../../lib/moduleState'
 import { ListGroupHeader } from '../../ui'
 
-/** Whether `series` was kept (also its tiny version) or skipped today. */
+/** Whether `series` was kept (also its tiny version), skipped or failed today: settled for the day. */
 export function doneToday(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): boolean {
   const last = threadDays(series, rows, today, opts).at(-1)
-  return last?.date === today && (last.state === 'done' || last.state === 'tiny' || last.state === 'skipped')
+  return last?.date === today && (last.state === 'done' || last.state === 'tiny' || last.state === 'skipped' || last.state === 'failed')
 }
 
 let openNow = false

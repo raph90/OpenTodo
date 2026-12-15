@@ -92,7 +92,7 @@ describe('Habits on a phone', () => {
     await r.unmount()
   })
 
-  it('A hold opens the row\'s actions with Skip this day, Open and Edit', async () => {
+  it('A hold opens the row\'s actions with Skip this day, Mark as failed, Open and Edit', async () => {
     const read = await habit('Read', 'every day', '2026-11-11', { habit_tiny: 'One page' })
     const r = await open()
     await waitFor(() => !!ring(read), 'the row')
@@ -100,7 +100,7 @@ describe('Habits on a phone', () => {
     await click(document.querySelector<HTMLElement>(`[data-phone-habit="${read}"] [aria-haspopup]`)!)
     await waitFor(() => !!document.querySelector('[role="menu"]'), 'the menu')
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent?.trim())
-    expect(items).toEqual(['Check in', 'Log the tiny version: One page', 'Skip this day', 'Open', 'Edit…'].map((s) => expect.stringContaining(s)))
+    expect(items).toEqual(['Check in', 'Log the tiny version: One page', 'Skip this day', 'Mark as failed', 'Open', 'Edit…'].map((s) => expect.stringContaining(s)))
     await r.unmount()
   })
 

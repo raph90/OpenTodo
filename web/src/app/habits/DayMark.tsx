@@ -19,6 +19,9 @@ export function DayMark({ state, later, share, size = 'md' }: { state: DayState;
     case 'done': return <span aria-hidden data-ring="done" className={`${base} border-hue-solid ${share === undefined ? 'bg-hue-solid ' : ''}text-surface`} style={share === undefined ? undefined : ({ '--share': '360deg', backgroundImage: 'conic-gradient(var(--hue-solid) var(--share), transparent 0)' } as CSSProperties)}><Icon name="check" size={size === 'xl' ? 'md' : size === 'lg' ? 'sm' : 'xs'} /></span>
     case 'tiny': return <span aria-hidden data-ring="tiny" className={`${base} border-hue-solid bg-[linear-gradient(90deg,var(--hue-solid)_50%,transparent_50%)]`} />
     case 'skipped': return <span aria-hidden data-ring="skipped" className={`${base} border-input text-muted`}><Icon name="minus" size={size === 'xl' ? 'md' : size === 'lg' ? 'sm' : 'xs'} /></span>
+    // Failed (habit-failed D5): a bold cross in the danger tone.
+    // Larger than a skip's minus and on a faint red fill, so it reads apart from a skip without its colour.
+    case 'failed': return <span aria-hidden data-ring="failed" className={`${base} border-danger bg-danger-soft text-danger`}><Icon name="x" size={size === 'xl' ? 'lg' : size === 'lg' ? 'md' : 'sm'} /></span>
     case 'missed': return <span aria-hidden data-ring="missed" className={`${base} border-dashed border-strong`} />
     case 'rest': return <span aria-hidden data-ring="rest" className={`${base} border-default`} />
     default: return <span aria-hidden data-ring={later ? 'later' : 'due'} className={`${base} border-hue-solid ${later ? 'border-dashed' : ''}`} />

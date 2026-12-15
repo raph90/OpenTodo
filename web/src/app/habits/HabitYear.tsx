@@ -13,7 +13,7 @@ import type { Task } from '../../lib/types'
 import { Heatmap, type HeatDay } from '../review/charts'
 import { dayLabel } from './habitText'
 
-const LEVEL: Record<DayState, number> = { blank: 0, upcoming: 0, rest: 0, missed: 1, skipped: 2, tiny: 3, partial: 3, done: 4, pending: 5 }
+const LEVEL: Record<DayState, number> = { blank: 0, upcoming: 0, rest: 0, missed: 1, skipped: 2, tiny: 3, partial: 3, done: 4, pending: 5, failed: 6 }
 const LEVELS = [
   'bg-sunken',
   'border border-dashed border-strong',
@@ -21,6 +21,8 @@ const LEVELS = [
   'bg-[linear-gradient(90deg,var(--hue-solid)_50%,var(--hue-soft)_50%)]',
   'bg-hue-solid',
   'bg-sunken ring-1 ring-inset ring-hue-solid',
+  // Failed (habit-failed D5): a cross in the danger tone.
+  'bg-surface ring-1 ring-inset ring-danger bg-[linear-gradient(45deg,transparent_44%,var(--color-danger)_44%,var(--color-danger)_56%,transparent_56%),linear-gradient(-45deg,transparent_44%,var(--color-danger)_44%,var(--color-danger)_56%,transparent_56%)]',
 ]
 const STATE_OF = Object.fromEntries(Object.entries(LEVEL).map(([s, l]) => [l, s])) as Record<number, DayState>
 

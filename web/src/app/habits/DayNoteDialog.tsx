@@ -48,6 +48,7 @@ export function DayNoteDialog({ seriesId, date, onClose }: { seriesId: string; d
           <Button size="sm" variant="secondary" icon="check" onClick={() => act(pickDay(seriesId, date, 'done'))}>{t('Done')}</Button>
           <Button size="sm" variant="secondary" icon="circle" onClick={() => act(pickDay(seriesId, date, 'tiny'))}>{t('Tiny version')}</Button>
           <Button size="sm" variant="secondary" icon="minus" onClick={() => act(pickDay(seriesId, date, 'skipped'))}>{t('Skipped')}</Button>
+          <Button size="sm" variant="secondary" icon="x" onClick={() => act(pickDay(seriesId, date, 'failed'))}>{t('Failed')}</Button>
         </div>
       )}
     </Dialog>

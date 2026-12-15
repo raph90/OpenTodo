@@ -190,6 +190,24 @@ describe('the board\'s right-click menu', () => {
     await waitFor(() => cell(stretch, '2026-11-10')!.dataset.state === 'skipped', 'skipped')
     await r.unmount()
   })
+
+  it('Failed marks an earlier day with a cross, and it breaks the streak where Skipped did not (habit-failed)', async () => {
+    const stretch = await habit('Stretch', 'every day', '2026-11-09')
+    await completeTask(stretch, { today: '2026-11-09' })
+    await updateTask(stretch, { due: { date: '2026-11-11' } }) // the 10th missed
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(stretch, '2026-11-10'), 'the board')
+    rightClick(cell(stretch, '2026-11-10')!)
+    await waitFor(() => !!item('Failed'), 'the menu')
+    await click(item('Failed')!)
+    await waitFor(() => cell(stretch, '2026-11-10')!.dataset.state === 'failed', 'failed')
+    const { db } = await import('../../lib/db')
+    const { occurrenceId } = await import('../../lib/ids')
+    const rec = await db.tasks.get(occurrenceId(stretch, '2026-11-10'))
+    expect(rec).toMatchObject({ skipped: true, failed: true })
+    expect(cell(stretch, '2026-11-10')!.querySelector('[data-ring="failed"]')).not.toBeNull()
+    await r.unmount()
+  })
 })
 
 describe('a habit with times on the board (habit-times D6)', () => {

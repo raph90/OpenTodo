@@ -1,6 +1,6 @@
 // The thread (OpenSpec change habits-home, design D8): a habit's last seven days as
 // marks on one line, inline SVG with no library. Marks differ by shape: filled for
-// done, half filled for the tiny version, a dash for skipped, an empty circle for
+// done, half filled for the tiny version, a dash for skipped, a cross for failed, an empty circle for
 // missed and a ring for today. A solid line joins consecutive kept days, a dotted
 // one crosses a skip, none touches a miss, and a thin line marks two misses in a row
 // (at risk) without a danger colour. Unscheduled days are blank. Every colour is a
@@ -26,7 +26,7 @@ const isMark = (s: DayState) => s !== 'blank' && s !== 'upcoming'
 /** The line between two consecutive marked days. */
 export function linkOf(a: DayState, b: DayState): Link {
   if (a === 'missed' && b === 'missed') return 'thin'
-  if (a === 'missed' || b === 'missed' || a === 'pending' || b === 'pending') return null
+  if (a === 'missed' || b === 'missed' || a === 'pending' || b === 'pending' || a === 'failed' || b === 'failed') return null
   if (a === 'skipped' || b === 'skipped') return 'dotted'
   return isKept(a) && isKept(b) ? 'solid' : null
 }
@@ -66,6 +66,16 @@ function Mark({ cell, x, goal, step }: { cell: DayCell; x: number; goal?: number
       )
     case 'skipped':
       return <line x1={x - R} y1={y} x2={x + R} y2={y} strokeWidth={2} strokeLinecap="round" className="stroke-muted" data-mark="skipped" />
+    case 'failed': {
+      // Marked failed (habit-failed D5): a bold cross as wide as a done dot, in the danger tone, so it reads at the phone's size.
+      const d = R
+      return (
+        <g data-mark="failed" strokeWidth={2.5} strokeLinecap="round" className="stroke-danger">
+          <line x1={x - d} y1={y - d} x2={x + d} y2={y + d} />
+          <line x1={x - d} y1={y + d} x2={x + d} y2={y - d} />
+        </g>
+      )
+    }
     case 'missed':
       return <circle cx={x} cy={y} r={R - 0.75} fill="none" strokeWidth={1.5} className="stroke-(--border-color-strong)" data-mark="missed" />
     case 'pending':

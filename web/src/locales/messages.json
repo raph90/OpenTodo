@@ -7056,9 +7056,13 @@
     "web/src/app/BackupsPanel.tsx",
     "web/src/app/CalendarSyncPanel.tsx",
     "web/src/app/IssuesPanel.tsx",
+    "web/src/app/habits/DayMenu.tsx",
+    "web/src/app/habits/DayNoteDialog.tsx",
+    "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/routines/RoutinesDevice.tsx",
     "web/src/app/routines/RunHistory.tsx",
-    "web/src/app/settingsStatus.ts"
+    "web/src/app/settingsStatus.ts",
+    "web/src/phone/screens/PhoneHabits.tsx"
   ],
   "Failed at step {n}": [
     "web/src/app/routines/RunHistory.tsx"
@@ -10592,6 +10596,10 @@
   ],
   "Mark as done": [
     "web/src/page/TaskPageScreen.tsx"
+  ],
+  "Mark as failed": [
+    "web/src/app/calendar/occurrenceMenu.tsx",
+    "web/src/app/habits/HabitRow.tsx"
   ],
   "Mark as seen": [
     "web/src/app/routines/RoutinesInboxCard.tsx"
@@ -24731,6 +24739,9 @@
   ],
   "expires {instant}": [
     "web/src/app/PublicLinksSection.tsx"
+  ],
+  "failed": [
+    "web/src/app/habits/habitText.ts"
   ],
   "failed at step {n}": [
     "web/src/lib/rules/inbox.ts"
