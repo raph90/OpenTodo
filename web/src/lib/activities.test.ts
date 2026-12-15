@@ -1,0 +1,77 @@
+// Activities (OpenSpec change activities, tasks 3.1): logging plans, input and name matching.
+import { describe, expect, it } from 'vitest'
+import { matchActivity, parseActivityInput, planActivityLog, dayTotals } from './activities'
+import { tallyId } from './habitAmounts'
+import { OP_DEFAULTS } from '../generated/opSchema'
+import type { HabitTally, Task } from './types'
+
+const today = '2026-12-15'
+function activity(id: string, title: string, step = 1): Task {
+  return { ...OP_DEFAULTS.task, id, title, habit: true, habit_activity: true, habit_step: step, _clock: {} } as Task
+}
+const choc = activity('choc', 'Chocolate', 20)
+
+/** Applies a plan's tally writes to a device's rows, as sync would. */
+function apply(tallies: HabitTally[], plan: ReturnType<typeof planActivityLog>): HabitTally[] {
+  if (!plan) throw new Error('no plan')
+  const out = [...tallies]
+  for (const c of plan.changes) {
+    const i = out.findIndex((x) => x.id === c.entityId)
+    if (i >= 0) out[i] = { ...out[i], ...c.patch } as HabitTally
+    else out.push({ id: c.entityId, _clock: {}, ...c.patch } as HabitTally)
+  }
+  return out
+}
+
+describe('planActivityLog', () => {
+  it('one tap logs the usual serving to the device\'s own tally, with no check-in', () => {
+    const plan = planActivityLog(choc, [], today, { add: 20 }, 'phone', 1, today)!
+    expect(plan.total).toBe(20)
+    expect(plan.changes).toEqual([{ entity: 'habit_tally', entityId: tallyId('choc', today, 'phone'), patch: { series_id: 'choc', date: today, device: 'phone', count: 20, created_at: 1, deleted_at: null } }])
+  })
+
+  it('two devices offline both count: 20 g and 45 g make 65 g', () => {
+    const phone = apply([], planActivityLog(choc, [], today, { add: 20 }, 'phone', 1, today))
+    const laptop = apply([], planActivityLog(choc, [], today, { add: 45 }, 'laptop', 1, today))
+    expect(dayTotals('choc', [...phone, ...laptop]).get(today)).toBe(65)
+  })
+
+  it('refuses zero, a negative amount, a future day and a habit', () => {
+    expect(planActivityLog(choc, [], today, { add: 0 }, 'phone', 1, today)).toBeNull()
+    expect(planActivityLog(choc, [], today, { add: -5 }, 'phone', 1, today)).toBeNull()
+    expect(planActivityLog(choc, [], '2026-12-16', { add: 5 }, 'phone', 1, today)).toBeNull()
+    expect(planActivityLog({ ...choc, habit_activity: false }, [], today, { add: 5 }, 'phone', 1, today)).toBeNull()
+  })
+
+  it('setting a day\'s total never takes the own tally below zero', () => {
+    let rows = apply([], planActivityLog(choc, [], today, { add: 45 }, 'laptop', 1, today))
+    rows = apply(rows, planActivityLog(choc, rows, today, { add: 20 }, 'phone', 1, today))
+    const plan = planActivityLog(choc, rows, today, { exact: 10 }, 'phone', 2, today)!
+    expect(plan.total).toBe(45)
+    expect(plan.added).toBe(-20)
+    const clear = planActivityLog(choc, apply(rows, plan), today, { exact: 50 }, 'phone', 3, today)!
+    expect(clear.total).toBe(50)
+  })
+})
+
+describe('parseActivityInput', () => {
+  it('reads a name, an amount and an optional unit', () => {
+    expect(parseActivityInput('choc 45')).toEqual({ name: 'choc', amount: 45 })
+    expect(parseActivityInput('choc 45g')).toEqual({ name: 'choc', amount: 45 })
+    expect(parseActivityInput('  Takeaway ')).toEqual({ name: 'Takeaway', amount: null })
+    expect(parseActivityInput('ice cream 1,5 kg')).toEqual({ name: 'ice cream', amount: 1.5 })
+  })
+})
+
+describe('matchActivity', () => {
+  const all = [choc, activity('chores', 'Chores'), activity('take', 'Takeaway'), activity('ice', 'Ice cream')]
+  it('an exact name wins, then one prefix or word match', () => {
+    expect(matchActivity('chocolate', all)).toEqual({ activity: choc })
+    expect(matchActivity('choc', all)).toEqual({ activity: choc })
+    expect(matchActivity('cream', all)).toEqual({ activity: all[3] })
+  })
+  it('names the matches of an ambiguous name, and refuses none', () => {
+    expect(matchActivity('ch', all)).toEqual({ error: 'ambiguous', names: ['Chocolate', 'Chores'] })
+    expect(matchActivity('gym', all)).toEqual({ error: 'none' })
+  })
+})

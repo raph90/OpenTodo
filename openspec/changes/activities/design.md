@@ -47,6 +47,8 @@
 
 **Old clients:** a client that doesn't know `habit_activity` sees a habit with no recurrence, which it already shows as unscheduled. Acceptable for a fork-only change.
 
+**Not in task lists.** An activity has no project or date, so the Inbox rule would list it. It counts as placed (its place is the Activities tab) in `inbox.ts` and its Go twin, and filter views leave it out, as they do a graduated habit.
+
 ### D2. Logging writes the device's own tally
 
 **Choice:**

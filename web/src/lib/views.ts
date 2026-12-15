@@ -448,7 +448,7 @@ export function compileView(view: Pick<View, 'query'>, given: FilterContext, wit
     return { ok: false, error: (e as Error).message }
   }
   const { test, warnings } = compiled
-  return { ok: true, warnings, every: !!given.everyWorkspace && namesWorkspace(ast), test: (task) => !(task.project_id && archived.has(task.project_id)) && task.habit_graduated_at == null && test(task) }
+  return { ok: true, warnings, every: !!given.everyWorkspace && namesWorkspace(ast), test: (task) => !(task.project_id && archived.has(task.project_id)) && task.habit_graduated_at == null && !(task.habit && task.habit_activity) && test(task) }
 }
 
 const TITLE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' })

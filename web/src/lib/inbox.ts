@@ -8,7 +8,7 @@
 // web/src/lib/inbox.vectors.json.
 import type { Task } from './types'
 
-export type InboxFields = Pick<Task, 'project_id' | 'due' | 'completed_at' | 'deleted_at'> & { start?: string | null; parent_id?: string | null; sector?: string }
+export type InboxFields = Pick<Task, 'project_id' | 'due' | 'completed_at' | 'deleted_at'> & { start?: string | null; parent_id?: string | null; sector?: string; habit?: boolean; habit_activity?: boolean }
 
 /** Finds a task by id, to walk a subtask's parents; undefined when it is not known here. */
 export type InboxParentOf = (id: string) => InboxFields | undefined
@@ -21,9 +21,9 @@ export function isScheduled(task: Pick<Task, 'due'> & { start?: string | null; s
   return !!task.due || !!(task.start ?? null) || !!task.sector
 }
 
-/** A project or a schedule: the task has a place outside the Inbox. */
-export function isPlaced(task: Pick<InboxFields, 'project_id' | 'due' | 'start' | 'sector'>): boolean {
-  return task.project_id !== null || isScheduled(task)
+/** A project or a schedule: the task has a place outside the Inbox. An activity's place is the Activities tab (activities D1). */
+export function isPlaced(task: Pick<InboxFields, 'project_id' | 'due' | 'start' | 'sector' | 'habit' | 'habit_activity'>): boolean {
+  return task.project_id !== null || isScheduled(task) || (!!task.habit && !!task.habit_activity)
 }
 
 /**

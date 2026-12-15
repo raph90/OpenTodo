@@ -9,12 +9,13 @@
 
 - [x] 2.1 `isActivity` in `web/src/lib/activities.ts`, used by every habit view selector (D1); a test renders the Habits list, board, overview, Today strip and deck, week at a glance, calendar, weekly review and habit pickers with Gym and Takeaway and finds only Gym
 - [x] 2.2 `habits.IsActivity` in Go, used by habit readers, streaks, strength, reminders, the habit job and `list_habits` / `get_habit` / `log_habit`; a Go test lists each reader with an activity present; `go test ./internal/habits ./internal/agenttools ./internal/reminders` passes
+- [x] 2.3 Activities are never tasks in a list: placed for the Inbox rule (web `inbox.ts`, Go `internal/inbox`, the agent tools, `ot` and the measure counts, with two shared vectors) and left out of filter views; `go test ./internal/inbox` and `npx vitest run src/lib/inbox` pass
 
 ## 3. Logging
 
-- [ ] 3.1 `planActivityLog` (add, exact, never below zero, no check-in) and `parseActivityInput` / `matchActivity` (exact wins, prefix or word, ambiguous names listed) (D2); tests: one tap 20 g, `choc 45`, `choc 45g`, `ch 1` ambiguous, zero refused, two devices offline give 65 g
-- [ ] 3.2 `activityActions.ts`: `createActivity`, `updateActivity`, `deleteActivity`, `logActivity` (with Undo toast), `setDayTotal`, `addEffect`, `updateEffect`, `removeEffect`; tests: Undo restores the total, a trashed activity's effects come back with it
-- [ ] 3.3 Go twin of the log plan for server writes, through `ApplyStrict` and `NotifyApplied`; `go test ./internal/habits` passes with the same cases
+- [x] 3.1 `planActivityLog` (add, exact, never below zero, no check-in) and `parseActivityInput` / `matchActivity` (exact wins, prefix or word, ambiguous names listed) (D2); tests: one tap 20 g, `choc 45`, `choc 45g`, `ch 1` ambiguous, zero refused, two devices offline give 65 g
+- [x] 3.2 `activityActions.ts`: `createActivity`, `updateActivity`, `deleteActivity`, `logActivity` (with Undo toast), `setDayTotal`, `addEffect`, `updateEffect`, `removeEffect`; tests: Undo restores the total, a trashed activity's effects come back with it
+- [x] 3.3 Go twin of the log plan for server writes, through `ApplyStrict` and `NotifyApplied`; `go test ./internal/habits` passes with the same cases
 
 ## 4. Effects on measures and goals
 

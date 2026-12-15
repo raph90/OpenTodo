@@ -12,6 +12,8 @@ type vtask struct {
 	Due         json.RawMessage `json:"due"`
 	Start       *string         `json:"start"`
 	Sector      string          `json:"sector"`
+	Habit       bool            `json:"habit"`
+	Activity    bool            `json:"habit_activity"`
 	CompletedAt *int64          `json:"completed_at"`
 	DeletedAt   *int64          `json:"deleted_at"`
 }
@@ -22,6 +24,7 @@ func (v vtask) task() Task {
 		Completed: v.CompletedAt != nil,
 		Deleted:   v.DeletedAt != nil,
 		Sector:    v.Sector,
+		Activity:  v.Habit && v.Activity,
 	}
 	if v.ProjectID != nil {
 		t.ProjectID = *v.ProjectID
