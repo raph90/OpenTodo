@@ -73,6 +73,16 @@ Stat ──> Stat (composite)        Stat ──> Goal ("Strength to Excellent")
 - **Two kinds:**
   - **Read:** you check the number and record it (Body weight, Squat 1RM). Its value is the latest reading. Only a reading moves it.
   - **Counted:** its value is the sum of what is logged into it since it began (Savings, km run, Takeaway spend). A reading can still set it outright (today's bank balance), and logs add from there.
+  - **Automatic:** OpenTodo works the number out from your tasks and records it once a day, so it is never typed. The sources:
+
+    | Source | Example |
+    |---|---|
+    | Inbox count | Inbox: 23 |
+    | Overdue tasks, all or in a project or label | Overdue #admin: 4 |
+    | Open tasks in a project or label | Renovation open: 31 |
+    | Tasks done in the last 7 days, all or in a project or label | Done this week: 18 |
+
+    A day's reading is taken at the owner's day start and recorded as an ordinary reading, so charts, goals ("Inbox zero by Friday", "≤ 5 overdue") and stats read it like any other. Past days are not back-filled: the series starts on the day the measure is made. The server records it, so it doesn't depend on a device being open.
 - `goal_metric_entry` gains `measure_id`. The entries table stays, and a reading is an entry with a `measure_id`.
 - A goal gets `metric_measure_id`. A goal with a manual metric reads its measure's readings.
 - **Migration:** one server pass, as ops. It creates a measure for each goal with a manual metric, sets the goal's `metric_measure_id`, and sets `measure_id` on its entries.
@@ -90,7 +100,11 @@ Stat ──> Stat (composite)        Stat ──> Goal ("Strength to Excellent")
 - the settings of its kind
 
 Everything that moves a stat or a measure is one new `effect` entity, from a source to a target:
-- `source_kind`: `activity`, `habit`, `task`, `measure` or `stat`, and `source_id`
+- `source_kind`: `activity`, `habit`, `task`, `label`, `project`, `measure` or `stat`, and `source_id`
+- `trigger`, for label, project and measure sources:
+  - **Label or project:** `done` (each task completed in it) or `overdue` (each day each of its tasks is overdue).
+  - **Measure:** `over` or `under` a `threshold` (each day the measure's latest reading is past it).
+- `cap`: optional, the most the effect adds or takes in one day
 - `target_kind`: `stat`, `measure` or `goal`, and `target_id`
 - one of: `points` (signed, on an effort stat), `holds` (bool, on a measured stat), `amount` (added to a counted measure or a goal's total), `weight` (a measure under a measured stat, a stat in a composite)
 
@@ -112,6 +126,19 @@ This is for stats with no measure, such as Nutrition and Focus.
   - Activity: `points × amount ÷ usual serving`.
   - Habit: `points` once per done day (skipped and tiny days add nothing).
   - Task: `points` once, on the day it is completed.
+  - Label or project, `done`: `points` for each task completed in it that day. `overdue`: `points` (usually negative) for each of its tasks overdue that day, so neglect pulls the stat down, not only inaction.
+  - Measure, `over` or `under`: `points` each day the latest reading is past the threshold ("Inbox over 20: −3 a day").
+  - **Daily cap:** each effect's total for a day stops at its `cap`, so clearing 20 small tasks in an afternoon doesn't outweigh a steady month.
+  - **Rescheduling:** moving a task's date only counts through `overdue`, when the task is late.
+
+**Example, Organisation** (effort, lasts Weeks, baseline 50):
+
+```
++2  each #admin task done           (cap +8 a day)
+−1  each #admin task overdue, a day (cap −5 a day)
++5  Weekly review (habit), each done week
+−3  each day Inbox (automatic measure) is over 20
+```
 - The level is clamped to 0–100. An effort stat has nothing to measure against, so 100 is its natural top.
 
 ### M5. Measured stats: an estimate that fades without the actions that hold it
@@ -143,6 +170,8 @@ This is for stats on a measure, such as Strength on Squat 1RM.
 **The level:**
 - `100 × (E − zero) ÷ (hundred − zero)`.
 - `zero` and `hundred` default to the linked goal's start and target (60 kg and 90 kg). So hitting the goal is 100, 95 kg is 117, and nothing caps it above.
+- **Lower is better:** for a measure where lower is better, `zero` is above `hundred` and the same formula holds. For example, Overdue tasks has zero at 15 and hundred at 0, so 3 overdue reads 80.
+- **Automatic measures don't fade:** a stat on one reads its latest reading as E directly. The measure is recorded every day, so there is nothing to estimate, and holding and regaining don't apply.
 - Changing the goal's target does not move `zero` and `hundred` unless the owner chooses to re-base. Raising the ambition must not drop the stat overnight.
 - Below `zero`, the level shows 0.
 
@@ -254,12 +283,12 @@ All of this is additive. Defaults keep today's behaviour.
 
 | Entity | New or changed | Fields |
 |---|---|---|
-| `measure` | new | title, unit, direction, icon, kind (read or counted), created_at, deleted_at |
+| `measure` | new | title, unit, direction, icon, kind (read, counted or automatic), auto_source, auto_scope_kind, auto_scope_id, created_at, deleted_at |
 | `goal_metric_entry` | + | `measure_id` |
 | `goal` | + | `metric_measure_id` |
 | `stat` | new | title, icon, colour, kind, baseline, hold, bands, measure_id, floor, zero, hundred, fade, created_at, position, deleted_at |
 | task (habit) | + | `habit_activity`, `habit_rate`, `habit_rate_unit` |
-| `effect` | new | source_kind, source_id, target_kind, target_id, points, holds, amount, weight, position, created_at, deleted_at |
+| `effect` | new | source_kind, source_id, target_kind, target_id, trigger, threshold, cap, points, holds, amount, weight, position, created_at, deleted_at |
 | `goal_link` | + | `target_kind: "stat"` (a goal on a stat's level) |
 
 `goal_link.points` and the `balance` goal kind from the earlier spec are dropped: effects live on `effect`. An activity's total towards a goal (≤ 600 kcal a day) is an `effect` with an `amount`, so the Average's linked-activities source reads effects, not `goal_link`.
@@ -268,9 +297,9 @@ All of this is additive. Defaults keep today's behaviour.
 
 ## Plan: five changes, in order
 
-1. **`measures`**: the entity, read and counted (M2), migrating goal entries, a measure's page and recording a reading, MCP, REST and `ot`, and the Measures guide. Goals look the same.
+1. **`measures`**: the entity, read, counted and automatic (M2), the daily server job that records automatic readings, migrating goal entries, a measure's page and recording a reading, MCP, REST and `ot`, and the Measures guide. Goals look the same.
 2. **`activities`**: the activity flag, the Activities dashboard and effects on measures and goals (M9, M10), logging, the chip row, "Log activity…", the linked-activities total, and the Activities guide.
-3. **`stats`**: the entity, effort stats (M4), bands (M7), the Stats dashboard and a stat's page (M10), effects from activities, habits and tasks, MCP, REST and `ot`, and the Stats and "Goals, stats and measures" guides.
+3. **`stats`**: the entity, effort stats (M4), bands (M7), the Stats dashboard and a stat's page (M10), effects from activities, habits, tasks, labels and projects (with triggers and daily caps) and measure thresholds, MCP, REST and `ot`, and the Stats and "Goals, stats and measures" guides.
 4. **`stats-measured`**: measured stats (M5), with holds, fading and regaining, and the zero and hundred points from the goal.
 5. **`stats-composite-trends`**: composite stats (M6), and change over a period on stats and habits (M8).
 
@@ -290,3 +319,4 @@ All of this is additive. Defaults keep today's behaviour.
 - **Q3. Can measured stats also take points?** For example, Takeaway −1 Strength.
   - Recommendation: no. A measured stat moves by readings, fading and regaining only, which keeps it explainable.
 - **Q4. Stats on a phone.** The Goals space on the phone gains the same Stats tab. Confirm before the `stats` change.
+- **Q5. Automatic readings and shared projects.** An automatic measure scoped to a shared project counts the tasks the owner can see. Is it the owner's own measure, never shared? Recommendation: yes, measures are personal like goals.
