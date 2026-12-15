@@ -1,10 +1,10 @@
 // Placing a habit from its card (OpenSpec change today-habit-deck, tasks 1.1 to 1.4), on the data layer.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
-import { checkIn, everyDayAt, skipToday } from './habitActions'
+import { checkIn, createHabit, everyDayAt, skipToday } from './habitActions'
 import { checkInInstance, placeHabit } from './habitInstanceActions'
-import { dayInstances, movedTimes, placeCount } from './habitInstances'
-import { habitTimesOf } from './habitTimes'
+import { dayInstances, instanceId, movedTimes, placeCount } from './habitInstances'
+import { habitTimesOf, instanceReminderId } from './habitTimes'
 import { entryPart, habitEntries } from './dayTimeline'
 import { createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
 import { undoBatch } from './undo'
@@ -123,6 +123,16 @@ describe('review fixes', () => {
     expect(r?.from).toBe('09:00')
     expect(await count(id)).toBe(1)
     expect((await placeHabit(id, '14:00', o))?.from).toBe('13:00')
+  })
+
+  it('placing a reminding habit at its own time gives that instance its one-off reminder', async () => {
+    const made = await createHabit({ title: 'Vitamins', rule: 'every day', tiny: '', anchor: '', part: null, times: ['09:00', '13:00'] })
+    const id = made!.id
+    await updateTask(id, { due: { date: TODAY, time: '09:00' } })
+    expect((await db.reminders.where('task_id').equals(id).toArray()).filter((r) => !r.deleted_at).length).toBeGreaterThan(0)
+    await placeHabit(id, '09:00', o)
+    const own = await db.reminders.get(instanceReminderId(instanceId(id, TODAY, '09:00')))
+    expect(own && !own.deleted_at).toBe(true)
   })
 
   it('a habit standing on a missed day is still placed today, its past day untouched', async () => {
