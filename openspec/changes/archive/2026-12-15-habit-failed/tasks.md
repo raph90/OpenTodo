@@ -14,9 +14,9 @@
 ## 3. Screens
 
 - [x] 3.1 **Failed** in every day menu (board, habit page, calendar, phone); tests that it writes a failed day
-- [ ] 3.2 The cross in the thread, month grid, year, board and phone strip; tests and stories; `make ui-lint`; `make shots` of the Habits board and a habit page at 1280 and 390 px, light and dark
+- [x] 3.2 The cross in the thread, month grid, year, board and phone strip; tests and stories; `make ui-lint`; `make shots` of the Habits board and a habit page at 1280 and 390 px, light and dark
 
 ## 4. Docs and checks
 
 - [x] 4.1 Habits guide page, `fork/CHANGES.md` row, changelog fragment; `make docs` and `make docs-check`
-- [ ] 4.2 `npm test` and `npm run build` in `web/`, `go test ./...`, `make check`
+- [x] 4.2 `npm test` and `npm run build` in `web/`, `go test ./...`, `make check`
