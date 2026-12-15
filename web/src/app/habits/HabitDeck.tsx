@@ -116,7 +116,7 @@ export function HabitDeck({ cards, today, render, lift }: {
           {render(c.id)}
         </ul>
       ))}
-      <ul key={top.id} data-deck-top={top.id}
+      <ul key={top.id} data-deck-top={top.id} data-drag-id="habit-deck"
         className={`relative touch-pan-y select-none [&>li]:max-w-none ${dx === 0 ? 'transition-transform duration-(--duration-ui)' : ''}`}
         style={{ transform: dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : undefined }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0) }}

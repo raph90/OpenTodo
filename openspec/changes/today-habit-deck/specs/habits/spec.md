@@ -70,6 +70,7 @@ An editor SHALL be able to lift a habit's card on Today, the deck's top card on 
 - In the Day or Week calendar, a habit with no time SHALL sit in today's top row, with the day's untimed tasks; dragged onto a time of today, it SHALL be placed there, and its placed block SHALL move again the same way, today only. A habit with a time already has its block, which moves as "Drag a timed habit in the calendar" says.
 - Dropped on a part of the day's heading in Today, or anywhere in Today's list while parts of the day are off, a "When?" time picker SHALL open on the first hour of that part (Morning 09:00, Afternoon 13:00, This Evening 18:00, the day 09:00); choosing a time SHALL place it, and dismissing the picker SHALL place nothing.
 - Dropped anywhere else, it SHALL settle back and write nothing.
+- Without a drag, a right-click on the card, or a touch hold let go without moving, SHALL open the same "When?" picker on 09:00.
 
 What a placement moves:
 - A habit with instances SHALL place its next pending instance, in time order, that has not been moved today, at the time: the instance's move of "Moving and slotting an instance", its reminder following it.

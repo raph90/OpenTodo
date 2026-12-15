@@ -89,6 +89,15 @@ describe('placing from a card (3.1, 3.3, 3.4)', () => {
     await r.unmount()
   })
 
+  it('a right-click asks When? without a drag (the single-pointer alternative)', async () => {
+    const read = await habit('Read', {}, '08:00')
+    const r = await shell()
+    await waitFor(() => card(read)?.dataset.toPlace === '1', 'the card')
+    await act(async () => { card(read)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    await waitFor(() => !!document.querySelector('[data-testid="habit-place-when"]'), 'When?')
+    await r.unmount()
+  })
+
   it('a drop back on the strip asks nothing', async () => {
     const read = await habit('Read', {}, '08:00')
     const r = await shell()

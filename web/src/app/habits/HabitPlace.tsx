@@ -36,7 +36,13 @@ export function liftCard(seriesId: string, title: string, e: ReactPointerEvent, 
     const group = groupAt(x, y)
     if (group) when.set({ seriesId, title, at: startOfGroup(group) })
   }
-  beginDrag(e, { label: title, onStart: onLift, onDrop: (_key, x, y) => settle(x, y), onMiss: settle })
+  // Held and let go without moving, it asks "When?" in place: the drag's single-pointer alternative (accessibility-aa D3).
+  beginDrag(e, { label: title, onStart: onLift, onDrop: (_key, x, y) => settle(x, y), onMiss: settle, onHoldRelease: () => askWhen(seriesId, title) })
+}
+
+/** "When?" for a card without dragging it: a right-click or a still hold (accessibility-aa D3). */
+export function askWhen(seriesId: string, title: string): void {
+  when.set({ seriesId, title, at: startOfGroup('today') })
 }
 
 /** Place today's next unplaced time at `to`, with Undo and Every day at… (D6). */

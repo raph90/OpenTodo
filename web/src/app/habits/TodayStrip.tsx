@@ -21,7 +21,7 @@ import { dayInstances, dayShare, placeCount } from '../../lib/habitInstances'
 import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
 import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/localData'
 import { roleOf } from '../../lib/sharing'
-import { liftCard, WhenHost } from './HabitPlace'
+import { askWhen, liftCard, WhenHost } from './HabitPlace'
 import { CheckInNoteSlot } from './CheckInNoteSlot'
 import { DayMark } from './DayMark'
 import { HabitTile, tileTitle } from './HabitTile'
@@ -230,9 +230,10 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
       </button>
       )
   return (
-    <li data-strip-chip={task.id} data-hue={hue} data-to-place={toPlace || undefined}
+    <li data-strip-chip={task.id} data-hue={hue} data-to-place={toPlace || undefined} data-drag-id="habit-card"
       // A row card lifts to be placed into the day (today-habit-deck D5); the deck lifts its top card itself.
-      onPointerDown={lift && toPlace > 0 ? (e) => liftCard(task.id, task.title || t('Untitled'), e) : undefined} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
+      onPointerDown={lift && toPlace > 0 ? (e) => liftCard(task.id, task.title || t('Untitled'), e) : undefined}
+      onContextMenu={toPlace > 0 ? (e) => { e.preventDefault(); askWhen(task.id, task.title || t('Untitled')) } : undefined} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
       className={`relative flex min-w-0 rounded-card border max-md:rounded-phone-card transition-colors duration-(--duration-moment)
         ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : big ? 'items-center gap-3 px-3 py-3' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
         ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
