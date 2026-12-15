@@ -6,8 +6,6 @@ import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPerio
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import type { Goal, Task } from '../../lib/types'
 import { useHabitOptions } from '../habits/useHabitOptions'
-import { parseAway } from '../../lib/away'
-import { useUserPrefsRow } from '../../lib/localData'
 
 const EMPTY_TASKS: Task[] = []
 
@@ -20,12 +18,10 @@ export function useGoalsModel(today: string) {
   const tasks = useLiveTasks() ?? EMPTY_TASKS
   const allTasks = useTasksOfEveryWorkspace() ?? tasks
   const habitOpts = useHabitOptions()
-  const awayPref = useUserPrefsRow()?.away
-  const away = useMemo(() => parseAway(awayPref), [awayPref])
 
   const ctx = useMemo<GoalEvalContext>(() => ({
-    goals, links, entries, tasks, allTasks, projects, labels, habitOpts, away,
-  }), [goals, links, entries, tasks, allTasks, projects, labels, habitOpts, away])
+    goals, links, entries, tasks, allTasks, projects, labels, habitOpts,
+  }), [goals, links, entries, tasks, allTasks, projects, labels, habitOpts])
   const live = useMemo(() => goals.filter((g) => !g.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)), [goals])
   const open = useMemo(() => live.filter((g) => !g.done_at), [live])
   const completed = useMemo(() => live.filter((g) => g.done_at > 0), [live])

@@ -1,6 +1,7 @@
 // Change over time for habits and goals (fork: habit-goal-trends): this week so far against the
 // same days of last week, and this month so far against the same days of last month. A habit is
-// measured by its kept rate (days kept over days due; skipped and rest days count for neither),
+// measured by its kept rate (days kept over days due; a failed day is due and not kept, skipped and
+// rest days count for neither (habit-failed D3)),
 // a goal by its progress, read as of each day from the evidence dated up to it. Pure.
 import { addDaysISO, weekStartOf } from './dates'
 import { evaluateGoal, type GoalEvalContext } from './goals'
@@ -39,6 +40,8 @@ export function keptRate(series: Task, rows: readonly Task[], from: string, to: 
   let due = 0
   for (const day of habitDays(series, rows, from, to, today, opts)) {
     if (day.state === 'done' || day.state === 'tiny') { kept++; due++ }
+    // A failed day counts against the habit at once, today included (habit-failed D3).
+    else if (day.state === 'failed') due++
     // Today counts only once kept: an amount part-logged today is not yet due.
     else if ((day.state === 'partial' || day.state === 'missed') && day.date !== today) due++
   }

@@ -299,6 +299,7 @@
       "energy",
       "estimate_minutes",
       "evening",
+      "failed",
       "flow_mode",
       "habit",
       "habit_amount",

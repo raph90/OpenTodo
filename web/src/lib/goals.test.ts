@@ -531,16 +531,16 @@ describe('average goals', () => {
     expect(averageOf(s, new Map([['2026-03-01', [7.5]]]), { today: '2026-03-02', goalStart: null, goalEnd: null })).toMatchObject({ achieving: false, score: 0.5 })
   })
 
-  it('skipped days count as missed, today included, except while away (goal-live-progress D2)', () => {
+  it('skipped days are excused and failed days count as missed (habit-failed D3)', () => {
     const g = mkGoal({ id: 'eat', start_date: '2026-12-08', target_date: null } as Partial<Goal>)
     const series = mkTask({ id: 'din', habit: true, recurrence: 'every day', due: { date: '2026-12-14' } })
     const rec = (date: string, extra: Partial<Task>) => mkTask({ id: occurrenceId('din', date), series_id: 'din', due: { date }, completed_at: 100, ...extra })
     const days = [rec('2026-12-08', { tiny: true }), rec('2026-12-09', { skipped: true }), rec('2026-12-10', { tiny: true }),
-      rec('2026-12-11', { skipped: true }), rec('2026-12-12', { skipped: true }), rec('2026-12-13', {})]
+      rec('2026-12-11', { skipped: true }), rec('2026-12-12', { skipped: true, failed: true }), rec('2026-12-13', {})]
     const link: GoalLink = { id: 'l', goal_id: 'eat', target_kind: 'habit', target_id: 'din', weight: 1, position: 0, created_at: 1, deleted_at: null, _clock: {} }
     const base = ctx(g, { tasks: [series, ...days], links: [link] })
-    expect(evaluateGoal(g, base, 'whole', '2026-12-13').items[0].detail).toBe('3/6')
-    expect(evaluateGoal(g, { ...base, away: { from: '2026-12-11', to: '2026-12-12' } }, 'whole', '2026-12-13').items[0].detail).toBe('3/4')
+    // Kept 8th, 10th and 13th; failed 12th; skipped 9th and 11th left out.
+    expect(evaluateGoal(g, base, 'whole', '2026-12-13').items[0].detail).toBe('3/4')
   })
 
   it("an ended goal's window closes at its deadline (review)", () => {

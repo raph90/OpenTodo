@@ -166,6 +166,8 @@ export interface Task extends TaskFields {
    * Read it with `?? false`.
    */
   skipped?: boolean
+  /** A skipped habit record that marks the day failed (fork: habit-failed D1): it counts against the habit. */
+  failed?: boolean
   /**
    * Account id of whoever completed the task, or null when unknown (OpenSpec change
    * `completed-date-filters`, design D5). Written in the same batch as `completed_at`

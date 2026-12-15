@@ -60,7 +60,7 @@ const (
 	root   = "root-1"
 )
 
-var char = map[string]string{Blank: ".", Done: "D", Tiny: "T", Partial: "A", Skipped: "S", Missed: "M", Rest: "R", Pending: "P", Upcoming: "U"}
+var char = map[string]string{Blank: ".", Done: "D", Tiny: "T", Partial: "A", Skipped: "S", Failed: "F", Missed: "M", Rest: "R", Pending: "P", Upcoming: "U"}
 
 func entity(fields map[string]any) opsync.Entity {
 	e := opsync.Entity{}
@@ -79,7 +79,7 @@ func recordRows(seriesID string, records map[string]string) []opsync.Entity {
 			due = movedTo
 		}
 		f := map[string]any{"id": opsync.OccurrenceID(seriesID, date), "series_id": seriesID, "due": map[string]string{"date": due},
-			"completed_at": 100, "skipped": state == "skipped"}
+			"completed_at": 100, "skipped": state == "skipped" || state == "failed", "failed": state == "failed"}
 		if state == "open" {
 			f["completed_at"] = nil
 		}
