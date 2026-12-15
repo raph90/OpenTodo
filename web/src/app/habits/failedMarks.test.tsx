@@ -27,3 +27,12 @@ describe('the cross of a failed day', () => {
     await r.unmount()
   })
 })
+
+describe('a failed day over an amount (habit-failed)', () => {
+  it('shows the cross, not a partial ring, when part of the amount was logged', async () => {
+    const r = await render(<DayMark state="failed" later={false} share={3 / 8} />)
+    expect(document.querySelector('[data-ring="failed"]')).not.toBeNull()
+    expect(document.querySelector('[data-ring="partial"]')).toBeNull()
+    await r.unmount()
+  })
+})

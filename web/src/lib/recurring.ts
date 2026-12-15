@@ -209,6 +209,8 @@ export function recordFields(series: Task, date: string, now: number, today: str
     priority: series.priority, labels: [...series.labels], position: series.position,
     created_at: now, deleted_at: null, estimate_minutes: series.estimate_minutes, recurrence: null, series_id: series.id,
     ...dates, occurrence_date: date, completed_at: null, skipped: false,
+    // A habit's record says it is not failed (habit-failed), so a recreated or concurrent record converges.
+    ...(series.habit ? { failed: false } : {}),
     // Same project, same column (board-view); only sent when set.
     ...(series.section_id ? { section_id: series.section_id } : {}),
     ...(series.start === 'someday' ? { start: series.start } : {}),
@@ -292,7 +294,7 @@ export function planCompletion(
     kind: 'roll', recordId, next,
     changes: [
       // A habit's full completion says it is not the tiny version (habits-home D5), so a concurrent tiny log converges.
-      { entity: 'task', entityId: recordId, patch: { ...occurrenceFields(at, date, now, today), completed_at: now, ...(series.habit ? { tiny: false } : {}) } },
+      { entity: 'task', entityId: recordId, patch: { ...occurrenceFields(at, date, now, today), completed_at: now, ...(series.habit ? { tiny: false, failed: false } : {}) } },
       { entity: 'task', entityId: series.id, patch: withTurn(moveDates(at, next, today), at, members) },
     ],
   }
@@ -335,7 +337,7 @@ export function planSkip(series: Task, rule: Rule, now: number, today: string, t
   const move: Change = { entity: 'task', entityId: series.id, patch: moveDates(at, next, today) }
   if (!series.habit) return [move]
   return [
-    { entity: 'task', entityId: occurrenceId(series.id, date), patch: { ...occurrenceFields(at, date, now, today), completed_at: now, skipped: true } },
+    { entity: 'task', entityId: occurrenceId(series.id, date), patch: { ...occurrenceFields(at, date, now, today), completed_at: now, skipped: true, failed: false } },
     move,
   ]
 }
