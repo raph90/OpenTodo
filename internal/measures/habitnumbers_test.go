@@ -2,6 +2,7 @@ package measures
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"testing"
 
@@ -46,9 +47,7 @@ func TestHabitNumberVectors(t *testing.T) {
 	for d := h.DoneFrom; d <= h.DoneTo; d = habits.AddDays(d, 1) {
 		marks[d] = "done"
 	}
-	for d, m := range h.Records {
-		marks[d] = m
-	}
+	maps.Copy(marks, h.Records)
 	tasks := []opsync.Entity{series}
 	for d, m := range marks {
 		if m == "none" {

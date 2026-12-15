@@ -69,9 +69,9 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
       : views.map((v) => ({ id: v.id, name: v.name }))
 
   return (
-    <Dialog title={measure ? t('Edit measure') : t('New measure')} onClose={onClose} testId="measure-form">
+    <Dialog title={measure ? t('Edit measure') : t('New measure')} onClose={onClose} placement="sheet" testId="measure-form">
       <form className="space-y-4" onSubmit={submit} data-measure-form>
-        <Field label={t('Name')}><Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} placeholder={t('Body weight')} data-measure-title /></Field>
+        <Field label={t('Name')}><Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} data-measure-title /></Field>
         {/* A measure's kind decides how its readings add up, so it is chosen once. */}
         {!measure && (
           <Field label={t('Kind')}>

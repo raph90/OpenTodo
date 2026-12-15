@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -93,9 +94,7 @@ func (s *Server) handleRecordMeasure(w http.ResponseWriter, r *http.Request) {
 // agentRecordMeasureCalls is an agent token's reading: record_measure with the body.
 func agentRecordMeasureCalls(id string, body map[string]json.RawMessage) []agenttools.ToolCall {
 	args := map[string]json.RawMessage{}
-	for k, v := range body {
-		args[k] = v
-	}
+	maps.Copy(args, body)
 	if v, ok := args["value"]; ok {
 		var n float64
 		if json.Unmarshal(v, &n) == nil {

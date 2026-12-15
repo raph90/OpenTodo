@@ -39,4 +39,4 @@
 
 - [x] 7.1 `docs/measures.md` (D8) with `screens:`; one line and a link in `goals.md`; tools in `mcp.md`; commands in `cli.md`; help test that `?` on the tab and on a measure's page opens it
 - [x] 7.2 `fork/CHANGES.md` row, changelog fragment `changelog.d/Added/measures.md`; `make docs` and `make docs-check` pass
-- [ ] 7.3 `node scripts/i18n/extract.mjs --write`; `npm test` and `npm run build` in `web/`; `go test ./...`; `make check`
+- [x] 7.3 `node scripts/i18n/extract.mjs --write`; `npm test` and `npm run build` in `web/`; `go test ./...`; `make check`

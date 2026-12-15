@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -78,7 +79,7 @@ func resolveMeasure(rows []measureRow, ref string) (*measureRow, error) {
 			return r, nil
 		}
 		match := strings.HasPrefix(r.ID, ref) || strings.HasPrefix(title, q)
-		for _, w := range strings.Fields(title) {
+		for w := range strings.FieldsSeq(title) {
 			match = match || strings.HasPrefix(w, q)
 		}
 		if match {
@@ -191,8 +192,8 @@ func measuresShow(a *App, ctx context.Context, g *globalFlags, args []string) er
 		return fmt.Errorf("decode measure: %w", err)
 	}
 	fmt.Fprintf(a.Stdout, "%s  %s\n", d.Measure.Untrusted.Title, d.Measure.Display)
-	for i := len(d.Readings) - 1; i >= 0; i-- {
-		x := d.Readings[i]
+	for _, x := range slices.Backward(d.Readings) {
+
 		line := fmt.Sprintf("%s  %g", x.Date, x.Value)
 		if d.Measure.Kind == "counted" && x.Mode == "" {
 			line = fmt.Sprintf("%s  %+g", x.Date, x.Value)

@@ -1,6 +1,7 @@
 package measures
 
 import (
+	"maps"
 	"math"
 	"regexp"
 	"strconv"
@@ -86,9 +87,7 @@ func asOf(id string, series opsync.Entity, tasks, tallies []opsync.Entity, date 
 	}
 	if opsync.IsNull(series["due"]) || jsonInto(series["due"], &due) != nil || due.Date >= next {
 		s = opsync.Entity{}
-		for k, v := range series {
-			s[k] = v
-		}
+		maps.Copy(s, series)
 		s["due"] = opsync.JSONOf(map[string]string{"date": next})
 	}
 	var ts []opsync.Entity

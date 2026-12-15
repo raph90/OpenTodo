@@ -20,8 +20,10 @@ export function periodName(weeks: number): string {
 }
 
 /** A sparkline of the period's values, hidden from assistive technology (the row says the value and change). */
-export function Sparkline({ values }: { values: readonly number[] }) {
-  if (values.length < 2) return <span className="w-16 shrink-0" aria-hidden="true" />
+export function Sparkline({ values: given }: { values: readonly number[] }) {
+  if (given.length === 0) return <span className="w-16 shrink-0" aria-hidden="true" />
+  // One value draws flat, so every row keeps its line.
+  const values = given.length === 1 ? [given[0], given[0]] : given
   const lo = Math.min(...values)
   const range = Math.max(...values) - lo || 1
   const points = values.map((v, i) => `${(i / (values.length - 1)) * 64},${18 - ((v - lo) / range) * 16}`).join(' ')
@@ -62,7 +64,7 @@ function MeasureRow({ row, today, weeks }: { row: RowData; today: string; weeks:
           )}
         </span>
         <Sparkline values={measureSpark(m.kind, readings, today, weeks, addDaysISO)} />
-        <span className="shrink-0 text-end text-body font-medium tabular-nums text-strong sm:w-24" data-measure-value>{value ?? '–'}</span>
+        <span className="w-20 shrink-0 text-end text-body font-medium tabular-nums text-strong sm:w-24" data-measure-value>{value ?? '–'}</span>
         <Icon name="chevron-right" size="sm" className="shrink-0 text-faint rtl:-scale-x-100" />
       </button>
     </li>

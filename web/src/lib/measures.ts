@@ -7,8 +7,6 @@ import { habitNumberSeries, parseHabitRef } from './habitNumbers'
 import type { HabitOptions } from './habits'
 import type { Goal, GoalMetricEntry, Measure, Task } from './types'
 
-export type MeasureKind = 'read' | 'counted' | 'automatic'
-export type MeasureFormat = 'number' | 'duration' | 'percent'
 
 /** A goal's metric_measure_id that names a habit number, not a measure (D5). */
 export function isHabitNumber(ref: string | null | undefined): boolean {
@@ -17,11 +15,6 @@ export function isHabitNumber(ref: string | null | undefined): boolean {
 
 const byTime = (a: GoalMetricEntry, b: GoalMetricEntry) =>
   (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at
-
-/** A measure's live readings, oldest first (date, then when recorded). */
-export function liveReadings(measureId: string, entries: readonly GoalMetricEntry[]): GoalMetricEntry[] {
-  return entries.filter((e) => e.measure_id === measureId && !e.deleted_at && e.date).sort(byTime)
-}
 
 /**
  * A goal's measure's readings, with the goal's entries not yet tagged with a
@@ -209,12 +202,17 @@ export function measureChange(m: Pick<Measure, 'kind' | 'direction'>, readings: 
   return { delta, better: m.direction === 'down' ? delta < 0 : delta > 0 }
 }
 
-/** The measure's value at the end of each day of the period, for its sparkline; days before its first reading are left out. */
+/** The measure's value at the period's start and after each reading in it, for its sparkline (the chart's line shape). */
 export function measureSpark(kind: string, readings: readonly GoalMetricEntry[], today: string, weeks: number, addDays: (d: string, n: number) => string): number[] {
-  const out: number[] = []
-  for (let i = 7 * weeks - 1; i >= 0; i--) {
-    const v = measureValueAt(kind, readings, addDays(today, -i))
-    if (v !== null) out.push(v)
+  const from = addDays(today, -7 * weeks)
+  const start = measureValueAt(kind, readings, from)
+  const out = start === null ? [] : [start]
+  let value = start
+  for (const r of readings) {
+    const d = r.date ?? ''
+    if (d <= from || d > today) continue
+    value = kind === 'counted' ? (r.mode === 'set' ? r.value : (value ?? 0) + r.value) : r.value
+    out.push(value)
   }
   return out
 }
@@ -222,8 +220,6 @@ export function measureSpark(kind: string, readings: readonly GoalMetricEntry[],
 // ---- automatic measures (D4): the sources the server's daily job counts ----
 
 export const AUTO_SOURCES = ['inbox', 'overdue', 'open', 'done7', 'share7', 'minutes7', 'since'] as const
-export type AutoSource = typeof AUTO_SOURCES[number]
-export const AUTO_SCOPES = ['all', 'project', 'label', 'view'] as const
 /** Sources counted in a scope: Inbox has none, and since counts a habit. */
 export const SCOPED_SOURCES: readonly string[] = ['overdue', 'open', 'done7', 'share7', 'minutes7']
 

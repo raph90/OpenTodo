@@ -12,7 +12,7 @@ import { currentLocale, t } from '../../lib/i18n'
 import { deleteMeasure, deleteReading, recordReading } from '../../lib/measureActions'
 import { formatMeasure, measureChange, measureReadings, measureValueAt, parseMeasure, runningValues, shownAs } from '../../lib/measures'
 import type { GoalMetricEntry, Measure } from '../../lib/types'
-import { Button, EmptyState, ErrorText, Input, PageBody, PageHeader } from '../../ui'
+import { Button, EmptyState, ErrorText, Input, MenuItem, PageBody, PageHeader } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
@@ -26,9 +26,6 @@ type Shown = Pick<Measure, 'kind' | 'direction' | 'unit' | 'format' | 'places'>
 
 const CHART_DAYS = 90
 
-function kindName(kind: string): string {
-  return kind === 'counted' ? t('Running total') : kind === 'automatic' ? t('From tasks') : t('Reading')
-}
 
 /** The hint a value field shows: its unit, or how to write it. */
 function placeholder(m: Shown): string {
@@ -164,37 +161,37 @@ export function MeasurePage({ id }: { id: string }) {
   return (
     <PageBody width="wide" data-measure-page={id}>
       <PageHeader title={title} back={back} help="measures"
-        actions={measure && (
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setEditing(true)} data-measure-edit>{t('Edit')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => act(deleteMeasure(measure).then((undo) => {
+        overflow={measure && (
+          <>
+            <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-measure-edit />
+            <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteMeasure(measure).then((undo) => {
               showUndoToast(t('Deleted {title}', { title: measure.title }), undo)
               navigate({ view: 'goals', tab: 'measures' })
-            }))}>{t('Delete')}</Button>
-          </div>
+            }))} />
+          </>
         )} />
 
-      <dl className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <dl className={`mb-6 grid grid-cols-1 gap-3 ${usedBy.length ? 'sm:grid-cols-2' : ''}`}>
         <div className="surface-card p-3" data-measure-fact="value">
-          <dt className="text-meta text-muted">{t('Value')}</dt>
+          <dt className="sr-only">{t('Value')}</dt>
           <dd className="text-display tabular-nums text-strong" data-measure-now>{now === null ? '–' : formatMeasure(m, now, locale)}</dd>
           {change.delta !== null && change.delta !== 0 && (
             <dd className={`text-meta tabular-nums ${change.better ? 'text-success' : 'text-danger'}`}>
               {t('{change} over {period}', { change: `${change.delta > 0 ? '+' : '−'}${formatMeasure(m, Math.abs(change.delta), locale)}`, period: periodName(4) })}
             </dd>
           )}
-          <dd className="text-meta text-muted">
-            {measure?.kind === 'automatic' ? sourceName(measure.auto_source) : ref ? t('From {habit}', { habit: series!.title }) : kindName(m.kind)}
-          </dd>
+          {(measure?.kind === 'automatic' || ref) && (
+            <dd className="text-meta text-muted">{measure?.kind === 'automatic' ? sourceName(measure.auto_source) : t('From {habit}', { habit: series!.title })}</dd>
+          )}
         </div>
-        <div className="surface-card p-3" data-measure-fact="used-by">
+        {usedBy.length > 0 && <div className="surface-card p-3" data-measure-fact="used-by">
           <dt className="text-meta text-muted">{t('Used by')}</dt>
-          {usedBy.length === 0 ? <dd className="text-body text-muted">{t('No goals')}</dd> : usedBy.map((g) => (
+          {usedBy.map((g) => (
             <dd key={g.id}>
               <button type="button" className="truncate text-body text-default underline-offset-2 hover:underline" onClick={() => navigate({ view: 'goals', id: g.id })}>{g.title}</button>
             </dd>
           ))}
-        </div>
+        </div>}
       </dl>
 
       {editable && <div className="mb-6"><RecordForm measure={measure!} m={m} today={today} /></div>}
