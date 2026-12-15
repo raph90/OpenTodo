@@ -18,6 +18,7 @@ import { completeWithUndo } from '../undoable'
 import { act } from '../actionError'
 import { formatTime, resizeZone } from './grid'
 import { useGridScale } from './gridScale'
+import { byTouch } from './tapTask'
 import { SlotDetails } from './SlotDetails'
 import { openProjection } from './projections'
 
@@ -168,7 +169,8 @@ function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: s
   return (
     <li>
       <div data-drag-id="calendar-block" data-slot-habit={h.id} data-cal-id={h.id} data-done={done || undefined} data-skipped={skipped || undefined}
-        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag} onDoubleClick={open}>
+        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag}
+        onClick={(e) => { if (byTouch(e)) open() }} onDoubleClick={open}>
         <button type="button" data-slot-habit-check aria-label={check ? t('Check in {title}', { title }) : title} disabled={!check} aria-pressed={done}
           className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-focus ${done ? 'border-transparent bg-hue-solid text-on-accent' : 'border-current'} ${check ? 'cursor-pointer' : 'cursor-default'}`}
           onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); check?.() }}>
@@ -199,6 +201,7 @@ function SlotRow({ task, tabIndex, onKeyDown, onFocus, onOpen, onDragStart }: {
         className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus"
         onKeyDown={onKeyDown} onFocus={onFocus}
         onPointerDown={(e) => { e.stopPropagation(); if (!done) onDragStart(e, { taskId: task.id, kind: 'move' }) }}
+        onClick={(e) => { if (byTouch(e)) onOpen(task.id) }}
         onDoubleClick={() => onOpen(task.id)}>
         <span aria-hidden data-slot-check className={`inline-flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full border ${done ? 'border-transparent bg-hue-solid text-on-accent' : 'border-current'}`}
           onClick={(e) => { e.stopPropagation(); act(completeWithUndo(task.id, !done)) }}>

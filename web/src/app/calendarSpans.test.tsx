@@ -13,6 +13,7 @@ import { getTask } from '../lib/localData'
 import { createProject, createTask, resetDeviceId } from '../lib/ops'
 import { click, flush, key, render, waitFor } from '../ui/test-utils'
 import { useBulkToast } from './bulk/toastStore'
+import { openedTask, resetTaskPage } from './taskPage.testkit'
 import { CalendarView } from './CalendarView'
 import { MonthView } from './MonthView'
 import { PlanView } from './PlanView'
@@ -75,6 +76,18 @@ async function drag(el: Element, over: string) {
 }
 
 describe('Spans in the calendar', () => {
+  it('one tap opens a multi-day task on a phone', async () => {
+    viewport(390)
+    const id = await trip()
+    const r = await render(<CalendarView mode="day" date="2026-11-04" />)
+    const row = () => bars(r.container, id)[0]
+    await waitFor(() => !!row(), 'the task')
+    await act(async () => { row()!.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch' })) })
+    expect(openedTask()).toBe(id)
+    await r.unmount()
+    resetTaskPage()
+  })
+
   it('Week draws one bar across the days it covers in the task style, never in the lane or on the grid', async () => {
     const travel = await createProject({ name: 'Travel', color: 'blue' })
     const id = await trip({ project_id: travel })

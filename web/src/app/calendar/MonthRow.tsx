@@ -2,7 +2,7 @@
 // out of MonthView: time, title, priority and the deadline diamond; a span shows its
 // range (multi-day-tasks D8) and a date-only row its trailing end, which makes it a
 // span when dragged (D2).
-import { tapTask } from './doubleTap'
+import { tapTask } from './tapTask'
 import { formatTime } from '../../lib/dates'
 import { use } from 'react'
 import { beginDrag } from '../../lib/dnd'
