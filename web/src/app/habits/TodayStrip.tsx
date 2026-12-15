@@ -22,10 +22,12 @@ import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
 import { useHabitInstances, useRemindersOf } from '../../lib/localData'
 import { CheckInNoteSlot } from './CheckInNoteSlot'
 import { DayMark } from './DayMark'
+import { HabitTile, tileTitle } from './HabitTile'
 import { useHabitOptions } from './useHabitOptions'
 import { habitTrends, type Trend } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { useSeenOpen } from './DoneToday'
+import { deckCount, HabitDeck } from './HabitDeck'
 
 /** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
 const EMOJI_START = /^\p{Extended_Pictographic}/u
@@ -102,12 +104,14 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   // that card stays, to take back or add a note to, until Today opens again (fork: habits-done-today).
   const strip = useMemo(() => stripHabits(tasks, today).filter((h) => taskOn(h.task, 'habits')), [tasks, today, taskOn])
   const seen = useSeenOpen(useMemo(() => strip.filter((h) => !h.kept && !h.skipped).map((h) => h.task.id), [strip]))
-  const habits = useMemo(() => strip.filter((h) => (!h.kept && !h.skipped) || seen.has(h.task.id)), [strip, seen])
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<{ width: number; rem: number }>({ width: 0, rem: 16 })
+  // A narrow list is one deck (today-habit-deck D1): a habit kept, skipped or failed today stays in it, behind the ones due, until the day ends.
+  const deck = size.width > 0 && size.width < STACK_BELOW_REM * size.rem
+  const habits = useMemo(() => strip.filter((h) => deck || (!h.kept && !h.skipped) || seen.has(h.task.id)), [strip, seen, deck])
   const opts = useHabitOptions()
   const rowsOf = useMemo(() => habitRowsOf(tasks), [tasks])
   const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
-  const box = useRef<HTMLUListElement>(null)
-  const [size, setSize] = useState<{ width: number; rem: number }>({ width: 0, rem: 16 })
   const any = habits.length > 0
   useLayoutEffect(() => {
     const el = box.current
@@ -136,7 +140,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   })), [habits, rowsOf, today, opts, colours, reminders, records])
   if (!any) return null
   // Before the first measure (and in tests without layout) every card is drawn, wide.
-  const grid = size.width > 0 ? stripGrid(size.width, size.rem, cards.length) : null
+  const grid = size.width > 0 && !deck ? stripGrid(size.width, size.rem, cards.length) : null
   const shown = grid ? cards.slice(0, grid.shown) : cards
   const more = cards.length - shown.length
   const stacked = grid?.stacked ?? false
@@ -144,12 +148,21 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   const measured = !stacked && shown.some((c) => cardMeasure(c.stats, c.task.habit_unit))
   const columns = grid ? stripColumns(grid, more) : undefined
   const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+  const deckCards = cards.map((c) => ({ id: c.task.id, settled: c.kept || c.skipped, title: c.task.title || t('Untitled') }))
   return (
     <>
     <section aria-label={t('Habits')} className="mb-4 px-2 max-md:px-0" data-today-habits data-stacked={stacked || undefined}>
-      <button type="button" onClick={() => navigate({ view: 'habits' })} data-strip-habits
-        className={`mb-1.5 rounded-control text-meta max-md:mx-2 font-medium text-muted hover:text-default ${focus}`}>{t('Habits')}</button>
-      <ul ref={box} className="grid gap-2" style={columns ? { gridTemplateColumns: columns } : { gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)' }} data-strip>
+      <div className="mb-1.5 flex items-baseline gap-2 max-md:mx-2">
+        <button type="button" onClick={() => navigate({ view: 'habits' })} data-strip-habits
+          className={`rounded-control text-meta font-medium text-muted hover:text-default ${focus}`}>{t('Habits')}</button>
+        {deck && <span aria-hidden className="text-meta text-muted tabular-nums" data-deck-count>{deckCount(deckCards)}</span>}
+      </div>
+      <div ref={box}>
+      {deck ? (
+        <HabitDeck cards={deckCards} today={today}
+          render={(id) => { const c = cards.find((x) => x.task.id === id); return c ? <HabitCard {...c} stacked={false} measured big /> : null }} />
+      ) : (
+      <ul className="grid gap-2" style={columns ? { gridTemplateColumns: columns } : { gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)' }} data-strip>
         {shown.map((c) => <HabitCard key={c.task.id} {...c} stacked={stacked} measured={measured} />)}
         {more > 0 && (
           <li data-strip-chip="more" className="flex">
@@ -159,6 +172,8 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
           </li>
         )}
       </ul>
+      )}
+      </div>
     </section>
     {/* "How did it go?" under the strip for the habit just checked in (habit-notes D2). */}
     {habits.map(({ task }) => <CheckInNoteSlot key={task.id} seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} className="-mt-2 mb-4 max-w-md px-2" />)}
@@ -188,8 +203,9 @@ function cardMeasure(stats: HabitStats | null, unit?: string): string | null {
  * the check-in back (habits-complete D4); an amount habit's mark keeps adding and fills
  * by its share. The title's button covers the rest of the card and opens the habit.
  */
-function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, state, hue }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; trend: Trend; state: DayState; hue: string }) {
-  const title = task.title || t('Untitled')
+function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, state, hue, big = false }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; trend: Trend; state: DayState; hue: string; big?: boolean }) {
+  // `big`: the deck's card (today-habit-deck D1): the habit's tile, the title without its leading emoji, and a large ring at the end.
+  const title = big ? tileTitle(task, t('Untitled')) : task.title || t('Untitled')
   const amount = habitGoal(task) > 0
   // A habit made of instances fills by the share done and reads "1/3"; its mark checks in the next pending one (habit-times D6).
   const share = amount && stats?.goal ? Math.min(1, (stats.amount ?? 0) / stats.goal) : day?.done ? day.done / day.total : undefined
@@ -197,20 +213,22 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
   const check = () => act(day ? checkInInstanceWithUndo(task.id, null) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
   const emojiTitle = EMOJI_START.test(title)
   const mark: DayState = kept || skipped ? state : 'pending'
-  return (
-    <li data-strip-chip={task.id} data-hue={hue} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
-      className={`relative flex min-w-0 rounded-card border max-md:rounded-phone-card transition-colors duration-(--duration-moment)
-        ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
-        ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
-      {/* A skip has no check-in to take back here: the mark only shows it; Undo or the habit's page changes it (fork: habit-skip-card). */}
-      {skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size="lg" /><span className="sr-only">{mark === 'failed' ? t('Failed') : t('Skipped')}</span></span> : (
+  // A skip has no check-in to take back here: the mark only shows it; Undo or the habit's page changes it (fork: habit-skip-card).
+  const ringEl = skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size={big ? 'xl' : 'lg'} /><span className="sr-only">{mark === 'failed' ? t('Failed') : t('Skipped')}</span></span> : (
       <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
         onClick={check}
         className={`touch-target relative z-1 flex shrink-0 items-center justify-center rounded-full ${kept ? '[&>span]:ring-2 [&>span]:ring-surface' : ''} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&>[data-ring=due]]:hover:bg-hue-soft`}>
-        <DayMark state={mark} later={false} share={share} size="lg" />
+        <DayMark state={mark} later={false} share={share} size={big ? 'xl' : 'lg'} />
       </button>
-      )}
+      )
+  return (
+    <li data-strip-chip={task.id} data-hue={hue} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
+      className={`relative flex min-w-0 rounded-card border max-md:rounded-phone-card transition-colors duration-(--duration-moment)
+        ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : big ? 'items-center gap-3 px-3 py-3' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
+        ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
+      {big && <span className="relative z-1 shrink-0"><HabitTile series={task} /></span>}
+      {!big && ringEl}
       <div className={`flex min-w-0 flex-col ${stacked ? 'w-full items-center text-center' : 'flex-1'}`}>
         {/* The card's own target: the title's button stretches over it (the mark sits above). */}
         <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-strip-open
@@ -229,6 +247,7 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
         ) : stacked ? <TrendChange trend={trend} span="week" />
           : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
       </div>
+      {big && ringEl}
     </li>
   )
 }

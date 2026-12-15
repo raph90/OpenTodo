@@ -78,7 +78,7 @@
 - The deck takes the strip's place above the list. It adds no chrome row and no task property, and it scrolls with the list, adding no scroll region.
 - The deck's count sits in the existing "Habits" link row.
 - The Skipped / Failed group is a folded group at the end of the list, like Done today, so it adds no chrome row and no scroll region.
-- No new shortcut. The deck's Left and Right arrows act only while it has focus, through the registry's scoped keys.
+- No new shortcut. The deck's Left and Right arrows act only while the deck itself has focus, as a widget's own arrow keys (like a list's), so the shortcut registry gains no entry.
 
 **Data model.** No new field.
 - An untimed habit's placement uses `habit_instance` with `time: ""`.

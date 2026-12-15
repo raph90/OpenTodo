@@ -81,6 +81,15 @@ export const TodayStrip: StoryObj = {
   render: () => <div className="-m-4 bg-canvas"><TaskListView route={{ view: 'today' }} /></div>,
 }
 
+/** Today's habits as a deck on a phone (today-habit-deck D1): the top card, two behind it and "N left". */
+export const TodayDeck: StoryObj = {
+  ...withSeed(async () => {
+    await seedHabits()
+    await createTask({ title: 'Send the invoice', due: { date: TODAY } })
+  }),
+  render: () => <div className="-m-4 w-[375px] bg-canvas"><TaskListView route={{ view: 'today' }} /></div>,
+}
+
 const week = (states: DayState[]): DayCell[] => states.map((state, i) => ({ date: addDaysISO(TODAY, i - 6), state, today: i === 6 }))
 
 /** Every state of the thread: done and joined, tiny, a dotted skip, a miss, two misses (thin), and today's ring and filled mark. */

@@ -15,20 +15,20 @@
 
 ## 2. The deck on a phone
 
-- [ ] 2.1 `HabitDeck` in `web/src/app/habits/`, rendered by `TodayStrip` below 30 rem in place of the stacked row:
+- [x] 2.1 `HabitDeck` in `web/src/app/habits/`, rendered by `TodayStrip` below 30 rem in place of the stacked row:
   - the top card, two peeking cards, and "N left" / "All done" in the Habits link row;
   - due habits first, then kept ones;
   - the swipe order kept in memory per logical day.
 
   Verify with `habitDeck.test.tsx` (order, count, a kept habit moving back) and a story at 375 px.
-- [ ] 2.2 Swipe (D2):
+- [x] 2.2 Swipe (D2):
   - a direction lock at 8 px with `pan-y`;
   - past 35% of the card's width, or a flick, sends the card to the back; less settles it;
   - no write;
   - reduced motion skips the animation.
 
   Verify with pointer-event tests in `habitDeck.test.tsx`, and check that nothing reaches `mutate()`.
-- [ ] 2.3 The ring and the open button behave exactly as on a card. Previous and Next work for assistive technology, and Left and Right work on the focused deck through the shortcut registry. Verify with tests that the ring checks in with Undo, the title opens the habit page, and Next reads the next name and the count; then run `make ui-lint`.
+- [x] 2.3 The ring and the open button behave exactly as on a card. Previous and Next work for assistive technology, and Left and Right work on the focused deck. Verify with tests that the ring checks in with Undo, the title opens the habit page, and Next reads the next name and the count; then run `make ui-lint`.
 
 ## 3. Lifting and dropping a card
 
