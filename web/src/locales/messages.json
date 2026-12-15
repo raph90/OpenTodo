@@ -1673,6 +1673,9 @@
     "web/src/app/surfaces/useTodayView.ts",
     "web/src/app/themes/ThemePreview.tsx"
   ],
+  "All done": [
+    "web/src/app/habits/HabitDeck.tsx"
+  ],
   "All done for today.": [
     "web/src/app/Briefing.tsx"
   ],
@@ -3189,6 +3192,7 @@
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
+    "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/locations/LocationEditor.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/noteCommentsView.tsx",
@@ -5764,6 +5768,7 @@
     "web/src/app/desk/FormShareDialog.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
+    "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/notes/VoiceNoteDialog.tsx",
     "web/src/app/objectives/ReviewObjectives.tsx",
     "web/src/app/review/StatsView.tsx",
@@ -6679,6 +6684,7 @@
     "web/src/lib/recurrenceWords.ts"
   ],
   "Every day at {time}": [
+    "web/src/app/habits/HabitPlace.tsx",
     "web/src/lib/backups.ts"
   ],
   "Every day still has room.": [
@@ -8286,6 +8292,7 @@
   "Habits": [
     "web/src/app/Sidebar.tsx",
     "web/src/app/SpaceSwitch.tsx",
+    "web/src/app/habits/HabitDeck.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -11654,6 +11661,9 @@
   "Next due": [
     "web/src/app/ProjectsTable.tsx"
   ],
+  "Next habit": [
+    "web/src/app/habits/HabitDeck.tsx"
+  ],
   "Next month": [
     "web/src/app/HabitHistory.tsx",
     "web/src/app/MonthView.tsx",
@@ -14649,6 +14659,9 @@
   ],
   "Previous day or week": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "Previous habit": [
+    "web/src/app/habits/HabitDeck.tsx"
   ],
   "Previous month": [
     "web/src/app/HabitHistory.tsx",
@@ -18016,6 +18029,9 @@
     "web/src/app/today/DayEntryRow.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
+  ],
+  "Skipped / Failed": [
+    "web/src/app/habits/DoneToday.tsx"
   ],
   "Skipped {day}: the mail server could not be reached for six hours": [
     "web/src/app/DigestCard.tsx"
@@ -23239,6 +23255,9 @@
   "When off, nobody can add files or links; existing ones stay and can still be opened.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "When?": [
+    "web/src/app/habits/HabitPlace.tsx"
+  ],
   "Where": [
     "web/src/app/IssueEditor.tsx",
     "web/src/app/TriageBar.tsx",
@@ -24511,6 +24530,9 @@
   ],
   "decided, not moved yet": [
     "web/src/app/review/CloseDay.tsx"
+  ],
+  "deck": [
+    "web/src/app/habits/HabitDeck.tsx"
   ],
   "declined on the device": [
     "web/src/app/auditFormat.ts"
@@ -27865,6 +27887,7 @@
     "web/src/app/ProjectsTable.tsx"
   ],
   "{n} left": [
+    "web/src/app/habits/HabitDeck.tsx",
     "web/src/app/review/ReviewProgress.tsx",
     "web/src/app/surfaces/todayView.ts",
     "web/src/phone/components/TodayGlance.tsx"
@@ -27963,6 +27986,9 @@
   ],
   "{n} to create": [
     "web/src/app/ImportScreen.tsx"
+  ],
+  "{n} to place": [
+    "web/src/app/habits/TodayStrip.tsx"
   ],
   "{n} to sort": [
     "web/src/app/surfaces/useListView.ts",
@@ -28170,6 +28196,12 @@
   "{title} and its history move to the Trash.": [
     "web/src/app/habits/HabitPage.tsx"
   ],
+  "{title} at {time}": [
+    "web/src/lib/habitInstanceActions.ts"
+  ],
+  "{title} at {time} today": [
+    "web/src/app/habits/HabitPlace.tsx"
+  ],
   "{title} calendar": [
     "web/src/app/MonthView.tsx",
     "web/src/app/calendar/MonthDensityCells.tsx",
@@ -28181,6 +28213,9 @@
   "{title} could not be saved to your calendar": [
     "web/src/app/calendar/eventActions.ts",
     "web/src/lib/calendarEventEdits.ts"
+  ],
+  "{title} every day at {time}": [
+    "web/src/lib/habitActions.ts"
   ],
   "{title} hidden": [
     "web/src/app/calendar/HideEvent.tsx"
@@ -28203,6 +28238,12 @@
   ],
   "{title} left today’s focus.": [
     "web/src/lib/focusEdit.ts"
+  ],
+  "{title} today at": [
+    "web/src/app/habits/HabitPlace.tsx"
+  ],
+  "{title} {from} moved to {time}": [
+    "web/src/app/habits/HabitPlace.tsx"
   ],
   "{title}, open task": [
     "web/src/app/Briefing.tsx"
