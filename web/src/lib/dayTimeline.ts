@@ -68,8 +68,10 @@ export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>,
       continue
     }
     // An untimed habit placed today stands at its placed time (today-habit-deck D3).
-    const at = time ? (instances?.moved ? instances.moved(task.id, time) : time) : instances?.moved?.(task.id, '') || null
-    if (at || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time: at, part, kept: kept.has(task.id), task })
+    const placed = time ? null : instances?.moved?.(task.id, '') || null
+    const at = time ? (instances?.moved ? instances.moved(task.id, time) : time) : placed
+    // Placed today, it sits in the part of its placed time; its own part stays for other days.
+    if (at || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time: at, part: placed ? null : part, kept: kept.has(task.id), task })
   }
   return out
 }

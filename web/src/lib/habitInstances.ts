@@ -157,7 +157,8 @@ export function withShares(cells: DayCell[], series: Task, times: readonly strin
  * skipped (the habit stands on another day), or that time was already placed.
  */
 export function placeTarget(series: Pick<Task, 'id' | 'habit' | 'habit_amount' | 'habit_times' | 'due' | 'completed_at' | 'deleted_at'>, times: readonly string[], records: readonly HabitInstance[], today: string): string | null {
-  if (!series.habit || series.completed_at || series.deleted_at || series.due?.date !== today) return null
+  // A series standing on a missed day is still today's to place (stripHabits keeps it); a later one is not.
+  if (!series.habit || series.completed_at || series.deleted_at || !series.due?.date || series.due.date > today) return null
   if (hasInstances(series, times)) {
     const set = [...times].sort()
     const list = dayInstances(series.id, today, times, records)

@@ -5,7 +5,7 @@ import { checkIn, everyDayAt, skipToday } from './habitActions'
 import { checkInInstance, placeHabit } from './habitInstanceActions'
 import { dayInstances, movedTimes, placeCount } from './habitInstances'
 import { habitTimesOf } from './habitTimes'
-import { habitEntries } from './dayTimeline'
+import { entryPart, habitEntries } from './dayTimeline'
 import { createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
 import { undoBatch } from './undo'
 import type { Task } from './types'
@@ -113,6 +113,35 @@ describe('placing other habits (1.1, 1.2, 1.3)', () => {
     const id = await habit('Read', { project_id: 'p1' }, '08:00')
     await db.memberships.put({ projectId: 'p1', role: 'viewer', ownerId: 'other', members: [] })
     expect(await placeHabit(id, '10:00', o)).toBeNull()
+  })
+})
+
+describe('review fixes', () => {
+  it('placing at its own time records it, so the next drag takes the next time', async () => {
+    const id = await habit('Vitamins', { habit_times: ['09:00', '13:00'] }, '09:00')
+    const r = await placeHabit(id, '09:00', o)
+    expect(r?.from).toBe('09:00')
+    expect(await count(id)).toBe(1)
+    expect((await placeHabit(id, '14:00', o))?.from).toBe('13:00')
+  })
+
+  it('a habit standing on a missed day is still placed today, its past day untouched', async () => {
+    const id = await createTask({ title: 'Read', due: { date: '2026-11-24', time: '08:00' }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    expect(await count(id)).toBe(1)
+    const r = await placeHabit(id, '10:00', o)
+    expect(r?.from).toBe('08:00')
+    expect(movedTimes(await records(), TODAY)(id, '08:00')).toBe('10:00')
+    expect((await row(id)).due).toEqual({ date: '2026-11-24', time: '08:00' })
+  })
+
+  it('an untimed Morning habit placed at 16:30 sits in the Afternoon today', async () => {
+    const id = await habit('Journal', { day_part: 'morning' })
+    await placeHabit(id, '16:30', o)
+    const moved = movedTimes(await records(), TODAY)
+    const [entry] = habitEntries([await row(id)], new Set(), { moved, timesOf: () => [], doneOf: () => 0 })
+    expect(entryPart(entry, true)).toBe('afternoon')
+    expect((await row(id)).day_part).toBe('morning')
   })
 })
 

@@ -112,14 +112,14 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   if (!separate) {
     // One check-in, possibly several reminders. Move only this firing. The relative
     // offset stays intact so reminderFollowUps restores the schedule on rollover.
-    if (!due?.time || due.date !== today) return null
+    if (!due?.time || due.date > today) return null
     const changes = [planInstance(target, seriesId, today, { moved_to: to === time ? null : to }, now)]
     const k = scheduled.indexOf(time)
     const id = k === 0 ? habitReminderId(seriesId) : habitExtraReminderId(seriesId, k)
     for (const r of reminders) {
       if (r.deleted_at || r.kind !== 'relative' || (scheduled.length > 1 && r.id !== id)) continue
       const offset = (r.offset_minutes ?? 0) - (minutesOf(time) - minutesOf(due.time))
-      const fire = relativeFireAt({ ...due, time: to }, offset)
+      const fire = relativeFireAt({ ...due, date: today, time: to }, offset)
       changes.push({ entity: 'reminder', entityId: r.id, patch: { fire_at: fire, delivered_at: null, dismissed_at: fire !== null && fire <= now ? now : null } })
     }
     return applyChanges(changes, t('Moved to {time}', { time: to }))
@@ -146,8 +146,15 @@ export async function placeHabit(seriesId: string, to: string, o: Opts = {}): Pr
   const replace = !s.series.due?.time && !s.times.length && s.records.some((r) => r.id === placedId && !r.deleted_at && r.moved_to && r.outcome === 'open')
   const from = replace ? '' : placeTarget(s.series, s.times, s.records, today)
   if (from === null) return null
-  if (from !== '') {
+  if (from !== '' && from !== to) {
     const r = await moveInstance(seriesId, from, to, { today, now })
+    return r ? { ...r, from } : null
+  }
+  if (from !== '') {
+    // Placed at its own time: recorded as placed, so the next drag takes the next time (the calendar's move back still clears it).
+    const target = s.list.find((i) => i.time === from) ?? dayInstances(seriesId, today, [from], s.records)[0]
+    if (!target) return null
+    const r = await applyChanges([planInstance(target, seriesId, today, { moved_to: to }, now)], t('{title} at {time}', { title: s.series.title, time: to }))
     return r ? { ...r, from } : null
   }
   const record = s.records.find((r) => r.id === placedId && !r.deleted_at) ?? null

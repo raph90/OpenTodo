@@ -9,8 +9,8 @@ import { t } from '../../lib/i18n'
 import { resettable } from '../../lib/moduleState'
 
 /** The pile's order on one day, top first. */
-let saved: { day: string; ring: string[] } = { day: '', ring: [] }
-resettable('habits.deckOrder', () => { saved = { day: '', ring: [] } })
+let saved: { day: string; ring: string[]; settled: string } = { day: '', ring: [], settled: '' }
+resettable('habits.deckOrder', () => { saved = { day: '', ring: [], settled: '' } })
 
 /** Past this share of the card's width, or a flick, a swipe sends the card back (D2). */
 const SEND_SHARE = 0.35
@@ -56,15 +56,17 @@ export function HabitDeck({ cards, today, render, lift }: {
   const order = deckOrder(cards, ring)
   const top = order[0]
   const commit = (next: string[]) => {
-    saved = { day: today, ring: next }
+    saved = { day: today, ring: next, settled: wasSettled.current }
     setRing(next)
   }
   // A card that settles today (kept, skipped, failed) goes to the back, so the next one due is on top.
   const settled = cards.filter((c) => c.settled).map((c) => c.id).join()
-  const wasSettled = useRef(settled)
+  // Seen last time the deck was open today, so a check-in made elsewhere still sends its card back.
+  const wasSettled = useRef(saved.day === today ? saved.settled : settled)
   useEffect(() => {
     const before = new Set(wasSettled.current.split(','))
     wasSettled.current = settled
+    if (saved.day === today) saved = { ...saved, settled }
     const fresh = settled ? settled.split(',').filter((id) => !before.has(id)) : []
     if (!fresh.length) return
     const ids = deckOrder(cards, ring).map((c) => c.id)
@@ -106,7 +108,8 @@ export function HabitDeck({ cards, today, render, lift }: {
   const up = (e: ReactPointerEvent<HTMLUListElement>) => {
     const d = drag.current
     drag.current = null
-    if (!d?.locked) { setDx(0); return }
+    // Handed over to placing (a lift), the press is no swipe.
+    if (!d?.locked || d.dead) { setDx(0); return }
     swipedNow.current = true
     const mx = e.clientX - d.x
     const speed = Math.abs(mx) / Math.max(1, performance.now() - d.t)

@@ -24,7 +24,9 @@ export function groupAt(x: number, y: number, doc: Document = document): string 
   const el = doc.elementFromPoint?.(x, y)
   if (!(el instanceof Element) || el.closest('[data-today-habits], [role="dialog"]')) return null
   const group = el.closest<HTMLElement>('[data-group]')?.dataset.group
-  return group && group !== 'done' ? group : null
+  if (group) return group !== 'done' ? group : null
+  // A Today with no groups yet (only untimed habits): its empty list takes the card, at 09:00.
+  return !doc.querySelector('[data-group]') && el.closest('main') ? 'today' : null
 }
 
 interface WhenTarget { seriesId: string; title: string; at: string }

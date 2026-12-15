@@ -139,4 +139,36 @@ describe('the deck on Today (2.1 to 2.3)', () => {
     await waitFor(() => !!document.querySelector('[data-testid="habit-place-when"]'), 'When?')
     await r.unmount()
   })
+
+  it('a card lifted for placing is not also swiped, even dropped off the list', async () => {
+    const read = await habit('Read', 'morning')
+    await habit('Walk', 'afternoon')
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => top() === read, 'the deck')
+    const el = document.querySelector<HTMLElement>('[data-deck-top]')!
+    document.elementFromPoint = () => document.body
+    const at = (type: string, x: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 100, button: 0, pointerId: 1, pointerType: 'touch' }))
+    act(() => { at('pointerdown', 200) })
+    // eslint-disable-next-line test-hygiene/no-fixed-wait -- the touch hold is a timer with no event to wait on
+    await act(async () => { await new Promise((done) => setTimeout(done, 450)) })
+    act(() => { at('pointermove', 40) })
+    act(() => { at('pointerup', 40) })
+    expect(top()).toBe(read)
+    await r.unmount()
+  })
+
+  it('a check-in made while Today was closed still sends that card to the back', async () => {
+    const read = await habit('Read', 'morning')
+    const walk = await habit('Walk', 'afternoon')
+    const first = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => top() === read, 'the deck')
+    await click(document.querySelector<HTMLElement>('[data-deck-next]')!)
+    await click(document.querySelector<HTMLElement>('[data-deck-next]')!)
+    await waitFor(() => top() === read, 'Read on top again')
+    await first.unmount()
+    await completeTask(read, { today: '2026-11-11' })
+    const again = await render(<TaskListView route={{ view: 'today' }} />)
+    await waitFor(() => top() === walk, 'Walk on top, Read behind')
+    await again.unmount()
+  })
 })

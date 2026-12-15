@@ -27,7 +27,7 @@ export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
 import { planLog, planPastDay, planUncheck } from './habitLog'
 import { relativeFireAt } from './reminderTime'
-import { dayInstances, planInstance } from './habitInstances'
+import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
@@ -213,13 +213,18 @@ export function planEveryDayAt(task: Task, from: string, to: string, reminders: 
   if (!task.habit || !task.due || from === to) return null
   const own = reminders.filter((r) => r.task_id === task.id && !r.deleted_at)
   const times = habitTimesOf(task, own)
-  // Today's open placement of `from` goes, with its one-off reminder; an answered one stays, so its
-  // outcome carries across the time edit (today-habit-deck D6).
-  const placed = records.filter((r) => r.series_id === task.id && r.date === today && r.time === from && !r.deleted_at && r.outcome === 'open')
-    .flatMap((r): Change[] => [
-      { entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } },
-      ...own.filter((x) => x.id === instanceReminderId(r.id)).map((x): Change => ({ entity: 'reminder', entityId: x.id, patch: { deleted_at: now } })),
-    ])
+  // Today's placement of `from` goes, with its one-off reminder. One already answered moves its
+  // outcome onto the new time's record, so today's 21:00 stays done (today-habit-deck D6).
+  const placed = records.filter((r) => r.series_id === task.id && r.date === today && r.time === from && !r.deleted_at && (r.outcome === 'open' || from !== ''))
+    .flatMap((r): Change[] => {
+      const { id: _id, time: _time, moved_to: _moved, created_at: _created, deleted_at: _deleted, ...answer } = r
+      const kept: Change[] = r.outcome === 'open' || from === '' ? [] : [{ entity: 'habit_instance', entityId: instanceId(task.id, today, to), patch: { ...answer, time: to, moved_to: null, created_at: now, deleted_at: null } }]
+      return [
+        { entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } },
+        ...kept,
+        ...own.filter((x) => x.id === instanceReminderId(r.id)).map((x): Change => ({ entity: 'reminder', entityId: x.id, patch: { deleted_at: now } })),
+      ]
+    })
   const next = from === '' || !times.length ? [to] : normaliseTimes(times.map((x) => (x === from ? to : x)))
   if (!task.habit_times?.length && times.length >= 2) {
     // A habit timed by its reminders: only `from` changes; the others keep their wall-clock times.

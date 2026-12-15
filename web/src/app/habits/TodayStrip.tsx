@@ -168,7 +168,8 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
       <div ref={box}>
       {deck ? (
         <HabitDeck key={today} cards={deckCards} today={today}
-          lift={(id, e, onLift) => { const c = cards.find((x) => x.task.id === id); if (c && c.toPlace > 0 && e.pointerType !== 'mouse') liftCard(id, c.task.title || t('Untitled'), e, onLift) }}
+          lift={(id, e, onLift) => { const c = cards.find((x) => x.task.id === id); // Only a touch hold lifts from the deck: a mouse or pen drag there is the swipe (right-click places).
+            if (c && c.toPlace > 0 && e.pointerType === 'touch') liftCard(id, c.task.title || t('Untitled'), e, onLift) }}
           render={(id) => { const c = cards.find((x) => x.task.id === id); return c ? <HabitCard {...c} stacked={false} measured big /> : null }} />
       ) : (
       <ul className="grid gap-2" style={columns ? { gridTemplateColumns: columns } : { gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)' }} data-strip>

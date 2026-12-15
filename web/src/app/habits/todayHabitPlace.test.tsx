@@ -67,6 +67,11 @@ describe('where a drop lands (3.3)', () => {
     const inStrip = strip.appendChild(document.createElement('div'))
     expect(groupAt(0, 0, { elementFromPoint: () => row } as unknown as Document)).toBe('afternoon')
     expect(groupAt(0, 0, { elementFromPoint: () => inStrip } as unknown as Document)).toBeNull()
+    // A Today with no groups (only untimed habits): its empty list takes the card at 09:00.
+    const main = document.createElement('main')
+    const empty = main.appendChild(document.createElement('div'))
+    expect(groupAt(0, 0, { elementFromPoint: () => empty, querySelector: () => null } as unknown as Document)).toBe('today')
+    expect(groupAt(0, 0, { elementFromPoint: () => document.createElement('aside'), querySelector: () => null } as unknown as Document)).toBeNull()
   })
 })
 

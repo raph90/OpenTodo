@@ -3,7 +3,7 @@
 // changes only the placed time.
 import { describe, expect, it } from 'vitest'
 import { planEveryDayAt } from './habitActions'
-import { instanceId } from './habitInstances'
+import { dayInstances, instanceId } from './habitInstances'
 import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import { instanceReminderId } from './habitTimes'
 import type { HabitInstance, Reminder, Task } from './types'
@@ -28,10 +28,16 @@ describe('Every day at… after a placement', () => {
     expect(deleted(changes, 'reminder')).toContain(instanceReminderId(placed.id))
   })
 
-  it('keeps a placement already checked in, so its outcome carries over', () => {
-    const done = record('08:00', { outcome: 'done', completed_at: NOW - 1 })
-    const changes = planEveryDayAt(habit({ habit_times: ['08:00', '13:00', '20:00'] }), '08:00', '09:30', [], [done], TODAY, NOW)
-    expect(deleted(changes, 'habit_instance')).toEqual([])
+  it('a placement already checked in keeps its outcome, on the new time', () => {
+    const done = record('08:00', { moved_to: '21:00', outcome: 'done', completed_at: NOW - 1 })
+    const times = ['08:00', '13:00', '20:00']
+    const changes = planEveryDayAt(habit({ habit_times: times }), '08:00', '21:00', [], [done], TODAY, NOW)!
+    const moved = changes.find((c) => c.entity === 'habit_instance' && c.entityId === instanceId('h', TODAY, '21:00'))
+    expect(moved?.patch).toMatchObject({ time: '21:00', outcome: 'done', completed_at: NOW - 1, moved_to: null })
+    // Read with the new times, 21:00 is done and 13:00 is still pending.
+    const after = [{ ...done, deleted_at: NOW }, { ...done, ...(moved!.patch as object), id: moved!.entityId } as HabitInstance]
+    const list = dayInstances('h', TODAY, ['13:00', '20:00', '21:00'], after)
+    expect(list.map((i) => `${i.time}:${i.state}`)).toEqual(['13:00:pending', '20:00:pending', '21:00:done'])
   })
 
   it('a habit timed by its reminders changes only the placed time', () => {
