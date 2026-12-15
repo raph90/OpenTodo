@@ -33,7 +33,7 @@ A measure SHALL have a unit, written by the owner (kg, km, £, kcal, h, steps), 
 
 **Formats:**
 - **Number,** with 0 to 3 decimal places (default 1). Values SHALL be stored exactly as entered, and shown rounded to the measure's places.
-- **Duration.** Values SHALL be entered and shown in hours and minutes. `1:30`, `1h 30m`, `90m` and `1.5h` SHALL all read as 90 minutes. Values SHALL be stored in minutes and MAY include seconds as a fraction.
+- **Duration.** Values SHALL be entered and shown in hours and minutes, as task estimates are. `1:30`, `1h 30m`, `90m` and `1.5h` SHALL all read as 90 minutes. Values SHALL be stored in minutes and MAY include seconds as a fraction.
 - **Percent.** Values SHALL be entered and shown with `%`. 40 SHALL mean 40%.
 
 **Input and display:**
@@ -52,7 +52,7 @@ A measure SHALL have a unit, written by the owner (kg, km, £, kcal, h, steps), 
 
 #### Scenario: Hours and minutes
 - **WHEN** Sleep is a duration measure and the owner records "7h 20m"
-- **THEN** 440 minutes is stored, and the page shows 7:20
+- **THEN** 440 minutes is stored, and the page shows 7h 20m
 
 #### Scenario: Currency
 - **WHEN** Savings has unit £, 2 decimal places, and holds 3170.5

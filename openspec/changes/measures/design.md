@@ -43,7 +43,7 @@
 **Choice:**
 - `goal_metric_entry` gains two fields:
   - `measure_id` (nullable string)
-  - `mode`: `""` sets the value; `"add"` adds an amount, for counted measures only.
+  - `mode`: `""` is a reading. On a counted measure it is an amount added, as a `total` goal's entries always were, so existing entries need no rewrite. `"set"` sets a counted measure's value outright.
 - A reading of a measure is an entry with that `measure_id`.
 - One selector replaces every `e.goal_id === goal.id` filter: `readingsOf(goal, entries)` in `web/src/lib/measures.ts`. It returns entries whose `measure_id` is the goal's `metric_measure_id`. For a goal with no `metric_measure_id` yet, it returns entries whose `goal_id` is the goal's.
 
@@ -86,7 +86,8 @@
 
 **The value** is computed, not stored:
 - `read` and `automatic`: the latest reading.
-- `counted`: the latest `mode: ""` reading, plus every `add` after it, ordered by `date`, then `created_at`.
+- `counted`: the latest `set` reading (or 0), plus every amount after it, ordered by `date`, then `created_at`.
+- A goal that is not `total` reading a counted measure reads its running value after each reading. A `total` goal sums the amounts in its window, and a `set` inside the window starts the sum again from that value.
 - Shared code: `measureValueAt(measure, readings, date)` in `measures.ts`, with a Go twin in `internal/measures`. `measures.vectors.json` holds the cases, run by both test suites.
 
 ### D3. Goals point at a measure

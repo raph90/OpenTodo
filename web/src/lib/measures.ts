@@ -1,0 +1,136 @@
+// Measures (OpenSpec change measures): numbers the owner tracks, read by goals
+// and later stats. A measure's readings are goal_metric_entry rows carrying its
+// id (D1); its value is computed from them, never stored (D2). Pure: the Go twin
+// in internal/measures runs the same measures.vectors.json.
+import { parseDuration, formatMinutes } from './duration'
+import type { Goal, GoalMetricEntry, Measure } from './types'
+
+export type MeasureKind = 'read' | 'counted' | 'automatic'
+export type MeasureFormat = 'number' | 'duration' | 'percent'
+
+/** A goal's metric_measure_id that names a habit number, not a measure (D5). */
+export function isHabitNumber(ref: string | null | undefined): boolean {
+  return !!ref && ref.startsWith('habit:')
+}
+
+const byTime = (a: GoalMetricEntry, b: GoalMetricEntry) =>
+  (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at
+
+/** A measure's live readings, oldest first (date, then when recorded). */
+export function liveReadings(measureId: string, entries: readonly GoalMetricEntry[]): GoalMetricEntry[] {
+  return entries.filter((e) => e.measure_id === measureId && !e.deleted_at && e.date).sort(byTime)
+}
+
+/**
+ * A measure's value on a day from its readings (oldest first): the latest reading
+ * for a read or automatic measure; for a counted one the latest `set` (or 0) plus
+ * every amount after it. Null when nothing is recorded by then.
+ */
+export function measureValueAt(kind: string, readings: readonly GoalMetricEntry[], date?: string): number | null {
+  let value: number | null = null
+  for (const r of readings) {
+    if (date && (r.date ?? '') > date) break
+    if (kind === 'counted') value = r.mode === 'set' ? r.value : (value ?? 0) + r.value
+    else value = r.value
+  }
+  return value
+}
+
+/** Readings with each value replaced by the measure's value after it: a counted measure read as a level. */
+export function runningValues(kind: string, readings: readonly GoalMetricEntry[]): GoalMetricEntry[] {
+  if (kind !== 'counted') return [...readings]
+  let value = 0
+  return readings.map((r) => {
+    value = r.mode === 'set' ? r.value : value + r.value
+    return { ...r, value }
+  })
+}
+
+/**
+ * The entries a goal reads (D1, D3). A goal on a measure reads its readings: as
+ * amounts for a total goal, as the running value for any other goal on a counted
+ * measure. A deleted measure hides them. A goal not yet upgraded, or whose measure
+ * has not arrived yet, reads its own entries. A habit number has no entries here.
+ */
+export function readingsOf(
+  goal: Pick<Goal, 'id' | 'metric_kind' | 'metric_measure_id'>,
+  entries: readonly GoalMetricEntry[],
+  measures: readonly Measure[],
+): GoalMetricEntry[] {
+  const ref = goal.metric_measure_id
+  if (isHabitNumber(ref)) return []
+  const measure = ref ? measures.find((m) => m.id === ref) : undefined
+  if (!measure) return entries.filter((e) => e.goal_id === goal.id && !e.deleted_at && e.date).sort(byTime)
+  if (measure.deleted_at) return []
+  const live = liveReadings(measure.id, entries)
+  return goal.metric_kind === 'total' ? live : runningValues(measure.kind, live)
+}
+
+// ---- units and formats (spec: Units and formats) ----
+
+const CURRENCY = /^(?:[A-Z]{0,3}[$£€¥₹₩₽₺₪₫฿₴₦₱₲₵₡]|[A-Z]{0,2}\$)$/
+
+/** A unit written before the number: a currency symbol (£, $, €, A$…). */
+export function unitLeads(unit: string): boolean {
+  return CURRENCY.test(unit.trim())
+}
+
+const formats = new Map<string, Intl.NumberFormat>()
+function numberFormat(locale: string, places: number): Intl.NumberFormat {
+  const key = `${locale}|${places}`
+  let f = formats.get(key)
+  if (!f) {
+    f = new Intl.NumberFormat(locale, { minimumFractionDigits: places, maximumFractionDigits: places })
+    formats.set(key, f)
+  }
+  return f
+}
+
+function decimalSeparator(locale: string): string {
+  return numberFormat(locale, 1).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.'
+}
+
+const clampPlaces = (n: number) => Math.min(3, Math.max(0, Math.round(Number.isFinite(n) ? n : 1)))
+
+/** A value as the measure shows it: 81.7 kg, £3,170.50, 7h 20m, 40%. */
+export function formatMeasure(m: Pick<Measure, 'unit' | 'format' | 'places'>, value: number, locale = 'en'): string {
+  if (m.format === 'duration') return (value < 0 ? '−' : '') + formatMinutes(Math.abs(value))
+  if (m.format === 'percent') return `${numberFormat(locale, 0).format(value)}%`
+  const unit = m.unit.trim()
+  const n = numberFormat(locale, clampPlaces(m.places)).format(Math.abs(value))
+  const sign = value < 0 ? '−' : ''
+  if (!unit) return sign + n
+  return unitLeads(unit) ? `${sign}${unit}${n}` : `${sign}${n} ${unit}`
+}
+
+/** A typed value in the measure's terms, or null when it cannot be read. Durations come back in minutes. */
+export function parseMeasure(m: Pick<Measure, 'unit' | 'format'>, text: string, locale = 'en'): number | null {
+  let s = text.trim()
+  if (!s) return null
+  let negative = false
+  if (/^[-−]/.test(s)) { negative = true; s = s.slice(1).trim() }
+  let n: number | null
+  if (m.format === 'duration') {
+    n = parseDuration(s)
+    if (n === null && /^\d+(?:\.\d+)?$/.test(s)) n = Number(s)
+  } else {
+    if (m.format === 'percent') s = s.replace(/%$/, '').trim()
+    const unit = m.unit.trim()
+    if (unit && s.toLowerCase().startsWith(unit.toLowerCase())) s = s.slice(unit.length).trim()
+    if (unit && s.toLowerCase().endsWith(unit.toLowerCase())) s = s.slice(0, -unit.length).trim()
+    n = parseDecimal(s, decimalSeparator(locale))
+  }
+  if (n === null || !Number.isFinite(n)) return null
+  return negative ? -n : n
+}
+
+function parseDecimal(s: string, decimal: string): number | null {
+  let t = s.replace(/[\s  ']/g, '')
+  if (decimal === ',') {
+    // 1.234,5 or 81,6; a lone point with no comma is a decimal point too (81.6).
+    t = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
+  } else {
+    t = t.replace(/,/g, '')
+  }
+  return /^\d+(?:\.\d+)?$|^\.\d+$/.test(t) ? Number(t) : null
+}

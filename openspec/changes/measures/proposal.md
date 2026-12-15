@@ -44,7 +44,7 @@ Today a goal's numbers can't be shared. Each goal owns its own entries, so nothi
 
 - **Op schema** (`internal/sync/ops.go`):
   - new `measure` entity, personal, with an id unique on the server
-  - `goal_metric_entry` gains `measure_id` and `mode` ("" sets the value, "add" adds to it)
+  - `goal_metric_entry` gains `measure_id` and `mode` ("" a reading or an amount, "set" sets a counted value)
   - `goal` gains `metric_measure_id`
   - regenerated schema, v1 surface and OpenAPI
 - **Server:**

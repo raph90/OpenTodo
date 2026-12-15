@@ -410,7 +410,7 @@ export interface GoalMetricEntry extends GoalMetricEntryFields {
   note: string
   /** The measure this entry is a reading of (measures D1); null on entries made before it. */
   measure_id: string | null
-  /** "" sets the value; "add" adds an amount (counted measures). */
+  /** "" a reading (an amount added, on a counted measure); "set" sets a counted measure's value. */
   mode: string
   position: number
   created_at: number

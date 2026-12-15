@@ -1125,8 +1125,9 @@ var Schema = map[string]map[string]Field{
 		"value":   {Kind: kNumber, Default: `0`},
 		"note":    {Kind: kString, Default: `""`, Content: true},
 		// The measure this entry is a reading of (OpenSpec change measures, D1),
-		// and whether it sets the value ("") or adds an amount ("add", counted
-		// measures only).
+		// and its mode: "" a reading (on a counted measure, an amount added, as a
+		// total goal's entries always were) or "set" (a counted measure's value
+		// set outright).
 		"measure_id": {Kind: kNullableString, Default: `null`},
 		"mode":       {Kind: kString, Default: `""`},
 		"position":   {Kind: kNumber, Default: `0`},
