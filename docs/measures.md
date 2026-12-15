@@ -3,7 +3,7 @@ title: Measures
 summary: "Numbers you track over time, such as body weight or savings: readings, running totals, numbers recorded from your tasks and your habits' numbers, with a chart and a history."
 audience: user
 section: Guides
-specs: [goal-calculation]
+specs: [measures]
 screens: [measures]
 order: 53
 ---
