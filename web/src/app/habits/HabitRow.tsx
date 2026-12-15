@@ -26,6 +26,7 @@ import { openDayNote } from './dayNoteStore'
 import type { InstancesView } from './useHabitsModel'
 import { habitTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
+import { HabitTile, tileTitle } from './HabitTile'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
 export type CheckState = 'kept' | 'due' | 'later'
@@ -172,8 +173,8 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
   return (
     <li tabIndex={0} onKeyDown={onKey} data-hue={hue} data-habit-row={series.id}
       className="group grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 rounded-control px-2 py-1.5 hover:bg-sunken focus-visible:outline-2 focus-visible:outline-focus sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] dark:hover:bg-raised">
-      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />
-      <HabitTitle title={title} anchor={series.habit_anchor} onOpen={() => openHabit(series.id)} />
+      <HabitTile series={series} size="sm" />
+      <HabitTitle title={tileTitle(series, t('Untitled'))} anchor={series.habit_anchor} onOpen={() => openHabit(series.id)} />
       <span className="hidden sm:block">{thread}</span>
       <span className="flex shrink-0 items-center justify-end gap-1.5 sm:min-w-24">
         <span className={`text-end text-meta tabular-nums ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{measure}</span>

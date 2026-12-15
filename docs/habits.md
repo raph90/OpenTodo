@@ -56,6 +56,6 @@ A day's note is an ordinary task note: [linked](note-links.md), searchable, edit
 
 ## Start a habit
 
-**New habit**, **Make it a habit** (in a task's menu) and **Edit** (on a habit's page) open one side panel: the title, how often (any rule as under **Repeat**), the tiny version, the routine trigger, the part of the day, **Times** (up to six a day) and **Remind** and the colour. A task without a rule gets `every day`; one repeating after completion asks for a calendar rule.
+**New habit**, **Make it a habit** (in a task's menu) and **Edit** (on a habit's page) open one side panel: the title, how often (any rule as under **Repeat**), the tiny version, the routine trigger, the part of the day, **Times** (up to six), **Remind**, the colour and the **Icon**. A task without a rule gets `every day`; one repeating after completion asks for a calendar rule.
 
 More in [A habit's days](habit-days.md), [Targets and amounts](habit-targets.md) and [Habits on a phone](habits-phone.md).
