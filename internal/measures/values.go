@@ -6,6 +6,7 @@ package measures
 
 import (
 	"cmp"
+	"encoding/json"
 	"slices"
 )
 
@@ -58,3 +59,5 @@ func ValueAt(kind string, rs []Reading, date string) (value float64, ok bool) {
 	}
 	return value, ok
 }
+
+func jsonInto(raw []byte, v any) error { return json.Unmarshal(raw, v) }

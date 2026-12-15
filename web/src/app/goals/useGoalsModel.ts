@@ -17,7 +17,6 @@ export function useGoalsModel(today: string) {
   const rawEntries = useGoalMetricEntryRows()
   const measures = useMeasureRows()
   // Each goal reads its measure's readings (measures D1); the scorers select them by goal_id.
-  const entries = useMemo(() => goalEntries(goals, rawEntries, measures), [goals, rawEntries, measures])
   // A goal that kept its own entries gets a measure made from them (measures D3).
   const upgrade = needsUpgrade(goals, rawEntries)
   useEffect(() => { if (upgrade) void upgradeGoalMeasures() }, [upgrade, goals, rawEntries])
@@ -26,6 +25,7 @@ export function useGoalsModel(today: string) {
   const tasks = useLiveTasks() ?? EMPTY_TASKS
   const allTasks = useTasksOfEveryWorkspace() ?? tasks
   const habitOpts = useHabitOptions()
+  const entries = useMemo(() => goalEntries(goals, rawEntries, measures, { tasks: allTasks, today, opts: habitOpts }), [goals, rawEntries, measures, allTasks, today, habitOpts])
 
   const ctx = useMemo<GoalEvalContext>(() => ({
     goals, links, entries, tasks, allTasks, projects, labels, habitOpts,

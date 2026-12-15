@@ -3,7 +3,9 @@
 // id (D1); its value is computed from them, never stored (D2). Pure: the Go twin
 // in internal/measures runs the same measures.vectors.json.
 import { parseDuration, formatMinutes } from './duration'
-import type { Goal, GoalMetricEntry, Measure } from './types'
+import { habitNumberSeries, parseHabitRef } from './habitNumbers'
+import type { HabitOptions } from './habits'
+import type { Goal, GoalMetricEntry, Measure, Task } from './types'
 
 export type MeasureKind = 'read' | 'counted' | 'automatic'
 export type MeasureFormat = 'number' | 'duration' | 'percent'
@@ -82,11 +84,19 @@ export function readingsOf(
  * readingsOf, labelled with that goal's id, so two goals on one measure both see
  * its readings and the scorers keep selecting by goal_id.
  */
-export function goalEntries(goals: readonly Goal[], entries: readonly GoalMetricEntry[], measures: readonly Measure[]): GoalMetricEntry[] {
+export function goalEntries(
+  goals: readonly Goal[],
+  entries: readonly GoalMetricEntry[],
+  measures: readonly Measure[],
+  habits?: { tasks: readonly Task[]; today: string; opts?: HabitOptions },
+): GoalMetricEntry[] {
   const out: GoalMetricEntry[] = []
   for (const g of goals) {
     if (g.deleted_at) continue
-    for (const e of readingsOf(g, entries, measures)) out.push(e.goal_id === g.id ? e : { ...e, goal_id: g.id })
+    // A habit number's readings are computed from the habit, with its full history (D5).
+    const ref = habits ? parseHabitRef(g.metric_measure_id) : null
+    const readings = ref && habits ? habitNumberSeries(ref, habits.tasks, habits.today, habits.opts) : readingsOf(g, entries, measures)
+    for (const e of readings) out.push(e.goal_id === g.id ? e : { ...e, goal_id: g.id })
   }
   return out
 }

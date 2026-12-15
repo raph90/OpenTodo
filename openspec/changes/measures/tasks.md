@@ -15,7 +15,7 @@
 
 ## 3. Habit numbers
 
-- [ ] 3.1 `habitNumberSeries` for streak, strength, rate (1/4/12 wk), amount and value (D5), equal to the habit page; vectors shared with `internal/habits`; tests on web and Go, including a goal on Gym › strength reading 72 and a year of Call mum › streak history
+- [x] 3.1 `habitNumberSeries` for streak, strength, rate (1/4/12 wk), amount and value (D5), equal to the habit page; vectors shared with `internal/habits`; tests on web and Go, including a goal on Gym › strength reading 72 and a year of Call mum › streak history
 
 ## 4. Automatic measures (server)
 

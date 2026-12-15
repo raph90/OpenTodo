@@ -1,0 +1,92 @@
+// Habit numbers (OpenSpec change measures, D5).
+import { describe, expect, it } from 'vitest'
+import { addDaysISO } from './dateParts'
+import { evaluateGoal, type GoalEvalContext } from './goals'
+import { habitNumberSeries, habitRef, numbersOf, parseHabitRef } from './habitNumbers'
+import { habitStats } from './habits'
+import { occurrenceId } from './ids'
+import { goalEntries } from './measures'
+import vectors from './measures.vectors.json'
+import type { Goal, Task } from './types'
+
+const task = (over: Partial<Task>): Task => ({
+  id: 'x', title: 'T', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0,
+  created_at: 1, completed_at: null, deleted_at: null, estimate_minutes: null, recurrence: null, series_id: null,
+  assignee_id: null, section_id: null, ical_extra: null, _clock: {}, ...over,
+} as Task)
+
+const TODAY = '2026-12-15'
+const series = task({ id: 'h', title: 'Call mum', habit: true, recurrence: 'every day', due: { date: TODAY } })
+const rec = (date: string, extra: Partial<Task> = {}) => task({ id: occurrenceId('h', date), series_id: 'h', due: { date }, completed_at: 100, ...extra })
+
+function year(missing: readonly string[] = []): Task[] {
+  const rows = [series]
+  for (let d = '2025-12-15'; d < TODAY; d = addDaysISO(d, 1)) if (!missing.includes(d)) rows.push(rec(d))
+  return rows
+}
+
+describe('habit references', () => {
+  it('reads and writes habit:<task>:<number>[:<weeks>]', () => {
+    expect(parseHabitRef('habit:h:streak')).toEqual({ seriesId: 'h', number: 'streak', weeks: 4 })
+    expect(parseHabitRef('habit:h:rate:12')).toEqual({ seriesId: 'h', number: 'rate', weeks: 12 })
+    expect(parseHabitRef('m-1')).toBeNull()
+    expect(habitRef('h', 'amount', 1)).toBe('habit:h:amount:1')
+    expect(numbersOf(series)).toEqual(['streak', 'strength', 'rate'])
+  })
+})
+
+describe('a habit number\'s history', () => {
+  it('has the whole year of a streak, ending at what the habit page shows', () => {
+    const rows = year()
+    const s = habitNumberSeries({ seriesId: 'h', number: 'streak', weeks: 4 }, rows, TODAY)
+    expect(s[0]).toMatchObject({ date: '2025-12-15', value: 1 })
+    expect(s.find((r) => r.date === '2026-06-01')?.value).toBe(169)
+    expect(s.at(-1)).toMatchObject({ date: TODAY, value: habitStats(series, rows, TODAY)!.current })
+    expect(s.at(-1)!.value).toBe(365)
+  })
+
+  it('breaks a streak on a missed day and takes the kept rate over its weeks', () => {
+    const rows = year(['2026-12-10'])
+    const streak = habitNumberSeries({ seriesId: 'h', number: 'streak', weeks: 4 }, rows, TODAY)
+    expect(streak.find((r) => r.date === '2026-12-09')?.value).toBeGreaterThan(300)
+    expect(streak.find((r) => r.date === '2026-12-10')?.value).toBe(0)
+    expect(streak.at(-1)?.value).toBe(4)
+    const rate = habitNumberSeries({ seriesId: 'h', number: 'rate', weeks: 1 }, rows, TODAY)
+    // 2026-12-09 to 12-15: six of six due days kept before today, one missed: 5/6.
+    expect(rate.at(-1)?.value).toBeCloseTo(83.3, 1)
+  })
+
+  it('gives a goal on Call mum › strength the strength its page shows', () => {
+    const rows = year(['2026-12-01', '2026-12-05'])
+    const goal = {
+      id: 'g', title: 'Strong', start_date: '2026-12-01', target_date: null, parent_id: null, counts_towards_parent: false,
+      success_percent: null, pinned_to_today: false, color: '', icon: null, metric_kind: 'latest', metric_start: 0, metric_target: 100,
+      metric_unit: '', metric_direction: '', metric_window_weeks: 0, metric_source: '', metric_habit_id: null, metric_group: '',
+      metric_combine: '', metric_fill: null, metric_measure_id: 'habit:h:strength', description: '', notes_doc: '', done_at: 0,
+      position: 0, created_at: 0, deleted_at: null, _clock: {},
+    } as Goal
+    const entries = goalEntries([goal], [], [], { tasks: rows, today: TODAY })
+    const ctx: GoalEvalContext = { goals: [goal], links: [], entries, tasks: rows, projects: [], labels: [] }
+    const strength = habitStats(series, rows, TODAY)!.strength
+    const metric = evaluateGoal(goal, ctx, 'whole', TODAY).items.find((i) => i.kind === 'metric')
+    expect(metric?.detail).toBe(`${strength} → 100`)
+  })
+})
+
+describe('habit number vectors (measures.vectors.json)', () => {
+  const v = vectors.habitNumbers
+  const rows: Task[] = [task({ id: 'series-1', habit: true, recurrence: v.rule, due: { date: v.due } })]
+  const marks: Record<string, string> = {}
+  for (let d = v.doneFrom; d <= v.doneTo; d = addDaysISO(d, 1)) marks[d] = 'done'
+  Object.assign(marks, v.records)
+  for (const [date, st] of Object.entries(marks)) {
+    if (st === 'none') continue
+    rows.push(task({ id: occurrenceId('series-1', date), series_id: 'series-1', due: { date }, completed_at: 100, skipped: st === 'skipped' || st === 'failed', failed: st === 'failed', tiny: st === 'tiny' }))
+  }
+  for (const c of v.cases) {
+    it(c.name, () => {
+      const s = habitNumberSeries(parseHabitRef(c.ref)!, rows, v.today)
+      expect(s.find((r) => r.date === c.date)?.value ?? null).toBe(c.expect)
+    })
+  }
+})
