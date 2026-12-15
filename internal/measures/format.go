@@ -170,7 +170,6 @@ func halfExpand(v float64, n int) string {
 		}
 		if i < 0 {
 			digits = append([]byte{'1'}, digits...)
-			whole += "0"
 		} else {
 			digits[i]++
 		}

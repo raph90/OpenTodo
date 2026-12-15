@@ -3078,6 +3078,7 @@
         "auto_target_id": "string?",
         "direction": "string?",
         "format": "string?",
+        "id": "string?",
         "kind": "string?",
         "places": "integer?",
         "title": "string",
@@ -3535,6 +3536,7 @@
         "id": "string?",
         "name": "string?",
         "note": "string?",
+        "reading_id": "string?",
         "timezone": "string?",
         "value": "string"
       },

@@ -88,7 +88,7 @@ function EditReading({ m, reading, today, close }: { m: Shown; reading: GoalMetr
   return (
     <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
       e.preventDefault()
-      // An untouched value keeps every stored digit: the field shows it rounded.
+      // An untouched value keeps every stored digit: the field shows it to the measure's places.
       const value = text === shown ? reading.value : parseMeasure(m, text, currentLocale())
       if (value === null) return setError(t('Not a number'))
       if (!date || date > today) return setError(t('Choose today or an earlier day'))
