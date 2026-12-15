@@ -3,7 +3,7 @@
 import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
-import { completesDay, dayInstances, nextPending, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
+import { completesDay, dayInstances, instanceId, nextPending, placeTarget, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, planMovedReminder, remindBeforeOf } from './habitTimes'
 import type { Change } from './ops'
 import type { Reminder, Task } from './types'
@@ -127,4 +127,29 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   const back = to === time
   const changes = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
   return applyChanges(changes, t('Moved to {time}', { time: to }))
+}
+
+/**
+ * Place today's next unplaced time of a habit at `to` (OpenSpec change today-habit-deck D3):
+ * an instance's move, a one-time habit's move, or an untimed habit's record keyed by the empty
+ * set time, which gives it `to` for today only and no reminder. Null when nothing is left to place
+ * or the person only views the habit's project. `from` is the set time moved ('' for an untimed habit).
+ */
+export async function placeHabit(seriesId: string, to: string, o: Opts = {}): Promise<{ entry: { id: string }; label: string; from: string } | null> {
+  const today = o.today ?? logicalToday()
+  const now = o.now ?? Date.now()
+  const s = await load(seriesId, today)
+  if (!s) return null
+  if (s.series.project_id && (await db.memberships.get(s.series.project_id))?.role === 'viewer') return null
+  const from = placeTarget(s.series, s.times, s.records, today)
+  if (from === null) return null
+  if (from !== '') {
+    const r = await moveInstance(seriesId, from, to, { today, now })
+    return r ? { ...r, from } : null
+  }
+  const id = instanceId(seriesId, today, '')
+  const record = s.records.find((r) => r.id === id && !r.deleted_at) ?? null
+  const write = planInstance({ id, time: '', at: '', state: 'pending', record }, seriesId, today, { moved_to: to }, now)
+  const r = await applyChanges([write], t('{title} at {time}', { title: s.series.title, time: to }))
+  return r ? { ...r, from } : null
 }

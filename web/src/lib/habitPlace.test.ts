@@ -1,0 +1,127 @@
+// Placing a habit from its card (OpenSpec change today-habit-deck, tasks 1.1 to 1.4), on the data layer.
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db, useDatabase } from './db'
+import { checkIn, everyDayAt, skipToday } from './habitActions'
+import { checkInInstance, placeHabit } from './habitInstanceActions'
+import { dayInstances, movedTimes, placeCount } from './habitInstances'
+import { habitTimesOf } from './habitTimes'
+import { habitEntries } from './dayTimeline'
+import { createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
+import { undoBatch } from './undo'
+import type { Task } from './types'
+
+let n = 0
+beforeEach(async () => {
+  useDatabase(`habit-place-${Date.now()}-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+})
+
+const TODAY = '2026-11-25'
+const TOMORROW = '2026-11-26'
+const NOW = Date.UTC(2026, 10, 25, 7)
+const o = { today: TODAY, now: NOW }
+
+async function habit(title: string, extra: Partial<Task> = {}, time?: string): Promise<string> {
+  const id = await createTask({ title, due: { date: TODAY, ...(time ? { time } : {}) }, recurrence: 'every day' })
+  await updateTask(id, { habit: true, ...extra })
+  return id
+}
+const row = async (id: string) => (await db.tasks.get(id))!
+const records = () => db.habitInstances.toArray()
+async function count(id: string, today = TODAY) {
+  const task = await row(id)
+  const reminders = await db.reminders.where('task_id').equals(id).toArray()
+  return placeCount(task, habitTimesOf(task, reminders), await records(), today)
+}
+
+describe('placing a habit with three times (1.1, 1.3)', () => {
+  it('moves the next unplaced instance each time, counting down to none', async () => {
+    const id = await habit('Vitamins', { habit_times: ['08:00', '13:00', '20:00'] }, '08:00')
+    expect(await count(id)).toBe(3)
+    const a = await placeHabit(id, '09:30', o)
+    expect(a?.from).toBe('08:00')
+    expect(await count(id)).toBe(2)
+    expect((await placeHabit(id, '14:00', o))?.from).toBe('13:00')
+    expect((await placeHabit(id, '21:00', o))?.from).toBe('20:00')
+    expect(await count(id)).toBe(0)
+    expect(await placeHabit(id, '22:00', o)).toBeNull()
+    const list = dayInstances(id, TODAY, ['08:00', '13:00', '20:00'], await records())
+    expect(list.map((i) => i.at)).toEqual(['09:30', '14:00', '21:00'])
+    expect(dayInstances(id, TOMORROW, ['08:00', '13:00', '20:00'], await records()).map((i) => i.at)).toEqual(['08:00', '13:00', '20:00'])
+  })
+
+  it('skips an instance already done, and Undo restores the move and the count', async () => {
+    const id = await habit('Vitamins', { habit_times: ['08:00', '13:00', '20:00'] }, '08:00')
+    await checkInInstance(id, '08:00', false, o)
+    expect(await count(id)).toBe(2)
+    const r = await placeHabit(id, '15:00', o)
+    expect(r?.from).toBe('13:00')
+    await undoBatch(r!.entry.id)
+    expect(await count(id)).toBe(2)
+    expect(dayInstances(id, TODAY, ['08:00', '13:00', '20:00'], await records()).find((i) => i.time === '13:00')?.at).toBe('13:00')
+  })
+})
+
+describe('placing other habits (1.1, 1.2, 1.3)', () => {
+  it('a one-time habit moves today only, once', async () => {
+    const id = await habit('Read', {}, '08:00')
+    expect(await count(id)).toBe(1)
+    expect((await placeHabit(id, '16:30', o))?.from).toBe('08:00')
+    expect(await count(id)).toBe(0)
+    expect(movedTimes(await records(), TODAY)(id, '08:00')).toBe('16:30')
+  })
+
+  it('an untimed habit gets the time for today only, without a reminder', async () => {
+    const id = await habit('Journal')
+    expect(await count(id)).toBe(1)
+    const r = await placeHabit(id, '21:00', o)
+    expect(r?.from).toBe('')
+    expect(await count(id)).toBe(0)
+    expect(await db.reminders.where('task_id').equals(id).count()).toBe(0)
+    const moved = movedTimes(await records(), TODAY)
+    const entries = habitEntries([await row(id)], new Set(), { moved, timesOf: () => [], doneOf: () => 0 })
+    expect(entries.map((e) => e.kind === 'habit' && e.time)).toEqual(['21:00'])
+    const tomorrow = movedTimes(await records(), TOMORROW)
+    expect(habitEntries([await row(id)], new Set(), { moved: tomorrow, timesOf: () => [], doneOf: () => 0 })).toEqual([])
+    await undoBatch(r!.entry.id)
+    expect(await count(id)).toBe(1)
+  })
+
+  it('nothing is left once the day is kept or skipped', async () => {
+    const kept = await habit('Read', {}, '08:00')
+    await checkIn(kept, false, o)
+    expect(await count(kept)).toBe(0)
+    expect(await placeHabit(kept, '10:00', o)).toBeNull()
+    const skipped = await habit('Run')
+    await skipToday(skipped, o)
+    expect(await count(skipped)).toBe(0)
+  })
+
+  it('a viewer cannot place', async () => {
+    const id = await habit('Read', { project_id: 'p1' }, '08:00')
+    await db.memberships.put({ projectId: 'p1', role: 'viewer', ownerId: 'other', members: [] })
+    expect(await placeHabit(id, '10:00', o)).toBeNull()
+  })
+})
+
+describe('Every day at… (1.4)', () => {
+  it('replaces the placed time in the habit\'s times, and Undo restores it', async () => {
+    const id = await habit('Vitamins', { habit_times: ['08:00', '13:00', '20:00'] }, '08:00')
+    await placeHabit(id, '09:30', o)
+    const r = await everyDayAt(id, '08:00', '09:30', TODAY, NOW + 1)
+    expect((await row(id)).habit_times).toEqual(['09:30', '13:00', '20:00'])
+    expect((await row(id)).due?.time).toBe('09:30')
+    expect(dayInstances(id, TOMORROW, (await row(id)).habit_times!, await records()).map((i) => i.at)).toEqual(['09:30', '13:00', '20:00'])
+    expect(dayInstances(id, TODAY, (await row(id)).habit_times!, await records()).map((i) => i.at)).toEqual(['09:30', '13:00', '20:00'])
+    await undoBatch(r!.entry.id)
+    expect((await row(id)).habit_times).toEqual(['08:00', '13:00', '20:00'])
+  })
+
+  it('gives an untimed habit its time', async () => {
+    const id = await habit('Journal')
+    await placeHabit(id, '21:00', o)
+    await everyDayAt(id, '', '21:00', TODAY, NOW + 1)
+    expect((await row(id)).due?.time).toBe('21:00')
+  })
+})

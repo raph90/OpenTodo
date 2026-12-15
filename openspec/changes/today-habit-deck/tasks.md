@@ -2,16 +2,16 @@
 
 ## 1. Placing: the planner
 
-- [ ] 1.1 `planPlace(seriesId, to)` in `habitInstanceActions.ts` (D3). It covers four cases:
+- [x] 1.1 `planPlace(seriesId, to)` in `habitInstanceActions.ts` (D3). It covers four cases:
   - The next unmoved pending instance of a habit with instances.
   - The due time of a one-time habit.
   - The `time: ""` record of an untimed habit.
   - `null` when nothing is left, the day is kept or skipped, or the person is a viewer.
 
   Verify with unit tests in `web/src/lib/habitPlace.test.ts` for each case, plus Undo restoring the move, and run `npm test`.
-- [ ] 1.2 Today's rows, the calendar projections and `dayInstances` read an untimed habit's `time: ""` record as today's time, with no reminder, and tomorrow is untimed again. Verify with tests in `habitPlace.test.ts` and `dayTimeline` tests.
-- [ ] 1.3 The "to place" count (D4). Verify with unit tests: 3 → 2 → 1 → 0 for a three-time habit; 1 → 0 for a one-time habit; 0 once kept or skipped.
-- [ ] 1.4 **Every day at…** (D6): it rewrites `habit_times` or the due time through the habit form's save path, clears the instance's `moved_to`, and gets its own Undo. Verify with a unit test that tomorrow's instances use the new time and Undo restores the old one.
+- [x] 1.2 Today's rows, the calendar projections and `dayInstances` read an untimed habit's `time: ""` record as today's time, with no reminder, and tomorrow is untimed again. Verify with tests in `habitPlace.test.ts` and `dayTimeline` tests.
+- [x] 1.3 The "to place" count (D4). Verify with unit tests: 3 → 2 → 1 → 0 for a three-time habit; 1 → 0 for a one-time habit; 0 once kept or skipped.
+- [x] 1.4 **Every day at…** (D6): it rewrites `habit_times` or the due time through the habit form's save path, clears the instance's `moved_to`, and gets its own Undo. Verify with a unit test that tomorrow's instances use the new time and Undo restores the old one.
 
 ## 2. The deck on a phone
 

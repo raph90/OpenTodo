@@ -113,9 +113,10 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
   const own = useMemo(() => {
     const place = (rows: Task[]) => withoutInstanceHabits(rows, projections, today).map((task) => {
       const due = task.due
-      if (!task.habit || task.completed_at || due?.date !== today || !due.time) return task
-      const time = moved(task.id, due.time)
-      return time === due.time ? task : { ...task, due: { ...due, time } }
+      if (!task.habit || task.completed_at || due?.date !== today) return task
+      // An untimed habit placed today has a block at its placed time (today-habit-deck D3).
+      const time = moved(task.id, due.time ?? '')
+      return !time || time === due.time ? task : { ...task, due: { ...due, time } }
     })
     return { drawn: place(tasks?.drawn ?? []), shown: place(tasks?.shown ?? []) }
   }, [tasks?.drawn, tasks?.shown, projections, today, moved])

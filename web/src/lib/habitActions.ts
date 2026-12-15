@@ -203,6 +203,37 @@ function planMovedReminders(taskId: string, today: string, instances: boolean, b
   })
 }
 
+/**
+ * Every day at… after a placement (OpenSpec change today-habit-deck D6): `to` becomes the habit's own
+ * time in place of `from` (its set time; '' for an untimed habit), with the form's Times writes, and
+ * today's placement record goes, its time being the habit's own now. A habit timed by its reminders
+ * alone keeps that meaning: its Remind me time moves. Null when nothing changes.
+ */
+export function planEveryDayAt(task: Task, from: string, to: string, reminders: readonly Reminder[], records: readonly HabitInstance[], today: string, now: number): Change[] | null {
+  if (!task.habit || !task.due || from === to) return null
+  const own = reminders.filter((r) => r.task_id === task.id && !r.deleted_at)
+  const times = habitTimesOf(task, own)
+  const placed = records.filter((r) => r.series_id === task.id && r.date === today && r.time === from && !r.deleted_at)
+    .map((r): Change => ({ entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } }))
+  if (!task.habit_times?.length && times.length >= 2) {
+    const remind = planRemind(task.id, task.due, to, own, now)
+    return [{ entity: 'task', entityId: task.id, patch: remind.due ? { due: remind.due } : {} }, ...remind.changes, ...placed]
+  }
+  const next = from === '' || !times.length ? [to] : normaliseTimes(times.map((x) => (x === from ? to : x)))
+  const timed = planTimes(task.id, task.due, { times: next } as HabitInput & { times: string[] }, own, now, records)
+  return [{ entity: 'task', entityId: task.id, patch: timed.patch }, ...timed.changes, ...placed]
+}
+
+/** Every day at…, with its own Undo. */
+export async function everyDayAt(seriesId: string, from: string, to: string, today = logicalToday(), now = Date.now()) {
+  const task = await db.tasks.get(seriesId)
+  if (!task) return null
+  const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
+  const records = await db.habitInstances.where('series_id').equals(seriesId).toArray()
+  const changes = planEveryDayAt(task, from, to, reminders, records, today, now)
+  return changes ? apply(changes, t('{title} every day at {time}', { title: task.title, time: to })) : null
+}
+
 /** Why a habit cannot be made from a rule: none (ok), not a valid rule, or a completion-relative rule. */
 export function habitRuleProblem(rule: string): 'invalid' | 'after-completion' | null {
   const p = parseRule(rule)
