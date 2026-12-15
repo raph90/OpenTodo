@@ -35,7 +35,7 @@ function EntryForm({ goal, today, entry, close }: Omit<Props, 'entries'> & { ent
         await editGoalMetric(original, day, reading, note)
         close?.()
       } else {
-        await logGoalMetric(goal.id, day, reading, note.trim())
+        await logGoalMetric(goal, day, reading, note.trim())
         if (duration) form.reset()
         setDate(undefined)
         setValue('')

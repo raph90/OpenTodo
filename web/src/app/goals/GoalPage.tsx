@@ -9,6 +9,7 @@ import { TrendPair } from '../TrendChange'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { averageSettings } from '../../lib/goalAverage'
+import { goalHistory } from '../../lib/measures'
 import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -61,7 +62,7 @@ export function GoalPage({ id }: { id: string }) {
   const expPct = Math.round(ev.expectedPace * 100)
   const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
 
-  const entries = model.entries.filter((e) => !e.deleted_at && e.goal_id === goal.id).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.created_at - a.created_at)
+  const entries = goalHistory(goal, model.rawEntries, model.measures)
 
   const chart = goalChart(goal, model.ctx.entries, ev, today, period)
   // An Average goal shows its value against its target, and Achieving or Behind (goal-average-metric D5).

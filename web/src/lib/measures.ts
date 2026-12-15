@@ -22,6 +22,17 @@ export function liveReadings(measureId: string, entries: readonly GoalMetricEntr
 }
 
 /**
+ * A goal's measure's readings, with the goal's entries not yet tagged with a
+ * measure: logged by a client from before measures, or before this device's
+ * upgrade reached them. The next upgrade tags them (measureUpgrade).
+ */
+function readingsWithStrays(measureId: string, goalId: string, entries: readonly GoalMetricEntry[]): GoalMetricEntry[] {
+  return entries
+    .filter((e) => (e.measure_id === measureId || (!e.measure_id && e.goal_id === goalId)) && !e.deleted_at && e.date)
+    .sort(byTime)
+}
+
+/**
  * A measure's value on a day from its readings (oldest first): the latest reading
  * for a read or automatic measure; for a counted one the latest `set` (or 0) plus
  * every amount after it. Null when nothing is recorded by then.
@@ -62,8 +73,32 @@ export function readingsOf(
   const measure = ref ? measures.find((m) => m.id === ref) : undefined
   if (!measure) return entries.filter((e) => e.goal_id === goal.id && !e.deleted_at && e.date).sort(byTime)
   if (measure.deleted_at) return []
-  const live = liveReadings(measure.id, entries)
+  const live = readingsWithStrays(measure.id, goal.id, entries)
   return goal.metric_kind === 'total' ? live : runningValues(measure.kind, live)
+}
+
+/**
+ * Every goal's readings as the goal scorers read them (D1): each goal's
+ * readingsOf, labelled with that goal's id, so two goals on one measure both see
+ * its readings and the scorers keep selecting by goal_id.
+ */
+export function goalEntries(goals: readonly Goal[], entries: readonly GoalMetricEntry[], measures: readonly Measure[]): GoalMetricEntry[] {
+  const out: GoalMetricEntry[] = []
+  for (const g of goals) {
+    if (g.deleted_at) continue
+    for (const e of readingsOf(g, entries, measures)) out.push(e.goal_id === g.id ? e : { ...e, goal_id: g.id })
+  }
+  return out
+}
+
+/** A goal's readings as recorded (amounts, not running values), newest first: its history to correct. */
+export function goalHistory(goal: Pick<Goal, 'id' | 'metric_measure_id'>, entries: readonly GoalMetricEntry[], measures: readonly Measure[]): GoalMetricEntry[] {
+  const ref = goal.metric_measure_id
+  if (isHabitNumber(ref)) return []
+  const measure = ref ? measures.find((m) => m.id === ref) : undefined
+  if (measure?.deleted_at) return []
+  const live = measure ? readingsWithStrays(measure.id, goal.id, entries) : entries.filter((e) => e.goal_id === goal.id && !e.deleted_at && e.date).sort(byTime)
+  return live.reverse()
 }
 
 // ---- units and formats (spec: Units and formats) ----

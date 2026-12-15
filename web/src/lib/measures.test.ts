@@ -40,7 +40,7 @@ describe('readingsOf', () => {
   const entries = [
     entry({ date: '2026-12-01', value: 3000, mode: 'set' }, 1),
     entry({ date: '2026-12-02', value: 50 }, 2),
-    entry({ goal_id: 'g', measure_id: null, date: '2026-11-01', value: 9 }, 3),
+    entry({ goal_id: 'old', measure_id: null, date: '2026-11-01', value: 9 }, 3),
   ]
 
   it('reads a counted measure as its running value for a level goal', () => {
@@ -51,13 +51,18 @@ describe('readingsOf', () => {
     expect(readingsOf({ ...goal, metric_kind: 'total' }, entries, [measure({ kind: 'counted' })]).map((e) => e.value)).toEqual([3000, 50])
   })
 
+  it('reads the goal\'s entries logged without a measure, as by an older client', () => {
+    const stray = entry({ goal_id: 'g', measure_id: null, date: '2026-12-03', value: 7 }, 4)
+    expect(readingsOf(goal, [...entries, stray], [measure()]).map((e) => e.value)).toEqual([3000, 50, 7])
+  })
+
   it('hides the readings of a deleted measure', () => {
     expect(readingsOf(goal, entries, [measure({ deleted_at: 5 })])).toEqual([])
   })
 
   it('falls back to the goal\'s own entries before the upgrade or before the measure arrives', () => {
-    expect(readingsOf({ ...goal, metric_measure_id: null }, entries, []).map((e) => e.value)).toEqual([9])
-    expect(readingsOf(goal, entries, []).map((e) => e.value)).toEqual([9])
+    expect(readingsOf({ ...goal, id: 'old', metric_measure_id: null }, entries, []).map((e) => e.value)).toEqual([9])
+    expect(readingsOf({ ...goal, id: 'old' }, entries, []).map((e) => e.value)).toEqual([9])
   })
 
   it('gives a habit number no entries', () => {

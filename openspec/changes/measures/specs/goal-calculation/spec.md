@@ -9,7 +9,7 @@ A goal measured by a number SHALL read it from one measure or one habit number. 
 
 **Existing entries.**
 - A goal that had its own entries SHALL read them as the readings of a measure made from them: same title, unit, direction and values.
-- The measure SHALL be made by whichever device or server meets the goal first, with an id derived from the goal's id, so two devices doing it offline converge on one measure.
+- The measure SHALL be made by whichever device meets the goal first, with an id derived from the goal's id, so two devices doing it offline converge on one measure.
 - Every progress, pace and Average result SHALL be unchanged.
 
 **Offline:** this works offline and converges as the readings and the goal do.

@@ -226,7 +226,8 @@ export function scoreMetricForGoal(
     const scoreOf = (value: number) => denom === 0 ? (value >= mTarget ? 1 : 0) : clamp01((value - mStart) / denom)
     let sum = 0
     for (const e of live) {
-      sum += e.value
+      // A counted measure's set value starts the sum again (measures D2).
+      sum = e.mode === 'set' ? e.value : sum + e.value
       record?.(goal.id, e.date!, scoreOf(sum))
     }
     return { score: scoreOf(sum), detail: `${display(sum)} / ${display(mTarget)}` }

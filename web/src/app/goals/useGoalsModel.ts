@@ -1,7 +1,9 @@
 // Live local data for Goals (OpenSpec change goals): reads goals, links, metric
 // entries, tasks, projects and labels through lib hooks and evaluates progress offline.
-import { useMemo } from 'react'
-import { useAllLabels, useAllProjects, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows } from '../../lib/localData'
+import { useEffect, useMemo } from 'react'
+import { useAllLabels, useAllProjects, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows, useMeasureRows } from '../../lib/localData'
+import { goalEntries } from '../../lib/measures'
+import { needsUpgrade, upgradeGoalMeasures } from '../../lib/measureUpgrade'
 import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import type { Goal, Task } from '../../lib/types'
@@ -12,7 +14,13 @@ const EMPTY_TASKS: Task[] = []
 export function useGoalsModel(today: string) {
   const goals = useGoalRows()
   const links = useGoalLinkRows()
-  const entries = useGoalMetricEntryRows()
+  const rawEntries = useGoalMetricEntryRows()
+  const measures = useMeasureRows()
+  // Each goal reads its measure's readings (measures D1); the scorers select them by goal_id.
+  const entries = useMemo(() => goalEntries(goals, rawEntries, measures), [goals, rawEntries, measures])
+  // A goal that kept its own entries gets a measure made from them (measures D3).
+  const upgrade = needsUpgrade(goals, rawEntries)
+  useEffect(() => { if (upgrade) void upgradeGoalMeasures() }, [upgrade, goals, rawEntries])
   const projects = useAllProjects()
   const labels = useAllLabels()
   const tasks = useLiveTasks() ?? EMPTY_TASKS
@@ -33,5 +41,5 @@ export function useGoalsModel(today: string) {
 
   const evaluate = (goal: Goal, period: GoalPeriod = 'whole'): GoalEvaluation => evaluateGoal(goal, ctx, period, today)
 
-  return { goals: live, open, completed, pinnedToToday, habitLinked, links, entries, ctx, evaluate }
+  return { goals: live, open, completed, pinnedToToday, habitLinked, links, entries, rawEntries, measures, ctx, evaluate }
 }

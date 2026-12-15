@@ -3,6 +3,7 @@
 // the same batch when a parent's dates narrow.
 import { db } from './db'
 import { nameId, uuid } from './ids'
+import { isHabitNumber } from './measures'
 import { mutate, mutateMany, type Change } from './ops'
 import type { Goal, GoalMetricEntry } from './types'
 
@@ -121,12 +122,17 @@ export async function removeGoalLink(linkId: string, now = Date.now()): Promise<
   await mutateMany([{ entity: 'goal_link', entityId: linkId, patch: { deleted_at: now } }])
 }
 
-export async function logGoalMetric(goalId: string, date: string, value: number, note = '', now = Date.now()): Promise<string> {
+/** Record a value from a goal's page: a reading of the goal's measure (measures D3), which keeps goal_id for older clients. */
+export async function logGoalMetric(goalOrId: string | Pick<Goal, 'id' | 'metric_measure_id'>, date: string, value: number, note = '', now = Date.now()): Promise<string> {
   const id = uuid()
+  // The stored goal, not the caller's copy: its measure may have just been made (measures D3).
+  const goalId = typeof goalOrId === 'string' ? goalOrId : goalOrId.id
+  const goal = (await db.goals.get(goalId)) ?? (typeof goalOrId === 'string' ? { id: goalId, metric_measure_id: null } : goalOrId)
+  const measureId = goal.metric_measure_id && !isHabitNumber(goal.metric_measure_id) ? goal.metric_measure_id : null
   await mutateMany([{
     entity: 'goal_metric_entry',
     entityId: id,
-    patch: { goal_id: goalId, date, value, note, created_at: now, deleted_at: null },
+    patch: { goal_id: goal.id, measure_id: measureId, date, value, note, created_at: now, deleted_at: null },
   }])
   return id
 }

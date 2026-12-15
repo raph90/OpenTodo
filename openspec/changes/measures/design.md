@@ -95,13 +95,13 @@
 **New field:** `goal.metric_measure_id` (nullable string). `metric_kind` stays on the goal and still decides how the goal scores. A `total` goal still sums the readings in its own window, so two goals on one counted measure can count different windows.
 
 **Upgrading an existing goal:**
-- Any goal with a manual `metric_kind` and no `metric_measure_id` is upgraded by the first device, or by the server's daily job, that loads it:
-  - Make a measure with id `measure-of-<goal id>`, the goal's title, `metric_unit` and `metric_direction`. Its kind is `counted` for `total`, `read` otherwise.
+- Any goal with a manual `metric_kind` and no `metric_measure_id` is upgraded by the first device that loads it. Not by the server: nothing on the server reads goals, and on an encrypted account it cannot copy a goal's title.
+  - Make a measure with id `nameId('measure-of', <goal id>)`, the goal's title, `metric_unit` and `metric_direction`. Its kind is `counted` for `total`, `read` otherwise.
   - Set the goal's `metric_measure_id`.
-  - Set `measure_id` on each of its entries.
+  - Set `measure_id` on each of its entries. Their `mode` stays `""`: a total goal's entries are its counted measure's amounts.
 - The id is derived from the goal's, so two devices upgrading offline write the same ids. Their field writes converge, and nothing is duplicated (the spec scenario).
 - Writes go through `mutateMany` as one batch, labelled as the upgrade.
-- Until a device has synced the upgrade, `readingsOf` falls back to `goal_id`, so results never gap.
+- Until a device has synced the upgrade, `readingsOf` falls back to `goal_id`, so results never gap. A goal on a measure also reads its entries that carry no `measure_id` (logged by an older client after another device upgraded), and the next upgrade tags them.
 
 **Old clients:**
 - An entry recorded from a goal's page keeps `goal_id` as well as `measure_id`, so an old client still sees it.
