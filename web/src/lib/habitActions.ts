@@ -213,13 +213,20 @@ export function planEveryDayAt(task: Task, from: string, to: string, reminders: 
   if (!task.habit || !task.due || from === to) return null
   const own = reminders.filter((r) => r.task_id === task.id && !r.deleted_at)
   const times = habitTimesOf(task, own)
-  const placed = records.filter((r) => r.series_id === task.id && r.date === today && r.time === from && !r.deleted_at)
-    .map((r): Change => ({ entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } }))
-  if (!task.habit_times?.length && times.length >= 2) {
-    const remind = planRemind(task.id, task.due, to, own, now)
-    return [{ entity: 'task', entityId: task.id, patch: remind.due ? { due: remind.due } : {} }, ...remind.changes, ...placed]
-  }
+  // Today's open placement of `from` goes, with its one-off reminder; an answered one stays, so its
+  // outcome carries across the time edit (today-habit-deck D6).
+  const placed = records.filter((r) => r.series_id === task.id && r.date === today && r.time === from && !r.deleted_at && r.outcome === 'open')
+    .flatMap((r): Change[] => [
+      { entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } },
+      ...own.filter((x) => x.id === instanceReminderId(r.id)).map((x): Change => ({ entity: 'reminder', entityId: x.id, patch: { deleted_at: now } })),
+    ])
   const next = from === '' || !times.length ? [to] : normaliseTimes(times.map((x) => (x === from ? to : x)))
+  if (!task.habit_times?.length && times.length >= 2) {
+    // A habit timed by its reminders: only `from` changes; the others keep their wall-clock times.
+    const remind = planRemind(task.id, task.due, next[0], own, now)
+    const due = remind.due ?? task.due
+    return [{ entity: 'task', entityId: task.id, patch: remind.due ? { due } : {} }, ...remind.changes, ...planRemindAlso(task.id, due, next, own, now), ...placed]
+  }
   const timed = planTimes(task.id, task.due, { times: next } as HabitInput & { times: string[] }, own, now, records)
   return [{ entity: 'task', entityId: task.id, patch: timed.patch }, ...timed.changes, ...placed]
 }
