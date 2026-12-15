@@ -27,7 +27,7 @@ export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
 import { planLog, planPastDay, planUncheck } from './habitLog'
 import { relativeFireAt } from './reminderTime'
-import { dayInstances, planInstance } from './habitInstances'
+import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
@@ -201,6 +201,49 @@ function planMovedReminders(taskId: string, today: string, instances: boolean, b
     const to = instances && r.outcome === 'open' ? r.moved_to : null
     return planMovedReminder(taskId, today, r.id, to, before, reminders.find((x) => x.id === instanceReminderId(r.id)), now)
   })
+}
+
+/**
+ * Every day at… after a placement (OpenSpec change today-habit-deck D6): `to` becomes the habit's own
+ * time in place of `from` (its set time; '' for an untimed habit), with the form's Times writes, and
+ * today's placement record goes, its time being the habit's own now. A habit timed by its reminders
+ * alone keeps that meaning: its Remind me time moves. Null when nothing changes.
+ */
+export function planEveryDayAt(task: Task, from: string, to: string, reminders: readonly Reminder[], records: readonly HabitInstance[], today: string, now: number): Change[] | null {
+  if (!task.habit || !task.due || from === to) return null
+  const own = reminders.filter((r) => r.task_id === task.id && !r.deleted_at)
+  const times = habitTimesOf(task, own)
+  // Today's placement of `from` goes, with its one-off reminder. One already answered moves its
+  // outcome onto the new time's record, so today's 21:00 stays done (today-habit-deck D6).
+  const placed = records.filter((r) => r.series_id === task.id && r.date === today && r.time === from && !r.deleted_at && (r.outcome === 'open' || from !== ''))
+    .flatMap((r): Change[] => {
+      const { id: _id, time: _time, moved_to: _moved, created_at: _created, deleted_at: _deleted, ...answer } = r
+      const kept: Change[] = r.outcome === 'open' || from === '' ? [] : [{ entity: 'habit_instance', entityId: instanceId(task.id, today, to), patch: { ...answer, time: to, moved_to: null, created_at: now, deleted_at: null } }]
+      return [
+        { entity: 'habit_instance', entityId: r.id, patch: { deleted_at: now } },
+        ...kept,
+        ...own.filter((x) => x.id === instanceReminderId(r.id)).map((x): Change => ({ entity: 'reminder', entityId: x.id, patch: { deleted_at: now } })),
+      ]
+    })
+  const next = from === '' || !times.length ? [to] : normaliseTimes(times.map((x) => (x === from ? to : x)))
+  if (!task.habit_times?.length && times.length >= 2) {
+    // A habit timed by its reminders: only `from` changes; the others keep their wall-clock times.
+    const remind = planRemind(task.id, task.due, next[0], own, now)
+    const due = remind.due ?? task.due
+    return [{ entity: 'task', entityId: task.id, patch: remind.due ? { due } : {} }, ...remind.changes, ...planRemindAlso(task.id, due, next, own, now), ...placed]
+  }
+  const timed = planTimes(task.id, task.due, { times: next } as HabitInput & { times: string[] }, own, now, records)
+  return [{ entity: 'task', entityId: task.id, patch: timed.patch }, ...timed.changes, ...placed]
+}
+
+/** Every day at…, with its own Undo. */
+export async function everyDayAt(seriesId: string, from: string, to: string, today = logicalToday(), now = Date.now()) {
+  const task = await db.tasks.get(seriesId)
+  if (!task) return null
+  const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
+  const records = await db.habitInstances.where('series_id').equals(seriesId).toArray()
+  const changes = planEveryDayAt(task, from, to, reminders, records, today, now)
+  return changes ? apply(changes, t('{title} every day at {time}', { title: task.title, time: to })) : null
 }
 
 /** Why a habit cannot be made from a rule: none (ok), not a valid rule, or a completion-relative rule. */

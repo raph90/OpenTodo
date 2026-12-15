@@ -44,3 +44,24 @@ describe('habits-board sums', () => {
     expect(wd[2]).toEqual({ kept: 0, of: 0 }) // Tuesdays: not scheduled
   })
 })
+
+describe('a failed day in the sums (habit-failed)', () => {
+  it('counts a failed day as due and not kept, and a skip as neither', async () => {
+    const read = await habit('every day', '2026-11-22') // the 22nd kept
+    await setPastDay(read, '2026-11-23', 'failed', 1, TODAY)
+    await setPastDay(read, '2026-11-24', 'skipped', 1, TODAY)
+    const all = await db.tasks.toArray()
+    const rowsOf = habitRowsOf(all)
+    const r = all.find((h) => h.id === read)!
+    expect(recentKept(r, rowsOf(r), TODAY, 30)).toEqual({ kept: 1, of: 2 })
+    expect(weekProgress([r], rowsOf, ['2026-11-22', '2026-11-23', '2026-11-24'], TODAY)).toEqual({ kept: 1, due: 2 })
+    const monday = weekdayRates(r, rowsOf(r), TODAY, 1)[1]
+    expect(monday).toEqual({ kept: 0, of: 1 })
+    const { checkInsOf, spanMeasure } = await import('./habitNotes')
+    const { habitDays } = await import('./habits')
+    expect(spanMeasure(habitDays(r, rowsOf(r), '2026-11-22', '2026-11-24', TODAY))).toEqual({ kept: 1, of: 2 })
+    await updateTask((rowsOf(r).find((x) => x.occurrence_date === '2026-11-23'))!.id, { description: 'Too tired' })
+    const notes = checkInsOf(r, (await db.tasks.toArray()).filter((x) => x.series_id === read))
+    expect(notes.find((c) => c.date === '2026-11-23')?.state).toBe('failed')
+  })
+})

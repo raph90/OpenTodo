@@ -157,3 +157,24 @@ describe('the week\'s change on a phone', () => {
     await r.unmount()
   })
 })
+
+// Skipped or failed today fold into their own group on the phone too (today-habit-deck D7).
+describe('Skipped / Failed on a phone', () => {
+  it('lists a skipped and a failed habit apart from a kept one', async () => {
+    const { skipToday } = await import('../lib/habitActions')
+    const read = await habit('Read', 'every day', '2026-11-11')
+    await completeTask(read, { today: '2026-11-11' })
+    const run = await habit('Run', 'every day', '2026-11-11')
+    await skipToday(run, { today: '2026-11-11' })
+    const journal = await habit('Journal', 'every day', '2026-11-11')
+    await skipToday(journal, { today: '2026-11-11', failed: true })
+    const r = await open()
+    const group = (k: string) => document.querySelector<HTMLElement>(`[data-habit-group="${k}"]`)
+    await waitFor(() => !!group('settled') && !!group('done'), 'the groups')
+    await click(group('settled')!.querySelector<HTMLElement>('button')!)
+    await waitFor(() => !!group('settled')!.querySelector(`[data-phone-habit="${journal}"]`), 'unfolded')
+    expect(group('settled')!.querySelector(`[data-phone-habit="${run}"]`)).not.toBeNull()
+    expect(group('settled')!.querySelector(`[data-phone-habit="${read}"]`)).toBeNull()
+    await r.unmount()
+  })
+})

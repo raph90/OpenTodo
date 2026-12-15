@@ -148,11 +148,11 @@ export function PhoneHabits({ id }: { id?: string }) {
           </ul>
         </section>
       ))}
-      {!past && (
-        <DoneToday habits={split.done} className="mb-3" listClassName="space-y-2">
+      {!past && (['done', 'settled'] as const).map((kind) => (
+        <DoneToday key={kind} kind={kind} habits={kind === 'done' ? split.done : split.settled} className="mb-3" listClassName="space-y-2">
           {(x) => <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances} />}
         </DoneToday>
-      )}
+      ))}
       {!past && <GraduatedGroup habits={model.graduated} rowsOf={model.rowsOf} hue={model.hue} />}
       <DayNoteHost />
       <AmountHost />
