@@ -39,6 +39,8 @@ export interface GoalChart {
   actual: GoalChartPoint[]
   /** An Average goal's own day or week numbers, drawn as points under its rolling line (goal-average-metric D5). */
   buckets?: GoalChartPoint[]
+  /** A stat's band boundaries, drawn as faint stripes behind the line (stats D4). */
+  bands?: readonly number[]
   status: {
     now: number | null
     pace: number | null
@@ -309,5 +311,20 @@ export function measureChart(points: readonly GoalChartPoint[], today: string, d
     start: start < today ? start : addDaysISO(today, -1), end: today, today, percent, milestone: false, mean: null, unit,
     ...axis, target: [], level: false, targetValue: null, targetDate: null, actual,
     status: { now, pace: null, delta: null, state: 'empty' },
+  }
+}
+
+/**
+ * A stat's chart (stats D4): its daily levels over the last `days` on a fixed 0 to 100
+ * axis whose ticks are the band boundaries, with the bands as stripes.
+ */
+export function statChart(levels: readonly GoalChartPoint[], today: string, days: number, bands: readonly number[]): GoalChart {
+  const from = addDaysISO(today, -days)
+  const actual = levels.filter((p) => p.date >= from && p.date <= today)
+  const start = actual[0]?.date ?? from
+  return {
+    start: start < today ? start : addDaysISO(today, -1), end: today, today, percent: false, milestone: false, mean: null, unit: '',
+    yMin: 0, yMax: 100, ticks: [0, ...bands, 100], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
+    status: { now: actual.at(-1)?.value ?? null, pace: null, delta: null, state: 'empty' },
   }
 }

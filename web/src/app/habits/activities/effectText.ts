@@ -1,7 +1,7 @@
 // How an effect reads (activities D6): "+£14 Takeaway spend", "+1,200 kcal ≤ 600 treat kcal".
 import { currentLocale, t } from '../../../lib/i18n'
 import { formatMeasure, shownAs } from '../../../lib/measures'
-import type { Effect, Goal, Measure } from '../../../lib/types'
+import type { Effect, Goal, Measure, Stat } from '../../../lib/types'
 
 /** The goals an effect can target: Average goals that read activities. */
 export function activityGoals(goals: readonly Goal[]): Goal[] {
@@ -27,12 +27,12 @@ export function effectAmount(e: Pick<Effect, 'amount' | 'target_kind' | 'target_
 }
 
 /** The target's name, or Deleted when it is gone. */
-export function targetName(e: Pick<Effect, 'target_kind' | 'target_id'>, measures: readonly Measure[], goals: readonly Goal[]): string {
-  const row = e.target_kind === 'measure' ? measures.find((x) => x.id === e.target_id) : goals.find((x) => x.id === e.target_id)
+export function targetName(e: Pick<Effect, 'target_kind' | 'target_id'>, measures: readonly Measure[], goals: readonly Goal[], stats: readonly Stat[] = []): string {
+  const row = e.target_kind === 'stat' ? stats.find((x) => x.id === e.target_id) : e.target_kind === 'measure' ? measures.find((x) => x.id === e.target_id) : goals.find((x) => x.id === e.target_id)
   return row && !row.deleted_at ? row.title : t('Deleted')
 }
 
 /** One line of an activity's effects. */
-export function effectsLine(effects: readonly Effect[], measures: readonly Measure[], goals: readonly Goal[]): string {
-  return effects.map((e) => `${effectAmount(e, measures, goals)} ${targetName(e, measures, goals)}`).join(' · ')
+export function effectsLine(effects: readonly Effect[], measures: readonly Measure[], goals: readonly Goal[], stats: readonly Stat[] = []): string {
+  return effects.map((e) => `${effectAmount(e, measures, goals)} ${targetName(e, measures, goals, stats)}`).join(' · ')
 }

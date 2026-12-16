@@ -80,7 +80,7 @@ export type Route =
   // Habits (habits-home D9): the habits screen, while Habits is on.
   | { view: 'habits'; id?: string; tab?: 'activities'; activity?: string }
   // Goals (OpenSpec change goals): the goals screen and per-goal page, while Goals is on.
-  | { view: 'goals'; id?: string; tab?: 'measures'; measure?: string }
+  | { view: 'goals'; id?: string; tab?: 'measures' | 'stats'; measure?: string; stat?: string }
   // Waiting (method-views): a built-in view, listed on the Views page (fewer-destinations D2).
   | { view: 'waiting' }
   // Focus (focus-mode D7): one task and a timer; /focus takes the first task of today's focus.
@@ -349,6 +349,8 @@ export function parseRoute(pathname: string): Route {
       // The Measures tab and a measure's page (measures D6).
       // A habit number's id is habit:<task>:<number>[:<weeks>].
       if (parts[1] === 'measures') return parts[2] && /^[\w:-]{1,140}$/.test(parts[2]) ? { view: 'goals', tab: 'measures', measure: parts[2] } : { view: 'goals', tab: 'measures' }
+      // The Stats tab and a stat's page (stats D4).
+      if (parts[1] === 'stats') return parts[2] && /^[\w-]{1,64}$/.test(parts[2]) ? { view: 'goals', tab: 'stats', stat: parts[2] } : { view: 'goals', tab: 'stats' }
       return parts[1] && /^[\w-]{1,64}$/.test(parts[1]) ? { view: 'goals', id: parts[1] } : { view: 'goals' }
     case 'focus':
       return parts[1] ? { view: 'focus', id: safeDecode(parts[1]) } : { view: 'focus' }
@@ -467,6 +469,8 @@ export function routePath(r: Route): string {
     case 'goals':
       if (r.measure) return `/goals/measures/${r.measure}`
       if (r.tab === 'measures') return '/goals/measures'
+      if (r.stat) return `/goals/stats/${r.stat}`
+      if (r.tab === 'stats') return '/goals/stats'
       return r.id ? `/goals/${r.id}` : '/goals'
     case 'notes': {
       // An explicit mode wins; with none, the mode last shown on this device.

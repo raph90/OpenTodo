@@ -1,0 +1,107 @@
+// A stat's page (OpenSpec change stats, D4): its level, band and change over the
+// period, a chart with the bands behind, what moves it, and what moved it by day.
+import { useState } from 'react'
+import { formatShort } from '../../lib/dates'
+import { statChart } from '../../lib/goalChart'
+import { currentLocale, t } from '../../lib/i18n'
+import { deleteStat } from '../../lib/statActions'
+import { bandBounds } from '../../lib/statLevel'
+import { Button, EmptyState, MenuItem, PageBody, PageHeader } from '../../ui'
+import { act } from '../actionError'
+import { showUndoToast } from '../bulk/toastStore'
+import { navigate } from '../router'
+import { useToday } from '../useViews'
+import { GoalChart } from './GoalChart'
+import { periodName, storedPeriod } from './MeasuresTab'
+import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffectsEditor'
+import { StatForm } from './StatForm'
+import { bandName, changeText, StatMark } from './StatsTab'
+import { useGoalsModel } from './useGoalsModel'
+import { useStatsModel } from './useStatsModel'
+
+const signed = (v: number) => `${v < 0 ? '−' : '+'}${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(Math.abs(v))}`
+
+export function StatPage({ id }: { id: string }) {
+  const today = useToday()
+  const weeks = storedPeriod.use()
+  const model = useGoalsModel(today)
+  const { stats } = useStatsModel(model, today, weeks)
+  const [editing, setEditing] = useState(false)
+  const view = stats.find((v) => v.stat.id === id)
+  const back = { label: t('Stats'), onClick: () => navigate({ view: 'goals', tab: 'stats' }) }
+
+  if (!view) {
+    return (
+      <PageBody width="form" data-stat-missing>
+        <PageHeader title={t('Stat')} back={back} />
+        <EmptyState title={t('Stat not found')} control={<Button size="sm" variant="secondary" onClick={back.onClick}>{t('Back to Stats')}</Button>} />
+      </PageBody>
+    )
+  }
+
+  const { stat, summary: s, levels } = view
+  const sources: EffectSources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures }
+  const effects = model.effects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id)
+  const byId = new Map(effects.map((e) => [e.id, e]))
+  const chart = statChart(levels.map((l) => ({ date: l.date, value: l.level })), today, weeks * 7, bandBounds(stat))
+  const change = changeText(s.change)
+
+  return (
+    <PageBody width="wide" data-stat-page={id}>
+      <PageHeader title={stat.title} back={back} help="stats"
+        overflow={(
+          <>
+            <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-stat-edit />
+            <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteStat(stat).then((undo) => {
+              showUndoToast(t('Deleted {title}', { title: stat.title }), undo)
+              navigate({ view: 'goals', tab: 'stats' })
+            }))} />
+          </>
+        )} />
+
+      <div className="surface-card mb-6 flex items-center gap-3 p-3" data-stat-facts>
+        <StatMark stat={stat} />
+        <span className="text-display tabular-nums text-strong" data-stat-level>{Math.round(s.level)}</span>
+        <span className="flex flex-col text-meta">
+          <span className="font-medium text-default" data-stat-band={s.band}>{bandName(s.band)}</span>
+          {change && <span className={`tabular-nums ${s.change > 0 ? 'text-success' : 'text-danger'}`}>{t('{change} over {period}', { change, period: periodName(weeks) })}</span>}
+        </span>
+      </div>
+
+      <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
+        <GoalChart chart={chart} />
+      </section>
+
+      <section className="mb-6" aria-labelledby="stat-effects">
+        <h2 id="stat-effects" className="mb-2 text-meta font-medium text-muted">{t('Effects')}</h2>
+        <StatEffectsEditor statId={stat.id} effects={effects} sources={sources} />
+      </section>
+
+      <section className="mb-6" aria-labelledby="stat-moved">
+        <h2 id="stat-moved" className="mb-2 text-meta font-medium text-muted">{t('What moved it')}</h2>
+        <ul className="space-y-1" data-stat-moved>
+          {s.moved.map((d) => (
+            <li key={d.date} className="flex min-h-8 items-baseline gap-3 text-meta" data-stat-day={d.date}>
+              <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(d.date)}</span>
+              <span className="min-w-0 flex-1 text-default">
+                {d.parts.map((p) => {
+                  const e = byId.get(p.effectId) ?? model.effects.find((x) => x.id === p.effectId)
+                  const name = e ? sourceName(e, sources) : t('Deleted')
+                  return `${name}${p.count > 1 ? ` ×${p.count}` : ''} ${signed(p.points)}`
+                }).join(' · ')}
+              </span>
+              <span className={`shrink-0 tabular-nums ${d.total >= 0 ? 'text-success' : 'text-danger'}`}>{signed(d.total)}</span>
+            </li>
+          ))}
+          <li className="flex min-h-8 items-baseline gap-3 text-meta text-muted" data-stat-drift>
+            <span className="w-24 shrink-0">{periodName(weeks)}</span>
+            <span className="min-w-0 flex-1">{t('Fading towards {baseline}', { baseline: stat.baseline })}</span>
+            <span className="shrink-0 tabular-nums">{signed(s.drift)}</span>
+          </li>
+        </ul>
+      </section>
+
+      {editing && <StatForm stat={stat} onClose={() => setEditing(false)} />}
+    </PageBody>
+  )
+}

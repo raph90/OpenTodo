@@ -77,7 +77,7 @@ export function setDayTotal(id: string, date: string, total: number, opts: { tod
   return logActivity(id, { exact: Math.max(0, total) }, { ...opts, date })
 }
 
-export type EffectTarget = { kind: 'measure' | 'goal'; id: string }
+export type EffectTarget = { kind: 'measure' | 'goal' | 'stat'; id: string }
 
 /** What logging one unit of an activity moves (D3). */
 export async function addEffect(sourceId: string, target: EffectTarget, amount: number, now = Date.now()): Promise<string> {

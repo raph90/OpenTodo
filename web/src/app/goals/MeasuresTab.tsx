@@ -3,6 +3,7 @@
 // (green when it moves the better way) and a sparkline; habit numbers a goal reads
 // under "From habits". A row opens the measure's page.
 import { addDaysISO } from '../../lib/dates'
+import { createStoredValue } from '../../lib/deviceStorage'
 import { currentLocale, t } from '../../lib/i18n'
 import { openHelp } from '../../lib/helpRequest'
 import { formatMeasure, isHabitNumber, measureChange, measureReadings, measureSpark, measureValueAt, shownAs } from '../../lib/measures'
@@ -14,6 +15,11 @@ import { navigate } from '../router'
 
 export const MEASURE_PERIODS = [1, 4, 12] as const
 export type MeasurePeriod = typeof MEASURE_PERIODS[number]
+/** The Goals space's period, shared by Measures and Stats and remembered on the device (measures D6, stats D4). */
+export const storedPeriod = createStoredValue<MeasurePeriod>('ot.measures.period', {
+  parse: (raw) => (MEASURE_PERIODS.find((w) => String(w) === raw) ?? 4),
+  serialize: (v) => String(v),
+})
 
 export function periodName(weeks: number): string {
   return weeks === 1 ? t('1 week') : t('{n} weeks', { n: weeks })

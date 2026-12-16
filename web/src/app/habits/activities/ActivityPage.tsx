@@ -67,7 +67,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
       </section>
       <section className="mb-6" aria-label={t('Moves')} data-activity-fact="moves">
         <ListGroupHeader title={t('Moves')} />
-        <EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} />
+        <EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} stats={model.stats} />
       </section>
       {history.length > 0 && (
         <section aria-label={t('History')}>

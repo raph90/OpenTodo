@@ -15,10 +15,10 @@
 
 ## 3. Screens
 
-- [ ] 3.1 The Goals space switch gains Stats; tab stored per device; routes `/goals/stats` and `/goals/stats/<id>`; the 1/4/12-week period moves to the space and is shared with Measures (D4); test: switch, reload, Stats shows, the period carries across
-- [ ] 3.2 `useStatsModel` and `StatsTab`: rows with icon, title, level, band, change and sparkline in the owner's order, New stat, empty state with the guide link; tests: Nutrition Good +4 and Focus Bad, empty state
-- [ ] 3.3 `StatPage`: level, band, change, chart with band stripes (`GoalChart` option), Effects section with `StatEffectsEditor` (sources, triggers, points, threshold, cap), What moved it by day with the drift line, Edit (`StatForm`) and Delete in the menu; tests: Friday Pizza ×2 −6, add "#admin overdue −1, cap −5"
-- [ ] 3.4 The activity `EffectsEditor` lists stats with "points a serving"; test: add "−3 Nutrition" to Pizza and log one
+- [x] 3.1 The Goals space switch gains Stats; tab stored per device; routes `/goals/stats` and `/goals/stats/<id>`; the 1/4/12-week period moves to the space and is shared with Measures (D4); test: switch, reload, Stats shows, the period carries across
+- [x] 3.2 `useStatsModel` and `StatsTab`: rows with icon, title, level, band, change and sparkline in the owner's order, New stat, empty state with the guide link; tests: Nutrition Good +4 and Focus Bad, empty state
+- [x] 3.3 `StatPage`: level, band, change, chart with band stripes (`GoalChart` option), Effects section with `StatEffectsEditor` (sources, triggers, points, threshold, cap), What moved it by day with the drift line, Edit (`StatForm`) and Delete in the menu; tests: Friday Pizza ×2 −6, add "#admin overdue −1, cap −5"
+- [x] 3.4 The activity `EffectsEditor` lists stats with "points a serving"; test: add "−3 Nutrition" to Pizza and log one
 - [ ] 3.5 Stories for `StatsTab`, `StatPage`, `StatForm` and `StatEffectsEditor`; `make ui-lint`; `make shots` of the Stats tab and a stat's page at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows and one vertical scroller (`budget.json`)
 
 ## 4. Assistant, REST, CLI
