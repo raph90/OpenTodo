@@ -64,6 +64,10 @@ type World struct {
 	Views     []opsync.Entity
 	Entries   []opsync.Entity // time entries
 	Tallies   []opsync.Entity
+	// FieldPlace and Members are what a saved view's field and assigned:
+	// terms read (PR #78 review); without them such views match nothing.
+	FieldPlace filter.FieldPlace
+	Members    []filter.Member
 }
 
 func (w *World) dayOf(ms float64) string {
@@ -135,7 +139,7 @@ func (w *World) scope(kind, id string, anyState bool) (func(opsync.Entity) bool,
 }
 
 func (w *World) filterContext() filter.Context {
-	c := filter.Context{Today: w.Today, WeekStart: w.WeekStart, Zone: w.Zone, DayStart: w.DayStart, Me: w.Me}
+	c := filter.Context{Today: w.Today, WeekStart: w.WeekStart, Zone: w.Zone, DayStart: w.DayStart, Me: w.Me, FieldPlace: w.FieldPlace, Members: w.Members}
 	rows := func(es []opsync.Entity) []filter.Row {
 		out := make([]filter.Row, 0, len(es))
 		for _, e := range es {
@@ -273,9 +277,19 @@ func (w *World) since(m opsync.Entity) (float64, bool) {
 	if e2ee.IsCiphertext(m.String("auto_match")) {
 		return 0, false
 	}
+	// Every piece of the habit's lineage counts, for records and tallies alike:
+	// after a split or resume, the kept days of the earlier pieces are its past.
+	lineage := map[string]bool{target: true}
+	for _, t := range w.Tasks {
+		if t.String("id") == target {
+			for _, p := range opsync.Lineage(target, t, w.Tasks) {
+				lineage[p.ID] = true
+			}
+		}
+	}
 	last := ""
 	for _, t := range w.Tasks {
-		if t.Deleted() || !opsync.IsRecordOf(target, t) || t.Number("completed_at") == 0 || t.Bool("skipped") {
+		if t.Deleted() || !lineage[t.String("series_id")] || !opsync.IsRecordOf(t.String("series_id"), t) || t.Number("completed_at") == 0 || t.Bool("skipped") {
 			continue
 		}
 		if match != "" && !strings.Contains(strings.ToLower(t.String("description")), match) {
@@ -288,15 +302,6 @@ func (w *World) since(m opsync.Entity) (float64, bool) {
 	// A day logged short of its amount has a tally and no record (D4); a tally
 	// carries no note, so only a measure without auto_match reads it.
 	if match == "" {
-		lineage := map[string]bool{}
-		for _, t := range w.Tasks {
-			if t.String("id") == target {
-				for _, p := range opsync.Lineage(target, t, w.Tasks) {
-					lineage[p.ID] = true
-				}
-			}
-		}
-		lineage[target] = true
 		for d, v := range habits.AmountsOf(lineage, w.Tallies) {
 			if v > 0 && d <= w.Today && d > last {
 				last = d

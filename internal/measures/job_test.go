@@ -263,3 +263,34 @@ func TestACatchUpLargerThanOneBatch(t *testing.T) {
 	e.want("u1", "mda", "2026-12-09", 0)
 	e.want("u1", "mdb", "2026-12-15", 0)
 }
+
+// After a split, the kept days of the earlier piece are the habit's past:
+// days since reads them, note match included (PR #78 review).
+func TestDaysSinceAcrossASplit(t *testing.T) {
+	e := newJobEnv(t)
+	e.task("u1", "call", map[string]any{"habit": true, "recurrence": "every day", "due": day("2026-12-09")})
+	e.task("u1", opsync.OccurrenceID("call", "2026-12-01"), map[string]any{"series_id": "call", "due": day("2026-12-01"), "completed_at": 100, "description": "Tom"})
+	piece := opsync.PieceID("call", "2026-12-10")
+	e.task("u1", piece, map[string]any{"habit": true, "recurrence": "every day", "due": day("2026-12-15"),
+		"split_from": map[string]string{"series": "call", "date": "2026-12-10"}})
+	e.measure("u1", "tom", map[string]any{"auto_source": SourceSince, "auto_target_id": piece, "auto_match": "tom"})
+	e.tick()
+	e.want("u1", "tom", "2026-12-15", 14)
+}
+
+// A saved view naming a person by assigned: counts their tasks: the job gives
+// the filter the members of the owner's shared projects (PR #78 review).
+func TestOpenInASavedViewOfAnAssignee(t *testing.T) {
+	e := newJobEnv(t)
+	e.put("u1", "project", "team", map[string]any{"name": "Team"})
+	if _, err := e.sync.AddMember(context.Background(), "u1", "team", "u2", opsync.RoleEditor); err != nil {
+		t.Fatal(err)
+	}
+	e.task("u1", "a", map[string]any{"project_id": "team", "assignee_id": "u2"})
+	e.task("u1", "b", map[string]any{"project_id": "team", "assignee_id": "u2"})
+	e.task("u1", "c", map[string]any{"project_id": "team"})
+	e.put("u1", "view", "theirs", map[string]any{"name": "Theirs", "query": "assigned:u2@example.com"})
+	e.measure("u1", "open", map[string]any{"auto_source": SourceOpen, "auto_scope_kind": ScopeView, "auto_scope_id": "theirs"})
+	e.tick()
+	e.want("u1", "open", "2026-12-15", 2)
+}

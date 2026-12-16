@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/digest"
+	"github.com/OpenTodoApp/opentodo/internal/filter"
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -258,6 +259,43 @@ func (s *Service) world(ctx context.Context, o owner) (*World, error) {
 			return nil, err
 		}
 		*dst = rows
+	}
+	// A saved view's field and assigned: terms read the owner's workspaces,
+	// shared projects and their members, as a routine's filter does.
+	workspaces, err := s.sync.Workspaces(ctx, o.uid)
+	if err != nil {
+		return nil, err
+	}
+	shared, err := s.sync.SharedProjects(ctx, o.uid)
+	if err != nil {
+		return nil, err
+	}
+	part := &opsync.Partition{Known: map[string]bool{}, Projects: map[string]opsync.PartitionProject{}, Tasks: map[string]opsync.PartitionTask{}}
+	for _, ws := range workspaces {
+		part.Known[ws.ID] = true
+		if ws.Default {
+			part.Default = ws.ID
+		}
+	}
+	for _, p := range w.Projects {
+		part.Projects[p.String("id")] = opsync.PartitionProject{WorkspaceID: p.String("workspace_id"), ParentID: p.String("parent_id")}
+	}
+	for _, t := range w.Tasks {
+		part.Tasks[t.String("id")] = opsync.PartitionTask{WorkspaceID: t.String("workspace_id"), ProjectID: t.String("project_id"), ParentID: t.String("parent_id")}
+	}
+	w.FieldPlace = opsync.NewFieldPlace(part, workspaces, shared, o.uid)
+	memberships, err := s.sync.Memberships(ctx, o.uid)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, m := range memberships {
+		for _, p := range m.Members {
+			if !seen[p.UserID] {
+				seen[p.UserID] = true
+				w.Members = append(w.Members, filter.Member{UserID: p.UserID, Name: p.Name, Email: p.Email})
+			}
+		}
 	}
 	return w, nil
 }
