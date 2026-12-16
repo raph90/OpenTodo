@@ -25,6 +25,8 @@ const ACCOUNT_DATA: Record<string, string> = {
   'opentodo.collapsed': '["t1"]',
   'ot.groups.collapsed': '["inbox:p1"]',
   'ot.subprojects.collapsed': '["p1"]',
+  'ot.stats-toggles': JSON.stringify([JSON.stringify(['health', 'exercise'])]),
+  'ot.stats-over-time': '["health"]',
   'ot.objectives.collapsed': '["o1"]',
   'ot.quickAddDraft.list': '{"value":"Call the bank about"}',
   'ot.quickAddDraft.sheet': '{"value":"Pay rent","notes":"IBAN"}',
