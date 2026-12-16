@@ -25,7 +25,7 @@ Choose the leaf at the top of the sidebar, press `g` then `Shift+H` or use the c
 
 ## The Habits screen
 
-The week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier one toggles done) and its streak.
+The week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier one toggles done) and its streak. Things logged whenever they happen are [activities](activities.md).
 
 - **Check in**: today's mark, or `Space` on a focused row, with one Undo. A habit due later checks in early from its dashed mark.
 - **Take it back**: press a kept mark again.

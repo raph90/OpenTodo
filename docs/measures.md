@@ -16,7 +16,7 @@ A measure is a number you track over time: your body weight, your savings, the t
 ## Kinds
 
 - **Reading**: the latest reading is the value, such as body weight or a one-rep max.
-- **Running total**: amounts add up, such as savings. **Add** puts an amount on it (negative to take one off); **Set** gives the total outright, and later amounts add to that.
+- **Running total**: amounts add up, such as savings; [activities](activities.md) can add to one each time you log them. **Add** puts an amount on it (negative to take one off); **Set** gives the total outright, and later amounts add to that.
 - **From tasks**: OpenTodo records one reading a day, so there is nothing to type. It counts tasks in the Inbox, due on earlier days, open, completed in the last 7 days, the share of the week's completed tasks, or the time tracked in the last 7 days, in all tasks, a project, a label or a saved view; or the days since you last kept a habit, optionally only logs whose note contains a word. It records missed days, up to a week back, once the server runs again.
 
 A measure has a unit (kg, km, £, steps; a currency symbol goes before the number), decimal places (0 to 3), a format (a number, hours and minutes shown as `7h 20m`, or a percent) and which way is better, so a fall in weight shows as an improvement.

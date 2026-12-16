@@ -8,6 +8,8 @@ import { createActivity } from '../../../lib/activityActions'
 import { db } from '../../../lib/db'
 import { setDateTime } from '../../../lib/dates'
 import { setHabitsOn } from '../../../lib/habitPrefs'
+import { loadHelp } from '../../../lib/help'
+import { useHelpRequest } from '../../../lib/helpRequest'
 import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
 import { resetDeviceId } from '../../../lib/ops'
 import type { User } from '../../../lib/types'
@@ -156,4 +158,20 @@ it('creates "≤ 600 treat kcal a day" from Chocolate in the goal form (5.5)', a
   expect(goal).toMatchObject({ metric_kind: 'average', metric_source: 'activities', metric_target: 600, metric_direction: 'below' })
   expect((await db.effects.toArray())[0]).toMatchObject({ source_id: choc, target_kind: 'goal', target_id: goal.id, amount: 5.3 })
   await r.unmount()
+})
+
+it("? on the Activities tab and an activity's page opens the Activities guide (7.1)", async () => {
+  const { bundle } = await loadHelp()
+  expect(bundle.screens.activities?.page).toBe('activities')
+  let asked: string | undefined
+  function Probe() { asked = useHelpRequest()?.screen; return null }
+  const id = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+  for (const ui of [<HabitsScreen key="tab" tab="activities" />, <HabitsScreen key="page" activity={id} />]) {
+    asked = undefined
+    const r = await render(<><Probe />{ui}</>)
+    await waitFor(() => !!q('button[data-help-screen="activities"]'), 'the Help action')
+    await click(q('button[data-help-screen="activities"]')!)
+    await waitFor(() => asked === 'activities', 'the guide asked for')
+    await r.unmount()
+  }
 })

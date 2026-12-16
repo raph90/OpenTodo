@@ -1,0 +1,44 @@
+---
+title: Activities
+summary: "Things you log in amounts whenever they happen, such as a takeaway or 20 g of chocolate, and the measures and goals they move."
+audience: user
+section: Guides
+specs: [activities]
+screens: [activities]
+order: 54
+---
+# Activities
+
+<picture><source srcset="images/activities-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/activities-light.webp" alt="The Activities tab: Chocolate, Takeaway, Coffee and Saved, each with what it moves and today's amount, then today's and yesterday's totals."></picture>
+
+An activity is something you log whenever it happens: a takeaway, a coffee, 20 g of chocolate, £50 saved. A [habit](habits.md) is something you mean to do on a schedule, and it has a streak; an activity has neither. Open **Habits → Activities**.
+
+## Make one
+
+**New activity** asks for a name, the usual amount one tap logs, and a unit. For example:
+
+- **Chocolate**, 20, g
+- **Doomscrolling**, 30, min
+- **Takeaway**, 1, no unit
+
+## Log one
+
+- **Tap** an activity to log its usual amount. **Undo** in the message takes it back.
+- **Long press**, right-click or press the context-menu key to type an amount and pick a day, up to today.
+- **Log activity…** in the command menu takes a name and an amount: `choc 45`.
+- On the Habits screen, the row of activities under the days logs the same way, on a phone too.
+
+Each device keeps its own count for the day, so logs made offline or on two devices at once add up when they sync. Tap a day's total under **Today** or **Yesterday**, or a day in an activity's history, to correct it.
+
+## What an activity moves
+
+On an activity's page, **Moves** says what each unit logged adds:
+
+- **To a running total** ([Measures](measures.md)): each Takeaway adds £14 to Takeaway spend. The measure's history shows "Takeaway ×2 · +£28" on the days you had one.
+- **To a goal from activities** ([Goals](goals.md)): an Average goal whose daily value is the sum of what its activities add, such as "≤ 600 treat kcal a day" with Chocolate at 5.3 kcal a gram. A day with nothing logged counts as 0. Pick the activities in the goal's form under **From activities**.
+
+A negative amount takes away. Deleting an activity removes its amounts from every measure and goal, and **Undo** brings them back.
+
+## Assistants, the API and the command line
+
+Assistants connected with [MCP](mcp.md) list activities with `list_activities`, add one with `create_activity` and log one with `log_activity` (by name: "takeaway"); the [REST API](api.md#activities) and [`ot log`](cli.md#activities) do the same. A day after today, an amount of zero and a name that matches more than one activity are refused. On an account with end-to-end encryption, log by id rather than by name.
