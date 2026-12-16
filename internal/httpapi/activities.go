@@ -69,7 +69,7 @@ func (s *Server) handleLogActivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The log reads the caller's tally and writes it back: one at a time per account.
-	defer s.agentTools.LockTallies(userFrom(r.Context()).ID)()
+	defer s.agentTools.LockTallies()()
 	s.applyActivityPlan(w, r, func(encrypted bool) (agenttools.Plan, error) {
 		uid := userFrom(r.Context()).ID
 		return s.agentTools.PlanActivityLog(r.Context(), uid, httpx.TokenFrom(r.Context()).ID, encrypted, r.PathValue("id"), mustJSON(body))

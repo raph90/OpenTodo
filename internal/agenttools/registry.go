@@ -218,8 +218,8 @@ type Registry struct {
 	events EventSource
 	// eventEditor serves the calendar event tools (calendar-event-edits); nil: unavailable.
 	eventEditor EventEditor
-	// tallies serialises the tally-writing calls of each account (tallylock.go).
-	tallies *tallyLocks
+	// tallies serialises the tally-writing calls of the server (tallylock.go).
+	tallies *tallyLock
 }
 
 // Options configure a Registry.
@@ -243,7 +243,7 @@ type Options struct {
 
 // New wires a Registry.
 func New(syncSvc *opsync.Service, opts Options) *Registry {
-	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, today0: opts.LocalToday, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events, tallies: &tallyLocks{}}
+	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, today0: opts.LocalToday, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events, tallies: &tallyLock{}}
 	if r.now == nil {
 		r.now = time.Now
 	}
@@ -443,7 +443,7 @@ func (r *Registry) write(ctx context.Context, c Caller, name string, rawArgs jso
 	}
 	if tallyTools[name] {
 		// Read, plan and write the tally as one step (tallylock.go).
-		defer r.tallies.lock(c.UserID)()
+		defer r.tallies.lock()()
 	}
 	p, err := r.Plan(ctx, c, name, rawArgs, nil)
 	if err != nil {

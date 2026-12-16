@@ -90,7 +90,7 @@ func (s *Server) handleLogHabit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The log reads the caller's tally and writes it back: one at a time per account.
-	defer s.agentTools.LockTallies(uid)()
+	defer s.agentTools.LockTallies()()
 	id := r.PathValue("id")
 	cs, err := s.agentTools.PlanHabitLog(ctx, uid, httpx.TokenFrom(ctx).ID, encrypted, id, mustJSON(body))
 	if err != nil {

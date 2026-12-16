@@ -67,7 +67,7 @@ func (r *Registry) writeAll(ctx context.Context, c Caller, calls []ToolCall, cou
 	for _, call := range calls {
 		if tallyTools[call.Name] {
 			// A batch that logs reads tallies and writes them back (tallylock.go).
-			defer r.tallies.lock(c.UserID)()
+			defer r.tallies.lock()()
 			break
 		}
 	}
