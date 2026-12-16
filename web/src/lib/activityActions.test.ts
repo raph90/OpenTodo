@@ -39,6 +39,27 @@ describe('activity actions', () => {
     expect(a).toBeTruthy()
   })
 
+  it('undoing the first log of a day after a second keeps the second (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    await logActivity(choc, undefined, { today })
+    const undone = await undoBatch(first!.entry.id)
+    expect(undone.skipped).toEqual(['Chocolate'])
+    expect(await total(choc)).toBe(40)
+  })
+
+  it('an Undo and a log at the same moment are never lost (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    const [undone] = await Promise.all([undoBatch(first!.entry.id), logActivity(choc, undefined, { today })])
+    // Undo first: 0 then 20. The log first: 40, and the Undo says it skipped the tally.
+    if (undone.skipped.length) {
+      expect(undone.skipped).toEqual(['Chocolate'])
+      expect(await total(choc)).toBe(40)
+    }
+    else expect(await total(choc)).toBe(20)
+  })
+
   it('a log after another tab\'s later write is stamped after it (PR #80 review)', async () => {
     const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
     // Another tab sharing this device wrote with a clock well ahead of this tab's.

@@ -175,8 +175,9 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
   const lower = from
   if (week) from = periodStart(from, 'week', ws)
 
-  // An activities source fills each empty day; others fill only an empty bucket.
-  const dayFill = s.source === 'activities' && s.fill !== null
+  // An activities mean fills each empty day, so it is per day, not per logged day. A sum,
+  // and every other source, fills only an empty bucket (PR #80 review).
+  const dayFill = s.source === 'activities' && s.fill !== null && s.combine === 'mean'
   const combine = (list: readonly number[]) => {
     const sum = list.reduce((a, v) => a + v, 0)
     return s.combine === 'sum' ? sum : sum / list.length
@@ -219,7 +220,7 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
       if (v) { list.push(...v); logged = day; any = true }
       // Finished days of the week with nothing logged count as the fill; today only once logged.
       // A filled day moves a mean, so the point is dated at the last day it includes.
-      else if (dayFill && day >= lower && day < b.today) { list.push(s.fill!); if (s.combine === 'mean') logged = day }
+      else if (dayFill && day >= lower && day < b.today) { list.push(s.fill!); logged = day }
     }
     if (any) {
       const v = combine(list)

@@ -137,6 +137,14 @@ describe('Clear on a past day of an amount habit', () => {
     expect((await dayAmount(id, PAST))?.state).toBe('done')
   })
 
+  it('a Clear and a log at the same moment end as one after the other (PR #80 review)', async () => {
+    const id = await started()
+    await changeAmount(id, { add: 5 }, { today: TODAY, date: PAST })
+    await Promise.all([changeAmount(id, { add: 1 }, { today: TODAY, date: PAST }), setPastDay(id, PAST, 'clear', 2, TODAY)])
+    const sum = (await db.habitTallies.toArray()).filter((x) => x.date === PAST && !x.deleted_at).reduce((a, x) => a + x.count, 0)
+    expect([0, 1]).toContain(sum)
+  })
+
   it('leaves the other days tallies alone', async () => {
     const id = await started()
     await tally(id, PAST, 8)

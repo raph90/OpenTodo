@@ -664,6 +664,12 @@ describe('Average goals from activities (activities 4.3)', () => {
     expect(last.value).toBe(56)
     expect(last.achieving).toBe(false)
   })
+  it('a weekly sum is not padded by the fill: one £14 log with a fill of 10 reads £14 (PR #80 review)', () => {
+    const g = avg({ metric_target: 40, metric_unit: '£', metric_group: 'week', metric_combine: 'sum', metric_direction: 'below', metric_fill: 10, start_date: '2026-12-07' })
+    const ctx = { goals: [g], links: [], entries: [], tasks: [act('take', 'Takeaway')], projects: [], labels: [], effects: [effect('take', 14)], habitOpts: { tallies: [tally('take', '2026-12-07', 1)], weekStart: 1 } }
+    const r = evaluateGoal(g, ctx, 'whole', '2026-12-22').items[0].average!.result!
+    expect(r.buckets.map((b) => b.value)).toEqual([14, 10])
+  })
   it('a weekly mean is per day: 700 kcal on Monday alone reads 100 a day (PR #78 review)', () => {
     const g = avg({ metric_target: 300, metric_unit: 'kcal', metric_group: 'week', metric_combine: 'mean', start_date: '2026-12-07' })
     const ctx = { goals: [g], links: [], entries: [], tasks: [act('take', 'Takeaway')], projects: [], labels: [], effects: [effect('take', 700)], habitOpts: { tallies: [tally('take', '2026-12-07', 1)], weekStart: 1 } }

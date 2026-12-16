@@ -6,6 +6,7 @@
 // the last 20 batches, from the assistant and from bulk actions alike.
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
+import { withTallyLock } from './tallyLock'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
 import { holdScheduled, inboxShown, noteMoved } from './inboxHold'
@@ -282,10 +283,20 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     const patch: Record<string, unknown> = {}
     const now: Record<string, unknown> = {}
     let skippedHere = false
+    let seriesTitle: string | undefined
     if (inv.created) {
       // Created by the batch: undo moves it to the Trash (restorable); redoing that write
       // restores it. A default reminder also loses its offset (default-reminders D4).
-      if (row && !row.deleted_at) {
+      // A tally added to since (a later log of the day) is kept: trashing it would take
+      // that log too. Like a field changed since, it is named as skipped (PR #80 review).
+      // A created row's clocks are not recorded; its count differs from its creation stamp once added to.
+      const born = row?._clock?.series_id
+      const ck = row?._clock?.count
+      if (inv.entity === 'habit_tally' && born && ck && (ck.ts !== born.ts || ck.device !== born.device)) {
+        skippedHere = true
+        seriesTitle = (await db.tasks.get(String(row?.series_id)))?.title
+      }
+      else if (row && !row.deleted_at) {
         Object.assign(patch, inv.patch, { deleted_at: Date.now() })
         for (const f of Object.keys(patch)) now[f] = norm(readField(row, f))
       }
@@ -307,7 +318,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         patch[f] = v
       }
     }
-    if (skippedHere && inv.entity !== 'review' && !inv.followUp) skipped.push(String(row?.title ?? row?.name ?? `a ${inv.entity}`))
+    if (skippedHere && inv.entity !== 'review' && !inv.followUp) skipped.push(String(seriesTitle ?? row?.title ?? row?.name ?? `a ${inv.entity}`))
     if (Object.keys(patch).length) {
       batch.push({ entity: inv.entity as Entity, entityId: inv.entityId, patch })
       back.push({ entity: inv.entity, entityId: inv.entityId, patch: now, ...(inv.followUp ? { followUp: true } : {}), ...(inv.open ? { open: true } : {}) })
@@ -356,7 +367,11 @@ async function runsAnother(entry: Record<string, unknown>): Promise<boolean> {
 // batch again as a no-op and overwrites the real redo payload with an empty one.
 let chain: Promise<unknown> = Promise.resolve()
 function serialize<T>(fn: () => Promise<T>): Promise<T> {
-  const run = chain.then(fn, fn)
+  // A reversal may write a tally: it takes the tally lock too, so a log in between
+  // cannot write back a count read before it (PR #80 review). Logs never wait on
+  // this queue, so the two locks are always taken in this order.
+  const locked = () => withTallyLock(fn)
+  const run = chain.then(locked, locked)
   chain = run.catch(() => undefined)
   return run
 }
