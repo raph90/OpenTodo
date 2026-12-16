@@ -73,17 +73,24 @@ export function planActivityLog(activity: Task, tallies: readonly HabitTally[], 
     changes.push({ entity: 'habit_tally', entityId: tallyId(activity.id, date, key), patch })
     return { changes, total: sum + delta, added: delta }
   }
+  if (!('exact' in how) || delta === 0) return null
   // Corrections reduce the newest local additions first. Leave other devices alone.
-  const mine = tallies.filter((x) => x.series_id === activity.id && x.date === date && !x.deleted_at && x.count > 0
-    && (x.device === device || x.device.startsWith(device + ':log:'))).sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
-  let removed = 0
-  for (const row of mine) {
-    if (removed >= -delta) break
-    const reduction = Math.min(row.count, -delta - removed)
-    changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count: row.count - reduction } })
-    removed += reduction
+  const mine: HabitTally[] = []
+  let others = 0
+  for (const x of tallies) {
+    if (x.series_id !== activity.id || x.date !== date || x.deleted_at || !(x.count > 0)) continue
+    if (x.device === device || x.device.startsWith(device + ':log:')) mine.push(x)
+    else others += x.count
   }
-  return changes.length ? { changes, total: sum - removed, added: -removed } : null
+  // Allocate the target oldest first. A clear always writes exact zeros.
+  mine.sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id))
+  let total = others
+  for (const row of mine) {
+    const count = Math.min(row.count, Math.max(0, how.exact - total))
+    if (count !== row.count) changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count } })
+    total += count
+  }
+  return changes.length ? { changes, total, added: total - sum } : null
 }
 
 /** What "Log activity…" reads (D2): a name, then an optional amount and unit, as in `choc 45g`. */

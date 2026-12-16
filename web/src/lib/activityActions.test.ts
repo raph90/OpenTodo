@@ -111,3 +111,11 @@ describe('activity actions', () => {
     expect(await effects()).toHaveLength(1)
   })
 })
+
+it('clears fractional entries without leaving any residue', async () => {
+  const id = await createActivity({ title: 'Run', unit: 'km', serving: 1 })
+  for (const [i, add] of [0.3, 0.2, 0.1].entries()) await logActivity(id, { add }, { today, now: i + 1 })
+  await setDayTotal(id, today, 0, { today })
+  expect(await total(id)).toBe(0)
+  expect((await db.habitTallies.toArray()).every((row) => row.count === 0)).toBe(true)
+})

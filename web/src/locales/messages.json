@@ -17958,6 +17958,9 @@
   "Shorten selection": [
     "web/src/app/notes/noteAssistant.ts"
   ],
+  "Shorten the note before saving.": [
+    "web/src/app/habits/activities/LogDialog.tsx"
+  ],
   "Show": [
     "web/src/app/Sections.tsx",
     "web/src/app/calendar/HideEvent.tsx",
