@@ -141,7 +141,7 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
     }
     act((async () => {
       let measureId: string | null = measureRef || null
-      if (measurePicker && !measureId && (!goal || statIdOf(goal.metric_measure_id))) {
+      if (measurePicker && !measureId && (!goal || !!goal.metric_measure_id)) {
         // A new goal with its own unit gets a measure of that name (measures D3), better
         // in the goal's direction: a target under the start means lower is better.
         const down = average ? direction === 'below' : start !== null && target !== null && target < start
@@ -188,7 +188,7 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
           </div>
         )}
         <ProgressField metricKind={metricKind} onChange={(next) => {
-          if (next === 'total' && statIdOf(measureRef)) setMeasureRef('')
+          if (next === 'total' && statIdOf(measureRef)) setMeasureRef(liveMeasures.find((m) => m.id === goal?.metric_measure_id)?.id ?? '')
           setMetricKind(next)
           setError(undefined)
         }} />
@@ -306,7 +306,7 @@ function SourceField({ goal, measures: liveMeasures, stats, habits, metricKind, 
     <Field label={t('Source')}>
       <Select value={measureRef} onChange={(e) => onChange(e.target.value)} data-goal-measure>
         {/* A goal already on a measure keeps one: its own entries became that measure's readings (D3). */}
-        {(!goal?.metric_measure_id || statIdOf(goal.metric_measure_id)) && <option value="">{goal && !goal.metric_measure_id ? t('Its own entries') : t('New measure')}</option>}
+        {(!measureRef || !goal?.metric_measure_id || statIdOf(goal.metric_measure_id)) && <option value="">{goal && !goal.metric_measure_id ? t('Its own entries') : t('New measure')}</option>}
         {liveMeasures.length > 0 && (
           <optgroup label={t('Measures')}>
             {liveMeasures.map((m) => <option key={m.id} value={m.id}>{m.unit ? `${m.title} (${m.unit})` : m.title}</option>)}

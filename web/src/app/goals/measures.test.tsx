@@ -248,3 +248,15 @@ it('links a specific task and follows completion and reopening on the goal page'
   await waitFor(async () => !!(await db.goalLinks.toArray())[0]?.deleted_at, 'removed')
   await page.unmount()
 })
+
+it('restores the saved measure when switching from a stat to Total', async () => {
+  const id = await createMeasure({ title: 'Distance', unit: 'km', kind: 'counted', format: 'number', places: 1, direction: 'up' })
+  const stat = await createStat({ title: 'Fitness' })
+  const key = await createGoal({ title: 'Run', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_target: 80, metric_measure_id: id })
+  const goal = (await db.goals.get(key))!
+  const form = await render(<GoalForm goals={[goal]} goal={goal} measures={await db.measures.toArray()} stats={await db.stats.toArray()} today="2026-02-01" onClose={vi.fn()} />)
+  await choose('[data-goal-measure]', 'stat:' + stat)
+  await choose('[data-goal-metric-kind]', 'total')
+  expect(q<HTMLSelectElement>('[data-goal-measure]')!.value).toBe(id)
+  await form.unmount()
+})
