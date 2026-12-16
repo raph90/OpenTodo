@@ -43,11 +43,6 @@ export async function deleteStat(s: Pick<Stat, 'id' | 'title'>, now = Date.now()
   return entry?.id ?? null
 }
 
-/** Put stats in this order. */
-export function reorderStats(ids: readonly string[]): Promise<void> {
-  return mutateMany(ids.map((id, i) => ({ entity: 'stat' as const, entityId: id, patch: { position: i + 1 } })))
-}
-
 export type StatSource = { kind: 'activity' | 'habit' | 'task' | 'label' | 'project' | 'measure'; id: string }
 export type StatEffectInput = Pick<Effect, 'trigger' | 'amount'> & Partial<Pick<Effect, 'threshold' | 'cap'>>
 

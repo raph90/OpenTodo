@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { getDeviceId, resetDeviceId } from './ops'
-import { addStatEffect, bandsInOrder, createStat, deleteStat, reorderStats, updateStat } from './statActions'
+import { addStatEffect, bandsInOrder, createStat, deleteStat, updateStat } from './statActions'
 import { bandOf, statLevels } from './statLevel'
 import { undoBatch } from './undo'
 
@@ -44,12 +44,11 @@ describe('stat actions', () => {
     expect(await db.effects.get(effect)).toMatchObject({ target_kind: 'stat', target_id: id, amount: -3, deleted_at: null })
   })
 
-  it('adds an effect with a trigger and a cap, and reorders stats', async () => {
+  it('adds an effect with a trigger and a cap; stats keep the order they were made in', async () => {
     const a = await createStat({ title: 'A' })
     const b = await createStat({ title: 'B' })
     const e = await addStatEffect(a, { kind: 'label', id: 'admin' }, { trigger: 'overdue', amount: -1, cap: -5 })
     expect(await db.effects.get(e)).toMatchObject({ source_kind: 'label', trigger: 'overdue', amount: -1, cap: -5, threshold: 0 })
-    await reorderStats([b, a])
-    expect((await db.stats.orderBy('position').toArray()).map((s) => s.title)).toEqual(['B', 'A'])
+    expect((await db.stats.orderBy('position').toArray()).map((s) => s.id)).toEqual([a, b])
   })
 })

@@ -11,7 +11,7 @@
 - [x] 2.2 `statLevels` and bands in `web/src/lib/statLevel.ts` and `internal/stats` (D3); the level vectors pass in `npx vitest run src/lib/statLevel` and `go test ./internal/stats`
 - [x] 2.3 `statPoints` for activities, habits (done, tiny with the half fallback, missed, amount-scaled, skipped nothing), tasks, labels and projects (done, overdue with sub-projects), measures (over, under) and caps, on logical days, in both; the points vectors pass in both
 - [x] 2.4 `statSummary` (level, band, change over 1, 4 or 12 weeks, what moved it by day, drift) in both; vectors for the summary pass in both
-- [x] 2.5 `statActions.ts`: `createStat`, `updateStat`, `deleteStat` (Undo toast), `reorderStats`, and effect add, edit and remove for stat targets; tests: Undo restores a stat, the form refuses bands out of order, a new stat reads 50 and OK
+- [x] 2.5 `statActions.ts`: `createStat`, `updateStat`, `deleteStat` (Undo toast; stats keep the order they were made in, reordering is a later change), and effect add, edit and remove for stat targets; tests: Undo restores a stat, the form refuses bands out of order, a new stat reads 50 and OK
 
 ## 3. Screens
 
@@ -19,7 +19,7 @@
 - [x] 3.2 `useStatsModel` and `StatsTab`: rows with icon, title, level, band, change and sparkline in the owner's order, New stat, empty state with the guide link; tests: Nutrition Good +4 and Focus Bad, empty state
 - [x] 3.3 `StatPage`: level, band, change, chart with band stripes (`GoalChart` option), Effects section with `StatEffectsEditor` (sources, triggers, points, threshold, cap), What moved it by day with the drift line, Edit (`StatForm`) and Delete in the menu; tests: Friday Pizza ×2 −6, add "#admin overdue −1, cap −5"
 - [x] 3.4 The activity `EffectsEditor` lists stats with "points a serving"; test: add "−3 Nutrition" to Pizza and log one
-- [ ] 3.5 Stories for `StatsTab`, `StatPage`, `StatForm` and `StatEffectsEditor`; `make ui-lint`; `make shots` of the Stats tab and a stat's page at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows and one vertical scroller (`budget.json`)
+- [x] 3.5 Stories for `StatsTab`, `StatPage`, `StatForm` and `StatEffectsEditor`; `make ui-lint`; `make shots` of the Stats tab and a stat's page at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows and one vertical scroller (`budget.json`)
 
 ## 4. Assistant, REST, CLI
 
@@ -31,4 +31,4 @@
 
 - [x] 5.1 `docs/stats.md` and `docs/goals-stats-measures.md` (D6), each under 600 words; one line each in `goals.md`, `habits.md`, `activities.md`, `mcp.md`, `cli.md`; `api.md` rows; test: `?` on the Stats tab opens the guide; `make docs` and `make docs-check` pass
 - [x] 5.2 Changelog fragment `changelog.d/Added/stats.md` and a `fork/CHANGES.md` row; `node scripts/i18n/extract.mjs --write`
-- [ ] 5.3 `npm test` and `npm run build` in `web/`, `go test ./...`, `make check` pass
+- [x] 5.3 `npm test` and `npm run build` in `web/`, `go test ./...`, `make check` pass

@@ -69,7 +69,8 @@ The owner SHALL be able to log an activity on any day up to today: the usual ser
 ### Requirement: Effects
 An activity SHALL be able to have effects. Each effect SHALL name a target and an amount per unit logged, which MAY be negative. Targets SHALL be:
 - **a counted measure:** each log adds its amount × the effect's amount to the measure (see `measures`);
-- **an Average goal "From activities":** each log counts its amount × the effect's amount towards the goal's values (see `goal-calculation`).
+- **an Average goal "From activities":** each log counts its amount × the effect's amount towards the goal's values (see `goal-calculation`);
+- **a stat:** the effect's amount is points per usual serving, so each log moves the stat by its amount ÷ the usual serving × the points (see `stats`).
 
 An effect SHALL apply to every log of its activity, including logs made before the effect was added. Removing an effect SHALL stop it applying to every log.
 
@@ -88,6 +89,10 @@ Effects SHALL be personal, like measures and goals. An effect whose target is de
 #### Scenario: A deleted target
 - **WHEN** the owner deletes the measure Takeaway spend
 - **THEN** logging Takeaway still works, and its page shows the effect as Deleted
+
+#### Scenario: An effect on a stat
+- **WHEN** Pizza has the effect "−3 Nutrition" and its usual serving is 1, and the owner logs one Pizza
+- **THEN** Nutrition takes −3, and Pizza's page lists "−3 Nutrition" among its effects
 
 ### Requirement: Activities tab and an activity's page
 The Habits space SHALL switch between Habits and Activities with a tab control in its header. The choice SHALL be remembered on the device.
