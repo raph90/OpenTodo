@@ -86,3 +86,48 @@ func TestConcurrentActivityLogsAllCount(t *testing.T) {
 		t.Fatalf("today = %v, want %d", today, n)
 	}
 }
+
+// The habit route and an agent token's REST logs take the same lock (PR #80
+// review): amounts logged at once each count.
+func TestConcurrentHabitAndAgentLogsAllCount(t *testing.T) {
+	e, _, agent, c := agentReady(t)
+	resp, out := e.do("POST", "/api/v1/tasks", map[string]any{"title": "Water", "due": map[string]any{"date": localToday(e.now.Now())}, "recurrence": "every day", "habit": true})
+	e.mustStatus(resp, 201, out)
+	water := out["id"].(string)
+	resp, out = e.do("PATCH", "/api/v1/tasks/"+water, map[string]any{"habit_amount": 50, "habit_unit": "glasses"})
+	e.mustStatus(resp, 200, out)
+	const n = 12
+	var wg sync.WaitGroup
+	for range n {
+		wg.Go(func() {
+			if resp, out := e.do("POST", "/api/v1/habits/"+water+"/log", map[string]any{"amount": 1}); resp.StatusCode != 200 {
+				t.Errorf("habit log: %d %v", resp.StatusCode, out)
+			}
+		})
+	}
+	wg.Wait()
+	resp, out = e.do("POST", "/api/v1/habits/"+water+"/log", map[string]any{"amount": 1})
+	e.mustStatus(resp, 200, out)
+	if got := out["habit"].(map[string]any)["today_amount"]; got != float64(n+1) {
+		t.Fatalf("today_amount = %v, want %d", got, n+1)
+	}
+
+	resp, out = e.do("POST", "/api/v1/activities", map[string]any{"title": "Tea"})
+	e.mustStatus(resp, 201, out)
+	tea := out["results"].([]any)[0].(map[string]any)["id"].(string)
+	for range n {
+		wg.Go(func() {
+			if resp, out := c.do("POST", "/api/v1/activities/"+tea+"/log", map[string]any{"amount": 1}, bearer(agent)...); resp.StatusCode != 201 {
+				t.Errorf("agent log: %d %v", resp.StatusCode, out)
+			}
+		})
+	}
+	wg.Wait()
+	resp, out = e.do("GET", "/api/v1/activities", nil)
+	e.mustStatus(resp, 200, out)
+	for _, a := range out["activities"].([]any) {
+		if a := a.(map[string]any); a["id"] == tea && a["today"] != float64(n) {
+			t.Fatalf("tea today = %v, want %d", a["today"], n)
+		}
+	}
+}

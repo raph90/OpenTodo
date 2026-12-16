@@ -235,7 +235,9 @@ func (s *Server) handleAgentWrite(w http.ResponseWriter, r *http.Request, u *aut
 		s.writeHabit(w, r, http.StatusOK)
 		return
 	}
-	if route == agentRecordMeasure && len(results) > 0 {
+	// A measure or activity answers as the session route does: the tool's result
+	// (an activity has no entity of its own to read back; PR #80 review).
+	if (route == agentRecordMeasure || route == agentCreateActivity || route == agentLogActivity) && len(results) > 0 {
 		writeJSON(w, http.StatusCreated, results[0])
 		return
 	}
