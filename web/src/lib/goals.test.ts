@@ -701,7 +701,7 @@ it('weights a specific task independently of project completion, including reope
   const links = ['task','project'].map((target_kind,i) => ({ id: target_kind, goal_id: goal.id, target_kind, target_id: i ? 'p1' : 'direct', weight: i ? 1 : 2 } as GoalLink))
   const score = (task: Task) => evaluateGoal(goal, {
     goals: [goal], links, projects: [{ id: 'p1', name: 'Release' } as Project], labels: [], entries: [],
-    tasks: [task, mkTask(), mkTask({ id:'t2', completed_at: 10 })],
+    allTasks: [task], tasks: [mkTask(), mkTask({ id:'t2', completed_at: 10 })],
   }, 'whole', '2026-05-01').progress
   const task = mkTask({ id: 'direct', project_id: null, completed_at: 10 })
   expect(score(task)).toBeCloseTo(5/6)

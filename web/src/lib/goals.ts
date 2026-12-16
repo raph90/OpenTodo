@@ -335,7 +335,7 @@ export function evaluateGoal(
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
       items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
     } else if (link.target_kind === 'task') {
-      const task = ctx.tasks.find((x) => x.id === link.target_id && !x.deleted_at && !x.habit && !x.series_id)
+      const task = (ctx.allTasks ?? ctx.tasks).find((x) => x.id === link.target_id && !x.deleted_at && !x.habit && !x.series_id)
       if (!task) continue
       const score = task.completed_at ? 1 : 0
       items.push({ id: link.id, kind: 'task', label: task.title, score, weight, detail: `${score}/1` })

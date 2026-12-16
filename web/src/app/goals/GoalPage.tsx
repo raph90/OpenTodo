@@ -63,15 +63,16 @@ export function GoalPage({ id }: { id: string }) {
   const expPct = Math.round(ev.expectedPace * 100)
   const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
 
-  const statId = statIdOf(goal.metric_measure_id)
+  const average = averageSettings(goal)
+  const ref = average?.source === 'habit' || average?.source === 'activities' ? null : goal.metric_measure_id
+  const statId = statIdOf(ref)
   const metricName = statId
     ? model.stats.find((s) => s.id === statId && !s.deleted_at)?.title ?? t('Stat unavailable')
-    : model.measures.find((m) => m.id === goal.metric_measure_id && !m.deleted_at)?.title
+    : model.measures.find((m) => m.id === ref && !m.deleted_at)?.title
   const entries = goalHistory(goal, model.rawEntries, model.measures)
 
   const chart = goalChart(goal, model.ctx.entries, ev, today, period)
   // An Average goal shows its value against its target, and Achieving or Behind (goal-average-metric D5).
-  const average = averageSettings(goal)
   const metricItem = ev.items.find((i) => i.kind === 'metric')
   // From activities: today's value against the target, above the Average (activities spec: Average goals from activities).
   const todayFromActivities = average?.source === 'activities'
