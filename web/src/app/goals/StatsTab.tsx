@@ -67,7 +67,7 @@ function OverTime({ stats, weeks }: { stats: StatView[]; weeks: number }) {
   </section>
 }
 
-const folded = createStoredValue('ot.stats-folded', jsonCodec<string[]>([], (v) =>
+const toggles = createStoredValue('ot.stats-toggles', jsonCodec<string[]>([], (v) =>
   Array.isArray(v) && v.every((id) => typeof id === 'string') ? v : null))
 
 function hierarchy(stats: readonly StatView[]) {
@@ -110,18 +110,21 @@ interface RowProps {
 
 function StatRow(props: RowProps) {
   const { view, weeks, sources, selected, childrenById, path } = props
-  const hidden = folded.use()
+  const changed = toggles.use()
   const [open, toggle] = useState(false)
   const { stat, summary: s } = view
   const change = changeText(s.change)
   const nested = childrenById.get(stat.id)?.filter((v) => !path.includes(v.stat.id))
-  const expanded = !hidden.includes(stat.id)
+  // Auto-open only roots. Shared subtrees expand independently on demand.
+  const key = JSON.stringify([...path, stat.id])
+  const toggled = changed.includes(key)
+  const expanded = path.length === 0 ? !toggled : toggled
   return (
     <li data-stat-row={stat.id} className={path.length ? "border-s border-soft" : "surface-card"}>
       <div className="flex items-center">
       {!!nested?.length && <button type="button" className="flex size-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
         aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
-        onClick={() => folded.set(expanded ? [...hidden, stat.id] : hidden.filter((id) => id !== stat.id))}>
+        onClick={() => toggles.set(toggled ? changed.filter((id) => id !== key) : [...changed, key])}>
         <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
       </button>}
       <label className="flex h-11 w-11 shrink-0 items-center justify-center">

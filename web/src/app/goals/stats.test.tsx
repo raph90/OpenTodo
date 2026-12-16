@@ -252,3 +252,20 @@ it('shows Gym frequency on the habit page', async () => {
   await waitFor(() => q('[data-habit-rate]')?.textContent === '3 a week, up from 2', 'Gym weekly comparison')
   await page.unmount()
 })
+
+it('opens shared subtrees only on the chosen path', async () => {
+  const leaf = await createStat({ title: 'Steps' })
+  const shared = await createStat({ title: 'Movement', kind: 'composite' })
+  await addStatMember(shared, leaf, 1)
+  for (const title of ['Health', 'Outdoors']) {
+    const parent = await createStat({ title, kind: 'composite' })
+    await addStatMember(parent, shared, 1)
+  }
+  const r = await render(<GoalsScreen tab="stats" />)
+  const rows = () => document.querySelectorAll(`[data-stat-row="${leaf}"]`)
+  await waitFor(() => document.querySelectorAll(`[data-fold-stat="${shared}"]`).length === 2, 'both copies')
+  expect(rows()).toHaveLength(0)
+  await click(q(`[data-fold-stat="${shared}"]`)!)
+  expect(rows()).toHaveLength(1)
+  await r.unmount()
+})
