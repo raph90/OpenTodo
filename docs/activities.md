@@ -24,11 +24,11 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 ## Log one
 
 - **Tap** an activity to log its usual amount. **Undo** in the message takes it back.
-- **Long press**, right-click or press the context-menu key to type an amount and pick a day, up to today.
+- **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
 - On the Habits screen, the row of activities under the days logs the same way, on a phone too.
 
-Each device keeps its own count for the day, so logs made offline or on two devices at once add up when they sync. Tap a day's total under **Today** or **Yesterday**, or a day in an activity's history, to correct it.
+Open the activity to read your notes in **History**. Each new app log has its own entry. Older logs stay grouped by day. Logs made offline add up when they sync. Tap a day's total under **Today** or **Yesterday**, or a day in an activity's history, to correct it. Reducing the total adjusts the newest entries from this device first.
 
 ## What an activity moves
 

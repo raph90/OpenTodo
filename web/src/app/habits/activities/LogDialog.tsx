@@ -5,7 +5,7 @@ import { logActivity, setDayTotal } from '../../../lib/activityActions'
 import { servingOf } from '../../../lib/activities'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, Dialog, DialogFooter, ErrorText, Field, Input } from '../../../ui'
+import { Button, Dialog, DialogFooter, ErrorText, Field, Input, Textarea } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { readAmount } from './ActivityForm'
@@ -16,13 +16,14 @@ export function LogDialog({ activity, mode, today, onClose }: { activity: Task; 
   const total = mode.kind === 'total'
   const [text, setText] = useState(total ? String(mode.total) : String(servingOf(activity)))
   const [date, setDate] = useState(total ? mode.date : today)
+  const [note, setNote] = useState('')
   const [error, setError] = useState<string>()
   function submit(e: FormEvent) {
     e.preventDefault()
     const n = readAmount(text)
     if (n === null || (!total && n <= 0)) return setError(total ? t('Enter zero or more') : t('Enter an amount greater than zero'))
     if (!date || date > today) return setError(t('Choose today or an earlier day'))
-    act((total ? setDayTotal(activity.id, date, n, { today }) : logActivity(activity.id, { add: n }, { date, today })).then((r) => {
+    act((total ? setDayTotal(activity.id, date, n, { today }) : logActivity(activity.id, { add: n }, { date, today, note })).then((r) => {
       if (r) showUndoToast(r.label, r.entry.id)
       onClose()
     }))
@@ -37,6 +38,9 @@ export function LogDialog({ activity, mode, today, onClose }: { activity: Task; 
           </Field>
           <Field label={t('Day')}><Input type="date" required max={today} value={date} disabled={total} onChange={(e) => setDate(e.target.value)} data-activity-date /></Field>
         </div>
+        {!total && <Field label={t('Note')}>
+          <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} data-activity-note />
+        </Field>}
         {error && <ErrorText>{error}</ErrorText>}
         <DialogFooter>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>

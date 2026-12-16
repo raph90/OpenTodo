@@ -31,4 +31,5 @@ var ContentFields = map[string][]string{
 	"stat":              {"title"},
 	"memory":            {"text"},
 	"review":            {"tomorrow_note"},
+	"habit_tally":       {"note"},
 }

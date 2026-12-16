@@ -1728,6 +1728,7 @@ export interface HabitTallyFields {
   date?: string | null
   device?: string
   count?: number
+  note?: string
   created_at?: number
   deleted_at?: number | null
 }
@@ -1839,7 +1840,7 @@ export const OP_DEFAULTS = {
     completed_at: 0, daily_at: 0, monthly_at: 0, focus_date: '', focus: '', closed_at: 0, tomorrow_note: '', closed_day: '', carry_over: '', slots_date: '', slots: '', focus_slots: '',
   } satisfies Omit<Review, 'id' | '_clock'>,
   habit_tally: {
-    series_id: '', date: null, device: '', count: 0, created_at: 0, deleted_at: null,
+    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null,
   } satisfies Omit<HabitTally, 'id' | '_clock'>,
   habit_instance: {
     series_id: '', date: null, time: '', moved_to: null, outcome: 'open', completed_at: null, created_at: 0, deleted_at: null,
@@ -1871,4 +1872,5 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   stat: ['title'],
   memory: ['text'],
   review: ['tomorrow_note'],
+  habit_tally: ['note'],
 }

@@ -12987,6 +12987,7 @@
     "web/src/app/ShareCapture.tsx",
     "web/src/app/TrashView.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/notes/NoteEditor.tsx",
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/task-detail/TimeTab.tsx",

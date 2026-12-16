@@ -1,6 +1,6 @@
 // Activities (OpenSpec change activities): habits logged whenever they happen,
 // with no schedule, streak or reminders, and what logging one moves.
-import { ownForExact, tallyId, type AmountChange } from './habitAmounts'
+import { tallyId, type AmountChange } from './habitAmounts'
 import { formatMeasure } from './measures'
 import type { Change } from './ops'
 import type { Effect, GoalMetricEntry, HabitTally, Measure, Task } from './types'
@@ -58,26 +58,32 @@ export interface ActivityLogPlan {
   added: number
 }
 
-/**
- * The writes of logging an activity on `date` from `device` (D2): this
- * device's own tally of the day, never below zero, and no check-in. `add`
- * must be above zero; `exact` sets the day's total. Null for a future day, a
- * refused amount or something that is not an activity.
- */
+/** One tally per app log. Older clients may have one aggregate per device and day. */
 export function planActivityLog(activity: Task, tallies: readonly HabitTally[], date: string, how: AmountChange,
-  device: string, now: number, today: string): ActivityLogPlan | null {
-  if (!isOpenActivity(activity) || date > today) return null
+  device: string, now: number, today: string, entryId: string, note = ''): ActivityLogPlan | null {
+  if (!isOpenActivity(activity) || !date || date > today) return null
   if ('add' in how ? !(how.add > 0) || !Number.isFinite(how.add) : !(how.exact >= 0) || !Number.isFinite(how.exact)) return null
-  const id = tallyId(activity.id, date, device)
-  const mine = tallies.find((x) => x.id === id && !x.deleted_at)
-  const own = Math.max(mine?.count ?? 0, 0)
   const sum = dayTotals(activity.id, tallies).get(date) ?? 0
-  const others = sum - own
-  const next = 'add' in how ? own + how.add : ownForExact(others, how.exact)
-  const change: Change = mine
-    ? { entity: 'habit_tally', entityId: id, patch: { count: next } }
-    : { entity: 'habit_tally', entityId: id, patch: { series_id: activity.id, date, device, count: next, created_at: now, deleted_at: null } }
-  return { changes: [change], total: others + next, added: next - own }
+  const delta = 'add' in how ? how.add : how.exact - sum
+  const changes: Change[] = []
+  if (delta > 0) {
+    const key = device + ':' + entryId
+    const patch = { series_id: activity.id, date, device: key, count: delta, created_at: now, deleted_at: null,
+      ...(note.trim() ? { note: note.trim() } : {}) }
+    changes.push({ entity: 'habit_tally', entityId: tallyId(activity.id, date, key), patch })
+    return { changes, total: sum + delta, added: delta }
+  }
+  // Corrections reduce the newest local additions first. Leave other devices alone.
+  const mine = tallies.filter((x) => x.series_id === activity.id && x.date === date && !x.deleted_at && x.count > 0
+    && (x.device === device || x.device.startsWith(device + ':'))).sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
+  let removed = 0
+  for (const row of mine) {
+    if (removed >= -delta) break
+    const reduction = Math.min(row.count, -delta - removed)
+    changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count: row.count - reduction } })
+    removed += reduction
+  }
+  return changes.length ? { changes, total: sum - removed, added: -removed } : null
 }
 
 /** What "Log activity…" reads (D2): a name, then an optional amount and unit, as in `choc 45g`. */

@@ -175,3 +175,18 @@ it("? on the Activities tab and an activity's page opens the Activities guide (7
     await r.unmount()
   }
 })
+
+it('keeps a note attached to its own addition in the activity history', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  const r = await render(<HabitsScreen activity={run} />)
+  await waitFor(() => !!q('[data-activity-page-log]'), 'log button')
+  for (const note of ['Morning loop', 'Evening hills']) {
+    await click(q('[data-activity-page-log]')!)
+    await type(q<HTMLTextAreaElement>('[data-activity-note]')!, note)
+    await click(q('[data-activity-log-save]')!)
+    await waitFor(() => !!q('[data-activity-history]')?.textContent?.includes(note), 'note in history')
+  }
+  expect(document.querySelectorAll('[data-activity-entry]')).toHaveLength(2)
+  expect(await total(run)).toBe(10)
+  await r.unmount()
+})

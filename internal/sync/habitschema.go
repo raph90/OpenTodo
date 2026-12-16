@@ -12,6 +12,7 @@ var habitSchemas = map[string]map[string]Field{
 		"date":       {Kind: kDate, Default: `null`},
 		"device":     {Kind: kString, Default: `""`},
 		"count":      {Kind: kNumber, Default: `0`},
+		"note":       {Kind: kString, Default: `""`, Content: true},
 		"created_at": {Kind: kNumber, Default: `0`},
 		"deleted_at": {Kind: kNullableNumber, Default: `null`},
 	},
