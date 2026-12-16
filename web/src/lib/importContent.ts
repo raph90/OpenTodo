@@ -63,7 +63,7 @@ export interface SplitExport {
 }
 
 const PROJECT_CHILD: readonly Entity[] = ['task', 'section', 'field', 'note', 'rule']
-const TASK_CHILD: readonly Entity[] = ['comment', 'time_entry', 'attachment']
+const TASK_CHILD: readonly Entity[] = ['comment', 'time_entry', 'attachment', 'habit_tally']
 
 /**
  * Whether the value of a content field is content: anything but null, "" and an
@@ -450,8 +450,8 @@ async function personal(entity: Entity, row: EntityRow, personalProject: (pid: u
   if (entity === 'project') return personalProject(row.id)
   if (PROJECT_CHILD.includes(entity)) return personalProject(row.project_id)
   if (TASK_CHILD.includes(entity)) {
-    const taskId = row.task_id as string | null | undefined
-    if (!taskId) return true
+    const taskId = (entity === 'habit_tally' ? row.series_id : row.task_id) as string | null | undefined
+    if (!taskId) return entity !== 'habit_tally'
     const task = await tableOf('task').get(taskId)
     return !!task && personalProject(task.project_id)
   }
