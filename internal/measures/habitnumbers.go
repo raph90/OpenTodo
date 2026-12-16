@@ -232,8 +232,7 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 			}
 		}
 		slices.Sort(days)
-		for i := len(days) - 1; i >= 0; i-- {
-			d := days[i]
+		for _, d := range slices.Backward(days) {
 			s, rows, ts := asOf(ids, series, tasks, opts.Tallies, d)
 			o := opts
 			o.Tallies = ts
