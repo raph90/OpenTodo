@@ -48,8 +48,9 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   const sum = values.reduce((a, v) => a + v, 0)
   const history = [...totals].filter(([d, v]) => v > 0 && d <= model.today).sort((a, b) => b[0].localeCompare(a[0]))
   return (
-    <PageBody width="wide" data-activity-page={id}>
-      <PageHeader title={activity.title} back={back} help="activities"
+    <PageBody width="form" data-activity-page={id}>
+      <PageHeader title={activity.title} back={back} help="activities" barActions
+        meta={<span data-activity-total-4w>{t('{amount} in the last 4 weeks', { amount: amountText(sum, unit) })}</span>}
         actions={<Button size="sm" variant="primary" icon="plus" onClick={() => setAsking({ kind: 'add' })} data-activity-page-log>{t('Log')}</Button>}
         overflow={(
           <>
@@ -60,20 +61,17 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
             }))} data-activity-delete />
           </>
         )} />
-      <dl className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="surface-card p-3" data-activity-fact="total">
-          <dt className="text-meta text-muted">{t('Last 4 weeks')}</dt>
-          <dd className="text-display tabular-nums text-strong" data-activity-total-4w>{amountText(sum, unit)}</dd>
-        </div>
-        <div className="surface-card p-3" data-activity-fact="moves">
-          <dt className="mb-2 text-meta text-muted">{t('Moves')}</dt>
-          <dd><EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} /></dd>
-        </div>
-      </dl>
-      <section className="mb-6" aria-label={t('Daily totals')}><DayBars values={values} /></section>
+      <section className="mb-6" aria-label={t('Daily totals')}>
+        <DayBars values={values} />
+        <div className="mt-1 flex justify-between text-hint tabular-nums text-faint" aria-hidden="true"><span>{formatShort(days[0])}</span><span>{formatShort(model.today)}</span></div>
+      </section>
+      <section className="mb-6" aria-label={t('Moves')} data-activity-fact="moves">
+        <ListGroupHeader title={t('Moves')} />
+        <EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} />
+      </section>
       {history.length > 0 && (
         <section aria-label={t('History')}>
-          <ListGroupHeader title={t('History')} count={history.length} />
+          <ListGroupHeader title={t('History')} />
           <ul className="space-y-1" data-activity-history>
             {history.map(([date, total]) => (
               <li key={date}>

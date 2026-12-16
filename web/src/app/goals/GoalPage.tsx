@@ -110,7 +110,7 @@ export function GoalPage({ id }: { id: string }) {
             <>
               <dd className="text-display tabular-nums text-strong" data-goal-progress>{metricItem.average.detail}</dd>
               {todayFromActivities !== null && (
-                <span className="text-meta tabular-nums text-default" data-goal-today>
+                <span className="block text-meta tabular-nums text-default" data-goal-today>
                   {t('Today {value} / {target}', { value: Math.round(todayFromActivities).toLocaleString(), target: metricDisplay(goal, goal.metric_target ?? 0) })}
                 </span>
               )}

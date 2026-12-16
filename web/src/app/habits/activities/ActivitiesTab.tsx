@@ -8,7 +8,7 @@ import { logActivity } from '../../../lib/activityActions'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, type IconName, ListGroupHeader } from '../../../ui'
+import { Button, EmptyState, Icon, isIconName, ListGroupHeader } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
@@ -28,23 +28,29 @@ function ActivityRow({ activity, model, ask }: { activity: Task; model: Activiti
   const serving = servingOf(activity)
   const total = model.totals(activity.id).get(model.today) ?? 0
   const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals)
+  const icon = <ActivityIcon activity={activity} />
   return (
-    <li className="surface-card flex items-stretch" data-activity-row={activity.id}>
-      <button type="button" {...press} className="flex min-w-0 flex-1 items-center gap-3 rounded-card px-4 py-3 text-start transition-colors hover:bg-hover"
+    <li className="flex items-stretch rounded-control hover:bg-hover" data-activity-row={activity.id}>
+      <button type="button" {...press} className="row-inset flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control py-2 text-start"
         aria-label={t('Log {amount} {title}', { amount: amountText(serving, unit), title: activity.title })} data-activity-log>
-        <Icon name={(activity.habit_icon || 'activity') as IconName} size="sm" className="shrink-0 text-muted" />
+        {icon}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-medium text-default">{activity.title} <span className="font-normal text-muted">{amountText(serving, unit)}</span></span>
+          <span className="truncate text-body text-default">{activity.title}{(serving !== 1 || unit) && <span className="text-muted"> · {amountText(serving, unit)}</span>}</span>
           {line && <span className="truncate text-meta text-muted" data-activity-effects>{line}</span>}
         </span>
-        <span className="shrink-0 text-body font-medium tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
+        <span className="shrink-0 text-body tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
       </button>
       <button type="button" onClick={() => navigate({ view: 'habits', tab: 'activities', activity: activity.id })}
-        className="flex shrink-0 items-center rounded-card px-3 text-faint hover:bg-hover hover:text-muted" aria-label={t('Open {title}', { title: activity.title })} data-activity-open>
+        className="touch-target flex shrink-0 items-center rounded-control px-2 text-faint hover:text-muted" aria-label={t('Open {title}', { title: activity.title })} data-activity-open>
         <Icon name="chevron-right" size="sm" className="rtl:-scale-x-100" />
       </button>
     </li>
   )
+}
+
+/** An activity's icon in the rows' 20 px lead, so group labels start where the names do. */
+function ActivityIcon({ activity }: { activity: Task }) {
+  return <span className="flex w-5 shrink-0 justify-center text-muted"><Icon name={isIconName(activity.habit_icon) ? activity.habit_icon : 'activity'} size="sm" /></span>
 }
 
 function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
@@ -52,12 +58,13 @@ function DayTotals({ title, date, model, ask }: { title: string; date: string; m
   if (rows.length === 0) return null
   return (
     <section className="mb-6" aria-label={title} data-activity-day={date}>
-      <ListGroupHeader title={title} count={rows.length} />
-      <ul className="space-y-1">
+      <ListGroupHeader title={title} bar />
+      <ul>
         {rows.map(({ a, total }) => (
           <li key={a.id}>
             <button type="button" onClick={() => ask(a, { kind: 'total', date, total })} data-activity-total={a.id}
-              className="flex min-h-8 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
+              className="row-inset flex min-h-9 w-full items-center gap-2 rounded-control py-1.5 text-start text-meta hover:bg-hover">
+              <ActivityIcon activity={a} />
               <span className="min-w-0 flex-1 truncate text-default">{a.title}</span>
               <span className="tabular-nums text-strong">{amountText(total, a.habit_unit ?? '')}</span>
             </button>
@@ -84,7 +91,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   }
   return (
     <div data-activities-list>
-      <ul className="mb-6 space-y-2">{model.activities.map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} />)}</ul>
+      <ul className="mb-6">{model.activities.map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} />)}</ul>
       <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
       <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
       {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}

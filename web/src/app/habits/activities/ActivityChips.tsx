@@ -33,7 +33,7 @@ export function ActivityChips({ tasks: given, today }: { tasks?: readonly Task[]
   if (activities.length === 0) return null
   return (
     <section aria-label={t('Activities')} className="mb-4" data-activity-chips>
-      <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <ul className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 md:-mx-1 md:px-1">
         {activities.map((a) => <Chip key={a.id} activity={a} today={today} ask={setAsking} />)}
       </ul>
       {asking && <LogDialog activity={asking} mode={{ kind: 'add' }} today={today} onClose={() => setAsking(null)} />}

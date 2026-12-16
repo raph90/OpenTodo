@@ -1059,6 +1059,7 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/habits/HabitPlace.tsx",
+    "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",
     "web/src/app/palette/CommandPalette.tsx",
@@ -1310,9 +1311,6 @@
   ],
   "Add details, or send as it is…": [
     "web/src/app/assistant/AssistantComposer.tsx"
-  ],
-  "Add effect": [
-    "web/src/app/habits/activities/EffectsEditor.tsx"
   ],
   "Add everyone in {group}": [
     "web/src/app/task-detail/RotationEditor.tsx"
@@ -9903,7 +9901,6 @@
     "web/src/app/habits/HabitPage.tsx"
   ],
   "Last 4 weeks": [
-    "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/lib/stats.ts"
   ],
   "Last 7 days": [
@@ -26818,6 +26815,9 @@
   ],
   "{agent} works in {project}": [
     "web/src/app/AgentAccountsSection.tsx"
+  ],
+  "{amount} in the last 4 weeks": [
+    "web/src/app/habits/activities/ActivityPage.tsx"
   ],
   "{amount} of {goal}": [
     "web/src/app/habits/habitText.ts",

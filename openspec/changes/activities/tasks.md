@@ -31,7 +31,7 @@
 - [x] 5.3 An activity's page: Last 4 weeks, Moves with effects editable in place and Add effect (counted measures and goals from activities only), daily bar chart, history by day, Edit and Delete in the menu; tests: add "+14 Takeaway spend", a deleted target shows Deleted
 - [x] 5.4 Chip row on the Habits screen and the phone's Habits screen, absent without activities; "Log activity…" in `palette/registry.ts` with no shortcut; tests for both
 - [x] 5.5 Goal form: Average source "From activities" with effects added in place; test creates ≤ 600 treat kcal a day from Chocolate and Takeaway
-- [ ] 5.6 Stories for the new components; `make ui-lint`; `make shots` of the Activities tab, an activity's page, the chip row and the goal form at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows and one vertical scroller (`budget.json`)
+- [x] 5.6 Stories for the new components; `make ui-lint`; `make shots` of the Activities tab, an activity's page, the chip row and the goal form at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows and one vertical scroller (`budget.json`)
 
 ## 6. Assistant, REST, CLI
 

@@ -9,7 +9,7 @@ import { Button, Input, Select } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { readSigned } from './readSigned'
-import { activityGoals, countedMeasures, effectAmount, targetName } from './effectText'
+import { activityGoals, countedMeasures, targetName } from './effectText'
 
 type Props = {
   effects: readonly Effect[]
@@ -57,7 +57,7 @@ export function EffectsEditor(p: Props) {
             return (
               <li key={e.id} className="flex items-center gap-2 text-meta" data-effect={e.id}>
                 <AmountCell key={e.amount} effect={e} />
-                <span className="min-w-0 flex-1 truncate text-default" data-effect-text>{p.source ? `${effectAmount(e, p.measures, p.goals)} ${name}` : name}</span>
+                <span className="min-w-0 flex-1 truncate text-default" data-effect-text>{name}</span>
                 <Button type="button" size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name })} onClick={() => remove(e)} data-effect-remove />
               </li>
             )
@@ -70,7 +70,7 @@ export function EffectsEditor(p: Props) {
           {targets.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
         </Select>
         <Input aria-label={t('Amount per unit')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="+1" className="w-24" data-effect-new-amount />
-        <Button type="submit" size="sm" variant="secondary" disabled={!ready} data-effect-add>{t('Add effect')}</Button>
+        <Button type="submit" size="sm" variant="secondary" disabled={!ready} data-effect-add>{t('Add')}</Button>
       </form>
     </div>
   )

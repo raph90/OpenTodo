@@ -90,7 +90,7 @@ it('adds "+£14 Takeaway spend" on the page; a deleted target reads Deleted (5.3
   sel.dispatchEvent(new Event('change', { bubbles: true }))
   await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '14')
   await click(q('[data-effect-add]')!)
-  await waitFor(() => q('[data-effect-text]')?.textContent === '+£14 Takeaway spend', 'the effect')
+  await waitFor(() => q('[data-effect-text]')?.textContent === 'Takeaway spend' && q<HTMLInputElement>('[data-effect] input')?.value === '14', 'the effect')
   await r.unmount()
   const tab = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => q(`[data-activity-row="${takeaway}"] [data-activity-effects]`)?.textContent === '+£14 Takeaway spend', 'the line')

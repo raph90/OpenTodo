@@ -7,7 +7,7 @@ import { habitStats, keptDays } from '../../lib/habits'
 import { resume } from '../../lib/habitActions'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
-import { Button, EmptyState, Icon, type IconName, ListGroupHeader, PageBody, PageHeader, SegmentedControl, useMediaQuery, type HueName } from '../../ui'
+import { Button, EmptyState, Icon, IconButton, type IconName, ListGroupHeader, PageBody, PageHeader, SegmentedControl, useMediaQuery, type HueName } from '../../ui'
 import { createStoredValue } from '../../lib/deviceStorage'
 import { ActivitiesTab } from './activities/ActivitiesTab'
 import { ActivityChips } from './activities/ActivityChips'
@@ -77,6 +77,7 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
   const instances = useInstancesView(model.open)
   // From 640 px the habits are a week board under the week's tiles (habits-board D1); below, the rows.
   const board = useMediaQuery('(min-width: 40rem)')
+  const phone = !useMediaQuery('(min-width: 48rem)')
   // Habits done or skipped today leave their part of the day for a folded group (fork: habits-done-today).
   const { groups, done, settled } = useDoneSplit(model.groups, model.open, model.rowsOf, today, opts, id ?? null)
   if (!on) return model.loaded ? <HabitsOff /> : null
@@ -85,8 +86,14 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
   if (tab === 'activities') {
     return (
       <PageBody width="form" data-activities-page>
-        <PageHeader title={t('Activities')} help="activities"
-          actions={(
+        {/* A phone's bar has two slots: the way back to Habits (as Habits has the way here) and New activity. */}
+        <PageHeader title={t('Activities')} help="activities" barActions
+          actions={phone ? (
+            <>
+              <IconButton icon="leaf" label={t('Habits')} onClick={() => navigate({ view: 'habits' })} className="touch-target" data-open-habits />
+              <IconButton icon="plus" label={t('New activity')} onClick={() => setCreatingActivity(true)} className="touch-target" data-new-activity />
+            </>
+          ) : (
             <div className="flex items-center gap-2">
               <HabitsTabs tab="activities" />
               <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingActivity(true)} data-new-activity>{t('New activity')}</Button>
