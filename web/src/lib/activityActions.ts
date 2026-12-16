@@ -5,12 +5,12 @@ import { db } from './db'
 import { logicalToday } from './dates'
 import { applyChanges } from './habitActions'
 import { type AmountChange } from './habitAmounts'
-import { servingOf, amountText, planActivityLog } from './activities'
+import { isOpenActivity, servingOf, amountText, planActivityLog } from './activities'
 import { uuid } from './ids'
 import { getDeviceId, mutateMany, planTask, type Change } from './ops'
 import { t } from './i18n'
 import { withTallyLock } from './tallyLock'
-import type { Effect, Task } from './types'
+import type { Effect, HabitTally, Task } from './types'
 
 export interface ActivityInput {
   title: string
@@ -70,6 +70,33 @@ async function logActivityNow(id: string, how: AmountChange | undefined, opts: {
     ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
     : t('{title}: {amount}', { title: activity.title, amount: amountText(plan.total, unit) })
   return applyChanges(plan.changes, label)
+}
+
+type EntryEdit = { date: string; amount: number; note: string }
+
+/** A day is part of the immutable key. Move by replacing the row in one undoable batch. */
+export function editActivityLog(original: HabitTally, edit: EntryEdit | null, today = logicalToday()) {
+  return withTallyLock(async () => {
+    const row = await db.habitTallies.get(original.id)
+    if (!row || row.deleted_at || !row.date || row.count <= 0 || row.series_id !== original.series_id) return null
+    const activity = await db.tasks.get(row.series_id)
+    if (!activity || !isOpenActivity(activity)) return null
+    const remove: Change = { entity: 'habit_tally', entityId: row.id, patch: { deleted_at: Date.now() } }
+    if (!edit) return applyChanges([remove], t('Removed log for {title}', { title: activity.title }))
+    if (!edit.date || edit.date > today || !Number.isFinite(edit.amount) || edit.amount <= 0) return null
+    const label = t('Updated log for {title}', { title: activity.title })
+    const note = edit.note.trim()
+    const changedAmount = edit.amount !== original.count
+    const changedNote = note !== (original.note ?? '')
+    if (edit.date !== row.date) {
+      const plan = planActivityLog(activity, [], edit.date, { add: changedAmount ? edit.amount : row.count },
+        await getDeviceId(), row.created_at || Date.now(), today, uuid(), changedNote ? note : row.note)
+      return plan && applyChanges([remove, ...plan.changes], label)
+    }
+    if (!changedAmount && !changedNote) return null
+    const patch = { ...(changedAmount ? { count: edit.amount } : {}), ...(changedNote ? { note } : {}) }
+    return applyChanges([{ entity: 'habit_tally', entityId: row.id, patch }], label)
+  })
 }
 
 /** Change or clear a day's total (never below zero), with Undo. */
