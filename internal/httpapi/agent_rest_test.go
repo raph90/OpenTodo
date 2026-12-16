@@ -86,6 +86,8 @@ var agentAllowed = map[string]bool{
 	// OpenSpec change measures (D7).
 	"POST /api/v1/measures/{id}/readings": true,
 	"POST /api/v1/measures/readings":      true,
+	// OpenSpec change activities (D7).
+	"POST /api/v1/activities": true, "POST /api/v1/activities/{id}/log": true, "POST /api/v1/activities/log": true,
 }
 
 // anonymousByDesign are sign-in routes that never look at a bearer token.

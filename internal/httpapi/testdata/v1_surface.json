@@ -3072,6 +3072,20 @@
       },
       "kind": "write"
     },
+    "create_activity": {
+      "arguments": {
+        "effects": "array?",
+        "effects[].amount": "number",
+        "effects[].target_id": "string",
+        "effects[].target_kind": "string",
+        "icon": "string?",
+        "id": "string?",
+        "serving": "number?",
+        "title": "string",
+        "unit": "string?"
+      },
+      "kind": "write"
+    },
     "create_label": {
       "arguments": {
         "client_request_id": "string?",
@@ -3273,6 +3287,19 @@
         "timezone": "string?"
       },
       "kind": "read"
+    },
+    "list_activities": {
+      "arguments": {
+        "timezone": "string?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "activities": "array",
+        "server_time": "string",
+        "timezone": "string",
+        "today": "string"
+      }
     },
     "list_calendar_events": {
       "arguments": {
@@ -3502,6 +3529,17 @@
         "workspaces[].role": "string",
         "workspaces[].untrusted_text": "object"
       }
+    },
+    "log_activity": {
+      "arguments": {
+        "amount": "number?",
+        "date": "string?",
+        "id": "string?",
+        "name": "string?",
+        "set_total": "number?",
+        "timezone": "string?"
+      },
+      "kind": "write"
     },
     "log_habit": {
       "arguments": {
@@ -4899,6 +4937,12 @@
       }
     },
     "DELETE /api/v1/{collection}/{id}": {
+      "policy": "signed-in",
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/activities": {
       "policy": "signed-in",
       "statuses": [
         "200"
@@ -9660,6 +9704,24 @@
       "policy": "signed-in",
       "statuses": [
         "200"
+      ]
+    },
+    "POST /api/v1/activities": {
+      "policy": "signed-in",
+      "statuses": [
+        "201"
+      ]
+    },
+    "POST /api/v1/activities/log": {
+      "policy": "signed-in",
+      "statuses": [
+        "201"
+      ]
+    },
+    "POST /api/v1/activities/{id}/log": {
+      "policy": "signed-in",
+      "statuses": [
+        "201"
       ]
     },
     "POST /api/v1/agents": {

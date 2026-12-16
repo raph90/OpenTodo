@@ -1611,6 +1611,234 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "openapi": "3.1.1",
   "paths": {
+    "/api/v1/activities": {
+      "get": {
+        "description": "your activities with today's total and their effects (`list_activities`' shape); `timezone`; see [Activities](https://open-todo.app/docs/api/#activities)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "getActivities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "activities": [
+                    {
+                      "effects": [],
+                      "icon": "",
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "today": 45,
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "server_time": "2026-11-17T09:00:00Z",
+                  "timezone": "",
+                  "today": "2026-11-17"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List activities",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "description": "`{title, unit?, serving?, icon?, effects?: [{target_kind, target_id, amount}]}` creates an activity as `create_activity` does",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postActivities",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "serving": 20,
+                "title": "Chocolate",
+                "unit": "g"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "effects": [],
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "status": "created",
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "tool": "create_activity",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a activity",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/activities/log": {
+      "post": {
+        "description": "the same with `name` instead of the id; 400 listing them when more than one matches, 404 when none does, 400 on an encrypted account (log by id)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postActivitiesLog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 45,
+                "name": "choc"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-17",
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "status": "logged",
+                      "total": 45,
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "tool": "log_activity",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Activities log",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/activities/{id}/log": {
+      "post": {
+        "description": "`{amount?, set_total?, date?, timezone?}` logs an activity (one usual serving by default) → `log_activity`'s answer with the day's new total",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postActivitiesByIdLog",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "date": "2026-11-16"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-16",
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "status": "logged",
+                      "total": 20,
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "tool": "log_activity",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Activity log",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
     "/api/v1/activity": {
       "get": {
         "description": "the activity feed across every shared project you are a member of; `?cursor=\u0026limit=\u0026project=\u0026actor=\u0026kind=`; see [Activity feed](https://open-todo.app/docs/api/#activity-feed)",
@@ -22637,11 +22865,11 @@
                 "example": {
                   "grants": [
                     {
-                      "clientId": "00000000-0000-4000-8000-000000000022",
+                      "clientId": "00000000-0000-4000-8000-000000000023",
                       "clientName": "Gemini",
-                      "createdAt": 1794906000198,
-                      "id": "00000000-0000-4000-8000-000000000023",
-                      "lastUsedAt": 1794906000201,
+                      "createdAt": 1794906000220,
+                      "id": "00000000-0000-4000-8000-000000000024",
+                      "lastUsedAt": 1794906000223,
                       "scope": "agent",
                       "workspaces": []
                     }
@@ -50112,23 +50340,23 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000158,
+                  "created_at": 1794906000180,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-27"
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000016",
+                  "id": "00000000-0000-4000-8000-000000000017",
                   "occurrence_date": "2026-11-27",
                   "origin": null,
-                  "position": 1794906000154,
+                  "position": 1794906000176,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000017",
+                  "series_id": "00000000-0000-4000-8000-000000000018",
                   "skipped": false,
                   "title": "Water the plants and the herbs"
                 }
@@ -50182,9 +50410,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000168,
+                  "completed_at": 1794906000190,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000168,
+                  "created_at": 1794906000190,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-20"
@@ -50192,16 +50420,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000019",
+                  "id": "00000000-0000-4000-8000-000000000020",
                   "occurrence_date": "2026-11-20",
                   "origin": null,
-                  "position": 1794906000154,
+                  "position": 1794906000176,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000017",
+                  "series_id": "00000000-0000-4000-8000-000000000018",
                   "skipped": false,
                   "title": "Water the plants"
                 }
@@ -50255,9 +50483,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000163,
+                  "completed_at": 1794906000185,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000163,
+                  "created_at": 1794906000185,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-12-04"
@@ -50265,16 +50493,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000018",
+                  "id": "00000000-0000-4000-8000-000000000019",
                   "occurrence_date": "2026-12-04",
                   "origin": null,
-                  "position": 1794906000154,
+                  "position": 1794906000176,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000017",
+                  "series_id": "00000000-0000-4000-8000-000000000018",
                   "skipped": true,
                   "title": "Water the plants"
                 }
@@ -50976,7 +51204,7 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000177,
+                  "created_at": 1794906000199,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-25",
@@ -50984,9 +51212,9 @@
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000020",
+                  "id": "00000000-0000-4000-8000-000000000021",
                   "origin": null,
-                  "position": 1794906000173,
+                  "position": 1794906000195,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": "every weekday",
@@ -50996,7 +51224,7 @@
                   "skipped": false,
                   "split_from": {
                     "date": "2026-11-25",
-                    "series": "00000000-0000-4000-8000-000000000021"
+                    "series": "00000000-0000-4000-8000-000000000022"
                   },
                   "title": "Study with Ada"
                 }

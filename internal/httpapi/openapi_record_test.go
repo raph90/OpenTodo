@@ -222,6 +222,12 @@ func recordMore(x *exampleRecorder, note string) {
 	x.call("POST /api/v1/measures/readings", "/api/v1/measures/readings", map[string]any{"name": "body", "value": "81.4 kg", "note": "After the run"}, 201)
 	x.call("GET /api/v1/measures", "/api/v1/measures", nil, 200)
 	x.call("GET /api/v1/measures/{id}", "/api/v1/measures/"+mid, nil, 200)
+	// An activity and its logs (activities).
+	act := x.call("POST /api/v1/activities", "/api/v1/activities", map[string]any{"title": "Chocolate", "unit": "g", "serving": 20}, 201)
+	aid, _ := act["results"].([]any)[0].(map[string]any)["id"].(string)
+	x.call("POST /api/v1/activities/{id}/log", "/api/v1/activities/"+aid+"/log", map[string]any{"date": "2026-11-16"}, 201)
+	x.call("POST /api/v1/activities/log", "/api/v1/activities/log", map[string]any{"name": "choc", "amount": 45}, 201)
+	x.call("GET /api/v1/activities", "/api/v1/activities", nil, 200)
 	series := x.create(map[string]any{"title": "Water the plants", "recurrence": "every week", "due": map[string]any{"date": "2026-11-20"}})
 	occ := "/api/v1/tasks/" + series + "/occurrences/"
 	x.call("PATCH /api/v1/tasks/{id}/occurrences/{date}", occ+"2026-11-27", map[string]any{"title": "Water the plants and the herbs"}, 200)

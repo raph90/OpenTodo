@@ -2,6 +2,7 @@ package agenttools
 
 import (
 	"context"
+	"encoding/json"
 	"sort"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
@@ -124,4 +125,15 @@ func (r *Registry) listActivities(ctx context.Context, userID string, a args) (m
 		out["activities"], out["truncated"] = list[:MaxItems], true
 	}
 	return out, nil
+}
+
+// ActivitiesRoute answers GET /api/v1/activities in list_activities' shape.
+func (r *Registry) ActivitiesRoute(ctx context.Context, userID string, a json.RawMessage) (map[string]any, error) {
+	args, err := parseArgs(a)
+	if err != nil {
+		return nil, err
+	}
+	direct := *r
+	direct.exclusions = nil
+	return direct.listActivities(ctx, userID, args)
 }

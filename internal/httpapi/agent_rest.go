@@ -49,6 +49,9 @@ const (
 	agentLogHabit = "log_habit"
 	// OpenSpec change measures (D7).
 	agentRecordMeasure = "record_measure"
+	// OpenSpec change activities (D7).
+	agentCreateActivity = "create_activity"
+	agentLogActivity    = "log_activity"
 )
 
 // agentRoute names the agent content route a request matched, or "".
@@ -99,6 +102,10 @@ func agentRoute(r *http.Request) string {
 		return agentLogHabit
 	case "POST /api/v1/measures/{id}/readings", "POST /api/v1/measures/readings":
 		return agentRecordMeasure
+	case "POST /api/v1/activities":
+		return agentCreateActivity
+	case "POST /api/v1/activities/{id}/log", "POST /api/v1/activities/log":
+		return agentLogActivity
 	}
 	return ""
 }
@@ -184,6 +191,8 @@ func (s *Server) handleAgentWrite(w http.ResponseWriter, r *http.Request, u *aut
 		calls = agentLogHabitCalls(id, body)
 	case agentRecordMeasure:
 		calls = agentRecordMeasureCalls(id, body)
+	case agentCreateActivity, agentLogActivity:
+		calls = agentActivityCalls(route, id, body)
 	case agentPatchTask:
 		var existing opsync.Entity
 		if existing, err = s.sync.Get(ctx, u.ID, "task", id); err != nil {
