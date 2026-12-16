@@ -175,6 +175,8 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
   const lower = from
   if (week) from = periodStart(from, 'week', ws)
 
+  // An activities source fills each empty day; others fill only an empty bucket.
+  const dayFill = s.source === 'activities' && s.fill !== null
   const combine = (list: readonly number[]) => {
     const sum = list.reduce((a, v) => a + v, 0)
     return s.combine === 'sum' ? sum : sum / list.length
@@ -186,12 +188,17 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
       const end = week ? addDaysISO(d, 6) : d
       if (week && end > lastFinished) break
       const list: number[] = []
+      let empty = 0
       for (let i = 0; i < step; i++) {
         const day = addDaysISO(d, i)
         if (day < lower || day > to) continue
         const v = values.get(day)
         if (v) list.push(...v)
+        else empty++
       }
+      // Activities: a day of the week with nothing logged counts as the fill (0), so a
+      // mean is per day, not per logged day (PR #78 review). A wholly empty week stays filled.
+      if (week && dayFill && list.length) for (let i = 0; i < empty; i++) list.push(s.fill!)
       if (!week && !list.length && repeats && !repeats(d)) continue
       const value = list.length ? combine(list) : s.fill
       buckets.push({ start: d, end, value, filled: !list.length && s.fill !== null, rolling: null })
@@ -206,11 +213,14 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
     for (const bound of [b.goalEnd, b.period?.end, b.within?.end]) if (bound && bound < last) last = bound
     const list: number[] = []
     let logged = cur
+    let any = false
     for (let day = cur; day <= last; day = addDaysISO(day, 1)) {
       const v = day >= lower ? values.get(day) : undefined
-      if (v) { list.push(...v); logged = day }
+      if (v) { list.push(...v); logged = day; any = true }
+      // Finished days of the week with nothing logged count as the fill; today only once logged.
+      else if (dayFill && day >= lower && day < b.today) list.push(s.fill!)
     }
-    if (list.length) {
+    if (any) {
       const v = combine(list)
       const kept = buckets.filter((x) => x.value !== null)
       // A window of N weeks then holds this week and the N−1 before it.

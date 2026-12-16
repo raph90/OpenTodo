@@ -664,4 +664,14 @@ describe('Average goals from activities (activities 4.3)', () => {
     expect(last.value).toBe(56)
     expect(last.achieving).toBe(false)
   })
+  it('a weekly mean is per day: 700 kcal on Monday alone reads 100 a day (PR #78 review)', () => {
+    const g = avg({ metric_target: 300, metric_unit: 'kcal', metric_group: 'week', metric_combine: 'mean', start_date: '2026-12-07' })
+    const ctx = { goals: [g], links: [], entries: [], tasks: [act('take', 'Takeaway')], projects: [], labels: [], effects: [effect('take', 700)], habitOpts: { tallies: [tally('take', '2026-12-07', 1)], weekStart: 1 } }
+    const r = evaluateGoal(g, ctx, 'whole', '2026-12-15').items[0].average!.result!
+    expect(r.buckets[0].value).toBe(100)
+    // The week in progress: Monday's 700 and a finished Tuesday with nothing read 350 a day.
+    const up = avg({ ...g, metric_direction: 'above' })
+    const now = evaluateGoal(up, { ...ctx, goals: [up], habitOpts: { ...ctx.habitOpts, tallies: [tally('take', '2026-12-14', 1)] } }, 'whole', '2026-12-16').items[0].average!.result!
+    expect(now.buckets.at(-1)).toMatchObject({ start: '2026-12-14', value: 350 })
+  })
 })
