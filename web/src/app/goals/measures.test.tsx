@@ -171,3 +171,21 @@ it('a counted measure adds its activities: Takeaway spend £56, with a line per 
   expect(line.closest('li')!.querySelector('button')).toBeNull()
   await r.unmount()
 })
+
+it('a note-only correction keeps a value another device changed meanwhile (PR #78 review)', async () => {
+  const id = await createMeasure({ title: 'Squat 1RM', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'up' })
+  await recordReading(id, '2026-02-01', 90)
+  const [entry] = await db.goalMetricEntries.toArray()
+  const r = await render(<MeasurePage id={id} />)
+  await waitFor(() => !!q('[data-measure-history]') && !!button('Edit', q('[data-measure-history]')!), 'the history')
+  await click(button('Edit', q('[data-measure-history]')!))
+  const edit = q('[data-measure-history]')!.querySelector('form')!
+  // Another device corrects the value while this editor is open.
+  await mutate('goal_metric_entry', entry.id, { value: 95 })
+  await waitFor(() => q('[data-measure-now]')!.textContent === '95.0 kg', 'the synced value')
+  await type(edit.querySelector<HTMLInputElement>('input[aria-label="Note (optional)"]')!, 'new belt')
+  await click(button('Save', edit))
+  await waitFor(async () => (await db.goalMetricEntries.get(entry.id))?.note === 'new belt', 'the note')
+  expect((await db.goalMetricEntries.get(entry.id))?.value).toBe(95)
+  await r.unmount()
+})

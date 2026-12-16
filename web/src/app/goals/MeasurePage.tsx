@@ -80,7 +80,10 @@ function readingText(m: Shown, r: GoalMetricEntry): string {
   return `${r.value < 0 ? '−' : '+'}${formatMeasure(m, Math.abs(r.value), locale)}`
 }
 
-function EditReading({ m, reading, today, close }: { m: Shown; reading: GoalMetricEntry; today: string; close: () => void }) {
+function EditReading({ m, reading: live, today, close }: { m: Shown; reading: GoalMetricEntry; today: string; close: () => void }) {
+  // The reading as editing began: a correction synced from another device meanwhile
+  // is not written back over by the fields left untouched (PR #78 review).
+  const [reading] = useState(live)
   const [date, setDate] = useState(reading.date ?? today)
   const shown = formatMeasure(m, reading.value, currentLocale())
   const [text, setText] = useState(shown)

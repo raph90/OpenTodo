@@ -4,9 +4,11 @@ import { formatMinutes } from '../../lib/duration'
 import { DURATION_UNIT } from '../../lib/goals'
 import { deleteGoalMetric, editGoalMetric, logGoalMetric } from '../../lib/goalActions'
 import { t } from '../../lib/i18n'
+import { deleteReading } from '../../lib/measureActions'
 import type { Goal, GoalMetricEntry } from '../../lib/types'
 import { Button, ConfirmDialog, Input } from '../../ui'
 import { act } from '../actionError'
+import { showUndoToast } from '../bulk/toastStore'
 import { DurationFields, durationValue } from './DurationFields'
 
 interface Props {
@@ -93,7 +95,7 @@ export function MetricHistory({ goal, entries, today, recordable = true }: Props
                 <span className="min-w-0 flex-1 truncate text-muted">{isActivityReading(entry) ? t('{title} ×{count}', { title: entry.activity.title, count: amountText(entry.activity.count, '') }) : entry.note}</span>
                 {isActivityReading(entry) ? null : recordable
                   ? <Button type="button" size="sm" variant="ghost" disabled={active} onClick={() => setEditing(entry.id)}>{t('Edit')}</Button>
-                  : <Button type="button" size="sm" variant="ghost" onClick={() => act(deleteGoalMetric(entry.id))}>{t('Delete')}</Button>}
+                  : <Button type="button" size="sm" variant="ghost" onClick={() => act(deleteReading(entry.id).then((undo) => showUndoToast(t('Deleted the reading'), undo)))}>{t('Delete')}</Button>}
               </div>
             )}
           </li>

@@ -1,6 +1,7 @@
 package agenttools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"slices"
@@ -194,6 +195,10 @@ func (r *Registry) planRecordMeasure(ctx context.Context, c Caller, a args, _ Ch
 
 // measureValueArg reads a value given as a number or as text in the measure's terms.
 func measureValueArg(v json.RawMessage, m opsync.Entity) (float64, bool) {
+	// JSON null decodes as zero without an error: a reading needs a value.
+	if t := bytes.TrimSpace(v); len(t) == 0 || string(t) == "null" {
+		return 0, false
+	}
 	var n float64
 	if json.Unmarshal(v, &n) == nil {
 		return n, true

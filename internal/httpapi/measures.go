@@ -68,7 +68,10 @@ func (s *Server) handleRecordMeasure(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if v, ok := body["value"]; ok {
+	if v, ok := body["value"]; ok && isJSONNull(v) {
+		writeError(w, http.StatusBadRequest, "invalid_input", "value: must be a number or text in the measure's terms, not null")
+		return
+	} else if ok {
 		// REST takes a number; text in the measure's terms is accepted too.
 		// As plain decimal text, so 1e3 reads as 1000 (measures.Parse takes no exponent).
 		var n float64
@@ -104,7 +107,7 @@ func (s *Server) handleRecordMeasure(w http.ResponseWriter, r *http.Request) {
 func agentRecordMeasureCalls(id string, body map[string]json.RawMessage) []agenttools.ToolCall {
 	args := map[string]json.RawMessage{}
 	maps.Copy(args, body)
-	if v, ok := args["value"]; ok {
+	if v, ok := args["value"]; ok && !isJSONNull(v) {
 		var n float64
 		if json.Unmarshal(v, &n) == nil {
 			args["value"] = mustJSON(strconv.FormatFloat(n, 'f', -1, 64))
@@ -173,4 +176,10 @@ func measureWriteOK(w http.ResponseWriter, body map[string]json.RawMessage, exis
 		return false
 	}
 	return true
+}
+
+// isJSONNull reports a JSON null, which decodes into a number as zero without an error.
+func isJSONNull(v json.RawMessage) bool {
+	t := strings.TrimSpace(string(v))
+	return t == "" || t == "null"
 }

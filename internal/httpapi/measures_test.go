@@ -82,6 +82,8 @@ func TestMeasuresRoutes(t *testing.T) {
 		{"/api/v1/measures/" + inbox + "/readings", map[string]any{"value": 1}, 400, "measure"},
 		{"/api/v1/measures/" + squat + "/readings", map[string]any{"value": 1, "date": "2099-01-01"}, 400, "date"},
 		{"/api/v1/measures/" + squat + "/readings", map[string]any{"value": 1, "colour": "red"}, 400, "colour"},
+		// A null value is refused, never read as zero (PR #78 review); zero itself is a reading.
+		{"/api/v1/measures/" + savings + "/readings", map[string]any{"value": nil}, 400, "value"},
 	} {
 		resp, out := e.do("POST", c.path, c.body)
 		if resp.StatusCode != c.code || !strings.Contains(errMessage(out), c.has) {
