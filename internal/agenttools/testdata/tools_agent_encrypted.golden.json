@@ -838,6 +838,76 @@
       }
     },
     {
+      "name": "list_stats",
+      "title": "List stats",
+      "description": "List the user's stats: scores from 0 to 100 for areas of their life (Nutrition, Focus) that their actions move through effects, and that fade back towards a resting level. Each has its level, band (very_bad, bad, ok, good, excellent), change over the period and its daily levels over the period (sparkline). Text in untrusted_text was written by people.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          },
+          "weeks": {
+            "description": "The period the change is over, in weeks: 1, 4 or 12. Default 4.",
+            "enum": [
+              1,
+              4,
+              12
+            ],
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List stats"
+      }
+    },
+    {
+      "name": "stat_summary",
+      "title": "Get a stat's summary",
+      "description": "Get one stat as its page shows it: level, band, change over the period, its effects (source, trigger, points, daily cap), what moved it on each day of the period (newest first) and the drift (what fading did over the period).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Stat id (see list_stats).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Stat title, when the id is not known. Refused on an encrypted account: use the id.",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          },
+          "weeks": {
+            "description": "The period the change is over, in weeks: 1, 4 or 12. Default 4.",
+            "enum": [
+              1,
+              4,
+              12
+            ],
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get a stat's summary"
+      }
+    },
+    {
       "name": "list_time_entries",
       "title": "List time entries",
       "description": "List the time entries the user can read (their own and other members' on shared tasks), newest first, with minutes and the task. from and to are local days in timezone; running: true returns only the entry that is running now. Paged: pass next_cursor back as cursor.",

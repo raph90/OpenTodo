@@ -60,10 +60,10 @@ export function sourceName(e: Pick<Effect, 'source_kind' | 'source_id'>, s: Effe
   }
 }
 
-/** "−3 a serving", "overdue · −1 a task a day, cap −5", "over 20 · −2 a day". */
-export function effectRule(e: Pick<Effect, 'source_kind' | 'trigger' | 'amount' | 'threshold' | 'cap'>): string {
+/** What an effect's points are for, beside its points field: "a serving", "overdue · a task a day, cap −5", "over 20 · a day". */
+export function effectRule(e: Pick<Effect, 'source_kind' | 'trigger' | 'threshold' | 'cap'>): string {
   const when = e.source_kind === 'measure' ? `${triggerName(e.trigger)} ${num(e.threshold)}` : triggerName(e.trigger)
-  const points = t('{points} {per}', { points: signed(e.amount), per: perName(e.source_kind, e.trigger) })
+  const points = perName(e.source_kind, e.trigger)
   const cap = e.cap !== null && e.cap !== undefined ? t('cap {cap}', { cap: signed(e.cap) }) : ''
   return [when, [points, cap].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
 }

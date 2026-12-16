@@ -3520,6 +3520,21 @@
         "to": "string"
       }
     },
+    "list_stats": {
+      "arguments": {
+        "timezone": "string?",
+        "weeks": "integer?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "server_time": "string",
+        "stats": "array",
+        "timezone": "string",
+        "today": "string",
+        "weeks": "number"
+      }
+    },
     "list_tasks": {
       "arguments": {
         "available": "boolean?",
@@ -3751,6 +3766,15 @@
         "task_id": "string"
       },
       "kind": "write"
+    },
+    "stat_summary": {
+      "arguments": {
+        "id": "string?",
+        "name": "string?",
+        "timezone": "string?",
+        "weeks": "integer?"
+      },
+      "kind": "read"
     },
     "stop_timer": {
       "kind": "write"
@@ -7937,42 +7961,15 @@
     },
     "GET /api/v1/stats": {
       "policy": "signed-in",
-      "response": {
-        "stats": "array",
-        "stats[].band_bad": "number",
-        "stats[].band_excellent": "number",
-        "stats[].band_good": "number",
-        "stats[].band_ok": "number",
-        "stats[].baseline": "number",
-        "stats[].color": "nullable_string",
-        "stats[].created_at": "number",
-        "stats[].deleted_at": "nullable_number",
-        "stats[].icon": "nullable_string",
-        "stats[].id": "string",
-        "stats[].kind": "string",
-        "stats[].lasts": "string",
-        "stats[].position": "number",
-        "stats[].title": "objective_title"
-      }
+      "statuses": [
+        "200"
+      ]
     },
     "GET /api/v1/stats/{id}": {
       "policy": "signed-in",
-      "response": {
-        "band_bad": "number",
-        "band_excellent": "number",
-        "band_good": "number",
-        "band_ok": "number",
-        "baseline": "number",
-        "color": "nullable_string",
-        "created_at": "number",
-        "deleted_at": "nullable_number",
-        "icon": "nullable_string",
-        "id": "string",
-        "kind": "string",
-        "lasts": "string",
-        "position": "number",
-        "title": "objective_title"
-      }
+      "statuses": [
+        "200"
+      ]
     },
     "GET /api/v1/sync/events": {
       "policy": "signed-in"

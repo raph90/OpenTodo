@@ -228,6 +228,12 @@ func recordMore(x *exampleRecorder, note string) {
 	x.call("POST /api/v1/activities/{id}/log", "/api/v1/activities/"+aid+"/log", map[string]any{"date": "2026-11-16"}, 201)
 	x.call("POST /api/v1/activities/log", "/api/v1/activities/log", map[string]any{"name": "choc", "amount": 45}, 201)
 	x.call("GET /api/v1/activities", "/api/v1/activities", nil, 200)
+	// A stat Chocolate moves (stats D5): its level and summary.
+	st := x.call("POST /api/v1/stats", "/api/v1/stats", map[string]any{"title": "Nutrition", "kind": "effort", "baseline": 55, "lasts": "weeks"}, 201)
+	sid, _ := st["id"].(string)
+	x.call("POST /api/v1/effects", "/api/v1/effects", map[string]any{"source_kind": "activity", "source_id": aid, "target_kind": "stat", "target_id": sid, "amount": -0.1}, 201)
+	x.call("GET /api/v1/stats", "/api/v1/stats?weeks=1", nil, 200)
+	x.call("GET /api/v1/stats/{id}", "/api/v1/stats/"+sid, nil, 200)
 	series := x.create(map[string]any{"title": "Water the plants", "recurrence": "every week", "due": map[string]any{"date": "2026-11-20"}})
 	occ := "/api/v1/tasks/" + series + "/occurrences/"
 	x.call("PATCH /api/v1/tasks/{id}/occurrences/{date}", occ+"2026-11-27", map[string]any{"title": "Water the plants and the herbs"}, 200)

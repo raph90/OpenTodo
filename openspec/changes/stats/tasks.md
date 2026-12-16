@@ -23,8 +23,8 @@
 
 ## 4. Assistant, REST, CLI
 
-- [ ] 4.1 MCP `list_stats` and `stat_summary` (D5), reads, in `notInApp`; goldens and tool counts updated; tests: summary matches the page, name refused on an encrypted account; `go test ./internal/agenttools ./internal/mcp` passes
-- [ ] 4.2 REST `GET /api/v1/stats` and `GET /api/v1/stats/{id}` in `internal/httpapi/stats.go` with the signed-in policy and OpenAPI examples; tests: list with weeks=1, no session 401, unknown id 404, weeks=3 400; `go test ./internal/httpapi` passes
+- [x] 4.1 MCP `list_stats` and `stat_summary` (D5), reads, in `notInApp`; goldens and tool counts updated; tests: summary matches the page, name refused on an encrypted account; `go test ./internal/agenttools ./internal/mcp` passes
+- [x] 4.2 REST `GET /api/v1/stats` and `GET /api/v1/stats/{id}` in `internal/httpapi/stats.go` with the signed-in policy and OpenAPI examples; tests: list with weeks=1, no session 401, unknown id 404, weeks=3 400; `go test ./internal/httpapi` passes
 - [ ] 4.3 `ot stats` and `ot stats <name|id>` with schemas and goldens; `ot mcp --decrypt` opens stat titles; `go test ./internal/cli` passes
 
 ## 5. Docs and checks

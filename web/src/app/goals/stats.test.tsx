@@ -97,7 +97,7 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin overdue −1, cap �
   await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '-1')
   await type(q<HTMLInputElement>('[data-effect-cap]')!, '-5')
   await click(q('[data-effect-add]')!)
-  await waitFor(() => [...document.querySelectorAll('[data-effect-text]')].some((el) => el.textContent === '#admin · overdue · −1 a task a day, cap −5'), 'the effect')
+  await waitFor(() => [...document.querySelectorAll('[data-effect-text]')].some((el) => el.textContent === '#admin · overdue · a task a day, cap −5'), 'the effect')
   await r.unmount()
 })
 

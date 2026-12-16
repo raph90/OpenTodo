@@ -7,8 +7,7 @@ import type { Band } from '../../lib/statLevel'
 import { Button, CatalogueIcon, EmptyState, hueFor, Icon } from '../../ui'
 import { navigate } from '../router'
 import { periodName, Sparkline } from './MeasuresTab'
-import type { useGoalsModel } from './useGoalsModel'
-import { useStatsModel, type StatView } from './useStatsModel'
+import type { StatView } from './useStatsModel'
 
 export function bandName(band: Band): string {
   switch (band) {
@@ -65,8 +64,7 @@ function StatRow({ view, weeks }: { view: StatView; weeks: number }) {
   )
 }
 
-export function StatsTab({ model, today, weeks, onNew }: { model: ReturnType<typeof useGoalsModel>; today: string; weeks: number; onNew: () => void }) {
-  const { stats } = useStatsModel(model, today, weeks)
+export function StatsTab({ stats, weeks, onNew }: { stats: readonly StatView[]; weeks: number; onNew: () => void }) {
   if (stats.length === 0) {
     return (
       <EmptyState title={t('Score an area of life that your actions move, such as nutrition or focus.')}

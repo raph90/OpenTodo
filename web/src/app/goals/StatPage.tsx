@@ -5,6 +5,7 @@ import { formatShort } from '../../lib/dates'
 import { statChart } from '../../lib/goalChart'
 import { currentLocale, t } from '../../lib/i18n'
 import { deleteStat } from '../../lib/statActions'
+import type { Effect } from '../../lib/types'
 import { bandBounds } from '../../lib/statLevel'
 import { Button, EmptyState, MenuItem, PageBody, PageHeader } from '../../ui'
 import { act } from '../actionError'
@@ -17,7 +18,7 @@ import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffects
 import { StatForm } from './StatForm'
 import { bandName, changeText, StatMark } from './StatsTab'
 import { useGoalsModel } from './useGoalsModel'
-import { useStatsModel } from './useStatsModel'
+import { useStatsModel, type StatView } from './useStatsModel'
 
 const signed = (v: number) => `${v < 0 ? '−' : '+'}${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(Math.abs(v))}`
 
@@ -26,7 +27,6 @@ export function StatPage({ id }: { id: string }) {
   const weeks = storedPeriod.use()
   const model = useGoalsModel(today)
   const { stats } = useStatsModel(model, today, weeks)
-  const [editing, setEditing] = useState(false)
   const view = stats.find((v) => v.stat.id === id)
   const back = { label: t('Stats'), onClick: () => navigate({ view: 'goals', tab: 'stats' }) }
 
@@ -39,10 +39,25 @@ export function StatPage({ id }: { id: string }) {
     )
   }
 
-  const { stat, summary: s, levels } = view
   const sources: EffectSources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures }
-  const effects = model.effects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id)
-  const byId = new Map(effects.map((e) => [e.id, e]))
+  return <StatDetail view={view} sources={sources} effects={model.effects} weeks={weeks} today={today} back={back} />
+}
+
+/** A stat's page from its worked-out view: what the route shows and the stories draw. */
+export function StatDetail({ view, sources, effects: allEffects, weeks, today, back }: {
+  view: StatView
+  sources: EffectSources
+  /** Every effect: a day's part names its effect even after it is removed. */
+  effects: readonly Effect[]
+  weeks: number
+  today: string
+  back: { label: string; onClick: () => void }
+}) {
+  const [editing, setEditing] = useState(false)
+  const { stat, summary: s, levels } = view
+  const id = stat.id
+  const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id)
+  const byId = new Map(allEffects.map((e) => [e.id, e]))
   const chart = statChart(levels.map((l) => ({ date: l.date, value: l.level })), today, weeks * 7, bandBounds(stat))
   const change = changeText(s.change)
 
@@ -54,7 +69,7 @@ export function StatPage({ id }: { id: string }) {
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-stat-edit />
             <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteStat(stat).then((undo) => {
               showUndoToast(t('Deleted {title}', { title: stat.title }), undo)
-              navigate({ view: 'goals', tab: 'stats' })
+              back.onClick()
             }))} />
           </>
         )} />
@@ -85,7 +100,7 @@ export function StatPage({ id }: { id: string }) {
               <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(d.date)}</span>
               <span className="min-w-0 flex-1 text-default">
                 {d.parts.map((p) => {
-                  const e = byId.get(p.effectId) ?? model.effects.find((x) => x.id === p.effectId)
+                  const e = byId.get(p.effectId)
                   const name = e ? sourceName(e, sources) : t('Deleted')
                   return `${name}${p.count > 1 ? ` ×${p.count}` : ''} ${signed(p.points)}`
                 }).join(' · ')}

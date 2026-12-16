@@ -320,7 +320,8 @@ export function measureChart(points: readonly GoalChartPoint[], today: string, d
  */
 export function statChart(levels: readonly GoalChartPoint[], today: string, days: number, bands: readonly number[]): GoalChart {
   const from = addDaysISO(today, -days)
-  const actual = levels.filter((p) => p.date >= from && p.date <= today)
+  // Whole numbers, as the page shows the level.
+  const actual = levels.filter((p) => p.date >= from && p.date <= today).map((p) => ({ date: p.date, value: Math.round(p.value) }))
   const start = actual[0]?.date ?? from
   return {
     start: start < today ? start : addDaysISO(today, -1), end: today, today, percent: false, milestone: false, mean: null, unit: '',

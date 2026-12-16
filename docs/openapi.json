@@ -12295,17 +12295,11 @@
           "content": {
             "application/json": {
               "example": {
-                "amount": 1,
-                "cap": 1,
-                "created_at": 1794906000000,
-                "deleted_at": 1794906000000,
-                "position": 1,
-                "source_id": "00000000-0000-4000-8000-000000000001",
-                "source_kind": "example",
-                "target_id": "00000000-0000-4000-8000-000000000001",
-                "target_kind": "example",
-                "threshold": 1,
-                "trigger": "example"
+                "amount": -0.1,
+                "source_id": "00000000-0000-4000-8000-000000000016",
+                "source_kind": "activity",
+                "target_id": "00000000-0000-4000-8000-000000000017",
+                "target_kind": "stat"
               },
               "schema": {
                 "properties": {
@@ -12356,29 +12350,25 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "example": {
-                  "amount": 1,
-                  "cap": 1,
-                  "created_at": 1794906000000,
-                  "deleted_at": 1794906000000,
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "position": 1,
-                  "source_id": "00000000-0000-4000-8000-000000000001",
-                  "source_kind": "example",
-                  "target_id": "00000000-0000-4000-8000-000000000001",
-                  "target_kind": "example",
-                  "threshold": 1,
-                  "trigger": "example"
+                  "amount": -0.1,
+                  "created_at": 1794906000180,
+                  "id": "00000000-0000-4000-8000-000000000018",
+                  "position": 1794906000180,
+                  "source_id": "00000000-0000-4000-8000-000000000016",
+                  "source_kind": "activity",
+                  "target_id": "00000000-0000-4000-8000-000000000017",
+                  "target_kind": "stat"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Effect"
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -22984,11 +22974,11 @@
                 "example": {
                   "grants": [
                     {
-                      "clientId": "00000000-0000-4000-8000-000000000023",
+                      "clientId": "00000000-0000-4000-8000-000000000025",
                       "clientName": "Gemini",
-                      "createdAt": 1794906000220,
-                      "id": "00000000-0000-4000-8000-000000000024",
-                      "lastUsedAt": 1794906000223,
+                      "createdAt": 1794906000238,
+                      "id": "00000000-0000-4000-8000-000000000026",
+                      "lastUsedAt": 1794906000241,
                       "scope": "agent",
                       "workspaces": []
                     }
@@ -47863,44 +47853,35 @@
     },
     "/api/v1/stats": {
       "get": {
+        "description": "your stats with their level, band and change (`list_stats`' shape); `weeks` (1, 4 or 12; 4 by default; anything else 400), `timezone`; see [Stats](https://open-todo.app/docs/api/#stats)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
         "operationId": "getStats",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "example": {
+                  "server_time": "2026-11-17T09:00:00Z",
                   "stats": [
                     {
-                      "band_bad": 1,
-                      "band_excellent": 1,
-                      "band_good": 1,
-                      "band_ok": 1,
-                      "baseline": 1,
-                      "color": "#3b82f6",
-                      "created_at": 1794906000000,
-                      "deleted_at": 1794906000000,
-                      "icon": "example",
-                      "id": "00000000-0000-4000-8000-000000000001",
-                      "kind": "example",
-                      "lasts": "example",
-                      "position": 1,
-                      "title": "Buy paint for the fence"
+                      "band": "ok",
+                      "change": -0.2,
+                      "id": "00000000-0000-4000-8000-000000000017",
+                      "kind": "effort",
+                      "level": 54.8,
+                      "sparkline": [
+                        54.8
+                      ],
+                      "untrusted_text": {
+                        "title": "Nutrition"
+                      }
                     }
-                  ]
-                },
-                "schema": {
-                  "properties": {
-                    "stats": {
-                      "items": {
-                        "$ref": "#/components/schemas/Stat"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "stats"
                   ],
-                  "type": "object"
+                  "timezone": "",
+                  "today": "2026-11-17",
+                  "weeks": 1
                 }
               }
             },
@@ -47915,7 +47896,7 @@
         },
         "summary": "List stats",
         "tags": [
-          "Stats"
+          "Tasks, projects and other synced data"
         ],
         "x-opentodo-policy": "signed-in"
       },
@@ -47925,19 +47906,10 @@
           "content": {
             "application/json": {
               "example": {
-                "band_bad": 1,
-                "band_excellent": 1,
-                "band_good": 1,
-                "band_ok": 1,
-                "baseline": 1,
-                "color": "#3b82f6",
-                "created_at": 1794906000000,
-                "deleted_at": 1794906000000,
-                "icon": "example",
-                "kind": "example",
-                "lasts": "example",
-                "position": 1,
-                "title": "Buy paint for the fence"
+                "baseline": 55,
+                "kind": "effort",
+                "lasts": "weeks",
+                "title": "Nutrition"
               },
               "schema": {
                 "properties": {
@@ -47997,31 +47969,24 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "example": {
-                  "band_bad": 1,
-                  "band_excellent": 1,
-                  "band_good": 1,
-                  "band_ok": 1,
-                  "baseline": 1,
-                  "color": "#3b82f6",
-                  "created_at": 1794906000000,
-                  "deleted_at": 1794906000000,
-                  "icon": "example",
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "kind": "example",
-                  "lasts": "example",
-                  "position": 1,
-                  "title": "Buy paint for the fence"
+                  "baseline": 55,
+                  "created_at": 1794906000176,
+                  "id": "00000000-0000-4000-8000-000000000017",
+                  "kind": "effort",
+                  "lasts": "weeks",
+                  "position": 1794906000176,
+                  "title": "Nutrition"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Stat"
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -48068,6 +48033,10 @@
         "x-opentodo-policy": "signed-in"
       },
       "get": {
+        "description": "one stat's summary: level, band, change, effects, what moved it by day and the drift (`stat_summary`'s shape); `weeks`, `timezone`; 404 for an unknown or deleted id",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
         "operationId": "getStatsById",
         "parameters": [
           {
@@ -48084,23 +48053,52 @@
             "content": {
               "application/json": {
                 "example": {
-                  "band_bad": 1,
-                  "band_excellent": 1,
-                  "band_good": 1,
-                  "band_ok": 1,
-                  "baseline": 1,
-                  "color": "#3b82f6",
-                  "created_at": 1794906000000,
-                  "deleted_at": 1794906000000,
-                  "icon": "example",
-                  "id": "00000000-0000-4000-8000-000000000001",
-                  "kind": "example",
-                  "lasts": "example",
-                  "position": 1,
-                  "title": "Buy paint for the fence"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Stat"
+                  "band": "ok",
+                  "bands": [
+                    20
+                  ],
+                  "baseline": 55,
+                  "change": -0.2,
+                  "drift": 0,
+                  "effects": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000018",
+                      "points": -0.1,
+                      "source_id": "00000000-0000-4000-8000-000000000016",
+                      "source_kind": "activity",
+                      "trigger": "",
+                      "untrusted_text": {
+                        "source": "Chocolate"
+                      }
+                    }
+                  ],
+                  "id": "00000000-0000-4000-8000-000000000017",
+                  "kind": "effort",
+                  "lasts": "weeks",
+                  "level": 54.8,
+                  "moved": [
+                    {
+                      "date": "2026-11-17",
+                      "parts": [
+                        {
+                          "count": 2.25,
+                          "effect_id": "00000000-0000-4000-8000-000000000018",
+                          "points": -0.225
+                        }
+                      ],
+                      "total": -0.225
+                    }
+                  ],
+                  "server_time": "2026-11-17T09:00:00Z",
+                  "sparkline": [
+                    54.8
+                  ],
+                  "timezone": "",
+                  "today": "2026-11-17",
+                  "untrusted_text": {
+                    "title": "Nutrition"
+                  },
+                  "weeks": 4
                 }
               }
             },
@@ -48115,7 +48113,7 @@
         },
         "summary": "Get a stat",
         "tags": [
-          "Stats"
+          "Tasks, projects and other synced data"
         ],
         "x-opentodo-policy": "signed-in"
       },
@@ -50845,23 +50843,23 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000180,
+                  "created_at": 1794906000198,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-27"
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000017",
+                  "id": "00000000-0000-4000-8000-000000000019",
                   "occurrence_date": "2026-11-27",
                   "origin": null,
-                  "position": 1794906000176,
+                  "position": 1794906000194,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000018",
+                  "series_id": "00000000-0000-4000-8000-000000000020",
                   "skipped": false,
                   "title": "Water the plants and the herbs"
                 }
@@ -50915,9 +50913,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000190,
+                  "completed_at": 1794906000208,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000190,
+                  "created_at": 1794906000208,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-20"
@@ -50925,16 +50923,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000020",
+                  "id": "00000000-0000-4000-8000-000000000022",
                   "occurrence_date": "2026-11-20",
                   "origin": null,
-                  "position": 1794906000176,
+                  "position": 1794906000194,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000018",
+                  "series_id": "00000000-0000-4000-8000-000000000020",
                   "skipped": false,
                   "title": "Water the plants"
                 }
@@ -50988,9 +50986,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000185,
+                  "completed_at": 1794906000203,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000185,
+                  "created_at": 1794906000203,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-12-04"
@@ -50998,16 +50996,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000019",
+                  "id": "00000000-0000-4000-8000-000000000021",
                   "occurrence_date": "2026-12-04",
                   "origin": null,
-                  "position": 1794906000176,
+                  "position": 1794906000194,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000018",
+                  "series_id": "00000000-0000-4000-8000-000000000020",
                   "skipped": true,
                   "title": "Water the plants"
                 }
@@ -51709,7 +51707,7 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000199,
+                  "created_at": 1794906000217,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-25",
@@ -51717,9 +51715,9 @@
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000021",
+                  "id": "00000000-0000-4000-8000-000000000023",
                   "origin": null,
-                  "position": 1794906000195,
+                  "position": 1794906000213,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": "every weekday",
@@ -51729,7 +51727,7 @@
                   "skipped": false,
                   "split_from": {
                     "date": "2026-11-25",
-                    "series": "00000000-0000-4000-8000-000000000022"
+                    "series": "00000000-0000-4000-8000-000000000024"
                   },
                   "title": "Study with Ada"
                 }
@@ -59668,7 +59666,7 @@
       "name": "Speech to text"
     },
     {
-      "description": "The Stats routes.",
+      "description": "A stat (OpenSpec `stats`, see [the guide](https://open-todo.app/docs/stats/)) is a score from 0 to 100 for an area of your life that your actions move: activities, habits, tasks, labels, projects and measures add or take away points through effects, and the score fades back to its resting level. The routes are reads in the shapes of the MCP tools `list_stats` and `stat_summary`, worked out as every device does: a stat is `{id, untrusted_text: {title}, kind, level, band, change, sparkline}` (`band` is `very_bad`, `bad`, `ok`, `good` or `excellent`), and one stat's summary adds `effects` (`{id, source_kind, source_id, trigger, points, threshold?, cap?, untrusted_text: {source}}`), `moved` (each day of the period with points, newest first: `{date, parts: [{effect_id, points, count}], total}`), `drift`, `baseline`, `lasts` and `bands`. Stats and their effects are made and edited in the app.",
       "externalDocs": {
         "url": "https://open-todo.app/docs/api/#stats"
       },

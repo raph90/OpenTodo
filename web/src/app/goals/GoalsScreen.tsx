@@ -21,6 +21,7 @@ import { MEASURE_PERIODS, MeasuresTab, periodName, storedPeriod } from './Measur
 import { StatForm } from './StatForm'
 import { StatPage } from './StatPage'
 import { StatsTab } from './StatsTab'
+import { useStatsModel } from './useStatsModel'
 
 type GoalsTab = 'goals' | 'measures' | 'stats'
 // The tab and the space's period (Measures and Stats) are remembered on the device (measures D6, stats D4).
@@ -42,6 +43,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
   const model = useGoalsModel(today)
   const stored = storedTab.use()
   const weeks = storedPeriod.use()
+  const stats = useStatsModel(model, today, weeks)
   const tab: GoalsTab = routeTab ?? stored
   const [creating, setCreating] = useState(false)
   const [creatingMeasure, setCreatingMeasure] = useState(false)
@@ -104,7 +106,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
           )}
           overflow={periods}
         />
-        <StatsTab model={model} today={today} weeks={weeks} onNew={() => setCreatingStat(true)} />
+        <StatsTab stats={stats.stats} weeks={weeks} onNew={() => setCreatingStat(true)} />
         {creatingStat && <StatForm onClose={() => setCreatingStat(false)} />}
       </PageBody>
     )
