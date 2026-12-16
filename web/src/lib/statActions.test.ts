@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { getDeviceId, resetDeviceId } from './ops'
-import { addStatEffect, bandsInOrder, createStat, deleteStat, updateStat } from './statActions'
+import { addStatMember, setStatMemberWeight, addStatHold, addStatEffect, bandsInOrder, createStat, deleteStat, updateStat } from './statActions'
 import { bandOf, statLevels } from './statLevel'
 import { undoBatch } from './undo'
 
@@ -45,10 +45,26 @@ describe('stat actions', () => {
   })
 
   it('adds an effect with a trigger and a cap; stats keep the order they were made in', async () => {
-    const a = await createStat({ title: 'A' })
-    const b = await createStat({ title: 'B' })
+    const a = await createStat({ title: 'A' }, 1000)
+    const b = await createStat({ title: 'B' }, 1001)
     const e = await addStatEffect(a, { kind: 'label', id: 'admin' }, { trigger: 'overdue', amount: -1, cap: -5 })
     expect(await db.effects.get(e)).toMatchObject({ source_kind: 'label', trigger: 'overdue', amount: -1, cap: -5, threshold: 0 })
     expect((await db.stats.orderBy('position').toArray()).map((s) => s.id)).toEqual([a, b])
   })
+})
+
+it('creates a measured stat and adds a holding action without points', async () => {
+  const id = await createStat({ title: 'Strength', kind: 'measured', measure_id: 'squat', zero: 60, hundred: 90 })
+  expect(await db.stats.get(id)).toMatchObject({ kind: 'measured', zero: 60, hundred: 90, band_bad: 25, band_excellent: 100 })
+  const effect = await addStatHold(id, { kind: 'habit', id: 'gym' })
+  expect(await db.effects.get(effect)).toMatchObject({ source_id: 'gym', target_id: id, holds: true, amount: 0 })
+})
+
+it('rejects indirect membership loops and changes a weight through ops', async () => {
+  const a = await createStat({ title: 'A', kind: 'composite' })
+  const b = await createStat({ title: 'B', kind: 'composite' })
+  const link = await addStatMember(a, b, 2)
+  await expect(addStatMember(b, a, 1)).rejects.toThrow()
+  await setStatMemberWeight(link, 5)
+  expect(await db.effects.get(link)).toMatchObject({ weight: 5, source_id: b, target_id: a })
 })

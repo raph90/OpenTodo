@@ -15,7 +15,7 @@ A habit is a repeating task you want to keep, such as reading every evening. [Nu
 
 ## Turn Habits on or off
 
-**Settings → Features → Habits** turns habits on or off for your account, on every device. Until you choose, **Track as a habit** under a task's repeat rule also turns them on.
+**Settings → Features → Habits** applies across devices. Until you choose, **Track as a habit** under a task’s repeat rule also enables Habits.
 
 **Off means off**: no Habits screen, Today cards or habit controls; habits show as plain repeating tasks. Nothing is deleted, and completing a habit still records the day.
 
@@ -47,7 +47,9 @@ A habit can have several times a day; the day counts when all are done. In the D
 
 ## A habit's page
 
-A habit opens a page of its own: **Check in**, its streak, best, strength and last 30 days with its change on last week and month, its note and tiny version, and **Check-ins**. Its menu has **Edit**, **Graduate**, **Open as a task**, **Stop tracking as a habit** and **Delete**.
+See your streak, best, strength, recent changes, notes and check-ins. Weekly frequency compares the last four weeks with the previous four once you have eight weeks of history.
+
+The menu includes **Edit**, **Graduate**, **Open as a task**, **Stop tracking as a habit** and **Delete**.
 
 ## Notes
 

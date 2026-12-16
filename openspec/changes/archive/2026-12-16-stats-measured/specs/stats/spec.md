@@ -1,7 +1,31 @@
+## MODIFIED Requirements
+
+### Requirement: Stats
+A stat SHALL track an area of life. Effort stats have a level from 0 to 100. Each stat SHALL have:
+- a title, an icon and a colour;
+- a kind, defaulting to `effort`;
+- for effort, a baseline: the level it starts at, 50 by default;
+- for effort, "How long it lasts": Days, Weeks (the default) or Months;
+- band boundaries (see Bands).
+
+Stats SHALL be personal, like goals and measures: never shared, and never shown to other members of a shared project.
+
+Deleting a stat SHALL be undoable. A deleted stat's effects SHALL do nothing until it is restored.
+
+**Offline and sync.** Creating, editing, reordering and deleting a stat SHALL be ops, and work offline. Two devices editing different fields of a stat offline SHALL keep both edits. When they edit the same field, the later edit SHALL win on every device.
+
+#### Scenario: A new stat
+- **WHEN** the owner creates the stat Nutrition with the defaults
+- **THEN** its level is 50, its band is OK, and it lasts Weeks
+
+#### Scenario: Created offline
+- **WHEN** the owner creates a stat on a device with no connection
+- **THEN** it shows at once on that device, and on the others after they sync
+
 ## ADDED Requirements
 
 ### Requirement: Measured stats
-A stat SHALL be one of two kinds: `effort` (the default) or `measured`. A measured stat SHALL read one measure, chosen from:
+A measured stat SHALL read one measure, chosen from:
 - a read, counted or automatic measure;
 - a habit number (streak, strength, rate or amount).
 
@@ -36,7 +60,7 @@ A measured stat's level SHALL be worked out day by day from its measure's readin
 - **Estimate:**
   - A day with a reading SHALL set the estimate E, and the tested value T, to that day's reading.
   - On a day with no reading:
-    - If a holding action fell on any of the last 7 days, including that day, E SHALL stay as it is.
+    - If a holding action or a reading fell on that day or any of the 7 days before it, E SHALL stay as it is. So the first 7 days off are a grace period.
     - Otherwise E SHALL fade towards the floor F: `E = F + (E − F) × 0.5^(1/H)`. The half-life H SHALL be 63 days (Slow), 35 days (Normal) or 14 days (Fast).
   - On a day with a holding action and E below T, E SHALL then win back a fifth of the gap: `E = E + (T − E) × 0.2`. E SHALL NOT go above T without a new reading.
 - **Average:**
@@ -105,7 +129,7 @@ A measured stat's bands SHALL default to 25 (Bad), 50 (OK), 75 (Good) and 100 (E
 - **THEN** its band is Excellent
 
 ### Requirement: Measured stat screens
-The stat form SHALL ask for the kind first, as Effort or Measured. For a measured stat it SHALL ask for:
+The stat form SHALL ask for the kind first, including Effort and Measured. For a measured stat it SHALL ask for:
 - the measure, from the measures and habit numbers;
 - how to read it (Estimate or Average), but only for a read or counted measure;
 - zero and hundred, with a goal on the measure offered to fill them;

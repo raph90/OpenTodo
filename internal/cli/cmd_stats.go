@@ -23,16 +23,35 @@ type statRow struct {
 	ID        string `json:"id"`
 	Untrusted struct {
 		Title string `json:"title"`
+		Unit  string `json:"unit"`
 	} `json:"untrusted_text"`
-	Level  float64         `json:"level"`
-	Band   string          `json:"band"`
-	Change float64         `json:"change"`
-	Raw    json.RawMessage `json:"-"`
+	Level                   *float64        `json:"level"`
+	Band                    string          `json:"band"`
+	Change                  float64         `json:"change"`
+	Raw                     json.RawMessage `json:"-"`
+	Kind, Read              string
+	Estimate, Tested, Value *float64
+	TestedOn                string `json:"tested_on"`
+	Members                 []struct {
+		Weight, Share float64
+		Text          struct{ Title string } `json:"untrusted_text"`
+	}
 }
 
 // statDetail is one stat's summary.
 type statDetail struct {
 	statRow
+	Holds []struct {
+		Text struct{ Source string } `json:"untrusted_text"`
+	}
+	Breakdown struct {
+		Parts []struct {
+			Points, Count float64
+			StatID        string                        `json:"stat_id"`
+			Text          struct{ Source, Stat string } `json:"untrusted_text"`
+		}
+		Drift, Other float64
+	}
 	Effects []struct {
 		Trigger   string   `json:"trigger"`
 		Points    float64  `json:"points"`
@@ -47,6 +66,38 @@ type statDetail struct {
 	} `json:"moved"`
 	Drift float64 `json:"drift"`
 	Weeks int     `json:"weeks"`
+}
+
+func (s statRow) levelText() string {
+	if s.Level == nil {
+		return "—"
+	}
+	return strconv.FormatFloat(*s.Level, 'f', 0, 64)
+}
+
+func (d statDetail) changeLine() string {
+	var parts []string
+	for _, p := range d.Breakdown.Parts {
+		if p.Points == 0 {
+			continue
+		}
+		name := p.Text.Source
+		if p.Count > 1 {
+			name += " ×" + signed(p.Count)
+		}
+		name += fmt.Sprintf(" %+.0f", p.Points)
+		if p.StatID != d.ID {
+			name += " " + p.Text.Stat
+		}
+		parts = append(parts, name)
+	}
+	if d.Breakdown.Other != 0 {
+		parts = append(parts, fmt.Sprintf("other %+.0f", d.Breakdown.Other))
+	}
+	if d.Breakdown.Drift != 0 {
+		parts = append(parts, fmt.Sprintf("drift %+.0f", d.Breakdown.Drift))
+	}
+	return strings.Join(parts, " · ")
 }
 
 func bandLabel(b string) string {
@@ -142,6 +193,23 @@ func resolveStat(rows []statRow, ref string) (*statRow, error) {
 	return nil, usageErr("%q matches more than one stat (%s); use more of its name or its id", ref, strings.Join(names, ", "))
 }
 
+func (r statRow) reading() string {
+	if r.Estimate != nil && r.Tested != nil {
+		return fmt.Sprintf("≈ %g %s (tested %g %s, %s)", *r.Estimate, r.Untrusted.Unit, *r.Tested, r.Untrusted.Unit, r.TestedOn)
+	}
+	if r.Value != nil {
+		return fmt.Sprintf("%g %s", *r.Value, r.Untrusted.Unit)
+	}
+	if r.Kind == "measured" {
+		return "No reading"
+	}
+	var names []string
+	for _, m := range r.Members {
+		names = append(names, fmt.Sprintf("%s %g (%.1f%%)", m.Text.Title, m.Weight, 100*m.Share))
+	}
+	return strings.Join(names, ", ")
+}
+
 func cmdStats(a *App, ctx context.Context, g *globalFlags, args []string) error {
 	fs := a.flagSet("stats", g)
 	weeks := fs.Int("weeks", 4, "the period the change is over: 1, 4 or 12 weeks")
@@ -176,10 +244,10 @@ func cmdStats(a *App, ctx context.Context, g *globalFlags, args []string) error 
 			fmt.Fprintln(a.Stdout, "No stats.")
 			return nil
 		}
-		tbl := newTable("ID", "STAT", "LEVEL", "BAND", "CHANGE")
+		tbl := newTable("ID", "STAT", "LEVEL", "BAND", "CHANGE", "KIND", "READ", "VALUE OR MEMBERS")
 		for _, r := range rows {
-			tbl.add(cell{text: shortID(r.ID), style: styleCyan}, plain(r.Untrusted.Title), plain(strconv.FormatFloat(r.Level, 'f', 0, 64)),
-				plain(bandLabel(r.Band)), plain(signed(r.Change)))
+			tbl.add(cell{text: shortID(r.ID), style: styleCyan}, plain(r.Untrusted.Title), plain(r.levelText()),
+				plain(bandLabel(r.Band)), plain(signed(r.Change)), plain(r.Kind), plain(r.Read), plain(r.reading()))
 		}
 		tbl.render(a.Stdout, a.color())
 		return nil
@@ -199,7 +267,16 @@ func cmdStats(a *App, ctx context.Context, g *globalFlags, args []string) error 
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return fmt.Errorf("decode stat: %w", err)
 	}
-	fmt.Fprintf(a.Stdout, "%s  %s  %s  (%s over %d weeks)\n", d.Untrusted.Title, strconv.FormatFloat(d.Level, 'f', 0, 64), bandLabel(d.Band), signed(d.Change), d.Weeks)
+	fmt.Fprintf(a.Stdout, "%s  %s  %s  (%s over %d weeks)\n", d.Untrusted.Title, d.levelText(), bandLabel(d.Band), signed(d.Change), d.Weeks)
+	if line := d.changeLine(); line != "" {
+		fmt.Fprintln(a.Stdout, line)
+	}
+	if info := d.reading(); info != "" {
+		fmt.Fprintln(a.Stdout, info)
+	}
+	for _, h := range d.Holds {
+		fmt.Fprintf(a.Stdout, "  Held by %s\n", h.Text.Source)
+	}
 	for _, e := range d.Effects {
 		line := fmt.Sprintf("  %s %s", signed(e.Points), e.Untrusted.Source)
 		if e.Trigger != "" {

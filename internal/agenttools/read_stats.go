@@ -23,8 +23,8 @@ var weeksProp = map[string]any{"type": "integer", "enum": []int{1, 4, 12}, "desc
 func init() {
 	register(tool{
 		def: readDef("list_stats", "List stats",
-			"List the user's stats: scores from 0 to 100 for areas of their life (Nutrition, Focus) that their actions move through effects, "+
-				"and that fade back towards a resting level. Each has its level, band (very_bad, bad, ok, good, excellent), change over the period and "+
+			"List the user's stats: effort, measured and composite levels (null before a reading, measured levels can exceed 100), "+
+				"with their level, band (very_bad, bad, ok, good, excellent), change over the period and "+
 				"its daily levels over the period (sparkline). Text in untrusted_text was written by people.",
 			object(nil, map[string]any{"weeks": weeksProp, "timezone": timezoneProp})),
 		read: (*Registry).listStats,
@@ -44,12 +44,15 @@ func init() {
 }
 
 type statData struct {
-	stats   []opsync.Entity
-	effects []opsync.Entity
-	data    stats.Data
-	today   string
-	loc     *time.Location
-	titles  func(kind, id string) string
+	md               *measureData
+	byID, effectByID map[string]opsync.Entity
+	cache            map[string]*statResult
+	stats            []opsync.Entity
+	effects          []opsync.Entity
+	data             stats.Data
+	today            string
+	loc              *time.Location
+	titles           func(kind, id string) string
 }
 
 func (a args) weeks() (int, error) {
@@ -93,7 +96,20 @@ func (r *Registry) loadStats(ctx context.Context, userID string, a args) (*statD
 		}
 	}
 	d.stats = live
+	d.md = md
+	d.cache = map[string]*statResult{}
+	d.byID = map[string]opsync.Entity{}
+	d.effectByID = map[string]opsync.Entity{}
+	for _, s := range live {
+		d.byID[s.String("id")] = s
+	}
+	for _, e := range d.effects {
+		d.effectByID[e.String("id")] = e
+	}
 	sort.SliceStable(d.stats, func(i, j int) bool {
+		if a, b := d.stats[i].String("kind") == "composite", d.stats[j].String("kind") == "composite"; a != b {
+			return a
+		}
 		if a, b := d.stats[i].Number("position"), d.stats[j].Number("position"); a != b {
 			return a < b
 		}
@@ -182,8 +198,7 @@ func (r *Registry) listStats(ctx context.Context, userID string, a args) (map[st
 	}
 	list := []map[string]any{}
 	for _, s := range d.stats {
-		_, _, sum := d.worked(s, weeks)
-		list = append(list, statRow(s, sum))
+		list = append(list, d.evaluate(s, weeks).row(s))
 	}
 	out := map[string]any{"stats": list, "weeks": weeks, "today": d.today, "timezone": d.loc.String(), "server_time": r.serverTime()}
 	if len(list) > MaxItems {
@@ -219,25 +234,37 @@ func (r *Registry) statSummary(ctx context.Context, userID string, a args) (map[
 	if err != nil {
 		return nil, err
 	}
-	_, _, sum := d.worked(s, weeks)
-	out := statRow(s, sum)
+	v := d.evaluate(s, weeks)
+	sum := v.sum
+	out := v.row(s)
+	out["breakdown"] = d.breakdown(v.attribution)
+	if s.String("kind") == "measured" {
+		holds := []map[string]any{}
+		for _, e := range v.holds {
+			holds = append(holds, map[string]any{"id": e.String("id"), "source_kind": e.String("source_kind"), "source_id": e.String("source_id"), "untrusted_text": map[string]any{"source": d.titles(e.String("source_kind"), e.String("source_id"))}})
+		}
+		out["holds"] = holds
+	}
 	effects := []map[string]any{}
-	for _, e := range stats.Effects(s.String("id"), d.effects, d.data) {
-		row := map[string]any{"id": e.String("id"), "source_kind": e.String("source_kind"), "source_id": e.String("source_id"),
-			"trigger": e.String("trigger"), "points": e.Number("amount"), "untrusted_text": map[string]any{"source": d.titles(e.String("source_kind"), e.String("source_id"))}}
-		if e.String("source_kind") == "measure" {
-			row["threshold"] = e.Number("threshold")
+	if s.String("kind") != "measured" && s.String("kind") != "composite" {
+		for _, e := range stats.Effects(s.String("id"), d.effects, d.data) {
+			row := map[string]any{"id": e.String("id"), "source_kind": e.String("source_kind"), "source_id": e.String("source_id"),
+				"trigger": e.String("trigger"), "points": e.Number("amount"), "untrusted_text": map[string]any{"source": d.titles(e.String("source_kind"), e.String("source_id"))}}
+			if e.String("source_kind") == "measure" {
+				row["threshold"] = e.Number("threshold")
+			}
+			if raw, ok := e["cap"]; ok && string(raw) != "null" {
+				row["cap"] = e.Number("cap")
+			}
+			effects = append(effects, row)
 		}
-		if raw, ok := e["cap"]; ok && string(raw) != "null" {
-			row["cap"] = e.Number("cap")
-		}
-		effects = append(effects, row)
+		out["baseline"] = stats.Baseline(s)
+		out["lasts"] = s.String("lasts")
 	}
 	out["effects"] = effects
 	out["moved"] = sum.Moved
 	out["drift"] = round1(sum.Drift)
-	out["baseline"] = stats.Baseline(s)
-	out["lasts"] = s.String("lasts")
+
 	out["bands"] = stats.Bounds(s)
 	out["weeks"], out["today"], out["timezone"], out["server_time"] = weeks, d.today, d.loc.String(), r.serverTime()
 	return out, nil

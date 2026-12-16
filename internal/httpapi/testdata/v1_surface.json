@@ -1645,18 +1645,34 @@
         "(type)": "object",
         "band": "string",
         "change": "number",
+        "estimate": "number|null",
         "id": "string",
         "kind": "string",
         "level": "number",
+        "measure_id": "string",
+        "members": "array",
+        "members[].id": "string",
+        "members[].share": "number",
+        "members[].untrusted_text": "object",
+        "members[].weight": "number",
+        "read": "any",
         "sparkline": "array",
+        "tested": "number|null",
+        "tested_on": "string|null",
         "untrusted_text": "object",
-        "untrusted_text.title": "string"
+        "untrusted_text.title": "string",
+        "untrusted_text.unit": "string",
+        "value": "number|null"
       },
       "stat_detail": {
         "(type)": "object",
         "band": "string",
         "bands": "array",
         "baseline": "number",
+        "breakdown": "object",
+        "breakdown.drift": "number",
+        "breakdown.other": "number",
+        "breakdown.parts": "array",
         "change": "number",
         "drift": "number",
         "effects": "array",
@@ -1669,10 +1685,18 @@
         "effects[].trigger": "string",
         "effects[].untrusted_text": "object",
         "effects[].untrusted_text.source": "string",
+        "estimate": "number|null",
+        "holds": "array",
         "id": "string",
         "kind": "string",
         "lasts": "string",
         "level": "number",
+        "measure_id": "string",
+        "members": "array",
+        "members[].id": "string",
+        "members[].share": "number",
+        "members[].untrusted_text": "object",
+        "members[].weight": "number",
         "moved": "array",
         "moved[].date": "string",
         "moved[].parts": "array",
@@ -1680,10 +1704,38 @@
         "moved[].parts[].effect_id": "string",
         "moved[].parts[].points": "number",
         "moved[].total": "number",
+        "read": "any",
         "sparkline": "array",
+        "tested": "number|null",
+        "tested_on": "string|null",
         "untrusted_text": "object",
         "untrusted_text.title": "string",
+        "untrusted_text.unit": "string",
+        "value": "number|null",
         "weeks": "integer"
+      },
+      "stat_unrated": {
+        "(type)": "object",
+        "band": "null",
+        "change": "number",
+        "estimate": "number|null",
+        "id": "string",
+        "kind": "string",
+        "level": "null",
+        "measure_id": "string",
+        "members": "array",
+        "members[].id": "string",
+        "members[].share": "number",
+        "members[].untrusted_text": "object",
+        "members[].weight": "number",
+        "read": "any",
+        "sparkline": "array",
+        "tested": "number|null",
+        "tested_on": "string|null",
+        "untrusted_text": "object",
+        "untrusted_text.title": "string",
+        "untrusted_text.unit": "string",
+        "value": "number|null"
       },
       "task": {
         "(type)": "object",
@@ -2623,6 +2675,7 @@
         "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
+        "holds": "bool",
         "id": "string",
         "position": "number",
         "source_id": "string",
@@ -2630,7 +2683,8 @@
         "target_id": "string",
         "target_kind": "string",
         "threshold": "number",
-        "trigger": "string"
+        "trigger": "string",
+        "weight": "number"
       },
       "fields": {
         "created_at": "number",
@@ -2885,12 +2939,18 @@
         "color": "nullable_string",
         "created_at": "number",
         "deleted_at": "nullable_number",
+        "fade": "string",
+        "floor": "nullable_number",
+        "hundred": "nullable_number",
         "icon": "nullable_string",
         "id": "string",
         "kind": "string",
         "lasts": "string",
+        "measure_id": "nullable_string",
         "position": "number",
-        "title": "objective_title"
+        "read": "string",
+        "title": "objective_title",
+        "zero": "nullable_number"
       },
       "tasks": {
         "assignee_id": "nullable_string",
@@ -4081,13 +4141,15 @@
       "cap": "nullable_number",
       "created_at": "number",
       "deleted_at": "nullable_number",
+      "holds": "bool",
       "position": "number",
       "source_id": "string",
       "source_kind": "string",
       "target_id": "string",
       "target_kind": "string",
       "threshold": "number",
-      "trigger": "string"
+      "trigger": "string",
+      "weight": "number"
     },
     "field": {
       "created_at": "number",
@@ -4368,11 +4430,17 @@
       "color": "nullable_string",
       "created_at": "number",
       "deleted_at": "nullable_number",
+      "fade": "string",
+      "floor": "nullable_number",
+      "hundred": "nullable_number",
       "icon": "nullable_string",
       "kind": "string",
       "lasts": "string",
+      "measure_id": "nullable_string",
       "position": "number",
-      "title": "objective_title"
+      "read": "string",
+      "title": "objective_title",
+      "zero": "nullable_number"
     },
     "task": {
       "assignee_id": "nullable_string",
@@ -5660,6 +5728,7 @@
         "effects[].cap": "nullable_number",
         "effects[].created_at": "number",
         "effects[].deleted_at": "nullable_number",
+        "effects[].holds": "bool",
         "effects[].id": "string",
         "effects[].position": "number",
         "effects[].source_id": "string",
@@ -5667,7 +5736,8 @@
         "effects[].target_id": "string",
         "effects[].target_kind": "string",
         "effects[].threshold": "number",
-        "effects[].trigger": "string"
+        "effects[].trigger": "string",
+        "effects[].weight": "number"
       }
     },
     "GET /api/v1/effects/{id}": {
@@ -5677,6 +5747,7 @@
         "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
+        "holds": "bool",
         "id": "string",
         "position": "number",
         "source_id": "string",
@@ -5684,7 +5755,8 @@
         "target_id": "string",
         "target_kind": "string",
         "threshold": "number",
-        "trigger": "string"
+        "trigger": "string",
+        "weight": "number"
       }
     },
     "GET /api/v1/email-inbox": {
@@ -8931,19 +9003,22 @@
         "cap": "nullable_number?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
+        "holds": "bool?",
         "position": "number?",
         "source_id": "string?",
         "source_kind": "string?",
         "target_id": "string?",
         "target_kind": "string?",
         "threshold": "number?",
-        "trigger": "string?"
+        "trigger": "string?",
+        "weight": "number?"
       },
       "response": {
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
+        "holds": "bool",
         "id": "string",
         "position": "number",
         "source_id": "string",
@@ -8951,7 +9026,8 @@
         "target_id": "string",
         "target_kind": "string",
         "threshold": "number",
-        "trigger": "string"
+        "trigger": "string",
+        "weight": "number"
       }
     },
     "PATCH /api/v1/email-inbox": {
@@ -9588,11 +9664,17 @@
         "color": "nullable_string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
+        "fade": "string?",
+        "floor": "nullable_number?",
+        "hundred": "nullable_number?",
         "icon": "nullable_string?",
         "kind": "string?",
         "lasts": "string?",
+        "measure_id": "nullable_string?",
         "position": "number?",
-        "title": "objective_title?"
+        "read": "string?",
+        "title": "objective_title?",
+        "zero": "nullable_number?"
       },
       "response": {
         "band_bad": "number",
@@ -9603,12 +9685,18 @@
         "color": "nullable_string",
         "created_at": "number",
         "deleted_at": "nullable_number",
+        "fade": "string",
+        "floor": "nullable_number",
+        "hundred": "nullable_number",
         "icon": "nullable_string",
         "id": "string",
         "kind": "string",
         "lasts": "string",
+        "measure_id": "nullable_string",
         "position": "number",
-        "title": "objective_title"
+        "read": "string",
+        "title": "objective_title",
+        "zero": "nullable_number"
       }
     },
     "PATCH /api/v1/tasks/{id}": {
@@ -10721,19 +10809,22 @@
         "cap": "nullable_number?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
+        "holds": "bool?",
         "position": "number?",
         "source_id": "string?",
         "source_kind": "string?",
         "target_id": "string?",
         "target_kind": "string?",
         "threshold": "number?",
-        "trigger": "string?"
+        "trigger": "string?",
+        "weight": "number?"
       },
       "response": {
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
+        "holds": "bool",
         "id": "string",
         "position": "number",
         "source_id": "string",
@@ -10741,7 +10832,8 @@
         "target_id": "string",
         "target_kind": "string",
         "threshold": "number",
-        "trigger": "string"
+        "trigger": "string",
+        "weight": "number"
       }
     },
     "POST /api/v1/email-inbox/rotate": {
@@ -13083,11 +13175,17 @@
         "color": "nullable_string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
+        "fade": "string?",
+        "floor": "nullable_number?",
+        "hundred": "nullable_number?",
         "icon": "nullable_string?",
         "kind": "string?",
         "lasts": "string?",
+        "measure_id": "nullable_string?",
         "position": "number?",
-        "title": "objective_title?"
+        "read": "string?",
+        "title": "objective_title?",
+        "zero": "nullable_number?"
       },
       "response": {
         "band_bad": "number",
@@ -13098,12 +13196,18 @@
         "color": "nullable_string",
         "created_at": "number",
         "deleted_at": "nullable_number",
+        "fade": "string",
+        "floor": "nullable_number",
+        "hundred": "nullable_number",
         "icon": "nullable_string",
         "id": "string",
         "kind": "string",
         "lasts": "string",
+        "measure_id": "nullable_string",
         "position": "number",
-        "title": "objective_title"
+        "read": "string",
+        "title": "objective_title",
+        "zero": "nullable_number"
       }
     },
     "POST /api/v1/sync": {

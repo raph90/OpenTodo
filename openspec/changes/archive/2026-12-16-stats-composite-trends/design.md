@@ -81,7 +81,7 @@ A member is an `effect` with:
   - Each row has a small tick toggle (a checkbox with the stat's name as its label).
   - The ticks are kept in `localStorage` (`stats-over-time`).
   - An opened row shows its breakdown line under it. Opening is a disclosure on the row's sparkline area. The row's link still opens the page.
-- **Habit page:** one fact line from `habitNumberSeries(series, rate)` over the two 4-week windows.
+- **Habit page:** one fact line using the kept days counted by `keptRate`, divided by weeks of history over the two 4-week windows.
 
 **Interface budget:**
 - The chart is content in the tab's single scroller, not chrome. Chrome above the first row stays as it is (header plus tabs).

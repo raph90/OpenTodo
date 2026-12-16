@@ -102,6 +102,10 @@
               "null"
             ]
           },
+          "holds": {
+            "description": "A holding action of a measured stat (OpenSpec change stats-measured, D1): it stops the stat fading for 7 days; its amount is 0.",
+            "type": "boolean"
+          },
           "id": {
             "description": "The effect's id.",
             "type": "string"
@@ -127,6 +131,9 @@
           "trigger": {
             "description": "What fires an effect on a stat (OpenSpec change stats, D2): \"\" for an activity or a task, \"done\", \"tiny\" or \"missed\" for a habit, \"done\" or \"overdue\" for a label or project, \"over\" or \"under\" a threshold for a measure. A cap bounds the points of one day, either way.",
             "type": "string"
+          },
+          "weight": {
+            "type": "number"
           }
         },
         "required": [
@@ -1172,6 +1179,21 @@
               "null"
             ]
           },
+          "fade": {
+            "type": "string"
+          },
+          "floor": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "hundred": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "icon": {
             "type": [
               "string",
@@ -1183,18 +1205,34 @@
             "type": "string"
           },
           "kind": {
-            "description": "\"effort\"; \"measured\" and \"composite\" come later.",
+            "description": "\"effort\", \"measured\" or \"composite\". Set when the stat is made.",
             "type": "string"
           },
           "lasts": {
             "description": "How long a change lasts: \"days\", \"weeks\" or \"months\".",
             "type": "string"
           },
+          "measure_id": {
+            "description": "A measured stat (OpenSpec change stats-measured, D1): the measure it reads (a measure id or a habit-number ref), how (\"estimate\" or \"average\"), how fast an estimate fades (\"slow\", \"normal\", \"fast\") and towards what floor, and the values at level 0 and 100.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "position": {
             "type": "number"
           },
+          "read": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
+          },
+          "zero": {
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12247,6 +12285,7 @@
                       "cap": 1,
                       "created_at": 1794906000000,
                       "deleted_at": 1794906000000,
+                      "holds": false,
                       "id": "00000000-0000-4000-8000-000000000001",
                       "position": 1,
                       "source_id": "00000000-0000-4000-8000-000000000001",
@@ -12254,7 +12293,8 @@
                       "target_id": "00000000-0000-4000-8000-000000000001",
                       "target_kind": "example",
                       "threshold": 1,
-                      "trigger": "example"
+                      "trigger": "example",
+                      "weight": 1
                     }
                   ]
                 },
@@ -12321,6 +12361,9 @@
                       "null"
                     ]
                   },
+                  "holds": {
+                    "type": "boolean"
+                  },
                   "position": {
                     "type": "number"
                   },
@@ -12341,6 +12384,9 @@
                   },
                   "trigger": {
                     "type": "string"
+                  },
+                  "weight": {
+                    "type": "number"
                   }
                 },
                 "type": "object"
@@ -12435,6 +12481,7 @@
                   "cap": 1,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
+                  "holds": false,
                   "id": "00000000-0000-4000-8000-000000000001",
                   "position": 1,
                   "source_id": "00000000-0000-4000-8000-000000000001",
@@ -12442,7 +12489,8 @@
                   "target_id": "00000000-0000-4000-8000-000000000001",
                   "target_kind": "example",
                   "threshold": 1,
-                  "trigger": "example"
+                  "trigger": "example",
+                  "weight": 1
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Effect"
@@ -12484,13 +12532,15 @@
                 "cap": 1,
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
+                "holds": false,
                 "position": 1,
                 "source_id": "00000000-0000-4000-8000-000000000001",
                 "source_kind": "example",
                 "target_id": "00000000-0000-4000-8000-000000000001",
                 "target_kind": "example",
                 "threshold": 1,
-                "trigger": "example"
+                "trigger": "example",
+                "weight": 1
               },
               "schema": {
                 "properties": {
@@ -12512,6 +12562,9 @@
                       "null"
                     ]
                   },
+                  "holds": {
+                    "type": "boolean"
+                  },
                   "position": {
                     "type": "number"
                   },
@@ -12532,6 +12585,9 @@
                   },
                   "trigger": {
                     "type": "string"
+                  },
+                  "weight": {
+                    "type": "number"
                   }
                 },
                 "type": "object"
@@ -12549,6 +12605,7 @@
                   "cap": 1,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
+                  "holds": false,
                   "id": "00000000-0000-4000-8000-000000000001",
                   "position": 1,
                   "source_id": "00000000-0000-4000-8000-000000000001",
@@ -12556,7 +12613,8 @@
                   "target_id": "00000000-0000-4000-8000-000000000001",
                   "target_kind": "example",
                   "threshold": 1,
-                  "trigger": "example"
+                  "trigger": "example",
+                  "weight": 1
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Effect"
@@ -47943,6 +48001,21 @@
                       "null"
                     ]
                   },
+                  "fade": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "hundred": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
                   "icon": {
                     "type": [
                       "string",
@@ -47955,11 +48028,26 @@
                   "lasts": {
                     "type": "string"
                   },
+                  "measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "position": {
                     "type": "number"
                   },
+                  "read": {
+                    "type": "string"
+                  },
                   "title": {
                     "type": "string"
+                  },
+                  "zero": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -48058,6 +48146,23 @@
                     20
                   ],
                   "baseline": 55,
+                  "breakdown": {
+                    "drift": 0,
+                    "other": 0,
+                    "parts": [
+                      {
+                        "count": 2.25,
+                        "points": 0,
+                        "source_id": "00000000-0000-4000-8000-000000000016",
+                        "source_kind": "activity",
+                        "stat_id": "00000000-0000-4000-8000-000000000017",
+                        "untrusted_text": {
+                          "source": "Chocolate",
+                          "stat": "Nutrition"
+                        }
+                      }
+                    ]
+                  },
                   "change": -0.2,
                   "drift": 0,
                   "effects": [
@@ -48141,11 +48246,17 @@
                 "color": "#3b82f6",
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
+                "fade": "example",
+                "floor": 1,
+                "hundred": 1,
                 "icon": "example",
                 "kind": "example",
                 "lasts": "example",
+                "measure_id": "00000000-0000-4000-8000-000000000001",
                 "position": 1,
-                "title": "Buy paint for the fence"
+                "read": "example",
+                "title": "Buy paint for the fence",
+                "zero": 1
               },
               "schema": {
                 "properties": {
@@ -48179,6 +48290,21 @@
                       "null"
                     ]
                   },
+                  "fade": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "hundred": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
                   "icon": {
                     "type": [
                       "string",
@@ -48191,11 +48317,26 @@
                   "lasts": {
                     "type": "string"
                   },
+                  "measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "position": {
                     "type": "number"
                   },
+                  "read": {
+                    "type": "string"
+                  },
                   "title": {
                     "type": "string"
+                  },
+                  "zero": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -48217,12 +48358,18 @@
                   "color": "#3b82f6",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
+                  "fade": "example",
+                  "floor": 1,
+                  "hundred": 1,
                   "icon": "example",
                   "id": "00000000-0000-4000-8000-000000000001",
                   "kind": "example",
                   "lasts": "example",
+                  "measure_id": "00000000-0000-4000-8000-000000000001",
                   "position": 1,
-                  "title": "Buy paint for the fence"
+                  "read": "example",
+                  "title": "Buy paint for the fence",
+                  "zero": 1
                 },
                 "schema": {
                   "$ref": "#/components/schemas/Stat"

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stat_unrated",
+  "description": "A stat as the stats route returns it (OpenSpec stats): an effort, measured or composite score for an area of life that the user's actions move, with its band and its change over the period. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+  "type": "object",
+  "required": ["id", "untrusted_text", "kind", "level", "band", "change", "sparkline"],
+  "properties": {
+    "id": {"type": "string"},
+    "untrusted_text": {"type": "object", "properties": {"title": {"type": "string"}, "unit": {"type": "string"}}},
+    "kind": {"type": "string", "description": "effort, measured or composite"},
+    "level": {"type": "null"},
+    "read": {"enum": ["estimate", "average", "latest"]},
+    "measure_id": {"type": "string"},
+    "value": {"type": ["number", "null"]},
+    "estimate": {"type": ["number", "null"]},
+    "tested": {"type": ["number", "null"]},
+    "tested_on": {"type": ["string", "null"]},
+    "members": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "weight": {"type": "number"}, "share": {"type": "number"}, "untrusted_text": {"type": "object"}}}},
+    "band": {"type": "null"},
+    "change": {"type": "number", "description": "today's level less the level before the period"},
+    "sparkline": {"type": "array", "items": {"type": "number"}, "description": "the daily levels over the period"}
+  }
+}

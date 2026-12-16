@@ -4,7 +4,7 @@
 import { dayTotals, isOpenActivity, servingOf } from './activities'
 import { addDaysISO } from './dateParts'
 import { habitDays, habitGoal, type HabitOptions } from './habits'
-import { measureValueAt } from './measures'
+import { measureValueAt, runningValues } from './measures'
 import { isOccurrenceRecord, isRecordOf } from './recurring'
 import { keptIds } from './subtasks'
 import type { Effect, GoalMetricEntry, HabitTally, Stat, Task } from './types'
@@ -126,8 +126,6 @@ export function statPoints(statId: string, effects: readonly Effect[], data: Sta
   if (from > today) return out
   const byId = new Map(data.tasks.map((t) => [t.id, t]))
   const list = statEffects(statId, effects, data)
-  let kept: Set<string> | undefined
-  let trashed: Set<string> | undefined
   const add = (e: Effect, perDay: ReadonlyMap<string, { points: number; count: number }>) => {
     for (const [date, v] of perDay) {
       if (date < from || date > today || !v.points) continue
@@ -139,89 +137,104 @@ export function statPoints(statId: string, effects: readonly Effect[], data: Sta
       out.set(date, parts)
     }
   }
-  for (const e of list) {
-    const days = new Map<string, { points: number; count: number }>()
-    const bump = (date: string, points: number, count = 1) => {
-      const v = days.get(date) ?? { points: 0, count: 0 }
-      v.points += points
-      v.count += count
-      days.set(date, v)
-    }
-    if (e.source_kind === 'activity') {
-      const serving = servingOf(byId.get(e.source_id)!)
-      for (const [date, total] of dayTotals(e.source_id, data.tallies)) bump(date, (total / serving) * e.amount, total / serving)
-    } else if (e.source_kind === 'habit') {
-      const series = byId.get(e.source_id)!
-      const cells = habitDays(series, data.tasks, addDaysISO(from, -1), today, today, { ...data.habitOpts, tallies: data.tallies })
-      const goal = habitGoal(series)
-      // A finished series: completing its last occurrence wrote no record, so its due day
-      // takes the series' own mark, and the days after it are not the habit's.
-      const last = series.completed_at ? series.due?.date : undefined
-      const lastMark = series.skipped ? (series.failed ? 'failed' : 'skipped') : series.tiny ? 'tiny' : 'done'
-      // With no tiny effect of its own, a tiny day gets half of done's points (M3).
-      const tinyToo = e.trigger === 'done' && !list.some((x) => x.source_kind === 'habit' && x.source_id === e.source_id && x.trigger === 'tiny')
-      for (const cell of cells) {
-        if (last && cell.date > last) continue
-        const c = last && cell.date === last && (cell.state === 'pending' || cell.state === 'blank' || cell.state === 'missed' || cell.state === 'upcoming') ? { ...cell, state: lastMark } : cell
-        if (e.trigger === 'missed') {
-          if (c.state === 'missed' || c.state === 'failed') bump(addDaysISO(c.date, 1), e.amount)
-        } else if (e.trigger === 'tiny') {
-          if (c.state === 'tiny') bump(c.date, e.amount)
-        } else if (c.state === 'tiny') {
-          if (tinyToo) bump(c.date, e.amount / 2)
-        } else if (goal > 0 && c.amount && c.state !== 'skipped' && c.state !== 'failed' && c.state !== 'missed') {
-          bump(c.date, (e.amount * c.amount) / goal)
-        } else if (c.state === 'done') {
-          bump(c.date, e.amount)
-        }
-      }
-    } else if (e.source_kind === 'task') {
-      const task = byId.get(e.source_id)!
-      if (task.completed_at && !task.skipped) bump(data.dayOf(task.completed_at), e.amount)
-      for (const r of data.tasks) {
-        if (r.deleted_at || !r.completed_at || r.skipped || !isRecordOf(task.id, r)) continue
-        bump(data.dayOf(r.completed_at), e.amount)
-      }
-    } else if (e.source_kind === 'label' || e.source_kind === 'project') {
-      const inScope = e.source_kind === 'label' ? labelled(e.source_id) : withinProject(e.source_id, data.projects)
-      kept ??= keptIds(data.tasks, (id) => byId.get(id))
-      trashed ??= new Set(data.projects.filter((p) => p.deleted_at).map((p) => p.id))
-      // Overdue days add up as runs: +1 where a task becomes late, −1 the day after it stops.
-      const runs = new Map<string, number>()
-      for (const t of data.tasks) {
-        if (t.deleted_at || kept.has(t.id) || (t.project_id && trashed.has(t.project_id)) || !plainTask(t, byId) || !inScope(t)) continue
-        if (e.trigger === 'done') {
-          if (t.completed_at && !t.skipped) bump(data.dayOf(t.completed_at), e.amount)
-          continue
-        }
-        // Overdue: every whole day after its date, until the day before it was done (or today).
-        // A done occurrence's record is history; an open one (a moved occurrence) is late on its own date.
-        const due = t.due?.date
-        if (!due || (isOccurrenceRecord(t) && t.completed_at)) continue
-        const done = t.completed_at ? addDaysISO(data.dayOf(t.completed_at), -1) : today
-        const start = addDaysISO(due, 1) < from ? from : addDaysISO(due, 1)
-        const end = done < today ? done : today
-        if (start > end) continue
-        runs.set(start, (runs.get(start) ?? 0) + 1)
-        const after = addDaysISO(end, 1)
-        runs.set(after, (runs.get(after) ?? 0) - 1)
-      }
-      let late = 0
-      for (let d = from; d <= today; d = addDaysISO(d, 1)) {
-        late += runs.get(d) ?? 0
-        if (late) bump(d, e.amount * late, late)
-      }
-    } else if (e.source_kind === 'measure') {
-      const kind = data.measures.find((m) => m.id === e.source_id)!.kind
-      const readings = data.readings.get(e.source_id) ?? []
-      for (let d = from; d <= today; d = addDaysISO(d, 1)) {
-        const v = measureValueAt(kind, readings, d)
-        if (v !== null && (e.trigger === 'over' ? v > e.threshold : v < e.threshold)) bump(d, e.amount)
-      }
-    }
-    add(e, days)
-  }
+  const ctx: DayContext = { byId }
+  for (const e of list) add(e, effectDays(e, list, data, ctx, from, today))
   return out
+}
+
+/** What `effectDays` builds once per calculation. */
+interface DayContext {
+  byId: ReadonlyMap<string, Task>
+  kept?: Set<string>
+  trashed?: Set<string>
+}
+
+/**
+ * One effect's days from `from` to `today`, before its cap: the points it gives and
+ * how many times it fired each day. `list` is the stat's effects, for a habit's tiny rule.
+ */
+function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: DayContext, from: string, today: string): Map<string, { points: number; count: number }> {
+  const byId = ctx.byId
+  const days = new Map<string, { points: number; count: number }>()
+  const bump = (date: string, points: number, count = 1) => {
+    const v = days.get(date) ?? { points: 0, count: 0 }
+    v.points += points
+    v.count += count
+    days.set(date, v)
+  }
+  if (e.source_kind === 'activity') {
+    const serving = servingOf(byId.get(e.source_id)!)
+    for (const [date, total] of dayTotals(e.source_id, data.tallies)) bump(date, (total / serving) * e.amount, total / serving)
+  } else if (e.source_kind === 'habit') {
+    const series = byId.get(e.source_id)!
+    const cells = habitDays(series, data.tasks, addDaysISO(from, -1), today, today, { ...data.habitOpts, tallies: data.tallies })
+    const goal = habitGoal(series)
+    // A finished series: completing its last occurrence wrote no record, so its due day
+    // takes the series' own mark, and the days after it are not the habit's.
+    const last = series.completed_at ? series.due?.date : undefined
+    const lastMark = series.skipped ? (series.failed ? 'failed' : 'skipped') : series.tiny ? 'tiny' : 'done'
+    // With no tiny effect of its own, a tiny day gets half of done's points (M3).
+    const tinyToo = e.trigger === 'done' && !list.some((x) => x.source_kind === 'habit' && x.source_id === e.source_id && x.trigger === 'tiny')
+    for (const cell of cells) {
+      if (last && cell.date > last) continue
+      const c = last && cell.date === last && (cell.state === 'pending' || cell.state === 'blank' || cell.state === 'missed' || cell.state === 'upcoming') ? { ...cell, state: lastMark } : cell
+      if (e.trigger === 'missed') {
+        if (c.state === 'missed' || c.state === 'failed') bump(addDaysISO(c.date, 1), e.amount)
+      } else if (e.trigger === 'tiny') {
+        if (c.state === 'tiny') bump(c.date, e.amount)
+      } else if (c.state === 'tiny') {
+        if (tinyToo) bump(c.date, e.amount / 2)
+      } else if (!e.holds && goal > 0 && c.amount && c.state !== 'skipped' && c.state !== 'failed' && c.state !== 'missed') {
+        bump(c.date, (e.amount * c.amount) / goal)
+      } else if (c.state === 'done') {
+        bump(c.date, e.amount)
+      }
+    }
+  } else if (e.source_kind === 'task') {
+    const task = byId.get(e.source_id)!
+    if (task.completed_at && !task.skipped) bump(data.dayOf(task.completed_at), e.amount)
+    for (const r of data.tasks) {
+      if (r.deleted_at || !r.completed_at || r.skipped || !isRecordOf(task.id, r)) continue
+      bump(data.dayOf(r.completed_at), e.amount)
+    }
+  } else if (e.source_kind === 'label' || e.source_kind === 'project') {
+    const inScope = e.source_kind === 'label' ? labelled(e.source_id) : withinProject(e.source_id, data.projects)
+    const kept = (ctx.kept ??= keptIds(data.tasks, (id) => byId.get(id)))
+    const trashed = (ctx.trashed ??= new Set(data.projects.filter((p) => p.deleted_at).map((p) => p.id)))
+    // Overdue days add up as runs: +1 where a task becomes late, −1 the day after it stops.
+    const runs = new Map<string, number>()
+    for (const t of data.tasks) {
+      if (t.deleted_at || kept.has(t.id) || (t.project_id && trashed.has(t.project_id)) || !plainTask(t, byId) || !inScope(t)) continue
+      if (e.trigger === 'done') {
+        if (t.completed_at && !t.skipped) bump(data.dayOf(t.completed_at), e.amount)
+        continue
+      }
+      // Overdue: every whole day after its date, until the day before it was done (or today).
+      // A done occurrence's record is history; an open one (a moved occurrence) is late on its own date.
+      const due = t.due?.date
+      if (!due || (isOccurrenceRecord(t) && t.completed_at)) continue
+      const done = t.completed_at ? addDaysISO(data.dayOf(t.completed_at), -1) : today
+      const start = addDaysISO(due, 1) < from ? from : addDaysISO(due, 1)
+      const end = done < today ? done : today
+      if (start > end) continue
+      runs.set(start, (runs.get(start) ?? 0) + 1)
+      const after = addDaysISO(end, 1)
+      runs.set(after, (runs.get(after) ?? 0) - 1)
+    }
+    let late = 0
+    for (let d = from; d <= today; d = addDaysISO(d, 1)) {
+      late += runs.get(d) ?? 0
+      if (late) bump(d, e.amount * late, late)
+    }
+  } else if (e.source_kind === 'measure') {
+    const kind = data.measures.find((m) => m.id === e.source_id)!.kind
+    const readings = data.readings.get(e.source_id) ?? []
+    for (let d = from; d <= today; d = addDaysISO(d, 1)) {
+      const v = measureValueAt(kind, readings, d)
+      if (v !== null && (e.trigger === 'over' ? v > e.threshold : v < e.threshold)) bump(d, e.amount)
+    }
+  }
+  return days
 }
 
 function labelled(labelId: string): (t: Task) => boolean {
@@ -284,4 +297,183 @@ export function statSummary(stat: Pick<Stat, 'baseline' | 'band_bad' | 'band_ok'
   moved.sort((a, b) => (a.date < b.date ? 1 : -1))
   const change = level - prior
   return { level, band: bandOf(level, stat), change, spark: levels.filter((l) => l.date >= start).map((l) => l.level), moved, drift: change - points }
+}
+
+// ── Measured stats (OpenSpec change stats-measured, D2) ──────────────────────
+
+/** An estimate's half-life in days for "How fast it fades" (M5, Q1). */
+const FADE_HALF_LIFE: Record<string, number> = { slow: 63, normal: 35, fast: 14 }
+/** Days after a holding action or a reading before an estimate fades. */
+export const HOLD_GRACE = 7
+/** The share of the gap to the tested value a holding day wins back. */
+export const REGAIN = 0.2
+/** A measured stat's default bands: Excellent is at or past the target (M7). */
+export const MEASURED_BOUNDS = [25, 50, 75, 100] as const
+
+export type MeasuredRead = 'estimate' | 'average' | 'latest'
+
+type MeasuredFields = Pick<Stat, 'zero' | 'hundred' | 'floor' | 'fade'>
+
+/** A measured stat's day: the value it read (E), its level, and what happened. */
+export interface MeasuredDay {
+  date: string
+  value: number
+  level: number
+  /** The last tested value and its day (an estimate only). */
+  tested: number | null
+  testedOn: string | null
+  /** A reading that day; or, for an estimate, a holding day that won some back, or a fading day. */
+  event: 'reading' | 'regain' | 'fade' | null
+  /** What a regaining day won back, in the measure's unit. */
+  regained: number
+  /** The holding effects of the day. */
+  holders: readonly string[]
+}
+
+/** The level of a value between zero (0) and hundred (100): never below 0, no top. */
+export function measuredLevel(stat: Pick<Stat, 'zero' | 'hundred'>, value: number): number | null {
+  if (stat.zero == null || stat.hundred == null) return null
+  if (stat.hundred === stat.zero) return 0
+  return Math.max(0, (100 * (value - stat.zero)) / (stat.hundred - stat.zero))
+}
+
+/** How a stat reads its measure: an automatic measure or a habit number always its latest value. */
+export function readOf(stat: Pick<Stat, 'read' | 'measure_id'>, measureKind: string | null): MeasuredRead {
+  if (!measureKind || measureKind === 'automatic' || stat.measure_id?.startsWith('habit:')) return 'latest'
+  return stat.read === 'average' ? 'average' : 'estimate'
+}
+
+/** A measure's value on each day it has a reading (a counted one's running total). */
+export function measureDayValues(kind: string, readings: readonly GoalMetricEntry[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const r of runningValues(kind, readings)) if (r.date) out.set(r.date, r.value)
+  return out
+}
+
+/** The holding effects of a measured stat: not deleted, a source that can hold, still there. */
+export function holdEffects(statId: string, effects: readonly Effect[], data: Pick<StatData, 'tasks' | 'projects' | 'labels'>): Effect[] {
+  const tasks = new Map(data.tasks.map((t) => [t.id, t]))
+  const live = (e: Effect): boolean => {
+    switch (e.source_kind) {
+      case 'activity': { const t = tasks.get(e.source_id); return !!t && isOpenActivity(t) }
+      case 'habit': case 'task': { const t = tasks.get(e.source_id); return !!t && !t.deleted_at }
+      case 'label': return data.labels.some((l) => l.id === e.source_id && !l.deleted_at)
+      case 'project': return data.projects.some((p) => p.id === e.source_id && !p.deleted_at)
+      default: return false
+    }
+  }
+  return effects
+    .filter((e) => !e.deleted_at && e.holds && e.target_kind === 'stat' && e.target_id === statId && live(e))
+    .sort((a, b) => a.position - b.position || a.created_at - b.created_at || (a.id < b.id ? -1 : 1))
+}
+
+/** Each day from `from` to `today` with a holding action, and which effects held it. */
+export function holdDays(statId: string, effects: readonly Effect[], data: StatData, from: string, today: string): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  if (from > today) return out
+  const ctx: DayContext = { byId: new Map(data.tasks.map((t) => [t.id, t])) }
+  for (const e of holdEffects(statId, effects, data)) {
+    // Held is "it happened": a habit done or tiny, a label or project task done.
+    const as: Effect = { ...e, amount: 1, trigger: e.source_kind === 'habit' || e.source_kind === 'label' || e.source_kind === 'project' ? 'done' : '' }
+    for (const [date, v] of effectDays(as, [as], data, ctx, from, today)) {
+      if (date < from || date > today || v.count <= 0) continue
+      out.set(date, [...(out.get(date) ?? []), e.id])
+    }
+  }
+  return out
+}
+
+/**
+ * A measured stat's days from its first reading to `today` (M5): an estimate that fades
+ * towards the floor without holding actions and wins some back on holding days, the mean
+ * of the last 7 days, or the latest value. Empty before the first reading.
+ */
+export function measuredLevels(stat: MeasuredFields, read: MeasuredRead, values: ReadonlyMap<string, number>, holds: ReadonlyMap<string, readonly string[]>, today: string): MeasuredDay[] {
+  const dates = [...values.keys()].filter((d) => d <= today).sort()
+  if (!dates.length || stat.zero == null || stat.hundred == null) return []
+  const floor = stat.floor ?? stat.zero
+  const keep = 0.5 ** (1 / (FADE_HALF_LIFE[stat.fade ?? "normal"] ?? FADE_HALF_LIFE.normal))
+  const out: MeasuredDay[] = []
+  let e = 0
+  let tested: number | null = null
+  let testedOn: string | null = null
+  let active = ''
+  const window: string[] = []
+  for (let d = dates[0]; d <= today; d = addDaysISO(d, 1)) {
+    const v = values.get(d)
+    const holders = holds.get(d) ?? []
+    let event: MeasuredDay['event'] = v !== undefined ? 'reading' : null
+    let regained = 0
+    if (read === 'average') {
+      if (v !== undefined) window.push(d)
+      while (window.length && window[0] < addDaysISO(d, -6)) window.shift()
+      if (window.length) e = window.reduce((a, x) => a + values.get(x)!, 0) / window.length
+    } else if (read === 'latest' || v !== undefined) {
+      if (v !== undefined) { e = v; tested = v; testedOn = d }
+    } else {
+      if (holders.length) active = d
+      // The first 7 days after a holding action or a reading are grace.
+      if (!active || active < addDaysISO(d, -HOLD_GRACE)) {
+        const next = floor + (e - floor) * keep
+        if (next !== e) event = 'fade'
+        e = next
+      }
+      if (holders.length && tested !== null && e < tested) {
+        regained = (tested - e) * REGAIN
+        e += regained
+        event = 'regain'
+      }
+    }
+    if (read === 'estimate' && (v !== undefined || holders.length)) active = d
+    out.push({ date: d, value: e, level: measuredLevel(stat, e)!, tested: read === 'estimate' ? tested : null, testedOn: read === 'estimate' ? testedOn : null, event, regained, holders })
+  }
+  return out
+}
+
+/** One day of a measured stat's "What moved it": a reading or a holding day that won some back. */
+export interface MeasuredMove {
+  date: string
+  kind: 'reading' | 'regain'
+  /** The reading, or what was won back. */
+  value: number
+  /** The level's change that day. */
+  points: number
+  holders: readonly string[]
+}
+
+export interface MeasuredSummary {
+  level: number | null
+  band: Band | null
+  change: number
+  spark: number[]
+  moved: MeasuredMove[]
+  /** What fading did to the level over the period. */
+  drift: number
+  /** Today's value read (E); for an estimate, the last test and its day. */
+  value: number | null
+  tested: number | null
+  testedOn: string | null
+}
+
+/** A measured stat over the last `weeks` weeks to `today`. */
+export function measuredSummary(stat: BandFields, days: readonly MeasuredDay[], weeks: number, today: string): MeasuredSummary {
+  const last = days.at(-1)
+  if (!last) return { level: null, band: null, change: 0, spark: [], moved: [], drift: 0, value: null, tested: null, testedOn: null }
+  const start = addDaysISO(today, -7 * weeks + 1)
+  const before = days.find((x) => x.date === addDaysISO(start, -1)) ?? days.find((x) => x.date >= start) ?? last
+  const moved: MeasuredMove[] = []
+  let drift = 0
+  for (let i = 0; i < days.length; i++) {
+    const x = days[i]
+    if (x.date < start) continue
+    const delta = x.level - (days[i - 1]?.level ?? x.level)
+    if (x.event === 'fade') drift += delta
+    else if (x.event === 'reading') moved.push({ date: x.date, kind: 'reading', value: x.value, points: delta, holders: x.holders })
+    else if (x.event === 'regain') moved.push({ date: x.date, kind: 'regain', value: x.regained, points: delta, holders: x.holders })
+  }
+  moved.sort((a, b) => (a.date < b.date ? 1 : -1))
+  return {
+    level: last.level, band: bandOf(last.level, stat), change: last.level - before.level, spark: days.filter((x) => x.date >= start).map((x) => x.level),
+    moved, drift, value: last.value, tested: last.tested, testedOn: last.testedOn,
+  }
 }

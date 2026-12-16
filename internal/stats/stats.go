@@ -279,7 +279,7 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 				bump(date, total/serving*amount, total/serving)
 			}
 		case "habit":
-			habitPoints(tasks[src], src, trigger, amount, list, d, from, today, bump)
+			habitPoints(tasks[src], src, trigger, amount, e.Bool("holds"), list, d, from, today, bump)
 		case "task":
 			if t := tasks[src]; completed(t) {
 				bump(d.DayOf(t.Number("completed_at")), amount, 1)
@@ -390,7 +390,7 @@ func finishedOn(series opsync.Entity) (string, string) {
 
 // habitPoints are a habit effect's points: done (scaled by an amount habit's
 // goal), tiny, or missed (on the next day), read from the days as its page shows them.
-func habitPoints(series opsync.Entity, src, trigger string, amount float64, list []opsync.Entity, d Data, from, today string, bump func(string, float64, float64)) {
+func habitPoints(series opsync.Entity, src, trigger string, amount float64, holding bool, list []opsync.Entity, d Data, from, today string, bump func(string, float64, float64)) {
 	cells := habits.DaysWith(src, series, d.Tasks, habits.AddDays(from, -1), today, today, habits.Options{Tallies: d.Tallies, WeekStart: d.WeekStart, OverdueToday: true})
 	goal := habits.Goal(series)
 	// A finished series: its due day takes the series' own mark, and the days after it are not the habit's.
@@ -419,7 +419,7 @@ func habitPoints(series opsync.Entity, src, trigger string, amount float64, list
 			if tinyToo {
 				bump(c.Date, amount/2, 1)
 			}
-		case goal > 0 && c.Amount != 0 && c.State != habits.Skipped && c.State != habits.Failed && c.State != habits.Missed:
+		case !holding && goal > 0 && c.Amount != 0 && c.State != habits.Skipped && c.State != habits.Failed && c.State != habits.Missed:
 			bump(c.Date, amount*c.Amount/goal, 1)
 		case c.State == habits.Done:
 			bump(c.Date, amount, 1)
@@ -440,9 +440,12 @@ func Daily(parts map[string][]Part) map[string]float64 {
 
 // Day is what moved a stat on one day.
 type Day struct {
-	Date  string  `json:"date"`
-	Parts []Part  `json:"parts"`
-	Total float64 `json:"total"`
+	Kind    string   `json:"kind,omitempty"`
+	Value   *float64 `json:"value,omitempty"`
+	Holders []string `json:"holders,omitempty"`
+	Date    string   `json:"date"`
+	Parts   []Part   `json:"parts"`
+	Total   float64  `json:"total"`
 }
 
 // Summary is a stat over a period: what the Stats tab and a stat's page show.

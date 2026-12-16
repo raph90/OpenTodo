@@ -79,7 +79,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
 
   if (!on) return <GoalsOff />
   if (measure) return <MeasurePage key={measure} id={measure} />
-  if (stat) return <StatPage key={stat} id={stat} />
+  if (stat) return <StatPage key={stat} id={stat} model={model} stats={stats.stats} today={today} weeks={weeks} />
   if (id) return <GoalPage key={id} id={id} />
 
   const switchTab = (next: GoalsTab) => {
@@ -94,6 +94,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
   ))
 
   if (tab === 'stats') {
+    const sources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures, goals: model.goals, stats: stats.stats.map((v) => v.stat) }
     return (
       <PageBody width="wide" data-stats-page>
         <PageHeader
@@ -109,8 +110,8 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
           )}
           overflow={periods}
         />
-        <StatsTab stats={stats.stats} weeks={weeks} onNew={() => setCreatingStat(true)} />
-        {creatingStat && <StatForm onClose={() => setCreatingStat(false)} />}
+        <StatsTab sources={sources} stats={stats.stats} weeks={weeks} onNew={() => setCreatingStat(true)} />
+        {creatingStat && <StatForm sources={sources} onClose={() => setCreatingStat(false)} />}
       </PageBody>
     )
   }

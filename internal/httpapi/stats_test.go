@@ -50,6 +50,19 @@ func TestStatsRoutes(t *testing.T) {
 		t.Fatalf("summary = %v", out)
 	}
 
+	if out["breakdown"] == nil {
+		t.Fatal(out)
+	}
+	resp, out = e.do("POST", "/api/v1/stats", map[string]any{"kind": "measured", "title": "Sleep", "zero": 5, "hundred": 8, "measure_id": "hours"})
+	e.mustStatus(resp, 201, out)
+	resp, out = e.do("GET", "/api/v1/stats/"+out["id"].(string), nil)
+	e.mustStatus(resp, 200, out)
+	if fmt.Sprint(out["bands"]) != "[25 50 75 100]" {
+		t.Fatalf("measured defaults = %v", out["bands"])
+	}
+	if out["kind"] != "measured" || out["level"] != nil || out["band"] != nil {
+		t.Fatal(out)
+	}
 	for _, c := range []struct {
 		path string
 		code int

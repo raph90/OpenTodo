@@ -2587,12 +2587,22 @@
         "oneOf": [
           {
             "items": {
-              "$ref": "#/schemas/stat"
+              "oneOf": [
+                {
+                  "$ref": "#/schemas/stat"
+                },
+                {
+                  "$ref": "#/schemas/stat_unrated"
+                }
+              ]
             },
             "type": "array"
           },
           {
             "$ref": "#/schemas/stat_detail"
+          },
+          {
+            "$ref": "#/schemas/stat_unrated"
           }
         ]
       }
@@ -5894,7 +5904,7 @@
     "stat": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "stat",
-      "description": "A stat as the stats route returns it (OpenSpec stats): a score from 0 to 100 for an area of life that the user's actions move, with its band and its change over the period. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+      "description": "A stat as the stats route returns it (OpenSpec stats): an effort, measured or composite score for an area of life that the user's actions move, with its band and its change over the period. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
       "type": "object",
       "required": [
         "id",
@@ -5914,17 +5924,73 @@
           "properties": {
             "title": {
               "type": "string"
+            },
+            "unit": {
+              "type": "string"
             }
           }
         },
         "kind": {
           "type": "string",
-          "description": "effort"
+          "description": "effort, measured or composite"
         },
         "level": {
           "type": "number",
-          "minimum": 0,
-          "maximum": 100
+          "minimum": 0
+        },
+        "read": {
+          "enum": [
+            "estimate",
+            "average",
+            "latest"
+          ]
+        },
+        "measure_id": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tested": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tested_on": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number"
+              },
+              "share": {
+                "type": "number"
+              },
+              "untrusted_text": {
+                "type": "object"
+              }
+            }
+          }
         },
         "band": {
           "type": "string",
@@ -5974,6 +6040,9 @@
           "properties": {
             "title": {
               "type": "string"
+            },
+            "unit": {
+              "type": "string"
             }
           }
         },
@@ -5981,7 +6050,62 @@
           "type": "string"
         },
         "level": {
-          "type": "number"
+          "type": "number",
+          "minimum": 0
+        },
+        "read": {
+          "enum": [
+            "estimate",
+            "average",
+            "latest"
+          ]
+        },
+        "measure_id": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tested": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tested_on": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number"
+              },
+              "share": {
+                "type": "number"
+              },
+              "untrusted_text": {
+                "type": "object"
+              }
+            }
+          }
         },
         "band": {
           "type": "string",
@@ -6030,6 +6154,29 @@
         "drift": {
           "type": "number",
           "description": "what fading did over the period"
+        },
+        "holds": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "breakdown": {
+          "type": "object",
+          "properties": {
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "drift": {
+              "type": "number"
+            },
+            "other": {
+              "type": "number"
+            }
+          }
         },
         "effects": {
           "type": "array",
@@ -6119,6 +6266,112 @@
               }
             }
           }
+        }
+      }
+    },
+    "stat_unrated": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "stat_unrated",
+      "description": "A stat as the stats route returns it (OpenSpec stats): an effort, measured or composite score for an area of life that the user's actions move, with its band and its change over the period. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+      "type": "object",
+      "required": [
+        "id",
+        "untrusted_text",
+        "kind",
+        "level",
+        "band",
+        "change",
+        "sparkline"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "untrusted_text": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          }
+        },
+        "kind": {
+          "type": "string",
+          "description": "effort, measured or composite"
+        },
+        "level": {
+          "type": "null"
+        },
+        "read": {
+          "enum": [
+            "estimate",
+            "average",
+            "latest"
+          ]
+        },
+        "measure_id": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tested": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tested_on": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number"
+              },
+              "share": {
+                "type": "number"
+              },
+              "untrusted_text": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "band": {
+          "type": "null"
+        },
+        "change": {
+          "type": "number",
+          "description": "today's level less the level before the period"
+        },
+        "sparkline": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "the daily levels over the period"
         }
       }
     },

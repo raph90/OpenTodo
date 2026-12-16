@@ -151,6 +151,9 @@
   "1 week": [
     "web/src/app/goals/MeasuresTab.tsx"
   ],
+  "1 week ago": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "1 week before": [
     "web/src/app/DefaultRemindersSettings.tsx",
     "web/src/lib/relativeDoOn.ts"
@@ -196,6 +199,9 @@
   ],
   "7 days": [
     "web/src/app/WorkspaceInvites.tsx"
+  ],
+  "7-day average": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "7h 20m": [
     "web/src/app/goals/MeasurePage.tsx"
@@ -1060,6 +1066,7 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
@@ -3507,6 +3514,9 @@
   "Chart step 5": [
     "web/src/app/themes/tokenNames.ts"
   ],
+  "Chart {name}": [
+    "web/src/app/goals/StatsTab.tsx"
+  ],
   "Chat with AI inside OpenTodo": [
     "web/src/app/settingsSections.ts"
   ],
@@ -3629,6 +3639,12 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/rules/RuleFields.tsx"
   ],
+  "Choose a measure": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
+  "Choose a measure and enter its range": [
+    "web/src/app/goals/StatForm.tsx"
+  ],
   "Choose a measure, goal or stat…": [
     "web/src/app/habits/activities/EffectsEditor.tsx"
   ],
@@ -3668,6 +3684,9 @@
   ],
   "Choose a slot for {title}": [
     "web/src/app/review/BentoSlots.tsx"
+  ],
+  "Choose a stat": [
+    "web/src/app/goals/StatParts.tsx"
   ],
   "Choose a task": [
     "web/src/app/focus/FocusParts.tsx",
@@ -4299,6 +4318,9 @@
   "Completions": [
     "web/src/app/vim/VimLayer.tsx"
   ],
+  "Composite": [
+    "web/src/app/goals/StatForm.tsx"
+  ],
   "Compress (gzip)": [
     "web/src/app/BackupsPanel.tsx"
   ],
@@ -4569,6 +4591,9 @@
   ],
   "Copy note": [
     "web/src/app/NotesEditor.tsx"
+  ],
+  "Copy range from goal": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Copy recovery key": [
     "web/src/app/EncryptionPanel.tsx"
@@ -5534,6 +5559,7 @@
   "Deleted": [
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatPage.tsx",
+    "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/habits/activities/effectText.ts"
@@ -6052,6 +6078,9 @@
   "Draw the kitchen plan": [
     "web/src/app/themes/previewData.ts"
   ],
+  "Drift {points}": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "Drink water": [
     "web/src/app/habits/HabitsScreen.tsx"
   ],
@@ -6388,6 +6417,9 @@
   "Effects": [
     "web/src/app/goals/StatPage.tsx"
   ],
+  "Effort": [
+    "web/src/app/goals/StatForm.tsx"
+  ],
   "Effort lasts": [
     "web/src/app/goals/StatForm.tsx"
   ],
@@ -6681,6 +6713,9 @@
   "Enter a number.": [
     "web/src/lib/fields.ts"
   ],
+  "Enter a positive weight": [
+    "web/src/lib/statActions.ts"
+  ],
   "Enter a start and an end": [
     "web/src/app/task-detail/TimeTab.tsx"
   ],
@@ -6776,6 +6811,7 @@
     "web/src/app/EstimateField.tsx",
     "web/src/app/ParseChips.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
+    "web/src/app/goals/StatMeasure.tsx",
     "web/src/app/quickadd/FieldRows.tsx",
     "web/src/app/review/BentoSlots.tsx",
     "web/src/app/task-detail/Facets.tsx",
@@ -7251,8 +7287,12 @@
   "Facts you keep in Memory are sent to the model provider with every message, as your stated preferences. You review each one before it is kept, and your consent still counts.": [
     "web/src/app/assistant/DisclosureNotice.tsx"
   ],
+  "Fade": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "Fading towards {baseline}": [
-    "web/src/app/goals/StatPage.tsx"
+    "web/src/app/goals/StatPage.tsx",
+    "web/src/app/goals/StatParts.tsx"
   ],
   "Failed": [
     "web/src/app/BackupsPanel.tsx",
@@ -7283,6 +7323,9 @@
   ],
   "Faint text": [
     "web/src/app/themes/tokenNames.ts"
+  ],
+  "Fast": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Favourite": [
     "web/src/lib/rules/sentence.ts"
@@ -7686,6 +7729,9 @@
   "Floating:": [
     "web/src/app/task-detail/ZoneControl.tsx"
   ],
+  "Floor": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "Flow": [
     "web/src/app/menus/flowMenu.ts",
     "web/src/app/palette/registry.ts"
@@ -7935,6 +7981,9 @@
   ],
   "From earlier steps": [
     "web/src/app/routines/wordPicker.tsx"
+  ],
+  "From goal": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "From habits": [
     "web/src/app/goals/MeasuresTab.tsx"
@@ -8612,6 +8661,9 @@
   "Heart": [
     "web/src/app/task-detail/ReactionBar.tsx"
   ],
+  "Held by": [
+    "web/src/app/goals/StatPage.tsx"
+  ],
   "Help": [
     "web/src/app/SidebarFooter.tsx",
     "web/src/app/desk/FormBuilder.tsx",
@@ -8862,6 +8914,9 @@
   ],
   "Hue {n} degrees": [
     "web/src/ui/ColourField.tsx"
+  ],
+  "Hundred": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "I have an account: sign in to join": [
     "web/src/app/ProjectInviteScreen.tsx",
@@ -9817,6 +9872,7 @@
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/goals/StatForm.tsx",
     "web/src/app/themes/EditorSections.tsx"
   ],
   "Kitchen plan": [
@@ -10707,6 +10763,9 @@
   "Made by": [
     "web/src/app/RestoreSection.tsx"
   ],
+  "Made of": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "Made the project {name}": [
     "web/src/app/notePlanCommand.ts"
   ],
@@ -10932,10 +10991,14 @@
   ],
   "Measure": [
     "web/src/app/goals/GoalForm.tsx",
-    "web/src/app/goals/MeasurePage.tsx"
+    "web/src/app/goals/MeasurePage.tsx",
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Measure not found": [
     "web/src/app/goals/MeasurePage.tsx"
+  ],
+  "Measured": [
+    "web/src/app/goals/StatForm.tsx"
   ],
   "Measures": [
     "web/src/app/goals/GoalForm.tsx",
@@ -10965,6 +11028,7 @@
     "web/src/app/themes/EditorSections.tsx"
   ],
   "Member": [
+    "web/src/app/goals/StatParts.tsx",
     "web/src/lib/roleNames.ts"
   ],
   "Members": [
@@ -12120,6 +12184,9 @@
   "No calendars yet.": [
     "web/src/app/CalendarFeedsPanel.tsx"
   ],
+  "No change": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "No change {vs}": [
     "web/src/app/review/StatsView.tsx"
   ],
@@ -12470,6 +12537,11 @@
     "web/src/app/method/MethodListView.tsx",
     "web/src/app/routines/words.tsx"
   ],
+  "No reading": [
+    "web/src/app/goals/StatPage.tsx",
+    "web/src/app/goals/StatParts.tsx",
+    "web/src/app/goals/StatsTab.tsx"
+  ],
   "No recent activity.": [
     "web/src/app/ActivityPanel.tsx"
   ],
@@ -12693,6 +12765,9 @@
   ],
   "None|priority": [
     "web/src/lib/priority.ts"
+  ],
+  "Normal": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Normal, Insert and Command modes with counts, {kbd}, {kbd2} and {kbd3}. This device only.": [
     "web/src/lib/settingsCopy.ts"
@@ -14307,6 +14382,9 @@
   "Other tasks": [
     "web/src/app/focus/FocusPicker.tsx"
   ],
+  "Other {points}": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "Otherwise": [
     "web/src/app/routines/StepCard.tsx"
   ],
@@ -14389,6 +14467,9 @@
   ],
   "Over the limit": [
     "web/src/app/RelaySettings.tsx"
+  ],
+  "Over time": [
+    "web/src/app/goals/StatsTab.tsx"
   ],
   "Over with meetings.": [
     "web/src/app/calendar/CapacityLine.tsx"
@@ -15643,6 +15724,7 @@
     "web/src/app/UsersPanel.tsx"
   ],
   "Read": [
+    "web/src/app/goals/StatMeasure.tsx",
     "web/src/app/task-detail/TaskPageDialog.tsx",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -15825,6 +15907,9 @@
   ],
   "Refused": [
     "web/src/app/RelaySettings.tsx"
+  ],
+  "Regained {value}": [
+    "web/src/app/goals/StatParts.tsx"
   ],
   "Regenerate": [
     "web/src/app/assistant/MessageActions.tsx"
@@ -16037,6 +16122,7 @@
     "web/src/app/ShareDialog.tsx",
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
@@ -18444,6 +18530,9 @@
   "Slot {title}, {times}, {count}": [
     "web/src/app/calendar/SlotBlock.tsx"
   ],
+  "Slow": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "Slowed down": [
     "web/src/app/DataSettings.tsx"
   ],
@@ -19607,6 +19696,9 @@
   ],
   "Test with AI?": [
     "web/src/app/routines/RoutineEditor.tsx"
+  ],
+  "Tested {value}": [
+    "web/src/app/goals/StatParts.tsx"
   ],
   "Testing…": [
     "web/src/app/BackupsPanel.tsx",
@@ -21705,6 +21797,9 @@
   "This workspace already has a field named “{name}”.": [
     "web/src/lib/fields.ts"
   ],
+  "This would create a loop": [
+    "web/src/lib/statActions.ts"
+  ],
   "This year": [
     "web/src/lib/stats.ts"
   ],
@@ -21998,6 +22093,7 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusPicker.tsx",
     "web/src/app/goals/GoalChart.tsx",
+    "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitsOverview.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
@@ -23568,10 +23664,14 @@
     "web/src/app/task-list/ListChrome.tsx"
   ],
   "Weight": [
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/StatParts.tsx"
   ],
   "Weight for {name}": [
     "web/src/app/goals/GoalPage.tsx"
+  ],
+  "Weight of {name}": [
+    "web/src/app/goals/StatParts.tsx"
   ],
   "Welcome note": [
     "web/src/lib/settingsCopy.ts"
@@ -23617,7 +23717,11 @@
     "web/src/app/assistant/AssistantConsent.tsx"
   ],
   "What moved it": [
-    "web/src/app/goals/StatPage.tsx"
+    "web/src/app/goals/StatPage.tsx",
+    "web/src/app/goals/StatParts.tsx"
+  ],
+  "What moved {name}": [
+    "web/src/app/goals/StatsTab.tsx"
   ],
   "What moves": [
     "web/src/app/review/CarryOver.tsx",
@@ -24006,6 +24110,7 @@
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/auditFormat.ts",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/app/notes/NotesStream.tsx",
@@ -24449,6 +24554,9 @@
   ],
   "Yours alone. Share its projects by email, or create a workspace for a team.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Zero": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Zoom": [
     "web/src/app/profile/PictureCropper.tsx"
@@ -28261,6 +28369,12 @@
   "{name} · {n} proposals waiting · Review": [
     "web/src/lib/rules/inbox.ts"
   ],
+  "{name} · {value}": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
+  "{name} ≈ {value} (tested {test}, {age})": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "{name}, column {n} of {count}": [
     "web/src/app/BoardView.tsx"
   ],
@@ -28367,6 +28481,7 @@
   ],
   "{n} days ago": [
     "web/src/app/ProjectsTable.tsx",
+    "web/src/app/goals/StatParts.tsx",
     "web/src/lib/review.ts"
   ],
   "{n} deactivated": [
@@ -28501,6 +28616,9 @@
   "{n} weeks": [
     "web/src/app/goals/MeasuresTab.tsx"
   ],
+  "{n} weeks ago": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "{n} with deadlines": [
     "web/src/app/ImportScreen.tsx"
   ],
@@ -28548,6 +28666,15 @@
   ],
   "{provider}, set up by the server owner.": [
     "web/src/app/assistant/AssistantSettings.tsx"
+  ],
+  "{rate} a week": [
+    "web/src/app/habits/HabitPage.tsx"
+  ],
+  "{rate} a week, down from {before}": [
+    "web/src/app/habits/HabitPage.tsx"
+  ],
+  "{rate} a week, up from {before}": [
+    "web/src/app/habits/HabitPage.tsx"
   ],
   "{ratio} to 1, needs {min} to 1": [
     "web/src/ui/ContrastBadge.tsx"

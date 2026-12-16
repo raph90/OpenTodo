@@ -458,9 +458,15 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 	id, _ := obj["id"].(string)
 	all := true
 	switch {
-	case obj["band"] != nil && obj["level"] != nil && u["title"] != nil: // a stat (list_stats, stat_summary)
+	case (obj["sparkline"] != nil || obj["share"] != nil && obj["weight"] != nil) && u["title"] != nil: // a stat (list_stats, stat_summary)
 		all = d.replace(ctx, u, "title", "stat", id, "title") && all
-	case obj["source_kind"] != nil && obj["points"] != nil && u["source"] != nil: // a stat's effect: its source's name
+		if mid, ok := obj["measure_id"].(string); ok {
+			all = d.replace(ctx, u, "unit", "measure", mid, "unit") && all
+		}
+	case obj["source_kind"] != nil && u["source"] != nil: // a stat's effect: its source's name
+		if sid, ok := obj["stat_id"].(string); ok {
+			all = d.replace(ctx, u, "stat", "stat", sid, "title") && all
+		}
 		source, _ := obj["source_id"].(string)
 		switch kind, _ := obj["source_kind"].(string); kind {
 		case "label", "project":

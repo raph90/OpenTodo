@@ -45,7 +45,19 @@ type vEffect struct {
 }
 
 type vectors struct {
-	Levels []struct {
+	Composite []struct {
+		Name    string
+		Levels  []*float64
+		Weights []float64
+		Level   *float64
+	}
+	Breakdown []struct {
+		Name                 string
+		Points               []float64
+		Change, Drift, Other float64
+	}
+	Measured []measuredCase
+	Levels   []struct {
 		Name     string             `json:"name"`
 		Baseline float64            `json:"baseline"`
 		Lasts    string             `json:"lasts"`

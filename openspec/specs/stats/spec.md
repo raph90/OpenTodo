@@ -1,16 +1,16 @@
 # stats Specification
 
 ## Purpose
-Scores from 0 to 100 for areas of a person's life (effort stats with a baseline, a two-speed fade and bands), the effects that move them from activities, habits, tasks, labels, projects and measures; their screens, and their assistant, REST and command-line surfaces.
+Personal scores for areas of life. Effort stats follow actions, measured stats read a measure or habit number, and composite stats combine weighted members. The app, assistant, REST API and command line report the same levels and period changes.
 
 ## Requirements
 
 ### Requirement: Stats
-A stat SHALL be something to maintain, with a level from 0 to 100. Each stat SHALL have:
+A stat SHALL track an area of life. Effort stats have a level from 0 to 100. Each stat SHALL have:
 - a title, an icon and a colour;
-- a kind; this change adds `effort`;
-- a baseline: the level it starts at, 50 by default;
-- "How long it lasts": Days, Weeks (the default) or Months;
+- a kind, defaulting to `effort`;
+- for effort, a baseline: the level it starts at, 50 by default;
+- for effort, "How long it lasts": Days, Weeks (the default) or Months;
 - band boundaries (see Bands).
 
 Stats SHALL be personal, like goals and measures: never shared, and never shown to other members of a shared project.
@@ -217,3 +217,258 @@ Each guide SHALL stay under 600 words. The Goals, Habits, Activities, MCP and CL
 #### Scenario: Help from the Stats tab
 - **WHEN** the owner presses `?` on the Stats tab
 - **THEN** the Stats guide opens
+
+### Requirement: Measured stats
+A measured stat SHALL read one measure, chosen from:
+- a read, counted or automatic measure;
+- a habit number (streak, strength, rate or amount).
+
+A measured stat SHALL have:
+- **zero** and **hundred:** the measure's values that are level 0 and level 100.
+  - Picking a goal on the measure SHALL fill them from the goal's start and target.
+  - Changing that goal later SHALL NOT change them.
+  - For a measure where lower is better, zero SHALL be above hundred.
+- **read:** `estimate` (the default) or `average`. A stat on an automatic measure or a habit number SHALL read the latest value, whatever this says.
+- **floor:** the value an estimate fades towards. It SHALL default to zero.
+- **How fast it fades:** Slow, Normal (the default) or Fast.
+
+A measured stat's kind SHALL NOT change after it is created. A measured stat SHALL take no points: effects with points that target it SHALL do nothing.
+
+**Offline and sync.** A measured stat's settings SHALL be fields of the stat, written as ops, so they work offline. Two devices editing different fields offline SHALL keep both edits. When they edit the same field, the later edit SHALL win.
+
+#### Scenario: Strength on Squat 1RM
+- **WHEN** the owner creates the measured stat Strength on the measure Squat 1RM and picks the goal "Squat 90 kg" (start 60 kg)
+- **THEN** zero is 60 kg, hundred is 90 kg, the floor is 60 kg, it reads an estimate, and it fades at Normal speed
+
+#### Scenario: The goal moves on
+- **WHEN** the goal "Squat 90 kg" is raised to 100 kg
+- **THEN** Strength's hundred stays 90 kg, and its level does not change
+
+#### Scenario: Points on a measured stat
+- **WHEN** an activity has an effect of −1 points on Strength
+- **THEN** Strength's level does not change when the activity is logged
+
+### Requirement: Measured level
+A measured stat's level SHALL be worked out day by day from its measure's readings:
+- **Before the first reading** the stat SHALL have no level.
+- **Estimate:**
+  - A day with a reading SHALL set the estimate E, and the tested value T, to that day's reading.
+  - On a day with no reading:
+    - If a holding action or a reading fell on that day or any of the 7 days before it, E SHALL stay as it is. So the first 7 days off are a grace period.
+    - Otherwise E SHALL fade towards the floor F: `E = F + (E − F) × 0.5^(1/H)`. The half-life H SHALL be 63 days (Slow), 35 days (Normal) or 14 days (Fast).
+  - On a day with a holding action and E below T, E SHALL then win back a fifth of the gap: `E = E + (T − E) × 0.2`. E SHALL NOT go above T without a new reading.
+- **Average:**
+  - E SHALL be the mean of the readings of the last 7 days, including today.
+  - With no reading in those days, E SHALL stay at its last value.
+- **Latest:** for an automatic measure or a habit number, E SHALL be the latest value on or before the day.
+- **The level** SHALL be `100 × (E − zero) ÷ (hundred − zero)`.
+  - It SHALL never be below 0.
+  - It SHALL have no top.
+  - When zero equals hundred, the level SHALL be 0.
+
+Levels SHALL be computed, never stored. They SHALL be the same in the app and on the server, for the same readings, settings and holding actions.
+
+#### Scenario: Three weeks off
+- **WHEN** Strength (zero and floor 60 kg, hundred 90 kg, Normal) was tested at 90 kg, and nothing has held it for 21 days
+- **THEN** its estimate is about 82.7 kg after the 7-day grace, and its level is about 76
+
+#### Scenario: Held by Gym
+- **WHEN** Gym, a holding habit, is done every few days after the 90 kg test
+- **THEN** the estimate stays at 90 kg and the level at 100
+
+#### Scenario: Regaining
+- **WHEN** Strength has faded to 80 kg from a 90 kg test, and Gym is done
+- **THEN** that day the estimate rises to 82 kg
+
+#### Scenario: Past the target
+- **WHEN** the owner records a 95 kg Squat 1RM
+- **THEN** Strength's level is about 117
+
+#### Scenario: Lower is better
+- **WHEN** a stat on Overdue tasks (an automatic measure) has zero 15 and hundred 0, and today's reading is 3
+- **THEN** its level is 80
+
+#### Scenario: Sleep as an average
+- **WHEN** Sleep reads the average of Sleep hours with zero 5 h and hundred 8 h, and the last 7 days' readings average 7.1 h
+- **THEN** its level is 70
+
+#### Scenario: No reading yet
+- **WHEN** a measured stat's measure has no readings
+- **THEN** the stat has no level, and its page says a reading starts it
+
+### Requirement: Holding actions
+A holding action SHALL be an effect on a measured stat with `holds` in place of points. Its source SHALL be one of:
+- an activity: a day it is logged;
+- a habit: a day it is done or tiny;
+- a task: the day it is completed;
+- a label or a project: a day one of its tasks is completed.
+
+Holding actions SHALL be added and removed on the stat's page. Each SHALL be one op.
+
+**Offline and sync.** Two devices adding holding actions to one stat offline SHALL keep both.
+
+#### Scenario: Gym holds Strength
+- **WHEN** the owner adds the habit Gym as a holding action of Strength
+- **THEN** each day Gym is done stops Strength fading for 7 days
+
+#### Scenario: A skipped day holds nothing
+- **WHEN** the owner skips Gym
+- **THEN** that day does not hold Strength
+
+### Requirement: Measured stat bands
+A measured stat's bands SHALL default to 25 (Bad), 50 (OK), 75 (Good) and 100 (Excellent), so Excellent means at or past the target. The owner SHALL be able to move them, as on an effort stat. A boundary SHALL be at most 100. A level above 100 SHALL be Excellent.
+
+#### Scenario: At the target
+- **WHEN** Strength's level is 100 with the default bands
+- **THEN** its band is Excellent
+
+### Requirement: Measured stat screens
+The stat form SHALL ask for the kind first, including Effort and Measured. For a measured stat it SHALL ask for:
+- the measure, from the measures and habit numbers;
+- how to read it (Estimate or Average), but only for a read or counted measure;
+- zero and hundred, with a goal on the measure offered to fill them;
+- the floor, only for Estimate;
+- how fast it fades, only for Estimate.
+
+A measured stat's page SHALL show:
+- the level, band and change, as on an effort stat;
+- for an estimate, the estimate and the last test in one line: "Squat ≈ 83 kg (tested 90 kg, 3 weeks ago)";
+- for an average or a latest value, the value it read;
+- the chart of the level, with its band stripes and an axis that reaches past 100 when the level does;
+- **Held by** in place of Effects (for an estimate only), with holding actions added and removed in place;
+- **What moved it**, listing:
+  - each day with a reading ("Tested 90 kg");
+  - each day an estimate won some back ("Gym · regained 2 kg");
+  - the fade over the period as its last line ("Fading towards 60 kg").
+
+The Stats tab SHALL show a measured stat's row like an effort stat's row. A stat with no level SHALL show "No reading" in place of its level.
+
+#### Scenario: Strength's page
+- **WHEN** the owner opens Strength three weeks after a 90 kg test with no gym
+- **THEN** the page reads "Squat ≈ 82.7 kg (tested 90 kg, 3 weeks ago)", Held by lists Gym, and What moved it ends with the fade
+
+#### Scenario: Making Sleep
+- **WHEN** the owner chooses Measured, picks Sleep hours and chooses Average
+- **THEN** the form asks for zero and hundred and does not ask for a floor or a fade speed
+
+### Requirement: Measured stats for the assistant, REST and ot
+`list_stats`, `stat_summary`, `GET /api/v1/stats`, `GET /api/v1/stats/{id}` and `ot stats` SHALL include measured stats. Each SHALL have:
+- its kind and how it reads;
+- its estimate, tested value and test date (for an estimate) or the value it read;
+- the measure's unit.
+
+A stat with no reading SHALL have a null level and band. A summary SHALL list its holding actions in place of effects with points. The routes SHALL keep their authentication and errors.
+
+#### Scenario: Strength over REST
+- **WHEN** a client with a read token asks `GET /api/v1/stats/{id}` for Strength
+- **THEN** the answer has kind `measured`, the level, the estimate in kg, the tested value and its date
+
+#### Scenario: Not signed in
+- **WHEN** a request to `GET /api/v1/stats` carries no session or token
+- **THEN** it is refused with 401
+
+#### Scenario: A stat with no reading
+- **WHEN** the assistant lists stats and one measured stat has no reading
+- **THEN** that stat's level and band are null, and the others are listed as usual
+
+### Requirement: Composite stats
+A stat MAY be of the kind `composite`: other stats combined with weights. The members SHALL be links from a member stat to the composite, each with a weight above 0.
+- A member SHALL be any live stat of the owner: effort, measured or composite.
+- A stat SHALL never contain itself, directly or through other composites. Adding a member that would do so SHALL be refused.
+- A deleted member SHALL do nothing until it is restored.
+
+**The level:**
+- It SHALL be the weighted mean of the members' levels, each counted as at most 100.
+- A member with no level SHALL be left out, and the others' weights scaled up to fill its share.
+- With no member that has a level, the composite SHALL have no level.
+- It SHALL be worked out for each day from the members' levels on that day.
+- It SHALL be the same in the app and on the server.
+
+A composite's bands SHALL default to 20, 40, 60 and 80, and the owner SHALL be able to move them.
+
+**Offline and sync.**
+- Adding a member, removing one and changing a weight SHALL each be one op, and work offline.
+- Two devices adding members offline SHALL keep both.
+- Two devices changing the same weight SHALL end with the later one.
+
+#### Scenario: Health
+- **WHEN** Health is Nutrition 35%, Fitness 25%, Strength 20% and Sleep 20%, and their levels are 60, 70, 117 and 50
+- **THEN** Health's level is 68.5, with Strength counted as 100
+
+#### Scenario: A member with no reading
+- **WHEN** Strength has no reading yet
+- **THEN** Health is the weighted mean of Nutrition, Fitness and Sleep, their weights scaled to 100%
+
+#### Scenario: No loops
+- **WHEN** the owner tries to add Health as a member of Wellbeing, while Wellbeing is a member of Health
+- **THEN** it is refused, and nothing is written
+
+### Requirement: Period breakdown
+For a period of 1, 4 or 12 weeks, every stat SHALL give one breakdown of its change over the period into named parts, ending with the drift.
+
+**Effort stat:**
+- Each action's points over the period SHALL be summed by its source.
+- The drift SHALL be the change minus those points.
+
+**Measured stat:**
+- The whole change SHALL be one part named after its measure.
+
+**Composite stat:**
+- Each member's breakdown SHALL be scaled by the member's share of the weights, then merged by action.
+- Rounding leftovers SHALL form a part named "other".
+- The parts and the drift SHALL add up to the change, rounded to whole points.
+
+Each part SHALL name its action, how many times it happened (when more than once) and the stat it moved. The breakdown SHALL show:
+- at the top of a stat's page;
+- in an opened row of the Stats tab;
+- in the assistant's summary;
+- in `ot stats <name>`.
+
+#### Scenario: Health this week
+- **WHEN** Health's members moved this week by Pizza ×2 −6 Nutrition, Gym ×3 +9 Fitness and Sleep −4, and the owner opens Health at 1 week
+- **THEN** the page reads each part scaled by its member's weight and ends with the drift, and the parts and drift add up to Health's change
+
+#### Scenario: An effort stat
+- **WHEN** Nutrition changed by −5 over 4 weeks with Pizza −9, Salad +6 and a drift of −2
+- **THEN** its breakdown is "Pizza ×3 −9 · Salad ×3 +6 · drift −2"
+
+### Requirement: Over time on the Stats tab
+The Stats tab SHALL show one chart of the levels of the stats the owner ticks, over the chosen period, above the rows and in the same scroller.
+- Each stat SHALL have its own line in its colour.
+- The default band stripes SHALL be behind the lines.
+- With none ticked, the chart SHALL be hidden.
+- The ticks SHALL be remembered on the device.
+
+Composites SHALL be listed first.
+
+#### Scenario: Ticking two stats
+- **WHEN** the owner ticks Health and Nutrition on the Stats tab
+- **THEN** one chart above the rows shows both, and it is still there after a reload
+
+### Requirement: Composite stat screens
+The stat form SHALL offer Composite as a kind when creating. A composite's page SHALL show:
+- the level, band, change and breakdown;
+- the chart;
+- **Made of** in place of Effects: each member with its weight and share, the weight edited in place, and members added and removed in place.
+
+#### Scenario: Making Health
+- **WHEN** the owner creates the composite Health and adds Nutrition 35, Fitness 25, Strength 20 and Sleep 20
+- **THEN** Made of lists the four with 35%, 25%, 20% and 20%, and the level is their weighted mean
+
+### Requirement: Composites and breakdowns for the assistant, REST and ot
+`list_stats`, `stat_summary`, `GET /api/v1/stats`, `GET /api/v1/stats/{id}` and `ot stats` SHALL include composites.
+- A composite SHALL list its `members`, each with its id, title, weight and share.
+- Every stat summary SHALL include its `breakdown` for the period: the parts, each with its action, count, stat and points, and the drift.
+- The routes SHALL keep their authentication and errors.
+
+#### Scenario: Health from the assistant
+- **WHEN** the assistant asks `stat_summary` for Health at 1 week
+- **THEN** the answer has its members with weights and shares, and a breakdown whose parts and drift add up to the change
+
+#### Scenario: Not signed in
+- **WHEN** a request to `GET /api/v1/stats/{id}` carries no session or token
+- **THEN** it is refused with 401
+
+#### Scenario: Unknown stat
+- **WHEN** a client asks `GET /api/v1/stats/{id}` for an id that is not one of its stats
+- **THEN** it gets 404

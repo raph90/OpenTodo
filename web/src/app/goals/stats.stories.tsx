@@ -1,7 +1,8 @@
 // stats D4: the Stats tab (rows and empty), a stat's page, its form and its effects editor.
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { dailyPoints, statLevels, statPoints, statSummary, type StatData } from '../../lib/statLevel'
-import type { Effect, HabitTally, Label, Stat, Task } from '../../lib/types'
+import { statViews } from '../../lib/statViews'
+import type { Measure, GoalMetricEntry, Effect, HabitTally, Label, Stat, Task } from '../../lib/types'
 import { StatDetail } from './StatPage'
 import { StatEffectsEditor, type EffectSources } from './StatEffectsEditor'
 import { StatForm } from './StatForm'
@@ -51,3 +52,18 @@ export const Empty: StoryObj = { render: () => <StatsTab stats={[]} weeks={4} on
 export const Page: StoryObj = { render: () => <StatDetail view={nutrition} sources={sources} effects={effects} weeks={4} today={today} back={back} /> }
 export const Form: StoryObj = { render: () => <StatForm stat={nutrition.stat} onClose={() => {}} /> }
 export const Effects: StoryObj = { render: () => <StatEffectsEditor statId="focus" effects={[effects[2]]} sources={sources} /> }
+
+const squat = { id: 'squat', title: 'Squat', kind: 'read', format: 'number', places: 1, unit: 'kg' } as Measure
+const strength = stat('strength','Strength',{ kind: 'measured', measure_id: squat.id, zero: 60, hundred: 90, band_bad: 25, band_ok: 50, band_good: 75, band_excellent: 100 })
+const health = stat('health','Health',{ kind: 'composite' })
+const links = [...effects, effect('e4','stat','strength','health',0,{ weight: 40 }), effect('e5','stat','nutrition','health',0,{ weight: 60 })]
+const all = [health,strength,nutrition.stat]
+const inputs = { ...sources, measures: [squat], stats: all }
+const views = statViews(all,links,{ ...data, measures: [squat], readings: new Map([[squat.id,[{ date: '2026-01-11', value: 90 } as GoalMetricEntry]]]) },today,4)
+function detail(id: string) {
+  return <StatDetail view={views.find((v) => v.stat.id === id)!} sources={inputs} effects={links} weeks={4} today={today} back={back} />
+}
+export const MeasuredPage: StoryObj = { render: () => detail('strength') }
+export const CompositePage: StoryObj = { render: () => detail('health') }
+export const MeasuredForm: StoryObj = { render: () => <StatForm stat={strength} sources={inputs} onClose={() => {}} /> }
+export const Combined: StoryObj = { render: () => <StatsTab stats={views} sources={inputs} weeks={4} onNew={() => {}} /> }

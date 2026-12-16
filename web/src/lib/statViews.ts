@@ -1,0 +1,87 @@
+// One calculation per live stat. Keep all dates until the period and member weights are known.
+import { addDaysISO } from './dateParts'
+import { habitNumberSeries, parseHabitRef } from './habitNumbers'
+import { breakdown, compositeLevels, membersOf, type Breakdown, type Contribution } from './statComposite'
+import { bandOf, dailyPoints, holdDays, holdEffects, measureDayValues, measuredLevels, measuredSummary, readOf, statEffects, statLevels, statPoints, statSummary, type StatData, type StatLevel, type StatPart, type StatSummary, type MeasuredRead, type MeasuredSummary } from './statLevel'
+import type { Effect, Stat } from './types'
+
+export interface StatView {
+  stat: Stat
+  levels: StatLevel[]
+  parts: Map<string, StatPart[]>
+  summary: Omit<StatSummary, 'level' | 'band'> & Pick<MeasuredSummary, 'level' | 'band'>
+  effects: Effect[]
+  measured?: MeasuredSummary & { read: MeasuredRead }
+  breakdown?: Breakdown
+}
+
+function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, today: string, weeks: number): StatView {
+  const id = stat.measure_id ?? ''
+  const ref = parseHabitRef(id)
+  const m = data.measures.find((x) => x.id === id && !x.deleted_at)
+  const read = readOf(stat, m?.kind ?? null)
+  const rows = ref ? habitNumberSeries(ref, data.tasks, today, data.habitOpts) : m ? data.readings.get(id) ?? [] : []
+  const values = measureDayValues(m?.kind ?? 'read', rows)
+  const from = values.keys().next().value
+  const holds = read === 'estimate' && from ? holdDays(stat.id, effects, data, from, today) : new Map()
+  const levels = measuredLevels(stat, read, values, holds, today)
+  const s = measuredSummary(stat, levels, weeks, today)
+  return {
+    stat, levels, parts: new Map(), summary: { ...s, moved: [] }, measured: { ...s, read },
+    effects: read === 'estimate' ? holdEffects(stat.id, effects, data) : [],
+    breakdown: breakdown(s.change, s.level === null ? [] : [{ kind: 'measure', source: id, stat: stat.id, count: 1, points: s.change }], 0),
+  }
+}
+
+function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatView | undefined, today: string, weeks: number): StatView {
+  const members = links.flatMap((e) => {
+    const v = visit(e.source_id)
+    return v && v.summary.level !== null ? [{ weight: e.weight!, levels: v.levels, view: v }] : []
+  })
+  const levels = compositeLevels(members)
+  const level = levels.at(-1)?.level ?? null
+  const before = addDaysISO(today, -7 * weeks)
+  const prior = levels.find((l) => l.date === before)?.level ?? levels[0]?.level ?? 0
+  const change = level === null ? 0 : level - prior
+  const total = members.reduce((n, m) => n + m.weight, 0)
+  const parts: Contribution[] = []
+  let drift = 0
+  for (const { view, weight } of members) {
+    const current = view.summary.level!
+    const delta = view.summary.change
+    const scale = weight / total * (delta ? (Math.min(100, current) - Math.min(100, current - delta)) / delta : 1)
+    for (const p of view.breakdown?.parts ?? []) parts.push({ ...p, points: scale * p.points })
+    drift += scale * (view.breakdown?.drift ?? 0)
+  }
+  const spark = levels.filter((l) => l.date > before).map((l) => l.level)
+  return { stat, levels, parts: new Map(), effects: links, breakdown: breakdown(change, parts, drift),
+    summary: { level, change, band: level === null ? null : bandOf(level, stat), spark, drift, moved: [] } }
+}
+
+export function statViews(stats: readonly Stat[], effects: readonly Effect[], data: StatData, today: string, weeks: number): StatView[] {
+  const byId = new Map(stats.filter((s) => !s.deleted_at).map((s) => [s.id, s]))
+  const cache = new Map<string, StatView | undefined>()
+  const byEffect = new Map(effects.map((e) => [e.id, e]))
+  function visit(id: string): StatView | undefined {
+    const stat = byId.get(id)
+    if (!stat || cache.has(id)) return cache.get(id)
+    cache.set(id, undefined) // A cycle synced from another device has no level on this edge.
+    let view: StatView
+    if (stat.kind === 'measured') view = measuredView(stat, effects, data, today, weeks)
+    else if (stat.kind === 'composite') view = compositeView(stat, membersOf(id, effects).filter((e) => byId.has(e.source_id)), visit, today, weeks)
+    else {
+      const from = stat.created_at ? data.dayOf(stat.created_at) : today
+      const parts = statPoints(id, effects, data, from, today)
+      const levels = statLevels(stat, from, today, dailyPoints(parts))
+      const summary = statSummary(stat, levels, parts, weeks, today)
+      const actions = summary.moved.flatMap((d) => d.parts.map((p) => {
+        const e = byEffect.get(p.effectId)!
+        return { source: e.source_id, kind: e.source_kind, stat: id, points: p.points, count: p.count }
+      }))
+      view = { stat, levels, parts, summary, effects: statEffects(id, effects, data), breakdown: breakdown(summary.change, actions, summary.drift) }
+    }
+    cache.set(id, view)
+    return view
+  }
+  return [...byId.values()].sort((a, b) => Number(b.kind === 'composite') - Number(a.kind === 'composite') || a.position - b.position || (a.id < b.id ? -1 : 1)).map((s) => visit(s.id)!)
+}

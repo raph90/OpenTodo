@@ -253,6 +253,13 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 // applyCreateDefaults fills a new label's name and colour and a new view's
 // defaults when the body leaves them out.
 func applyCreateDefaults(entity string, body map[string]json.RawMessage, now int64, keyed bool, id string) {
+	if entity == "stat" && opsync.StringOf(body["kind"]) == "measured" {
+		for i, key := range []string{"band_bad", "band_ok", "band_good", "band_excellent"} {
+			if _, has := body[key]; !has {
+				body[key] = opsync.JSONOf(25 * (i + 1))
+			}
+		}
+	}
 	if entity == "view" {
 		applyViewDefaults(body)
 	}

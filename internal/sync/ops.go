@@ -1182,6 +1182,10 @@ var Schema = map[string]map[string]Field{
 		"trigger":   {Kind: kString, Default: `""`},
 		"threshold": {Kind: kNumber, Default: `0`},
 		"cap":       {Kind: kNullableNumber, Default: `null`},
+		// A holding action of a measured stat (OpenSpec change stats-measured,
+		// D1): it stops the stat fading for 7 days; its amount is 0.
+		"holds":  {Kind: kBool, Default: `false`},
+		"weight": {Kind: kNumber, Default: `0`}, // A stat member in a composite.
 	},
 	// stat: something to maintain, a level from 0 to 100 (OpenSpec change
 	// stats, D1), moved by effects and drifting back to its baseline. Levels are
@@ -1190,7 +1194,7 @@ var Schema = map[string]map[string]Field{
 		"title": {Kind: kObjectiveTitle, Default: `""`, Content: true},
 		"icon":  {Kind: kNullableString, Default: `null`},
 		"color": {Kind: kNullableString, Default: `null`},
-		// "effort"; "measured" and "composite" come later.
+		// "effort", "measured" or "composite". Set when the stat is made.
 		"kind":     {Kind: kString, Default: `"effort"`},
 		"baseline": {Kind: kNumber, Default: `50`},
 		// How long a change lasts: "days", "weeks" or "months".
@@ -1203,6 +1207,16 @@ var Schema = map[string]map[string]Field{
 		"position":       {Kind: kNumber, Default: `0`},
 		"created_at":     {Kind: kNumber, Default: `0`},
 		"deleted_at":     {Kind: kNullableNumber, Default: `null`},
+		// A measured stat (OpenSpec change stats-measured, D1): the measure it
+		// reads (a measure id or a habit-number ref), how ("estimate" or
+		// "average"), how fast an estimate fades ("slow", "normal", "fast") and
+		// towards what floor, and the values at level 0 and 100.
+		"measure_id": {Kind: kNullableString, Default: `null`},
+		"read":       {Kind: kString, Default: `"estimate"`},
+		"fade":       {Kind: kString, Default: `"normal"`},
+		"floor":      {Kind: kNullableNumber, Default: `null`},
+		"zero":       {Kind: kNullableNumber, Default: `null`},
+		"hundred":    {Kind: kNullableNumber, Default: `null`},
 	},
 	// memory: one fact the user told the in-app assistant to remember (OpenSpec
 	// change assistant-memory, design D1), such as "Does not work on Fridays".

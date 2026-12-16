@@ -1583,6 +1583,12 @@ export interface EffectFields {
   trigger?: string
   threshold?: number
   cap?: number | null
+  /**
+   * A holding action of a measured stat (OpenSpec change stats-measured,
+   * D1): it stops the stat fading for 7 days; its amount is 0.
+   */
+  holds?: boolean
+  weight?: number
 }
 
 /**
@@ -1595,7 +1601,7 @@ export interface StatFields {
   title?: string
   icon?: string | null
   color?: string | null
-  /** "effort"; "measured" and "composite" come later. */
+  /** "effort", "measured" or "composite". Set when the stat is made. */
   kind?: string
   baseline?: number
   /** How long a change lasts: "days", "weeks" or "months". */
@@ -1608,6 +1614,18 @@ export interface StatFields {
   position?: number
   created_at?: number
   deleted_at?: number | null
+  /**
+   * A measured stat (OpenSpec change stats-measured, D1): the measure it
+   * reads (a measure id or a habit-number ref), how ("estimate" or
+   * "average"), how fast an estimate fades ("slow", "normal", "fast") and
+   * towards what floor, and the values at level 0 and 100.
+   */
+  measure_id?: string | null
+  read?: string
+  fade?: string
+  floor?: number | null
+  zero?: number | null
+  hundred?: number | null
 }
 
 /**
@@ -1806,10 +1824,10 @@ export const OP_DEFAULTS = {
     title: '', unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Measure, 'id' | '_clock'>,
   effect: {
-    source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null,
+    source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0,
   } satisfies Omit<Effect, 'id' | '_clock'>,
   stat: {
-    title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null,
+    title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null, measure_id: null, read: 'estimate', fade: 'normal', floor: null, zero: null, hundred: null,
   } satisfies Omit<Stat, 'id' | '_clock'>,
   memory: {
     text: '', position: 0, created_at: 0, deleted_at: null,

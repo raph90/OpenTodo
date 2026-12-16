@@ -1,7 +1,7 @@
 // Change over time for habits and goals (fork: habit-goal-trends).
 import { describe, expect, it } from 'vitest'
 import { occurrenceId } from './ids'
-import { goalTrends, habitTrends, trendWindows } from './trends'
+import { goalTrends, habitTrends, weeklyHabitRate, trendWindows } from './trends'
 import type { Goal, GoalLink, Project, Task } from './types'
 
 const task = (over: Partial<Task>): Task => ({
@@ -28,6 +28,13 @@ describe('trend windows', () => {
 describe('a habit\'s trend', () => {
   const series = task({ id: 'h', habit: true, recurrence: 'every day', due: { date: '2026-12-01' } })
   const rec = (date: string, extra: Partial<Task> = {}) => task({ id: occurrenceId('h', date), series_id: 'h', due: { date }, completed_at: 100, ...extra })
+  it('shows Gym going from two to three days a week, with no comparison for a new habit', () => {
+    const gym = { ...series, due: { date: '2026-11-01' } }
+    const logs = (month: string, count: number) => Array.from({ length: count }, (_, i) => rec(month + String(i+1).padStart(2,'0')))
+    const rows = [gym,...logs('2026-11-',8),...logs('2026-12-',12)]
+    expect(weeklyHabitRate(gym, rows, '2026-12-26')).toEqual({ now: 3, prev: 2 })
+    expect(weeklyHabitRate({ ...gym, created_at: ms('2026-12-16') }, rows, '2026-12-26').prev).toBeNull()
+  })
   it('is the kept rate: today counts only once kept, skipped days count for neither', () => {
     const rows = [series, rec('2026-12-14'), rec('2026-12-15'), rec('2026-12-07'), rec('2026-12-09', { skipped: true })]
     const t = habitTrends(series, rows, '2026-12-16', undefined, monday)

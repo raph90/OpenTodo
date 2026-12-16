@@ -1,14 +1,17 @@
 // Stat write actions (OpenSpec change stats, D1, D2): every write goes through
 // mutateMany (the op log) and works offline. Deleting a stat hides it and its
 // effects with one Undo; restoring it brings both back.
+import { db } from './db'
+import { wouldLoop } from './statComposite'
 import { applyBatch } from './undo'
 import { toProposed } from './bulk'
 import { getDeviceId, mutateMany } from './ops'
 import { uuid } from './ids'
+import { MEASURED_BOUNDS } from './statLevel'
 import { t } from './i18n'
 import type { Effect, Stat } from './types'
 
-export type StatInput = Pick<Stat, 'title'> & Partial<Pick<Stat, 'icon' | 'color' | 'baseline' | 'lasts' | 'band_bad' | 'band_ok' | 'band_good' | 'band_excellent'>>
+export type StatInput = Pick<Stat, 'title'> & Partial<Pick<Stat, 'measure_id' | 'read' | 'fade' | 'floor' | 'zero' | 'hundred' | 'icon' | 'color' | 'baseline' | 'lasts' | 'band_bad' | 'band_ok' | 'band_good' | 'band_excellent'>>
 
 /** Four band boundaries rising within 0 to 100 (spec: Bands). */
 export function bandsInOrder(b: readonly number[]): boolean {
@@ -25,10 +28,12 @@ function statPatch(input: Partial<StatInput>): Record<string, unknown> {
   return patch
 }
 
-/** Create an effort stat; it starts at its baseline today. */
-export async function createStat(input: StatInput, now = Date.now()): Promise<string> {
+/** Kind is chosen only at creation. */
+export async function createStat({ kind = 'effort', ...input }: StatInput & { kind?: 'effort' | 'measured' | 'composite' }, now = Date.now()): Promise<string> {
   const id = uuid()
-  await mutateMany([{ entity: 'stat', entityId: id, patch: { kind: 'effort', ...statPatch(input), position: now, created_at: now, deleted_at: null } }])
+  const [band_bad, band_ok, band_good, band_excellent] = MEASURED_BOUNDS
+  const defaults = kind === 'measured' ? { band_bad, band_ok, band_good, band_excellent } : {}
+  await mutateMany([{ entity: 'stat', entityId: id, patch: { kind, ...statPatch({ ...defaults, ...input }), position: now, created_at: now, deleted_at: null } }])
   return id
 }
 
@@ -62,4 +67,31 @@ export async function addStatEffect(statId: string, source: StatSource, input: S
 
 export function updateStatEffect(id: string, patch: Partial<StatEffectInput>): Promise<void> {
   return mutateMany([{ entity: 'effect', entityId: id, patch }])
+}
+
+export async function addStatHold(statId: string, source: StatSource, now = Date.now()): Promise<string> {
+  const id = uuid()
+  await mutateMany([{ entity: 'effect', entityId: id, patch: {
+    source_kind: source.kind, source_id: source.id, target_kind: 'stat', target_id: statId,
+    holds: true, amount: 0, position: now, created_at: now, deleted_at: null,
+  } }])
+  return id
+}
+
+export async function addStatMember(target: string, member: string, weight: number): Promise<string> {
+  const effects = await db.effects.toArray()
+  if (wouldLoop(target, member, effects)) throw new Error(t('This would create a loop'))
+  if (!Number.isFinite(weight) || weight <= 0) throw new Error(t('Enter a positive weight'))
+  const id = uuid()
+  const now = Date.now()
+  await mutateMany([{ entity: 'effect', entityId: id, patch: {
+    source_kind: 'stat', source_id: member, target_kind: 'stat', target_id: target,
+    weight, amount: 0, position: now, created_at: now, deleted_at: null,
+  } }])
+  return id
+}
+
+export async function setStatMemberWeight(id: string, weight: number) {
+  if (!Number.isFinite(weight) || weight <= 0) throw new Error(t('Enter a positive weight'))
+  await mutateMany([{ entity: 'effect', entityId: id, patch: { weight } }])
 }
