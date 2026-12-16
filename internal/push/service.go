@@ -563,7 +563,7 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 // n-th (from 1) NameID("habit-reminder", task:n); the instance record is
 // NameID("habit-instance", task:date:time) with the date of the firing in the user's zone.
 func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsync.Entity, reminderID string, fireAt int64) (bool, error) {
-	if !t.Bool("habit") {
+	if !t.Bool("habit") || habits.IsActivity(t) {
 		return false, nil
 	}
 	loc := time.UTC

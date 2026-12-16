@@ -81,14 +81,27 @@ func (r *Registry) loadMeasures(ctx context.Context, userID string) (*measureDat
 		d.readings[id] = append(d.readings[id], measures.Reading{ID: e.String("id"), Date: e.String("date"), Value: e.Number("value"),
 			Mode: e.String("mode"), Note: habits.Display(e, "note"), CreatedAt: int64(e.Number("created_at"))})
 	}
-	for id := range d.readings {
-		measures.Sort(d.readings[id])
-	}
 	if d.snap, err = r.load(ctx, userID); err != nil {
 		return nil, err
 	}
 	if d.opts, err = r.habitOptions(ctx, userID); err != nil {
 		return nil, err
+	}
+	// A counted measure adds what its activities' logs move (activities D4).
+	effects, err := r.list(ctx, userID, "effect", false)
+	if err != nil {
+		return nil, err
+	}
+	if len(effects) > 0 {
+		for _, m := range ms {
+			if !m.Deleted() && m.String("kind") == measures.KindCounted {
+				id := m.String("id")
+				d.readings[id] = append(d.readings[id], measures.ActivityReadings(id, effects, d.snap.tasks, d.opts.Tallies)...)
+			}
+		}
+	}
+	for id := range d.readings {
+		measures.Sort(d.readings[id])
 	}
 	return d, nil
 }
@@ -286,6 +299,11 @@ func readingView(x measures.Reading) map[string]any {
 	}
 	if x.Note != "" {
 		out["untrusted_text"] = map[string]any{"note": x.Note}
+	}
+	// Worked out from an activity's logs (activities D4): not a stored reading.
+	if x.ActivityID != "" {
+		out["activity_id"], out["count"] = x.ActivityID, x.Count
+		out["untrusted_text"] = map[string]any{"activity": x.Activity}
 	}
 	return out
 }

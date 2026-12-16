@@ -1,3 +1,4 @@
+import { amountText, isActivityReading } from '../../lib/activities'
 import { useState, type FormEvent } from 'react'
 import { formatMinutes } from '../../lib/duration'
 import { DURATION_UNIT } from '../../lib/goals'
@@ -91,8 +92,8 @@ export function MetricHistory({ goal, entries, today, recordable = true }: Props
               <div className="flex items-center gap-3 text-meta">
                 <span className="shrink-0 tabular-nums text-muted">{entry.date}</span>
                 <span className="font-medium tabular-nums text-default">{goal.metric_unit === DURATION_UNIT ? formatMinutes(entry.value) : `${entry.value} ${goal.metric_unit}`}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{entry.note}</span>
-                {recordable
+                <span className="min-w-0 flex-1 truncate text-muted">{isActivityReading(entry) ? t('{title} ×{count}', { title: entry.activity.title, count: amountText(entry.activity.count, '') }) : entry.note}</span>
+                {isActivityReading(entry) ? null : recordable
                   ? <Button type="button" size="sm" variant="ghost" disabled={active} onClick={() => setEditing(entry.id)}>{t('Edit')}</Button>
                   : <Button type="button" size="sm" variant="ghost" onClick={() => act(deleteReading(entry.id).then((undo) => showUndoToast(t('Deleted the reading'), undo)))}>{t('Delete')}</Button>}
               </div>

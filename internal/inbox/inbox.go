@@ -23,6 +23,9 @@ type Task struct {
 	ParentID string
 	// Sector is "" or the task's time sector (OpenSpec change time-sectors).
 	Sector string
+	// Activity reports an activity (OpenSpec change activities, D1): it lives
+	// on the Activities tab, so it is placed and never in the Inbox.
+	Activity bool
 }
 
 // ParentOf finds a task by id, to walk a subtask's parents; false when it is not known.
@@ -39,7 +42,7 @@ func Scheduled(t Task) bool {
 
 // Placed reports a project or a schedule: the task has a place outside the Inbox.
 func Placed(t Task) bool {
-	return t.ProjectID != "" || Scheduled(t)
+	return t.ProjectID != "" || Scheduled(t) || t.Activity
 }
 
 // IsTask reports whether the task is in the Inbox. With parentOf, a subtask is left

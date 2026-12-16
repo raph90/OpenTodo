@@ -1,0 +1,159 @@
+# activities Specification
+
+## Purpose
+Things a person logs in amounts whenever they happen (a takeaway, 20 g of chocolate), not habits: their screens and logging, what they add to counted measures and Average goals, and their assistant, REST and command-line surfaces.
+
+## Requirements
+
+### Requirement: Activities
+The owner SHALL be able to create activities: things they log whenever they happen, each with a name, an icon, a unit and a usual serving (the amount one tap logs, default 1).
+
+**Not a habit.** An activity SHALL have no schedule, streak, strength, kept rate, reminders, check-ins, tiny version or failed days. It SHALL never appear in a habit view: the Habits list and board, the overview, Today's habit strip and deck, the week at a glance, the calendar, the weekly review, habit pickers or habit numbers. It SHALL never be offered as a habit to the assistant (`list_habits`, `get_habit`, `log_habit`).
+
+**Offline and sync.**
+- Creating, editing and deleting an activity SHALL be ops, so they work offline.
+- An activity edited on two devices SHALL converge field by field.
+- Deleting an activity SHALL move it to the Trash with its logs and effects. Restoring it SHALL bring them back.
+
+#### Scenario: An activity stays out of habit views
+- **WHEN** the owner has the habit Gym and the activity Takeaway
+- **THEN** the Habits list, Today's strip and `list_habits` show Gym and not Takeaway
+
+#### Scenario: Created offline
+- **WHEN** the owner creates the activity Chocolate (g, usual serving 20) on a phone with no connection, then reconnects
+- **THEN** Chocolate appears on their other devices with the same unit and serving
+
+### Requirement: Logging an activity
+The owner SHALL be able to log an activity on any day up to today: the usual serving in one action, or an amount they give. An amount SHALL be greater than zero.
+
+**Where:**
+- On the Activities tab, a tap or click on an activity logs its usual serving.
+- On the Habits screen, the activity chips log the same way. The chip row SHALL scroll sideways, and it SHALL be absent when there are no activities.
+- A long press, right-click or the context-menu key on an activity row or chip SHALL ask for an amount and a day.
+- "Log activity…" in the command menu SHALL take a name and an optional amount, optionally followed by the unit (`choc 45`, `choc 45g`, `takeaway`).
+
+**Undo.** Every log SHALL show a toast with Undo. Undo SHALL take back that log's amount.
+
+**Totals.** A day's total for an activity SHALL be the sum of every amount logged for that day, on every device. The owner SHALL be able to change or clear a day's total; a total SHALL never go below zero.
+
+**Offline and sync.**
+- Logging SHALL work offline.
+- Logs from two devices on the same day SHALL both count once they sync, and SHALL never overwrite each other.
+
+**Name matching.** A name SHALL match an activity whose name, ignoring case, equals it, starts with it, or has a word starting with it. An exact match SHALL win. Otherwise exactly one match logs it; more than one SHALL be refused, naming the matches; none SHALL be refused saying so.
+
+#### Scenario: One tap
+- **WHEN** the owner taps Chocolate (usual serving 20 g) on the Activities tab
+- **THEN** 20 g is logged for today, today's total shows 20 g and a toast offers Undo
+
+#### Scenario: An amount by name
+- **WHEN** the owner runs "Log activity…" with `choc 45`
+- **THEN** 45 g of Chocolate is logged for today
+
+#### Scenario: An ambiguous name
+- **WHEN** the owner has Chocolate and Chores and logs `ch 1`
+- **THEN** nothing is logged and the message names Chocolate and Chores
+
+#### Scenario: Two devices offline
+- **WHEN** a phone logs 20 g of Chocolate and a laptop logs 45 g for the same day while both are offline, and both then sync
+- **THEN** the day's total is 65 g on both
+
+#### Scenario: Undo
+- **WHEN** the owner logs a Takeaway and taps Undo
+- **THEN** today's Takeaway total is what it was before
+
+#### Scenario: Zero refused
+- **WHEN** the owner logs Chocolate with amount 0
+- **THEN** nothing is logged and the field says the amount must be more than zero
+
+### Requirement: Effects
+An activity SHALL be able to have effects. Each effect SHALL name a target and an amount per unit logged, which MAY be negative. Targets SHALL be:
+- **a counted measure:** each log adds its amount × the effect's amount to the measure (see `measures`);
+- **an Average goal "From activities":** each log counts its amount × the effect's amount towards the goal's values (see `goal-calculation`).
+
+An effect SHALL apply to every log of its activity, including logs made before the effect was added. Removing an effect SHALL stop it applying to every log.
+
+Effects SHALL be personal, like measures and goals. An effect whose target is deleted SHALL do nothing and SHALL be shown as "Deleted" on the activity's page; restoring the target SHALL bring it back.
+
+**Offline and sync.** Adding, editing and removing an effect SHALL be ops. Two devices adding effects offline SHALL keep both.
+
+#### Scenario: One log, two effects
+- **WHEN** Takeaway has the effects "+14 Takeaway spend (a counted measure, £)" and "+1,200 towards ≤ 600 treat kcal a day", and the owner logs one Takeaway
+- **THEN** Takeaway spend rises by £14 and today's treat kcal rises by 1,200
+
+#### Scenario: An effect added later
+- **WHEN** the owner logged 3 Takeaways last week, then adds the effect "+14 Takeaway spend"
+- **THEN** Takeaway spend includes £42 for last week
+
+#### Scenario: A deleted target
+- **WHEN** the owner deletes the measure Takeaway spend
+- **THEN** logging Takeaway still works, and its page shows the effect as Deleted
+
+### Requirement: Activities tab and an activity's page
+The Habits space SHALL switch between Habits and Activities with a tab control in its header. The choice SHALL be remembered on the device.
+
+**The Activities tab** SHALL show:
+- one row per activity with its icon, name, usual serving, its effects in one line ("+£14 Takeaway spend · +1,200 kcal ≤ 600 treat kcal") and today's total;
+- under them, today's and yesterday's totals per activity, each one editable;
+- New activity in the header;
+- when there are no activities, one line and a link to the Activities guide.
+
+**An activity's page** SHALL show:
+- its total over the last 4 weeks, with a chart of its totals by day;
+- a "Moves" group listing its effects, each one editable and removable in place, and Add effect;
+- its history by day, each day's total editable;
+- Edit (name, icon, unit, usual serving) and Delete in its menu.
+
+The screens SHALL stay within the interface budget: no new chrome row on the Habits screen, one vertical scroller per screen.
+
+#### Scenario: Switch tab
+- **WHEN** the owner chooses Activities in the Habits space and comes back later on the same device
+- **THEN** the Activities tab is shown
+
+#### Scenario: Add an effect
+- **WHEN** on Takeaway's page the owner adds an effect on the measure Takeaway spend with +14
+- **THEN** the row reads "+£14 Takeaway spend" and the Activities tab shows it in Takeaway's line
+
+### Requirement: Activities for the assistant, REST and ot
+The assistant (MCP), REST and `ot` SHALL list activities with today's total and their effects, create an activity with effects, and log an activity by id or by name.
+
+**MCP:** `list_activities` (read), `create_activity` and `log_activity` (writes). User-written names and units SHALL be returned as untrusted text. The in-app assistant SHALL NOT offer them until its disclosure names activities.
+
+**REST:**
+
+| Route | Purpose |
+|---|---|
+| `GET /api/v1/activities` | List activities |
+| `POST /api/v1/activities` | Create an activity |
+| `POST /api/v1/activities/{id}/log` | Log an activity |
+| `POST /api/v1/activities/log` | Log by name |
+
+**Rules:**
+- Every route SHALL require a signed-in user or an agent token with the right scope. Writes SHALL go through the op log with the caller as author.
+- A log SHALL refuse a day after today, an amount of zero or less, and an unknown or ambiguous name, with 400 or 404 and a message.
+- On an account with encrypted content, logging by name SHALL be refused saying to log by id.
+
+**`ot`:** `ot activities` lists them; `ot log <name> [amount] [--date]` logs one.
+
+#### Scenario: Log by name over REST
+- **WHEN** a signed-in client posts `{"name": "choc", "amount": 45}` to `/api/v1/activities/log`
+- **THEN** 45 g of Chocolate is logged for today and the answer has the day's new total
+
+#### Scenario: Not signed in
+- **WHEN** a request without a session or token calls `GET /api/v1/activities`
+- **THEN** it is refused with 401
+
+#### Scenario: Unknown name
+- **WHEN** `ot log pizza` runs and no activity matches "pizza"
+- **THEN** nothing is logged and the message says no activity matches "pizza"
+
+#### Scenario: From the assistant
+- **WHEN** the assistant calls `log_activity` with name "takeaway"
+- **THEN** one usual serving of Takeaway is logged, recorded in history as made by the assistant
+
+### Requirement: Activities guide
+The app SHALL include an "Activities" guide of under 600 words, opened with `?` from the Activities tab, an activity's page and the chip row. It SHALL explain when to use an activity rather than a habit, how to make one, how to log one (tap, amount, `choc 45`, phone, offline), and effects on measures and goals.
+
+#### Scenario: Help from the tab
+- **WHEN** the owner presses `?` on the Activities tab
+- **THEN** the Activities guide opens

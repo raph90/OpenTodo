@@ -309,14 +309,17 @@ type task struct {
 	// Energy is "deep", "medium", "low", or "" or absent for none (task-energy).
 	Energy string `json:"energy,omitempty"`
 	// Sector is the time sector, "" or absent for none (time-sectors).
-	Sector      string          `json:"sector,omitempty"`
-	BlockedBy   []string        `json:"blocked_by"`
-	Location    json.RawMessage `json:"location"`
-	Labels      []string        `json:"labels"`
-	Position    float64         `json:"position"`
-	CreatedAt   float64         `json:"created_at"`
-	CompletedAt *float64        `json:"completed_at"`
-	DeletedAt   *float64        `json:"deleted_at"`
+	Sector string `json:"sector,omitempty"`
+	// Habit and HabitActivity mark an activity (activities D1), never in the Inbox.
+	Habit         bool            `json:"habit,omitempty"`
+	HabitActivity bool            `json:"habit_activity,omitempty"`
+	BlockedBy     []string        `json:"blocked_by"`
+	Location      json.RawMessage `json:"location"`
+	Labels        []string        `json:"labels"`
+	Position      float64         `json:"position"`
+	CreatedAt     float64         `json:"created_at"`
+	CompletedAt   *float64        `json:"completed_at"`
+	DeletedAt     *float64        `json:"deleted_at"`
 	// Origin is null, the object or an encrypted account's ciphertext (task-origin).
 	Origin json.RawMessage `json:"origin"`
 	// WorkspaceID is the workspace of a task without a project (workspaces).

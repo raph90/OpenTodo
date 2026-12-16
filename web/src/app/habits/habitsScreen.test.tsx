@@ -19,6 +19,8 @@ import { RecurrenceField } from '../RecurrenceField'
 import { HabitFormDialog } from './HabitForm'
 import HabitsScreen from './HabitsScreen'
 import { stripColumns, stripGrid, stripHabits } from './TodayStrip'
+import { isOpenHabit } from '../../lib/habits'
+import { averageHabits } from '../goals/GoalForm'
 
 const user = { id: 'u1', email: 'a@example.com', name: 'Ada', role: 'owner', createdAt: 0 } as User
 const originalMedia = window.matchMedia
@@ -52,6 +54,19 @@ async function habit(title: string, rule: string, due: string, extra: Record<str
 }
 
 describe('the Habits screen', () => {
+  it('leaves activities out of every habit view (activities D1)', async () => {
+    const gym = await habit('Gym', 'every day', '2026-11-11', { habit_amount: 1, habit_unit: 'sessions' })
+    const takeaway = await createTask({ title: 'Takeaway' })
+    await updateTask(takeaway, { habit: true, habit_activity: true, habit_step: 1, habit_unit: '£', habit_amount: 1 })
+    const all = await db.tasks.toArray()
+    expect(all.filter(isOpenHabit).map((x) => x.title)).toEqual(['Gym'])
+    expect(stripHabits(all, '2026-11-11').map((x) => x.task.title)).toEqual(['Gym'])
+    expect(averageHabits(all).map((x) => x.task.title)).toEqual(['Gym'])
+    await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${gym}"]`), 'the rows')
+    expect(document.querySelector(`[data-habit-row="${takeaway}"]`)).toBeNull()
+  })
+
   it('A morning at a glance: parts of the day, the thread and a folded Graduated group', async () => {
     const run = await habit('Run', 'every mon, wed, fri', '2026-11-09', { day_part: 'morning', habit_anchor: 'After coffee' })
     await completeTask(run, { today: '2026-11-09' })

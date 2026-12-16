@@ -7,7 +7,13 @@ import { habitStats, keptDays } from '../../lib/habits'
 import { resume } from '../../lib/habitActions'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
-import { Button, EmptyState, Icon, type IconName, ListGroupHeader, PageBody, PageHeader, useMediaQuery, type HueName } from '../../ui'
+import { Button, EmptyState, Icon, IconButton, type IconName, ListGroupHeader, PageBody, PageHeader, SegmentedControl, useMediaQuery, type HueName } from '../../ui'
+import { createStoredValue } from '../../lib/deviceStorage'
+import { ActivitiesTab } from './activities/ActivitiesTab'
+import { ActivityChips } from './activities/ActivityChips'
+import { ActivityForm } from './activities/ActivityForm'
+import { ActivityPage } from './activities/ActivityPage'
+import { useActivitiesModel } from './activities/useActivitiesModel'
 import { HabitBoard } from './HabitBoard'
 import { HabitsOverview } from './HabitsOverview'
 import { GoalTrackerStrip } from '../goals/GoalTrackers'
@@ -45,23 +51,70 @@ export function HabitsOff() {
   )
 }
 
-export default function HabitsScreen({ id }: { id?: string } = {}) {
+type HabitsTab = 'habits' | 'activities'
+// The Habits space's tab is remembered on the device (activities D6).
+export const storedHabitsTab = createStoredValue<HabitsTab>('ot.habits.tab', { parse: (raw) => (raw === 'activities' ? 'activities' : 'habits'), serialize: (v) => v })
+
+/** The Habits | Activities switch, in the header's actions so the chrome keeps its two rows (activities D6). */
+export function HabitsTabs({ tab }: { tab: HabitsTab }) {
+  const pick = (next: HabitsTab) => {
+    storedHabitsTab.set(next)
+    navigate(next === 'activities' ? { view: 'habits', tab: 'activities' } : { view: 'habits' })
+  }
+  return <SegmentedControl label={t('Habits space')} value={tab} onChange={pick} options={[{ id: 'habits', label: t('Habits') }, { id: 'activities', label: t('Activities') }]} />
+}
+
+export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: string; tab?: 'activities'; activity?: string } = {}) {
   const on = useHabitsEnabled()
   const today = useToday()
+  const stored = storedHabitsTab.use()
+  const activities = useActivitiesModel(today)
+  const [creatingActivity, setCreatingActivity] = useState(false)
+  // A bare /habits opens the tab chosen last; /habits/activities opens Activities.
+  const tab: HabitsTab = routeTab ?? (id ? 'habits' : stored)
   const model = useHabitsModel(today, today)
   const opts = model.opts
   const instances = useInstancesView(model.open)
   // From 640 px the habits are a week board under the week's tiles (habits-board D1); below, the rows.
   const board = useMediaQuery('(min-width: 40rem)')
+  const phone = !useMediaQuery('(min-width: 48rem)')
   // Habits done or skipped today leave their part of the day for a folded group (fork: habits-done-today).
   const { groups, done, settled } = useDoneSplit(model.groups, model.open, model.rowsOf, today, opts, id ?? null)
   if (!on) return model.loaded ? <HabitsOff /> : null
   if (id) return <HabitPage key={id} id={id} />
+  if (activity) return <ActivityPage key={activity} id={activity} model={activities} />
+  if (tab === 'activities') {
+    return (
+      <PageBody width="form" data-activities-page>
+        {/* A phone's bar has two slots: the way back to Habits (as Habits has the way here) and New activity. */}
+        <PageHeader title={t('Activities')} help="activities" barActions
+          actions={phone ? (
+            <>
+              <IconButton icon="leaf" label={t('Habits')} onClick={() => navigate({ view: 'habits' })} className="touch-target" data-open-habits />
+              <IconButton icon="plus" label={t('New activity')} onClick={() => setCreatingActivity(true)} className="touch-target" data-new-activity />
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <HabitsTabs tab="activities" />
+              <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingActivity(true)} data-new-activity>{t('New activity')}</Button>
+            </div>
+          )} />
+        <ActivitiesTab model={activities} onNew={() => setCreatingActivity(true)} />
+        {creatingActivity && <ActivityForm onClose={() => setCreatingActivity(false)} />}
+      </PageBody>
+    )
+  }
   const hue = model.hue
   return (
     <PageBody width={board ? 'wide' : 'form'} data-habits-page>
       <PageHeader title={t('Habits')} help="habits" meta={progressText(model.progress, true)}
-        actions={<Button variant="primary" size="sm" icon="plus" onClick={() => openHabitForm()} data-new-habit>{t('New habit')}</Button>} />
+        actions={(
+          <div className="flex items-center gap-2">
+            <HabitsTabs tab="habits" />
+            <Button variant="primary" size="sm" icon="plus" onClick={() => openHabitForm()} data-new-habit>{t('New habit')}</Button>
+          </div>
+        )} />
+      <ActivityChips tasks={activities.activities} today={today} />
       {model.count === 0 && model.graduated.length === 0 && (
         <section className="py-8" data-habit-starters>
           <div className="mb-6 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">

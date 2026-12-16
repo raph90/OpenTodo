@@ -1,7 +1,8 @@
 // Live local data for Goals (OpenSpec change goals): reads goals, links, metric
 // entries, tasks, projects and labels through lib hooks and evaluates progress offline.
 import { useEffect, useMemo } from 'react'
-import { useAllLabels, useAllProjects, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows, useMeasureRows } from '../../lib/localData'
+import { useAllLabels, useAllProjects, useEffectRows, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows, useHabitTallies, useMeasureRows } from '../../lib/localData'
+import { activityReadings } from '../../lib/activities'
 import { goalEntries, withMeasureUnits } from '../../lib/measures'
 import { needsUpgrade, upgradeGoalMeasures } from '../../lib/measureUpgrade'
 import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
@@ -14,24 +15,31 @@ const EMPTY_TASKS: Task[] = []
 export function useGoalsModel(today: string) {
   const goalRows = useGoalRows()
   const links = useGoalLinkRows()
-  const rawEntries = useGoalMetricEntryRows()
+  const recorded = useGoalMetricEntryRows()
   const measures = useMeasureRows()
+  const effects = useEffectRows()
+  const tallies = useHabitTallies()
   // A goal on a measure reads in the measure's current unit and format.
   const goals = useMemo(() => withMeasureUnits(goalRows, measures), [goalRows, measures])
   // Each goal reads its measure's readings (measures D1); the scorers select them by goal_id.
   // A goal that kept its own entries gets a measure made from them (measures D3).
-  const upgrade = needsUpgrade(goals, rawEntries)
-  useEffect(() => { if (upgrade) void upgradeGoalMeasures() }, [upgrade, goals, rawEntries])
+  const upgrade = needsUpgrade(goals, recorded)
+  useEffect(() => { if (upgrade) void upgradeGoalMeasures() }, [upgrade, goals, recorded])
   const projects = useAllProjects()
   const labels = useAllLabels()
   const tasks = useLiveTasks() ?? EMPTY_TASKS
   const allTasks = useTasksOfEveryWorkspace() ?? tasks
   const habitOpts = useHabitOptions()
+  // Counted measures add what their activities' logs move (activities D4), worked out here, never stored.
+  const rawEntries = useMemo(() => {
+    const extra = activityReadings(measures, effects, allTasks, tallies)
+    return extra.length ? [...recorded, ...extra] : recorded
+  }, [recorded, measures, effects, allTasks, tallies])
   const entries = useMemo(() => goalEntries(goals, rawEntries, measures, { tasks: allTasks, today, opts: habitOpts }), [goals, rawEntries, measures, allTasks, today, habitOpts])
 
   const ctx = useMemo<GoalEvalContext>(() => ({
-    goals, links, entries, tasks, allTasks, projects, labels, habitOpts,
-  }), [goals, links, entries, tasks, allTasks, projects, labels, habitOpts])
+    goals, links, entries, tasks, allTasks, projects, labels, habitOpts, effects,
+  }), [goals, links, entries, tasks, allTasks, projects, labels, habitOpts, effects])
   const live = useMemo(() => goals.filter((g) => !g.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)), [goals])
   const open = useMemo(() => live.filter((g) => !g.done_at), [live])
   const completed = useMemo(() => live.filter((g) => g.done_at > 0), [live])
@@ -43,5 +51,5 @@ export function useGoalsModel(today: string) {
 
   const evaluate = (goal: Goal, period: GoalPeriod = 'whole'): GoalEvaluation => evaluateGoal(goal, ctx, period, today)
 
-  return { goals: live, open, completed, pinnedToToday, habitLinked, links, entries, rawEntries, measures, ctx, evaluate }
+  return { goals: live, open, completed, pinnedToToday, habitLinked, links, entries, rawEntries, measures, effects, ctx, evaluate }
 }

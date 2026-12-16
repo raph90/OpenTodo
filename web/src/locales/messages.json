@@ -1023,15 +1023,30 @@
   "Active, {n} failed in a row": [
     "web/src/lib/webhooks.ts"
   ],
+  "Activities": [
+    "web/src/app/habits/HabitsScreen.tsx",
+    "web/src/app/habits/activities/ActivityChips.tsx",
+    "web/src/app/habits/activities/ActivityPage.tsx",
+    "web/src/phone/screens/PhoneHabits.tsx"
+  ],
   "Activity": [
     "web/src/app/FeedView.tsx",
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/WorkspaceControl.tsx",
     "web/src/app/assistant/blocks/ActivityBlock.tsx",
+    "web/src/app/habits/activities/ActivityPage.tsx",
+    "web/src/app/habits/activities/EffectsEditor.tsx",
+    "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/menus/useProjectMenu.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",
     "web/src/lib/assistantBlocks.ts"
+  ],
+  "Activity and amount": [
+    "web/src/app/habits/activities/LogActivityHost.tsx"
+  ],
+  "Activity not found": [
+    "web/src/app/habits/activities/ActivityPage.tsx"
   ],
   "Ada · yesterday": [
     "web/src/app/themes/ThemePreview.tsx"
@@ -1044,6 +1059,8 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/habits/HabitPlace.tsx",
+    "web/src/app/habits/activities/EffectsEditor.tsx",
+    "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx",
     "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/palette/modes.ts",
@@ -1908,13 +1925,22 @@
   ],
   "Amount": [
     "web/src/app/goals/MeasurePage.tsx",
-    "web/src/app/habits/AmountDialog.tsx"
+    "web/src/app/habits/AmountDialog.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx"
   ],
   "Amount ({unit})": [
-    "web/src/app/habits/AmountDialog.tsx"
+    "web/src/app/habits/AmountDialog.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx"
   ],
   "Amount per day": [
     "web/src/app/habits/HabitForm.tsx"
+  ],
+  "Amount per unit": [
+    "web/src/app/habits/activities/EffectsEditor.tsx",
+    "web/src/app/habits/activities/GoalEffectsField.tsx"
+  ],
+  "Amount per unit of {name}": [
+    "web/src/app/habits/activities/GoalEffectsField.tsx"
   ],
   "An AI app or agent changes tasks only through its tools, while you and the server owner allow it.": [
     "web/src/app/TokensSection.tsx"
@@ -2649,6 +2675,9 @@
     "web/src/app/habits/HabitSection.tsx",
     "web/src/app/habits/habitText.ts"
   ],
+  "Back to Activities": [
+    "web/src/app/habits/activities/ActivityPage.tsx"
+  ],
   "Back to Appearance": [
     "web/src/app/themes/ThemeEditor.tsx"
   ],
@@ -3221,6 +3250,9 @@
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
+    "web/src/app/habits/activities/ActivityForm.tsx",
+    "web/src/app/habits/activities/LogActivityHost.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/locations/LocationEditor.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/noteCommentsView.tsx",
@@ -3572,6 +3604,9 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/rules/RuleFields.tsx"
   ],
+  "Choose a measure or goal…": [
+    "web/src/app/habits/activities/EffectsEditor.tsx"
+  ],
   "Choose a member": [
     "web/src/app/WorkspaceGeneral.tsx"
   ],
@@ -3627,6 +3662,10 @@
   ],
   "Choose a workspace": [
     "web/src/app/filter/ConditionEditor.tsx"
+  ],
+  "Choose an activity…": [
+    "web/src/app/habits/activities/EffectsEditor.tsx",
+    "web/src/app/habits/activities/GoalEffectsField.tsx"
   ],
   "Choose an archive…": [
     "web/src/app/RestoreSection.tsx"
@@ -3722,7 +3761,8 @@
     "web/src/lib/shortcuts.ts"
   ],
   "Choose today or an earlier day": [
-    "web/src/app/goals/MeasurePage.tsx"
+    "web/src/app/goals/MeasurePage.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx"
   ],
   "Choose what {title} waits for": [
     "web/src/app/palette/registry.ts"
@@ -4662,6 +4702,9 @@
     "web/src/app/AuthScreen.tsx",
     "web/src/app/WorkspaceInviteScreen.tsx"
   ],
+  "Create activity": [
+    "web/src/app/habits/activities/ActivityForm.tsx"
+  ],
   "Create an account": [
     "web/src/app/ProjectInviteScreen.tsx",
     "web/src/app/WorkspaceInviteScreen.tsx"
@@ -4967,6 +5010,9 @@
   "Daily target (optional)": [
     "web/src/app/habits/HabitForm.tsx"
   ],
+  "Daily totals": [
+    "web/src/app/habits/activities/ActivityPage.tsx"
+  ],
   "Dairy and eggs": [
     "web/src/lib/aisles/index.ts"
   ],
@@ -5068,6 +5114,7 @@
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/lib/shortcuts.ts"
@@ -5131,7 +5178,7 @@
   "Days of the week": [
     "web/src/app/habits/HabitForm.tsx"
   ],
-  "Days since a habit": [
+  "Days since a habit or activity": [
     "web/src/app/goals/MeasureForm.tsx"
   ],
   "Days to keep audit events": [
@@ -5297,6 +5344,7 @@
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/task-detail/CommentsTab.tsx",
     "web/src/app/task-detail/TaskActionsMenu.tsx",
@@ -5444,6 +5492,11 @@
   "Delete “{text}”": [
     "web/src/app/assistant/MemorySettings.tsx"
   ],
+  "Deleted": [
+    "web/src/app/habits/activities/EffectsEditor.tsx",
+    "web/src/app/habits/activities/GoalEffectsField.tsx",
+    "web/src/app/habits/activities/effectText.ts"
+  ],
   "Deleted / restored": [
     "web/src/lib/activity.ts"
   ],
@@ -5474,6 +5527,7 @@
   "Deleted {title}": [
     "web/src/app/calendar/eventActions.ts",
     "web/src/app/goals/MeasurePage.tsx",
+    "web/src/lib/activityActions.ts",
     "web/src/lib/measureActions.ts"
   ],
   "Deletes earlier (superseded) versions of your titles, descriptions and names from the server's history, including any plaintext from before encryption was on. Revision history for those fields is gone afterwards. Backups made before now, and copies of the database, may still contain plaintext: delete them if that matters to you.": [
@@ -6139,12 +6193,16 @@
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
+    "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/profile/ProfileSection.tsx",
     "web/src/app/task-detail/CommentsTab.tsx",
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/app/task-list/RowActionCluster.tsx",
     "web/src/app/task-list/RowSwipe.tsx",
     "web/src/app/themes/YourThemes.tsx"
+  ],
+  "Edit activity": [
+    "web/src/app/habits/activities/ActivityForm.tsx"
   ],
   "Edit as text": [
     "web/src/app/views/ViewToolbar.tsx"
@@ -6591,6 +6649,11 @@
   "Enter an address that starts with https://, http:// or mailto:.": [
     "web/src/app/LinkDialog.tsx"
   ],
+  "Enter an amount greater than zero": [
+    "web/src/app/habits/activities/ActivityForm.tsx",
+    "web/src/app/habits/activities/LogActivityHost.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx"
+  ],
   "Enter an amount other than zero": [
     "web/src/app/goals/MeasurePage.tsx"
   ],
@@ -6632,6 +6695,9 @@
   ],
   "Enter your encryption passphrase to restore the key record.": [
     "web/src/lib/e2ee.ts"
+  ],
+  "Enter zero or more": [
+    "web/src/app/habits/activities/LogDialog.tsx"
   ],
   "Entered by hand": [
     "web/src/app/goals/GoalForm.tsx"
@@ -7797,6 +7863,9 @@
     "web/src/app/ProjectsView.tsx",
     "web/src/app/SidebarProjects.tsx"
   ],
+  "From activities": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "From address": [
     "web/src/app/OutgoingEmailPanel.tsx"
   ],
@@ -8348,7 +8417,6 @@
     "web/src/app/filter/conditionText.ts",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
-    "web/src/app/goals/MeasureForm.tsx",
     "web/src/lib/assistantBlocks.ts",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -8361,6 +8429,9 @@
   ],
   "Habit graduated": [
     "web/src/lib/habitActions.ts"
+  ],
+  "Habit or activity": [
+    "web/src/app/goals/MeasureForm.tsx"
   ],
   "Habit resumed": [
     "web/src/lib/habitActions.ts"
@@ -8395,6 +8466,9 @@
   ],
   "Habits is on.": [
     "web/src/app/habits/HabitSection.tsx"
+  ],
+  "Habits space": [
+    "web/src/app/habits/HabitsScreen.tsx"
   ],
   "Habits, Goals, Time sectors, Billing and other optional features": [
     "web/src/app/settingsSections.ts"
@@ -8581,6 +8655,7 @@
     "web/src/app/assistant/AssistantPage.tsx",
     "web/src/app/assistant/AssistantPanel.tsx",
     "web/src/app/goals/MeasurePage.tsx",
+    "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/menus/useProjectMenu.tsx",
     "web/src/app/routines/RoutineEditor.tsx",
     "web/src/app/routines/RoutinesView.tsx"
@@ -8640,6 +8715,9 @@
   ],
   "How a task opens from a list, on all your devices.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "How activities work": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "How dates and times look and where weeks start, on all your devices.": [
     "web/src/lib/settingsCopy.ts"
@@ -10435,6 +10513,11 @@
   "Locked on this device": [
     "web/src/app/EncryptionPanel.tsx"
   ],
+  "Log": [
+    "web/src/app/habits/activities/ActivityPage.tsx",
+    "web/src/app/habits/activities/LogActivityHost.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx"
+  ],
   "Log a habit": [
     "web/src/lib/rules/sentence.ts"
   ],
@@ -10446,6 +10529,12 @@
     "web/src/app/palette/registry.ts",
     "web/src/app/surfaces/listParts.ts",
     "web/src/app/task-list/ListGroups.tsx"
+  ],
+  "Log activity": [
+    "web/src/app/habits/activities/LogActivityHost.tsx"
+  ],
+  "Log activity…": [
+    "web/src/app/palette/registry.ts"
   ],
   "Log as": [
     "web/src/lib/rules/sentence.ts"
@@ -10473,14 +10562,27 @@
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
+  "Log things whenever they happen, such as a takeaway or a coffee.": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
+  "Log {amount} {title}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
+    "web/src/app/habits/activities/ActivityChips.tsx"
+  ],
   "Log {habit} as {state} on {date}": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "Log {title}": [
+    "web/src/app/habits/activities/LogDialog.tsx"
   ],
   "Logged as done": [
     "web/src/app/palette/addFromBar.ts"
   ],
   "Logged as time on this task": [
     "web/src/app/focus/FocusParts.tsx"
+  ],
+  "Logged {amount} {title}": [
+    "web/src/lib/activityActions.ts"
   ],
   "Logo": [
     "web/src/lib/settingsCopy.ts"
@@ -11069,6 +11171,9 @@
   "More than 30 days ago": [
     "web/src/app/notes/NoteSearchField.tsx"
   ],
+  "More than one activity matches: {names}": [
+    "web/src/app/habits/activities/LogActivityHost.tsx"
+  ],
   "More theme actions": [
     "web/src/app/themes/ThemeEditor.tsx"
   ],
@@ -11393,7 +11498,9 @@
     "web/src/app/assistant/blocks/ProposalShapes.tsx"
   ],
   "Moves": [
-    "web/src/app/calendar/ReplanPreview.tsx"
+    "web/src/app/calendar/ReplanPreview.tsx",
+    "web/src/app/habits/activities/ActivityPage.tsx",
+    "web/src/app/habits/activities/EffectsEditor.tsx"
   ],
   "Moves to {date}": [
     "web/src/app/review/CarryOver.tsx"
@@ -11440,6 +11547,7 @@
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/goals/MeasureForm.tsx",
+    "web/src/app/habits/activities/ActivityForm.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/profile/ProfileSection.tsx",
     "web/src/app/routines/RoutineEditor.tsx",
@@ -11551,6 +11659,11 @@
   ],
   "New accounts through {name} can be created without a confirmed email address. Keep this on only if people cannot choose their own address at {name}. An account created under someone else’s address can be deleted in Users and invitations.": [
     "web/src/app/SsoPanel.tsx"
+  ],
+  "New activity": [
+    "web/src/app/habits/HabitsScreen.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
+    "web/src/app/habits/activities/ActivityForm.tsx"
   ],
   "New address": [
     "web/src/app/EmailInboxPanel.tsx"
@@ -11870,6 +11983,12 @@
   ],
   "No accounts": [
     "web/src/app/UsersPanel.tsx"
+  ],
+  "No activities yet": [
+    "web/src/app/habits/activities/GoalEffectsField.tsx"
+  ],
+  "No activity is called {name}": [
+    "web/src/app/habits/activities/LogActivityHost.tsx"
   ],
   "No activity matches these filters.": [
     "web/src/app/FeedView.tsx",
@@ -13873,6 +13992,7 @@
     "web/src/app/task-detail/FieldsGroup.tsx"
   ],
   "Open {title}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/palette/registry.ts"
   ],
   "OpenTodo Dark": [
@@ -15824,6 +15944,8 @@
     "web/src/app/ShareCapture.tsx",
     "web/src/app/ShareDialog.tsx",
     "web/src/app/WorkspaceMembers.tsx",
+    "web/src/app/habits/activities/EffectsEditor.tsx",
+    "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/app/quickadd/PendingFiles.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx",
@@ -15873,6 +15995,9 @@
   ],
   "Removed label": [
     "web/src/app/RuleEditor.tsx"
+  ],
+  "Removed the effect": [
+    "web/src/lib/activityActions.ts"
   ],
   "Removed this turn: {title}": [
     "web/src/lib/assistantAmend.ts"
@@ -16742,6 +16867,8 @@
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
+    "web/src/app/habits/activities/ActivityForm.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/locations/LocationEditor.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/notes/NotesStream.tsx",
@@ -19050,6 +19177,9 @@
   ],
   "Take {title} out of the slot": [
     "web/src/app/calendar/SlotDetails.tsx"
+  ],
+  "Takeaway": [
+    "web/src/app/habits/activities/ActivityForm.tsx"
   ],
   "Taken from OPENTODO_BASE_URL.": [
     "web/src/app/SsoPanel.tsx"
@@ -21754,6 +21884,7 @@
     "web/src/app/goals/GoalChart.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitsOverview.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/app/notes/NotesStream.tsx",
     "web/src/app/palette/registry.ts",
@@ -21795,6 +21926,9 @@
   ],
   "Today {value}": [
     "web/src/app/goals/GoalChart.tsx"
+  ],
+  "Today {value} / {target}": [
+    "web/src/app/goals/GoalPage.tsx"
   ],
   "Today's note": [
     "web/src/app/Sidebar.tsx",
@@ -22407,7 +22541,8 @@
   "Unit": [
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/MeasureForm.tsx",
-    "web/src/app/habits/HabitForm.tsx"
+    "web/src/app/habits/HabitForm.tsx",
+    "web/src/app/habits/activities/ActivityForm.tsx"
   ],
   "Unknown": [
     "web/src/app/NotificationsSettings.tsx"
@@ -22991,6 +23126,9 @@
   ],
   "Using": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "Usual amount": [
+    "web/src/app/habits/activities/ActivityForm.tsx"
   ],
   "VS Code theme": [
     "web/src/app/themes/YourThemes.tsx"
@@ -23744,6 +23882,7 @@
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/auditFormat.ts",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/app/notes/NotesStream.tsx",
     "web/src/app/review/StatsView.tsx",
@@ -24558,6 +24697,9 @@
   "changed {fields}": [
     "web/src/lib/activity.ts"
   ],
+  "choc 45g": [
+    "web/src/app/habits/activities/LogActivityHost.tsx"
+  ],
   "choose": [
     "web/src/app/routines/words.tsx"
   ],
@@ -25023,6 +25165,9 @@
   ],
   "full access": [
     "web/src/lib/assistants.ts"
+  ],
+  "g": [
+    "web/src/app/habits/activities/ActivityForm.tsx"
   ],
   "gitlab.com or the address of your own instance.": [
     "web/src/app/IssueEditor.tsx"
@@ -26670,6 +26815,9 @@
   ],
   "{agent} works in {project}": [
     "web/src/app/AgentAccountsSection.tsx"
+  ],
+  "{amount} in the last 4 weeks": [
+    "web/src/app/habits/activities/ActivityPage.tsx"
   ],
   "{amount} of {goal}": [
     "web/src/app/habits/habitText.ts",
@@ -28439,8 +28587,17 @@
   "{title} today at": [
     "web/src/app/habits/HabitPlace.tsx"
   ],
+  "{title} total": [
+    "web/src/app/habits/activities/LogDialog.tsx"
+  ],
   "{title} {from} moved to {time}": [
     "web/src/app/habits/HabitPlace.tsx"
+  ],
+  "{title} ×{count}": [
+    "web/src/app/goals/MetricHistory.tsx"
+  ],
+  "{title} ×{count} · {amount}": [
+    "web/src/app/goals/MeasurePage.tsx"
   ],
   "{title}, open task": [
     "web/src/app/Briefing.tsx"
@@ -28453,6 +28610,9 @@
   ],
   "{title}, {kind, select, note {note} task {task} other {project}}, {ring, select, centre {in the centre} direct {linked directly} other {two steps away}}": [
     "web/src/app/connections/ConnectionsGraph.tsx"
+  ],
+  "{title}: {amount}": [
+    "web/src/lib/activityActions.ts"
   ],
   "{today} today": [
     "web/src/app/WorkspaceControl.tsx"

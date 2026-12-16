@@ -33,6 +33,12 @@ type Reading struct {
 	Mode      string  `json:"mode,omitempty"`
 	Note      string  `json:"note,omitempty"`
 	CreatedAt int64   `json:"created_at"`
+	// Activity, ActivityID and Count mark a reading worked out from an
+	// activity's logs (activities D4): its title, id and day total. Such a
+	// reading is never stored and never edited.
+	Activity   string  `json:"activity,omitempty"`
+	ActivityID string  `json:"activity_id,omitempty"`
+	Count      float64 `json:"count,omitempty"`
 }
 
 // Sort orders readings oldest first: by date, then when they were recorded.

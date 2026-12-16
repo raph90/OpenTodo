@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { createMeasure, updateMeasure, type MeasureInput } from '../../lib/measureActions'
 import { AUTO_SOURCES, SCOPED_SOURCES } from '../../lib/measures'
 import { isOpenHabit } from '../../lib/habits'
+import { isOpenActivity } from '../../lib/activities'
 import { useAllLabels, useAllProjects, useViewRows } from '../../lib/localData'
 import { t } from '../../lib/i18n'
 import type { Measure, Task } from '../../lib/types'
@@ -19,7 +20,7 @@ export function sourceName(source: string): string {
     case 'done7': return t('Tasks completed in the last 7 days')
     case 'share7': return t('Share of the week’s completed tasks')
     case 'minutes7': return t('Time tracked in the last 7 days')
-    case 'since': return t('Days since a habit')
+    case 'since': return t('Days since a habit or activity')
     default: return source
   }
 }
@@ -108,10 +109,10 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
             )}
             {source === 'since' && (
               <div className="grid grid-cols-2 gap-3">
-                <Field label={t('Habit')}>
+                <Field label={t('Habit or activity')}>
                   <Select value={target} onChange={(e) => setTarget(e.target.value)} data-measure-target>
                     <option value="">{t('Choose…')}</option>
-                    {habits.filter((h) => isOpenHabit(h) && !h.deleted_at).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
+                    {habits.filter((h) => (isOpenHabit(h) || isOpenActivity(h)) && !h.deleted_at).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
                   </Select>
                 </Field>
                 <Field label={t('Note contains')}><Input value={match} maxLength={100} onChange={(e) => setMatch(e.target.value)} placeholder={t('Any note')} /></Field>

@@ -1,0 +1,177 @@
+// @vitest-environment happy-dom
+// The Activities tab, an activity's page, the chip row, "Log activity…" and the
+// goal form's "From activities" (OpenSpec change activities, tasks 5.1-5.5).
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { dayTotals } from '../../../lib/activities'
+import { createActivity } from '../../../lib/activityActions'
+import { db } from '../../../lib/db'
+import { setDateTime } from '../../../lib/dates'
+import { setHabitsOn } from '../../../lib/habitPrefs'
+import { loadHelp } from '../../../lib/help'
+import { useHelpRequest } from '../../../lib/helpRequest'
+import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
+import { resetDeviceId } from '../../../lib/ops'
+import type { User } from '../../../lib/types'
+import { click, render, type, waitFor } from '../../../ui/test-utils'
+import { GoalForm } from '../../goals/GoalForm'
+import { commands, type PaletteContext } from '../../palette/registry'
+import HabitsScreen, { storedHabitsTab } from '../HabitsScreen'
+import LogActivityHost from './LogActivityHost'
+
+const today = '2026-12-16'
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 16, 12, 0))
+  await db.delete()
+  await db.open()
+  await db.meta.put({ key: 'userId', value: 'u1' })
+  resetDeviceId()
+  localStorage.clear()
+  storedHabitsTab.set('habits')
+  setDateTime({ date_format: 'day-month', time_format: '24h', week_start: 'mon' }, { order: 'DM', hour12: false, weekStart: 1 })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+  await setHabitsOn(true)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel)
+const total = async (id: string, date = today) => dayTotals(id, await db.habitTallies.toArray()).get(date) ?? 0
+
+it('switches to Activities, and the tab is remembered (5.1)', async () => {
+  const r = await render(<HabitsScreen />)
+  await waitFor(() => !!q('[data-segment="activities"]'), 'the switch')
+  await click(q('[data-segment="activities"]')!)
+  expect(storedHabitsTab.get()).toBe('activities')
+  await r.unmount()
+  const again = await render(<HabitsScreen />)
+  await waitFor(() => !!q('[data-activities-page]'), 'the Activities tab')
+  expect(q('[data-habits-page]')).toBeNull()
+  await again.unmount()
+})
+
+it('a tap logs the usual serving; right-click asks for an amount; a total is editable (5.2)', async () => {
+  const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q(`[data-activity-row="${choc}"]`), 'the row')
+  await click(q(`[data-activity-row="${choc}"] [data-activity-log]`)!)
+  await waitFor(async () => (await total(choc)) === 20, 'one serving')
+  await waitFor(() => q(`[data-activity-row="${choc}"] [data-activity-today]`)?.textContent === '20 g', 'today')
+  q(`[data-activity-row="${choc}"] [data-activity-log]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  await waitFor(() => !!q('[data-activity-amount]'), 'the amount dialog')
+  await type(q<HTMLInputElement>('[data-activity-amount]')!, '45')
+  await click(q('[data-activity-log-save]')!)
+  await waitFor(async () => (await total(choc)) === 65, 'logged 45')
+  await waitFor(() => !!q(`[data-activity-day="${today}"] [data-activity-total="${choc}"]`), 'today group')
+  await click(q(`[data-activity-total="${choc}"]`)!)
+  await type(q<HTMLInputElement>('[data-activity-amount]')!, '30')
+  await click(q('[data-activity-log-save]')!)
+  await waitFor(async () => (await total(choc)) === 30, 'total set')
+  await r.unmount()
+})
+
+it('an empty tab offers the guide (5.2)', async () => {
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activities-help]'), 'the guide link')
+  await r.unmount()
+})
+
+it('adds "+£14 Takeaway spend" on the page; a deleted target reads Deleted (5.3)', async () => {
+  const takeaway = await createActivity({ title: 'Takeaway', unit: '', serving: 1 })
+  const spend = await createMeasure({ title: 'Takeaway spend', unit: '£', kind: 'counted', format: 'number', places: 0, direction: 'down' })
+  await createMeasure({ title: 'Weight', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'down' })
+  const r = await render(<HabitsScreen activity={takeaway} />)
+  await waitFor(() => !!q('[data-effect-target]'), 'the editor')
+  const options = [...q<HTMLSelectElement>('[data-effect-target]')!.options].map((o) => o.textContent)
+  expect(options).toEqual(['Choose a measure or goal…', 'Takeaway spend'])
+  const sel = q<HTMLSelectElement>('[data-effect-target]')!
+  sel.value = `measure:${spend}`
+  sel.dispatchEvent(new Event('change', { bubbles: true }))
+  await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '14')
+  await click(q('[data-effect-add]')!)
+  await waitFor(() => q('[data-effect-text]')?.textContent === 'Takeaway spend' && q<HTMLInputElement>('[data-effect] input')?.value === '14', 'the effect')
+  await r.unmount()
+  const tab = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => q(`[data-activity-row="${takeaway}"] [data-activity-effects]`)?.textContent === '+£14 Takeaway spend', 'the line')
+  await deleteMeasure({ id: spend, title: 'Takeaway spend' })
+  await waitFor(() => q(`[data-activity-row="${takeaway}"] [data-activity-effects]`)?.textContent === '+£14 Deleted', 'deleted target')
+  await tab.unmount()
+})
+
+it('the chip row shows only with activities, and logs a serving (5.4)', async () => {
+  const r = await render(<HabitsScreen />)
+  await waitFor(() => !!q('[data-habits-page]'), 'the Habits screen')
+  expect(q('[data-activity-chips]')).toBeNull()
+  const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+  await waitFor(() => !!q(`[data-activity-chip="${coffee}"]`), 'the chip')
+  await click(q(`[data-activity-chip="${coffee}"]`)!)
+  await waitFor(async () => (await total(coffee)) === 1, 'logged')
+  await r.unmount()
+})
+
+it('"Log activity…" has no shortcut, logs "choc 45g" and names an ambiguous match (5.4)', async () => {
+  const user = { id: 'u1', email: 'a@example.com', name: 'Ada', role: 'owner', created_at: 0 } as unknown as User
+  const ctx: PaletteContext = { route: { view: 'inbox' }, user, today, list: null, filterQuery: null, query: '', vimEnabled: false, showShortcuts: () => {}, focusQuickAdd: () => false, habits: true }
+  const cmd = commands(ctx).find((c) => c.id === 'activity:log')!
+  expect(cmd.label).toBe('Log activity…')
+  expect(cmd.shortcut).toBeUndefined()
+  const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+  await createActivity({ title: 'Chores', unit: '', serving: 1 })
+  const r = await render(<LogActivityHost />)
+  await waitFor(() => !q<HTMLButtonElement>('[data-log-activity-form] button[type="submit"]')!.disabled || !!q('[data-log-activity-ready]'), 'loaded')
+  await type(q<HTMLInputElement>('[data-log-activity-input]')!, 'ch 1')
+  await click(q('[data-log-activity-form] button[type="submit"]')!)
+  await waitFor(() => !!q('[data-log-activity-error]'), 'an error')
+  expect(q('[data-log-activity-error]')!.textContent).toBe('More than one activity matches: Chocolate, Chores')
+  await type(q<HTMLInputElement>('[data-log-activity-input]')!, 'choc 45g')
+  await click(q('[data-log-activity-form] button[type="submit"]')!)
+  await waitFor(async () => (await total(choc)) === 45, 'logged')
+  await r.unmount()
+})
+
+it('creates "≤ 600 treat kcal a day" from Chocolate in the goal form (5.5)', async () => {
+  const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+  const tasks = await db.tasks.toArray()
+  const r = await render(<GoalForm goals={[]} habits={tasks} today={today} onClose={() => {}} />)
+  await type(q<HTMLInputElement>('[data-goal-title]')!, 'Treat kcal')
+  const kind = q<HTMLSelectElement>('[data-goal-metric-kind]')!
+  kind.value = 'average'
+  kind.dispatchEvent(new Event('change', { bubbles: true }))
+  await waitFor(() => !!q('[data-goal-average]'), 'average settings')
+  await click(q('[data-segment="activities"]')!)
+  const sel = q<HTMLSelectElement>('[data-goal-effect-activity]')!
+  sel.value = choc
+  sel.dispatchEvent(new Event('change', { bubbles: true }))
+  await type(q<HTMLInputElement>('[data-goal-effect-amount]')!, '5.3')
+  await click(q('[data-goal-effect-add]')!)
+  await waitFor(() => !!q(`[data-goal-effect="${choc}"]`), 'the draft row')
+  expect(await db.effects.count()).toBe(0)
+  await click(q('[data-segment="below"]')!)
+  await type(q<HTMLInputElement>('[data-goal-metric-start]')!, '1200')
+  await type(q<HTMLInputElement>('[data-goal-metric-target]')!, '600')
+  await click(q('[data-goal-save]')!)
+  await waitFor(async () => (await db.goals.count()) === 1 && (await db.effects.count()) === 1, 'saved')
+  const goal = (await db.goals.toArray())[0]
+  expect(goal).toMatchObject({ metric_kind: 'average', metric_source: 'activities', metric_target: 600, metric_direction: 'below' })
+  expect((await db.effects.toArray())[0]).toMatchObject({ source_id: choc, target_kind: 'goal', target_id: goal.id, amount: 5.3 })
+  await r.unmount()
+})
+
+it("? on the Activities tab and an activity's page opens the Activities guide (7.1)", async () => {
+  const { bundle } = await loadHelp()
+  expect(bundle.screens.activities?.page).toBe('activities')
+  let asked: string | undefined
+  function Probe() { asked = useHelpRequest()?.screen; return null }
+  const id = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+  for (const ui of [<HabitsScreen key="tab" tab="activities" />, <HabitsScreen key="page" activity={id} />]) {
+    asked = undefined
+    const r = await render(<><Probe />{ui}</>)
+    await waitFor(() => !!q('button[data-help-screen="activities"]'), 'the Help action')
+    await click(q('button[data-help-screen="activities"]')!)
+    await waitFor(() => asked === 'activities', 'the guide asked for')
+    await r.unmount()
+  }
+})

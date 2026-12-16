@@ -159,7 +159,8 @@ func (w *World) inboxRule() func(opsync.Entity) bool {
 	}
 	of := func(t opsync.Entity) inbox.Task {
 		return inbox.Task{ProjectID: t.String("project_id"), HasDue: dueDateOf(t) != "", Start: t.String("start"),
-			Completed: t.Number("completed_at") != 0, Deleted: t.Deleted(), ParentID: t.String("parent_id"), Sector: t.String("sector")}
+			Completed: t.Number("completed_at") != 0, Deleted: t.Deleted(), ParentID: t.String("parent_id"), Sector: t.String("sector"),
+			Activity: habits.IsActivity(t)}
 	}
 	parentOf := func(id string) (inbox.Task, bool) {
 		p, ok := byID[id]

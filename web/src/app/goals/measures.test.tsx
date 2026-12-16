@@ -8,6 +8,7 @@ import { setGoalsOn } from '../../lib/goalPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
 import { createMeasure, recordReading } from '../../lib/measureActions'
+import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
 import { mutate, resetDeviceId } from '../../lib/ops'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import { GoalForm } from './GoalForm'
@@ -156,6 +157,19 @@ it('opens the Measures guide from the tab and from a measure\'s page', async () 
     await waitFor(() => asked === 'measures', 'the guide asked for')
     await r.unmount()
   }
+})
+
+it('a counted measure adds its activities: Takeaway spend £56, with a line per activity and day (activities 4.2)', async () => {
+  const spend = await createMeasure({ title: 'Takeaway spend', unit: '£', kind: 'counted', format: 'number', places: 0, direction: 'down' })
+  const takeaway = await createActivity({ title: 'Takeaway', unit: '', serving: 1 })
+  await addEffect(takeaway, { kind: 'measure', id: spend }, 14)
+  for (const date of ['2026-01-26', '2026-01-28', '2026-01-28', '2026-01-30']) await logActivity(takeaway, undefined, { date, today: '2026-02-01' })
+  const r = await render(<MeasurePage id={spend} />)
+  await waitFor(() => q('[data-measure-now]')?.textContent === '£56', 'the value')
+  const line = q(`[data-activity-reading="${takeaway}"]`)!
+  expect([...document.querySelectorAll('[data-activity-reading]')].map((x) => x.textContent)).toEqual(['Takeaway ×1 · +£14', 'Takeaway ×2 · +£28', 'Takeaway ×1 · +£14'])
+  expect(line.closest('li')!.querySelector('button')).toBeNull()
+  await r.unmount()
 })
 
 it('a note-only correction keeps a value another device changed meanwhile (PR #78 review)', async () => {

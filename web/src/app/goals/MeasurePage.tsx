@@ -2,6 +2,7 @@
 // goals that read it, its chart and its history with corrections, and one input
 // to record a reading (Add or Set on a counted measure). An automatic measure and
 // a habit number are recorded by OpenTodo, so they have no input.
+import { amountText, isActivityReading } from '../../lib/activities'
 import { useState, type FormEvent } from 'react'
 import { addDaysISO, formatShort } from '../../lib/dates'
 import { measureChart } from '../../lib/goalChart'
@@ -125,9 +126,16 @@ function History({ m, readings, today, editable }: { m: Shown; readings: readonl
             {editing === r.id ? <EditReading m={m} reading={r} today={today} close={() => setEditing(null)} /> : (
               <div className="flex min-h-8 items-center gap-3 text-meta">
                 <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(r.date ?? '')}</span>
-                <span className="font-medium tabular-nums text-default">{readingText(m, r)}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{r.note}</span>
-                {editable
+                {isActivityReading(r) ? (
+                  // Worked out from an activity's logs (activities D4): change the activity's day total to change it.
+                  <span className="min-w-0 flex-1 truncate tabular-nums text-default" data-activity-reading={r.activity.id}>
+                    {t('{title} ×{count} · {amount}', { title: r.activity.title, count: amountText(r.activity.count, ''), amount: readingText(m, r) })}
+                  </span>
+                ) : <>
+                  <span className="font-medium tabular-nums text-default">{readingText(m, r)}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted">{r.note}</span>
+                </>}
+                {isActivityReading(r) ? null : editable
                   ? <Button type="button" size="sm" variant="ghost" disabled={editing !== null} onClick={() => setEditing(r.id)}>{t('Edit')}</Button>
                   : <Button type="button" size="sm" variant="ghost" onClick={() => act(deleteReading(r.id).then((undo) => showUndoToast(t('Deleted the reading'), undo)))}>{t('Delete')}</Button>}
               </div>
