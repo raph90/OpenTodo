@@ -9,8 +9,9 @@ import { TrendPair } from '../TrendChange'
 import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { averageSettings } from '../../lib/goalAverage'
+import { activityGoalValues } from '../../lib/activities'
 import { goalHistory, isHabitNumber } from '../../lib/measures'
-import { subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
+import { metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
@@ -68,6 +69,10 @@ export function GoalPage({ id }: { id: string }) {
   // An Average goal shows its value against its target, and Achieving or Behind (goal-average-metric D5).
   const average = averageSettings(goal)
   const metricItem = ev.items.find((i) => i.kind === 'metric')
+  // From activities: today's value against the target, above the Average (activities spec: Average goals from activities).
+  const todayFromActivities = average?.source === 'activities'
+    ? (activityGoalValues(goal.id, model.effects, model.ctx.allTasks ?? model.ctx.tasks, [...(model.ctx.habitOpts?.tallies ?? [])]).get(today)?.[0] ?? 0)
+    : null
   const fromHabit = average?.source === 'habit' ? (model.ctx.allTasks ?? model.ctx.tasks).find((x) => x.id === average.habitId && !x.deleted_at) : undefined
 
   return (
@@ -104,6 +109,11 @@ export function GoalPage({ id }: { id: string }) {
           {average && metricItem?.average ? (
             <>
               <dd className="text-display tabular-nums text-strong" data-goal-progress>{metricItem.average.detail}</dd>
+              {todayFromActivities !== null && (
+                <span className="text-meta tabular-nums text-default" data-goal-today>
+                  {t('Today {value} / {target}', { value: Math.round(todayFromActivities).toLocaleString(), target: metricDisplay(goal, goal.metric_target ?? 0) })}
+                </span>
+              )}
               <span className="text-meta tabular-nums text-muted">{pct}%</span>
               <TrendPair trends={trends} />
             </>
@@ -186,7 +196,7 @@ export function GoalPage({ id }: { id: string }) {
 
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />
-        : goal.metric_kind && !isHabitNumber(goal.metric_measure_id) && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today}
+        : average?.source !== 'activities' && goal.metric_kind && !isHabitNumber(goal.metric_measure_id) && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today}
           recordable={model.measures.find((m) => m.id === goal.metric_measure_id)?.kind !== 'automatic'} />}
 
       {subGoals.length > 0 && (

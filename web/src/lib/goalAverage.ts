@@ -5,11 +5,13 @@ import { addDaysISO } from './dates'
 import { dayValuesOf } from './habitNotes'
 import { amountsOf, habitDays, habitGoal, measureUnit, periodStart, type HabitOptions } from './habits'
 import { lineageOf } from './lineage'
-import type { Goal, GoalMetricEntry, Task } from './types'
+import { activityGoalValues } from './activities'
+import type { Goal, GoalMetricEntry, Task, Effect } from './types'
 
 export interface AverageSettings {
   /** Entered by hand, or read from a habit's days. */
-  source: 'entries' | 'habit'
+  /** Hand entries, a habit's numbers, or the activities with an effect on the goal (activities D4). */
+  source: 'entries' | 'habit' | 'activities'
   habitId: string | null
   group: 'day' | 'week'
   combine: 'sum' | 'mean'
@@ -44,12 +46,14 @@ export function averageSettings(goal: Goal): AverageSettings | null {
     // Average of entries scored the distance from its start, so a target under the start was "below".
     return { source: 'entries', habitId: null, group: 'day', combine: 'mean', fill: null, windowWeeks: 0, target, direction: goal.metric_direction === 'below' || target < start ? 'below' : 'above', start }
   }
+  const source = goal.metric_source === 'habit' && goal.metric_habit_id ? 'habit' : goal.metric_source === 'activities' ? 'activities' : 'entries'
   return {
-    source: goal.metric_source === 'habit' && goal.metric_habit_id ? 'habit' : 'entries',
+    source,
     habitId: goal.metric_habit_id ?? null,
     group: goal.metric_group === 'week' ? 'week' : 'day',
     combine: goal.metric_combine === 'sum' ? 'sum' : 'mean',
-    fill: goal.metric_fill ?? null,
+    // A day with no logs counts as 0 for activities (spec: Average goals from activities).
+    fill: goal.metric_fill ?? (source === 'activities' ? 0 : null),
     windowWeeks: Math.max(0, Math.floor(goal.metric_window_weeks)),
     target,
     direction: goal.metric_direction === 'below' ? 'below' : 'above',
@@ -240,8 +244,9 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
 }
 
 /** The goal's values and the days its habit repeats, by its settings. Null for a habit source whose habit is gone. */
-export function averageSource(goal: Goal, s: AverageSettings, ctx: { entries: readonly GoalMetricEntry[]; tasks: readonly Task[]; habitOpts?: HabitOptions }, today: string): HabitSource | null {
+export function averageSource(goal: Goal, s: AverageSettings, ctx: { entries: readonly GoalMetricEntry[]; tasks: readonly Task[]; habitOpts?: HabitOptions; effects?: readonly Effect[] }, today: string): HabitSource | null {
   if (s.source === 'entries') return { values: entryValues(goal.id, ctx.entries), repeats: () => true }
+  if (s.source === 'activities') return { values: activityGoalValues(goal.id, ctx.effects ?? [], ctx.tasks, [...(ctx.habitOpts?.tallies ?? [])]), repeats: () => true }
   const series = ctx.tasks.find((t) => t.id === s.habitId && !t.deleted_at && t.habit)
   if (!series) return null
   // The schedule covers the range averageOf reads: from the goal's start, else the first value.

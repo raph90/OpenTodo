@@ -19,10 +19,10 @@
 
 ## 4. Effects on measures and goals
 
-- [ ] 4.1 `activityAmounts` on web and in `internal/measures`, with `activities.vectors.json` run by both (D4): Savings £3,170, a set value including its day (£3,050), treat kcal 238.5, takeaways £56 a week; `npx vitest run src/lib/activities src/lib/measures` and `go test ./internal/measures` pass
-- [ ] 4.2 Counted measures include activity amounts in value, chart, change and history ("Takeaway ×2 · +£28", not editable); `get_measure` and `ot measures` agree; test on Takeaway spend £56
-- [ ] 4.3 `goalAverage.ts` source `activities` (`metric_source: "activities"`, empty days 0) and the goal page's "Today 420 / 600 kcal" line; tests for ≤ 600 treat kcal a day and ≤ £40 takeaways a week; existing Average tests pass unchanged
-- [ ] 4.4 The `since` source reads tallies too (D5); test: Days since Takeaway reads 6, and a partial amount day counts
+- [x] 4.1 `activityAmounts` on web and in `internal/measures`, with `activities.vectors.json` run by both (D4): Savings £3,170, a set value including its day (£3,050), treat kcal 238.5, takeaways £56 a week; `npx vitest run src/lib/activities src/lib/measures` and `go test ./internal/measures` pass
+- [x] 4.2 Counted measures include activity amounts in value, chart, change and history ("Takeaway ×2 · +£28", not editable); `get_measure` and `ot measures` agree; test on Takeaway spend £56
+- [x] 4.3 `goalAverage.ts` source `activities` (`metric_source: "activities"`, empty days 0) and the goal page's "Today 420 / 600 kcal" line; tests for ≤ 600 treat kcal a day and ≤ £40 takeaways a week; existing Average tests pass unchanged
+- [x] 4.4 The `since` source reads tallies too (D5); test: Days since Takeaway reads 6, and a partial amount day counts
 
 ## 5. Screens
 

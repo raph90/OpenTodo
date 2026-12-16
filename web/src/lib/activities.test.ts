@@ -1,9 +1,11 @@
 // Activities (OpenSpec change activities, tasks 3.1): logging plans, input and name matching.
 import { describe, expect, it } from 'vitest'
-import { matchActivity, parseActivityInput, planActivityLog, dayTotals } from './activities'
+import { activityGoalValues, activityReadings, matchActivity, parseActivityInput, planActivityLog, dayTotals } from './activities'
+import { measureReadings, measureValueAt } from './measures'
+import vectors from './activities.vectors.json'
 import { tallyId } from './habitAmounts'
 import { OP_DEFAULTS } from '../generated/opSchema'
-import type { HabitTally, Task } from './types'
+import type { Effect, GoalMetricEntry, HabitTally, Measure, Task } from './types'
 
 const today = '2026-12-15'
 function activity(id: string, title: string, step = 1): Task {
@@ -74,4 +76,30 @@ describe('matchActivity', () => {
     expect(matchActivity('ch', all)).toEqual({ error: 'ambiguous', names: ['Chocolate', 'Chores'] })
     expect(matchActivity('gym', all)).toEqual({ error: 'none' })
   })
+})
+
+describe('activity amounts (shared vectors with internal/measures)', () => {
+  type V = {
+    name: string; activities: { id: string; title: string; deleted?: boolean }[]
+    effects: { source_id: string; target_kind: string; target_id: string; amount: number; deleted?: boolean }[]
+    tallies: { series_id: string; date: string; device: string; count: number }[]
+    readings?: { date: string; value: number; mode: string; created_at: number }[]
+    target: string; kind: 'measure' | 'goal'; value?: number; days?: Record<string, number>
+  }
+  for (const v of vectors as V[]) {
+    it(v.name, () => {
+      const tasks = v.activities.map((a) => ({ ...activity(a.id, a.title), deleted_at: a.deleted ? 1 : null }))
+      const effects = v.effects.map((e, i) => ({ id: `e${i}`, source_kind: 'activity', position: i, created_at: i, ...e, deleted_at: e.deleted ? 1 : null, _clock: {} }) as Effect)
+      const tallies = v.tallies.map((x) => ({ id: tallyId(x.series_id, x.date, x.device), ...x, created_at: 0, deleted_at: null, _clock: {} }) as HabitTally)
+      if (v.kind === 'goal') {
+        const days = Object.fromEntries([...activityGoalValues(v.target, effects, tasks, tallies)].map(([d, list]) => [d, list[0]]))
+        expect(days).toEqual(v.days)
+        return
+      }
+      const measure = { id: v.target, kind: 'counted', deleted_at: null } as Measure
+      const own = (v.readings ?? []).map((r, i) => ({ id: `r${i}`, goal_id: '', measure_id: v.target, note: '', deleted_at: null, _clock: {}, ...r }) as GoalMetricEntry)
+      const readings = measureReadings(v.target, [], [...own, ...activityReadings([measure], effects, tasks, tallies)])
+      expect(measureValueAt('counted', readings)).toBeCloseTo(v.value!, 9)
+    })
+  }
 })

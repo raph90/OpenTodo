@@ -65,7 +65,7 @@ func goalDateField(body map[string]json.RawMessage, existing opsync.Entity, key 
 
 // goalEnums are the Average metric's settings (goal-average-metric D1).
 var goalEnums = map[string][]string{
-	"metric_source":  {"", "habit"},
+	"metric_source":  {"", "habit", "activities"},
 	"metric_group":   {"", "day", "week"},
 	"metric_combine": {"", "sum", "mean"},
 }

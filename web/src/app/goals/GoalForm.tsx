@@ -40,7 +40,7 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
   const [metricKind, setMetricKind] = useState(goal && isAverageGoal(goal) ? 'average' : goal?.metric_kind ?? '')
   const average = metricKind === 'average'
   const choices = averageHabits(habits)
-  const [source, setSource] = useState<'entries' | 'habit'>(avg?.source ?? 'entries')
+  const [source, setSource] = useState<'entries' | 'habit' | 'activities'>(avg?.source ?? 'entries')
   const [habitId, setHabitId] = useState(avg?.habitId ?? '')
   const [group, setGroup] = useState<'day' | 'week'>(avg?.group ?? 'day')
   const [combine, setCombine] = useState<'sum' | 'mean'>(avg?.combine ?? 'mean')

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -132,5 +133,26 @@ func TestCreateMeasure(t *testing.T) {
 		if _, err := f.call(agent("u1"), "create_measure", bad); !isArgErr(err) {
 			t.Fatalf("%v = %v", bad, err)
 		}
+	}
+}
+
+// activities 4.2: a counted measure adds its activities' amounts, as the app
+// does, and get_measure lists them as readings marked with the activity.
+func TestMeasureWithActivities(t *testing.T) {
+	f := newFixture(t)
+	f.put("u1", "measure", "spend", map[string]any{"title": "Takeaway spend", "unit": "£", "kind": "counted", "format": "number", "places": 0, "direction": "down", "created_at": 1})
+	f.task("u1", "takeaway", "Takeaway", map[string]any{"habit": true, "habit_activity": true, "habit_step": 1})
+	f.put("u1", "effect", "e1", map[string]any{"source_kind": "activity", "source_id": "takeaway", "target_kind": "measure", "target_id": "spend", "amount": 14, "created_at": 1})
+	for i, d := range []string{"2026-10-05", "2026-10-07", "2026-10-07", "2026-10-09"} {
+		dev := []string{"phone", "phone", "laptop", "phone"}[i]
+		f.put("u1", "habit_tally", habits.TallyID("takeaway", d, dev), map[string]any{"series_id": "takeaway", "date": d, "device": dev, "count": 1})
+	}
+	m := findMeasure(t, f.mustCall(agent("u1"), "list_measures", nil), "spend")
+	if m["value"] != 56.0 || m["display"] != "£56" {
+		t.Fatalf("spend = %v", m)
+	}
+	rs := f.mustCall(agent("u1"), "get_measure", map[string]any{"id": "spend", "from": "2026-10-01"})["readings"].([]map[string]any)
+	if len(rs) != 3 || rs[1]["value"] != 28.0 || rs[1]["count"] != 2.0 || rs[1]["activity_id"] != "takeaway" || untrusted(rs[1])["activity"] != "Takeaway" {
+		t.Fatalf("readings = %v", rs)
 	}
 }

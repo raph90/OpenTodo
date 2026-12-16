@@ -223,6 +223,17 @@ func TestDaysSinceAPartialAmount(t *testing.T) {
 	e.want("u1", "since-read", "2026-12-15", 3)
 }
 
+// activities 4.4: Days since Takeaway counts from the last day with a total.
+func TestDaysSinceAnActivity(t *testing.T) {
+	e := newJobEnv(t)
+	e.task("u1", "takeaway", map[string]any{"habit": true, "habit_activity": true, "habit_step": 1})
+	e.put("u1", "habit_tally", "t1", map[string]any{"series_id": "takeaway", "date": "2026-12-02", "device": "phone", "count": 2, "created_at": 1})
+	e.put("u1", "habit_tally", "t2", map[string]any{"series_id": "takeaway", "date": "2026-12-09", "device": "laptop", "count": 0.5, "created_at": 1})
+	e.measure("u1", "since-takeaway", map[string]any{"auto_source": SourceSince, "auto_target_id": "takeaway"})
+	e.tick()
+	e.want("u1", "since-takeaway", "2026-12-15", 6)
+}
+
 // A measure Count refuses (its saved view is gone) waits for the next day
 // instead of keeping the job due every pass (PR #78 review).
 func TestAnUnreadableMeasureWaitsForTheNextDay(t *testing.T) {

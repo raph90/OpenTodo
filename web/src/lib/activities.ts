@@ -3,7 +3,7 @@
 import { ownForExact, tallyId, type AmountChange } from './habitAmounts'
 import { formatMeasure } from './measures'
 import type { Change } from './ops'
-import type { Effect, HabitTally, Task } from './types'
+import type { Effect, GoalMetricEntry, HabitTally, Measure, Task } from './types'
 
 type ActivityLike = Pick<Task, 'habit'> & { habit_activity?: boolean }
 
@@ -114,4 +114,73 @@ export function matchActivity(name: string, activities: readonly Task[]): Activi
 export function amountText(amount: number, unit: string, locale = 'en'): string {
   const places = Number.isInteger(amount) ? 0 : Number.isInteger(amount * 10) ? 1 : 2
   return formatMeasure({ unit, format: 'number', places }, amount, locale)
+}
+
+// ---- what activities move (D4): worked out from logs and effects, never stored ----
+
+/** One activity's part of a day's amount on a target: its day total and what that adds. */
+export interface ActivityPart {
+  activityId: string
+  title: string
+  /** The activity's total for the day, in its own unit. */
+  count: number
+  /** count × the effect's amount. */
+  amount: number
+}
+
+/**
+ * Per day, what the activities with an effect on a target add to it (D4):
+ * Σ day total × effect amount, with each activity's part. Effects of a deleted
+ * or trashed activity, and deleted effects, count for nothing.
+ */
+export function activityAmounts(targetKind: string, targetId: string, effects: readonly Effect[], tasks: readonly Task[], tallies: readonly HabitTally[]): Map<string, ActivityPart[]> {
+  const byId = new Map(tasks.map((x) => [x.id, x]))
+  const out = new Map<string, ActivityPart[]>()
+  for (const e of liveEffects(effects, byId)) {
+    if (e.target_kind !== targetKind || e.target_id !== targetId) continue
+    const activity = byId.get(e.source_id)!
+    for (const [date, count] of dayTotals(activity.id, tallies)) {
+      const list = out.get(date) ?? []
+      const same = list.find((p) => p.activityId === activity.id)
+      if (same) same.amount += count * e.amount
+      else list.push({ activityId: activity.id, title: activity.title, count, amount: count * e.amount })
+      out.set(date, list)
+    }
+  }
+  return out
+}
+
+/** A reading worked out from an activity's logs (D4): shown in a measure's history, never edited there. */
+export type ActivityReading = GoalMetricEntry & { activity: { id: string; title: string; count: number } }
+
+export function isActivityReading(r: GoalMetricEntry): r is ActivityReading {
+  return 'activity' in r && !!(r as ActivityReading).activity
+}
+
+/**
+ * The readings activities add to counted measures (D4): one add per measure,
+ * day and activity. They sort before the day's own readings (created_at -1), so
+ * a value set on a day includes that day's activity amounts.
+ */
+export function activityReadings(measures: readonly Measure[], effects: readonly Effect[], tasks: readonly Task[], tallies: readonly HabitTally[]): ActivityReading[] {
+  const out: ActivityReading[] = []
+  for (const m of measures) {
+    if (m.deleted_at || m.kind !== 'counted') continue
+    for (const [date, parts] of activityAmounts('measure', m.id, effects, tasks, tallies)) {
+      for (const p of parts) {
+        out.push({
+          id: `activity:${p.activityId}:${m.id}:${date}`, goal_id: '', measure_id: m.id, date, value: p.amount, mode: '', note: '',
+          created_at: -1, deleted_at: null, _clock: {}, activity: { id: p.activityId, title: p.title, count: p.count },
+        } as ActivityReading)
+      }
+    }
+  }
+  return out
+}
+
+/** An Average goal's values "from activities" (D4): each day's sum over the goal's effects. */
+export function activityGoalValues(goalId: string, effects: readonly Effect[], tasks: readonly Task[], tallies: readonly HabitTally[]): Map<string, number[]> {
+  const out = new Map<string, number[]>()
+  for (const [date, parts] of activityAmounts('goal', goalId, effects, tasks, tallies)) out.set(date, [parts.reduce((sum, p) => sum + p.amount, 0)])
+  return out
 }
