@@ -218,7 +218,8 @@ export function averageOf(s: AverageSettings, values: ReadonlyMap<string, number
       const v = day >= lower ? values.get(day) : undefined
       if (v) { list.push(...v); logged = day; any = true }
       // Finished days of the week with nothing logged count as the fill; today only once logged.
-      else if (dayFill && day >= lower && day < b.today) list.push(s.fill!)
+      // A filled day moves a mean, so the point is dated at the last day it includes.
+      else if (dayFill && day >= lower && day < b.today) { list.push(s.fill!); if (s.combine === 'mean') logged = day }
     }
     if (any) {
       const v = combine(list)

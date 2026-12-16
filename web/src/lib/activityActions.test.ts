@@ -5,6 +5,7 @@ import { dayTotals, liveEffects } from './activities'
 import { addEffect, createActivity, deleteActivity, logActivity, removeEffect, setDayTotal } from './activityActions'
 import { db, useDatabase } from './db'
 import { getDeviceId, resetDeviceId } from './ops'
+import { tallyId } from './habitAmounts'
 import { undoBatch } from './undo'
 
 const today = '2026-12-15'
@@ -36,6 +37,16 @@ describe('activity actions', () => {
     await undoBatch(b!.entry.id)
     expect(await total(choc)).toBe(20)
     expect(a).toBeTruthy()
+  })
+
+  it('a log after another tab\'s later write is stamped after it (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    // Another tab sharing this device wrote with a clock well ahead of this tab's.
+    const ahead = Date.now() + 3_600_000
+    await db.meta.put({ key: 'hlc', value: ahead })
+    await db.habitTallies.put({ id: tallyId(choc, today, await getDeviceId()), series_id: choc, date: today, device: await getDeviceId(), count: 20, created_at: ahead, deleted_at: null, _clock: { count: { ts: ahead, device: await getDeviceId() } } } as never)
+    await logActivity(choc, undefined, { today })
+    expect(await total(choc)).toBe(40)
   })
 
   it('a day\'s total can be changed and cleared, never below zero', async () => {

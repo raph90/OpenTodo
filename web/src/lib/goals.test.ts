@@ -672,6 +672,7 @@ describe('Average goals from activities (activities 4.3)', () => {
     // The week in progress: Monday's 700 and a finished Tuesday with nothing read 350 a day.
     const up = avg({ ...g, metric_direction: 'above' })
     const now = evaluateGoal(up, { ...ctx, goals: [up], habitOpts: { ...ctx.habitOpts, tallies: [tally('take', '2026-12-14', 1)] } }, 'whole', '2026-12-16').items[0].average!.result!
-    expect(now.buckets.at(-1)).toMatchObject({ start: '2026-12-14', value: 350 })
+    // Dated at the last day it includes (Tuesday), not at Monday's log (PR #80 review).
+    expect(now.buckets.at(-1)).toMatchObject({ start: '2026-12-14', end: '2026-12-15', value: 350 })
   })
 })
