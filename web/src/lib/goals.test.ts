@@ -8,7 +8,7 @@ import { evaluateGoal, periodWindow, scoreHabitForGoal, scoreMetricForGoal, scor
 import { planSubGoalDateClamps } from './goalActions'
 import { planResume } from './habitActions'
 import { goalsEnabled } from './goalPrefs'
-import type { Goal, GoalLink, GoalMetricEntry, Project, Task } from './types'
+import type { Effect, Goal, GoalLink, GoalMetricEntry, HabitTally, Project, Task } from './types'
 
 const mkGoal = (over: Partial<Goal> = {}): Goal => ({
   id: 'g1', title: 'Half marathon', start_date: '2026-01-01', target_date: '2026-06-30',
@@ -53,14 +53,14 @@ describe('goals scoring & actions', () => {
   it('scores total and latest metrics in both directions', () => {
     const savings = mkGoal({ metric_kind: 'total', metric_start: 0, metric_target: 1000, metric_unit: 'EUR' })
     const entries: GoalMetricEntry[] = [
-      { id: 'e1', goal_id: 'g1', date: '2026-02-01', value: 400, note: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
-      { id: 'e2', goal_id: 'g1', date: '2026-03-01', value: 350, note: '', position: 0, created_at: 2, deleted_at: null, _clock: {} },
+      { id: 'e1', goal_id: 'g1', date: '2026-02-01', value: 400, note: '', measure_id: null, mode: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
+      { id: 'e2', goal_id: 'g1', date: '2026-03-01', value: 350, note: '', measure_id: null, mode: '', position: 0, created_at: 2, deleted_at: null, _clock: {} },
     ]
     expect(scoreMetricForGoal(savings, entries, '2026-01-01', '2026-06-30').score).toBeCloseTo(0.75)
 
     const weight = mkGoal({ metric_kind: 'latest', metric_start: 90, metric_target: 80, metric_unit: 'kg' })
     const wEntries: GoalMetricEntry[] = [
-      { id: 'w1', goal_id: 'g1', date: '2026-02-01', value: 85, note: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
+      { id: 'w1', goal_id: 'g1', date: '2026-02-01', value: 85, note: '', measure_id: null, mode: '', position: 0, created_at: 1, deleted_at: null, _clock: {} },
     ]
     expect(scoreMetricForGoal(weight, wEntries, '2026-01-01', '2026-06-30').score).toBeCloseTo(0.5)
   })
@@ -101,7 +101,7 @@ describe('goals scoring & actions', () => {
 })
 
 const entry = (date: string, value: number, created_at = 1): GoalMetricEntry => ({
-  id: `e-${date}-${created_at}`, goal_id: 'g1', date, value, note: '', position: 0, created_at, deleted_at: null, _clock: {},
+  id: `e-${date}-${created_at}`, goal_id: 'g1', date, value, note: '', measure_id: null, mode: '', position: 0, created_at, deleted_at: null, _clock: {},
 })
 const win = (g: Goal, today: string, progress = 0) => {
   const w = periodWindow(g, 'whole', today)
@@ -636,5 +636,32 @@ describe('an Average goal\'s axis', () => {
     expect(recordedAxis([6, 7], 3).yMin).toBe(3)
     expect(recordedAxis([], 7.5)).toMatchObject({ yMin: 0, yMax: 7.5 })
     expect(recordedAxis([], 0)).toMatchObject({ yMin: -1, yMax: 1 })
+  })
+})
+
+describe('Average goals from activities (activities 4.3)', () => {
+  const avg = (over: Partial<Goal>) => mkGoal({ id: 'g', metric_kind: 'average', metric_source: 'activities', metric_group: 'day', metric_combine: 'sum', metric_fill: null, metric_direction: 'below', start_date: null, target_date: null, ...over } as Partial<Goal>)
+  const act = (id: string, title: string) => mkTask({ id, title, habit: true, habit_activity: true } as Partial<Task>)
+  const effect = (source: string, amount: number) => ({ id: `e-${source}`, source_kind: 'activity', source_id: source, target_kind: 'goal', target_id: 'g', amount, position: 0, created_at: 0, deleted_at: null, _clock: {} }) as Effect
+  const tally = (series: string, date: string, count: number) => ({ id: `${series}-${date}`, series_id: series, date, device: 'phone', count, created_at: 0, deleted_at: null, _clock: {} }) as HabitTally
+
+  it('≤ 600 treat kcal a day: 45 g of Chocolate today reads 238.5 and is on target', () => {
+    const g = avg({ metric_target: 600, metric_unit: 'kcal', start_date: '2026-12-15' })
+    const ev = evaluateGoal(g, { goals: [g], links: [], entries: [], tasks: [act('choc', 'Chocolate'), act('take', 'Takeaway')], projects: [], labels: [],
+      effects: [effect('choc', 5.3), effect('take', 1200)], habitOpts: { tallies: [tally('choc', '2026-12-15', 45)] } }, 'whole', '2026-12-15')
+    expect(ev.items[0].average?.result?.value).toBeCloseTo(238.5)
+    expect(ev.items[0].average?.result?.achieving).toBe(true)
+  })
+
+  it('≤ £40 takeaways a week: four at £14 make £56, over target; an empty day counts as 0', () => {
+    const g = avg({ metric_target: 40, metric_unit: '£', metric_group: 'week', start_date: '2026-11-30' })
+    const tallies = ['2026-12-07', '2026-12-08', '2026-12-10', '2026-12-12'].map((d) => tally('take', d, 1))
+    const ctx = { goals: [g], links: [], entries: [], tasks: [act('take', 'Takeaway')], projects: [], labels: [], effects: [effect('take', 14)], habitOpts: { tallies, weekStart: 1 } }
+    const r = evaluateGoal(g, ctx, 'whole', '2026-12-15').items[0].average!.result!
+    expect(r.buckets.map((b) => b.value)).toEqual([0, 56])
+    expect(r.achieving).toBe(true)
+    const last = evaluateGoal(avg({ ...g, start_date: '2026-12-07' }), { ...ctx, goals: [avg({ ...g, start_date: '2026-12-07' })] }, 'whole', '2026-12-15').items[0].average!.result!
+    expect(last.value).toBe(56)
+    expect(last.achieving).toBe(false)
   })
 })

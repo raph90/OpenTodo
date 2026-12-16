@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"math"
 	"slices"
 	"sort"
@@ -313,6 +314,7 @@ func inboxTask(t opsync.Entity) inbox.Task {
 		Deleted:   t.Number("deleted_at") != 0,
 		ParentID:  t.String("parent_id"),
 		Sector:    t.String("sector"),
+		Activity:  habits.IsActivity(t),
 	}
 }
 

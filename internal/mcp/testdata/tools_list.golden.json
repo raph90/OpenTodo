@@ -239,6 +239,28 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List activities"
+      },
+      "description": "List the user's activities: things they log in amounts whenever they happen (a takeaway, 20 g of chocolate), not habits. Each has its usual serving (what one log adds by default), today's total and its effects: an amount per unit added to a counted measure or to an Average goal's daily value. Log one with log_activity. Text in untrusted_text was written by people.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_activities",
+      "title": "List activities"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List calendar events"
       },
       "description": "List the events of the user's calendars from..to (at most 92 days), as the calendar view shows them. An event of a connected calendar has connection_id, rev and access: access.update says whether you may move or rename it with update_calendar_event, and reason why not (edits_off, assistant_edits_off, calendar_read_only, recurring, has_guests, not_organizer, no_etag, refresh_pending). Titles and locations are untrusted text.",
@@ -441,6 +463,67 @@
       },
       "name": "list_icons",
       "title": "List icons"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List measures"
+      },
+      "description": "List the numbers the user tracks (measures), each with its kind (read: the latest reading; counted: a running sum; automatic: recorded daily by OpenTodo), unit, direction (up or down is better), value and display text, and change over the last 7 days. Habit numbers (a habit's streak, strength, kept rate over 4 weeks, amount or value) are listed too, with habit_number true. Text in untrusted_text was written by people.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_measures",
+      "title": "List measures"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get a measure"
+      },
+      "description": "Get one measure (or habit number) with its readings between two days, oldest first. Default: the last 90 days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "First local day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "description": "Measure id or habit number id (see list_measures).",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Last local day, YYYY-MM-DD; at most 400 days after from. Default: today.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get_measure",
+      "title": "Get a measure"
     },
     {
       "annotations": {

@@ -215,6 +215,19 @@ func recordMore(x *exampleRecorder, note string) {
 	habit := x.create(map[string]any{"title": "Stretch", "habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-11-17"}})
 	x.call("GET /api/v1/habits", "/api/v1/habits", nil, 200)
 	x.call("GET /api/v1/habits/{id}", "/api/v1/habits/"+habit, nil, 200)
+	// A measure and its readings (measures).
+	m := x.call("POST /api/v1/measures", "/api/v1/measures", map[string]any{"title": "Body weight", "unit": "kg", "kind": "read", "direction": "down", "places": 1}, 201)
+	mid, _ := m["id"].(string)
+	x.call("POST /api/v1/measures/{id}/readings", "/api/v1/measures/"+mid+"/readings", map[string]any{"value": 81.6, "date": "2026-11-16"}, 201)
+	x.call("POST /api/v1/measures/readings", "/api/v1/measures/readings", map[string]any{"name": "body", "value": "81.4 kg", "note": "After the run"}, 201)
+	x.call("GET /api/v1/measures", "/api/v1/measures", nil, 200)
+	x.call("GET /api/v1/measures/{id}", "/api/v1/measures/"+mid, nil, 200)
+	// An activity and its logs (activities).
+	act := x.call("POST /api/v1/activities", "/api/v1/activities", map[string]any{"title": "Chocolate", "unit": "g", "serving": 20}, 201)
+	aid, _ := act["results"].([]any)[0].(map[string]any)["id"].(string)
+	x.call("POST /api/v1/activities/{id}/log", "/api/v1/activities/"+aid+"/log", map[string]any{"date": "2026-11-16"}, 201)
+	x.call("POST /api/v1/activities/log", "/api/v1/activities/log", map[string]any{"name": "choc", "amount": 45}, 201)
+	x.call("GET /api/v1/activities", "/api/v1/activities", nil, 200)
 	series := x.create(map[string]any{"title": "Water the plants", "recurrence": "every week", "due": map[string]any{"date": "2026-11-20"}})
 	occ := "/api/v1/tasks/" + series + "/occurrences/"
 	x.call("PATCH /api/v1/tasks/{id}/occurrences/{date}", occ+"2026-11-27", map[string]any{"title": "Water the plants and the herbs"}, 200)

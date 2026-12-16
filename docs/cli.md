@@ -449,6 +449,27 @@ ot habits log Run --note "5k"                # today done; --tiny, --skip or --c
 
 The numbers are the server's, the same as every device's after sync. Each command takes `--json`.
 
+## Measures
+
+```sh
+ot measures                                  # measures and habit numbers with their values and change over 7 days
+ot measures show weight                      # one measure's readings of the last 90 days
+ot measure weight 81.6                       # record a reading for today; --date yesterday, --note
+ot measure savings 50 --add                  # add an amount to a running total (without --add, set it)
+```
+
+A name matches a measure's name or the start of a word in it; more than one match exits 2 and names them. Values are written in the measure's terms (`£50`, `7h 20m`, `40%`). A measure from tasks refuses a reading. `ot measure` writes, so `--dry-run`, `--read-only` and token scope apply. See [Measures](measures.md).
+
+## Activities
+
+```sh
+ot activities                                # activities with their usual amount and today's total
+ot log takeaway                              # one usual amount for today
+ot log choc 45g --date yesterday             # an amount on an earlier day
+```
+
+A name matches an activity's name or the start of a word in it; more than one match, or none, exits 2 and logs nothing. On an encrypted account, log by id. `ot log` writes, so `--dry-run`, `--read-only` and token scope apply. See [Activities](activities.md).
+
 ## Issue connections
 
 Your [issue import](issue-import.md) connections, once the server owner has turned the feature on:

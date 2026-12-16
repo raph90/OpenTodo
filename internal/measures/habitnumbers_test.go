@@ -1,0 +1,138 @@
+package measures
+
+import (
+	"encoding/json"
+	"maps"
+	"os"
+	"testing"
+
+	"github.com/OpenTodoApp/opentodo/internal/habits"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+)
+
+func ent(fields map[string]any) opsync.Entity {
+	e := opsync.Entity{}
+	for k, v := range fields {
+		e[k] = opsync.JSONOf(v)
+	}
+	return e
+}
+
+// The habit numbers of web/src/lib/measures.vectors.json, run in place.
+func TestHabitNumberVectors(t *testing.T) {
+	b, err := os.ReadFile("../../web/src/lib/measures.vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		HabitNumbers       habitNumberFixture `json:"habitNumbers"`
+		HabitNumbersWeekly habitNumberFixture `json:"habitNumbersWeekly"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []habitNumberFixture{v.HabitNumbers, v.HabitNumbersWeekly} {
+		if len(h.Cases) == 0 {
+			t.Fatal("no cases")
+		}
+		runHabitNumberFixture(t, h)
+	}
+}
+
+type habitNumberFixture struct {
+	Rule, Due, Today, DoneFrom, DoneTo string
+	Records                            map[string]string
+	Cases                              []struct {
+		Name, Ref, Date string
+		Expect          float64
+	}
+}
+
+func runHabitNumberFixture(t *testing.T, h habitNumberFixture) {
+	t.Helper()
+	const id = "series-1"
+	series := ent(map[string]any{"id": id, "recurrence": h.Rule, "due": map[string]string{"date": h.Due}, "habit": true, "completed_at": nil, "deleted_at": nil})
+	marks := map[string]string{}
+	for d := h.DoneFrom; d != "" && d <= h.DoneTo; d = habits.AddDays(d, 1) {
+		marks[d] = "done"
+	}
+	maps.Copy(marks, h.Records)
+	tasks := []opsync.Entity{series}
+	for d, m := range marks {
+		if m == "none" {
+			continue
+		}
+		tasks = append(tasks, ent(map[string]any{"id": opsync.OccurrenceID(id, d), "series_id": id, "due": map[string]string{"date": d},
+			"completed_at": 100, "skipped": m == "skipped" || m == "failed", "failed": m == "failed", "tiny": m == "tiny"}))
+	}
+	for _, c := range h.Cases {
+		t.Run(c.Name, func(t *testing.T) {
+			ref, ok := ParseHabitRef(c.Ref)
+			if !ok {
+				t.Fatalf("bad ref %q", c.Ref)
+			}
+			for _, r := range HabitSeries(ref, series, tasks, h.Today, habits.Options{}, "") {
+				if r.Date == c.Date {
+					if r.Value != c.Expect {
+						t.Fatalf("got %v, want %v", r.Value, c.Expect)
+					}
+					return
+				}
+			}
+			t.Fatalf("no reading on %s", c.Date)
+		})
+	}
+}
+
+// A day logged short of its amount has a tally and no record: the history
+// starts there, as on the web (PR #78 review).
+func TestHabitSeriesStartsOnAPartialDay(t *testing.T) {
+	const id = "read-1"
+	series := ent(map[string]any{"id": id, "recurrence": "every day", "due": map[string]string{"date": "2026-12-15"}, "habit": true,
+		"habit_amount": 30, "habit_unit": "min", "completed_at": nil, "deleted_at": nil})
+	tally := ent(map[string]any{"id": "t1", "series_id": id, "date": "2026-12-13", "device": "d", "count": 10, "deleted_at": nil})
+	ref, _ := ParseHabitRef("habit:" + id + ":amount:1")
+	got := HabitSeries(ref, series, []opsync.Entity{series}, "2026-12-15", habits.Options{Tallies: []opsync.Entity{tally}}, "")
+	if len(got) == 0 || got[0].Date != "2026-12-13" || got[0].Value != 10 {
+		t.Fatalf("got %+v, want a first reading of 10 on 2026-12-13", got)
+	}
+}
+
+// A measured day changed to skipped keeps its old habit_value on the record:
+// it no longer counts, as the web's dayValuesOf leaves it out.
+func TestHabitValueLeavesOutASkippedDay(t *testing.T) {
+	const id = "weigh-1"
+	series := ent(map[string]any{"id": id, "recurrence": "every day", "due": map[string]string{"date": "2026-12-15"}, "habit": true,
+		"habit_measure": true, "completed_at": nil, "deleted_at": nil})
+	rec := func(d string, v float64, skipped bool) opsync.Entity {
+		return ent(map[string]any{"id": opsync.OccurrenceID(id, d), "series_id": id, "due": map[string]string{"date": d},
+			"completed_at": 100, "skipped": skipped, "habit_value": v})
+	}
+	tasks := []opsync.Entity{series, rec("2026-12-13", 82, false), rec("2026-12-14", 99, true)}
+	ref, _ := ParseHabitRef("habit:" + id + ":value")
+	for _, r := range HabitSeries(ref, series, tasks, "2026-12-15", habits.Options{}, "") {
+		if r.Date == "2026-12-14" {
+			t.Fatalf("a skipped day reads %v", r.Value)
+		}
+	}
+}
+
+// A measured habit's last value before the window is still its current value
+// (PR #78 review): a window of a week keeps a weight logged two weeks ago.
+func TestHabitValueCarriesTheLastOneIntoTheWindow(t *testing.T) {
+	const id = "weigh-2"
+	series := ent(map[string]any{"id": id, "recurrence": "every day", "due": map[string]string{"date": "2026-12-15"}, "habit": true,
+		"habit_measure": true, "completed_at": nil, "deleted_at": nil})
+	rec := func(d string, v float64) opsync.Entity {
+		return ent(map[string]any{"id": opsync.OccurrenceID(id, d), "series_id": id, "due": map[string]string{"date": d}, "completed_at": 100, "habit_value": v})
+	}
+	tasks := []opsync.Entity{series, rec("2026-11-20", 84), rec("2026-12-01", 82.5)}
+	ref, _ := ParseHabitRef("habit:" + id + ":value")
+	got := HabitSeries(ref, series, tasks, "2026-12-15", habits.Options{}, "2026-12-08")
+	if len(got) != 1 || got[0].Date != "2026-12-01" || got[0].Value != 82.5 {
+		t.Fatalf("got %+v, want the 2026-12-01 value carried in", got)
+	}
+	if v, ok := ValueAt(KindRead, got, "2026-12-15"); !ok || v != 82.5 {
+		t.Fatalf("value = %v %v", v, ok)
+	}
+}

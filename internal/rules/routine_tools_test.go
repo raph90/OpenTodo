@@ -12,6 +12,10 @@ import (
 // or listed here.
 var notAStep = map[string]string{
 	"add_reminders":         "reminders follow a task's due; a routine changes the due",
+	"record_measure":        "a measure records what a person read or OpenTodo counted each day, never a routine's guess (measures D7)",
+	"create_measure":        "as record_measure",
+	"log_activity":          "a log records what a person did, never a routine's guess (activities D7)",
+	"create_activity":       "as log_activity",
 	"update_calendar_event": "an event of a connected calendar is server data, changed by a person or an assistant, never by a routine (calendar-event-edits D8)",
 	"remove_reminders":      "as add_reminders",
 	"update_reminders":      "as add_reminders",

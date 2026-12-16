@@ -377,6 +377,10 @@ func TestUserExportExcludesAudit(t *testing.T) {
 			"forms",
 			// personal goals, their links and metric entries (goals).
 			"goals", "goal_links", "goal_metric_entries",
+			// the numbers goals read (measures).
+			"measures",
+			// what logging an activity moves (activities).
+			"effects",
 			// when each note comes back in Resurface (notes-resurface).
 			"resurface",
 			// the caller's workspaces (workspaces).

@@ -1,0 +1,205 @@
+// @vitest-environment happy-dom
+// The Measures tab, a measure's page and the goal form's measure picker (OpenSpec change measures, 5.1-5.3).
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { db } from '../../lib/db'
+import { setDateTime } from '../../lib/dates'
+import { setGoalsOn } from '../../lib/goalPrefs'
+import { loadHelp } from '../../lib/help'
+import { useHelpRequest } from '../../lib/helpRequest'
+import { createGoal } from '../../lib/goalActions'
+import { createMeasure, recordReading } from '../../lib/measureActions'
+import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
+import { mutate, resetDeviceId } from '../../lib/ops'
+import { click, render, type, waitFor } from '../../ui/test-utils'
+import { GoalForm } from './GoalForm'
+import GoalsScreen from './GoalsScreen'
+import { MeasurePage } from './MeasurePage'
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 1, 1, 12, 0)) // Sunday 1 February 2026
+  await db.delete()
+  await db.open()
+  await db.meta.put({ key: 'userId', value: 'u1' })
+  resetDeviceId()
+  localStorage.clear()
+  setDateTime({ date_format: 'day-month', time_format: '24h', week_start: 'mon' }, { order: 'DM', hour12: false, weekStart: 1 })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+  await setGoalsOn(true)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel)
+const button = (label: string, root: ParentNode = document) => [...root.querySelectorAll('button')].find((b) => b.textContent === label)!
+const choose = async (sel: string, value: string) => {
+  const el = q<HTMLSelectElement>(sel)!
+  el.value = value
+  el.dispatchEvent(new Event('change', { bubbles: true }))
+  await waitFor(() => el.value === value, sel)
+}
+
+it('lists measures with their change over four weeks, an improvement when it moves the better way', async () => {
+  const id = await createMeasure({ title: 'Body weight', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'down' })
+  await recordReading(id, '2026-01-04', 84)
+  await recordReading(id, '2026-02-01', 81.9)
+  const r = await render(<GoalsScreen tab="measures" />)
+  await waitFor(() => !!q(`[data-measure-row="${id}"] [data-measure-change]`), 'the row')
+  const row = q(`[data-measure-row="${id}"]`)!
+  expect(row.querySelector('[data-measure-value]')!.textContent).toBe('81.9 kg')
+  const change = row.querySelector('[data-measure-change]')!
+  expect(change.textContent).toContain('−2.1 kg')
+  expect(change.getAttribute('data-measure-change')).toBe('better')
+  expect(row.querySelector('[data-sparkline]')).not.toBeNull()
+  await r.unmount()
+})
+
+it('shows one line and the guide on an empty tab', async () => {
+  const r = await render(<GoalsScreen tab="measures" />)
+  await waitFor(() => !!button('How measures work'), 'the empty state')
+  expect(button('New measure')).toBeTruthy()
+  await r.unmount()
+})
+
+it('records a reading, refuses a later day, corrects one and deletes it with Undo', async () => {
+  const id = await createMeasure({ title: 'Squat 1RM', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'up' })
+  const r = await render(<MeasurePage id={id} />)
+  await waitFor(() => !!q('[data-measure-record]'), 'the input')
+  const field = (label: string) => q('[data-measure-record]')!.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
+  await type(field('Date'), '2026-02-02')
+  await type(field('Value'), '90')
+  await click(q('[data-measure-record-button]')!)
+  await waitFor(() => !!q('[data-measure-error]'), 'refused')
+  expect(await db.goalMetricEntries.count()).toBe(0)
+  await type(field('Date'), '2026-02-01')
+  await type(field('Value'), '92.5 kg')
+  await click(q('[data-measure-record-button]')!)
+  await waitFor(() => q('[data-measure-now]')!.textContent === '92.5 kg', 'the value')
+  const [entry] = await db.goalMetricEntries.toArray()
+  expect(entry).toMatchObject({ measure_id: id, date: '2026-02-01', value: 92.5, mode: '' })
+  const history = q('[data-measure-history]')!
+  await click(button('Edit', history))
+  const edit = history.querySelector('form')!
+  await type(edit.querySelector<HTMLInputElement>('input[aria-label="Value"]')!, '95')
+  await click(button('Save', edit))
+  await waitFor(() => q('[data-measure-now]')!.textContent === '95.0 kg', 'corrected')
+  await click(button('Edit', q('[data-measure-history]')!))
+  await click(button('Delete', q('[data-measure-history]')!))
+  await waitFor(async () => !!(await db.goalMetricEntries.get(entry.id))?.deleted_at, 'deleted')
+  await r.unmount()
+})
+
+it('adds to and sets a counted measure; an automatic one has no input', async () => {
+  const savings = await createMeasure({ title: 'Savings', unit: '£', kind: 'counted', format: 'number', places: 2, direction: 'up' })
+  const r = await render(<MeasurePage id={savings} />)
+  await waitFor(() => !!q('[data-measure-add]'), 'the input')
+  const value = () => q('[data-measure-record]')!.querySelector<HTMLInputElement>('[data-measure-value-input]')!
+  await type(value(), '3000')
+  await click(q('[data-measure-set]')!)
+  await waitFor(() => q('[data-measure-now]')!.textContent === '£3,000.00', 'set')
+  vi.setSystemTime(new Date(2026, 1, 1, 12, 5)) // later than the Set, as a real one is
+  await type(value(), '£50')
+  await click(q('[data-measure-add]')!)
+  await waitFor(() => q('[data-measure-now]')!.textContent === '£3,050.00', 'added')
+  expect((await db.goalMetricEntries.toArray()).map((e) => e.mode).sort()).toEqual(['', 'set'])
+  await r.unmount()
+  const inbox = await createMeasure({ title: 'Inbox', unit: '', kind: 'automatic', format: 'number', places: 0, direction: 'down', auto_source: 'inbox' })
+  const a = await render(<MeasurePage id={inbox} />)
+  await waitFor(() => !!q(`[data-measure-page="${inbox}"]`), 'the page')
+  expect(q('[data-measure-record]')).toBeNull()
+  expect(q('[data-measure-fact="value"]')!.textContent).toContain('Tasks in the Inbox')
+  await a.unmount()
+})
+
+it('creates a goal on a new Squat 1RM measure and one on Gym › strength', async () => {
+  const onClose = vi.fn()
+  const r = await render(<GoalForm goals={[]} today="2026-02-01" onClose={onClose} />)
+  await type(q<HTMLInputElement>('[data-goal-title]')!, 'Squat 1RM')
+  await choose('[data-goal-metric-kind]', 'milestone')
+  await type(q<HTMLInputElement>('[data-goal-metric-target]')!, '100')
+  await type(document.querySelector<HTMLInputElement>('input[placeholder="kg"]')!, 'kg')
+  await click(q('[data-goal-save]')!)
+  await waitFor(async () => (await db.goals.count()) === 1, 'saved')
+  const [measure] = await db.measures.toArray()
+  expect(measure).toMatchObject({ title: 'Squat 1RM', unit: 'kg', kind: 'read' })
+  expect((await db.goals.toArray())[0].metric_measure_id).toBe(measure.id)
+  await r.unmount()
+
+  await mutate('task', 'gym', { title: 'Gym', habit: true, recurrence: 'every day', due: { date: '2026-02-01' }, created_at: 1 })
+  const gym = (await db.tasks.get('gym'))!
+  const r2 = await render(<GoalForm goals={[]} habits={[gym]} today="2026-02-01" onClose={onClose} />)
+  await type(q<HTMLInputElement>('[data-goal-title]')!, 'Strong habit')
+  await choose('[data-goal-metric-kind]', 'latest')
+  await waitFor(() => !!q('[data-goal-measure]'), 'the picker')
+  expect([...q('[data-goal-measure]')!.querySelectorAll('option')].map((o) => o.textContent)).toContain('Gym › strength')
+  await choose('[data-goal-measure]', 'habit:gym:strength')
+  await type(q<HTMLInputElement>('[data-goal-metric-target]')!, '80')
+  await click(q('[data-goal-save]')!)
+  await waitFor(async () => (await db.goals.count()) === 2, 'saved')
+  expect((await db.goals.toArray()).find((g) => g.title === 'Strong habit')!.metric_measure_id).toBe('habit:gym:strength')
+  expect(await db.measures.count()).toBe(1)
+  await r2.unmount()
+})
+
+it('offers a kept rate over 1, 4 and 12 weeks and keeps a goal\'s 12-week window (PR #78 review)', async () => {
+  await mutate('task', 'gym', { title: 'Gym', habit: true, recurrence: 'every day', due: { date: '2026-02-01' }, created_at: 1 })
+  const gym = (await db.tasks.get('gym'))!
+  const id = await createGoal({ title: 'Keep at it', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_target: 80, metric_measure_id: 'habit:gym:rate:12' })
+  const goal = (await db.goals.get(id))!
+  const r = await render(<GoalForm goals={[goal]} goal={goal} habits={[gym]} today="2026-02-01" onClose={vi.fn()} />)
+  await waitFor(() => !!q('[data-goal-measure]'), 'the picker')
+  const options = [...q('[data-goal-measure]')!.querySelectorAll('option')].map((o) => o.textContent)
+  expect(options).toEqual(expect.arrayContaining(['Gym › kept rate, 1 week', 'Gym › kept rate, 4 weeks', 'Gym › kept rate, 12 weeks']))
+  expect(q<HTMLSelectElement>('[data-goal-measure]')!.value).toBe('habit:gym:rate:12')
+  await r.unmount()
+})
+
+it('opens the Measures guide from the tab and from a measure\'s page', async () => {
+  const { bundle } = await loadHelp()
+  expect(bundle.screens.measures?.page).toBe('measures')
+  let asked: string | undefined
+  function Probe() { asked = useHelpRequest()?.screen; return null }
+  const id = await createMeasure({ title: 'Sleep', unit: '', kind: 'read', format: 'duration', places: 0, direction: 'up' })
+  for (const ui of [<GoalsScreen key="tab" tab="measures" />, <MeasurePage key="page" id={id} />]) {
+    asked = undefined
+    const r = await render(<><Probe />{ui}</>)
+    await waitFor(() => !!q('button[data-help-screen="measures"]'), 'the Help action')
+    await click(q('button[data-help-screen="measures"]')!)
+    await waitFor(() => asked === 'measures', 'the guide asked for')
+    await r.unmount()
+  }
+})
+
+it('a counted measure adds its activities: Takeaway spend £56, with a line per activity and day (activities 4.2)', async () => {
+  const spend = await createMeasure({ title: 'Takeaway spend', unit: '£', kind: 'counted', format: 'number', places: 0, direction: 'down' })
+  const takeaway = await createActivity({ title: 'Takeaway', unit: '', serving: 1 })
+  await addEffect(takeaway, { kind: 'measure', id: spend }, 14)
+  for (const date of ['2026-01-26', '2026-01-28', '2026-01-28', '2026-01-30']) await logActivity(takeaway, undefined, { date, today: '2026-02-01' })
+  const r = await render(<MeasurePage id={spend} />)
+  await waitFor(() => q('[data-measure-now]')?.textContent === '£56', 'the value')
+  const line = q(`[data-activity-reading="${takeaway}"]`)!
+  expect([...document.querySelectorAll('[data-activity-reading]')].map((x) => x.textContent)).toEqual(['Takeaway ×1 · +£14', 'Takeaway ×2 · +£28', 'Takeaway ×1 · +£14'])
+  expect(line.closest('li')!.querySelector('button')).toBeNull()
+  await r.unmount()
+})
+
+it('a note-only correction keeps a value another device changed meanwhile (PR #78 review)', async () => {
+  const id = await createMeasure({ title: 'Squat 1RM', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'up' })
+  await recordReading(id, '2026-02-01', 90)
+  const [entry] = await db.goalMetricEntries.toArray()
+  const r = await render(<MeasurePage id={id} />)
+  await waitFor(() => !!q('[data-measure-history]') && !!button('Edit', q('[data-measure-history]')!), 'the history')
+  await click(button('Edit', q('[data-measure-history]')!))
+  const edit = q('[data-measure-history]')!.querySelector('form')!
+  // Another device corrects the value while this editor is open.
+  await mutate('goal_metric_entry', entry.id, { value: 95 })
+  await waitFor(() => q('[data-measure-now]')!.textContent === '95.0 kg', 'the synced value')
+  await type(edit.querySelector<HTMLInputElement>('input[aria-label="Note (optional)"]')!, 'new belt')
+  await click(button('Save', edit))
+  await waitFor(async () => (await db.goalMetricEntries.get(entry.id))?.note === 'new belt', 'the note')
+  expect((await db.goalMetricEntries.get(entry.id))?.value).toBe(95)
+  await r.unmount()
+})

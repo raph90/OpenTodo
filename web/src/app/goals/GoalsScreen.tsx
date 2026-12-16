@@ -1,9 +1,10 @@
 // The Goals screen (OpenSpec change goals): lists active goals with progress,
 // dates and on-pace status, plus a folded Completed group; /goals/<id> opens GoalPage.
 import { type ReactNode, useState } from 'react'
+import { createStoredValue } from '../../lib/deviceStorage'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
-import { Button, EmptyState, ListGroupHeader, PageBody, PageHeader } from '../../ui'
+import { Button, EmptyState, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl } from '../../ui'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
 import { goalDates } from './goalDates'
@@ -14,6 +15,17 @@ import { buildGoalTree, type GoalNode } from '../../lib/goalTree'
 import { goalTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { MAX_INDENT } from '../TaskRow'
+import { MeasureForm } from './MeasureForm'
+import { MeasurePage } from './MeasurePage'
+import { MEASURE_PERIODS, MeasuresTab, periodName, type MeasurePeriod } from './MeasuresTab'
+
+type GoalsTab = 'goals' | 'measures'
+// The tab and the Measures period are remembered on the device (measures D6).
+const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', { parse: (raw) => (raw === 'measures' ? 'measures' : 'goals'), serialize: (v) => v })
+const storedPeriod = createStoredValue<MeasurePeriod>('ot.measures.period', {
+  parse: (raw) => (MEASURE_PERIODS.find((w) => String(w) === raw) ?? 4),
+  serialize: (v) => String(v),
+})
 
 export function GoalsOff() {
   return (
@@ -25,11 +37,15 @@ export function GoalsOff() {
   )
 }
 
-export default function GoalsScreen({ id }: { id?: string } = {}) {
+export default function GoalsScreen({ id, tab: routeTab, measure }: { id?: string; tab?: 'measures'; measure?: string } = {}) {
   const on = useGoalsEnabled()
   const today = useToday()
   const model = useGoalsModel(today)
+  const stored = storedTab.use()
+  const weeks = storedPeriod.use()
+  const tab: GoalsTab = routeTab ?? stored
   const [creating, setCreating] = useState(false)
+  const [creatingMeasure, setCreatingMeasure] = useState(false)
   const [completedOpen, setCompletedOpen] = useState(false)
 
   // A subgoal is listed inside its goal's item, so the nesting is the list's own (fork: goals-nested-list).
@@ -59,14 +75,50 @@ export default function GoalsScreen({ id }: { id?: string } = {}) {
   }
 
   if (!on) return <GoalsOff />
+  if (measure) return <MeasurePage key={measure} id={measure} />
   if (id) return <GoalPage key={id} id={id} />
+
+  const switchTab = (next: GoalsTab) => {
+    storedTab.set(next)
+    navigate(next === 'measures' ? { view: 'goals', tab: 'measures' } : { view: 'goals' })
+  }
+  // The tab switch stands in the header's actions, so the chrome keeps its two rows (measures D6).
+  const tabs = <SegmentedControl label={t('Goals space')} value={tab} onChange={switchTab} options={[{ id: 'goals', label: t('Goals') }, { id: 'measures', label: t('Measures') }]} />
+
+  if (tab === 'measures') {
+    return (
+      <PageBody width="wide" data-measures-page>
+        <PageHeader
+          title={t('Measures')}
+          help="measures"
+          actions={(
+            <div className="flex items-center gap-2">
+              {tabs}
+              <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingMeasure(true)} data-new-measure>{t('New measure')}</Button>
+            </div>
+          )}
+          overflow={MEASURE_PERIODS.map((w) => (
+            <MenuItem key={w} label={t('Change over {period}', { period: periodName(w) })} checked={w === weeks} radio onSelect={() => storedPeriod.set(w)} />
+          ))}
+        />
+        <MeasuresTab measures={model.measures} goals={model.goals} entries={model.rawEntries} tasks={model.ctx.allTasks ?? model.ctx.tasks}
+          habitOpts={model.ctx.habitOpts ?? {}} today={today} weeks={weeks} onNew={() => setCreatingMeasure(true)} />
+        {creatingMeasure && <MeasureForm habits={model.ctx.allTasks ?? model.ctx.tasks} onClose={() => setCreatingMeasure(false)} />}
+      </PageBody>
+    )
+  }
 
   return (
     <PageBody width="wide" data-goals-page>
       <PageHeader
         title={t('Goals')}
         help="goals"
-        actions={<Button variant="primary" size="sm" icon="plus" onClick={() => setCreating(true)} data-new-goal>{t('New goal')}</Button>}
+        actions={(
+          <div className="flex items-center gap-2">
+            {tabs}
+            <Button variant="primary" size="sm" icon="plus" onClick={() => setCreating(true)} data-new-goal>{t('New goal')}</Button>
+          </div>
+        )}
       />
 
       {model.open.length === 0 && model.completed.length === 0 && (
@@ -105,7 +157,7 @@ export default function GoalsScreen({ id }: { id?: string } = {}) {
         </section>
       )}
 
-      {creating && <GoalForm goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
+      {creating && <GoalForm measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
     </PageBody>
   )
 }

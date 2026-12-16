@@ -5,7 +5,7 @@ import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
 import { dayStateOf } from './habitDay'
 import { habitRowsOf, habitTarget, periodStart, type HabitOptions } from './habits'
-import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task } from './types'
+import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task, Effect } from './types'
 
 // Duration readings, starts and targets use the existing numeric fields in minutes.
 export const DURATION_UNIT = 'h:mm'
@@ -22,6 +22,8 @@ export interface GoalEvalContext {
   projects: readonly Project[]
   labels: readonly Label[]
   habitOpts?: HabitOptions
+  /** What activities move (activities D3): an Average goal "from activities" reads them. */
+  effects?: readonly Effect[]
   record?: (id: string, date: string, score: number) => void
 }
 
@@ -226,7 +228,8 @@ export function scoreMetricForGoal(
     const scoreOf = (value: number) => denom === 0 ? (value >= mTarget ? 1 : 0) : clamp01((value - mStart) / denom)
     let sum = 0
     for (const e of live) {
-      sum += e.value
+      // A counted measure's set value starts the sum again (measures D2).
+      sum = e.mode === 'set' ? e.value : sum + e.value
       record?.(goal.id, e.date!, scoreOf(sum))
     }
     return { score: scoreOf(sum), detail: `${display(sum)} / ${display(mTarget)}` }
@@ -252,7 +255,7 @@ export function metricDisplay(goal: Pick<Goal, 'metric_unit'>, value: number): s
 /** Score an Average goal (goal-average-metric D2) over its window, a calendar period or a parent's window. */
 export function scoreAverageForGoal(
   goal: Goal,
-  ctx: Pick<GoalEvalContext, 'entries' | 'tasks' | 'allTasks' | 'habitOpts' | 'record'>,
+  ctx: Pick<GoalEvalContext, 'entries' | 'tasks' | 'allTasks' | 'habitOpts' | 'effects' | 'record'>,
   today: string,
   period: { start: string; end: string } | undefined,
   within: { start: string; end: string } | undefined,

@@ -38,3 +38,48 @@ A daily rating SHALL average observed days only. Each observed day SHALL use its
 #### Scenario: Convert a goal that already has links
 - **WHEN** a goal with ordinary weighted links or contributing children becomes a daily rating
 - **THEN** only the daily mean determines progress and ordinary links stay inactive
+
+### Requirement: A goal's number comes from a measure
+A goal measured by a number SHALL read it from one measure or one habit number. Its progress, chart, pace, Average and calculation panel SHALL read that measure's readings as they read the goal's entries before.
+
+**Several readers.** Several goals MAY read the same measure. A reading recorded once SHALL reach all of them.
+
+**Recording from the goal's page.** It SHALL record a reading of the goal's measure.
+
+**Existing entries.**
+- A goal that had its own entries SHALL read them as the readings of a measure made from them: same title, unit, direction and values.
+- The measure SHALL be made by whichever device meets the goal first, with an id derived from the goal's id, so two devices doing it offline converge on one measure.
+- Every progress, pace and Average result SHALL be unchanged.
+
+**Offline:** this works offline and converges as the readings and the goal do.
+
+#### Scenario: Two goals on one measure
+- **WHEN** "Squat 90 kg by June" and "Squat 100 kg by December" both read Squat 1RM, and 85 kg is recorded
+- **THEN** the first reads 85 of 90 and the second 85 of 100
+
+#### Scenario: Existing goals keep their results
+- **WHEN** "Save £5k" had entries summing to £3,200 and 64% progress before this change
+- **THEN** after it, Save £5k reads a Savings measure holding the same entries, and still shows £3,200 and 64%
+
+#### Scenario: Two devices upgrade offline
+- **WHEN** a phone and a laptop both meet Save £5k offline for the first time after this change, and then sync
+- **THEN** there is one Savings measure, and each entry is one of its readings, counted once
+
+### Requirement: Average goals from activities
+An Average goal SHALL be able to take its values from activities ("From activities"): each day's value is the sum, over the activities with an effect on the goal, of the day's total × the effect's amount.
+
+- Group, combine, window, target and direction SHALL work as for any Average. A day with no logs SHALL count as 0.
+- The goal's page SHALL show today's value against the target ("Today 420 / 600 kcal") above the Average's usual value.
+- The goal's unit SHALL be the one the owner gives it.
+- Choosing "From activities" in the goal form SHALL let the owner add effects from activities in place.
+- The assistant, REST and `ot` SHALL report the same progress as the app.
+
+**Offline and sync.** Values SHALL be worked out from logs and effects on each device, so they follow both as they sync.
+
+#### Scenario: Treat calories a day
+- **WHEN** "≤ 600 treat kcal a day" takes its values from activities, Chocolate has +5.3 per g and Takeaway +1,200, and the owner logs 45 g of Chocolate today
+- **THEN** today's value is 239 kcal (rounded) and the goal is on target for today
+
+#### Scenario: A week over
+- **WHEN** "≤ £40 takeaways a week" groups by week with Sum, Takeaway has +£14, and the owner logs 4 Takeaways this week
+- **THEN** this week's value is £56 and the goal shows it over target

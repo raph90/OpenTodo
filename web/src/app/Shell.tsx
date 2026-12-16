@@ -6,6 +6,7 @@ import { ROUTE_FEATURES } from './screens'
 import { useHabitsEnabled } from '../lib/habitPrefs'
 import { resettable } from '../lib/moduleState'
 import { useHabitForm } from './habits/habitFormStore'
+import { useLogActivityOpen } from './habits/activities/logActivityStore'
 import { useNoteComposer } from './notes/noteComposer'
 import { takeRecordLaunch, useVoiceNote } from './notes/voiceNote'
 import { DESKTOP_HEADER_QUERY, IconButton, PageActions, PageBarTitle, Skeleton, TruncatedText, trapTab, useMediaQuery, useOverlay, pageBar, usePageBar, useOverlayDepth } from '../ui'
@@ -153,6 +154,7 @@ const FirstRunGuide = lazy(() => import('./FirstRun').then((m) => ({ default: m.
 const HabitsScreen = lazy(() => import('./habits/HabitsScreen'))
 const GoalsScreen = lazy(() => import('./goals/GoalsScreen'))
 const HabitFormHost = lazy(() => import('./habits/HabitForm'))
+const LogActivityHost = lazy(() => import('./habits/activities/LogActivityHost'))
 const NoteComposerDialog = lazy(() => import('./notes/NoteComposerDialog'))
 const VoiceNoteDialog = lazy(() => import('./notes/VoiceNoteDialog'))
 /** New note from anywhere (capture-to-note D1): the composer's dialog, loaded when first opened. */
@@ -375,6 +377,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   // Off means off (habits-home D2, daily-notes D5): `g Shift+H` and `g j` do nothing unless Habits or Daily notes is on.
   const habitsOn = useHabitsEnabled(), dailyOn = useUserPrefsRow()?.daily_notes === true
   const habitForm = useHabitForm()
+  const logActivityOpen = useLogActivityOpen()
   useShortcutScope('global', {
     'go.inbox': go({ view: 'inbox' }), 'go.today': go({ view: 'today' }), 'go.upcoming': go({ view: 'upcoming' }), 'go.someday': go({ view: 'someday' }),
     'go.anytime': go({ view: 'anytime' }), 'go.completed': go({ view: 'completed' }), 'go.assigned': go({ view: 'assigned' }), 'go.labels': go({ view: 'labels' }), 'go.projects': go({ view: 'projects' }),
@@ -475,7 +478,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             <Suspense fallback={null}><NextActions /></Suspense>
           ) : route.view === 'waiting' ? (
             <Suspense fallback={null}><WaitingView /></Suspense>
-          ) : route.view === 'habits' ? <Suspense fallback={null}>{phoneUi ? <PhoneHabits id={route.id} /> : <HabitsScreen id={route.id} />}</Suspense> : route.view === 'goals' ? <Suspense fallback={null}><GoalsScreen id={route.id} /></Suspense> : route.view === 'stats' ? (
+          ) : route.view === 'habits' ? <Suspense fallback={null}>{phoneUi && !route.tab && !route.activity ? <PhoneHabits id={route.id} /> : <HabitsScreen id={route.id} tab={route.tab} activity={route.activity} />}</Suspense> : route.view === 'goals' ? <Suspense fallback={null}><GoalsScreen id={route.id} tab={route.tab} measure={route.measure} /></Suspense> : route.view === 'stats' ? (
             <Suspense fallback={<p className="px-4 py-6 text-body text-muted" role="status">{t('Loading statistics…')}</p>}><StatsView /></Suspense>
           ) : route.view === 'focus' ? (
             <Suspense fallback={null}><FocusView id={route.id} /></Suspense>
@@ -521,6 +524,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       {/* The start guide after it (first-run "Three-step first run"); never a row of the list. */}
       {!consentPending && <PanelBoundary><Suspense fallback={null}><FirstRunGuide user={user} /></Suspense></PanelBoundary>}
       {habitForm && <PanelBoundary><Suspense fallback={null}><HabitFormHost /></Suspense></PanelBoundary>}
+      {logActivityOpen && <PanelBoundary><Suspense fallback={null}><LogActivityHost /></Suspense></PanelBoundary>}
       <NoteComposerHost />
       {/* The g … spotlight (shortcut-spotlight): shown after a hesitation, never focused. */}
       <Spotlight />

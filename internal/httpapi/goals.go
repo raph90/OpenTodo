@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/OpenTodoApp/opentodo/internal/habits"
+
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -63,7 +65,7 @@ func goalDateField(body map[string]json.RawMessage, existing opsync.Entity, key 
 
 // goalEnums are the Average metric's settings (goal-average-metric D1).
 var goalEnums = map[string][]string{
-	"metric_source":  {"", "habit"},
+	"metric_source":  {"", "habit", "activities"},
 	"metric_group":   {"", "day", "week"},
 	"metric_combine": {"", "sum", "mean"},
 }
@@ -94,7 +96,7 @@ func (s *Server) goalHabitRef(ctx context.Context, uid string, body map[string]j
 	if err != nil {
 		return "", err
 	}
-	if t == nil || t.Deleted() || !t.Bool("habit") {
+	if t == nil || !habits.IsHabit(t) {
 		return "goal.metric_habit_id must name one of your habits", nil
 	}
 	return "", nil

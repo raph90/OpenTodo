@@ -81,6 +81,46 @@
         ],
         "type": "object"
       },
+      "Effect": {
+        "description": "effect: what logging an activity moves (OpenSpec change activities, D3): amount per unit logged, added to a counted measure or counted towards an Average goal \"from activities\". Ids and a number only, so nothing is content. Personal, unique id on the server; skipped by readers while its source or target is deleted.",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "number"
+          },
+          "deleted_at": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The effect's id.",
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_kind": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "Error": {
         "description": "Every error answer: a stable machine-readable code and an English message (docs/api.md, top).",
         "properties": {
@@ -393,6 +433,13 @@
           "metric_kind": {
             "type": "string"
           },
+          "metric_measure_id": {
+            "description": "The measure the goal's number is read from (OpenSpec change measures, D3): a measure id, a habit number \"habit:\u003ctask\u003e:\u003cnumber\u003e[:\u003cweeks\u003e]\", or null while the goal still reads its own entries.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "metric_source": {
             "description": "The Average metric's settings (OpenSpec change goal-average-metric, D1): \"\" (by hand) or \"habit\" with the habit series; \"\" (not yet saved with them), \"day\" or \"week\"; \"sum\" or \"mean\" within a day or week; the number an empty day or week counts as, or null to leave it out.",
             "type": "string"
@@ -526,6 +573,16 @@
             "description": "The goal metric entry's id.",
             "type": "string"
           },
+          "measure_id": {
+            "description": "The measure this entry is a reading of (OpenSpec change measures, D1), and its mode: \"\" a reading (on a counted measure, an amount added, as a total goal's entries always were) or \"set\" (a counted measure's value set outright).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
           "note": {
             "type": "string"
           },
@@ -624,6 +681,79 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "Measure": {
+        "description": "measure: a number the owner tracks (OpenSpec change measures, D2), read by goals and later stats. Its readings are goal_metric_entry rows with its measure_id. Personal scope, unique id on the server.",
+        "properties": {
+          "auto_match": {
+            "type": "string"
+          },
+          "auto_scope_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auto_scope_kind": {
+            "type": "string"
+          },
+          "auto_source": {
+            "description": "An automatic measure's source and scope (D4).",
+            "type": "string"
+          },
+          "auto_target_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "number"
+          },
+          "deleted_at": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "direction": {
+            "type": "string"
+          },
+          "format": {
+            "description": "\"number\" (with places decimals), \"duration\" (minutes) or \"percent\".",
+            "type": "string"
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The measure's id.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "\"read\", \"counted\" or \"automatic\".",
+            "type": "string"
+          },
+          "places": {
+            "type": "number"
+          },
+          "position": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
         "type": "object"
       },
       "Note": {
@@ -1098,6 +1228,10 @@
             "description": "Habit tracking (habits D1): habit flags a series as a habit; skipped marks a record written by a skip. Additive booleans, not content.",
             "type": "boolean"
           },
+          "habit_activity": {
+            "description": "activities D1: an activity is a habit logged whenever it happens, with no recurrence, streak or reminders; habit_step is its usual serving. It never shows in a habit view. Not content.",
+            "type": "boolean"
+          },
           "habit_amount": {
             "description": "habit-targets D2: the day's goal (0 none), the check button's step and the unit (content); the day's amount sums its habit_tally rows.",
             "type": "number"
@@ -1477,6 +1611,234 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "openapi": "3.1.1",
   "paths": {
+    "/api/v1/activities": {
+      "get": {
+        "description": "your activities with today's total and their effects (`list_activities`' shape); `timezone`; see [Activities](https://open-todo.app/docs/api/#activities)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "getActivities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "activities": [
+                    {
+                      "effects": [],
+                      "icon": "",
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "today": 45,
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "server_time": "2026-11-17T09:00:00Z",
+                  "timezone": "",
+                  "today": "2026-11-17"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List activities",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "description": "`{title, unit?, serving?, icon?, effects?: [{target_kind, target_id, amount}]}` creates an activity as `create_activity` does",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postActivities",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "serving": 20,
+                "title": "Chocolate",
+                "unit": "g"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "effects": [],
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "status": "created",
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "tool": "create_activity",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a activity",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/activities/log": {
+      "post": {
+        "description": "the same with `name` instead of the id; 400 listing them when more than one matches, 404 when none does, 400 on an encrypted account (log by id)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postActivitiesLog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 45,
+                "name": "choc"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-17",
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "status": "logged",
+                      "total": 45,
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "tool": "log_activity",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Activities log",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/activities/{id}/log": {
+      "post": {
+        "description": "`{amount?, set_total?, date?, timezone?}` logs an activity (one usual serving by default) → `log_activity`'s answer with the day's new total",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postActivitiesByIdLog",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "date": "2026-11-16"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-16",
+                      "id": "00000000-0000-4000-8000-000000000016",
+                      "serving": 20,
+                      "status": "logged",
+                      "total": 20,
+                      "untrusted_text": {
+                        "title": "Chocolate",
+                        "unit": "g"
+                      }
+                    }
+                  ],
+                  "tool": "log_activity",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Activity log",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
     "/api/v1/activity": {
       "get": {
         "description": "the activity feed across every shared project you are a member of; `?cursor=\u0026limit=\u0026project=\u0026actor=\u0026kind=`; see [Activity feed](https://open-todo.app/docs/api/#activity-feed)",
@@ -11794,6 +12156,320 @@
         "x-opentodo-policy": "public"
       }
     },
+    "/api/v1/effects": {
+      "get": {
+        "operationId": "getEffects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "effects": [
+                    {
+                      "amount": 1,
+                      "created_at": 1794906000000,
+                      "deleted_at": 1794906000000,
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "position": 1,
+                      "source_id": "00000000-0000-4000-8000-000000000001",
+                      "source_kind": "example",
+                      "target_id": "00000000-0000-4000-8000-000000000001",
+                      "target_kind": "example"
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "effects": {
+                      "items": {
+                        "$ref": "#/components/schemas/Effect"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "effects"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List effects",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "operationId": "postEffects",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 1,
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "position": 1,
+                "source_id": "00000000-0000-4000-8000-000000000001",
+                "source_kind": "example",
+                "target_id": "00000000-0000-4000-8000-000000000001",
+                "target_kind": "example"
+              },
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "source_id": {
+                    "type": "string"
+                  },
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "target_id": {
+                    "type": "string"
+                  },
+                  "target_kind": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "amount": 1,
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "position": 1,
+                  "source_id": "00000000-0000-4000-8000-000000000001",
+                  "source_kind": "example",
+                  "target_id": "00000000-0000-4000-8000-000000000001",
+                  "target_kind": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/effects/{id}": {
+      "delete": {
+        "operationId": "deleteEffectsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "get": {
+        "operationId": "getEffectsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "amount": 1,
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "position": 1,
+                  "source_id": "00000000-0000-4000-8000-000000000001",
+                  "source_kind": "example",
+                  "target_id": "00000000-0000-4000-8000-000000000001",
+                  "target_kind": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "patch": {
+        "operationId": "patchEffectsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 1,
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "position": 1,
+                "source_id": "00000000-0000-4000-8000-000000000001",
+                "source_kind": "example",
+                "target_id": "00000000-0000-4000-8000-000000000001",
+                "target_kind": "example"
+              },
+              "schema": {
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "source_id": {
+                    "type": "string"
+                  },
+                  "source_kind": {
+                    "type": "string"
+                  },
+                  "target_id": {
+                    "type": "string"
+                  },
+                  "target_kind": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "amount": 1,
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "position": 1,
+                  "source_id": "00000000-0000-4000-8000-000000000001",
+                  "source_kind": "example",
+                  "target_id": "00000000-0000-4000-8000-000000000001",
+                  "target_kind": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Effect"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update a effect",
+        "tags": [
+          "Effects"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
     "/api/v1/email-inbox": {
       "get": {
         "description": "your email-to-task address and settings, see [Email to task](https://open-todo.app/docs/api/#email-to-task)\n\nRefuses read and agent tokens.",
@@ -14141,6 +14817,8 @@
                       "deleted_at": 1794906000000,
                       "goal_id": "00000000-0000-4000-8000-000000000001",
                       "id": "00000000-0000-4000-8000-000000000001",
+                      "measure_id": "00000000-0000-4000-8000-000000000001",
+                      "mode": "example",
                       "note": "example",
                       "position": 1,
                       "value": 1
@@ -14188,6 +14866,8 @@
                 "date": "2026-11-20",
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
+                "measure_id": "00000000-0000-4000-8000-000000000001",
+                "mode": "example",
                 "note": "example",
                 "position": 1,
                 "value": 1
@@ -14212,6 +14892,15 @@
                     ]
                   },
                   "goal_id": {
+                    "type": "string"
+                  },
+                  "measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
                     "type": "string"
                   },
                   "note": {
@@ -14240,6 +14929,8 @@
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "measure_id": "00000000-0000-4000-8000-000000000001",
+                  "mode": "example",
                   "note": "example",
                   "position": 1,
                   "value": 1
@@ -14317,6 +15008,8 @@
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "measure_id": "00000000-0000-4000-8000-000000000001",
+                  "mode": "example",
                   "note": "example",
                   "position": 1,
                   "value": 1
@@ -14361,6 +15054,8 @@
                 "date": "2026-11-20",
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
+                "measure_id": "00000000-0000-4000-8000-000000000001",
+                "mode": "example",
                 "note": "example",
                 "position": 1,
                 "value": 1
@@ -14385,6 +15080,15 @@
                     ]
                   },
                   "goal_id": {
+                    "type": "string"
+                  },
+                  "measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
                     "type": "string"
                   },
                   "note": {
@@ -14413,6 +15117,8 @@
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
                   "id": "00000000-0000-4000-8000-000000000001",
+                  "measure_id": "00000000-0000-4000-8000-000000000001",
+                  "mode": "example",
                   "note": "example",
                   "position": 1,
                   "value": 1
@@ -14462,6 +15168,7 @@
                       "metric_group": "example",
                       "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                       "metric_kind": "example",
+                      "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                       "metric_source": "example",
                       "metric_start": 1,
                       "metric_target": 1,
@@ -14528,6 +15235,7 @@
                 "metric_group": "example",
                 "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                 "metric_kind": "example",
+                "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                 "metric_source": "example",
                 "metric_start": 1,
                 "metric_target": 1,
@@ -14594,6 +15302,12 @@
                   },
                   "metric_kind": {
                     "type": "string"
+                  },
+                  "metric_measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "metric_source": {
                     "type": "string"
@@ -14683,6 +15397,7 @@
                   "metric_group": "example",
                   "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                   "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
@@ -14779,6 +15494,7 @@
                   "metric_group": "example",
                   "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                   "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
@@ -14842,6 +15558,7 @@
                 "metric_group": "example",
                 "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                 "metric_kind": "example",
+                "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                 "metric_source": "example",
                 "metric_start": 1,
                 "metric_target": 1,
@@ -14908,6 +15625,12 @@
                   },
                   "metric_kind": {
                     "type": "string"
+                  },
+                  "metric_measure_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "metric_source": {
                     "type": "string"
@@ -14997,6 +15720,7 @@
                   "metric_group": "example",
                   "metric_habit_id": "00000000-0000-4000-8000-000000000001",
                   "metric_kind": "example",
+                  "metric_measure_id": "00000000-0000-4000-8000-000000000001",
                   "metric_source": "example",
                   "metric_start": 1,
                   "metric_target": 1,
@@ -22141,11 +22865,11 @@
                 "example": {
                   "grants": [
                     {
-                      "clientId": "00000000-0000-4000-8000-000000000019",
+                      "clientId": "00000000-0000-4000-8000-000000000023",
                       "clientName": "Gemini",
-                      "createdAt": 1794906000170,
-                      "id": "00000000-0000-4000-8000-000000000020",
-                      "lastUsedAt": 1794906000173,
+                      "createdAt": 1794906000220,
+                      "id": "00000000-0000-4000-8000-000000000024",
+                      "lastUsedAt": 1794906000223,
                       "scope": "agent",
                       "workspaces": []
                     }
@@ -26297,6 +27021,534 @@
           "Your account and credentials"
         ],
         "x-opentodo-policy": "signed-in.session-only.recent"
+      }
+    },
+    "/api/v1/measures": {
+      "get": {
+        "description": "your measures and habit numbers with their values (`list_measures`' shape); `timezone`; see [Measures](https://open-todo.app/docs/api/#measures)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "getMeasures",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "measures": [
+                    {
+                      "change_7d": null,
+                      "direction": "down",
+                      "display": "81.4 kg",
+                      "format": "number",
+                      "id": "00000000-0000-4000-8000-000000000013",
+                      "kind": "read",
+                      "untrusted_text": {
+                        "title": "Body weight",
+                        "unit": "kg"
+                      },
+                      "value": 81.4
+                    }
+                  ],
+                  "server_time": "2026-11-17T09:00:00Z",
+                  "timezone": "",
+                  "today": "2026-11-17"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List measures",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "operationId": "postMeasures",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "direction": "down",
+                "kind": "read",
+                "places": 1,
+                "title": "Body weight",
+                "unit": "kg"
+              },
+              "schema": {
+                "properties": {
+                  "auto_match": {
+                    "type": "string"
+                  },
+                  "auto_scope_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "auto_scope_kind": {
+                    "type": "string"
+                  },
+                  "auto_source": {
+                    "type": "string"
+                  },
+                  "auto_target_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "places": {
+                    "type": "number"
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "created_at": 1794906000126,
+                  "direction": "down",
+                  "id": "00000000-0000-4000-8000-000000000013",
+                  "kind": "read",
+                  "places": 1,
+                  "position": 1794906000126,
+                  "title": "Body weight",
+                  "unit": "kg"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Measure"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a measure",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/measures/readings": {
+      "post": {
+        "description": "the same with `name` instead of the id: the measure whose name, or a word of it, starts with it; 400 listing them when more than one does",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postMeasuresReadings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "body",
+                "note": "After the run",
+                "value": "81.4 kg"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-17",
+                      "id": "00000000-0000-4000-8000-000000000015",
+                      "measure_id": "00000000-0000-4000-8000-000000000013",
+                      "new_display": "81.4 kg",
+                      "new_value": 81.4,
+                      "status": "recorded",
+                      "untrusted_text": {
+                        "title": "Body weight",
+                        "unit": "kg"
+                      },
+                      "value": 81.4
+                    }
+                  ],
+                  "tool": "record_measure",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a measures reading",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/measures/{id}": {
+      "delete": {
+        "operationId": "deleteMeasuresById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a measure",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "get": {
+        "description": "one measure (or habit number `habit:\u003ctask\u003e:\u003cnumber\u003e`) and its readings (`get_measure`'s shape); `from`, `to` (at most 400 days apart, the last 90 by default), `timezone`",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "getMeasuresById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "from": "2026-08-20",
+                  "measure": {
+                    "change_7d": null,
+                    "direction": "down",
+                    "display": "81.4 kg",
+                    "format": "number",
+                    "id": "00000000-0000-4000-8000-000000000013",
+                    "kind": "read",
+                    "untrusted_text": {
+                      "title": "Body weight",
+                      "unit": "kg"
+                    },
+                    "value": 81.4
+                  },
+                  "readings": [
+                    {
+                      "created_at": 1794906000133,
+                      "date": "2026-11-16",
+                      "id": "00000000-0000-4000-8000-000000000014",
+                      "value": 81.6
+                    }
+                  ],
+                  "server_time": "2026-11-17T09:00:00Z",
+                  "timezone": "",
+                  "to": "2026-11-17",
+                  "today": "2026-11-17"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get a measure",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "patch": {
+        "operationId": "patchMeasuresById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "auto_match": "example",
+                "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                "auto_scope_kind": "example",
+                "auto_source": "example",
+                "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "direction": "example",
+                "format": "example",
+                "icon": "example",
+                "kind": "example",
+                "places": 1,
+                "position": 1,
+                "title": "Buy paint for the fence",
+                "unit": "example"
+              },
+              "schema": {
+                "properties": {
+                  "auto_match": {
+                    "type": "string"
+                  },
+                  "auto_scope_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "auto_scope_kind": {
+                    "type": "string"
+                  },
+                  "auto_source": {
+                    "type": "string"
+                  },
+                  "auto_target_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "direction": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "places": {
+                    "type": "number"
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "auto_match": "example",
+                  "auto_scope_id": "00000000-0000-4000-8000-000000000001",
+                  "auto_scope_kind": "example",
+                  "auto_source": "example",
+                  "auto_target_id": "00000000-0000-4000-8000-000000000001",
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "direction": "example",
+                  "format": "example",
+                  "icon": "example",
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "kind": "example",
+                  "places": 1,
+                  "position": 1,
+                  "title": "Buy paint for the fence",
+                  "unit": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Measure"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update a measure",
+        "tags": [
+          "Measures"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/measures/{id}/readings": {
+      "post": {
+        "description": "`{value, add?, date?, note?, timezone?}` records a reading as the app does → `record_measure`'s answer with the new value",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postMeasuresByIdReadings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "date": "2026-11-16",
+                "value": 81.6
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "results": [
+                    {
+                      "date": "2026-11-16",
+                      "id": "00000000-0000-4000-8000-000000000014",
+                      "measure_id": "00000000-0000-4000-8000-000000000013",
+                      "new_display": "81.6 kg",
+                      "new_value": 81.6,
+                      "status": "recorded",
+                      "untrusted_text": {
+                        "title": "Body weight",
+                        "unit": "kg"
+                      },
+                      "value": 81.6
+                    }
+                  ],
+                  "tool": "record_measure",
+                  "undo": "Every change is in the task's history; completed tasks can be reopened and trashed tasks restored from the Trash."
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a measure reading",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
       }
     },
     "/api/v1/members/{id}/mfa/reset": {
@@ -47355,6 +48607,9 @@
                   "habit": {
                     "type": "boolean"
                   },
+                  "habit_activity": {
+                    "type": "boolean"
+                  },
                   "habit_amount": {
                     "type": "number"
                   },
@@ -47896,6 +49151,9 @@
                     "type": "string"
                   },
                   "habit": {
+                    "type": "boolean"
+                  },
+                  "habit_activity": {
                     "type": "boolean"
                   },
                   "habit_amount": {
@@ -49082,23 +50340,23 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000130,
+                  "created_at": 1794906000180,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-27"
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000013",
+                  "id": "00000000-0000-4000-8000-000000000017",
                   "occurrence_date": "2026-11-27",
                   "origin": null,
-                  "position": 1794906000126,
+                  "position": 1794906000176,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000014",
+                  "series_id": "00000000-0000-4000-8000-000000000018",
                   "skipped": false,
                   "title": "Water the plants and the herbs"
                 }
@@ -49152,9 +50410,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000140,
+                  "completed_at": 1794906000190,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000140,
+                  "created_at": 1794906000190,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-20"
@@ -49162,16 +50420,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000016",
+                  "id": "00000000-0000-4000-8000-000000000020",
                   "occurrence_date": "2026-11-20",
                   "origin": null,
-                  "position": 1794906000126,
+                  "position": 1794906000176,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000014",
+                  "series_id": "00000000-0000-4000-8000-000000000018",
                   "skipped": false,
                   "title": "Water the plants"
                 }
@@ -49225,9 +50483,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000135,
+                  "completed_at": 1794906000185,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000135,
+                  "created_at": 1794906000185,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-12-04"
@@ -49235,16 +50493,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000015",
+                  "id": "00000000-0000-4000-8000-000000000019",
                   "occurrence_date": "2026-12-04",
                   "origin": null,
-                  "position": 1794906000126,
+                  "position": 1794906000176,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000014",
+                  "series_id": "00000000-0000-4000-8000-000000000018",
                   "skipped": true,
                   "title": "Water the plants"
                 }
@@ -49946,7 +51204,7 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000149,
+                  "created_at": 1794906000199,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-25",
@@ -49954,9 +51212,9 @@
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000017",
+                  "id": "00000000-0000-4000-8000-000000000021",
                   "origin": null,
-                  "position": 1794906000145,
+                  "position": 1794906000195,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": "every weekday",
@@ -49966,7 +51224,7 @@
                   "skipped": false,
                   "split_from": {
                     "date": "2026-11-25",
-                    "series": "00000000-0000-4000-8000-000000000018"
+                    "series": "00000000-0000-4000-8000-000000000022"
                   },
                   "title": "Study with Ada"
                 }
@@ -57765,6 +59023,13 @@
       "name": "Device relay"
     },
     {
+      "description": "The Effects routes.",
+      "externalDocs": {
+        "url": "https://open-todo.app/docs/api/#effects"
+      },
+      "name": "Effects"
+    },
+    {
       "description": "The Goal links routes.",
       "externalDocs": {
         "url": "https://open-todo.app/docs/api/#goal-links"
@@ -57840,6 +59105,13 @@
         "url": "https://open-todo.app/docs/api/#maps"
       },
       "name": "Maps"
+    },
+    {
+      "description": "A measure (OpenSpec `measures`, see [the guide](https://open-todo.app/docs/measures/)) is a number you track: `read` (the latest reading counts), `counted` (a running sum) or `automatic` (OpenTodo records one reading a day from your tasks). Measures are created, edited and deleted through the generic `/api/v1/measures` collection; the routes above give values as every device computes them and record readings. A measure is `{id, untrusted_text: {title, unit}, kind, format, direction, value, display, change_7d}` plus `source`, `scope` and `scope_id` for an automatic one, and `habit_number: true` for a habit's number. A reading is `{id, date, value, mode?, created_at, untrusted_text?: {note}}`; `mode` `set` sets a counted measure's value, and a counted reading without it is an amount added. An automatic measure refuses readings (400 naming `measure`), and a day after today is refused (400 naming `date`).",
+      "externalDocs": {
+        "url": "https://open-todo.app/docs/api/#measures"
+      },
+      "name": "Measures"
     },
     {
       "description": "A person's delivery channels: ntfy, Pushover, Gotify, or a signed webhook (OpenSpec `notification-channels`; guide: [notification-channels.md](https://open-todo.app/docs/notification-channels/)). Every `/api/v1/notification-channels` route answers `404 channels_disabled` while the owner's switch is off; these routes and the setting answer `403 demo_restricted` on the public demo. Channels are server data: never operations, never synced or exported, and their tokens, user keys and signing secrets live in `\u003cdata\u003e/secrets/notification-channels.json` only.",

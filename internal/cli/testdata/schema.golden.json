@@ -2,6 +2,26 @@
   "cli_version": "dev",
   "commands": [
     {
+      "name": "activities",
+      "aliases": [
+        "activities list",
+        "activities ls"
+      ],
+      "summary": "list activities with their usual serving and today's total",
+      "args": [],
+      "flags": [],
+      "writes": false,
+      "destructive": false,
+      "dry_run": false,
+      "idempotency_key": false,
+      "output_schema": {
+        "items": {
+          "$ref": "#/schemas/activity"
+        },
+        "type": "array"
+      }
+    },
+    {
       "name": "add",
       "summary": "create a task and print its id",
       "args": [
@@ -1110,6 +1130,36 @@
       }
     },
     {
+      "name": "log",
+      "summary": "log an activity by name: its usual serving, or the amount given (ot log choc 45), for today or an earlier day, and print the day's total",
+      "args": [
+        {
+          "name": "name",
+          "required": true,
+          "repeatable": true
+        },
+        {
+          "name": "amount",
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "flags": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "the day: YYYY-MM-DD, today or yesterday (default today)"
+        }
+      ],
+      "writes": true,
+      "destructive": false,
+      "dry_run": true,
+      "idempotency_key": false,
+      "output_schema": {
+        "$ref": "#/schemas/activity_log"
+      }
+    },
+    {
       "name": "login",
       "summary": "sign in with email and password and store an API token",
       "args": [
@@ -1157,6 +1207,84 @@
       "output_schema": {
         "description": "newline-delimited MCP JSON-RPC responses; notifications produce no output",
         "type": "object"
+      }
+    },
+    {
+      "name": "measure",
+      "summary": "record a reading of a measure for today or an earlier day (with --add, an amount added to a counted measure) and print its new value",
+      "args": [
+        {
+          "name": "ref",
+          "required": true,
+          "repeatable": true
+        },
+        {
+          "name": "value",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "flags": [
+        {
+          "name": "add",
+          "type": "bool",
+          "description": "a counted measure: add the value to it instead of setting it"
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "description": "the day: YYYY-MM-DD, today or yesterday (default today)"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "a note on the reading"
+        }
+      ],
+      "writes": true,
+      "destructive": false,
+      "dry_run": true,
+      "idempotency_key": false,
+      "output_schema": {
+        "$ref": "#/schemas/measure_reading"
+      }
+    },
+    {
+      "name": "measures list",
+      "aliases": [
+        "measures ls"
+      ],
+      "summary": "list measures and habit numbers with their values and change over 7 days, as every device computes them",
+      "args": [],
+      "flags": [],
+      "writes": false,
+      "destructive": false,
+      "dry_run": false,
+      "idempotency_key": false,
+      "output_schema": {
+        "items": {
+          "$ref": "#/schemas/measure"
+        },
+        "type": "array"
+      }
+    },
+    {
+      "name": "measures show",
+      "summary": "print one measure (or habit number) and its readings of the last 90 days, newest first",
+      "args": [
+        {
+          "name": "ref",
+          "required": true,
+          "repeatable": true
+        }
+      ],
+      "flags": [],
+      "writes": false,
+      "destructive": false,
+      "dry_run": false,
+      "idempotency_key": false,
+      "output_schema": {
+        "$ref": "#/schemas/measure_detail"
       }
     },
     {
@@ -3390,6 +3518,141 @@
   ],
   "output_version": 1,
   "schemas": {
+    "activity": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "activity",
+      "description": "An activity as the activities route returns it (OpenSpec activities): something logged in amounts whenever it happens, with its usual serving, today's total and its effects. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+      "type": "object",
+      "required": [
+        "id",
+        "untrusted_text",
+        "serving",
+        "today",
+        "effects"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "untrusted_text": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          }
+        },
+        "serving": {
+          "type": "number",
+          "description": "what one log adds by default"
+        },
+        "today": {
+          "type": "number"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "target_kind",
+              "target_id",
+              "amount"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "target_kind": {
+                "type": "string",
+                "enum": [
+                  "measure",
+                  "goal"
+                ]
+              },
+              "target_id": {
+                "type": "string"
+              },
+              "target_deleted": {
+                "type": "boolean"
+              },
+              "amount": {
+                "type": "number",
+                "description": "added to the target per unit logged"
+              },
+              "untrusted_text": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "activity_log": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "activity_log",
+      "description": "The answer to logging an activity (OpenSpec activities): the day and its new total.",
+      "type": "object",
+      "required": [
+        "results"
+      ],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "date",
+              "total",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "untrusted_text": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                }
+              },
+              "serving": {
+                "type": "number"
+              },
+              "date": {
+                "type": "string"
+              },
+              "total": {
+                "type": "number"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "logged"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "audit_verification": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "audit_verification",
@@ -4416,6 +4679,228 @@
             "number",
             "null"
           ]
+        }
+      }
+    },
+    "measure": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "measure",
+      "description": "A measure or habit number with its value as the measures route returns it (OpenSpec measures): the same as every device computes. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+      "type": "object",
+      "required": [
+        "id",
+        "untrusted_text",
+        "kind",
+        "format",
+        "direction",
+        "value",
+        "display",
+        "change_7d"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "a measure id, or habit:<task>:<number>[:<weeks>] for a habit number"
+        },
+        "untrusted_text": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          }
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "read",
+            "counted",
+            "automatic"
+          ]
+        },
+        "habit_number": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "number",
+            "duration",
+            "percent"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "up",
+            "down"
+          ]
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "null before the first reading; minutes for a duration"
+        },
+        "display": {
+          "type": "string",
+          "description": "the value as the app shows it: £3,050.00, 7h 20m, 40%"
+        },
+        "change_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "scope_id": {
+          "type": "string"
+        }
+      }
+    },
+    "measure_detail": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "measure_detail",
+      "description": "One measure and its readings between two days, oldest first, as GET /api/v1/measures/{id} returns it (OpenSpec measures).",
+      "type": "object",
+      "required": [
+        "measure",
+        "readings",
+        "from",
+        "to",
+        "today",
+        "server_time"
+      ],
+      "properties": {
+        "measure": {
+          "$ref": "#/schemas/measure"
+        },
+        "readings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "date",
+              "value"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "mode": {
+                "type": "string",
+                "description": "set: a counted measure's value set outright; absent: a reading, or an amount added to a counted measure"
+              },
+              "created_at": {
+                "type": "integer"
+              },
+              "untrusted_text": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "today": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "server_time": {
+          "type": "string"
+        }
+      }
+    },
+    "measure_reading": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "measure_reading",
+      "description": "The answer to recording a reading (OpenSpec measures): the reading and the measure's new value.",
+      "type": "object",
+      "required": [
+        "results"
+      ],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "measure_id",
+              "date",
+              "value",
+              "new_value",
+              "new_display",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "measure_id": {
+                "type": "string"
+              },
+              "untrusted_text": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                }
+              },
+              "date": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "new_value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "new_display": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "recorded"
+                ]
+              }
+            }
+          }
         }
       }
     },

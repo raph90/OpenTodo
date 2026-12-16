@@ -30,6 +30,10 @@ const CalsyncDevicePrefix = "calsync:"
 // rule's author. Reserved like agent: and caldav:.
 const RuleDevicePrefix = "rule:"
 
+// MeasuresDevice is the device of the readings the server records for
+// automatic measures (OpenSpec change measures, D4). Reserved like rule:.
+const MeasuresDevice = "measures:auto"
+
 // AssistantDevicePrefix marks ops a device applied from an in-app assistant
 // proposal (in-app-assistant D1): assistant:<device-id>. Unlike agent: and
 // caldav: it is written by devices, so /api/v1/sync accepts it; history labels
@@ -87,7 +91,8 @@ func ReservedDevice(device string) bool {
 	return IsServerDevice(device) || strings.HasPrefix(device, AgentDevicePrefix) || strings.HasPrefix(device, CaldavDevicePrefix) ||
 		IsPublicDevice(device) || strings.HasPrefix(device, IssuesDevicePrefix) ||
 		IsPageDevice(device) || strings.HasPrefix(device, FormDevicePrefix) || strings.HasPrefix(device, RuleDevicePrefix) ||
-		strings.HasPrefix(device, CalsyncDevicePrefix) || strings.HasPrefix(device, A2ADevicePrefix)
+		strings.HasPrefix(device, CalsyncDevicePrefix) || strings.HasPrefix(device, A2ADevicePrefix) ||
+		strings.HasPrefix(device, "measures:")
 }
 
 // CreatedBy returns the device of the first stored created_at op of an entity

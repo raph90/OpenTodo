@@ -158,7 +158,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !valuesOK(w, entity, body) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || !s.deskOK(r.Context(), w, uid, entity, body) {
+	if !valuesOK(w, entity, body) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || (entity == "measure" && !measureWriteOK(w, body, nil)) || !s.deskOK(r.Context(), w, uid, entity, body) {
 		return
 	}
 	if entity == "task" {
@@ -471,6 +471,9 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if entity == "objective" && !s.objectiveWriteOK(r.Context(), w, userFrom(r.Context()).ID, r.PathValue("id"), body, existing) {
+		return
+	}
+	if entity == "measure" && !measureWriteOK(w, body, existing) {
 		return
 	}
 	if entity == "goal" && !goalWriteOK(w, body, existing) {

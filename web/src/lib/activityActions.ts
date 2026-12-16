@@ -1,0 +1,92 @@
+// Activity write actions (OpenSpec change activities, D2, D3): every write goes
+// through the op log and works offline. A log adds to this device's own tally
+// of the day with an Undo offer; an effect is a row of its own.
+import { db } from './db'
+import { logicalToday } from './dates'
+import { applyChanges } from './habitActions'
+import { type AmountChange } from './habitAmounts'
+import { servingOf, amountText, planActivityLog } from './activities'
+import { uuid } from './ids'
+import { getDeviceId, mutateMany, planTask, type Change } from './ops'
+import { t } from './i18n'
+import type { Effect, Task } from './types'
+
+export interface ActivityInput {
+  title: string
+  /** The unit an amount is in, such as g or £; "" for a count. */
+  unit: string
+  /** The usual serving one tap logs. */
+  serving: number
+  icon?: string
+  color?: string
+}
+
+function activityPatch(input: Partial<ActivityInput>): Record<string, unknown> {
+  const patch: Record<string, unknown> = {}
+  if (input.title !== undefined) patch.title = input.title.trim()
+  if (input.unit !== undefined) patch.habit_unit = input.unit.trim()
+  if (input.serving !== undefined) patch.habit_step = input.serving > 0 ? input.serving : 1
+  if (input.icon !== undefined) patch.habit_icon = input.icon
+  if (input.color !== undefined) patch.habit_color = input.color
+  return patch
+}
+
+/** Create an activity: a habit with the activity flag, no schedule, project or reminders (D1). */
+export async function createActivity(input: ActivityInput): Promise<string> {
+  const planned = await planTask({ title: input.title.trim(), project_id: null })
+  await mutateMany([{ entity: 'task', entityId: planned.id, patch: { ...planned.change.patch, habit: true, habit_activity: true, ...activityPatch(input) } }])
+  return planned.id
+}
+
+export function updateActivity(id: string, input: Partial<ActivityInput>): Promise<void> {
+  return mutateMany([{ entity: 'task', entityId: id, patch: activityPatch(input) }])
+}
+
+/** Delete an activity as one undoable batch; its effects are hidden while it is deleted and come back with it. */
+export async function deleteActivity(a: Pick<Task, 'id' | 'title'>, now = Date.now()) {
+  return applyChanges([{ entity: 'task', entityId: a.id, patch: { deleted_at: now } }], t('Deleted {title}', { title: a.title }))
+}
+
+/**
+ * Log an activity (D2): `{ add }` logs an amount (the usual serving by
+ * default), `{ exact }` sets the day's total. Returns the undo entry and its
+ * label for the toast, or null when nothing was logged.
+ */
+export async function logActivity(id: string, how?: AmountChange, opts: { date?: string; today?: string; now?: number } = {}) {
+  const activity = await db.tasks.get(id)
+  if (!activity) return null
+  const today = opts.today ?? logicalToday()
+  const tallies = await db.habitTallies.where('series_id').equals(id).toArray()
+  const change = how ?? { add: servingOf(activity) }
+  const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? Date.now(), today)
+  if (!plan) return null
+  const unit = activity.habit_unit ?? ''
+  const label = 'add' in change
+    ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
+    : t('{title}: {amount}', { title: activity.title, amount: amountText(plan.total, unit) })
+  return applyChanges(plan.changes, label)
+}
+
+/** Change or clear a day's total (never below zero), with Undo. */
+export function setDayTotal(id: string, date: string, total: number, opts: { today?: string; now?: number } = {}) {
+  return logActivity(id, { exact: Math.max(0, total) }, { ...opts, date })
+}
+
+export type EffectTarget = { kind: 'measure' | 'goal'; id: string }
+
+/** What logging one unit of an activity moves (D3). */
+export async function addEffect(sourceId: string, target: EffectTarget, amount: number, now = Date.now()): Promise<string> {
+  const id = uuid()
+  await mutateMany([{ entity: 'effect', entityId: id, patch: { source_kind: 'activity', source_id: sourceId, target_kind: target.kind, target_id: target.id, amount, position: now, created_at: now, deleted_at: null } }])
+  return id
+}
+
+export function updateEffect(id: string, patch: Partial<Pick<Effect, 'amount' | 'target_kind' | 'target_id'>>): Promise<void> {
+  return mutateMany([{ entity: 'effect', entityId: id, patch }])
+}
+
+/** Remove an effect with Undo. */
+export function removeEffect(id: string, now = Date.now()) {
+  const changes: Change[] = [{ entity: 'effect', entityId: id, patch: { deleted_at: now } }]
+  return applyChanges(changes, t('Removed the effect'))
+}

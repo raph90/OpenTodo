@@ -126,7 +126,9 @@ func TestConstructorsNeverCarryEntityFields(t *testing.T) {
 	// planning source is a "project:<id>" key (calendar-frames D1), while a
 	// restore's source is the backup it came from. A habit tally's count is a
 	// number of check-ins (habit-targets D2), an audit count a number of rows.
-	shared := map[string]bool{"frame.source": true, "habit_tally.count": true}
+	// A measure's format is how its values show (number, duration, percent;
+	// measures D2), an export's format the file type.
+	shared := map[string]bool{"frame.source": true, "habit_tally.count": true, "measure.format": true}
 	for entity, fields := range opsync.Schema {
 		for f, def := range fields {
 			if shared[entity+"."+f] && !def.Content {

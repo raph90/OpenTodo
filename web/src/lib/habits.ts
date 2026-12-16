@@ -92,8 +92,8 @@ export function habitsEnabled(prefs: Partial<Pick<UserPrefs, 'habits'>> | null |
 }
 
 /** An open, live habit series (graduated ones included): what makes a not-decided account on. */
-export function isOpenHabit(task: Pick<Task, 'habit' | 'completed_at' | 'deleted_at' | 'series_id'>): boolean {
-  return !!task.habit && !task.completed_at && !task.deleted_at && !task.series_id
+export function isOpenHabit(task: Pick<Task, 'habit' | 'completed_at' | 'deleted_at' | 'series_id'> & { habit_activity?: boolean }): boolean {
+  return !!task.habit && !task.habit_activity && !task.completed_at && !task.deleted_at && !task.series_id
 }
 
 /** Graduated (habits-home D7): in no list, projection, reminder or Today limit until resumed. */

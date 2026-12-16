@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { FocusState } from './focus/timer'
 import { platform } from './platform'
 import { forgetShellData } from './shell'
-import { ENTITIES, type Attachment, type Clock, type Entity, type FieldDef, type Form, type CalendarEvent, type CalendarSubscription, type EventCommand, type ActivityEntry, type AppNotification, type Comment, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Label, type Membership, type Op, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type ProjectPrefs, type Reminder, type Resurface, type Review, type RowEncryption, type Note, type Section, type Slot, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View, type Workspace, type WorkspaceGroup, type WorkspaceMember } from './types'
+import { ENTITIES, type Attachment, type Clock, type Entity, type FieldDef, type Form, type CalendarEvent, type CalendarSubscription, type EventCommand, type ActivityEntry, type AppNotification, type Comment, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Measure, type Effect, type Label, type Membership, type Op, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type ProjectPrefs, type Reminder, type Resurface, type Review, type RowEncryption, type Note, type Section, type Slot, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View, type Workspace, type WorkspaceGroup, type WorkspaceMember } from './types'
 import { createStore } from './store'
 
 export interface OutboxOp extends Op {
@@ -210,6 +210,8 @@ class OpenTodoDB extends Dexie {
   goals!: Table<Goal, string>
   goalLinks!: Table<GoalLink, string>
   goalMetricEntries!: Table<GoalMetricEntry, string>
+  measures!: Table<Measure, string>
+  effects!: Table<Effect, string>
   /** When each note comes back in Resurface (notes-resurface D1): the synced personal `resurface` entity, keyed by note id. */
   resurface!: Table<Resurface, string>
   /** A desk's request forms (OpenSpec desk-forms): a synced entity, by project. */
@@ -277,6 +279,8 @@ class OpenTodoDB extends Dexie {
     this.version(37).stores({ resurface: 'id', comments: 'id, task_id, note_id' })
     // Also upgrade upstream v37 databases that have no habit instance store.
     this.version(38).stores({ habitInstances: 'id, series_id, date' })
+    this.version(39).stores({ measures: 'id, position', goalMetricEntries: 'id, goal_id, date, measure_id' }) // v39 (measures): the synced `measure` entity; readings by measure.
+    this.version(40).stores({ effects: 'id, source_id, target_id' }) // v40 (activities): what logging an activity moves.
   }
 }
 
@@ -354,7 +358,7 @@ function tableMap(d: OpenTodoDB) {
   return {
     project: d.projects, task: d.tasks, label: d.labels, view: d.views, reminder: d.reminders, section: d.sections,
     field: d.fields, comment: d.comments, project_prefs: d.prefs, user_prefs: d.userPrefs, attachment: d.attachments, review: d.review,
-    time_entry: d.timeEntries, place: d.places, rule: d.rules, frame: d.frames, slot: d.slots, note: d.notes, theme: d.themes, objective: d.objectives, memory: d.memories, habit_tally: d.habitTallies, habit_instance: d.habitInstances, form: d.forms, goal: d.goals, goal_link: d.goalLinks, goal_metric_entry: d.goalMetricEntries, resurface: d.resurface,
+    time_entry: d.timeEntries, place: d.places, rule: d.rules, frame: d.frames, slot: d.slots, note: d.notes, theme: d.themes, objective: d.objectives, memory: d.memories, habit_tally: d.habitTallies, habit_instance: d.habitInstances, form: d.forms, goal: d.goals, goal_link: d.goalLinks, goal_metric_entry: d.goalMetricEntries, measure: d.measures, effect: d.effects, resurface: d.resurface,
   } satisfies Record<Entity, Table<unknown, string>>
 }
 

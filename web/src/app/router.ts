@@ -78,9 +78,9 @@ export type Route =
   /** `period`: Statistics opened on a period by address, not remembered (statistics-time-entries D7). */
   | { view: 'stats'; period?: DashboardPeriod }
   // Habits (habits-home D9): the habits screen, while Habits is on.
-  | { view: 'habits'; id?: string }
+  | { view: 'habits'; id?: string; tab?: 'activities'; activity?: string }
   // Goals (OpenSpec change goals): the goals screen and per-goal page, while Goals is on.
-  | { view: 'goals'; id?: string }
+  | { view: 'goals'; id?: string; tab?: 'measures'; measure?: string }
   // Waiting (method-views): a built-in view, listed on the Views page (fewer-destinations D2).
   | { view: 'waiting' }
   // Focus (focus-mode D7): one task and a timer; /focus takes the first task of today's focus.
@@ -342,8 +342,13 @@ export function parseRoute(pathname: string): Route {
     }
     case 'habits':
       // /habits/<id>: a habit's own page (habits-polish D3).
+      // /habits/activities[/<id>]: the Activities tab and an activity's page (activities D6).
+      if (parts[1] === 'activities') return parts[2] && /^[\w-]{1,64}$/.test(parts[2]) ? { view: 'habits', tab: 'activities', activity: parts[2] } : { view: 'habits', tab: 'activities' }
       return parts[1] && /^[\w-]{1,64}$/.test(parts[1]) ? { view: 'habits', id: parts[1] } : { view: 'habits' }
     case 'goals':
+      // The Measures tab and a measure's page (measures D6).
+      // A habit number's id is habit:<task>:<number>[:<weeks>].
+      if (parts[1] === 'measures') return parts[2] && /^[\w:-]{1,140}$/.test(parts[2]) ? { view: 'goals', tab: 'measures', measure: parts[2] } : { view: 'goals', tab: 'measures' }
       return parts[1] && /^[\w-]{1,64}$/.test(parts[1]) ? { view: 'goals', id: parts[1] } : { view: 'goals' }
     case 'focus':
       return parts[1] ? { view: 'focus', id: safeDecode(parts[1]) } : { view: 'focus' }
@@ -456,8 +461,12 @@ export function routePath(r: Route): string {
     case 'focus':
       return r.id ? `/focus/${encodeURIComponent(r.id)}` : '/focus'
     case 'habits':
+      if (r.activity) return `/habits/activities/${r.activity}`
+      if (r.tab === 'activities') return '/habits/activities'
       return r.id ? `/habits/${r.id}` : '/habits'
     case 'goals':
+      if (r.measure) return `/goals/measures/${r.measure}`
+      if (r.tab === 'measures') return '/goals/measures'
       return r.id ? `/goals/${r.id}` : '/goals'
     case 'notes': {
       // An explicit mode wins; with none, the mode last shown on this device.

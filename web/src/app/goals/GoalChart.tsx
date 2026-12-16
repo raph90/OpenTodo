@@ -12,6 +12,7 @@ import { formatMinutes } from '../../lib/duration'
 import { DURATION_UNIT } from '../../lib/goals'
 import type { GoalChart as Chart } from '../../lib/goalChart'
 import { currentLocale, t } from '../../lib/i18n'
+import { unitLeads } from '../../lib/measures'
 
 const num = (v: number, compact = false) =>
   new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1, ...(compact && Math.abs(v) >= 10_000 ? { notation: 'compact' } : {}) }).format(v)
@@ -20,6 +21,8 @@ const num = (v: number, compact = false) =>
 function chartValue(c: Pick<Chart, 'percent' | 'unit'>, v: number, compact = false): string {
   if (c.unit === DURATION_UNIT) return formatMinutes(v)
   if (c.percent) return new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(v / 100)
+  // A currency symbol goes before the number (measures: Units and formats).
+  if (c.unit && unitLeads(c.unit)) return `${v < 0 ? '−' : ''}${c.unit}${num(Math.abs(v), compact)}`
   return c.unit ? `${num(v, compact)} ${c.unit}` : num(v, compact)
 }
 
@@ -112,11 +115,12 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
 
   return (
     <div className="flex flex-col" dir="ltr" data-goal-chart>
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted" aria-hidden="true" data-goal-legend>
+      {/* One line needs no key (a measure's chart). */}
+      {(c.mean !== null || c.target.length > 0) && <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted" aria-hidden="true" data-goal-legend>
         <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-chart-base" strokeWidth="2" strokeLinecap="round" /></svg>{t('Progress')}</li>
         {c.mean !== null && <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-chart-base" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" /></svg>{t('Average')}</li>}
         {c.target.length > 0 && <li className="flex items-center gap-1.5"><svg width="18" height="6"><line x1="1" x2="17" y1="3" y2="3" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" /></svg>{c.level ? t('Target') : t('On pace')}</li>}
-      </ul>
+      </ul>}
       <div className="flex gap-2">
         {/* Y ticks in text tokens; the top one carries the unit. */}
         <div className="relative w-12 shrink-0 text-end text-hint tabular-nums text-muted" aria-hidden="true" data-goal-y>

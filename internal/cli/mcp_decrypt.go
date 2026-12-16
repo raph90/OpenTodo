@@ -37,6 +37,7 @@ var contentArgs = map[string]struct {
 	entity string
 	fields []string
 	create bool
+	as     map[string]string // an argument stored under another field's name
 }{
 	"create_tasks":   {list: "items", entity: "task", fields: []string{"title", "description", "location"}, create: true},
 	"update_tasks":   {list: "updates", entity: "task", fields: []string{"title", "description", "location"}},
@@ -55,7 +56,13 @@ var contentArgs = map[string]struct {
 	// Notes (notes-overview D13); append_to_note is sealed by encryptAppend,
 	// for the field appends.<append_id> of the note or the task.
 	"create_note": {entity: "note", fields: []string{"title", "description"}, create: true},
-	"update_note": {entity: "note", fields: []string{"title", "description"}},
+	// Measures (measures D7); record_measure's note is sealed by encryptReading,
+	// for the reading id it chooses (its id argument names the measure).
+	"create_measure": {entity: "measure", fields: []string{"title", "unit", "auto_match"}, create: true},
+	// Activities (activities D7): a task whose unit is habit_unit. log_activity
+	// takes an id on an encrypted account, from list_activities.
+	"create_activity": {entity: "task", fields: []string{"title", "unit"}, create: true, as: map[string]string{"unit": "habit_unit"}},
+	"update_note":     {entity: "note", fields: []string{"title", "description"}},
 }
 
 // displayTools are the MCP Apps display tools (mcp-blocks), whose text content
@@ -178,6 +185,9 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 	if name == "append_to_note" {
 		return d.encryptAppend(args)
 	}
+	if name == "record_measure" {
+		return d.encryptReading(args)
+	}
 	spec, ok := contentArgs[name]
 	if !ok {
 		return nil
@@ -225,7 +235,11 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 			if !ok {
 				continue
 			}
-			v, err := crypt.Seal(d.key, spec.entity, id, f, s)
+			field := f
+			if as, ok := spec.as[f]; ok {
+				field = as
+			}
+			v, err := crypt.Seal(d.key, spec.entity, id, field, s)
 			if err != nil {
 				return err
 			}
@@ -258,6 +272,26 @@ func rewriteToolsList(result map[string]any) {
 	walk(tools)
 }
 
+// encryptReading seals record_measure's note for the reading, under a
+// reading_id chosen here when the call has none.
+func (d *decrypter) encryptReading(args map[string]any) error {
+	note, ok := args["note"].(string)
+	if !ok || note == "" {
+		return nil
+	}
+	id, _ := args["reading_id"].(string)
+	if id == "" {
+		id = ids.New()
+		args["reading_id"] = id
+	}
+	v, err := crypt.Seal(d.key, "goal_metric_entry", id, "note", note)
+	if err != nil {
+		return err
+	}
+	args["note"] = v
+	return nil
+}
+
 // row returns the raw row of entity id, loading the entity's collection once
 // per message; nil when it is unknown.
 func (d *decrypter) row(ctx context.Context, entity, id string) map[string]json.RawMessage {
@@ -273,10 +307,20 @@ func (d *decrypter) row(ctx context.Context, entity, id string) map[string]json.
 		d.rows[entity] = m
 		var list []map[string]json.RawMessage
 		switch entity {
-		case "task", "project", "label", "section", "field", "note":
+		case "task", "project", "label", "section", "field", "note", "goal":
 			var out map[string][]map[string]json.RawMessage
 			if d.c.getJSON(ctx, "/"+entity+"s", &out) == nil {
 				list = out[entity+"s"]
+			}
+		case "measure":
+			var out map[string][]map[string]json.RawMessage
+			if d.c.getJSON(ctx, "/measures?rows=1", &out) == nil {
+				list = out["measures"]
+			}
+		case "goal_metric_entry":
+			var out map[string][]map[string]json.RawMessage
+			if d.c.getJSON(ctx, "/goal_metric_entries", &out) == nil {
+				list = out["goal_metric_entries"]
 			}
 		case "time_entry":
 			cursor := ""
@@ -414,6 +458,34 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 	id, _ := obj["id"].(string)
 	all := true
 	switch {
+	case obj["direction"] != nil && obj["format"] != nil && u["title"] != nil: // a measure (list_measures, get_measure)
+		if obj["habit_number"] == true {
+			break // named after its habit, a task: left as the server gave it
+		}
+		all = d.replace(ctx, u, "title", "measure", id, "title") && all
+		if _, ok := u["unit"]; ok {
+			all = d.replace(ctx, u, "unit", "measure", id, "unit") && all
+		}
+	case obj["target_kind"] != nil && obj["target_id"] != nil && u["title"] != nil: // an activity's effect: its target's name
+		target, _ := obj["target_id"].(string)
+		if kind, _ := obj["target_kind"].(string); kind == "measure" || kind == "goal" {
+			all = d.replace(ctx, u, "title", kind, target, "title") && all
+		}
+	case obj["serving"] != nil && u["title"] != nil: // an activity (list_activities, log_activity, create_activity)
+		all = d.replace(ctx, u, "title", "task", id, "title") && all
+		if _, ok := u["unit"]; ok {
+			all = d.replace(ctx, u, "unit", "task", id, "habit_unit") && all
+		}
+	case obj["measure_id"] != nil && obj["new_value"] != nil && u["title"] != nil: // record_measure's answer
+		mid, _ := obj["measure_id"].(string)
+		all = d.replace(ctx, u, "title", "measure", mid, "title") && all
+		if _, ok := u["unit"]; ok {
+			all = d.replace(ctx, u, "unit", "measure", mid, "unit") && all
+		}
+	case (obj["kind"] == "read" || obj["kind"] == "counted" || obj["kind"] == "automatic") && obj["status"] == "created" && u["title"] != nil: // create_measure's answer
+		all = d.replace(ctx, u, "title", "measure", id, "title") && all
+	case u["note"] != nil && obj["value"] != nil && obj["task_id"] == nil: // a measure's reading
+		all = d.replace(ctx, u, "note", "goal_metric_entry", id, "note") && all
 	case key == "sections": // a project resource's sections
 		all = d.replace(ctx, u, "name", "section", id, "name") && all
 	case u["title"] != nil || obj["label_ids"] != nil: // a task

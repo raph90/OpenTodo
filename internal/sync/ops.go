@@ -210,7 +210,11 @@ var Schema = map[string]map[string]Field{
 		// as habit_value on that day's occurrence record, in habit_unit. Neither
 		// is content, like habit_amount and a tally's count.
 		"habit_measure": {Kind: kBool, Default: `false`},
-		"habit_value":   {Kind: kNullableNumber, Default: `null`},
+		// activities D1: an activity is a habit logged whenever it happens, with
+		// no recurrence, streak or reminders; habit_step is its usual serving.
+		// It never shows in a habit view. Not content.
+		"habit_activity": {Kind: kBool, Default: `false`},
+		"habit_value":    {Kind: kNullableNumber, Default: `null`},
 		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
 		"habit_times": {Kind: kStringList, Default: `[]`},
 		// An occurrence record logged as the habit's tiny version (habits-home
@@ -1092,6 +1096,10 @@ var Schema = map[string]map[string]Field{
 		"metric_group":    {Kind: kString, Default: `""`},
 		"metric_combine":  {Kind: kString, Default: `""`},
 		"metric_fill":     {Kind: kNullableNumber, Default: `null`},
+		// The measure the goal's number is read from (OpenSpec change measures,
+		// D3): a measure id, a habit number "habit:<task>:<number>[:<weeks>]",
+		// or null while the goal still reads its own entries.
+		"metric_measure_id": {Kind: kNullableString, Default: `null`},
 		// The goal's description (OpenSpec change goal-description): Markdown in
 		// description, the mergeable document in notes_doc, written as a pair, as
 		// on tasks, projects and notes.
@@ -1116,13 +1124,57 @@ var Schema = map[string]map[string]Field{
 	// goal_metric_entry: one dated numeric entry for a goal with a manual
 	// metric (OpenSpec change goals, design D1).
 	"goal_metric_entry": {
-		"goal_id":    {Kind: kString, Default: `""`},
-		"date":       {Kind: kDate, Default: `null`},
-		"value":      {Kind: kNumber, Default: `0`},
-		"note":       {Kind: kString, Default: `""`, Content: true},
+		"goal_id": {Kind: kString, Default: `""`},
+		"date":    {Kind: kDate, Default: `null`},
+		"value":   {Kind: kNumber, Default: `0`},
+		"note":    {Kind: kString, Default: `""`, Content: true},
+		// The measure this entry is a reading of (OpenSpec change measures, D1),
+		// and its mode: "" a reading (on a counted measure, an amount added, as a
+		// total goal's entries always were) or "set" (a counted measure's value
+		// set outright).
+		"measure_id": {Kind: kNullableString, Default: `null`},
+		"mode":       {Kind: kString, Default: `""`},
 		"position":   {Kind: kNumber, Default: `0`},
 		"created_at": {Kind: kNumber, Default: `0`},
 		"deleted_at": {Kind: kNullableNumber, Default: `null`},
+	},
+	// measure: a number the owner tracks (OpenSpec change measures, D2), read
+	// by goals and later stats. Its readings are goal_metric_entry rows with
+	// its measure_id. Personal scope, unique id on the server.
+	"measure": {
+		"title":     {Kind: kObjectiveTitle, Default: `""`, Content: true},
+		"unit":      {Kind: kString, Default: `""`, Content: true},
+		"icon":      {Kind: kNullableString, Default: `null`},
+		"direction": {Kind: kString, Default: `"up"`},
+		// "read", "counted" or "automatic".
+		"kind": {Kind: kString, Default: `"read"`},
+		// "number" (with places decimals), "duration" (minutes) or "percent".
+		"format": {Kind: kString, Default: `"number"`},
+		"places": {Kind: kNumber, Default: `1`},
+		// An automatic measure's source and scope (D4).
+		"auto_source":     {Kind: kString, Default: `""`},
+		"auto_scope_kind": {Kind: kString, Default: `""`},
+		"auto_scope_id":   {Kind: kNullableString, Default: `null`},
+		"auto_target_id":  {Kind: kNullableString, Default: `null`},
+		"auto_match":      {Kind: kString, Default: `""`, Content: true},
+		"position":        {Kind: kNumber, Default: `0`},
+		"created_at":      {Kind: kNumber, Default: `0`},
+		"deleted_at":      {Kind: kNullableNumber, Default: `null`},
+	},
+	// effect: what logging an activity moves (OpenSpec change activities, D3):
+	// amount per unit logged, added to a counted measure or counted towards an
+	// Average goal "from activities". Ids and a number only, so nothing is
+	// content. Personal, unique id on the server; skipped by readers while its
+	// source or target is deleted.
+	"effect": {
+		"source_kind": {Kind: kString, Default: `"activity"`},
+		"source_id":   {Kind: kString, Default: `""`},
+		"target_kind": {Kind: kString, Default: `""`},
+		"target_id":   {Kind: kString, Default: `""`},
+		"amount":      {Kind: kNumber, Default: `0`},
+		"position":    {Kind: kNumber, Default: `0`},
+		"created_at":  {Kind: kNumber, Default: `0`},
+		"deleted_at":  {Kind: kNullableNumber, Default: `null`},
 	},
 	// memory: one fact the user told the in-app assistant to remember (OpenSpec
 	// change assistant-memory, design D1), such as "Does not work on Fridays".

@@ -999,7 +999,7 @@ func idempotencyHeaders(given bool, key string) (map[string]string, error) {
 
 // inboxTask is the part of a task the Inbox rule reads (internal/inbox).
 func inboxTask(t task) inbox.Task {
-	it := inbox.Task{HasDue: t.Due != nil, Completed: t.CompletedAt != nil, Deleted: t.DeletedAt != nil, Sector: t.Sector}
+	it := inbox.Task{HasDue: t.Due != nil, Completed: t.CompletedAt != nil, Deleted: t.DeletedAt != nil, Sector: t.Sector, Activity: t.Habit && t.HabitActivity}
 	if t.ProjectID != nil {
 		it.ProjectID = *t.ProjectID
 	}

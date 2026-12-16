@@ -1,12 +1,12 @@
 // Shared data types. Field names mirror the server op schema exactly
 // (internal/sync/ops.go); never rename a field without a migration plan.
 
-import type { AttachmentFields, CommentFields, FieldDefFields, FormFields, FrameFields, CustomThemeFields, GoalFields, GoalLinkFields, GoalMetricEntryFields, HabitInstanceFields, HabitTallyFields, ObjectiveFields, MemoryItemFields, LabelFields, NoteFields, PlaceFields, ProjectFields, ProjectPrefsFields, ReminderFields, ResurfaceFields, ReviewFields, RuleFields, SectionFields, SlotFields, TaskFields, TimeEntryFields, UserPrefsFields, ViewFields } from '../generated/opSchema'
+import type { AttachmentFields, CommentFields, FieldDefFields, FormFields, FrameFields, CustomThemeFields, GoalFields, GoalLinkFields, GoalMetricEntryFields, HabitInstanceFields, MeasureFields, EffectFields, HabitTallyFields, ObjectiveFields, MemoryItemFields, LabelFields, NoteFields, PlaceFields, ProjectFields, ProjectPrefsFields, ReminderFields, ResurfaceFields, ReviewFields, RuleFields, SectionFields, SlotFields, TaskFields, TimeEntryFields, UserPrefsFields, ViewFields } from '../generated/opSchema'
 import type { LanguageCode } from '../locales'
 import type { ThemeDocument } from './theme/format'
 
-export type Entity = 'project' | 'task' | 'label' | 'view' | 'reminder' | 'section' | 'comment' | 'project_prefs' | 'user_prefs' | 'attachment' | 'field' | 'review' | 'time_entry' | 'place' | 'rule' | 'frame' | 'slot' | 'note' | 'theme' | 'objective' | 'memory' | 'habit_tally' | 'habit_instance' | 'form' | 'goal' | 'goal_link' | 'goal_metric_entry' | 'resurface'
-export const ENTITIES: readonly Entity[] = ['project', 'task', 'label', 'view', 'reminder', 'section', 'comment', 'project_prefs', 'user_prefs', 'attachment', 'field', 'review', 'time_entry', 'place', 'rule', 'frame', 'slot', 'note', 'theme', 'objective', 'memory', 'habit_tally', 'habit_instance', 'form', 'goal', 'goal_link', 'goal_metric_entry', 'resurface']
+export type Entity = 'project' | 'task' | 'label' | 'view' | 'reminder' | 'section' | 'comment' | 'project_prefs' | 'user_prefs' | 'attachment' | 'field' | 'review' | 'time_entry' | 'place' | 'rule' | 'frame' | 'slot' | 'note' | 'theme' | 'objective' | 'memory' | 'habit_tally' | 'habit_instance' | 'form' | 'goal' | 'goal_link' | 'goal_metric_entry' | 'measure' | 'effect' | 'resurface'
+export const ENTITIES: readonly Entity[] = ['project', 'task', 'label', 'view', 'reminder', 'section', 'comment', 'project_prefs', 'user_prefs', 'attachment', 'field', 'review', 'time_entry', 'place', 'rule', 'frame', 'slot', 'note', 'theme', 'objective', 'memory', 'habit_tally', 'habit_instance', 'form', 'goal', 'goal_link', 'goal_metric_entry', 'measure', 'effect', 'resurface']
 
 export interface Op {
   id: string
@@ -408,11 +408,55 @@ export interface GoalMetricEntry extends GoalMetricEntryFields {
   date: string | null
   value: number
   note: string
+  /** The measure this entry is a reading of (measures D1); null on entries made before it. */
+  measure_id: string | null
+  /** "" a reading (an amount added, on a counted measure); "set" sets a counted measure's value. */
+  mode: string
   position: number
   created_at: number
   deleted_at: number | null
   _clock: Clock
   _e2ee?: RowEncryption
+}
+
+/** A number the owner tracks (OpenSpec change measures, D2). Its readings are goal metric entries with its id. */
+export interface Measure extends MeasureFields {
+  id: string
+  title: string
+  unit: string
+  icon: string | null
+  direction: string
+  kind: string
+  format: string
+  places: number
+  auto_source: string
+  auto_scope_kind: string
+  auto_scope_id: string | null
+  auto_target_id: string | null
+  auto_match: string
+  position: number
+  created_at: number
+  deleted_at: number | null
+  _clock: Clock
+  _e2ee?: RowEncryption
+}
+
+/**
+ * What logging an activity moves (OpenSpec change activities, D3): amount per
+ * unit logged, added to a counted measure or counted towards an Average goal
+ * "from activities". Ids and a number, so never encrypted.
+ */
+export interface Effect extends EffectFields {
+  id: string
+  source_kind: string
+  source_id: string
+  target_kind: string
+  target_id: string
+  amount: number
+  position: number
+  created_at: number
+  deleted_at: number | null
+  _clock: Clock
 }
 
 /**

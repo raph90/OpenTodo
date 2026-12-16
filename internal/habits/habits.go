@@ -77,9 +77,21 @@ type Day struct {
 const markOpen = "open"
 
 // IsHabit reports a live habit series: the habit flag on a task that is not an
-// occurrence record.
+// occurrence record nor an activity.
 func IsHabit(t opsync.Entity) bool {
-	return string(t["habit"]) == "true" && !t.Deleted() && t.String("series_id") == ""
+	return string(t["habit"]) == "true" && !IsActivity(t) && !t.Deleted() && t.String("series_id") == ""
+}
+
+// IsActivity reports an activity (OpenSpec change activities, D1): a habit
+// logged whenever it happens, with no schedule, streak or reminders. Every
+// habit reader goes through IsHabit, which leaves activities out.
+func IsActivity(t opsync.Entity) bool {
+	return string(t["habit"]) == "true" && string(t["habit_activity"]) == "true"
+}
+
+// IsOpenActivity reports a live, open activity.
+func IsOpenActivity(t opsync.Entity) bool {
+	return IsActivity(t) && !t.Deleted() && t.String("series_id") == "" && opsync.IsNull(t["completed_at"])
 }
 
 // IsOpen reports an open, live habit series (graduated ones included).

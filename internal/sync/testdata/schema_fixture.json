@@ -33,6 +33,16 @@
       "task_id",
       "visibility"
     ],
+    "effect": [
+      "amount",
+      "created_at",
+      "deleted_at",
+      "position",
+      "source_id",
+      "source_kind",
+      "target_id",
+      "target_kind"
+    ],
     "field": [
       "created_at",
       "deleted_at",
@@ -84,6 +94,7 @@
       "metric_group",
       "metric_habit_id",
       "metric_kind",
+      "metric_measure_id",
       "metric_source",
       "metric_start",
       "metric_target",
@@ -112,6 +123,8 @@
       "date",
       "deleted_at",
       "goal_id",
+      "measure_id",
+      "mode",
       "note",
       "position",
       "value"
@@ -147,6 +160,23 @@
       "sort_by",
       "sort_dir",
       "workspace_id"
+    ],
+    "measure": [
+      "auto_match",
+      "auto_scope_id",
+      "auto_scope_kind",
+      "auto_source",
+      "auto_target_id",
+      "created_at",
+      "deleted_at",
+      "direction",
+      "format",
+      "icon",
+      "kind",
+      "places",
+      "position",
+      "title",
+      "unit"
     ],
     "memory": [
       "created_at",
@@ -302,6 +332,7 @@
       "failed",
       "flow_mode",
       "habit",
+      "habit_activity",
       "habit_amount",
       "habit_anchor",
       "habit_color",
@@ -534,6 +565,11 @@
     ],
     "label": [
       "name"
+    ],
+    "measure": [
+      "auto_match",
+      "title",
+      "unit"
     ],
     "memory": [
       "text"

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "measure_detail",
+  "description": "One measure and its readings between two days, oldest first, as GET /api/v1/measures/{id} returns it (OpenSpec measures).",
+  "type": "object",
+  "required": ["measure", "readings", "from", "to", "today", "server_time"],
+  "properties": {
+    "measure": {"$ref": "#/schemas/measure"},
+    "readings": {"type": "array", "items": {"type": "object", "required": ["id", "date", "value"], "properties": {
+      "id": {"type": "string"},
+      "date": {"type": "string"},
+      "value": {"type": "number"},
+      "mode": {"type": "string", "description": "set: a counted measure's value set outright; absent: a reading, or an amount added to a counted measure"},
+      "created_at": {"type": "integer"},
+      "untrusted_text": {"type": "object", "properties": {"note": {"type": "string"}}}
+    }}},
+    "from": {"type": "string"},
+    "to": {"type": "string"},
+    "today": {"type": "string"},
+    "timezone": {"type": "string"},
+    "server_time": {"type": "string"}
+  }
+}
