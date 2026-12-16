@@ -8,7 +8,7 @@ import { DURATION_UNIT } from '../../lib/goals'
 import { habitGoal, isOpenHabit, measureUnit } from '../../lib/habits'
 import { isActivity } from '../../lib/activities'
 import { draftOf, GoalEffectsField, saveGoalEffects, type DraftEffect } from '../habits/activities/GoalEffectsField'
-import { habitNumberMeasure, habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
+import { HABIT_NUMBER_WEEKS, habitNumberMeasure, habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
 import { t } from '../../lib/i18n'
 import { createMeasure } from '../../lib/measureActions'
 import { shownAs } from '../../lib/measures'
@@ -72,7 +72,12 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
   }
   const [error, setError] = useState<string | undefined>()
   // The number the goal reads (measures D3, D6): a measure, a habit's number, or a new measure made from this form.
-  const [measureRef, setMeasureRef] = useState(goal?.metric_measure_id ?? '')
+  // A habit reference reads in its full form (habit:<id>:rate:4), so its option is selected.
+  const [measureRef, setMeasureRef] = useState(() => {
+    const ref = goal?.metric_measure_id ?? ''
+    const parsed = parseHabitRef(ref)
+    return parsed ? habitRef(parsed.seriesId, parsed.number, parsed.weeks) : ref
+  })
   const liveMeasures = measures.filter((m) => !m.deleted_at)
   const chosenMeasure = liveMeasures.find((m) => m.id === measureRef)
   const chosenHabit = parseHabitRef(measureRef)
@@ -231,7 +236,9 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
               )}
               {!average && numberHabits.map((h) => (
                 <optgroup key={h.id} label={h.title}>
-                  {numbersOf(h).map((n) => <option key={n} value={habitRef(h.id, n)}>{habitNumberTitle(h.title, n)}</option>)}
+                  {numbersOf(h).flatMap((n) => n === 'rate' || n === 'amount'
+                    ? HABIT_NUMBER_WEEKS.map((w) => <option key={`${n}:${w}`} value={habitRef(h.id, n, w)}>{habitNumberTitle(h.title, n, w)}</option>)
+                    : [<option key={n} value={habitRef(h.id, n)}>{habitNumberTitle(h.title, n)}</option>])}
                 </optgroup>
               ))}
             </Select>

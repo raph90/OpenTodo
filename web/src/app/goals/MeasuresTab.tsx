@@ -89,7 +89,7 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
     const parsed = parseHabitRef(ref)
     const series = parsed && tasks.find((x) => x.id === parsed.seriesId && !x.deleted_at)
     if (!parsed || !series) continue
-    habitRows.push({ id: ref, title: habitNumberTitle(series.title, parsed.number), measure: habitNumberMeasure(series, parsed),
+    habitRows.push({ id: ref, title: habitNumberTitle(series.title, parsed.number, parsed.weeks), measure: habitNumberMeasure(series, parsed),
       readings: habitNumberSeries(parsed, tasks, today, habitOpts, addDaysISO(today, -7 * weeks)) })
   }
 
@@ -118,7 +118,9 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
 }
 
 /** "Gym › strength": a habit number's name (spec: Habit numbers). */
-export function habitNumberTitle(habit: string, number: string): string {
+export function habitNumberTitle(habit: string, number: string, weeks?: number): string {
   const names: Record<string, string> = { streak: t('streak'), strength: t('strength'), rate: t('kept rate'), amount: t('amount'), value: t('value') }
-  return `${habit} › ${names[number] ?? number}`
+  // A kept rate or amount names its window: one goal can read 1 week, another 12.
+  const window = weeks && (number === 'rate' || number === 'amount') ? `, ${periodName(weeks)}` : ''
+  return `${habit} › ${names[number] ?? number}${window}`
 }

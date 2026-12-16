@@ -7,6 +7,7 @@ import { setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
+import { createGoal } from '../../lib/goalActions'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
 import { mutate, resetDeviceId } from '../../lib/ops'
@@ -141,6 +142,19 @@ it('creates a goal on a new Squat 1RM measure and one on Gym › strength', asyn
   expect((await db.goals.toArray()).find((g) => g.title === 'Strong habit')!.metric_measure_id).toBe('habit:gym:strength')
   expect(await db.measures.count()).toBe(1)
   await r2.unmount()
+})
+
+it('offers a kept rate over 1, 4 and 12 weeks and keeps a goal\'s 12-week window (PR #78 review)', async () => {
+  await mutate('task', 'gym', { title: 'Gym', habit: true, recurrence: 'every day', due: { date: '2026-02-01' }, created_at: 1 })
+  const gym = (await db.tasks.get('gym'))!
+  const id = await createGoal({ title: 'Keep at it', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_target: 80, metric_measure_id: 'habit:gym:rate:12' })
+  const goal = (await db.goals.get(id))!
+  const r = await render(<GoalForm goals={[goal]} goal={goal} habits={[gym]} today="2026-02-01" onClose={vi.fn()} />)
+  await waitFor(() => !!q('[data-goal-measure]'), 'the picker')
+  const options = [...q('[data-goal-measure]')!.querySelectorAll('option')].map((o) => o.textContent)
+  expect(options).toEqual(expect.arrayContaining(['Gym › kept rate, 1 week', 'Gym › kept rate, 4 weeks', 'Gym › kept rate, 12 weeks']))
+  expect(q<HTMLSelectElement>('[data-goal-measure]')!.value).toBe('habit:gym:rate:12')
+  await r.unmount()
 })
 
 it('opens the Measures guide from the tab and from a measure\'s page', async () => {

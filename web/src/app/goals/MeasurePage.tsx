@@ -166,7 +166,7 @@ export function MeasurePage({ id }: { id: string }) {
     )
   }
 
-  const title = measure ? measure.title : habitNumberTitle(series!.title, ref!.number)
+  const title = measure ? measure.title : habitNumberTitle(series!.title, ref!.number, ref!.weeks)
   const m: Shown = measure ? { ...measure, ...shownAs(measure) } : habitNumberMeasure(series!, ref!)
   const readings = measure ? measureReadings(measure.id, model.goals, model.rawEntries)
     : habitNumberSeries(ref!, tasks, today, model.ctx.habitOpts, addDaysISO(today, -CHART_DAYS))
