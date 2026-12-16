@@ -2,7 +2,7 @@
 
 ## 1. Data
 
-- [ ] 1.1 The `stat` entity and the `effect` fields `trigger`, `threshold` and `cap` (D1, D2) in `internal/sync/ops.go`; `collections.go`, `uniqueIDs`, personal scope, export and trash; regenerate with `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, `go test ./internal/httpapi -run TestV1SurfaceIsAdditive -update`, `UPDATE_OPENAPI=1 go test ./internal/httpapi -run TestOpenAPIDescription`; `go test ./internal/sync ./internal/httpapi` passes
+- [x] 1.1 The `stat` entity and the `effect` fields `trigger`, `threshold` and `cap` (D1, D2) in `internal/sync/ops.go`; `collections.go`, `uniqueIDs`, personal scope, export and trash; regenerate with `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, `go test ./internal/httpapi -run TestV1SurfaceIsAdditive -update`, `UPDATE_OPENAPI=1 go test ./internal/httpapi -run TestOpenAPIDescription`; `go test ./internal/sync ./internal/httpapi` passes
 - [ ] 1.2 Web types, Dexie table and readers for `stat` and the new effect fields (`types.ts`, `db.ts`, `localData.ts`, `ops.ts`); a deleted stat's effects are hidden and come back on restore; `npx vitest run src/lib/db src/lib/ops` passes
 
 ## 2. The calculation
