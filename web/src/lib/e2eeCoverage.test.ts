@@ -90,6 +90,7 @@ function current(entity: string, id: string, field: string): unknown {
 
 /** The secret text of each kind the job used to miss, one row each. */
 const SECRET: { entity: Entity; id: string; field: string; text: string; row: Record<string, unknown> }[] = [
+  { entity: 'habit_tally', id: 'run', field: 'note', text: 'Morning loop', row: { series_id: 't1', date: '2026-12-16', device: 'A:log:1', count: 5, note: 'Morning loop', created_at: 1, deleted_at: null } },
   { entity: 'note', id: 'n1', field: 'title', text: 'Divorce lawyer', row: { title: 'Divorce lawyer', description: 'Call Monday', project_id: null, position: 1, created_at: 1, deleted_at: null } },
   { entity: 'time_entry', id: 'te1', field: 'note', text: 'Therapy session', row: { task_id: 't1', user_id: ME, started_at: 1, ended_at: 2, note: 'Therapy session', created_at: 1, deleted_at: null } },
   { entity: 'rule', id: 'r1', field: 'name', text: 'Pay the debt collector', row: { name: 'Pay the debt collector', project_id: null, created_at: 1, deleted_at: null } },
@@ -173,6 +174,7 @@ describe('the re-write job covers every content kind', () => {
     await db.memberships.put({ projectId: 'shared1', role: 'owner', ownerId: ME, members: [] })
     await mutate('task', 'ts', { title: 'Team task', project_id: 'shared1', position: 1, created_at: 1, deleted_at: null })
     await mutate('note', 'ns', { title: 'Team note', project_id: 'shared1', position: 1, created_at: 1, deleted_at: null })
+    await mutate('habit_tally', 'shared-log', { series_id: 'ts', date: '2026-12-16', device: 'A:log:2', count: 5, note: 'Team run' })
     await mutate('time_entry', 'tes', { task_id: 'ts', user_id: ME, started_at: 1, ended_at: 2, note: 'Pairing', created_at: 1, deleted_at: null })
     await mutate('task', 'tp', { title: 'Mine', project_id: null, position: 1, created_at: 1, deleted_at: null })
     await mutate('time_entry', 'teo', { task_id: 'tp', user_id: 'someone-else', started_at: 1, ended_at: 2, note: 'Theirs', created_at: 1, deleted_at: null })
@@ -185,6 +187,12 @@ describe('the re-write job covers every content kind', () => {
     expect(current('time_entry', 'tes', 'note')).toBe('Pairing')
     // Only its author may write a time entry: the job does not try.
     expect(server.calls.slice(mark).flatMap((c) => c.ops).filter((o) => o.entityId === 'teo' || o.entityId === 'ns' || o.entityId === 'tes')).toEqual([])
+    expect(current('habit_tally', 'shared-log', 'note')).toBe('Team run')
+    await mutate('habit_tally', 'shared-log', { note: 'Team run, edited' })
+    await mutate('habit_tally', 'new-log', { series_id: 'ts', date: '2026-12-16', device: 'A:log:3', count: 3, note: 'Relay' })
+    await syncNow()
+    expect(current('habit_tally', 'shared-log', 'note')).toBe('Team run, edited')
+    expect(current('habit_tally', 'new-log', 'note')).toBe('Relay')
     // New writes follow the same rule.
     await mutate('note', 'ns', { title: 'Team note, edited' })
     await syncNow()

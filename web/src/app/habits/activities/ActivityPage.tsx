@@ -92,7 +92,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                   <button type="button" key={row.id} data-activity-entry={row.id} onClick={() => setAsking({ kind: 'entry', entry: row })}
                     className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
                     <span className="w-24 shrink-0 tabular-nums text-muted">
-                      {row.device.includes(':') && row.created_at ? formatInstant(row.created_at, 'time') : t('Earlier log')}
+                      {row.device.includes(':log:') && row.created_at ? formatInstant(row.created_at, 'time') : t('Earlier log')}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="tabular-nums text-default">{amountText(row.count, unit)}</span>

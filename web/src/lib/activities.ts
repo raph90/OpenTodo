@@ -67,7 +67,7 @@ export function planActivityLog(activity: Task, tallies: readonly HabitTally[], 
   const delta = 'add' in how ? how.add : how.exact - sum
   const changes: Change[] = []
   if (delta > 0) {
-    const key = device + ':' + entryId
+    const key = device + ':log:' + entryId
     const patch = { series_id: activity.id, date, device: key, count: delta, created_at: now, deleted_at: null,
       ...(note.trim() ? { note: note.trim() } : {}) }
     changes.push({ entity: 'habit_tally', entityId: tallyId(activity.id, date, key), patch })
@@ -75,7 +75,7 @@ export function planActivityLog(activity: Task, tallies: readonly HabitTally[], 
   }
   // Corrections reduce the newest local additions first. Leave other devices alone.
   const mine = tallies.filter((x) => x.series_id === activity.id && x.date === date && !x.deleted_at && x.count > 0
-    && (x.device === device || x.device.startsWith(device + ':'))).sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
+    && (x.device === device || x.device.startsWith(device + ':log:'))).sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
   let removed = 0
   for (const row of mine) {
     if (removed >= -delta) break
