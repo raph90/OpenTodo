@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -57,5 +58,31 @@ func TestActivitiesRoutes(t *testing.T) {
 		if resp.StatusCode != c.code || !strings.Contains(errMessage(out), c.has) {
 			t.Fatalf("%s %v: %d %v", c.path, c.body, resp.StatusCode, out)
 		}
+	}
+}
+
+// Logs at the same moment each count: the tally is read and written back one
+// call at a time (PR #78 review).
+func TestConcurrentActivityLogsAllCount(t *testing.T) {
+	e := newEnv(t, true)
+	resp, out := e.do("POST", "/api/v1/auth/register", map[string]string{"email": "a@example.com", "name": "A", "password": "correct horse battery"})
+	e.mustStatus(resp, 201, out)
+	resp, out = e.do("POST", "/api/v1/activities", map[string]any{"title": "Water", "unit": "glasses"})
+	e.mustStatus(resp, 201, out)
+	id := out["results"].([]any)[0].(map[string]any)["id"].(string)
+	const n = 20
+	var wg sync.WaitGroup
+	for range n {
+		wg.Go(func() {
+			if resp, out := e.do("POST", "/api/v1/activities/"+id+"/log", map[string]any{"amount": 1}); resp.StatusCode != 201 {
+				t.Errorf("log: %d %v", resp.StatusCode, out)
+			}
+		})
+	}
+	wg.Wait()
+	resp, out = e.do("GET", "/api/v1/activities", nil)
+	e.mustStatus(resp, 200, out)
+	if today := out["activities"].([]any)[0].(map[string]any)["today"]; today != float64(n) {
+		t.Fatalf("today = %v, want %d", today, n)
 	}
 }

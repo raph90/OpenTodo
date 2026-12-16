@@ -29,6 +29,15 @@ describe('activity actions', () => {
     expect(await total(choc)).toBe(20)
   })
 
+  it('logs at the same moment each count, and each Undo takes back its own (PR #78 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const [a, b] = await Promise.all([logActivity(choc, undefined, { today }), logActivity(choc, undefined, { today })])
+    expect(await total(choc)).toBe(40)
+    await undoBatch(b!.entry.id)
+    expect(await total(choc)).toBe(20)
+    expect(a).toBeTruthy()
+  })
+
   it('a day\'s total can be changed and cleared, never below zero', async () => {
     const takeaway = await createActivity({ title: 'Takeaway', unit: '£', serving: 14 })
     await logActivity(takeaway, undefined, { today: today, date: '2026-12-14' })
