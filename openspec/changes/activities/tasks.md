@@ -43,4 +43,4 @@
 
 - [x] 7.1 `docs/activities.md` (D8) and one line each in `habits.md`, `goals.md`, `measures.md`, `mcp.md`, `cli.md`; `api.md` rows; test: `?` on the Activities tab opens the guide; `make docs` and `make docs-check` pass
 - [x] 7.2 Changelog fragment `changelog.d/Added/activities.md` and a `fork/CHANGES.md` row; `node scripts/i18n/extract.mjs --write`
-- [ ] 7.3 `npm test` and `npm run build` in `web/`, `go test ./...`, `make check` pass
+- [x] 7.3 `npm test` and `npm run build` in `web/`, `go test ./...`, `make check` pass

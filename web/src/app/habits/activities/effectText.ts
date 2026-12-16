@@ -22,8 +22,8 @@ export function effectAmount(e: Pick<Effect, 'amount' | 'target_kind' | 'target_
     if (m) return sign + formatMeasure({ ...shownAs(m), places: Number.isInteger(abs) ? 0 : 2 }, abs, currentLocale())
   }
   const g = e.target_kind === 'goal' ? goals.find((x) => x.id === e.target_id) : undefined
-  const n = abs.toLocaleString(currentLocale(), { maximumFractionDigits: 2 })
-  return g?.metric_unit ? `${sign}${n} ${g.metric_unit}` : `${sign}${n}`
+  const places = Number.isInteger(abs) ? 0 : Number.isInteger(abs * 10) ? 1 : 2
+  return sign + formatMeasure({ unit: g?.metric_unit ?? '', format: 'number', places }, abs, currentLocale())
 }
 
 /** The target's name, or Deleted when it is gone. */

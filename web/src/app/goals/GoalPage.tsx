@@ -10,10 +10,10 @@ import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { averageSettings } from '../../lib/goalAverage'
 import { activityGoalValues } from '../../lib/activities'
-import { goalHistory, isHabitNumber } from '../../lib/measures'
+import { formatMeasure, goalHistory, isHabitNumber } from '../../lib/measures'
 import { metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
-import { t } from '../../lib/i18n'
+import { currentLocale, t } from '../../lib/i18n'
 import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
 import { act } from '../actionError'
 import { navigate } from '../router'
@@ -111,7 +111,7 @@ export function GoalPage({ id }: { id: string }) {
               <dd className="text-display tabular-nums text-strong" data-goal-progress>{metricItem.average.detail}</dd>
               {todayFromActivities !== null && (
                 <span className="block text-meta tabular-nums text-default" data-goal-today>
-                  {t('Today {value} / {target}', { value: Math.round(todayFromActivities).toLocaleString(), target: metricDisplay(goal, goal.metric_target ?? 0) })}
+                  {t('Today {value} / {target}', { value: formatMeasure({ unit: '', format: 'number', places: 0 }, todayFromActivities, currentLocale()), target: metricDisplay(goal, goal.metric_target ?? 0) })}
                 </span>
               )}
               <span className="text-meta tabular-nums text-muted">{pct}%</span>
