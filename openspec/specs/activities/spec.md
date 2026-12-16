@@ -1,7 +1,7 @@
 # activities Specification
 
 ## Purpose
-TBD - created by archiving change activities. Update Purpose after archive.
+Things a person logs in amounts whenever they happen (a takeaway, 20 g of chocolate), not habits: their screens and logging, what they add to counted measures and Average goals, and their assistant, REST and command-line surfaces.
 
 ## Requirements
 
