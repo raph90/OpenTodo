@@ -360,6 +360,10 @@ var cmdSpecs = []cmdSpec{
 			{Name: "note", Type: "string", Description: "a note on the reading"},
 		}, Writes: true, DryRun: true, Output: ref("measure_reading")},
 	{Name: "activities", Aliases: []string{"activities list", "activities ls"}, Summary: "list activities with their usual serving and today's total", Output: arrayOf("activity")},
+	{Name: "stats", Aliases: []string{"stats list", "stats ls"}, Summary: "list stats with their level, band and change over the period, or show one stat's effects, what moved it by day and its drift",
+		Args:   []argSpec{{Name: "ref", Repeatable: true}},
+		Flags:  []flagSpec{{Name: "weeks", Type: "int", Description: "the period the change is over: 1, 4 or 12 weeks (default 4)"}},
+		Output: map[string]any{"oneOf": []any{arrayOf("stat"), ref("stat_detail")}}},
 	{Name: "log", Summary: "log an activity by name: its usual serving, or the amount given (ot log choc 45), for today or an earlier day, and print the day's total",
 		Args: []argSpec{{Name: "name", Required: true, Repeatable: true}, {Name: "amount"}},
 		Flags: []flagSpec{

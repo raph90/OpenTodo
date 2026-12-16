@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { createStoredValue } from '../../lib/deviceStorage'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
-import { Button, EmptyState, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl } from '../../ui'
+import { Button, EmptyState, IconButton, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery } from '../../ui'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
 import { goalDates } from './goalDates'
@@ -17,15 +17,15 @@ import { TrendChange } from '../TrendChange'
 import { MAX_INDENT } from '../TaskRow'
 import { MeasureForm } from './MeasureForm'
 import { MeasurePage } from './MeasurePage'
-import { MEASURE_PERIODS, MeasuresTab, periodName, type MeasurePeriod } from './MeasuresTab'
+import { MEASURE_PERIODS, MeasuresTab, periodName, storedPeriod } from './MeasuresTab'
+import { StatForm } from './StatForm'
+import { StatPage } from './StatPage'
+import { StatsTab } from './StatsTab'
+import { useStatsModel } from './useStatsModel'
 
-type GoalsTab = 'goals' | 'measures'
-// The tab and the Measures period are remembered on the device (measures D6).
-const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', { parse: (raw) => (raw === 'measures' ? 'measures' : 'goals'), serialize: (v) => v })
-const storedPeriod = createStoredValue<MeasurePeriod>('ot.measures.period', {
-  parse: (raw) => (MEASURE_PERIODS.find((w) => String(w) === raw) ?? 4),
-  serialize: (v) => String(v),
-})
+type GoalsTab = 'goals' | 'measures' | 'stats'
+// The tab and the space's period (Measures and Stats) are remembered on the device (measures D6, stats D4).
+const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', { parse: (raw) => (raw === 'measures' || raw === 'stats' ? raw : 'goals'), serialize: (v) => v })
 
 export function GoalsOff() {
   return (
@@ -37,15 +37,18 @@ export function GoalsOff() {
   )
 }
 
-export default function GoalsScreen({ id, tab: routeTab, measure }: { id?: string; tab?: 'measures'; measure?: string } = {}) {
+export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?: string; tab?: 'measures' | 'stats'; measure?: string; stat?: string } = {}) {
   const on = useGoalsEnabled()
   const today = useToday()
   const model = useGoalsModel(today)
   const stored = storedTab.use()
   const weeks = storedPeriod.use()
+  const stats = useStatsModel(model, today, weeks)
+  const phone = !useMediaQuery('(min-width: 48rem)')
   const tab: GoalsTab = routeTab ?? stored
   const [creating, setCreating] = useState(false)
   const [creatingMeasure, setCreatingMeasure] = useState(false)
+  const [creatingStat, setCreatingStat] = useState(false)
   const [completedOpen, setCompletedOpen] = useState(false)
 
   // A subgoal is listed inside its goal's item, so the nesting is the list's own (fork: goals-nested-list).
@@ -76,14 +79,41 @@ export default function GoalsScreen({ id, tab: routeTab, measure }: { id?: strin
 
   if (!on) return <GoalsOff />
   if (measure) return <MeasurePage key={measure} id={measure} />
+  if (stat) return <StatPage key={stat} id={stat} />
   if (id) return <GoalPage key={id} id={id} />
 
   const switchTab = (next: GoalsTab) => {
     storedTab.set(next)
-    navigate(next === 'measures' ? { view: 'goals', tab: 'measures' } : { view: 'goals' })
+    navigate(next === 'goals' ? { view: 'goals' } : { view: 'goals', tab: next })
   }
   // The tab switch stands in the header's actions, so the chrome keeps its two rows (measures D6).
-  const tabs = <SegmentedControl label={t('Goals space')} value={tab} onChange={switchTab} options={[{ id: 'goals', label: t('Goals') }, { id: 'measures', label: t('Measures') }]} />
+  const tabs = <SegmentedControl label={t('Goals space')} value={tab} onChange={switchTab} options={[{ id: 'goals', label: t('Goals') }, { id: 'measures', label: t('Measures') }, { id: 'stats', label: t('Stats') }]} />
+  // Measures and Stats share the period (stats D4).
+  const periods = MEASURE_PERIODS.map((w) => (
+    <MenuItem key={w} label={t('Change over {period}', { period: periodName(w) })} checked={w === weeks} radio onSelect={() => storedPeriod.set(w)} />
+  ))
+
+  if (tab === 'stats') {
+    return (
+      <PageBody width="wide" data-stats-page>
+        <PageHeader
+          title={t('Stats')}
+          help="goals/stats"
+          actions={(
+            <div className="flex items-center gap-2">
+              {tabs}
+              {phone
+                ? <IconButton icon="plus" label={t('New stat')} onClick={() => setCreatingStat(true)} className="touch-target" data-new-stat />
+                : <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingStat(true)} data-new-stat>{t('New stat')}</Button>}
+            </div>
+          )}
+          overflow={periods}
+        />
+        <StatsTab stats={stats.stats} weeks={weeks} onNew={() => setCreatingStat(true)} />
+        {creatingStat && <StatForm onClose={() => setCreatingStat(false)} />}
+      </PageBody>
+    )
+  }
 
   if (tab === 'measures') {
     return (
@@ -97,9 +127,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure }: { id?: strin
               <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingMeasure(true)} data-new-measure>{t('New measure')}</Button>
             </div>
           )}
-          overflow={MEASURE_PERIODS.map((w) => (
-            <MenuItem key={w} label={t('Change over {period}', { period: periodName(w) })} checked={w === weeks} radio onSelect={() => storedPeriod.set(w)} />
-          ))}
+          overflow={periods}
         />
         <MeasuresTab measures={model.measures} goals={model.goals} entries={model.rawEntries} tasks={model.ctx.allTasks ?? model.ctx.tasks}
           habitOpts={model.ctx.habitOpts ?? {}} today={today} weeks={weeks} onNew={() => setCreatingMeasure(true)} />

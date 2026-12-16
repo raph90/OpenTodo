@@ -123,6 +123,13 @@ func load(t *testing.T) vectors {
 	return v
 }
 
+// forkGrids are the grids where the web app differs from the shared vectors on purpose
+// (fork: habit-overdue-today), the same as FORK_GRIDS in web/src/lib/habits.test.ts.
+var forkGrids = map[string]map[string]string{
+	"daily, the day is over: at risk, still pending and not missed": {"2026-10": "..........DDDMPUUUUUUUUUUUUUUUU"},
+	"a new habit with no records has no history":                    {"2026-10": "...................PUUUUUUUUUUU"},
+}
+
 func TestVectors(t *testing.T) {
 	v := load(t)
 	if len(v.Cases) == 0 {
@@ -161,6 +168,19 @@ func TestVectors(t *testing.T) {
 				}
 				if b.String() != g.Days {
 					t.Fatalf("%s: %s, want %s", g.Month, b.String(), g.Days)
+				}
+				// With OverdueToday the days read as the web app's (forkGrids, web habits.test.ts).
+				fork := Options{Tallies: opts.Tallies, WeekStart: opts.WeekStart, OverdueToday: true}
+				want := g.Days
+				if f, ok := forkGrids[c.Name][g.Month]; ok {
+					want = f
+				}
+				b.Reset()
+				for _, d := range DaysWith(series, all[0], all, from, to, c.Today, fork) {
+					b.WriteString(char[d.State])
+				}
+				if b.String() != want {
+					t.Fatalf("overdue today %s: %s, want %s", g.Month, b.String(), want)
 				}
 			}
 		})

@@ -48,6 +48,8 @@ func TestDisclosureCoversEveryReadTool(t *testing.T) {
 		"list_measures": "", "get_measure": "",
 		// Nor activities (activities D7).
 		"list_activities": "",
+		// Nor stats (stats D5).
+		"list_stats": "", "stat_summary": "",
 		// Not offered in the app either (calendar-event-edits D8): the disclosure does not name event titles.
 		"list_calendar_events": "",
 	}

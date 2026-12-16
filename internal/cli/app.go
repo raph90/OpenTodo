@@ -191,6 +191,7 @@ func init() {
 		{"objectives", "quarterly and weekly objectives: list, add, done, undone, edit, delete", objectivesUsage, cmdObjectives},
 		{"habits", "habits: list, show, log", habitsUsage, cmdHabits},
 		{"measures", "measures: list, show", measuresUsage, cmdMeasures},
+		{"stats", "stats: list, show one", statsUsage, cmdStats},
 		{"measure", "record a reading of a measure", measureUsage, cmdMeasure},
 		{"activities", "list activities with today's total", activitiesUsage, cmdActivities},
 		{"log", "log an activity", logUsage, cmdLog},

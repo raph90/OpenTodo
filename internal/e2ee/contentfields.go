@@ -28,6 +28,7 @@ var ContentFields = map[string][]string{
 	"goal":              {"title", "metric_unit", "description", "notes_doc"},
 	"goal_metric_entry": {"note"},
 	"measure":           {"title", "unit", "auto_match"},
+	"stat":              {"title"},
 	"memory":            {"text"},
 	"review":            {"tomorrow_note"},
 }

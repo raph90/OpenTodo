@@ -312,10 +312,10 @@ func (d *decrypter) row(ctx context.Context, entity, id string) map[string]json.
 			if d.c.getJSON(ctx, "/"+entity+"s", &out) == nil {
 				list = out[entity+"s"]
 			}
-		case "measure":
+		case "measure", "stat":
 			var out map[string][]map[string]json.RawMessage
-			if d.c.getJSON(ctx, "/measures?rows=1", &out) == nil {
-				list = out["measures"]
+			if d.c.getJSON(ctx, "/"+entity+"s?rows=1", &out) == nil {
+				list = out[entity+"s"]
 			}
 		case "goal_metric_entry":
 			var out map[string][]map[string]json.RawMessage
@@ -458,6 +458,18 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 	id, _ := obj["id"].(string)
 	all := true
 	switch {
+	case obj["band"] != nil && obj["level"] != nil && u["title"] != nil: // a stat (list_stats, stat_summary)
+		all = d.replace(ctx, u, "title", "stat", id, "title") && all
+	case obj["source_kind"] != nil && obj["points"] != nil && u["source"] != nil: // a stat's effect: its source's name
+		source, _ := obj["source_id"].(string)
+		switch kind, _ := obj["source_kind"].(string); kind {
+		case "label", "project":
+			all = d.replace(ctx, u, "source", kind, source, "name") && all
+		case "measure":
+			all = d.replace(ctx, u, "source", "measure", source, "title") && all
+		default:
+			all = d.replace(ctx, u, "source", "task", source, "title") && all
+		}
 	case obj["direction"] != nil && obj["format"] != nil && u["title"] != nil: // a measure (list_measures, get_measure)
 		if obj["habit_number"] == true {
 			break // named after its habit, a task: left as the server gave it
@@ -468,7 +480,7 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		}
 	case obj["target_kind"] != nil && obj["target_id"] != nil && u["title"] != nil: // an activity's effect: its target's name
 		target, _ := obj["target_id"].(string)
-		if kind, _ := obj["target_kind"].(string); kind == "measure" || kind == "goal" {
+		if kind, _ := obj["target_kind"].(string); kind == "measure" || kind == "goal" || kind == "stat" {
 			all = d.replace(ctx, u, "title", kind, target, "title") && all
 		}
 	case obj["serving"] != nil && u["title"] != nil: // an activity (list_activities, log_activity, create_activity)

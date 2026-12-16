@@ -86,7 +86,7 @@ it('adds "+£14 Takeaway spend" on the page; a deleted target reads Deleted (5.3
   const r = await render(<HabitsScreen activity={takeaway} />)
   await waitFor(() => !!q('[data-effect-target]'), 'the editor')
   const options = [...q<HTMLSelectElement>('[data-effect-target]')!.options].map((o) => o.textContent)
-  expect(options).toEqual(['Choose a measure or goal…', 'Takeaway spend'])
+  expect(options).toEqual(['Choose a measure, goal or stat…', 'Takeaway spend'])
   const sel = q<HTMLSelectElement>('[data-effect-target]')!
   sel.value = `measure:${spend}`
   sel.dispatchEvent(new Event('change', { bubbles: true }))

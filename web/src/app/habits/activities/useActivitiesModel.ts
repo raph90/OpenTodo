@@ -3,9 +3,9 @@
 import { useMemo } from 'react'
 import { addDaysISO } from '../../../lib/dates'
 import { dayTotals, isOpenActivity, liveEffects } from '../../../lib/activities'
-import { useEffectRows, useGoalRows, useHabitTallies, useMeasureRows } from '../../../lib/localData'
+import { useEffectRows, useGoalRows, useHabitTallies, useMeasureRows, useStatRows } from '../../../lib/localData'
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../../lib/liveTasks'
-import type { Effect, Goal, HabitTally, Measure, Task } from '../../../lib/types'
+import type { Effect, Goal, HabitTally, Measure, Stat, Task } from '../../../lib/types'
 
 const EMPTY: Task[] = []
 
@@ -20,6 +20,8 @@ export interface ActivitiesModel {
   totals: (activityId: string) => Map<string, number>
   measures: Measure[]
   goals: Goal[]
+  /** Live stats an activity can move (stats D4). */
+  stats: Stat[]
   today: string
   yesterday: string
 }
@@ -31,9 +33,13 @@ export function useActivitiesModel(today: string): ActivitiesModel {
   const effectRows = useEffectRows()
   const measureRows = useMeasureRows()
   const goalRows = useGoalRows()
+  const statRows = useStatRows()
   return useMemo(() => {
     const activities = tasks.filter(isOpenActivity).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
-    const effects = liveEffects(effectRows, new Map(tasks.map((x) => [x.id, x])))
+    const stats = statRows.filter((s) => !s.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
+    const liveStat = new Set(stats.map((s) => s.id))
+    // An effect on a deleted stat is hidden until the stat is restored (stats D1).
+    const effects = liveEffects(effectRows, new Map(tasks.map((x) => [x.id, x]))).filter((e) => e.target_kind !== 'stat' || liveStat.has(e.target_id))
     const totalsCache = new Map<string, Map<string, number>>()
     return {
       activities, tasks, tallies, today, yesterday: addDaysISO(today, -1),
@@ -47,6 +53,7 @@ export function useActivitiesModel(today: string): ActivitiesModel {
       // Deleted ones too, so an effect on one reads Deleted; pickers filter them.
       measures: measureRows,
       goals: goalRows,
+      stats,
     }
-  }, [tasks, tallies, effectRows, measureRows, goalRows, today])
+  }, [tasks, tallies, effectRows, measureRows, goalRows, today, statRows])
 }

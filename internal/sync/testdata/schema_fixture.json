@@ -35,13 +35,16 @@
     ],
     "effect": [
       "amount",
+      "cap",
       "created_at",
       "deleted_at",
       "position",
       "source_id",
       "source_kind",
       "target_id",
-      "target_kind"
+      "target_kind",
+      "threshold",
+      "trigger"
     ],
     "field": [
       "created_at",
@@ -311,6 +314,21 @@
       "minutes",
       "start",
       "task_ids",
+      "title"
+    ],
+    "stat": [
+      "band_bad",
+      "band_excellent",
+      "band_good",
+      "band_ok",
+      "baseline",
+      "color",
+      "created_at",
+      "deleted_at",
+      "icon",
+      "kind",
+      "lasts",
+      "position",
       "title"
     ],
     "task": [
@@ -602,6 +620,9 @@
       "name"
     ],
     "slot": [
+      "title"
+    ],
+    "stat": [
       "title"
     ],
     "task": [

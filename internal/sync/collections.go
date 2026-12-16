@@ -19,4 +19,5 @@ var Plural = map[string]string{
 	"goal_metric_entries": "goal_metric_entry",
 	"measures":            "measure",
 	"effects":             "effect",
+	"stats":               "stat",
 }

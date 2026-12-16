@@ -37,7 +37,7 @@ On an activity's page, **Moves** says what each unit logged adds:
 - **To a running total** ([Measures](measures.md)): each Takeaway adds £14 to Takeaway spend. The measure's history shows "Takeaway ×2 · +£28" on the days you had one.
 - **To a goal from activities** ([Goals](goals.md)): an Average goal whose daily value is the sum of what its activities add, such as "≤ 600 treat kcal a day" with Chocolate at 5.3 kcal a gram. A day with nothing logged counts as 0. Pick the activities in the goal's form under **From activities**.
 
-A negative amount takes away. Deleting an activity removes its amounts from every measure and goal, and **Undo** brings them back.
+An activity can also move a [stat](stats.md) by points a serving. A negative amount takes away. Deleting an activity removes its amounts from every measure and goal, and **Undo** brings them back.
 
 ## Assistants, the API and the command line
 

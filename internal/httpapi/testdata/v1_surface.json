@@ -821,6 +821,17 @@
           "(type)": "ref:slot"
         }
       },
+      "stats": {
+        "args": {
+          "ref": "optional"
+        },
+        "flags": {
+          "weeks": "int"
+        },
+        "output": {
+          "(type)": "any"
+        }
+      },
       "task note": {
         "args": {
           "ref": "required"
@@ -1629,6 +1640,50 @@
         "start": "string",
         "task_ids": "array",
         "title": "string"
+      },
+      "stat": {
+        "(type)": "object",
+        "band": "string",
+        "change": "number",
+        "id": "string",
+        "kind": "string",
+        "level": "number",
+        "sparkline": "array",
+        "untrusted_text": "object",
+        "untrusted_text.title": "string"
+      },
+      "stat_detail": {
+        "(type)": "object",
+        "band": "string",
+        "bands": "array",
+        "baseline": "number",
+        "change": "number",
+        "drift": "number",
+        "effects": "array",
+        "effects[].cap": "number",
+        "effects[].id": "string",
+        "effects[].points": "number",
+        "effects[].source_id": "string",
+        "effects[].source_kind": "string",
+        "effects[].threshold": "number",
+        "effects[].trigger": "string",
+        "effects[].untrusted_text": "object",
+        "effects[].untrusted_text.source": "string",
+        "id": "string",
+        "kind": "string",
+        "lasts": "string",
+        "level": "number",
+        "moved": "array",
+        "moved[].date": "string",
+        "moved[].parts": "array",
+        "moved[].parts[].count": "number",
+        "moved[].parts[].effect_id": "string",
+        "moved[].parts[].points": "number",
+        "moved[].total": "number",
+        "sparkline": "array",
+        "untrusted_text": "object",
+        "untrusted_text.title": "string",
+        "weeks": "integer"
       },
       "task": {
         "(type)": "object",
@@ -2565,6 +2620,7 @@
       },
       "effects": {
         "amount": "number",
+        "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "id": "string",
@@ -2572,7 +2628,9 @@
         "source_id": "string",
         "source_kind": "string",
         "target_id": "string",
-        "target_kind": "string"
+        "target_kind": "string",
+        "threshold": "number",
+        "trigger": "string"
       },
       "fields": {
         "created_at": "number",
@@ -2818,6 +2876,22 @@
         "task_ids": "id_list",
         "title": "string"
       },
+      "stats": {
+        "band_bad": "number",
+        "band_excellent": "number",
+        "band_good": "number",
+        "band_ok": "number",
+        "baseline": "number",
+        "color": "nullable_string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "icon": "nullable_string",
+        "id": "string",
+        "kind": "string",
+        "lasts": "string",
+        "position": "number",
+        "title": "objective_title"
+      },
       "tasks": {
         "assignee_id": "nullable_string",
         "billable": "bool",
@@ -3059,6 +3133,7 @@
       "rules": "array",
       "sections": "array",
       "slots": "array",
+      "stats": "array",
       "tasks": "array",
       "themes": "array",
       "time_entries": "array",
@@ -3500,6 +3575,21 @@
         "to": "string"
       }
     },
+    "list_stats": {
+      "arguments": {
+        "timezone": "string?",
+        "weeks": "integer?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "server_time": "string",
+        "stats": "array",
+        "timezone": "string",
+        "today": "string",
+        "weeks": "number"
+      }
+    },
     "list_tasks": {
       "arguments": {
         "available": "boolean?",
@@ -3731,6 +3821,15 @@
         "task_id": "string"
       },
       "kind": "write"
+    },
+    "stat_summary": {
+      "arguments": {
+        "id": "string?",
+        "name": "string?",
+        "timezone": "string?",
+        "weeks": "integer?"
+      },
+      "kind": "read"
     },
     "stop_timer": {
       "kind": "write"
@@ -3979,13 +4078,16 @@
     },
     "effect": {
       "amount": "number",
+      "cap": "nullable_number",
       "created_at": "number",
       "deleted_at": "nullable_number",
       "position": "number",
       "source_id": "string",
       "source_kind": "string",
       "target_id": "string",
-      "target_kind": "string"
+      "target_kind": "string",
+      "threshold": "number",
+      "trigger": "string"
     },
     "field": {
       "created_at": "number",
@@ -4256,6 +4358,21 @@
       "start": "clock",
       "task_ids": "id_list",
       "title": "string"
+    },
+    "stat": {
+      "band_bad": "number",
+      "band_excellent": "number",
+      "band_good": "number",
+      "band_ok": "number",
+      "baseline": "number",
+      "color": "nullable_string",
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "icon": "nullable_string",
+      "kind": "string",
+      "lasts": "string",
+      "position": "number",
+      "title": "objective_title"
     },
     "task": {
       "assignee_id": "nullable_string",
@@ -4818,6 +4935,9 @@
       "statuses": [
         "204"
       ]
+    },
+    "DELETE /api/v1/stats/{id}": {
+      "policy": "signed-in"
     },
     "DELETE /api/v1/tasks/{id}": {
       "policy": "signed-in"
@@ -5537,6 +5657,7 @@
       "response": {
         "effects": "array",
         "effects[].amount": "number",
+        "effects[].cap": "nullable_number",
         "effects[].created_at": "number",
         "effects[].deleted_at": "nullable_number",
         "effects[].id": "string",
@@ -5544,13 +5665,16 @@
         "effects[].source_id": "string",
         "effects[].source_kind": "string",
         "effects[].target_id": "string",
-        "effects[].target_kind": "string"
+        "effects[].target_kind": "string",
+        "effects[].threshold": "number",
+        "effects[].trigger": "string"
       }
     },
     "GET /api/v1/effects/{id}": {
       "policy": "signed-in",
       "response": {
         "amount": "number",
+        "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "id": "string",
@@ -5558,7 +5682,9 @@
         "source_id": "string",
         "source_kind": "string",
         "target_id": "string",
-        "target_kind": "string"
+        "target_kind": "string",
+        "threshold": "number",
+        "trigger": "string"
       }
     },
     "GET /api/v1/email-inbox": {
@@ -7888,6 +8014,18 @@
         "200"
       ]
     },
+    "GET /api/v1/stats": {
+      "policy": "signed-in",
+      "statuses": [
+        "200"
+      ]
+    },
+    "GET /api/v1/stats/{id}": {
+      "policy": "signed-in",
+      "statuses": [
+        "200"
+      ]
+    },
     "GET /api/v1/sync/events": {
       "policy": "signed-in"
     },
@@ -8790,16 +8928,20 @@
       "policy": "signed-in",
       "request": {
         "amount": "number?",
+        "cap": "nullable_number?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "position": "number?",
         "source_id": "string?",
         "source_kind": "string?",
         "target_id": "string?",
-        "target_kind": "string?"
+        "target_kind": "string?",
+        "threshold": "number?",
+        "trigger": "string?"
       },
       "response": {
         "amount": "number",
+        "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "id": "string",
@@ -8807,7 +8949,9 @@
         "source_id": "string",
         "source_kind": "string",
         "target_id": "string",
-        "target_kind": "string"
+        "target_kind": "string",
+        "threshold": "number",
+        "trigger": "string"
       }
     },
     "PATCH /api/v1/email-inbox": {
@@ -9432,6 +9576,40 @@
       "statuses": [
         "200"
       ]
+    },
+    "PATCH /api/v1/stats/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "band_bad": "number?",
+        "band_excellent": "number?",
+        "band_good": "number?",
+        "band_ok": "number?",
+        "baseline": "number?",
+        "color": "nullable_string?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "icon": "nullable_string?",
+        "kind": "string?",
+        "lasts": "string?",
+        "position": "number?",
+        "title": "objective_title?"
+      },
+      "response": {
+        "band_bad": "number",
+        "band_excellent": "number",
+        "band_good": "number",
+        "band_ok": "number",
+        "baseline": "number",
+        "color": "nullable_string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "icon": "nullable_string",
+        "id": "string",
+        "kind": "string",
+        "lasts": "string",
+        "position": "number",
+        "title": "objective_title"
+      }
     },
     "PATCH /api/v1/tasks/{id}": {
       "policy": "signed-in",
@@ -10540,16 +10718,20 @@
       "policy": "signed-in",
       "request": {
         "amount": "number?",
+        "cap": "nullable_number?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "position": "number?",
         "source_id": "string?",
         "source_kind": "string?",
         "target_id": "string?",
-        "target_kind": "string?"
+        "target_kind": "string?",
+        "threshold": "number?",
+        "trigger": "string?"
       },
       "response": {
         "amount": "number",
+        "cap": "nullable_number",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "id": "string",
@@ -10557,7 +10739,9 @@
         "source_id": "string",
         "source_kind": "string",
         "target_id": "string",
-        "target_kind": "string"
+        "target_kind": "string",
+        "threshold": "number",
+        "trigger": "string"
       }
     },
     "POST /api/v1/email-inbox/rotate": {
@@ -12887,6 +13071,40 @@
       "statuses": [
         "201"
       ]
+    },
+    "POST /api/v1/stats": {
+      "policy": "signed-in",
+      "request": {
+        "band_bad": "number?",
+        "band_excellent": "number?",
+        "band_good": "number?",
+        "band_ok": "number?",
+        "baseline": "number?",
+        "color": "nullable_string?",
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "icon": "nullable_string?",
+        "kind": "string?",
+        "lasts": "string?",
+        "position": "number?",
+        "title": "objective_title?"
+      },
+      "response": {
+        "band_bad": "number",
+        "band_excellent": "number",
+        "band_good": "number",
+        "band_ok": "number",
+        "baseline": "number",
+        "color": "nullable_string",
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "icon": "nullable_string",
+        "id": "string",
+        "kind": "string",
+        "lasts": "string",
+        "position": "number",
+        "title": "objective_title"
+      }
     },
     "POST /api/v1/sync": {
       "policy": "signed-in",

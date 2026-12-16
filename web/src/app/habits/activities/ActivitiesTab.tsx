@@ -27,7 +27,7 @@ function ActivityRow({ activity, model, ask }: { activity: Task; model: Activiti
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
   const total = model.totals(activity.id).get(model.today) ?? 0
-  const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals)
+  const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals, model.stats)
   const icon = <ActivityIcon activity={activity} />
   return (
     <li className="flex items-stretch rounded-control hover:bg-hover" data-activity-row={activity.id}>

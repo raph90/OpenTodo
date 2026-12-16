@@ -58,6 +58,10 @@ type Stats struct {
 type Options struct {
 	Tallies   []opsync.Entity
 	WeekStart *int
+	// OverdueToday reads days as the web app does (fork: habit-overdue-today): a series
+	// left on a missed day stands on today. The server's own habit views keep upstream's
+	// rule; stats set it so their levels match the app's.
+	OverdueToday bool
 }
 
 func (o Options) weekStart() int {
@@ -71,6 +75,9 @@ func (o Options) weekStart() int {
 type Day struct {
 	Date  string
 	State string
+	// Amount is an amount habit's summed amount of the day, 0 when none
+	// (web DayCell.amount).
+	Amount float64
 }
 
 // record marks (web RecordMark).
@@ -454,14 +461,25 @@ func DaysWith(id string, series opsync.Entity, tasks []opsync.Entity, from, to, 
 		if m != nil && isTarget {
 			state = targetDayState(records, first, d, today, target, period, opts.weekStart())
 		} else {
-			state = dayState(m, due, first, records, d, today)
+			state = dayState(m, due, first, records, d, today, opts.OverdueToday)
 		}
-		out = append(out, Day{Date: d, State: state})
+		day := Day{Date: d, State: state}
+		if m != nil {
+			day.Amount = m.amounts[d]
+		}
+		out = append(out, day)
 	}
 	return out
 }
 
-func dayState(m *measure, due, first string, records map[string]string, date, today string) string {
+func dayState(m *measure, seriesDue, first string, records map[string]string, date, today string, overdueToday bool) string {
+	// A series left on a missed day stands on today: the days since are missed, today is
+	// due if scheduled, never "upcoming" (fork: habit-overdue-today; web dayState).
+	overdue := overdueToday && seriesDue != "" && seriesDue < today
+	due := seriesDue
+	if overdue {
+		due = today
+	}
 	r, has := records[date]
 	if r == markOpen {
 		if due != "" && date <= today && date < due {
@@ -475,11 +493,18 @@ func dayState(m *measure, due, first string, records map[string]string, date, to
 	if m == nil || due == "" || first == "" {
 		return Blank
 	}
-	if date == due {
+	// A habit with no record yet has no history: nothing before today reads as missed.
+	if overdue && date < today && len(records) == 0 {
+		return Blank
+	}
+	if date == due && !overdue {
 		return Pending
 	}
 	if date < first || !m.sched(date) {
 		return Blank
+	}
+	if date == due {
+		return Pending
 	}
 	if date <= today && date < due {
 		return Missed

@@ -381,6 +381,8 @@ func TestUserExportExcludesAudit(t *testing.T) {
 			"measures",
 			// what logging an activity moves (activities).
 			"effects",
+			// what to maintain (stats).
+			"stats",
 			// when each note comes back in Resurface (notes-resurface).
 			"resurface",
 			// the caller's workspaces (workspaces).

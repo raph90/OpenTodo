@@ -1175,6 +1175,34 @@ var Schema = map[string]map[string]Field{
 		"position":    {Kind: kNumber, Default: `0`},
 		"created_at":  {Kind: kNumber, Default: `0`},
 		"deleted_at":  {Kind: kNullableNumber, Default: `null`},
+		// What fires an effect on a stat (OpenSpec change stats, D2): "" for an
+		// activity or a task, "done", "tiny" or "missed" for a habit, "done" or
+		// "overdue" for a label or project, "over" or "under" a threshold for a
+		// measure. A cap bounds the points of one day, either way.
+		"trigger":   {Kind: kString, Default: `""`},
+		"threshold": {Kind: kNumber, Default: `0`},
+		"cap":       {Kind: kNullableNumber, Default: `null`},
+	},
+	// stat: something to maintain, a level from 0 to 100 (OpenSpec change
+	// stats, D1), moved by effects and drifting back to its baseline. Levels are
+	// computed, never stored. Personal scope, unique id on the server.
+	"stat": {
+		"title": {Kind: kObjectiveTitle, Default: `""`, Content: true},
+		"icon":  {Kind: kNullableString, Default: `null`},
+		"color": {Kind: kNullableString, Default: `null`},
+		// "effort"; "measured" and "composite" come later.
+		"kind":     {Kind: kString, Default: `"effort"`},
+		"baseline": {Kind: kNumber, Default: `50`},
+		// How long a change lasts: "days", "weeks" or "months".
+		"lasts": {Kind: kString, Default: `"weeks"`},
+		// Where Bad, OK, Good and Excellent start.
+		"band_bad":       {Kind: kNumber, Default: `20`},
+		"band_ok":        {Kind: kNumber, Default: `40`},
+		"band_good":      {Kind: kNumber, Default: `60`},
+		"band_excellent": {Kind: kNumber, Default: `80`},
+		"position":       {Kind: kNumber, Default: `0`},
+		"created_at":     {Kind: kNumber, Default: `0`},
+		"deleted_at":     {Kind: kNullableNumber, Default: `null`},
 	},
 	// memory: one fact the user told the in-app assistant to remember (OpenSpec
 	// change assistant-memory, design D1), such as "Does not work on Fridays".

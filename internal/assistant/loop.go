@@ -443,6 +443,8 @@ var notInApp = map[string]bool{"update_project": true, "set_favourite": true, "c
 	"list_measures": true, "get_measure": true, "record_measure": true, "create_measure": true,
 	// Activities likewise (activities D7), until the disclosure names them.
 	"list_activities": true, "create_activity": true, "log_activity": true,
+	// Stats likewise (stats D5), until the disclosure names them.
+	"list_stats": true, "stat_summary": true,
 	// Today's focus is set in the Daily check; the review screen does not
 	// describe a focus change (mcp-set-today-focus).
 	"set_today_focus": true,

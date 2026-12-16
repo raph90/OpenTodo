@@ -1,0 +1,1270 @@
+{
+ "_note": "Stats calculation vectors (OpenSpec change stats, D3), read by web/src/lib/statLevel.test.ts and internal/stats/stats_test.go. levels: a stat's level from daily points; bands: a level's band; points: each day's points of stat s from the data, then its level; summaries: level, band, change over a period of weeks, the days that moved it and the drift. Times: a task's completed date is noon UTC, day start 0.",
+ "levels": [
+  {
+   "name": "One pizza, then nothing: 47.0, and 47.9 five days later",
+   "baseline": 50,
+   "lasts": "weeks",
+   "from": "2026-12-01",
+   "today": "2026-12-06",
+   "points": {
+    "2026-12-01": -3
+   },
+   "levels": {
+    "2026-12-01": 47.0,
+    "2026-12-06": 47.868807044
+   }
+  },
+  {
+   "name": "How long it lasts: −10, 30 days later (days)",
+   "baseline": 50,
+   "lasts": "days",
+   "from": "2026-11-01",
+   "today": "2026-12-01",
+   "points": {
+    "2026-11-01": -10
+   },
+   "levels": {
+    "2026-12-01": 48.78972042
+   }
+  },
+  {
+   "name": "How long it lasts: −10, 30 days later (weeks)",
+   "baseline": 50,
+   "lasts": "weeks",
+   "from": "2026-11-01",
+   "today": "2026-12-01",
+   "points": {
+    "2026-11-01": -10
+   },
+   "levels": {
+    "2026-12-01": 46.874340864
+   }
+  },
+  {
+   "name": "How long it lasts: −10, 30 days later (months)",
+   "baseline": 50,
+   "lasts": "months",
+   "from": "2026-11-01",
+   "today": "2026-12-01",
+   "points": {
+    "2026-11-01": -10
+   },
+   "levels": {
+    "2026-12-01": 45.717392924
+   }
+  },
+  {
+   "name": "Two pizzas a week for four weeks: 38.0, Bad",
+   "baseline": 50,
+   "lasts": "weeks",
+   "from": "2026-11-02",
+   "today": "2026-11-29",
+   "points": {
+    "2026-11-02": -3,
+    "2026-11-05": -3,
+    "2026-11-09": -3,
+    "2026-11-12": -3,
+    "2026-11-16": -3,
+    "2026-11-19": -3,
+    "2026-11-23": -3,
+    "2026-11-26": -3
+   },
+   "levels": {
+    "2026-11-29": 37.96010225
+   }
+  },
+  {
+   "name": "Never past 100: 98 takes +10, then fades from 100",
+   "baseline": 98,
+   "lasts": "weeks",
+   "from": "2026-12-01",
+   "today": "2026-12-03",
+   "points": {
+    "2026-12-01": 10
+   },
+   "levels": {
+    "2026-12-01": 100.0,
+    "2026-12-02": 99.854182496,
+    "2026-12-03": 99.725390062
+   }
+  },
+  {
+   "name": "Never below 0: 5 takes −20",
+   "baseline": 5,
+   "lasts": "days",
+   "from": "2026-12-01",
+   "today": "2026-12-02",
+   "points": {
+    "2026-12-01": -20
+   },
+   "levels": {
+    "2026-12-01": 0.0,
+    "2026-12-02": 0.444385709
+   }
+  },
+  {
+   "name": "Nothing logged stays at the baseline",
+   "baseline": 62,
+   "lasts": "months",
+   "from": "2026-12-01",
+   "today": "2026-12-10",
+   "points": {},
+   "levels": {
+    "2026-12-10": 62.0
+   }
+  },
+  {
+   "name": "Points before the stat was made do not count",
+   "baseline": 50,
+   "lasts": "weeks",
+   "from": "2026-12-05",
+   "today": "2026-12-06",
+   "points": {
+    "2026-12-01": -30,
+    "2026-12-06": 2
+   },
+   "levels": {
+    "2026-12-05": 50.0,
+    "2026-12-06": 52.0
+   }
+  }
+ ],
+ "bands": [
+  {
+   "name": "default bands: 61 is Good",
+   "level": 61,
+   "band": "good"
+  },
+  {
+   "name": "default bands: 19.99 is Very bad",
+   "level": 19.99,
+   "band": "very_bad"
+  },
+  {
+   "name": "default bands: 20 is Bad",
+   "level": 20,
+   "band": "bad"
+  },
+  {
+   "name": "default bands: 40 is OK",
+   "level": 40,
+   "band": "ok"
+  },
+  {
+   "name": "default bands: 80 is Excellent",
+   "level": 80,
+   "band": "excellent"
+  },
+  {
+   "name": "moved bands 30/50/70/90: 61 is OK",
+   "level": 61,
+   "bounds": [
+    30,
+    50,
+    70,
+    90
+   ],
+   "band": "ok"
+  },
+  {
+   "name": "bands out of order read as the defaults",
+   "level": 61,
+   "bounds": [
+    30,
+    70,
+    50,
+    90
+   ],
+   "band": "good"
+  }
+ ],
+ "points": [
+  {
+   "name": "Chocolate by the gram: 45 g at −1 a 20 g serving",
+   "today": "2026-12-15",
+   "tasks": [
+    {
+     "id": "choc",
+     "title": "Chocolate",
+     "habit": true,
+     "habit_activity": true,
+     "habit_step": 20
+    }
+   ],
+   "tallies": [
+    {
+     "series_id": "choc",
+     "date": "2026-12-15",
+     "count": 45
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "activity",
+     "source_id": "choc",
+     "amount": -1
+    },
+    {
+     "source_kind": "activity",
+     "source_id": "choc",
+     "amount": -9,
+     "deleted": true
+    },
+    {
+     "source_kind": "activity",
+     "source_id": "choc",
+     "amount": -9,
+     "stat": "other"
+    }
+   ],
+   "points": {
+    "2026-12-15": -2.25
+   },
+   "level": 47.75,
+   "from": "2026-12-15"
+  },
+  {
+   "name": "A missed call: Sunday ends with no call, Family takes −2 on Monday",
+   "today": "2026-12-16",
+   "tasks": [
+    {
+     "id": "call",
+     "title": "Call mum",
+     "habit": true,
+     "recurrence": "every sun",
+     "due": "2026-12-20"
+    },
+    {
+     "record_of": "call",
+     "date": "2026-12-06",
+     "mark": "done"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "call",
+     "trigger": "missed",
+     "amount": -2
+    }
+   ],
+   "points": {
+    "2026-12-14": -2
+   },
+   "from": "2026-12-01"
+  },
+  {
+   "name": "A skipped day never moves a stat",
+   "today": "2026-12-16",
+   "tasks": [
+    {
+     "id": "call",
+     "title": "Call mum",
+     "habit": true,
+     "recurrence": "every sun",
+     "due": "2026-12-20"
+    },
+    {
+     "record_of": "call",
+     "date": "2026-12-06",
+     "mark": "done"
+    },
+    {
+     "record_of": "call",
+     "date": "2026-12-13",
+     "mark": "skipped"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "call",
+     "trigger": "missed",
+     "amount": -2
+    }
+   ],
+   "points": {},
+   "from": "2026-12-01"
+  },
+  {
+   "name": "A daily cap: 20 #admin tasks done at +2 each, cap +8",
+   "today": "2026-12-15",
+   "labels": [
+    {
+     "id": "admin"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "a0",
+     "title": "Admin 0",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a1",
+     "title": "Admin 1",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a2",
+     "title": "Admin 2",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a3",
+     "title": "Admin 3",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a4",
+     "title": "Admin 4",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a5",
+     "title": "Admin 5",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a6",
+     "title": "Admin 6",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a7",
+     "title": "Admin 7",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a8",
+     "title": "Admin 8",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a9",
+     "title": "Admin 9",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a10",
+     "title": "Admin 10",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a11",
+     "title": "Admin 11",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a12",
+     "title": "Admin 12",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a13",
+     "title": "Admin 13",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a14",
+     "title": "Admin 14",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a15",
+     "title": "Admin 15",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a16",
+     "title": "Admin 16",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a17",
+     "title": "Admin 17",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a18",
+     "title": "Admin 18",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "a19",
+     "title": "Admin 19",
+     "labels": [
+      "admin"
+     ],
+     "completed": "2026-12-15"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "label",
+     "source_id": "admin",
+     "trigger": "done",
+     "amount": 2,
+     "cap": 8
+    }
+   ],
+   "points": {
+    "2026-12-15": 8
+   },
+   "level": 58,
+   "from": "2026-12-15"
+  },
+  {
+   "name": "Overdue: three #admin tasks overdue all of Tuesday take −3; one done the day after its date was late on no whole day",
+   "today": "2026-12-16",
+   "labels": [
+    {
+     "id": "admin"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "o0",
+     "title": "Late 0",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "o1",
+     "title": "Late 1",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "o2",
+     "title": "Late 2",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "o9",
+     "title": "Done on time",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14",
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "o8",
+     "title": "Done late",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-13",
+     "completed": "2026-12-15"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "label",
+     "source_id": "admin",
+     "trigger": "overdue",
+     "amount": -1,
+     "cap": -5
+    }
+   ],
+   "points": {
+    "2026-12-14": -1,
+    "2026-12-15": -3,
+    "2026-12-16": -3
+   },
+   "from": "2026-12-10"
+  },
+  {
+   "name": "An overdue cap: seven late tasks at −1, cap −5",
+   "today": "2026-12-15",
+   "labels": [
+    {
+     "id": "admin"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "m0",
+     "title": "Late 0",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "m1",
+     "title": "Late 1",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "m2",
+     "title": "Late 2",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "m3",
+     "title": "Late 3",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "m4",
+     "title": "Late 4",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "m5",
+     "title": "Late 5",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    },
+    {
+     "id": "m6",
+     "title": "Late 6",
+     "labels": [
+      "admin"
+     ],
+     "due": "2026-12-14"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "label",
+     "source_id": "admin",
+     "trigger": "overdue",
+     "amount": -1,
+     "cap": -5
+    }
+   ],
+   "points": {
+    "2026-12-15": -5
+   },
+   "from": "2026-12-15"
+  },
+  {
+   "name": "A measure threshold: Inbox over 20 takes −3 a day",
+   "today": "2026-12-17",
+   "measures": [
+    {
+     "id": "inbox",
+     "kind": "read"
+    }
+   ],
+   "readings": [
+    {
+     "measure_id": "inbox",
+     "date": "2026-12-15",
+     "value": 23
+    },
+    {
+     "measure_id": "inbox",
+     "date": "2026-12-17",
+     "value": 18
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "measure",
+     "source_id": "inbox",
+     "trigger": "over",
+     "threshold": 20,
+     "amount": -3
+    }
+   ],
+   "points": {
+    "2026-12-15": -3,
+    "2026-12-16": -3
+   },
+   "from": "2026-12-14"
+  },
+  {
+   "name": "Under a threshold: Sleep under 7 takes −2",
+   "today": "2026-12-15",
+   "measures": [
+    {
+     "id": "sleep",
+     "kind": "read"
+    }
+   ],
+   "readings": [
+    {
+     "measure_id": "sleep",
+     "date": "2026-12-14",
+     "value": 7
+    },
+    {
+     "measure_id": "sleep",
+     "date": "2026-12-15",
+     "value": 6.5
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "measure",
+     "source_id": "sleep",
+     "trigger": "under",
+     "threshold": 7,
+     "amount": -2
+    }
+   ],
+   "points": {
+    "2026-12-15": -2
+   },
+   "from": "2026-12-14"
+  },
+  {
+   "name": "An amount habit: 4 of 8 glasses gives half of +4",
+   "today": "2026-12-15",
+   "tasks": [
+    {
+     "id": "water",
+     "title": "Water",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-15",
+     "habit_amount": 8
+    }
+   ],
+   "tallies": [
+    {
+     "series_id": "water",
+     "date": "2026-12-15",
+     "count": 4
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "water",
+     "trigger": "done",
+     "amount": 4
+    }
+   ],
+   "points": {
+    "2026-12-15": 2
+   },
+   "from": "2026-12-15"
+  },
+  {
+   "name": "A trashed task gives nothing; a completed one gives its points once",
+   "today": "2026-12-16",
+   "tasks": [
+    {
+     "id": "report",
+     "title": "Write the report",
+     "completed": "2026-12-14"
+    },
+    {
+     "id": "gone",
+     "title": "Trashed",
+     "completed": "2026-12-14",
+     "deleted": true
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "task",
+     "source_id": "report",
+     "amount": 5
+    },
+    {
+     "source_kind": "task",
+     "source_id": "gone",
+     "amount": 5
+    }
+   ],
+   "points": {
+    "2026-12-14": 5
+   },
+   "from": "2026-12-10"
+  },
+  {
+   "name": "A tiny day with no tiny effect gives half of done's points",
+   "today": "2026-12-16",
+   "tasks": [
+    {
+     "id": "gym",
+     "title": "Gym",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-16"
+    },
+    {
+     "record_of": "gym",
+     "date": "2026-12-14",
+     "mark": "done"
+    },
+    {
+     "record_of": "gym",
+     "date": "2026-12-15",
+     "mark": "tiny"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "gym",
+     "trigger": "done",
+     "amount": 4
+    }
+   ],
+   "points": {
+    "2026-12-14": 4,
+    "2026-12-15": 2
+   },
+   "from": "2026-12-14"
+  },
+  {
+   "name": "A tiny effect gives its own points",
+   "today": "2026-12-16",
+   "tasks": [
+    {
+     "id": "gym",
+     "title": "Gym",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-16"
+    },
+    {
+     "record_of": "gym",
+     "date": "2026-12-14",
+     "mark": "done"
+    },
+    {
+     "record_of": "gym",
+     "date": "2026-12-15",
+     "mark": "tiny"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "gym",
+     "trigger": "done",
+     "amount": 4
+    },
+    {
+     "source_kind": "habit",
+     "source_id": "gym",
+     "trigger": "tiny",
+     "amount": 1
+    }
+   ],
+   "points": {
+    "2026-12-14": 4,
+    "2026-12-15": 1
+   },
+   "from": "2026-12-14"
+  },
+  {
+   "name": "A project counts the tasks of its sub-projects",
+   "today": "2026-12-15",
+   "projects": [
+    {
+     "id": "home"
+    },
+    {
+     "id": "garden",
+     "parent_id": "home"
+    },
+    {
+     "id": "work"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "t1",
+     "title": "Weed",
+     "project_id": "garden",
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "t2",
+     "title": "Tidy",
+     "project_id": "home",
+     "completed": "2026-12-15"
+    },
+    {
+     "id": "t3",
+     "title": "Email",
+     "project_id": "work",
+     "completed": "2026-12-15"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "project",
+     "source_id": "home",
+     "trigger": "done",
+     "amount": 1
+    }
+   ],
+   "points": {
+    "2026-12-15": 2
+   },
+   "from": "2026-12-15"
+  },
+  {
+   "name": "A recurring task counts each completion",
+   "today": "2026-12-16",
+   "tasks": [
+    {
+     "id": "rent",
+     "title": "Pay rent",
+     "recurrence": "every month",
+     "due": "2027-01-01"
+    },
+    {
+     "record_of": "rent",
+     "date": "2026-11-01",
+     "mark": "done"
+    },
+    {
+     "record_of": "rent",
+     "date": "2026-12-01",
+     "mark": "done"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "task",
+     "source_id": "rent",
+     "amount": 3
+    }
+   ],
+   "points": {
+    "2026-11-01": 3,
+    "2026-12-01": 3
+   },
+   "from": "2026-11-01"
+  },
+  {
+   "name": "An effect with an unknown trigger is ignored",
+   "today": "2026-12-15",
+   "tasks": [
+    {
+     "id": "choc",
+     "title": "Chocolate",
+     "habit": true,
+     "habit_activity": true,
+     "habit_step": 20
+    }
+   ],
+   "tallies": [
+    {
+     "series_id": "choc",
+     "date": "2026-12-15",
+     "count": 20
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "activity",
+     "source_id": "choc",
+     "trigger": "someday",
+     "amount": -1
+    }
+   ],
+   "points": {},
+   "from": "2026-12-15"
+  },
+  {
+   "name": "A daily habit left on Dec 14: Dec 14 and 15 read missed as on its page, so Dec 15 and 16 take −1",
+   "today": "2026-12-16",
+   "from": "2026-12-10",
+   "tasks": [
+    {
+     "id": "walk",
+     "title": "Walk",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-14"
+    },
+    {
+     "record_of": "walk",
+     "date": "2026-12-13",
+     "mark": "done"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "walk",
+     "trigger": "missed",
+     "amount": -1
+    }
+   ],
+   "points": {
+    "2026-12-15": -1,
+    "2026-12-16": -1
+   }
+  },
+  {
+   "name": "A finished habit: its last day, done on the series alone, gives its points; nothing after it is missed",
+   "today": "2026-12-16",
+   "from": "2026-12-10",
+   "tasks": [
+    {
+     "id": "course",
+     "title": "Course",
+     "habit": true,
+     "recurrence": "every day until 2026-12-12",
+     "due": "2026-12-12",
+     "completed": "2026-12-12"
+    },
+    {
+     "record_of": "course",
+     "date": "2026-12-11",
+     "mark": "done"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "course",
+     "trigger": "done",
+     "amount": 2
+    },
+    {
+     "source_kind": "habit",
+     "source_id": "course",
+     "trigger": "missed",
+     "amount": -1
+    }
+   ],
+   "points": {
+    "2026-12-11": 2,
+    "2026-12-12": 2
+   }
+  },
+  {
+   "name": "A skipped amount day keeps its tally but gives no points",
+   "today": "2026-12-15",
+   "from": "2026-12-14",
+   "tasks": [
+    {
+     "id": "water",
+     "title": "Water",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-15",
+     "habit_amount": 8
+    },
+    {
+     "record_of": "water",
+     "date": "2026-12-14",
+     "mark": "skipped"
+    }
+   ],
+   "tallies": [
+    {
+     "series_id": "water",
+     "date": "2026-12-14",
+     "count": 4
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "water",
+     "trigger": "done",
+     "amount": 4
+    }
+   ],
+   "points": {}
+  },
+  {
+   "name": "Overdue: a moved occurrence is late from its own date; a done one is history; kept subtasks and trashed projects give nothing",
+   "today": "2026-12-16",
+   "from": "2026-12-12",
+   "projects": [
+    {
+     "id": "old",
+     "deleted": true
+    }
+   ],
+   "labels": [
+    {
+     "id": "admin"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "bills",
+     "title": "Bills",
+     "recurrence": "every month",
+     "due": "2027-01-10",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "record_of": "bills",
+     "date": "2026-12-10",
+     "due": "2026-12-13",
+     "mark": "open",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "record_of": "bills",
+     "date": "2026-11-10",
+     "mark": "done",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "parent",
+     "title": "Parent",
+     "completed": "2026-12-01",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "kid",
+     "title": "Kid",
+     "due": "2026-12-01",
+     "parent_id": "parent",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "gone",
+     "title": "Gone",
+     "due": "2026-12-01",
+     "project_id": "old",
+     "labels": [
+      "admin"
+     ]
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "label",
+     "source_id": "admin",
+     "trigger": "overdue",
+     "amount": -1
+    }
+   ],
+   "points": {
+    "2026-12-14": -1,
+    "2026-12-15": -1,
+    "2026-12-16": -1
+   }
+  },
+  {
+   "name": "A deleted habit's check-ins are not tasks: a label's done points come from plain tasks only",
+   "today": "2026-12-16",
+   "from": "2026-12-14",
+   "labels": [
+    {
+     "id": "admin"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "read",
+     "title": "Read",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-16",
+     "deleted": true,
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "record_of": "read",
+     "date": "2026-12-15",
+     "mark": "done",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "file",
+     "title": "File taxes",
+     "completed": "2026-12-15",
+     "labels": [
+      "admin"
+     ]
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "label",
+     "source_id": "admin",
+     "trigger": "done",
+     "amount": 2
+    }
+   ],
+   "points": {
+    "2026-12-15": 2
+   }
+  }
+ ],
+ "summaries": [
+  {
+   "name": "Two pizzas a week, last week",
+   "baseline": 50,
+   "lasts": "weeks",
+   "from": "2026-11-02",
+   "today": "2026-11-29",
+   "points": {
+    "2026-11-02": -3,
+    "2026-11-05": -3,
+    "2026-11-09": -3,
+    "2026-11-12": -3,
+    "2026-11-16": -3,
+    "2026-11-19": -3,
+    "2026-11-23": -3,
+    "2026-11-26": -3
+   },
+   "weeks": 1,
+   "level": 37.96010225,
+   "band": "bad",
+   "change": -2.059460004,
+   "drift": 3.940539996,
+   "moved": [
+    "2026-11-26",
+    "2026-11-23"
+   ],
+   "spark_days": 7
+  },
+  {
+   "name": "Two pizzas a week, over 4 weeks: the change is from the baseline",
+   "baseline": 50,
+   "lasts": "weeks",
+   "from": "2026-11-02",
+   "today": "2026-11-29",
+   "points": {
+    "2026-11-02": -3,
+    "2026-11-05": -3,
+    "2026-11-09": -3,
+    "2026-11-12": -3,
+    "2026-11-16": -3,
+    "2026-11-19": -3,
+    "2026-11-23": -3,
+    "2026-11-26": -3
+   },
+   "weeks": 4,
+   "level": 37.96010225,
+   "band": "bad",
+   "change": -12.03989775,
+   "drift": 11.96010225,
+   "moved": [
+    "2026-11-26",
+    "2026-11-23",
+    "2026-11-19",
+    "2026-11-16",
+    "2026-11-12",
+    "2026-11-09",
+    "2026-11-05",
+    "2026-11-02"
+   ],
+   "spark_days": 28
+  },
+  {
+   "name": "A stat made 3 days ago, over 12 weeks",
+   "baseline": 60,
+   "lasts": "days",
+   "from": "2026-12-14",
+   "today": "2026-12-16",
+   "points": {
+    "2026-12-15": 5
+   },
+   "weeks": 12,
+   "level": 64.555614291,
+   "band": "good",
+   "change": 4.555614291,
+   "drift": -0.444385709,
+   "moved": [
+    "2026-12-15"
+   ],
+   "spark_days": 3
+  }
+ ]
+}

@@ -2,7 +2,7 @@
 // Declare a field in internal/sync/ops.go, then run
 // UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema
 import type {
-  Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
+  Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Stat, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
 } from '../lib/types'
 
 /**
@@ -1574,6 +1574,40 @@ export interface EffectFields {
   position?: number
   created_at?: number
   deleted_at?: number | null
+  /**
+   * What fires an effect on a stat (OpenSpec change stats, D2): "" for an
+   * activity or a task, "done", "tiny" or "missed" for a habit, "done" or
+   * "overdue" for a label or project, "over" or "under" a threshold for a
+   * measure. A cap bounds the points of one day, either way.
+   */
+  trigger?: string
+  threshold?: number
+  cap?: number | null
+}
+
+/**
+ * stat: something to maintain, a level from 0 to 100 (OpenSpec change
+ * stats, D1), moved by effects and drifting back to its baseline. Levels are
+ * computed, never stored. Personal scope, unique id on the server.
+ * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
+ */
+export interface StatFields {
+  title?: string
+  icon?: string | null
+  color?: string | null
+  /** "effort"; "measured" and "composite" come later. */
+  kind?: string
+  baseline?: number
+  /** How long a change lasts: "days", "weeks" or "months". */
+  lasts?: string
+  /** Where Bad, OK, Good and Excellent start. */
+  band_bad?: number
+  band_ok?: number
+  band_good?: number
+  band_excellent?: number
+  position?: number
+  created_at?: number
+  deleted_at?: number | null
 }
 
 /**
@@ -1772,8 +1806,11 @@ export const OP_DEFAULTS = {
     title: '', unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Measure, 'id' | '_clock'>,
   effect: {
-    source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null,
+    source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null,
   } satisfies Omit<Effect, 'id' | '_clock'>,
+  stat: {
+    title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null,
+  } satisfies Omit<Stat, 'id' | '_clock'>,
   memory: {
     text: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<MemoryItem, 'id' | '_clock'>,
@@ -1813,6 +1850,7 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   goal: ['title', 'metric_unit', 'description', 'notes_doc'],
   goal_metric_entry: ['note'],
   measure: ['title', 'unit', 'auto_match'],
+  stat: ['title'],
   memory: ['text'],
   review: ['tomorrow_note'],
 }

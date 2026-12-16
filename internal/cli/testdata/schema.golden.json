@@ -2559,6 +2559,45 @@
       }
     },
     {
+      "name": "stats",
+      "aliases": [
+        "stats list",
+        "stats ls"
+      ],
+      "summary": "list stats with their level, band and change over the period, or show one stat's effects, what moved it by day and its drift",
+      "args": [
+        {
+          "name": "ref",
+          "required": false,
+          "repeatable": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "weeks",
+          "type": "int",
+          "description": "the period the change is over: 1, 4 or 12 weeks (default 4)"
+        }
+      ],
+      "writes": false,
+      "destructive": false,
+      "dry_run": false,
+      "idempotency_key": false,
+      "output_schema": {
+        "oneOf": [
+          {
+            "items": {
+              "$ref": "#/schemas/stat"
+            },
+            "type": "array"
+          },
+          {
+            "$ref": "#/schemas/stat_detail"
+          }
+        ]
+      }
+    },
+    {
       "name": "task note",
       "summary": "print a task's note as Markdown, or replace (--set, --file, --clear) or append to it (--append); one option per call",
       "args": [
@@ -3573,7 +3612,8 @@
                 "type": "string",
                 "enum": [
                   "measure",
-                  "goal"
+                  "goal",
+                  "stat"
                 ]
               },
               "target_id": {
@@ -5848,6 +5888,237 @@
         },
         "encrypted": {
           "type": "boolean"
+        }
+      }
+    },
+    "stat": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "stat",
+      "description": "A stat as the stats route returns it (OpenSpec stats): a score from 0 to 100 for an area of life that the user's actions move, with its band and its change over the period. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+      "type": "object",
+      "required": [
+        "id",
+        "untrusted_text",
+        "kind",
+        "level",
+        "band",
+        "change",
+        "sparkline"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "untrusted_text": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          }
+        },
+        "kind": {
+          "type": "string",
+          "description": "effort"
+        },
+        "level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "band": {
+          "type": "string",
+          "enum": [
+            "very_bad",
+            "bad",
+            "ok",
+            "good",
+            "excellent"
+          ]
+        },
+        "change": {
+          "type": "number",
+          "description": "today's level less the level before the period"
+        },
+        "sparkline": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "the daily levels over the period"
+        }
+      }
+    },
+    "stat_detail": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "stat_detail",
+      "description": "One stat's summary (OpenSpec stats): a stat's fields with its effects, what moved it on each day of the period and the drift. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+      "type": "object",
+      "required": [
+        "id",
+        "untrusted_text",
+        "level",
+        "band",
+        "change",
+        "effects",
+        "moved",
+        "drift",
+        "weeks"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "untrusted_text": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          }
+        },
+        "kind": {
+          "type": "string"
+        },
+        "level": {
+          "type": "number"
+        },
+        "band": {
+          "type": "string",
+          "enum": [
+            "very_bad",
+            "bad",
+            "ok",
+            "good",
+            "excellent"
+          ]
+        },
+        "change": {
+          "type": "number"
+        },
+        "sparkline": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "baseline": {
+          "type": "number"
+        },
+        "lasts": {
+          "type": "string",
+          "enum": [
+            "days",
+            "weeks",
+            "months"
+          ]
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "weeks": {
+          "type": "integer",
+          "enum": [
+            1,
+            4,
+            12
+          ]
+        },
+        "drift": {
+          "type": "number",
+          "description": "what fading did over the period"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "source_kind",
+              "source_id",
+              "trigger",
+              "points"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "source_kind": {
+                "type": "string",
+                "enum": [
+                  "activity",
+                  "habit",
+                  "task",
+                  "label",
+                  "project",
+                  "measure"
+                ]
+              },
+              "source_id": {
+                "type": "string"
+              },
+              "trigger": {
+                "type": "string"
+              },
+              "points": {
+                "type": "number"
+              },
+              "threshold": {
+                "type": "number"
+              },
+              "cap": {
+                "type": "number"
+              },
+              "untrusted_text": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "parts",
+              "total"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "total": {
+                "type": "number"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "effect_id": {
+                      "type": "string"
+                    },
+                    "points": {
+                      "type": "number"
+                    },
+                    "count": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
