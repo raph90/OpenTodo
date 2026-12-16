@@ -99,6 +99,11 @@ func resolveStat(rows []statRow, ref string) (*statRow, error) {
 		if r.ID == ref {
 			return r, nil
 		}
+		// The table shows ids cut short: a unique start of one is enough.
+		if strings.HasPrefix(r.ID, ref) {
+			hits = append(hits, r)
+			continue
+		}
 		if r.Untrusted.Title == e2ee.Placeholder {
 			encrypted = true
 			continue

@@ -12,7 +12,7 @@ const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 interface VTask {
   id?: string; title?: string; habit?: boolean; habit_activity?: boolean; habit_step?: number; habit_amount?: number
   recurrence?: string; due?: string; completed?: string; deleted?: boolean; project_id?: string; labels?: string[]
-  record_of?: string; date?: string; mark?: string
+  record_of?: string; date?: string; mark?: string; parent_id?: string
 }
 interface VEffect { source_kind: string; source_id: string; trigger?: string; amount: number; threshold?: number; cap?: number; deleted?: boolean; stat?: string }
 
@@ -21,7 +21,7 @@ function taskOf(v: VTask): Task {
     const done = v.mark !== 'open'
     return {
       ...OP_DEFAULTS.task, id: occurrenceId(v.record_of, v.date!), title: '', series_id: v.record_of, occurrence_date: v.date!,
-      due: { date: v.date! }, completed_at: done ? noon(v.date!) : null, skipped: v.mark === 'skipped' || v.mark === 'failed',
+      due: { date: v.due ?? v.date! }, completed_at: done ? noon(v.date!) : null, project_id: v.project_id ?? null, labels: v.labels ?? [], skipped: v.mark === 'skipped' || v.mark === 'failed',
       failed: v.mark === 'failed', tiny: v.mark === 'tiny', _clock: {},
     } as Task
   }
@@ -29,7 +29,8 @@ function taskOf(v: VTask): Task {
     ...OP_DEFAULTS.task, id: v.id!, title: v.title ?? '', habit: !!v.habit, habit_activity: !!v.habit_activity, habit_step: v.habit_step ?? 0,
     habit_amount: v.habit_amount ?? 0, recurrence: v.recurrence ?? null, due: v.due ? { date: v.due } : null,
     completed_at: v.completed ? noon(v.completed) : null, deleted_at: v.deleted ? 1 : null, project_id: v.project_id ?? null,
-    labels: v.labels ?? [], _clock: {},
+    labels: v.labels ?? [], parent_id: v.parent_id ?? null,
+    skipped: v.mark === 'skipped' || v.mark === 'failed', failed: v.mark === 'failed', tiny: v.mark === 'tiny', _clock: {},
   } as Task
 }
 
@@ -48,7 +49,7 @@ function dataOf(v: (typeof vectors.points)[number] & Record<string, unknown>) {
     effects,
     data: {
       tasks, tallies, habitOpts: { weekStart: 1 }, readings, dayOf,
-      projects: ((v.projects ?? []) as { id: string; parent_id?: string }[]).map((p) => ({ id: p.id, parent_id: p.parent_id ?? null, deleted_at: null })),
+      projects: ((v.projects ?? []) as { id: string; parent_id?: string; deleted?: boolean }[]).map((p) => ({ id: p.id, parent_id: p.parent_id ?? null, deleted_at: p.deleted ? 1 : null })),
       labels: ((v.labels ?? []) as { id: string }[]).map((l) => ({ id: l.id, deleted_at: null })),
       measures: ((v.measures ?? []) as { id: string; kind: string }[]).map((m) => ({ ...m, deleted_at: null })),
     },

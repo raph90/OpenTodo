@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
+	"github.com/OpenTodoApp/opentodo/internal/kept"
 	"github.com/OpenTodoApp/opentodo/internal/measures"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
@@ -256,6 +257,7 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 	}
 	tasks := byID(d.Tasks)
 	list := Effects(statID, effects, d)
+	var keptIDs, trashed map[string]bool
 	for _, e := range list {
 		id, src, trigger, amount := e.String("id"), e.String("source_id"), e.String("trigger"), e.Number("amount")
 		days := map[string]*tally{}
@@ -276,13 +278,33 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 			}
 		case "habit":
 			series := tasks[src]
-			cells := habits.DaysWith(src, series, d.Tasks, habits.AddDays(from, -1), today, today, habits.Options{Tallies: d.Tallies, WeekStart: d.WeekStart})
+			cells := habits.DaysWith(src, series, d.Tasks, habits.AddDays(from, -1), today, today, habits.Options{Tallies: d.Tallies, WeekStart: d.WeekStart, OverdueToday: true})
 			goal := habits.Goal(series)
+			// A finished series: completing its last occurrence wrote no record, so its
+			// due day takes the series' own mark, and the days after it are not the habit's.
+			last, lastMark := "", habits.Done
+			if !opsync.IsNull(series["completed_at"]) {
+				last = dueOf(series)
+				switch {
+				case series.Bool("skipped") && series.Bool("failed"):
+					lastMark = habits.Failed
+				case series.Bool("skipped"):
+					lastMark = habits.Skipped
+				case series.Bool("tiny"):
+					lastMark = habits.Tiny
+				}
+			}
 			// With no tiny effect of its own, a tiny day gets half of done's points (M3).
 			tinyToo := trigger == "done" && !slices.ContainsFunc(list, func(x opsync.Entity) bool {
 				return x.String("source_kind") == "habit" && x.String("source_id") == src && x.String("trigger") == "tiny"
 			})
 			for _, c := range cells {
+				if last != "" && c.Date > last {
+					continue
+				}
+				if last != "" && c.Date == last && (c.State == habits.Pending || c.State == habits.Blank || c.State == habits.Missed || c.State == habits.Upcoming) {
+					c.State = lastMark
+				}
 				switch {
 				case trigger == "missed":
 					if c.State == habits.Missed || c.State == habits.Failed {
@@ -296,7 +318,7 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 					if tinyToo {
 						bump(c.Date, amount/2, 1)
 					}
-				case goal > 0 && c.Amount != 0:
+				case goal > 0 && c.Amount != 0 && c.State != habits.Skipped && c.State != habits.Failed && c.State != habits.Missed:
 					bump(c.Date, amount*c.Amount/goal, 1)
 				case c.State == habits.Done:
 					bump(c.Date, amount, 1)
@@ -319,8 +341,19 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 				ids := withinProject(src, d.Projects)
 				in = func(t opsync.Entity) bool { return ids[t.String("project_id")] }
 			}
+			if keptIDs == nil {
+				keptIDs = kept.OfRows(d.Tasks)
+				trashed = map[string]bool{}
+				for _, p := range d.Projects {
+					if p.Deleted() {
+						trashed[p.String("id")] = true
+					}
+				}
+			}
+			// Overdue days add up as runs: +1 where a task becomes late, -1 the day after it stops.
+			runs := map[string]float64{}
 			for _, t := range d.Tasks {
-				if t.Deleted() || !plainTask(t, tasks) || !in(t) {
+				if t.Deleted() || keptIDs[t.String("id")] || trashed[t.String("project_id")] || !plainTask(t, tasks) || !in(t) {
 					continue
 				}
 				if trigger == "done" {
@@ -330,17 +363,27 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 					continue
 				}
 				// Overdue: every whole day after its date, until the day before it was done (or today).
+				// A done occurrence's record is history; an open one (a moved occurrence) is late on its own date.
 				due := dueOf(t)
-				if due == "" || isRecord(t) {
+				if due == "" || (isRecord(t) && !opsync.IsNull(t["completed_at"])) {
 					continue
 				}
 				end := today
 				if !opsync.IsNull(t["completed_at"]) {
-					end = habits.AddDays(d.DayOf(t.Number("completed_at")), -1)
+					end = min(today, habits.AddDays(d.DayOf(t.Number("completed_at")), -1))
 				}
 				start := max(habits.AddDays(due, 1), from)
-				for day := start; day <= end && day <= today; day = habits.AddDays(day, 1) {
-					bump(day, amount, 1)
+				if start > end {
+					continue
+				}
+				runs[start]++
+				runs[habits.AddDays(end, 1)]--
+			}
+			late := 0.0
+			for day := from; day <= today; day = habits.AddDays(day, 1) {
+				late += runs[day]
+				if late != 0 {
+					bump(day, amount*late, late)
 				}
 			}
 		case "measure":

@@ -39,8 +39,14 @@ export function StatForm({ stat, onClose }: { stat?: Stat | null; onClose: () =>
     const [bandBad, bandOk, bandGood, bandExcellent] = b as number[]
     const input = { title, icon, color: color ?? null, baseline: base, lasts, band_bad: bandBad, band_ok: bandOk, band_good: bandGood, band_excellent: bandExcellent }
     act((async () => {
-      if (stat) await updateStat(stat.id, input)
-      else navigate({ view: 'goals', tab: 'stats', stat: await createStat(input) })
+      // An edit writes only the fields that changed, so another device's edit of another field survives.
+      if (!stat) {
+        navigate({ view: 'goals', tab: 'stats', stat: await createStat(input) })
+      } else {
+        const was = stat as unknown as Record<string, unknown>
+        const changed = Object.fromEntries(Object.entries(input).filter(([k, v]) => (k === 'title' ? (v as string).trim() !== stat.title : v !== (was[k] ?? null))))
+        if (Object.keys(changed).length) await updateStat(stat.id, changed)
+      }
       onClose()
     })())
   }

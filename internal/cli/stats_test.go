@@ -48,6 +48,19 @@ func TestResolveStatOnAnEncryptedAccount(t *testing.T) {
 	}
 }
 
+// The table's short ids resolve: a unique start of an id, on an encrypted account too.
+func TestResolveStatByShortID(t *testing.T) {
+	rows := []statRow{{ID: "3f2a9c10-aaaa"}, {ID: "3f2b0000-bbbb"}}
+	rows[0].Untrusted.Title = "Encrypted item"
+	rows[1].Untrusted.Title = "Encrypted item"
+	if r, err := resolveStat(rows, "3f2a9c10"); err != nil || r.ID != "3f2a9c10-aaaa" {
+		t.Fatalf("got %v, %v", r, err)
+	}
+	if _, err := resolveStat(rows, "3f2"); err == nil || !strings.Contains(err.Error(), "more than one") {
+		t.Fatalf("ambiguous start: %v", err)
+	}
+}
+
 // The stat tools through `ot mcp --decrypt` (stats D5): list_stats and
 // stat_summary give plaintext stat titles and effect sources.
 func TestMCPBridgeDecryptsStats(t *testing.T) {
@@ -62,6 +75,9 @@ func TestMCPBridgeDecryptsStats(t *testing.T) {
 		"kind": "effort", "baseline": 50, "lasts": "weeks", "position": 1, "created_at": 1, "deleted_at": nil})
 	h.putExact("effect", "eff00001", map[string]any{"source_kind": "activity", "source_id": "act00001", "target_kind": "stat",
 		"target_id": "stat0001", "trigger": "", "amount": -2, "position": 1, "created_at": 1, "deleted_at": nil})
+	h.putExact("label", "lab00001", map[string]any{"name": h.seal(dek, "label", "lab00001", "name", "admin"), "position": 1, "deleted_at": nil})
+	h.putExact("effect", "eff00002", map[string]any{"source_kind": "label", "source_id": "lab00001", "target_kind": "stat",
+		"target_id": "stat0001", "trigger": "overdue", "amount": -1, "position": 2, "created_at": 1, "deleted_at": nil})
 	h.mustRun("encryption", "unlock", "--passphrase-file", h.passphraseFile())
 
 	code, lines, errb := h.bridge([]string{"--decrypt"},
@@ -75,7 +91,7 @@ func TestMCPBridgeDecryptsStats(t *testing.T) {
 	if bytes.Contains(reads, []byte(e2ee.Placeholder)) || bytes.Contains(reads, []byte("enc:v1:")) {
 		t.Fatalf("placeholder or ciphertext left: %s", reads)
 	}
-	for _, want := range []string{"Nutrition", "Chocolate"} {
+	for _, want := range []string{"Nutrition", "Chocolate", "admin"} {
 		if !bytes.Contains(reads, []byte(want)) {
 			t.Fatalf("%q not decrypted: %s", want, reads)
 		}

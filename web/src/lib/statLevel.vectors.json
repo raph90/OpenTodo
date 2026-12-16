@@ -946,6 +946,194 @@
    ],
    "points": {},
    "from": "2026-12-15"
+  },
+  {
+   "name": "A daily habit left on Dec 14: Dec 14 and 15 read missed as on its page, so Dec 15 and 16 take −1",
+   "today": "2026-12-16",
+   "from": "2026-12-10",
+   "tasks": [
+    {
+     "id": "walk",
+     "title": "Walk",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-14"
+    },
+    {
+     "record_of": "walk",
+     "date": "2026-12-13",
+     "mark": "done"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "walk",
+     "trigger": "missed",
+     "amount": -1
+    }
+   ],
+   "points": {
+    "2026-12-15": -1,
+    "2026-12-16": -1
+   }
+  },
+  {
+   "name": "A finished habit: its last day, done on the series alone, gives its points; nothing after it is missed",
+   "today": "2026-12-16",
+   "from": "2026-12-10",
+   "tasks": [
+    {
+     "id": "course",
+     "title": "Course",
+     "habit": true,
+     "recurrence": "every day until 2026-12-12",
+     "due": "2026-12-12",
+     "completed": "2026-12-12"
+    },
+    {
+     "record_of": "course",
+     "date": "2026-12-11",
+     "mark": "done"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "course",
+     "trigger": "done",
+     "amount": 2
+    },
+    {
+     "source_kind": "habit",
+     "source_id": "course",
+     "trigger": "missed",
+     "amount": -1
+    }
+   ],
+   "points": {
+    "2026-12-11": 2,
+    "2026-12-12": 2
+   }
+  },
+  {
+   "name": "A skipped amount day keeps its tally but gives no points",
+   "today": "2026-12-15",
+   "from": "2026-12-14",
+   "tasks": [
+    {
+     "id": "water",
+     "title": "Water",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-15",
+     "habit_amount": 8
+    },
+    {
+     "record_of": "water",
+     "date": "2026-12-14",
+     "mark": "skipped"
+    }
+   ],
+   "tallies": [
+    {
+     "series_id": "water",
+     "date": "2026-12-14",
+     "count": 4
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "water",
+     "trigger": "done",
+     "amount": 4
+    }
+   ],
+   "points": {}
+  },
+  {
+   "name": "Overdue: a moved occurrence is late from its own date; a done one is history; kept subtasks and trashed projects give nothing",
+   "today": "2026-12-16",
+   "from": "2026-12-12",
+   "projects": [
+    {
+     "id": "old",
+     "deleted": true
+    }
+   ],
+   "labels": [
+    {
+     "id": "admin"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "bills",
+     "title": "Bills",
+     "recurrence": "every month",
+     "due": "2027-01-10",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "record_of": "bills",
+     "date": "2026-12-10",
+     "due": "2026-12-13",
+     "mark": "open",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "record_of": "bills",
+     "date": "2026-11-10",
+     "mark": "done",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "parent",
+     "title": "Parent",
+     "completed": "2026-12-01",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "kid",
+     "title": "Kid",
+     "due": "2026-12-01",
+     "parent_id": "parent",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "gone",
+     "title": "Gone",
+     "due": "2026-12-01",
+     "project_id": "old",
+     "labels": [
+      "admin"
+     ]
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "label",
+     "source_id": "admin",
+     "trigger": "overdue",
+     "amount": -1
+    }
+   ],
+   "points": {
+    "2026-12-14": -1,
+    "2026-12-15": -1,
+    "2026-12-16": -1
+   }
   }
  ],
  "summaries": [

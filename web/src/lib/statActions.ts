@@ -20,7 +20,8 @@ function statPatch(input: Partial<StatInput>): Record<string, unknown> {
   if (input.title !== undefined) patch.title = input.title.trim()
   if (input.baseline !== undefined) patch.baseline = Math.min(100, Math.max(0, input.baseline))
   const bands = [input.band_bad, input.band_ok, input.band_good, input.band_excellent]
-  if (bands.some((x) => x !== undefined) && !bandsInOrder(bands as number[])) throw new Error(t('Bands must rise from 0 to 100'))
+  // All four bands are checked together; an edit sends only the bands that changed, checked by its form.
+  if (bands.every((x) => x !== undefined) && !bandsInOrder(bands as number[])) throw new Error(t('Bands must rise from 0 to 100'))
   return patch
 }
 

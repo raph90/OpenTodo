@@ -30,6 +30,7 @@ type vTask struct {
 	RecordOf      string   `json:"record_of"`
 	Date          string   `json:"date"`
 	Mark          string   `json:"mark"`
+	ParentID      string   `json:"parent_id"`
 }
 
 type vEffect struct {
@@ -72,6 +73,7 @@ type vectors struct {
 		Projects []struct {
 			ID       string `json:"id"`
 			ParentID string `json:"parent_id"`
+			Deleted  bool   `json:"deleted"`
 		} `json:"projects"`
 		Labels   []struct{ ID string } `json:"labels"`
 		Measures []struct {
@@ -134,18 +136,27 @@ func nullable(set bool, v any) json.RawMessage {
 func taskOf(v vTask) opsync.Entity {
 	if v.RecordOf != "" {
 		done := v.Mark != "open"
+		due := v.Date
+		if v.Due != "" {
+			due = v.Due
+		}
 		return opsync.Entity{"id": j(opsync.OccurrenceID(v.RecordOf, v.Date)), "title": j(""), "series_id": j(v.RecordOf), "occurrence_date": j(v.Date),
-			"due": j(map[string]string{"date": v.Date}), "completed_at": nullable(done, noon(v.Date)), "deleted_at": j(nil),
+			"due": j(map[string]string{"date": due}), "parent_id": j(nil), "project_id": nullable(v.ProjectID != "", v.ProjectID), "labels": j(nonNil(v.Labels)), "completed_at": nullable(done, noon(v.Date)), "deleted_at": j(nil),
 			"skipped": j(v.Mark == "skipped" || v.Mark == "failed"), "failed": j(v.Mark == "failed"), "tiny": j(v.Mark == "tiny")}
 	}
-	labels := v.Labels
-	if labels == nil {
-		labels = []string{}
-	}
+	labels := nonNil(v.Labels)
 	return opsync.Entity{"id": j(v.ID), "title": j(v.Title), "habit": j(v.Habit), "habit_activity": j(v.HabitActivity), "habit_step": j(v.HabitStep),
 		"habit_amount": j(v.HabitAmount), "recurrence": nullable(v.Recurrence != "", v.Recurrence), "due": nullable(v.Due != "", map[string]string{"date": v.Due}),
 		"completed_at": nullable(v.Completed != "", noon(v.Completed)), "deleted_at": nullable(v.Deleted, 1), "project_id": nullable(v.ProjectID != "", v.ProjectID),
-		"labels": j(labels), "series_id": j(nil)}
+		"labels": j(labels), "series_id": j(nil), "parent_id": nullable(v.ParentID != "", v.ParentID),
+		"skipped": j(v.Mark == "skipped" || v.Mark == "failed"), "failed": j(v.Mark == "failed"), "tiny": j(v.Mark == "tiny")}
+}
+
+func nonNil(labels []string) []string {
+	if labels == nil {
+		return []string{}
+	}
+	return labels
 }
 
 func utcDay(ms float64) string { return time.UnixMilli(int64(ms)).UTC().Format(time.DateOnly) }
@@ -188,7 +199,7 @@ func TestPointVectors(t *testing.T) {
 			d.Tallies = append(d.Tallies, opsync.Entity{"id": j(fmt.Sprint("t", i)), "series_id": j(x.SeriesID), "date": j(x.Date), "device": j("phone"), "count": j(x.Count), "deleted_at": j(nil)})
 		}
 		for _, p := range c.Projects {
-			d.Projects = append(d.Projects, opsync.Entity{"id": j(p.ID), "parent_id": nullable(p.ParentID != "", p.ParentID), "deleted_at": j(nil)})
+			d.Projects = append(d.Projects, opsync.Entity{"id": j(p.ID), "parent_id": nullable(p.ParentID != "", p.ParentID), "deleted_at": nullable(p.Deleted, 1)})
 		}
 		for _, l := range c.Labels {
 			d.Labels = append(d.Labels, opsync.Entity{"id": j(l.ID), "deleted_at": j(nil)})

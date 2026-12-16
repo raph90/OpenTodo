@@ -10,11 +10,13 @@ import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
 import { mutate, resetDeviceId } from '../../lib/ops'
+import { createMeasure } from '../../lib/measureActions'
 import { addStatEffect, createStat } from '../../lib/statActions'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
 import GoalsScreen from './GoalsScreen'
 import { storedPeriod } from './MeasuresTab'
+import { StatForm } from './StatForm'
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -134,4 +136,32 @@ it('opens the Stats guide from the tab and from a stat\'s page (5.1)', async () 
     await waitFor(() => asked === 'goals/stats', 'the guide asked for')
     await r.unmount()
   }
+})
+
+it('an effect\'s trigger, threshold and cap change in place; a threshold keeps its sign (review)', async () => {
+  const stat = await createStat({ title: 'Sleep' })
+  const m = await createMeasure({ title: 'Balance', unit: '', kind: 'read', format: 'number', places: 0, direction: 'up' })
+  const effect = await addStatEffect(stat, { kind: 'measure', id: m }, { trigger: 'under', amount: -2, threshold: -5 })
+  const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await waitFor(() => q(`[data-effect-rule="${effect}"]`)?.textContent === 'under −5 · a day', 'the signed threshold')
+  await click(q(`[data-effect-rule="${effect}"]`)!)
+  await choose('[data-effect-rule-trigger]', 'over')
+  await type(q('[data-effect-rule-cap]') as HTMLInputElement, '−4')
+  await click(q('[data-effect-rule-save]')!)
+  await waitFor(() => q(`[data-effect-rule="${effect}"]`)?.textContent === 'over −5 · a day, cap −4', 'the changed rule')
+  const row = await db.effects.get(effect)
+  expect([row!.trigger, row!.threshold, row!.cap, row!.amount]).toEqual(['over', -5, -4, -2])
+  await r.unmount()
+})
+
+it('an edit writes only the fields that changed (review)', async () => {
+  const stat = await createStat({ title: 'Focus' })
+  const r = await render(<StatForm stat={(await db.stats.get(stat))!} onClose={() => {}} />)
+  const before = await db.outbox.count()
+  await type(q('[data-stat-baseline]') as HTMLInputElement, '60')
+  await click(q('[data-stat-form] button[type="submit"]')!)
+  await waitFor(() => db.stats.get(stat).then((x) => x?.baseline === 60), 'the baseline')
+  const sent = (await db.outbox.toArray()).slice(before).map((o) => o.field)
+  expect(sent).toEqual(['baseline'])
+  await r.unmount()
 })

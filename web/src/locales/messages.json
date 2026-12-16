@@ -3264,6 +3264,7 @@
     "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
+    "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatForm.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
@@ -3394,6 +3395,9 @@
   ],
   "Change the project {name}": [
     "web/src/lib/rules/proposal.ts"
+  ],
+  "Change when it counts": [
+    "web/src/app/goals/StatEffectsEditor.tsx"
   ],
   "Change who recognises speech?": [
     "web/src/app/VoiceSettings.tsx"
@@ -5017,6 +5021,9 @@
   ],
   "Daily AI budget (tokens)": [
     "web/src/app/routines/AISettings.tsx"
+  ],
+  "Daily cap": [
+    "web/src/app/goals/StatEffectsEditor.tsx"
   ],
   "Daily cap (optional)": [
     "web/src/app/goals/StatEffectsEditor.tsx"
@@ -16954,6 +16961,7 @@
     "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
+    "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatForm.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",

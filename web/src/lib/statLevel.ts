@@ -6,6 +6,7 @@ import { addDaysISO } from './dateParts'
 import { habitDays, habitGoal, type HabitOptions } from './habits'
 import { measureValueAt } from './measures'
 import { isOccurrenceRecord, isRecordOf } from './recurring'
+import { keptIds } from './subtasks'
 import type { Effect, GoalMetricEntry, HabitTally, Stat, Task } from './types'
 
 export type Band = 'very_bad' | 'bad' | 'ok' | 'good' | 'excellent'
@@ -124,6 +125,8 @@ export function statPoints(statId: string, effects: readonly Effect[], data: Sta
   if (from > today) return out
   const byId = new Map(data.tasks.map((t) => [t.id, t]))
   const list = statEffects(statId, effects, data)
+  let kept: Set<string> | undefined
+  let trashed: Set<string> | undefined
   const add = (e: Effect, perDay: ReadonlyMap<string, { points: number; count: number }>) => {
     for (const [date, v] of perDay) {
       if (date < from || date > today || !v.points) continue
@@ -150,16 +153,22 @@ export function statPoints(statId: string, effects: readonly Effect[], data: Sta
       const series = byId.get(e.source_id)!
       const cells = habitDays(series, data.tasks, addDaysISO(from, -1), today, today, { ...data.habitOpts, tallies: data.tallies })
       const goal = habitGoal(series)
+      // A finished series: completing its last occurrence wrote no record, so its due day
+      // takes the series' own mark, and the days after it are not the habit's.
+      const last = series.completed_at ? series.due?.date : undefined
+      const lastMark = series.skipped ? (series.failed ? 'failed' : 'skipped') : series.tiny ? 'tiny' : 'done'
       // With no tiny effect of its own, a tiny day gets half of done's points (M3).
       const tinyToo = e.trigger === 'done' && !list.some((x) => x.source_kind === 'habit' && x.source_id === e.source_id && x.trigger === 'tiny')
-      for (const c of cells) {
+      for (const cell of cells) {
+        if (last && cell.date > last) continue
+        const c = last && cell.date === last && (cell.state === 'pending' || cell.state === 'blank' || cell.state === 'missed' || cell.state === 'upcoming') ? { ...cell, state: lastMark } : cell
         if (e.trigger === 'missed') {
           if (c.state === 'missed' || c.state === 'failed') bump(addDaysISO(c.date, 1), e.amount)
         } else if (e.trigger === 'tiny') {
           if (c.state === 'tiny') bump(c.date, e.amount)
         } else if (c.state === 'tiny') {
           if (tinyToo) bump(c.date, e.amount / 2)
-        } else if (goal > 0 && c.amount) {
+        } else if (goal > 0 && c.amount && c.state !== 'skipped' && c.state !== 'failed' && c.state !== 'missed') {
           bump(c.date, (e.amount * c.amount) / goal)
         } else if (c.state === 'done') {
           bump(c.date, e.amount)
@@ -174,17 +183,32 @@ export function statPoints(statId: string, effects: readonly Effect[], data: Sta
       }
     } else if (e.source_kind === 'label' || e.source_kind === 'project') {
       const inScope = e.source_kind === 'label' ? labelled(e.source_id) : withinProject(e.source_id, data.projects)
+      kept ??= keptIds(data.tasks, (id) => byId.get(id))
+      trashed ??= new Set(data.projects.filter((p) => p.deleted_at).map((p) => p.id))
+      // Overdue days add up as runs: +1 where a task becomes late, −1 the day after it stops.
+      const runs = new Map<string, number>()
       for (const t of data.tasks) {
-        if (t.deleted_at || !plainTask(t, byId) || !inScope(t)) continue
+        if (t.deleted_at || kept.has(t.id) || (t.project_id && trashed.has(t.project_id)) || !plainTask(t, byId) || !inScope(t)) continue
         if (e.trigger === 'done') {
           if (t.completed_at && !t.skipped) bump(data.dayOf(t.completed_at), e.amount)
           continue
         }
         // Overdue: every whole day after its date, until the day before it was done (or today).
+        // A done occurrence's record is history; an open one (a moved occurrence) is late on its own date.
         const due = t.due?.date
-        if (!due || isOccurrenceRecord(t)) continue
-        const end = t.completed_at ? addDaysISO(data.dayOf(t.completed_at), -1) : today
-        for (let d = addDaysISO(due, 1) < from ? from : addDaysISO(due, 1); d <= end && d <= today; d = addDaysISO(d, 1)) bump(d, e.amount)
+        if (!due || (isOccurrenceRecord(t) && t.completed_at)) continue
+        const done = t.completed_at ? addDaysISO(data.dayOf(t.completed_at), -1) : today
+        const start = addDaysISO(due, 1) < from ? from : addDaysISO(due, 1)
+        const end = done < today ? done : today
+        if (start > end) continue
+        runs.set(start, (runs.get(start) ?? 0) + 1)
+        const after = addDaysISO(end, 1)
+        runs.set(after, (runs.get(after) ?? 0) - 1)
+      }
+      let late = 0
+      for (let d = from; d <= today; d = addDaysISO(d, 1)) {
+        late += runs.get(d) ?? 0
+        if (late) bump(d, e.amount * late, late)
       }
     } else if (e.source_kind === 'measure') {
       const kind = data.measures.find((m) => m.id === e.source_id)!.kind

@@ -110,7 +110,11 @@ func (r *Registry) loadStats(ctx context.Context, userID string, a args) (*statD
 		case "label":
 			for _, l := range md.snap.labelList {
 				if l.String("id") == id {
-					return "#" + e2ee.Display(l.String("name"))
+					// An encrypted name stays the exact placeholder, which `ot mcp --decrypt` opens.
+					if name := e2ee.Display(l.String("name")); name != e2ee.Placeholder {
+						return "#" + name
+					}
+					return e2ee.Placeholder
 				}
 			}
 		case "project":

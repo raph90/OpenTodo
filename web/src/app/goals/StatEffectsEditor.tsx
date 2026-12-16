@@ -50,6 +50,8 @@ function perName(kind: string, trigger: string): string {
 
 const num = (v: number) => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 2 }).format(Math.abs(v))
 const signed = (v: number) => `${v < 0 ? '−' : '+'}${num(v)}`
+/** A threshold keeps its sign: "under −5". */
+const plain = (v: number) => `${v < 0 ? '−' : ''}${num(v)}`
 
 export function sourceName(e: Pick<Effect, 'source_kind' | 'source_id'>, s: EffectSources): string {
   switch (e.source_kind) {
@@ -62,7 +64,7 @@ export function sourceName(e: Pick<Effect, 'source_kind' | 'source_id'>, s: Effe
 
 /** What an effect's points are for, beside its points field: "a serving", "late · a task a day, cap −5", "over 20 · a day". */
 export function effectRule(e: Pick<Effect, 'source_kind' | 'trigger' | 'threshold' | 'cap'>): string {
-  const when = e.source_kind === 'measure' ? `${triggerName(e.trigger)} ${num(e.threshold)}` : triggerName(e.trigger)
+  const when = e.source_kind === 'measure' ? `${triggerName(e.trigger)} ${plain(e.threshold)}` : triggerName(e.trigger)
   const points = perName(e.source_kind, e.trigger)
   const cap = e.cap !== null && e.cap !== undefined ? t('cap {cap}', { cap: signed(e.cap) }) : ''
   return [when, [points, cap].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
@@ -77,6 +79,50 @@ function PointsCell({ effect }: { effect: Effect }) {
   }
   return <Input aria-label={t('Points')} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={save}
     onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24 shrink-0 tabular-nums" data-effect-amount={effect.id} />
+}
+
+/** An effect's trigger, threshold and cap, changed in place: the rule opens this row, Save writes only what changed. */
+function RuleCell({ effect }: { effect: Effect }) {
+  const [open, setOpen] = useState(false)
+  const triggers = TRIGGERS[effect.source_kind as Kind] ?? ['']
+  const [trigger, setTrigger] = useState(effect.trigger)
+  const [threshold, setThreshold] = useState(plain(effect.threshold))
+  const [cap, setCap] = useState(effect.cap == null ? '' : signed(effect.cap))
+  const limit = readSigned(threshold)
+  const capN = cap.trim() === '' ? null : readSigned(cap)
+  const ok = (effect.source_kind !== 'measure' || limit !== null) && (cap.trim() === '' || (capN !== null && capN !== 0))
+  if (!open) {
+    return (
+      <button type="button" className="min-w-0 flex-1 truncate text-start text-muted hover:text-default" onClick={() => setOpen(true)} aria-label={t('Change when it counts')} data-effect-rule={effect.id}>
+        {effectRule(effect)}
+      </button>
+    )
+  }
+  function save(e: FormEvent) {
+    e.preventDefault()
+    if (!ok) return
+    const patch: Partial<Pick<Effect, 'trigger' | 'threshold' | 'cap'>> = {}
+    if (trigger !== effect.trigger) patch.trigger = trigger
+    if (effect.source_kind === 'measure' && limit !== effect.threshold) patch.threshold = limit!
+    if (capN !== effect.cap) patch.cap = capN
+    if (Object.keys(patch).length) act(updateStatEffect(effect.id, patch))
+    setOpen(false)
+  }
+  return (
+    <form className="flex min-w-0 flex-1 flex-wrap items-center gap-2" onSubmit={save} data-effect-rule-form={effect.id}>
+      {triggers.length > 1 && (
+        <Select aria-label={t('When')} value={trigger} onChange={(e) => setTrigger(e.target.value)} className="w-28" data-effect-rule-trigger>
+          {triggers.map((x) => <option key={x} value={x}>{triggerName(x)}</option>)}
+        </Select>
+      )}
+      {effect.source_kind === 'measure' && (
+        <Input aria-label={t('Threshold')} inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} className="w-20" data-effect-rule-threshold />
+      )}
+      <Input aria-label={t('Daily cap')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20" data-effect-rule-cap />
+      <Button type="submit" size="sm" disabled={!ok} data-effect-rule-save>{t('Save')}</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('Cancel')}</Button>
+    </form>
+  )
 }
 
 export function StatEffectsEditor({ statId, effects, sources }: { statId: string; effects: readonly Effect[]; sources: EffectSources }) {
@@ -122,9 +168,10 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
             return (
               <li key={e.id} className="flex items-center gap-3 text-meta" data-effect={e.id}>
                 <PointsCell key={e.amount} effect={e} />
-                <span className="min-w-0 flex-1 truncate" data-effect-text>
-                  <span className="text-default">{name}</span>
-                  <span className="text-muted">{' · '}{effectRule(e)}</span>
+                <span className="flex min-w-0 flex-1 items-center" data-effect-text>
+                  <span className="shrink-0 text-default">{name}</span>
+                  <span className="shrink-0 whitespace-pre text-muted">{' · '}</span>
+                  <RuleCell key={`${e.trigger}|${e.threshold}|${e.cap}`} effect={e} />
                 </span>
                 <Button type="button" size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name })} onClick={() => remove(e)} data-effect-remove />
               </li>
