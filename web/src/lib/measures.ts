@@ -14,6 +14,10 @@ export function isHabitNumber(ref: string | null | undefined): boolean {
   return !!ref && ref.startsWith('habit:')
 }
 
+export function statIdOf(ref: string | null | undefined): string | undefined {
+  return ref?.startsWith('stat:') ? ref.slice(5) : undefined
+}
+
 const byTime = (a: GoalMetricEntry, b: GoalMetricEntry) =>
   (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at
 
@@ -65,7 +69,7 @@ export function readingsOf(
   measures: readonly Measure[],
 ): GoalMetricEntry[] {
   const ref = goal.metric_measure_id
-  if (isHabitNumber(ref)) return []
+  if (isHabitNumber(ref) || statIdOf(ref)) return []
   const measure = ref ? measures.find((m) => m.id === ref) : undefined
   if (!measure) return entries.filter((e) => e.goal_id === goal.id && !e.deleted_at && e.date).sort(byTime)
   if (measure.deleted_at) return []
@@ -82,11 +86,30 @@ export function goalEntries(
   goals: readonly Goal[],
   entries: readonly GoalMetricEntry[],
   measures: readonly Measure[],
-  habits?: { tasks: readonly Task[]; today: string; opts?: HabitOptions },
+  habits?: {
+    tasks: readonly Task[]
+    today: string
+    opts?: HabitOptions
+    statLevels?: ReadonlyMap<string, readonly { date: string; level: number }[]>
+  },
 ): GoalMetricEntry[] {
   const out: GoalMetricEntry[] = []
   for (const g of goals) {
     if (g.deleted_at) continue
+    // Stat levels are evidence, never stored entries. A milestone keeps its best
+    // value, so bound the evidence before handing it to the scorer and chart.
+    const statId = statIdOf(g.metric_measure_id)
+    if (statId) {
+      if (!habits || !['average', 'milestone', 'latest'].includes(g.metric_kind)) continue
+      for (const { date, level } of habits.statLevels?.get(statId) ?? []) {
+        if (date > habits.today || (g.start_date && date < g.start_date) || (g.target_date && date > g.target_date)) continue
+        out.push({
+          id: `stat:${statId}:${date}`, goal_id: g.id, date, value: level, note: '', measure_id: null,
+          mode: '', position: 0, created_at: 0, deleted_at: null, _clock: {},
+        })
+      }
+      continue
+    }
     // A habit number's readings are computed from the habit, with its full history (D5).
     const ref = habits ? parseHabitRef(g.metric_measure_id) : null
     const readings = ref && habits ? habitNumberSeries(ref, habits.tasks, habits.today, habits.opts) : readingsOf(g, entries, measures)
@@ -98,7 +121,7 @@ export function goalEntries(
 /** A goal's readings as recorded (amounts, not running values), newest first: its history to correct. */
 export function goalHistory(goal: Pick<Goal, 'id' | 'metric_measure_id'>, entries: readonly GoalMetricEntry[], measures: readonly Measure[]): GoalMetricEntry[] {
   const ref = goal.metric_measure_id
-  if (isHabitNumber(ref)) return []
+  if (isHabitNumber(ref) || statIdOf(ref)) return []
   const measure = ref ? measures.find((m) => m.id === ref) : undefined
   if (measure?.deleted_at) return []
   const live = measure ? readingsWithStrays(measure.id, goal.id, entries) : entries.filter((e) => e.goal_id === goal.id && !e.deleted_at && e.date).sort(byTime)

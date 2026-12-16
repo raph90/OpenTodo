@@ -1,3 +1,4 @@
+import { goalEntries } from './measures'
 import { averageOf, averageSettings, habitValues } from './goalAverage'
 import { occurrenceId } from './ids'
 import { goalDetail } from './goalHistory'
@@ -681,4 +682,29 @@ describe('Average goals from activities (activities 4.3)', () => {
     // Dated at the last day it includes (Tuesday), not at Monday's log (PR #80 review).
     expect(now.buckets.at(-1)).toMatchObject({ start: '2026-12-14', end: '2026-12-15', value: 350 })
   })
+})
+
+it('uses only available stat levels within the goal dates for reach, latest and average', () => {
+  const levels = [99, 80, 60, 100].map((level,i) => ({ date: ['2026-05-31','2026-06-02','2026-06-03','2026-07-01'][i], level }))
+  for (const [metric_kind, expected] of [['milestone',80],['latest',60],['average',70]] as const) {
+    const goal = mkGoal({ metric_kind, metric_measure_id: 'stat:s', start_date: '2026-06-01', metric_target: 100 })
+    const today = '2026-07-02'
+    const entries = goalEntries([goal], [], [], { tasks: [], today, statLevels: new Map([['s',levels]]) })
+    const ev = evaluateGoal(goal, { entries, tasks: [], links: [], goals: [goal], projects: [], labels: [] }, 'whole', today)
+    expect(ev.progress).toBeCloseTo(expected/100)
+    expect(goalChart(goal, entries, ev, today, 'whole').actual.at(-1)?.value).toBe(expected)
+  }
+})
+
+it('weights a specific task independently of project completion, including reopening and deletion', () => {
+  const goal = mkGoal()
+  const links = ['task','project'].map((target_kind,i) => ({ id: target_kind, goal_id: goal.id, target_kind, target_id: i ? 'p1' : 'direct', weight: i ? 1 : 2 } as GoalLink))
+  const score = (task: Task) => evaluateGoal(goal, {
+    goals: [goal], links, projects: [{ id: 'p1', name: 'Release' } as Project], labels: [], entries: [],
+    tasks: [task, mkTask(), mkTask({ id:'t2', completed_at: 10 })],
+  }, 'whole', '2026-05-01').progress
+  const task = mkTask({ id: 'direct', project_id: null, completed_at: 10 })
+  expect(score(task)).toBeCloseTo(5/6)
+  expect(score({ ...task, completed_at: null })).toBeCloseTo(1/6)
+  expect(score({ ...task, deleted_at: 20 })).toBeCloseTo(0.5)
 })

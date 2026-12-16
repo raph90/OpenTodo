@@ -29,7 +29,7 @@ export interface GoalEvalContext {
 
 export interface GoalItemScore {
   id: string
-  kind: 'habit' | 'project' | 'label' | 'metric' | 'subgoal'
+  kind: 'task' | 'habit' | 'project' | 'label' | 'metric' | 'subgoal'
   label: string
   score: number // 0..1
   weight: number
@@ -215,7 +215,7 @@ export function scoreMetricForGoal(
   record?: GoalEvalContext['record'],
 ): Pick<GoalItemScore, 'score' | 'detail' | 'average'> {
   const unit = goal.metric_unit ? ` ${goal.metric_unit}` : ''
-  const display = (value: number) => goal.metric_unit === DURATION_UNIT ? formatMinutes(value) : `${value}${unit}`
+  const display = (value: number) => goal.metric_measure_id?.startsWith('stat:') ? metricDisplay(goal, value) : goal.metric_unit === DURATION_UNIT ? formatMinutes(value) : `${value}${unit}`
   const live = entries
     .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && e.date <= end)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
@@ -334,6 +334,11 @@ export function evaluateGoal(
       if (!series) continue
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
       items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
+    } else if (link.target_kind === 'task') {
+      const task = ctx.tasks.find((x) => x.id === link.target_id && !x.deleted_at && !x.habit && !x.series_id)
+      if (!task) continue
+      const score = task.completed_at ? 1 : 0
+      items.push({ id: link.id, kind: 'task', label: task.title, score, weight, detail: `${score}/1` })
     } else if (link.target_kind === 'project') {
       const proj = ctx.projects.find((p) => p.id === link.target_id && !p.deleted_at)
       if (!proj) continue

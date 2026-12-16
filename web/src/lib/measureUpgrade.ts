@@ -2,6 +2,7 @@
 // D3): each gets a measure made from them, with an id derived from the goal's,
 // so devices doing it offline write the same ids and converge on one measure.
 // Idempotent: a goal with metric_measure_id is left alone.
+import { statIdOf } from './measures'
 import { db } from './db'
 import { DURATION_UNIT } from './goals'
 import { nameId } from './ids'
@@ -24,7 +25,7 @@ export function needsMeasure(goal: Goal): boolean {
 /** Whether the device has goals to upgrade or entries to tag. */
 export function needsUpgrade(goals: readonly Goal[], entries: readonly GoalMetricEntry[]): boolean {
   if (goals.some(needsMeasure)) return true
-  const measured = new Set(goals.filter((g) => g.metric_measure_id && !g.metric_measure_id.startsWith('habit:')).map((g) => g.id))
+  const measured = new Set(goals.filter((g) => g.metric_measure_id && !g.metric_measure_id.startsWith('habit:') && !statIdOf(g.metric_measure_id)).map((g) => g.id))
   return entries.some((e) => !e.measure_id && measured.has(e.goal_id))
 }
 
@@ -42,7 +43,7 @@ export function planMeasureUpgrade(goals: readonly Goal[], entries: readonly Goa
   const changes: Change[] = []
   for (const goal of goals) {
     // Entries logged without a measure after the goal got one: tag them.
-    if (goal.metric_measure_id && !goal.metric_measure_id.startsWith('habit:')) {
+    if (goal.metric_measure_id && !goal.metric_measure_id.startsWith('habit:') && !statIdOf(goal.metric_measure_id)) {
       for (const e of entries) {
         if (e.goal_id === goal.id && !e.measure_id) changes.push({ entity: 'goal_metric_entry', entityId: e.id, patch: { measure_id: goal.metric_measure_id } })
       }

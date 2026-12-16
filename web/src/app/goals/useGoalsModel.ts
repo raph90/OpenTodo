@@ -8,11 +8,12 @@ import { needsUpgrade, upgradeGoalMeasures } from '../../lib/measureUpgrade'
 import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import type { Goal, Task } from '../../lib/types'
+import { useStatsModel } from './useStatsModel'
 import { useHabitOptions } from '../habits/useHabitOptions'
 
 const EMPTY_TASKS: Task[] = []
 
-export function useGoalsModel(today: string) {
+export function useGoalsModel(today: string, statsWeeks?: number) {
   const goalRows = useGoalRows()
   const links = useGoalLinkRows()
   const recorded = useGoalMetricEntryRows()
@@ -35,7 +36,13 @@ export function useGoalsModel(today: string) {
     const extra = activityReadings(measures, effects, allTasks, tallies)
     return extra.length ? [...recorded, ...extra] : recorded
   }, [recorded, measures, effects, allTasks, tallies])
-  const entries = useMemo(() => goalEntries(goals, rawEntries, measures, { tasks: allTasks, today, opts: habitOpts }), [goals, rawEntries, measures, allTasks, today, habitOpts])
+  const { rows: stats, views: statViews } = useStatsModel({
+    tasks: allTasks, tallies, habitOpts, projects, labels, goals, measures, rawEntries, effects,
+  }, today, statsWeeks)
+  const entries = useMemo(() => {
+    const statLevels = new Map(statViews.map((v) => [v.stat.id, v.levels]))
+    return goalEntries(goals, rawEntries, measures, { tasks: allTasks, today, opts: habitOpts, statLevels })
+  }, [goals, rawEntries, measures, allTasks, today, habitOpts, statViews])
 
   const ctx = useMemo<GoalEvalContext>(() => ({
     goals, links, entries, tasks, allTasks, projects, labels, habitOpts, effects,
@@ -51,5 +58,5 @@ export function useGoalsModel(today: string) {
 
   const evaluate = (goal: Goal, period: GoalPeriod = 'whole'): GoalEvaluation => evaluateGoal(goal, ctx, period, today)
 
-  return { goals: live, open, completed, pinnedToToday, habitLinked, links, entries, rawEntries, measures, effects, ctx, evaluate }
+  return { stats, statViews, goals: live, open, completed, pinnedToToday, habitLinked, links, entries, rawEntries, measures, effects, ctx, evaluate }
 }

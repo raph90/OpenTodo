@@ -10,7 +10,7 @@ import { goalChart } from '../../lib/goalChart'
 import { composing } from '../../lib/composeKey'
 import { averageSettings } from '../../lib/goalAverage'
 import { activityGoalValues } from '../../lib/activities'
-import { formatMeasure, goalHistory, isHabitNumber } from '../../lib/measures'
+import { formatMeasure, goalHistory, isHabitNumber, statIdOf } from '../../lib/measures'
 import { metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
@@ -42,7 +42,7 @@ export function GoalPage({ id }: { id: string }) {
   const [period, setPeriod] = useState<GoalPeriod>('whole')
   const [editing, setEditing] = useState(false)
   const [describing, setDescribing] = useState(false)
-  const [linkKind, setLinkKind] = useState<'habit' | 'project' | 'label'>('habit')
+  const [linkKind, setLinkKind] = useState<'habit' | 'task' | 'project' | 'label'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
 
@@ -63,6 +63,10 @@ export function GoalPage({ id }: { id: string }) {
   const expPct = Math.round(ev.expectedPace * 100)
   const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
 
+  const statId = statIdOf(goal.metric_measure_id)
+  const metricName = statId
+    ? model.stats.find((s) => s.id === statId && !s.deleted_at)?.title ?? t('Stat unavailable')
+    : model.measures.find((m) => m.id === goal.metric_measure_id && !m.deleted_at)?.title
   const entries = goalHistory(goal, model.rawEntries, model.measures)
 
   const chart = goalChart(goal, model.ctx.entries, ev, today, period)
@@ -104,7 +108,7 @@ export function GoalPage({ id }: { id: string }) {
         <div className="surface-card p-3">
           <dt className="flex items-center justify-between text-meta text-muted">
             {t('Progress')}
-            <GoalCalculation goal={goal} goals={model.goals} evaluation={ev} />
+            <GoalCalculation metricName={metricName} goal={goal} goals={model.goals} evaluation={ev} />
           </dt>
           {average && metricItem?.average ? (
             <>
@@ -148,7 +152,7 @@ export function GoalPage({ id }: { id: string }) {
             {ev.items.map((item) => (
               <li key={item.id} className="surface-card flex items-center justify-between gap-3 px-3 py-2">
                 <div className="min-w-0">
-                  <span className="block truncate text-body text-default">{item.label}</span>
+                  <span className="block truncate text-body text-default">{item.kind === 'metric' && metricName ? metricName : item.label}</span>
                   {item.kind === 'subgoal' ? (
                     <SubgoalWeight key={`${goal.id}:${item.weight}`} parentId={goal.id} item={item} />
                   ) : (
@@ -157,7 +161,7 @@ export function GoalPage({ id }: { id: string }) {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-body font-medium tabular-nums text-strong">{Math.round(item.score * 100)}%</span>
-                  {(item.kind === 'habit' || item.kind === 'project' || item.kind === 'label') && (
+                  {(item.kind === 'habit' || item.kind === 'task' || item.kind === 'project' || item.kind === 'label') && (
                     <Button size="sm" variant="ghost" onClick={() => act(removeGoalLink(item.id))}>{t('Remove')}</Button>
                   )}
                 </div>
@@ -178,14 +182,16 @@ export function GoalPage({ id }: { id: string }) {
           }}
           className="flex flex-wrap items-center gap-2"
         >
-          <Select value={linkKind} onChange={(e) => { setLinkKind(e.target.value as 'habit' | 'project' | 'label'); setLinkTarget('') }} className="w-28" aria-label={t('Link type')}>
+          <Select value={linkKind} onChange={(e) => { setLinkKind(e.target.value as 'habit' | 'task' | 'project' | 'label'); setLinkTarget('') }} className="w-28" aria-label={t('Link type')}>
             <option value="habit">{t('Habit')}</option>
+            <option value="task">{t('Task')}</option>
             <option value="project">{t('Project')}</option>
             <option value="label">{t('Label')}</option>
           </Select>
           <Select value={linkTarget} onChange={(e) => setLinkTarget(e.target.value)} className="w-52" aria-label={t('Target')}>
             <option value="">{t('Choose…')}</option>
             {linkKind === 'habit' && model.ctx.tasks.filter((x) => isOpenHabit(x) && !x.deleted_at).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
+            {linkKind === 'task' && model.ctx.tasks.filter((x) => !x.deleted_at && !x.habit && !x.series_id).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
             {linkKind === 'project' && model.ctx.projects.filter((p) => !p.deleted_at).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             {linkKind === 'label' && model.ctx.labels.filter((l) => !l.deleted_at).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </Select>
@@ -196,7 +202,7 @@ export function GoalPage({ id }: { id: string }) {
 
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />
-        : average?.source !== 'activities' && goal.metric_kind && !isHabitNumber(goal.metric_measure_id) && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today}
+        : average?.source !== 'activities' && goal.metric_kind && !statId && !isHabitNumber(goal.metric_measure_id) && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today}
           recordable={model.measures.find((m) => m.id === goal.metric_measure_id)?.kind !== 'automatic'} />}
 
       {subGoals.length > 0 && (
@@ -218,7 +224,7 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm entries={entries} measures={model.measures} effects={model.effects} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm stats={model.stats} entries={entries} measures={model.measures} effects={model.effects} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

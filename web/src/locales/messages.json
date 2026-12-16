@@ -1030,6 +1030,7 @@
     "web/src/lib/webhooks.ts"
   ],
   "Activities": [
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
     "web/src/app/habits/activities/ActivityChips.tsx",
@@ -6722,6 +6723,9 @@
   "Enter a start and an end time": [
     "web/src/app/task-detail/TimeTab.tsx"
   ],
+  "Enter a target score.": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Enter a time.": [
     "web/src/app/assistant/ItemEditor.tsx"
   ],
@@ -6790,9 +6794,6 @@
   ],
   "Enter zero or more": [
     "web/src/app/habits/activities/LogDialog.tsx"
-  ],
-  "Entered by hand": [
-    "web/src/app/goals/GoalForm.tsx"
   ],
   "Errands and shopping": [
     "web/src/lib/review.ts"
@@ -7955,9 +7956,6 @@
     "web/src/app/away/AwayDialog.tsx",
     "web/src/lib/rules/sentence.ts"
   ],
-  "From a habit": [
-    "web/src/app/goals/GoalForm.tsx"
-  ],
   "From a subscribed calendar. Edit it in its own app.": [
     "web/src/app/CalendarEvents.tsx",
     "web/src/lib/calendarEventEdits.ts"
@@ -7972,9 +7970,6 @@
     "web/src/app/ImportScreen.tsx",
     "web/src/app/ProjectsView.tsx",
     "web/src/app/SidebarProjects.tsx"
-  ],
-  "From activities": [
-    "web/src/app/goals/GoalForm.tsx"
   ],
   "From address": [
     "web/src/app/OutgoingEmailPanel.tsx"
@@ -10377,6 +10372,7 @@
     "web/src/app/connections/ConnectionsDialog.tsx"
   ],
   "Linked items": [
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Linked references": [
@@ -10893,10 +10889,6 @@
   "Manage…": [
     "web/src/app/OAuthClients.tsx"
   ],
-  "Manual metric": [
-    "web/src/app/goals/GoalCalculation.tsx",
-    "web/src/app/goals/GoalForm.tsx"
-  ],
   "Manual order": [
     "web/src/app/views/DisplayPanel.tsx",
     "web/src/lib/shortcuts.ts"
@@ -10990,12 +10982,14 @@
     "web/src/lib/method/vocabulary.json"
   ],
   "Measure": [
-    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/StatMeasure.tsx"
   ],
   "Measure not found": [
     "web/src/app/goals/MeasurePage.tsx"
+  ],
+  "Measure or stat": [
+    "web/src/app/goals/GoalForm.tsx"
   ],
   "Measured": [
     "web/src/app/goals/StatForm.tsx"
@@ -11159,6 +11153,9 @@
   ],
   "Method hints, plus the Monthly look in the review.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Metric": [
+    "web/src/app/goals/GoalCalculation.tsx"
   ],
   "Metric history": [
     "web/src/app/goals/MetricHistory.tsx"
@@ -12745,9 +12742,6 @@
     "web/src/app/settingsStatus.ts",
     "web/src/app/views/DisplayPanel.tsx",
     "web/src/lib/shortcuts.ts"
-  ],
-  "None (derived from linked items)": [
-    "web/src/app/goals/GoalForm.tsx"
   ],
   "None (plain)": [
     "web/src/app/OutgoingEmailPanel.tsx"
@@ -15226,6 +15220,7 @@
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/goals/GoalCalculation.tsx",
     "web/src/app/goals/GoalChart.tsx",
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Progress over time": [
@@ -18719,6 +18714,7 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Source": [
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/routines/RunHistory.tsx"
   ],
@@ -18942,6 +18938,10 @@
   "Stat not found": [
     "web/src/app/goals/StatPage.tsx"
   ],
+  "Stat unavailable": [
+    "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/GoalPage.tsx"
+  ],
   "State": [
     "web/src/app/filter/ConditionEditor.tsx"
   ],
@@ -18954,6 +18954,7 @@
     "web/src/lib/assistantBlocks.ts"
   ],
   "Stats": [
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx"
   ],
@@ -19419,6 +19420,7 @@
     "web/src/app/ShareCapture.tsx",
     "web/src/app/TimelineView.tsx",
     "web/src/app/assistant/blocks/TaskBlock.tsx",
+    "web/src/app/goals/GoalPage.tsx",
     "web/src/app/themes/ThemePreview.tsx",
     "web/src/lib/assistantBlocks.ts",
     "web/src/lib/rules/sentence.ts"
@@ -21270,6 +21272,9 @@
     "web/src/lib/i18n/errors.ts"
   ],
   "This goal reads a habit; log the habit instead.": [
+    "web/src/lib/goalActions.ts"
+  ],
+  "This goal reads a stat.": [
     "web/src/lib/goalActions.ts"
   ],
   "This habit no longer exists.": [

@@ -10,7 +10,11 @@ order: 52
 
 # Goals
 
-A goal is a target ("Run a half marathon by June", "Keep sleep above 7 hours") whose progress updates automatically from the habits, projects and labels you already track in OpenTodo, plus an optional hand-logged metric for quantities no task can measure.
+Choose **Progress** when creating a goal. To **Reach a target**, choose a [measure](measures.md) or [stat](stats.md), enter a start and target score and set your dates. The best reading counts. **Latest value** follows the most recent reading.
+
+To reach 80 in Strength by June 30, select Strength under **Stats**. A score of 85 in July won’t count. For **Average**, each day with a score counts once. Days before the first score stay out of the average.
+
+For **Linked items**, open the goal and choose **Task** or **Project** under **Breakdown**. Select the item, give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed. You can also link habits and labels.
 
 ## Describe a goal
 
@@ -36,7 +40,7 @@ For a goal measured by linked items, **Last weeks** scores its habits and sub-go
 
 Choose **Average**, then:
 
-- **Values**: **Entered by hand**, or **From a habit** that [logs a number](habit-targets.md#log-a-number) or has a daily target.
+- **Values**: **Measure or stat**, **Activities** or a **Habit** that [logs a number](habit-targets.md#log-a-number) or has a daily target.
 - **Per** day or week, and **Within each**: the **Total** or the **Average** of that day's or week's values.
 - **If nothing is logged**: a number an empty day or week counts as, or empty to leave it out.
 - **Last weeks**: the window, or empty for since the start.
