@@ -20,7 +20,7 @@ Choose where your score rests and how long effort lasts. Open **Effects** to ass
 | From | When | Points are |
 |---|---|---|
 | An [activity](activities.md) | each time you log it | per usual serving |
-| A [habit](habits.md) | done, tiny or missed | per day; tiny is half of done unless you set it; an amount habit scales by how much of its goal you did; missed lands on the next day |
+| A [habit](habits.md) | done, tiny or failed | per day; tiny is half of done unless you set it; an amount habit scales by how much of its goal you did; marking failed counts immediately, an unattended day counts the next day |
 | A task | when you complete it | once |
 | A label or project | a task in it is done, or late | per task; late counts each whole day it stays late; sub-projects count |
 | A [measure](measures.md) | it reads over or under a number | per day |

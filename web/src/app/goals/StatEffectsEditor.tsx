@@ -33,7 +33,7 @@ function triggerName(trigger: string): string {
   switch (trigger) {
     case 'done': return t('done')
     case 'tiny': return t('tiny')
-    case 'missed': return t('missed')
+    case 'missed': return t('failed')
     case 'overdue': return t('late')
     case 'over': return t('over')
     case 'under': return t('under')
