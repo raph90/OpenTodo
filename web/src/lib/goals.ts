@@ -174,6 +174,13 @@ export function scoreHabitForGoal(
   return { score: total > 0 ? clamp01(kept / total) : 0, kept, total }
 }
 
+/** An ordinary detached occurrence is a task. A habit record belongs to its series. */
+export function goalTasks(tasks: readonly Task[]): Map<string, Task> {
+  const habits = new Set(tasks.filter((x) => x.habit).map((x) => x.id))
+  const eligible = tasks.filter((x) => !x.deleted_at && !x.habit && !x.skipped && !(x.series_id && habits.has(x.series_id)))
+  return new Map(eligible.map((x) => [x.id, x]))
+}
+
 /** Share of tasks in play that are completed: completed / (completed + open). */
 export function scoreTasksForGoal(tasks: readonly Task[], predicate: (t: Task) => boolean): { score: number; done: number; total: number } {
   let done = 0
@@ -323,6 +330,7 @@ export function evaluateGoal(
   const rowsOf = habitRowsOf(ctx.tasks)
   const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
+  let direct: Map<string, Task> | undefined
   const childWeights = new Map<string, number>()
   for (const link of myLinks) {
     const weight = link.weight > 0 ? link.weight : 1
@@ -335,7 +343,8 @@ export function evaluateGoal(
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
       items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
     } else if (link.target_kind === 'task') {
-      const task = (ctx.allTasks ?? ctx.tasks).find((x) => x.id === link.target_id && !x.deleted_at && !x.habit && !x.series_id)
+      direct ??= goalTasks(ctx.allTasks ?? ctx.tasks)
+      const task = direct.get(link.target_id)
       if (!task) continue
       const score = task.completed_at ? 1 : 0
       items.push({ id: link.id, kind: 'task', label: task.title, score, weight, detail: `${score}/1` })

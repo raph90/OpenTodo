@@ -11,7 +11,7 @@ import { composing } from '../../lib/composeKey'
 import { averageSettings } from '../../lib/goalAverage'
 import { activityGoalValues } from '../../lib/activities'
 import { formatMeasure, goalHistory, isHabitNumber, statIdOf } from '../../lib/measures'
-import { metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
+import { goalTasks, metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
 import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
@@ -192,7 +192,7 @@ export function GoalPage({ id }: { id: string }) {
           <Select value={linkTarget} onChange={(e) => setLinkTarget(e.target.value)} className="w-52" aria-label={t('Target')}>
             <option value="">{t('Choose…')}</option>
             {linkKind === 'habit' && model.ctx.tasks.filter((x) => isOpenHabit(x) && !x.deleted_at).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
-            {linkKind === 'task' && model.ctx.tasks.filter((x) => !x.deleted_at && !x.habit && !x.series_id).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+            {linkKind === 'task' && [...goalTasks(model.ctx.tasks).values()].map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
             {linkKind === 'project' && model.ctx.projects.filter((p) => !p.deleted_at).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             {linkKind === 'label' && model.ctx.labels.filter((l) => !l.deleted_at).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </Select>

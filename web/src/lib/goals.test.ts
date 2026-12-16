@@ -701,10 +701,13 @@ it('weights a specific task independently of project completion, including reope
   const links = ['task','project'].map((target_kind,i) => ({ id: target_kind, goal_id: goal.id, target_kind, target_id: i ? 'p1' : 'direct', weight: i ? 1 : 2 } as GoalLink))
   const score = (task: Task) => evaluateGoal(goal, {
     goals: [goal], links, projects: [{ id: 'p1', name: 'Release' } as Project], labels: [], entries: [],
-    allTasks: [task], tasks: [mkTask(), mkTask({ id:'t2', completed_at: 10 })],
+    allTasks: [task, mkTask({ id: 'walk', habit: true }), mkTask({ id: 'bill' })], tasks: [mkTask(), mkTask({ id:'t2', completed_at: 10 })],
   }, 'whole', '2026-05-01').progress
   const task = mkTask({ id: 'direct', project_id: null, completed_at: 10 })
   expect(score(task)).toBeCloseTo(5/6)
+  expect(score({ ...task, series_id: 'bill' })).toBeCloseTo(5/6)
+  expect(score({ ...task, series_id: 'walk' })).toBeCloseTo(0.5)
+  expect(score({ ...task, series_id: 'bill', skipped: true })).toBeCloseTo(0.5)
   expect(score({ ...task, completed_at: null })).toBeCloseTo(1/6)
   expect(score({ ...task, deleted_at: 20 })).toBeCloseTo(0.5)
 })
