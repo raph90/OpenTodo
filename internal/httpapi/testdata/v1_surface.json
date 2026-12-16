@@ -4253,6 +4253,7 @@
       "date": "date",
       "deleted_at": "nullable_number",
       "device": "string",
+      "note": "string",
       "series_id": "id"
     },
     "label": {

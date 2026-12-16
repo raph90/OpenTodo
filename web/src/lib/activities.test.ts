@@ -29,7 +29,7 @@ describe('planActivityLog', () => {
   it('one tap logs the usual serving to the device\'s own tally, with no check-in', () => {
     const plan = planActivityLog(choc, [], today, { add: 20 }, 'phone', 1, today, 'one')!
     expect(plan.total).toBe(20)
-    expect(plan.changes).toEqual([{ entity: 'habit_tally', entityId: tallyId('choc', today, 'phone:one'), patch: { series_id: 'choc', date: today, device: 'phone:one', count: 20, created_at: 1, deleted_at: null } }])
+    expect(plan.changes).toEqual([{ entity: 'habit_tally', entityId: tallyId('choc', today, 'phone:log:one'), patch: { series_id: 'choc', date: today, device: 'phone:log:one', count: 20, created_at: 1, deleted_at: null } }])
   })
 
   it('two devices offline both count: 20 g and 45 g make 65 g', () => {

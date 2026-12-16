@@ -48,7 +48,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   const sum = values.reduce((a, v) => a + v, 0)
   const entries = new Map<string, HabitTally[]>()
   for (const row of model.tallies) {
-    if (!row.device.includes(':') || row.series_id !== activity.id || !row.date || row.deleted_at || !(row.count > 0)) continue
+    if (!row.device.includes(':log:') || row.series_id !== activity.id || !row.date || row.deleted_at || !(row.count > 0)) continue
     const day = entries.get(row.date) ?? []
     day.push(row)
     entries.set(row.date, day)
