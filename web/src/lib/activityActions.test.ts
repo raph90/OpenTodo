@@ -48,6 +48,15 @@ describe('activity actions', () => {
     expect(await total(choc)).toBe(40)
   })
 
+  it('undoing both logs of a day newest first leaves nothing (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    const second = await logActivity(choc, undefined, { today })
+    expect((await undoBatch(second!.entry.id)).skipped).toEqual([])
+    expect((await undoBatch(first!.entry.id)).skipped).toEqual([])
+    expect(await total(choc)).toBe(0)
+  })
+
   it('an Undo and a log at the same moment are never lost (PR #80 review)', async () => {
     const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
     const first = await logActivity(choc, undefined, { today })

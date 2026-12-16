@@ -97,9 +97,12 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
-    if (c.create) continue
+    // A created row records no clocks, except a tally's count: its undo checks it is still
+    // the count this batch wrote, refreshed through reversals of later logs (PR #80 review).
+    const fields = c.create ? (c.entity === 'habit_tally' ? ['count'] : []) : Object.keys(c.patch)
+    if (!fields.length) continue
     const row = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, { ts: number; device: string }> } | undefined
-    for (const f of Object.keys(c.patch)) {
+    for (const f of fields) {
       const ck = row?._clock?.[f]
       if (ck) clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device })
     }
@@ -289,10 +292,9 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       // restores it. A default reminder also loses its offset (default-reminders D4).
       // A tally added to since (a later log of the day) is kept: trashing it would take
       // that log too. Like a field changed since, it is named as skipped (PR #80 review).
-      // A created row's clocks are not recorded; its count differs from its creation stamp once added to.
-      const born = row?._clock?.series_id
+      const applied = src.clocks.find((c) => c.entityId === inv.entityId && c.entity === inv.entity && c.field === 'count')
       const ck = row?._clock?.count
-      if (inv.entity === 'habit_tally' && born && ck && (ck.ts !== born.ts || ck.device !== born.device)) {
+      if (inv.entity === 'habit_tally' && applied && ck && (ck.ts !== applied.ts || ck.device !== applied.device)) {
         skippedHere = true
         seriesTitle = (await db.tasks.get(String(row?.series_id)))?.title
       }
