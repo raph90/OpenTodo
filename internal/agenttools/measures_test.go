@@ -101,6 +101,9 @@ func TestRecordMeasureRefusals(t *testing.T) {
 	if _, err := f.call(agent("u1"), "record_measure", map[string]any{"id": "squat", "value": "90", "date": "2026-10-13"}); toolCode(err) != "invalid_input" || !strings.Contains(err.Error(), "date") {
 		t.Fatalf("future = %v", err)
 	}
+	if _, err := f.call(agent("u1"), "record_measure", map[string]any{"id": "savings", "value": nil}); !isArgErr(err) || !strings.Contains(err.Error(), "value") {
+		t.Fatalf("null value = %v", err)
+	}
 	if _, err := f.call(agent("u1"), "record_measure", map[string]any{"id": "squat", "value": "seven"}); !isArgErr(err) || !strings.Contains(err.Error(), "value") {
 		t.Fatalf("words = %v", err)
 	}
