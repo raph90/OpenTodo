@@ -277,53 +277,7 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 				bump(date, total/serving*amount, total/serving)
 			}
 		case "habit":
-			series := tasks[src]
-			cells := habits.DaysWith(src, series, d.Tasks, habits.AddDays(from, -1), today, today, habits.Options{Tallies: d.Tallies, WeekStart: d.WeekStart, OverdueToday: true})
-			goal := habits.Goal(series)
-			// A finished series: completing its last occurrence wrote no record, so its
-			// due day takes the series' own mark, and the days after it are not the habit's.
-			last, lastMark := "", habits.Done
-			if !opsync.IsNull(series["completed_at"]) {
-				last = dueOf(series)
-				switch {
-				case series.Bool("skipped") && series.Bool("failed"):
-					lastMark = habits.Failed
-				case series.Bool("skipped"):
-					lastMark = habits.Skipped
-				case series.Bool("tiny"):
-					lastMark = habits.Tiny
-				}
-			}
-			// With no tiny effect of its own, a tiny day gets half of done's points (M3).
-			tinyToo := trigger == "done" && !slices.ContainsFunc(list, func(x opsync.Entity) bool {
-				return x.String("source_kind") == "habit" && x.String("source_id") == src && x.String("trigger") == "tiny"
-			})
-			for _, c := range cells {
-				if last != "" && c.Date > last {
-					continue
-				}
-				if last != "" && c.Date == last && (c.State == habits.Pending || c.State == habits.Blank || c.State == habits.Missed || c.State == habits.Upcoming) {
-					c.State = lastMark
-				}
-				switch {
-				case trigger == "missed":
-					if c.State == habits.Missed || c.State == habits.Failed {
-						bump(habits.AddDays(c.Date, 1), amount, 1)
-					}
-				case trigger == "tiny":
-					if c.State == habits.Tiny {
-						bump(c.Date, amount, 1)
-					}
-				case c.State == habits.Tiny:
-					if tinyToo {
-						bump(c.Date, amount/2, 1)
-					}
-				case goal > 0 && c.Amount != 0 && c.State != habits.Skipped && c.State != habits.Failed && c.State != habits.Missed:
-					bump(c.Date, amount*c.Amount/goal, 1)
-				case c.State == habits.Done:
-					bump(c.Date, amount, 1)
-				}
-			}
+			habitPoints(tasks[src], src, trigger, amount, list, d, from, today, bump)
 		case "task":
 			if t := tasks[src]; completed(t) {
 				bump(d.DayOf(t.Number("completed_at")), amount, 1)
@@ -413,6 +367,62 @@ func Points(statID string, effects []opsync.Entity, d Data, from, today string) 
 		}
 	}
 	return out
+}
+
+// finishedOn is a completed series' last day and the mark it takes: completing
+// its last occurrence wrote no record. "" for a series still going.
+func finishedOn(series opsync.Entity) (string, string) {
+	if opsync.IsNull(series["completed_at"]) {
+		return "", ""
+	}
+	switch {
+	case series.Bool("skipped") && series.Bool("failed"):
+		return dueOf(series), habits.Failed
+	case series.Bool("skipped"):
+		return dueOf(series), habits.Skipped
+	case series.Bool("tiny"):
+		return dueOf(series), habits.Tiny
+	}
+	return dueOf(series), habits.Done
+}
+
+// habitPoints are a habit effect's points: done (scaled by an amount habit's
+// goal), tiny, or missed (on the next day), read from the days as its page shows them.
+func habitPoints(series opsync.Entity, src, trigger string, amount float64, list []opsync.Entity, d Data, from, today string, bump func(string, float64, float64)) {
+	cells := habits.DaysWith(src, series, d.Tasks, habits.AddDays(from, -1), today, today, habits.Options{Tallies: d.Tallies, WeekStart: d.WeekStart, OverdueToday: true})
+	goal := habits.Goal(series)
+	// A finished series: its due day takes the series' own mark, and the days after it are not the habit's.
+	last, lastMark := finishedOn(series)
+	// With no tiny effect of its own, a tiny day gets half of done's points (M3).
+	tinyToo := trigger == "done" && !slices.ContainsFunc(list, func(x opsync.Entity) bool {
+		return x.String("source_kind") == "habit" && x.String("source_id") == src && x.String("trigger") == "tiny"
+	})
+	for _, c := range cells {
+		if last != "" && c.Date > last {
+			continue
+		}
+		if last != "" && c.Date == last && (c.State == habits.Pending || c.State == habits.Blank || c.State == habits.Missed || c.State == habits.Upcoming) {
+			c.State = lastMark
+		}
+		switch {
+		case trigger == "missed":
+			if c.State == habits.Missed || c.State == habits.Failed {
+				bump(habits.AddDays(c.Date, 1), amount, 1)
+			}
+		case trigger == "tiny":
+			if c.State == habits.Tiny {
+				bump(c.Date, amount, 1)
+			}
+		case c.State == habits.Tiny:
+			if tinyToo {
+				bump(c.Date, amount/2, 1)
+			}
+		case goal > 0 && c.Amount != 0 && c.State != habits.Skipped && c.State != habits.Failed && c.State != habits.Missed:
+			bump(c.Date, amount*c.Amount/goal, 1)
+		case c.State == habits.Done:
+			bump(c.Date, amount, 1)
+		}
+	}
 }
 
 // Daily is each day's total points.
