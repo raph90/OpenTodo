@@ -12,6 +12,8 @@ import { resettable } from '../../lib/moduleState'
 let saved: { day: string; ring: string[]; settled: string } = { day: '', ring: [], settled: '' }
 resettable('habits.deckOrder', () => { saved = { day: '', ring: [], settled: '' } })
 
+/** Sideways travel (px) from which a touch is held for the swipe, before the browser can pan. */
+const SIDEWAYS_HOLD_PX = 4
 /** Past this share of the card's width, or a flick, a swipe sends the card back (D2). */
 const SEND_SHARE = 0.35
 const FLICK_PX_PER_MS = 0.6
@@ -76,6 +78,28 @@ export function HabitDeck({ cards, today, render, lift }: {
   const drag = useRef<{ x: number; y: number; t: number; locked: boolean; dead: boolean; width: number } | null>(null)
   const swipedNow = useRef(false)
   const [said, setSaid] = useState('')
+  const topEl = useRef<HTMLUListElement>(null)
+  // WebKit (iOS) takes a sideways drag for its own pan once the card overhangs the page on
+  // the right, and cancels the pointer: the card sprang back from a right swipe. Holding
+  // the touch from its first clearly sideways move keeps it the deck's, as the edge swipe
+  // does (edgeSwipe.ts, GitHub issue 2280). Touch events, since only they can be prevented.
+  const topId = top?.id
+  useEffect(() => {
+    const el = topEl.current
+    if (!el) return
+    let x0 = 0, y0 = 0
+    const start = (ev: TouchEvent) => { const p = ev.touches[0]; if (p) { x0 = p.clientX; y0 = p.clientY } }
+    const hold = (ev: TouchEvent) => {
+      const p = ev.touches[0]
+      const d = drag.current
+      if (!p || ev.touches.length > 1 || !d || d.dead || !ev.cancelable) return
+      const mx = Math.abs(p.clientX - x0), my = Math.abs(p.clientY - y0)
+      if (d.locked || (mx >= SIDEWAYS_HOLD_PX && mx > 2 * my)) ev.preventDefault()
+    }
+    el.addEventListener('touchstart', start, { passive: true })
+    el.addEventListener('touchmove', hold, { passive: false })
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', hold) }
+  }, [topId])
   if (!top) return null
   const step = (dir: 1 | -1) => {
     if (order.length < 2) return
@@ -134,7 +158,7 @@ export function HabitDeck({ cards, today, render, lift }: {
           {render(c.id)}
         </ul>
       ))}
-      <ul key={top.id} data-deck-top={top.id} data-drag-id="habit-deck"
+      <ul key={top.id} ref={topEl} data-deck-top={top.id} data-drag-id="habit-deck"
         className={`relative touch-pan-y select-none [&>li]:max-w-none ${dx === 0 ? 'transition-transform duration-(--duration-ui)' : ''}`}
         style={{ transform: dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : undefined }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0) }}
