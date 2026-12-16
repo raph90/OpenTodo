@@ -247,6 +247,66 @@
    "from": "2026-12-15"
   },
   {
+   "name": "A failed call affects Family immediately and on the day",
+   "today": "2026-12-13",
+   "tasks": [
+    {
+     "id": "call",
+     "title": "Call mum",
+     "habit": true,
+     "recurrence": "every sun",
+     "due": "2026-12-20"
+    },
+    {
+     "record_of": "call",
+     "date": "2026-12-13",
+     "mark": "failed"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "call",
+     "trigger": "missed",
+     "amount": -2
+    }
+   ],
+   "points": {
+    "2026-12-13": -2
+   },
+   "from": "2026-12-01"
+  },
+  {
+   "name": "A failed call affects Family immediately and only once",
+   "today": "2026-12-16",
+   "tasks": [
+    {
+     "id": "call",
+     "title": "Call mum",
+     "habit": true,
+     "recurrence": "every sun",
+     "due": "2026-12-20"
+    },
+    {
+     "record_of": "call",
+     "date": "2026-12-13",
+     "mark": "failed"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "call",
+     "trigger": "missed",
+     "amount": -2
+    }
+   ],
+   "points": {
+    "2026-12-13": -2
+   },
+   "from": "2026-12-01"
+  },
+  {
    "name": "A missed call: Sunday ends with no call, Family takes −2 on Monday",
    "today": "2026-12-16",
    "tasks": [

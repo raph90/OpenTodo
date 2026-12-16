@@ -179,7 +179,8 @@ function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: Day
       if (last && cell.date > last) continue
       const c = last && cell.date === last && (cell.state === 'pending' || cell.state === 'blank' || cell.state === 'missed' || cell.state === 'upcoming') ? { ...cell, state: lastMark } : cell
       if (e.trigger === 'missed') {
-        if (c.state === 'missed' || c.state === 'failed') bump(addDaysISO(c.date, 1), e.amount)
+        if (c.state === 'failed') bump(c.date, e.amount)
+        else if (c.state === 'missed') bump(addDaysISO(c.date, 1), e.amount)
       } else if (e.trigger === 'tiny') {
         if (c.state === 'tiny') bump(c.date, e.amount)
       } else if (c.state === 'tiny') {
