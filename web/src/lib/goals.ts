@@ -3,6 +3,7 @@
 import { addDaysISO } from './dates'
 import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
+import { plainTask } from './recurring'
 import { dayStateOf } from './habitDay'
 import { habitRowsOf, habitTarget, periodStart, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task, Effect } from './types'
@@ -176,9 +177,8 @@ export function scoreHabitForGoal(
 
 /** An ordinary detached occurrence is a task. A habit record belongs to its series. */
 export function goalTasks(tasks: readonly Task[]): Map<string, Task> {
-  const habits = new Set(tasks.filter((x) => x.habit).map((x) => x.id))
-  const eligible = tasks.filter((x) => !x.deleted_at && !x.habit && !x.skipped && !(x.series_id && habits.has(x.series_id)))
-  return new Map(eligible.map((x) => [x.id, x]))
+  const byId = new Map(tasks.map((x) => [x.id, x]))
+  return new Map(tasks.filter((x) => !x.deleted_at && !x.skipped && plainTask(x, byId)).map((x) => [x.id, x]))
 }
 
 /** Share of tasks in play that are completed: completed / (completed + open). */

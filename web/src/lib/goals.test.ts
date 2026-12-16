@@ -706,6 +706,7 @@ it('weights a specific task independently of project completion, including reope
   const task = mkTask({ id: 'direct', project_id: null, completed_at: 10 })
   expect(score(task)).toBeCloseTo(5/6)
   expect(score({ ...task, series_id: 'bill' })).toBeCloseTo(5/6)
+  expect(score({ ...task, series_id: 'missing' })).toBeCloseTo(0.5)
   expect(score({ ...task, series_id: 'walk' })).toBeCloseTo(0.5)
   expect(score({ ...task, series_id: 'bill', skipped: true })).toBeCloseTo(0.5)
   expect(score({ ...task, completed_at: null })).toBeCloseTo(1/6)

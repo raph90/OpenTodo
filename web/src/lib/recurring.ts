@@ -341,3 +341,11 @@ export function planSkip(series: Task, rule: Rule, now: number, today: string, t
     move,
   ]
 }
+
+/** A plain task: not a habit, an activity or a habit's record. A record whose series is gone (a deleted habit's check-ins) is not one either. */
+export function plainTask(t: Task, byId: ReadonlyMap<string, Task>): boolean {
+  if (t.habit || t.habit_activity) return false
+  if (!t.series_id) return true
+  const series = byId.get(t.series_id)
+  return !!series && !series.deleted_at && !series.habit
+}
