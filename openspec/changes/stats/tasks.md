@@ -3,7 +3,7 @@
 ## 1. Data
 
 - [x] 1.1 The `stat` entity and the `effect` fields `trigger`, `threshold` and `cap` (D1, D2) in `internal/sync/ops.go`; `collections.go`, `uniqueIDs`, personal scope, export and trash; regenerate with `UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema`, `go test ./internal/httpapi -run TestV1SurfaceIsAdditive -update`, `UPDATE_OPENAPI=1 go test ./internal/httpapi -run TestOpenAPIDescription`; `go test ./internal/sync ./internal/httpapi` passes
-- [ ] 1.2 Web types, Dexie table and readers for `stat` and the new effect fields (`types.ts`, `db.ts`, `localData.ts`, `ops.ts`); a deleted stat's effects are hidden and come back on restore; `npx vitest run src/lib/db src/lib/ops` passes
+- [x] 1.2 Web types, Dexie table and readers for `stat` and the new effect fields (`types.ts`, `db.ts`, `localData.ts`, `ops.ts`); a deleted stat's effects are hidden and come back on restore; `npx vitest run src/lib/db src/lib/ops` passes
 
 ## 2. The calculation
 
@@ -11,7 +11,7 @@
 - [x] 2.2 `statLevels` and bands in `web/src/lib/statLevel.ts` and `internal/stats` (D3); the level vectors pass in `npx vitest run src/lib/statLevel` and `go test ./internal/stats`
 - [x] 2.3 `statPoints` for activities, habits (done, tiny with the half fallback, missed, amount-scaled, skipped nothing), tasks, labels and projects (done, overdue with sub-projects), measures (over, under) and caps, on logical days, in both; the points vectors pass in both
 - [x] 2.4 `statSummary` (level, band, change over 1, 4 or 12 weeks, what moved it by day, drift) in both; vectors for the summary pass in both
-- [ ] 2.5 `statActions.ts`: `createStat`, `updateStat`, `deleteStat` (Undo toast), `reorderStats`, and effect add, edit and remove for stat targets; tests: Undo restores a stat, the form refuses bands out of order, a new stat reads 50 and OK
+- [x] 2.5 `statActions.ts`: `createStat`, `updateStat`, `deleteStat` (Undo toast), `reorderStats`, and effect add, edit and remove for stat targets; tests: Undo restores a stat, the form refuses bands out of order, a new stat reads 50 and OK
 
 ## 3. Screens
 
