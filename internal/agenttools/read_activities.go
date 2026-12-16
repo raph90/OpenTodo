@@ -31,10 +31,11 @@ type activityData struct {
 	effects  []opsync.Entity
 	measures map[string]opsync.Entity
 	goals    map[string]opsync.Entity
+	stats    map[string]opsync.Entity
 }
 
 func (r *Registry) loadActivities(ctx context.Context, userID string) (*activityData, error) {
-	d := &activityData{measures: map[string]opsync.Entity{}, goals: map[string]opsync.Entity{}}
+	d := &activityData{measures: map[string]opsync.Entity{}, goals: map[string]opsync.Entity{}, stats: map[string]opsync.Entity{}}
 	var err error
 	if d.snap, err = r.load(ctx, userID); err != nil {
 		return nil, err
@@ -45,7 +46,7 @@ func (r *Registry) loadActivities(ctx context.Context, userID string) (*activity
 	if d.effects, err = r.list(ctx, userID, "effect", false); err != nil {
 		return nil, err
 	}
-	for kind, into := range map[string]map[string]opsync.Entity{"measure": d.measures, "goal": d.goals} {
+	for kind, into := range map[string]map[string]opsync.Entity{"measure": d.measures, "goal": d.goals, "stat": d.stats} {
 		rows, err := r.list(ctx, userID, kind, false)
 		if err != nil {
 			return nil, err
@@ -85,8 +86,11 @@ func (d *activityData) effectsView(id string) []map[string]any {
 		}
 		kind, target := e.String("target_kind"), e.String("target_id")
 		row := d.measures[target]
-		if kind == "goal" {
+		switch kind {
+		case "goal":
 			row = d.goals[target]
+		case "stat":
+			row = d.stats[target]
 		}
 		title := ""
 		if row != nil {

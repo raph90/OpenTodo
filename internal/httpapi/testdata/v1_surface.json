@@ -821,6 +821,17 @@
           "(type)": "ref:slot"
         }
       },
+      "stats": {
+        "args": {
+          "ref": "optional"
+        },
+        "flags": {
+          "weeks": "int"
+        },
+        "output": {
+          "(type)": "any"
+        }
+      },
       "task note": {
         "args": {
           "ref": "required"
@@ -1629,6 +1640,50 @@
         "start": "string",
         "task_ids": "array",
         "title": "string"
+      },
+      "stat": {
+        "(type)": "object",
+        "band": "string",
+        "change": "number",
+        "id": "string",
+        "kind": "string",
+        "level": "number",
+        "sparkline": "array",
+        "untrusted_text": "object",
+        "untrusted_text.title": "string"
+      },
+      "stat_detail": {
+        "(type)": "object",
+        "band": "string",
+        "bands": "array",
+        "baseline": "number",
+        "change": "number",
+        "drift": "number",
+        "effects": "array",
+        "effects[].cap": "number",
+        "effects[].id": "string",
+        "effects[].points": "number",
+        "effects[].source_id": "string",
+        "effects[].source_kind": "string",
+        "effects[].threshold": "number",
+        "effects[].trigger": "string",
+        "effects[].untrusted_text": "object",
+        "effects[].untrusted_text.source": "string",
+        "id": "string",
+        "kind": "string",
+        "lasts": "string",
+        "level": "number",
+        "moved": "array",
+        "moved[].date": "string",
+        "moved[].parts": "array",
+        "moved[].parts[].count": "number",
+        "moved[].parts[].effect_id": "string",
+        "moved[].parts[].points": "number",
+        "moved[].total": "number",
+        "sparkline": "array",
+        "untrusted_text": "object",
+        "untrusted_text.title": "string",
+        "weeks": "integer"
       },
       "task": {
         "(type)": "object",

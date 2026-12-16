@@ -14,8 +14,15 @@ func (s *Server) registerStatRoutes(mux *routes) {
 }
 
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
-	args := map[string]any{}
 	q := r.URL.Query()
+	// rows=1: the stored rows, as GET /api/v1/{collection} gives any other
+	// entity, which `ot mcp --decrypt` opens on an encrypted account.
+	if q.Get("rows") == "1" && r.PathValue("id") == "" {
+		r.SetPathValue("collection", "stats")
+		s.handleList(w, r)
+		return
+	}
+	args := map[string]any{}
 	if v := q.Get("weeks"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {

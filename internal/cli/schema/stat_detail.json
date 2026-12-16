@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stat_detail",
+  "description": "One stat's summary (OpenSpec stats): a stat's fields with its effects, what moved it on each day of the period and the drift. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+  "type": "object",
+  "required": ["id", "untrusted_text", "level", "band", "change", "effects", "moved", "drift", "weeks"],
+  "properties": {
+    "id": {"type": "string"},
+    "untrusted_text": {"type": "object", "properties": {"title": {"type": "string"}}},
+    "kind": {"type": "string"},
+    "level": {"type": "number"},
+    "band": {"type": "string", "enum": ["very_bad", "bad", "ok", "good", "excellent"]},
+    "change": {"type": "number"},
+    "sparkline": {"type": "array", "items": {"type": "number"}},
+    "baseline": {"type": "number"},
+    "lasts": {"type": "string", "enum": ["days", "weeks", "months"]},
+    "bands": {"type": "array", "items": {"type": "number"}},
+    "weeks": {"type": "integer", "enum": [1, 4, 12]},
+    "drift": {"type": "number", "description": "what fading did over the period"},
+    "effects": {"type": "array", "items": {"type": "object", "required": ["id", "source_kind", "source_id", "trigger", "points"], "properties": {
+      "id": {"type": "string"},
+      "source_kind": {"type": "string", "enum": ["activity", "habit", "task", "label", "project", "measure"]},
+      "source_id": {"type": "string"},
+      "trigger": {"type": "string"},
+      "points": {"type": "number"},
+      "threshold": {"type": "number"},
+      "cap": {"type": "number"},
+      "untrusted_text": {"type": "object", "properties": {"source": {"type": "string"}}}
+    }}},
+    "moved": {"type": "array", "items": {"type": "object", "required": ["date", "parts", "total"], "properties": {
+      "date": {"type": "string", "format": "date"},
+      "total": {"type": "number"},
+      "parts": {"type": "array", "items": {"type": "object", "properties": {"effect_id": {"type": "string"}, "points": {"type": "number"}, "count": {"type": "number"}}}}
+    }}}
+  }
+}
