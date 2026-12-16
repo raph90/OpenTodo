@@ -25503,6 +25503,9 @@
   "last weekly review {ago}": [
     "web/src/app/sidebarDestinations.tsx"
   ],
+  "late": [
+    "web/src/app/goals/StatEffectsEditor.tsx"
+  ],
   "left the project": [
     "web/src/app/task-detail/RotationEditor.tsx",
     "web/src/app/task-detail/RotationLine.tsx"
@@ -25953,9 +25956,6 @@
   "over {period}": [
     "web/src/app/goals/MeasuresTab.tsx",
     "web/src/app/goals/StatsTab.tsx"
-  ],
-  "overdue": [
-    "web/src/app/goals/StatEffectsEditor.tsx"
   ],
   "overlaps another item": [
     "web/src/app/calendar/DayColumn.tsx"

@@ -74,7 +74,8 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
   const tip = (i: number) => c.buckets?.[i]
     ? `${formatShort(c.actual[i].date)} · ${chartValue(c, c.buckets[i].value)} · ${t('average {value}', { value: chartValue(c, c.actual[i].value) })}`
     : `${formatShort(c.actual[i].date)} · ${chartValue(c, c.actual[i].value)}`
-  const dotsAll = n <= 40
+  // A stat's chart keeps today's dot only, so its band stripes carry the meaning (stats D4).
+  const dotsAll = n <= 40 && !c.bands
 
   // The pointer finds the nearest point by date, anywhere over the plot.
   const nearest = (e: PointerEvent<HTMLDivElement>) => {
@@ -145,7 +146,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
             ))}
             {c.ticks.map((v) => <line key={v} x1="0" x2="100" y1={y(v)} y2={y(v)} className="stroke-(--ot-border-soft)" strokeWidth="1" vectorEffect="non-scaling-stroke" data-goal-grid />)}
             {todayX !== null && <line x1={todayX} x2={todayX} y1="0" y2="100" className="stroke-(--ot-border)" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" data-goal-today />}
-            {n > 1 && <polygon points={`${x(first.date)},100 ${line(c.actual)} ${x(last.date)},100`} fill={`url(#${gradient})`} data-goal-area />}
+            {n > 1 && !c.bands && <polygon points={`${x(first.date)},100 ${line(c.actual)} ${x(last.date)},100`} fill={`url(#${gradient})`} data-goal-area />}
             {c.target.length > 0 && <polyline points={line(c.target)} fill="none" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="6 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-target />}
             {c.mean !== null && !c.buckets && <line x1="0" x2="100" y1={y(c.mean)} y2={y(c.mean)} className="stroke-chart-base" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-mean />}
             {n > 1 && <polyline points={line(c.actual)} fill="none" className="stroke-chart-base" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-actual />}
@@ -197,7 +198,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
           <span className="absolute inset-e-0 whitespace-nowrap">{formatShort(c.end)}</span>
         </div>
       </div>
-      <p className="mt-3 text-meta tabular-nums text-default" data-goal-status={c.status.state}>{status}</p>
+      {!c.bands && <p className="mt-3 text-meta tabular-nums text-default" data-goal-status={c.status.state}>{status}</p>}
     </div>
   )
 }

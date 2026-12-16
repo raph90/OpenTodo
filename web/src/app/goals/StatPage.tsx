@@ -63,7 +63,14 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
 
   return (
     <PageBody width="wide" data-stat-page={id}>
-      <PageHeader title={stat.title} back={back} help="goals/stats"
+      <PageHeader title={stat.title} back={back} help="goals/stats" leading={<StatMark stat={stat} />}
+        meta={(
+          <span className="tabular-nums" data-stat-facts>
+            <span className="font-medium text-strong" data-stat-level>{Math.round(s.level)}</span>
+            {' · '}<span data-stat-band={s.band}>{bandName(s.band)}</span>
+            {change && <>{' · '}<span className={s.change > 0 ? 'text-success' : 'text-danger'}>{t('{change} over {period}', { change, period: periodName(weeks) })}</span></>}
+          </span>
+        )}
         overflow={(
           <>
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-stat-edit />
@@ -74,15 +81,6 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
           </>
         )} />
 
-      <div className="surface-card mb-6 flex items-center gap-3 p-3" data-stat-facts>
-        <StatMark stat={stat} />
-        <span className="text-display tabular-nums text-strong" data-stat-level>{Math.round(s.level)}</span>
-        <span className="flex flex-col text-meta">
-          <span className="font-medium text-default" data-stat-band={s.band}>{bandName(s.band)}</span>
-          {change && <span className={`tabular-nums ${s.change > 0 ? 'text-success' : 'text-danger'}`}>{t('{change} over {period}', { change, period: periodName(weeks) })}</span>}
-        </span>
-      </div>
-
       <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
         <GoalChart chart={chart} />
       </section>
@@ -92,7 +90,7 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
         <StatEffectsEditor statId={stat.id} effects={effects} sources={sources} />
       </section>
 
-      <section className="mb-6" aria-labelledby="stat-moved">
+      {(s.moved.length > 0 || Math.round(s.drift) !== 0) && <section className="mb-6" aria-labelledby="stat-moved">
         <h2 id="stat-moved" className="mb-2 text-meta font-medium text-muted">{t('What moved it')}</h2>
         <ul className="space-y-1" data-stat-moved>
           {s.moved.map((d) => (
@@ -102,19 +100,20 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
                 {d.parts.map((p) => {
                   const e = byId.get(p.effectId)
                   const name = e ? sourceName(e, sources) : t('Deleted')
-                  return `${name}${p.count > 1 ? ` ×${p.count}` : ''} ${signed(p.points)}`
+                  // One part's points stand beside it only when the day has more than one.
+                  return `${name}${p.count > 1 ? ` ×${p.count}` : ''}${d.parts.length > 1 ? ` ${signed(p.points)}` : ''}`
                 }).join(' · ')}
               </span>
               <span className={`shrink-0 tabular-nums ${d.total >= 0 ? 'text-success' : 'text-danger'}`}>{signed(d.total)}</span>
             </li>
           ))}
-          <li className="flex min-h-8 items-baseline gap-3 text-meta text-muted" data-stat-drift>
+          {Math.round(s.drift) !== 0 && <li className="flex min-h-8 items-baseline gap-3 text-meta text-muted" data-stat-drift>
             <span className="w-24 shrink-0">{periodName(weeks)}</span>
             <span className="min-w-0 flex-1">{t('Fading towards {baseline}', { baseline: stat.baseline })}</span>
-            <span className="shrink-0 tabular-nums">{signed(s.drift)}</span>
-          </li>
+            <span className="shrink-0 tabular-nums">{signed(Math.round(s.drift))}</span>
+          </li>}
         </ul>
-      </section>
+      </section>}
 
       {editing && <StatForm stat={stat} onClose={() => setEditing(false)} />}
     </PageBody>

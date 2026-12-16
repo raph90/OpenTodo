@@ -32,7 +32,7 @@ function triggerName(trigger: string): string {
     case 'done': return t('done')
     case 'tiny': return t('tiny')
     case 'missed': return t('missed')
-    case 'overdue': return t('overdue')
+    case 'overdue': return t('late')
     case 'over': return t('over')
     case 'under': return t('under')
     default: return ''
@@ -60,7 +60,7 @@ export function sourceName(e: Pick<Effect, 'source_kind' | 'source_id'>, s: Effe
   }
 }
 
-/** What an effect's points are for, beside its points field: "a serving", "overdue · a task a day, cap −5", "over 20 · a day". */
+/** What an effect's points are for, beside its points field: "a serving", "late · a task a day, cap −5", "over 20 · a day". */
 export function effectRule(e: Pick<Effect, 'source_kind' | 'trigger' | 'threshold' | 'cap'>): string {
   const when = e.source_kind === 'measure' ? `${triggerName(e.trigger)} ${num(e.threshold)}` : triggerName(e.trigger)
   const points = perName(e.source_kind, e.trigger)
@@ -69,14 +69,14 @@ export function effectRule(e: Pick<Effect, 'source_kind' | 'trigger' | 'threshol
 }
 
 function PointsCell({ effect }: { effect: Effect }) {
-  const [text, setText] = useState(String(effect.amount))
+  const [text, setText] = useState(signed(effect.amount))
   const save = () => {
     const n = readSigned(text)
-    if (n === null || n === 0) return setText(String(effect.amount))
+    if (n === null || n === 0) return setText(signed(effect.amount))
     if (n !== effect.amount) act(updateStatEffect(effect.id, { amount: n }))
   }
   return <Input aria-label={t('Points')} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={save}
-    onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-20" data-effect-amount={effect.id} />
+    onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24 shrink-0 tabular-nums" data-effect-amount={effect.id} />
 }
 
 export function StatEffectsEditor({ statId, effects, sources }: { statId: string; effects: readonly Effect[]; sources: EffectSources }) {
@@ -120,7 +120,7 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
           {effects.map((e) => {
             const name = sourceName(e, sources)
             return (
-              <li key={e.id} className="flex items-center gap-2 text-meta" data-effect={e.id}>
+              <li key={e.id} className="flex items-center gap-3 text-meta" data-effect={e.id}>
                 <PointsCell key={e.amount} effect={e} />
                 <span className="min-w-0 flex-1 truncate" data-effect-text>
                   <span className="text-default">{name}</span>
@@ -133,7 +133,7 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
         </ul>
       )}
       <form className="flex flex-wrap items-center gap-2" onSubmit={add} data-stat-effect-form>
-        <Select aria-label={t('Source')} value={pick} onChange={(e) => { setPick(e.target.value); setTrigger('') }} className="min-w-0 flex-1 basis-48" data-effect-source>
+        <Select aria-label={t('Source')} value={pick} onChange={(e) => { setPick(e.target.value); setTrigger('') }} className="min-w-0 basis-full sm:flex-1 sm:basis-48" data-effect-source>
           <option value="">{t('Choose what moves it…')}</option>
           {groups.filter((g) => g.rows.length > 0).map((g) => (
             <optgroup key={g.kind} label={g.label}>
@@ -147,8 +147,8 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
           </Select>
         )}
         {kind === 'measure' && <Input aria-label={t('Threshold')} inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} placeholder={t('Threshold')} className="w-24" data-effect-threshold />}
-        <Input aria-label={t('Points')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="−1" className="w-20" data-effect-new-amount />
-        <Input aria-label={t('Daily cap (optional)')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20" data-effect-cap />
+        <Input aria-label={t('Points')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="−1" className="w-20 flex-1 sm:flex-none" data-effect-new-amount />
+        <Input aria-label={t('Daily cap (optional)')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20 flex-1 sm:flex-none" data-effect-cap />
         <Button type="submit" size="sm" variant="secondary" disabled={!ready} data-effect-add>{t('Add')}</Button>
       </form>
     </div>

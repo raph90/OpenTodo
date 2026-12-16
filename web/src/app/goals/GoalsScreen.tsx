@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { createStoredValue } from '../../lib/deviceStorage'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
-import { Button, EmptyState, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl } from '../../ui'
+import { Button, EmptyState, IconButton, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery } from '../../ui'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
 import { goalDates } from './goalDates'
@@ -44,6 +44,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
   const stored = storedTab.use()
   const weeks = storedPeriod.use()
   const stats = useStatsModel(model, today, weeks)
+  const phone = !useMediaQuery('(min-width: 48rem)')
   const tab: GoalsTab = routeTab ?? stored
   const [creating, setCreating] = useState(false)
   const [creatingMeasure, setCreatingMeasure] = useState(false)
@@ -101,7 +102,9 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
           actions={(
             <div className="flex items-center gap-2">
               {tabs}
-              <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingStat(true)} data-new-stat>{t('New stat')}</Button>
+              {phone
+                ? <IconButton icon="plus" label={t('New stat')} onClick={() => setCreatingStat(true)} className="touch-target" data-new-stat />
+                : <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingStat(true)} data-new-stat>{t('New stat')}</Button>}
             </div>
           )}
           overflow={periods}

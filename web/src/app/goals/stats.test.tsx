@@ -83,7 +83,7 @@ it('shows one line and the guide on an empty tab (3.2)', async () => {
   await r.unmount()
 })
 
-it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin overdue −1, cap −5" (3.3)', async () => {
+it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5" (3.3)', async () => {
   const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
   const nutrition = await createStat({ title: 'Nutrition' }, jan(20))
   await addStatEffect(nutrition, { kind: 'activity', id: pizza }, { trigger: '', amount: -3 })
@@ -91,7 +91,8 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin overdue −1, cap �
   await mutate('label', 'admin', { name: 'admin', color: '#888888', position: 1, created_at: 1, deleted_at: null })
   const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
   await waitFor(() => !!q('[data-stat-day="2026-01-30"]'), 'Friday')
-  expect(q('[data-stat-day="2026-01-30"]')!.textContent).toContain('Pizza ×2 −6')
+  const friday = q('[data-stat-day="2026-01-30"]')!.querySelectorAll('span')
+  expect([...friday].map((s) => s.textContent)).toEqual(['30 Jan', 'Pizza ×2', '−6'])
   expect(q('[data-stat-drift]')).not.toBeNull()
   expect(q('[data-goal-band]')).not.toBeNull()
   await choose('[data-effect-source]', 'label:admin')
@@ -99,7 +100,7 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin overdue −1, cap �
   await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '-1')
   await type(q<HTMLInputElement>('[data-effect-cap]')!, '-5')
   await click(q('[data-effect-add]')!)
-  await waitFor(() => [...document.querySelectorAll('[data-effect-text]')].some((el) => el.textContent === '#admin · overdue · a task a day, cap −5'), 'the effect')
+  await waitFor(() => [...document.querySelectorAll('[data-effect-text]')].some((el) => el.textContent === '#admin · late · a task a day, cap −5'), 'the effect')
   await r.unmount()
 })
 

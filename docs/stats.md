@@ -33,7 +33,7 @@ On a stat's page, **Effects** lists what adds or takes away points. Pick what mo
 | An [activity](activities.md) | each time you log it | per usual serving |
 | A [habit](habits.md) | done, tiny or missed | per day; tiny is half of done unless you set it; an amount habit scales by how much of its goal you did; missed lands on the next day |
 | A task | when you complete it | once |
-| A label or project | a task in it is done, or overdue | per task; overdue counts each whole day it stays late; sub-projects count |
+| A label or project | a task in it is done, or late | per task; late counts each whole day it stays late; sub-projects count |
 | A [measure](measures.md) | it reads over or under a number | per day |
 
 A **cap** limits what one effect can add or take away in a day: Salad +2 a serving, cap +4, so a salad-only day adds at most 4.
@@ -56,7 +56,7 @@ A stat's page shows its chart with the bands behind it and, under **What moved i
 
 **Organisation**, resting at 50, effort lasts days:
 
-- #admin overdue −1 a task, cap −5;
+- #admin late −1 a task, cap −5;
 - the project Home done +1 a task;
 - the measure "Inbox" over 20 −2 a day.
 
