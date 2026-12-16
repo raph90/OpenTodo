@@ -239,7 +239,9 @@ export function shownAs(m: Pick<Measure, 'kind' | 'unit' | 'format' | 'places' |
 export function withMeasureUnits(goals: readonly Goal[], measures: readonly Measure[]): Goal[] {
   const byId = new Map(measures.filter((m) => !m.deleted_at).map((m) => [m.id, m]))
   return goals.map((g) => {
-    const m = g.metric_measure_id ? byId.get(g.metric_measure_id) : undefined
+    // Only while the goal reads the measure: a source of activities or a habit has its own unit.
+    const reads = g.metric_source !== 'activities' && g.metric_source !== 'habit'
+    const m = reads && g.metric_measure_id ? byId.get(g.metric_measure_id) : undefined
     if (!m) return g
     const as = shownAs(m)
     const unit = as.format === 'duration' ? DURATION_UNIT : as.unit

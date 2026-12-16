@@ -81,5 +81,8 @@ describe('withMeasureUnits (PR #78 review)', () => {
     expect(withMeasureUnits([same], [measure({})])[0]).toBe(same)
     expect(withMeasureUnits([goal({ metric_measure_id: 'habit:x:streak' })], [measure({ unit: 'kg' })])[0].metric_unit).toBe('min')
     expect(withMeasureUnits([goal({})], [measure({ unit: 'kg', deleted_at: 1 })])[0].metric_unit).toBe('min')
+    // A goal on activities or a habit keeps its own unit, whatever measure it once read.
+    expect(withMeasureUnits([goal({ metric_source: 'activities', metric_unit: 'kcal' })], [measure({ unit: 'kg' })])[0].metric_unit).toBe('kcal')
+    expect(withMeasureUnits([goal({ metric_source: 'habit', metric_unit: 'pages' })], [measure({ unit: 'kg' })])[0].metric_unit).toBe('pages')
   })
 })
