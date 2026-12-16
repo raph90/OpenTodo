@@ -67,13 +67,63 @@ function OverTime({ stats, weeks }: { stats: StatView[]; weeks: number }) {
   </section>
 }
 
-function StatRow({ view, weeks, sources, selected }: { view: StatView; weeks: number; sources?: EffectSources; selected: string[] }) {
+const folded = createStoredValue('ot.stats-folded', jsonCodec<string[]>([], (v) =>
+  Array.isArray(v) && v.every((id) => typeof id === 'string') ? v : null))
+
+function hierarchy(stats: readonly StatView[]) {
+  const byId = new Map(stats.map((v) => [v.stat.id, v]))
+  const children = new Map<string, StatView[]>()
+  const members = new Set<string>()
+  for (const { stat, effects } of stats) {
+    if (stat.kind !== 'composite') continue
+    const ids = new Set(effects.map((e) => e.source_id))
+    ids.delete(stat.id)
+    for (const id of ids) members.add(id)
+    children.set(stat.id, [...ids].flatMap((id) => byId.get(id) ?? []))
+  }
+  const roots = stats.filter((v) => !members.has(v.stat.id))
+  // A cycle synced from two devices can leave a component without a root.
+  const seen = new Set<string>()
+  function visit({ stat }: StatView) {
+    if (seen.has(stat.id)) return
+    seen.add(stat.id)
+    children.get(stat.id)?.forEach(visit)
+  }
+  roots.forEach(visit)
+  for (const v of stats) {
+    if (!seen.has(v.stat.id)) {
+      roots.push(v)
+      visit(v)
+    }
+  }
+  return { roots, children }
+}
+
+interface RowProps {
+  view: StatView
+  weeks: number
+  sources?: EffectSources
+  selected: string[]
+  childrenById: Map<string, StatView[]>
+  path: string[]
+}
+
+function StatRow(props: RowProps) {
+  const { view, weeks, sources, selected, childrenById, path } = props
+  const hidden = folded.use()
   const [open, toggle] = useState(false)
   const { stat, summary: s } = view
   const change = changeText(s.change)
+  const nested = childrenById.get(stat.id)?.filter((v) => !path.includes(v.stat.id))
+  const expanded = !hidden.includes(stat.id)
   return (
-    <li data-stat-row={stat.id} className="surface-card">
+    <li data-stat-row={stat.id} className={path.length ? "border-s border-soft" : "surface-card"}>
       <div className="flex items-center">
+      {!!nested?.length && <button type="button" className="flex size-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
+        aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
+        onClick={() => folded.set(expanded ? [...hidden, stat.id] : hidden.filter((id) => id !== stat.id))}>
+        <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
+      </button>}
       <label className="flex h-11 w-11 shrink-0 items-center justify-center">
         <input type="checkbox" data-stat-tick={stat.id} aria-label={t('Chart {name}', { name: stat.title })} checked={selected.includes(stat.id)}
           onChange={(e) => ticks.set(e.target.checked ? [...selected, stat.id] : selected.filter((id) => id !== stat.id))} />
@@ -103,6 +153,9 @@ function StatRow({ view, weeks, sources, selected }: { view: StatView; weeks: nu
       </button>}
       </div>
       {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
+      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-4 sm:ms-6' : ''}>
+        {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]} />)}
+      </ul>}
     </li>
   )
 }
@@ -121,5 +174,13 @@ export function StatsTab({ stats, weeks, onNew, sources }: { sources?: EffectSou
         )} />
     )
   }
-  return <>{chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}<ul className="space-y-2" data-stats-list>{stats.map((v) => <StatRow selected={selected} sources={sources} key={v.stat.id} view={v} weeks={weeks} />)}</ul></>
+  const { roots, children } = hierarchy(stats)
+  return <>
+    {chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}
+    <h2 className="mb-2 text-body font-medium text-default">{t('Core stats')}</h2>
+    <ul className="space-y-2" data-stats-list>
+      {roots.map((v) => <StatRow selected={selected} sources={sources} key={v.stat.id} view={v} weeks={weeks}
+        childrenById={children} path={[]} />)}
+    </ul>
+  </>
 }

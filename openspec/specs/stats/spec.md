@@ -472,3 +472,10 @@ The stat form SHALL offer Composite as a kind when creating. A composite's page 
 #### Scenario: Unknown stat
 - **WHEN** a client asks `GET /api/v1/stats/{id}` for an id that is not one of its stats
 - **THEN** it gets 404
+
+### Requirement: Foldable core stats
+The Stats tab SHALL label top-level stats Core stats and nest members under every composite they belong to. Each composite with members SHALL fold independently without changing chart selection.
+
+#### Scenario: Foldable core stats
+- **WHEN** Nutrition contributes to Health and the owner folds Health
+- **THEN** Nutrition disappears under Health and its selected chart line remains visible.
