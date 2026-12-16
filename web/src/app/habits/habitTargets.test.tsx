@@ -89,6 +89,17 @@ describe('amounts (3.2)', () => {
     expect((await db.tasks.get(occurrenceId(id, TODAY)))?.deleted_at).not.toBeNull()
   })
 
+  it('undoing the log that reached the goal, under a later log, keeps the check-in (PR #80 review)', async () => {
+    const id = await habit('Water', { habit_amount: 8, habit_unit: 'glasses' })
+    const first = await changeAmount(id, { add: 8 }, { today: TODAY })
+    await changeAmount(id, { add: 1 }, { today: TODAY })
+    const r = await undoBatch(first!.entry!.id)
+    expect(r.skipped).toEqual(['Water'])
+    expect((await stats(id))!.amount).toBe(9)
+    expect((await db.tasks.get(occurrenceId(id, TODAY)))?.deleted_at ?? null).toBeNull()
+    expect((await water(id)).due?.date).toBe('2026-11-14')
+  })
+
   it('an exact amount sets the own tally to the rest', async () => {
     const id = await habit('Water', { habit_amount: 8, habit_unit: 'glasses' })
     await db.habitTallies.put({ id: 'other', series_id: id, date: TODAY, device: 'phone-b', count: 3, created_at: 1, deleted_at: null, _clock: {} })

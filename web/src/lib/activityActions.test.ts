@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { dayTotals, liveEffects } from './activities'
 import { addEffect, createActivity, deleteActivity, logActivity, removeEffect, setDayTotal } from './activityActions'
 import { db, useDatabase } from './db'
-import { getDeviceId, resetDeviceId } from './ops'
+import { createTask, getDeviceId, resetDeviceId } from './ops'
 import { tallyId } from './habitAmounts'
 import { redoBatch, undoBatch } from './undo'
 
@@ -85,6 +85,8 @@ describe('activity actions', () => {
     const ahead = Date.now() + 3_600_000
     await db.meta.put({ key: 'hlc', value: ahead })
     await db.habitTallies.put({ id: tallyId(choc, today, await getDeviceId()), series_id: choc, date: today, device: await getDeviceId(), count: 20, created_at: ahead, deleted_at: null, _clock: { count: { ts: ahead, device: await getDeviceId() } } } as never)
+    // An unrelated edit in this tab, whose clock lags, does not lower the stored stamp.
+    await createTask({ title: 'Unrelated' })
     await logActivity(choc, undefined, { today })
     expect(await total(choc)).toBe(40)
   })

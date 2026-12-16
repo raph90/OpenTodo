@@ -277,6 +277,16 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     if (!set) { set = new Set(); canMatch.set(k, set) }
     set.add(stamp(ck))
   }
+  // A log that created its day's tally, which no longer holds the count it wrote, sits under
+  // a later log of the day (still standing, or redone): the whole log is kept, its check-in
+  // and series changes with the tally, and named as skipped (PR #80 review).
+  for (const inv of src.inverse) {
+    if (inv.entity !== 'habit_tally' || typeof inv.createdCount !== 'number') continue
+    const tally = await db.habitTallies.get(inv.entityId)
+    if (tally && !tally.deleted_at && tally.count !== inv.createdCount) {
+      return { restored: 0, skipped: [(await db.tasks.get(tally.series_id))?.title ?? 'a log'], back: { inverse: [], clocks: [] } }
+    }
+  }
   for (const inv of src.inverse) if (inv.prev) for (const [f, ck] of Object.entries(inv.prev)) allow(inv.entity, inv.entityId, f, ck)
   for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
   for (const inv of src.inverse) {
@@ -284,18 +294,10 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     const patch: Record<string, unknown> = {}
     const now: Record<string, unknown> = {}
     let skippedHere = false
-    let seriesTitle: string | undefined
     if (inv.created) {
       // Created by the batch: undo moves it to the Trash (restorable); redoing that write
       // restores it. A default reminder also loses its offset (default-reminders D4).
-      // A tally whose count is no longer the one this batch wrote holds a later log of the
-      // day (still standing, or redone): it is kept, since trashing it would take that log
-      // too, and named as skipped like a field changed since (PR #80 review).
-      if (inv.entity === 'habit_tally' && typeof inv.createdCount === 'number' && row && !row.deleted_at && row.count !== inv.createdCount) {
-        skippedHere = true
-        seriesTitle = (await db.tasks.get(String(row?.series_id)))?.title
-      }
-      else if (row && !row.deleted_at) {
+      if (row && !row.deleted_at) {
         Object.assign(patch, inv.patch, { deleted_at: Date.now() })
         for (const f of Object.keys(patch)) now[f] = norm(readField(row, f))
       }
@@ -317,7 +319,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         patch[f] = v
       }
     }
-    if (skippedHere && inv.entity !== 'review' && !inv.followUp) skipped.push(String(seriesTitle ?? row?.title ?? row?.name ?? `a ${inv.entity}`))
+    if (skippedHere && inv.entity !== 'review' && !inv.followUp) skipped.push(String(row?.title ?? row?.name ?? `a ${inv.entity}`))
     if (Object.keys(patch).length) {
       batch.push({ entity: inv.entity as Entity, entityId: inv.entityId, patch })
       back.push({ entity: inv.entity, entityId: inv.entityId, patch: now, ...(inv.followUp ? { followUp: true } : {}), ...(inv.open ? { open: true } : {}) })
