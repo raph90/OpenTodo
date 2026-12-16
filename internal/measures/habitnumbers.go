@@ -4,6 +4,7 @@ import (
 	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
@@ -211,6 +212,7 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 			see(x.String("date"))
 		}
 	}
+	first := start
 	if from > start {
 		start = from
 	}
@@ -218,6 +220,29 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 		return nil
 	}
 	var out []Reading
+	// A measured value is sparse: the last one before the window is still the
+	// current value, so it comes along (PR #78 review).
+	if ref.Number == "value" && first != "" && start > first {
+		var days []string
+		for _, t := range tasks {
+			if !t.Deleted() && ids[t.String("series_id")] && opsync.IsRecordOf(t.String("series_id"), t) {
+				if d := opsync.RecordDate(t); d != "" && d < start {
+					days = append(days, d)
+				}
+			}
+		}
+		slices.Sort(days)
+		for i := len(days) - 1; i >= 0; i-- {
+			d := days[i]
+			s, rows, ts := asOf(ids, series, tasks, opts.Tallies, d)
+			o := opts
+			o.Tallies = ts
+			if v, ok := numberOn(ref, s, rows, d, d, o); ok {
+				out = append(out, Reading{ID: ref.String() + ":" + d, Date: d, Value: v})
+				break
+			}
+		}
+	}
 	for d := start; d <= today; d = habits.AddDays(d, 1) {
 		var v float64
 		var ok bool

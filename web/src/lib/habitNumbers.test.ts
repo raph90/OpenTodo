@@ -106,3 +106,12 @@ describe('habit number vectors (measures.vectors.json)', () => {
     }
   }
 })
+
+describe('a measured habit\'s value (PR #78 review)', () => {
+  it('carries the last value before the window in, so a short window keeps the current value', () => {
+    const weigh = task({ id: 'w', title: 'Weigh', habit: true, habit_measure: true, recurrence: 'every day', due: { date: TODAY } } as Partial<Task>)
+    const at = (date: string, v: number) => task({ id: occurrenceId('w', date), series_id: 'w', due: { date }, completed_at: 100, habit_value: v } as Partial<Task>)
+    const s = habitNumberSeries({ seriesId: 'w', number: 'value', weeks: 4 }, [weigh, at('2026-11-20', 84), at('2026-12-01', 82.5)], TODAY, {}, '2026-12-08')
+    expect(s.map((r) => [r.date, r.value])).toEqual([['2026-12-01', 82.5]])
+  })
+})

@@ -116,3 +116,23 @@ func TestHabitValueLeavesOutASkippedDay(t *testing.T) {
 		}
 	}
 }
+
+// A measured habit's last value before the window is still its current value
+// (PR #78 review): a window of a week keeps a weight logged two weeks ago.
+func TestHabitValueCarriesTheLastOneIntoTheWindow(t *testing.T) {
+	const id = "weigh-2"
+	series := ent(map[string]any{"id": id, "recurrence": "every day", "due": map[string]string{"date": "2026-12-15"}, "habit": true,
+		"habit_measure": true, "completed_at": nil, "deleted_at": nil})
+	rec := func(d string, v float64) opsync.Entity {
+		return ent(map[string]any{"id": opsync.OccurrenceID(id, d), "series_id": id, "due": map[string]string{"date": d}, "completed_at": 100, "habit_value": v})
+	}
+	tasks := []opsync.Entity{series, rec("2026-11-20", 84), rec("2026-12-01", 82.5)}
+	ref, _ := ParseHabitRef("habit:" + id + ":value")
+	got := HabitSeries(ref, series, tasks, "2026-12-15", habits.Options{}, "2026-12-08")
+	if len(got) != 1 || got[0].Date != "2026-12-01" || got[0].Value != 82.5 {
+		t.Fatalf("got %+v, want the 2026-12-01 value carried in", got)
+	}
+	if v, ok := ValueAt(KindRead, got, "2026-12-15"); !ok || v != 82.5 {
+		t.Fatalf("value = %v %v", v, ok)
+	}
+}

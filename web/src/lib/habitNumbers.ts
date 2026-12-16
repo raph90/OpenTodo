@@ -137,6 +137,20 @@ export function habitNumberSeries(
   if (!start || start > today) return []
   const out: GoalMetricEntry[] = []
   const refText = habitRef(ref.seriesId, ref.number, ref.weeks)
+  const reading = (d: string, value: number): GoalMetricEntry => ({
+    id: `${refText}:${d}`, goal_id: '', date: d, value, note: '', measure_id: refText, mode: '',
+    position: 0, created_at: 0, deleted_at: null, _clock: {},
+  })
+  // A measured value is sparse: the last one before the window is still the current
+  // value, so it comes along (PR #78 review); the chart draws only its window.
+  if (ref.number === 'value' && from && start === from) {
+    const days = [...new Set(all.filter((t) => !t.deleted_at && ids.some((id) => isRecordOf(id, t))).map((t) => recordDate(t) ?? '').filter((d) => d && d < from))].sort().reverse()
+    for (const d of days) {
+      const a = asOf(series, ids, all, tallies, d)
+      const v = numberOn(a.series, a.rows, ref, d, d, { ...opts, tallies: a.tallies })
+      if (v !== null) { out.push(reading(d, v)); break }
+    }
+  }
   for (let d = start; d <= today; d = addDaysISO(d, 1)) {
     const value = d === today
       ? numberOn(series, all, ref, d, today, opts)
@@ -147,10 +161,7 @@ export function habitNumberSeries(
         return numberOn(a.series, a.rows, ref, d, ref.number === 'rate' ? addDaysISO(d, 1) : d, { ...opts, tallies: a.tallies })
       })()
     if (value === null) continue
-    out.push({
-      id: `${refText}:${d}`, goal_id: '', date: d, value, note: '', measure_id: refText, mode: '',
-      position: 0, created_at: 0, deleted_at: null, _clock: {},
-    })
+    out.push(reading(d, value))
   }
   return out
 }
