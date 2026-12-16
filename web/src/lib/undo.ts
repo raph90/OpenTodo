@@ -54,7 +54,8 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
       // marked undone (open and skipped, which no other write leaves in the Trash), so the Trash leaves it
       // out (trash.ts undoneRecord). A re-tick revives it (recordFields).
       const open = c.entity === 'task' && isRecordId(c.entityId, c.patch) && 'completed_at' in c.patch ? { completed_at: null, skipped: true } : {}
-      if (!c.patch.deleted_at) inverse.push({ entity: c.entity, entityId: c.entityId, patch: { deleted_at: Date.now(), ...open }, created: true })
+      const createdCount = c.entity === 'habit_tally' && typeof c.patch.count === 'number' ? { createdCount: c.patch.count } : {}
+      if (!c.patch.deleted_at) inverse.push({ entity: c.entity, entityId: c.entityId, patch: { deleted_at: Date.now(), ...open }, created: true, ...createdCount })
       continue
     }
     const local = (await tableOf(c.entity).get(c.entityId)) as (Record<string, unknown> & { _clock?: Record<string, FieldClock>; _e2ee?: { raw?: Record<string, unknown> } }) | undefined
@@ -97,12 +98,9 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
-    // A created row records no clocks, except a tally's count: its undo checks it is still
-    // the count this batch wrote, refreshed through reversals of later logs (PR #80 review).
-    const fields = c.create ? (c.entity === 'habit_tally' ? ['count'] : []) : Object.keys(c.patch)
-    if (!fields.length) continue
+    if (c.create) continue
     const row = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, { ts: number; device: string }> } | undefined
-    for (const f of fields) {
+    for (const f of Object.keys(c.patch)) {
       const ck = row?._clock?.[f]
       if (ck) clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device })
     }
@@ -290,11 +288,10 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     if (inv.created) {
       // Created by the batch: undo moves it to the Trash (restorable); redoing that write
       // restores it. A default reminder also loses its offset (default-reminders D4).
-      // A tally added to since (a later log of the day) is kept: trashing it would take
-      // that log too. Like a field changed since, it is named as skipped (PR #80 review).
-      const applied = src.clocks.find((c) => c.entityId === inv.entityId && c.entity === inv.entity && c.field === 'count')
-      const ck = row?._clock?.count
-      if (inv.entity === 'habit_tally' && applied && ck && (ck.ts !== applied.ts || ck.device !== applied.device)) {
+      // A tally whose count is no longer the one this batch wrote holds a later log of the
+      // day (still standing, or redone): it is kept, since trashing it would take that log
+      // too, and named as skipped like a field changed since (PR #80 review).
+      if (inv.entity === 'habit_tally' && typeof inv.createdCount === 'number' && row && !row.deleted_at && row.count !== inv.createdCount) {
         skippedHere = true
         seriesTitle = (await db.tasks.get(String(row?.series_id)))?.title
       }

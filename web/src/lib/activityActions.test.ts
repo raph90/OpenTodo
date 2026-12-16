@@ -6,7 +6,7 @@ import { addEffect, createActivity, deleteActivity, logActivity, removeEffect, s
 import { db, useDatabase } from './db'
 import { getDeviceId, resetDeviceId } from './ops'
 import { tallyId } from './habitAmounts'
-import { undoBatch } from './undo'
+import { redoBatch, undoBatch } from './undo'
 
 const today = '2026-12-15'
 let n = 0
@@ -55,6 +55,16 @@ describe('activity actions', () => {
     expect((await undoBatch(second!.entry.id)).skipped).toEqual([])
     expect((await undoBatch(first!.entry.id)).skipped).toEqual([])
     expect(await total(choc)).toBe(0)
+  })
+
+  it('after Undo and Redo of the second log, undoing the first keeps it (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    const second = await logActivity(choc, undefined, { today })
+    await undoBatch(second!.entry.id)
+    await redoBatch(second!.entry.id)
+    expect((await undoBatch(first!.entry.id)).skipped).toEqual(['Chocolate'])
+    expect(await total(choc)).toBe(40)
   })
 
   it('an Undo and a log at the same moment are never lost (PR #80 review)', async () => {
