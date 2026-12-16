@@ -1,0 +1,93 @@
+// The Activities tab of the Habits space (OpenSpec change activities, D6): one
+// row per activity (a tap logs its usual serving, a long press asks for an
+// amount, the chevron opens its page), then today's and yesterday's totals,
+// each one editable.
+import { useState } from 'react'
+import { servingOf, amountText } from '../../../lib/activities'
+import { logActivity } from '../../../lib/activityActions'
+import { openHelp } from '../../../lib/helpRequest'
+import { t } from '../../../lib/i18n'
+import type { Task } from '../../../lib/types'
+import { Button, EmptyState, Icon, type IconName, ListGroupHeader } from '../../../ui'
+import { act } from '../../actionError'
+import { showUndoToast } from '../../bulk/toastStore'
+import { navigate } from '../../router'
+import { effectsLine } from './effectText'
+import { LogDialog, type LogMode } from './LogDialog'
+import type { ActivitiesModel } from './useActivitiesModel'
+import { useLogPress } from './useLogPress'
+
+/** Log the usual serving with an Undo toast. */
+export function logServing(activity: Task, today: string) {
+  act(logActivity(activity.id, undefined, { today }).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
+}
+
+function ActivityRow({ activity, model, ask }: { activity: Task; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
+  const press = useLogPress(() => logServing(activity, model.today), () => ask(activity, { kind: 'add' }))
+  const unit = activity.habit_unit ?? ''
+  const serving = servingOf(activity)
+  const total = model.totals(activity.id).get(model.today) ?? 0
+  const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals)
+  return (
+    <li className="surface-card flex items-stretch" data-activity-row={activity.id}>
+      <button type="button" {...press} className="flex min-w-0 flex-1 items-center gap-3 rounded-card px-4 py-3 text-start transition-colors hover:bg-hover"
+        aria-label={t('Log {amount} {title}', { amount: amountText(serving, unit), title: activity.title })} data-activity-log>
+        <Icon name={(activity.habit_icon || 'activity') as IconName} size="sm" className="shrink-0 text-muted" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-body font-medium text-default">{activity.title} <span className="font-normal text-muted">{amountText(serving, unit)}</span></span>
+          {line && <span className="truncate text-meta text-muted" data-activity-effects>{line}</span>}
+        </span>
+        <span className="shrink-0 text-body font-medium tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
+      </button>
+      <button type="button" onClick={() => navigate({ view: 'habits', tab: 'activities', activity: activity.id })}
+        className="flex shrink-0 items-center rounded-card px-3 text-faint hover:bg-hover hover:text-muted" aria-label={t('Open {title}', { title: activity.title })} data-activity-open>
+        <Icon name="chevron-right" size="sm" className="rtl:-scale-x-100" />
+      </button>
+    </li>
+  )
+}
+
+function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
+  const rows = model.activities.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
+  if (rows.length === 0) return null
+  return (
+    <section className="mb-6" aria-label={title} data-activity-day={date}>
+      <ListGroupHeader title={title} count={rows.length} />
+      <ul className="space-y-1">
+        {rows.map(({ a, total }) => (
+          <li key={a.id}>
+            <button type="button" onClick={() => ask(a, { kind: 'total', date, total })} data-activity-total={a.id}
+              className="flex min-h-8 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
+              <span className="min-w-0 flex-1 truncate text-default">{a.title}</span>
+              <span className="tabular-nums text-strong">{amountText(total, a.habit_unit ?? '')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew: () => void }) {
+  const [asking, setAsking] = useState<{ activity: Task; mode: LogMode } | null>(null)
+  const ask = (activity: Task, mode: LogMode) => setAsking({ activity, mode })
+  if (model.activities.length === 0) {
+    return (
+      <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
+        control={(
+          <div className="flex gap-2">
+            <Button size="sm" variant="primary" onClick={onNew}>{t('New activity')}</Button>
+            <Button size="sm" variant="ghost" onClick={(e) => openHelp('activities', e.currentTarget)} data-activities-help>{t('How activities work')}</Button>
+          </div>
+        )} />
+    )
+  }
+  return (
+    <div data-activities-list>
+      <ul className="mb-6 space-y-2">{model.activities.map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} />)}</ul>
+      <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
+      <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
+      {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}
+    </div>
+  )
+}

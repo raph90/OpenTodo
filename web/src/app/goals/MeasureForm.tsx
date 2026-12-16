@@ -20,7 +20,7 @@ export function sourceName(source: string): string {
     case 'done7': return t('Tasks completed in the last 7 days')
     case 'share7': return t('Share of the week’s completed tasks')
     case 'minutes7': return t('Time tracked in the last 7 days')
-    case 'since': return t('Days since a habit')
+    case 'since': return t('Days since a habit or activity')
     default: return source
   }
 }

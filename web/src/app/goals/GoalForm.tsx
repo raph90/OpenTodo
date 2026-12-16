@@ -7,11 +7,12 @@ import { createGoal, updateGoal } from '../../lib/goalActions'
 import { DURATION_UNIT } from '../../lib/goals'
 import { habitGoal, isOpenHabit, measureUnit } from '../../lib/habits'
 import { isActivity } from '../../lib/activities'
+import { draftOf, GoalEffectsField, saveGoalEffects, type DraftEffect } from '../habits/activities/GoalEffectsField'
 import { habitNumberMeasure, habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
 import { t } from '../../lib/i18n'
 import { createMeasure } from '../../lib/measureActions'
 import { shownAs } from '../../lib/measures'
-import type { Goal, GoalMetricEntry, Measure, Task } from '../../lib/types'
+import type { Goal, GoalMetricEntry, Measure, Task, Effect } from '../../lib/types'
 import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
@@ -27,7 +28,7 @@ export function averageHabits(tasks: readonly Task[]): { task: Task; unit: strin
     .map((task) => ({ task, unit: measureUnit(task) ?? task.habit_unit ?? '' }))
 }
 
-export function GoalForm({ goal, goals, today, entries = [], habits = [], measures = [], onClose }: { entries?: readonly GoalMetricEntry[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; onClose: () => void }) {
+export function GoalForm({ goal, goals, today, entries = [], habits = [], measures = [], effects = [], onClose }: { entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; onClose: () => void }) {
   const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
@@ -42,6 +43,10 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
   const choices = averageHabits(habits)
   const [source, setSource] = useState<'entries' | 'habit' | 'activities'>(avg?.source ?? 'entries')
   const [habitId, setHabitId] = useState(avg?.habitId ?? '')
+  // An Average goal "from activities" reads the effects chosen here (activities D6).
+  const [effectsBefore] = useState(() => draftOf(goal?.id, effects))
+  const [effectDraft, setEffectDraft] = useState<DraftEffect[]>(effectsBefore)
+  const fromActivities = average && source === 'activities'
   const [group, setGroup] = useState<'day' | 'week'>(avg?.group ?? 'day')
   const [combine, setCombine] = useState<'sum' | 'mean'>(avg?.combine ?? 'mean')
   const [fill, setFill] = useState(avg?.fill == null ? '' : String(avg.fill))
@@ -120,7 +125,7 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
       // A window for a goal measured by linked items, or an Average goal's (D3, D5).
       metric_window_weeks: !metricKind || average ? weeks : goal?.metric_window_weeks ?? 0,
       ...(average ? {
-        metric_source: source === 'habit' ? 'habit' : '', metric_habit_id: fromHabit ? habitId : null,
+        metric_source: source === 'habit' || source === 'activities' ? source : '', metric_habit_id: fromHabit ? habitId : null,
         metric_group: group, metric_combine: combine, metric_fill: fill === '' ? null : Number(fill),
         metric_direction: direction,
       } : goal && isAverageGoal(goal) ? { metric_group: '', metric_source: '', metric_habit_id: null } : {}),
@@ -135,8 +140,8 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
       }
       const withMeasure = { ...payload, ...(measurePicker && measureId ? { metric_measure_id: measureId } : {}),
         ...(picked && pickedAs ? { metric_unit: pickedAs.format === 'duration' ? DURATION_UNIT : pickedAs.unit } : {}) }
-      if (goal) await updateGoal(goal.id, withMeasure)
-      else await createGoal(withMeasure)
+      const id = goal ? (await updateGoal(goal.id, withMeasure), goal.id) : await createGoal(withMeasure)
+      if (fromActivities) await saveGoalEffects(id, effectDraft, effectsBefore)
       onClose()
     })())
   }
@@ -184,7 +189,8 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
         {average && (
           <div className="space-y-3" data-goal-average>
             <SegmentedControl label={t('Values')} value={source} onChange={(v) => { setSource(v); setError(undefined) }}
-              options={[{ id: 'entries', label: t('Entered by hand') }, { id: 'habit', label: t('From a habit') }]} />
+              options={[{ id: 'entries', label: t('Entered by hand') }, { id: 'habit', label: t('From a habit') }, { id: 'activities', label: t('From activities') }]} />
+            {fromActivities && <GoalEffectsField tasks={habits} value={effectDraft} onChange={setEffectDraft} />}
             {fromHabit && (
               <Field label={t('Habit')} error={error && !habitId ? error : undefined}>
                 <Select value={habitId} onChange={(e) => { setHabitId(e.target.value); setError(undefined) }} data-goal-habit>

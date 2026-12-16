@@ -5,7 +5,7 @@ import { db } from './db'
 import { logicalToday } from './dates'
 import { applyChanges } from './habitActions'
 import { type AmountChange } from './habitAmounts'
-import { amountText, planActivityLog } from './activities'
+import { servingOf, amountText, planActivityLog } from './activities'
 import { uuid } from './ids'
 import { getDeviceId, mutateMany, planTask, type Change } from './ops'
 import { t } from './i18n'
@@ -57,7 +57,7 @@ export async function logActivity(id: string, how?: AmountChange, opts: { date?:
   if (!activity) return null
   const today = opts.today ?? logicalToday()
   const tallies = await db.habitTallies.where('series_id').equals(id).toArray()
-  const change = how ?? { add: activity.habit_step && activity.habit_step > 0 ? activity.habit_step : 1 }
+  const change = how ?? { add: servingOf(activity) }
   const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? Date.now(), today)
   if (!plan) return null
   const unit = activity.habit_unit ?? ''

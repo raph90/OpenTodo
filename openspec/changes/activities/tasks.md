@@ -26,11 +26,11 @@
 
 ## 5. Screens
 
-- [ ] 5.1 Habits space tab switch (Habits, Activities) in the header actions, stored per device, routes `/habits/activities` and `/habits/activities/<id>`; test: switch, reload, the Activities tab shows
-- [ ] 5.2 Activities tab: rows (serving, effects line, today's total), tap logs, long press / right-click / context-menu key opens the amount dialog, Today and Yesterday totals editable, New activity, empty state with the guide link; tests for tap, amount and editing a total
-- [ ] 5.3 An activity's page: Last 4 weeks, Moves with effects editable in place and Add effect (counted measures and goals from activities only), daily bar chart, history by day, Edit and Delete in the menu; tests: add "+14 Takeaway spend", a deleted target shows Deleted
-- [ ] 5.4 Chip row on the Habits screen and the phone's Habits screen, absent without activities; "Log activity…" in `palette/registry.ts` with no shortcut; tests for both
-- [ ] 5.5 Goal form: Average source "From activities" with effects added in place; test creates ≤ 600 treat kcal a day from Chocolate and Takeaway
+- [x] 5.1 Habits space tab switch (Habits, Activities) in the header actions, stored per device, routes `/habits/activities` and `/habits/activities/<id>`; test: switch, reload, the Activities tab shows
+- [x] 5.2 Activities tab: rows (serving, effects line, today's total), tap logs, long press / right-click / context-menu key opens the amount dialog, Today and Yesterday totals editable, New activity, empty state with the guide link; tests for tap, amount and editing a total
+- [x] 5.3 An activity's page: Last 4 weeks, Moves with effects editable in place and Add effect (counted measures and goals from activities only), daily bar chart, history by day, Edit and Delete in the menu; tests: add "+14 Takeaway spend", a deleted target shows Deleted
+- [x] 5.4 Chip row on the Habits screen and the phone's Habits screen, absent without activities; "Log activity…" in `palette/registry.ts` with no shortcut; tests for both
+- [x] 5.5 Goal form: Average source "From activities" with effects added in place; test creates ≤ 600 treat kcal a day from Chocolate and Takeaway
 - [ ] 5.6 Stories for the new components; `make ui-lint`; `make shots` of the Activities tab, an activity's page, the chip row and the goal form at 1280 and 390, light and dark; ui-reviewer findings fixed; chrome stays 2 rows and one vertical scroller (`budget.json`)
 
 ## 6. Assistant, REST, CLI

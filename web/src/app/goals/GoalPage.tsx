@@ -218,7 +218,7 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm entries={entries} measures={model.measures} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm entries={entries} measures={model.measures} effects={model.effects} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

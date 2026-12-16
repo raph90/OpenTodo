@@ -5,6 +5,7 @@
 // own item lists, so the two cannot drift; a guard test checks it.
 import { openTaskDialog } from '../task-detail/taskDialogs'
 import { openHabitForm } from '../habits/habitFormStore'
+import { openLogActivity } from '../habits/activities/logActivityStore'
 import { logicalToday } from '../../lib/dates'
 import { createLabel } from '../../lib/labels'
 import { createProject, detachOccurrence, unparkTask } from '../../lib/ops'
@@ -173,7 +174,7 @@ const ROUTES: RouteCommand[] = translatedList<RouteCommand, 'label'>([
 export const COMMAND_FEATURES: Readonly<Record<string, FeatureId>> = {
   'go:daily-note': 'notes', 'new:note': 'notes', 'new:voice-note': 'notes',
   'new:frame': 'calendar', 'new:slot': 'calendar', 'replan:day': 'calendar',
-  'go:habits': 'habits', 'habit:new': 'habits',
+  'go:habits': 'habits', 'habit:new': 'habits', 'activity:log': 'habits',
   'task:focus': 'focus',
   'routine:run': 'routines', 'routine:describe': 'routines', 'routine:describe-setup': 'routines', 'note:run-routine': 'routines',
   'task:location': 'locations',
@@ -504,6 +505,9 @@ export function commands(ctx: PaletteContext): Command[] {
     ...(ctx.habits ? [
       { id: 'go:habits', label: t('Go to Habits'), icon: 'leaf' as const, shortcut: keysOf('go.habits'), keywords: 'habits streak routine daily tracker', run: () => navigate({ view: 'habits' }) },
       { id: 'habit:new', label: t('New habit'), icon: 'leaf' as const, keywords: 'habit create start tracker daily', run: () => openHabitForm() },
+      // No default keys (activities D6).
+      { id: 'activity:log', label: t('Log activity…'), icon: 'activity' as const, keywords: 'activity log takeaway snack track amount',
+        run: () => { setTimeout(openLogActivity, 0) } },
     ] : []),
     // Today's closed list (today-closed-list D5, D6): no default keys.
     { id: 'today:log-win', label: t('Log a win'), icon: 'party-popper', keywords: 'done today completed logged win record unplanned',
