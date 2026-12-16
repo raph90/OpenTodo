@@ -37,6 +37,7 @@ var contentArgs = map[string]struct {
 	entity string
 	fields []string
 	create bool
+	as     map[string]string // an argument stored under another field's name
 }{
 	"create_tasks":   {list: "items", entity: "task", fields: []string{"title", "description", "location"}, create: true},
 	"update_tasks":   {list: "updates", entity: "task", fields: []string{"title", "description", "location"}},
@@ -58,7 +59,10 @@ var contentArgs = map[string]struct {
 	// Measures (measures D7); record_measure's note is sealed by encryptReading,
 	// for the reading id it chooses (its id argument names the measure).
 	"create_measure": {entity: "measure", fields: []string{"title", "unit", "auto_match"}, create: true},
-	"update_note":    {entity: "note", fields: []string{"title", "description"}},
+	// Activities (activities D7): a task whose unit is habit_unit. log_activity
+	// takes an id on an encrypted account, from list_activities.
+	"create_activity": {entity: "task", fields: []string{"title", "unit"}, create: true, as: map[string]string{"unit": "habit_unit"}},
+	"update_note":     {entity: "note", fields: []string{"title", "description"}},
 }
 
 // displayTools are the MCP Apps display tools (mcp-blocks), whose text content
@@ -231,7 +235,11 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 			if !ok {
 				continue
 			}
-			v, err := crypt.Seal(d.key, spec.entity, id, f, s)
+			field := f
+			if as, ok := spec.as[f]; ok {
+				field = as
+			}
+			v, err := crypt.Seal(d.key, spec.entity, id, field, s)
 			if err != nil {
 				return err
 			}
@@ -299,7 +307,7 @@ func (d *decrypter) row(ctx context.Context, entity, id string) map[string]json.
 		d.rows[entity] = m
 		var list []map[string]json.RawMessage
 		switch entity {
-		case "task", "project", "label", "section", "field", "note":
+		case "task", "project", "label", "section", "field", "note", "goal":
 			var out map[string][]map[string]json.RawMessage
 			if d.c.getJSON(ctx, "/"+entity+"s", &out) == nil {
 				list = out[entity+"s"]
@@ -457,6 +465,16 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		all = d.replace(ctx, u, "title", "measure", id, "title") && all
 		if _, ok := u["unit"]; ok {
 			all = d.replace(ctx, u, "unit", "measure", id, "unit") && all
+		}
+	case obj["target_kind"] != nil && obj["target_id"] != nil && u["title"] != nil: // an activity's effect: its target's name
+		target, _ := obj["target_id"].(string)
+		if kind, _ := obj["target_kind"].(string); kind == "measure" || kind == "goal" {
+			all = d.replace(ctx, u, "title", kind, target, "title") && all
+		}
+	case obj["serving"] != nil && u["title"] != nil: // an activity (list_activities, log_activity, create_activity)
+		all = d.replace(ctx, u, "title", "task", id, "title") && all
+		if _, ok := u["unit"]; ok {
+			all = d.replace(ctx, u, "unit", "task", id, "habit_unit") && all
 		}
 	case obj["measure_id"] != nil && obj["new_value"] != nil && u["title"] != nil: // record_measure's answer
 		mid, _ := obj["measure_id"].(string)

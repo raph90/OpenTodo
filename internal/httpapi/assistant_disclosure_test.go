@@ -46,6 +46,8 @@ func TestDisclosureCoversEveryReadTool(t *testing.T) {
 		"list_objectives": "",
 		// Not offered in the app either (measures D7).
 		"list_measures": "", "get_measure": "",
+		// Nor activities (activities D7).
+		"list_activities": "",
 		// Not offered in the app either (calendar-event-edits D8): the disclosure does not name event titles.
 		"list_calendar_events": "",
 	}

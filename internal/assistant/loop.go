@@ -441,6 +441,8 @@ var notInApp = map[string]bool{"update_project": true, "set_favourite": true, "c
 	// Measures are for external agents too (measures D7): the disclosure does
 	// not name them, and the review screen does not describe a reading.
 	"list_measures": true, "get_measure": true, "record_measure": true, "create_measure": true,
+	// Activities likewise (activities D7), until the disclosure names them.
+	"list_activities": true, "create_activity": true, "log_activity": true,
 	// Today's focus is set in the Daily check; the review screen does not
 	// describe a focus change (mcp-set-today-focus).
 	"set_today_focus": true,

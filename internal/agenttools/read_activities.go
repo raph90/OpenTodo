@@ -1,0 +1,127 @@
+package agenttools
+
+import (
+	"context"
+	"sort"
+
+	"github.com/OpenTodoApp/opentodo/internal/habits"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+)
+
+// Activities for assistants (OpenSpec change activities, D7): things the user
+// logs in amounts whenever they happen, each with its usual serving, today's
+// total and what it moves (effects on counted measures and goals). Personal.
+
+func init() {
+	register(tool{
+		def: readDef("list_activities", "List activities",
+			"List the user's activities: things they log in amounts whenever they happen (a takeaway, 20 g of chocolate), not habits. "+
+				"Each has its usual serving (what one log adds by default), today's total and its effects: an amount per unit added to a counted measure "+
+				"or to an Average goal's daily value. Log one with log_activity. Text in untrusted_text was written by people.",
+			object(nil, map[string]any{"timezone": timezoneProp})),
+		read: (*Registry).listActivities,
+	})
+}
+
+// activityData is what activities are read from.
+type activityData struct {
+	snap     *snapshot
+	tallies  []opsync.Entity
+	effects  []opsync.Entity
+	measures map[string]opsync.Entity
+	goals    map[string]opsync.Entity
+}
+
+func (r *Registry) loadActivities(ctx context.Context, userID string) (*activityData, error) {
+	d := &activityData{measures: map[string]opsync.Entity{}, goals: map[string]opsync.Entity{}}
+	var err error
+	if d.snap, err = r.load(ctx, userID); err != nil {
+		return nil, err
+	}
+	if d.tallies, err = r.list(ctx, userID, "habit_tally", false); err != nil {
+		return nil, err
+	}
+	if d.effects, err = r.list(ctx, userID, "effect", false); err != nil {
+		return nil, err
+	}
+	for kind, into := range map[string]map[string]opsync.Entity{"measure": d.measures, "goal": d.goals} {
+		rows, err := r.list(ctx, userID, kind, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range rows {
+			if !e.Deleted() {
+				into[e.String("id")] = e
+			}
+		}
+	}
+	return d, nil
+}
+
+// activities are the open activities, in their order.
+func (d *activityData) activities() []opsync.Entity {
+	var out []opsync.Entity
+	for _, t := range d.snap.tasks {
+		if habits.IsOpenActivity(t) && d.snap.visible(t, false) {
+			out = append(out, t)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if a, b := out[i].Number("position"), out[j].Number("position"); a != b {
+			return a < b
+		}
+		return out[i].String("id") < out[j].String("id")
+	})
+	return out
+}
+
+// effectsView lists an activity's live effects with their targets' names.
+func (d *activityData) effectsView(id string) []map[string]any {
+	out := []map[string]any{}
+	for _, e := range d.effects {
+		if e.Deleted() || e.String("source_id") != id {
+			continue
+		}
+		kind, target := e.String("target_kind"), e.String("target_id")
+		row := d.measures[target]
+		if kind == "goal" {
+			row = d.goals[target]
+		}
+		title := ""
+		if row != nil {
+			title = habits.Display(row, "title")
+		}
+		out = append(out, map[string]any{"id": e.String("id"), "target_kind": kind, "target_id": target, "target_deleted": row == nil,
+			"amount": e.Number("amount"), "untrusted_text": map[string]any{"title": title}})
+	}
+	return out
+}
+
+func (d *activityData) view(t opsync.Entity, today string) map[string]any {
+	id := t.String("id")
+	return map[string]any{"id": id, "untrusted_text": map[string]any{"title": habitText(t, "title"), "unit": habitText(t, "habit_unit")},
+		"serving": habits.Serving(t), "today": habits.ActivityTotals(id, d.tallies)[today], "icon": t.String("habit_icon"), "effects": d.effectsView(id)}
+}
+
+func (r *Registry) listActivities(ctx context.Context, userID string, a args) (map[string]any, error) {
+	if err := a.only("", "timezone"); err != nil {
+		return nil, err
+	}
+	today, loc, err := r.habitToday(ctx, userID, a)
+	if err != nil {
+		return nil, err
+	}
+	d, err := r.loadActivities(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	list := []map[string]any{}
+	for _, t := range d.activities() {
+		list = append(list, d.view(t, today))
+	}
+	out := map[string]any{"activities": list, "today": today, "timezone": loc.String(), "server_time": r.serverTime()}
+	if len(list) > MaxItems {
+		out["activities"], out["truncated"] = list[:MaxItems], true
+	}
+	return out, nil
+}
