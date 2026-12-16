@@ -113,3 +113,18 @@ it('queues only the edited field when another edit changed the reading underneat
   expect(await db.goalMetricEntries.get(id)).toMatchObject({ value: 150, note: 'Morning' })
   expect(await db.outbox.toArray()).toMatchObject([{ entityId: id, field: 'note' }])
 })
+
+it('deletes an automatic reading with an Undo (PR #78 review)', async () => {
+  const { MetricHistory } = await import('./MetricHistory')
+  const { bulkToast } = await import('../bulk/toastStore')
+  const id = await createGoal({ title: 'Inbox', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_target: 0 })
+  const entryId = await logGoalMetric((await db.goals.get(id))!, '2026-01-31', 7)
+  const goal = (await db.goals.get(id))!
+  const entry = (await db.goalMetricEntries.get(entryId))!
+  const r = await render(<MetricHistory goal={goal} entries={[entry]} today="2026-02-01" recordable={false} />)
+  const del = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Delete')!
+  await click(del)
+  await waitFor(async () => !!(await db.goalMetricEntries.get(entryId))?.deleted_at, 'deleted')
+  await waitFor(() => bulkToast()?.label === 'Deleted the reading' && !!bulkToast()?.undoId, 'an Undo toast')
+  await r.unmount()
+})

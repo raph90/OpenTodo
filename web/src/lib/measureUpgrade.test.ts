@@ -4,7 +4,7 @@ import { db, useDatabase } from './db'
 import { createGoal, logGoalMetric } from './goalActions'
 import { evaluateGoal, type GoalEvalContext } from './goals'
 import { goalEntries } from './measures'
-import { measureIdOfGoal, planMeasureUpgrade, upgradeGoalMeasures } from './measureUpgrade'
+import { measureIdOfGoal, planMeasureUpgrade, upgradeGoalMeasures, upgradeStamp } from './measureUpgrade'
 import { mutateMany } from './ops'
 
 const TODAY = '2026-06-30'
@@ -69,6 +69,18 @@ describe('the upgrade of goals with their own entries (measures D3)', () => {
     await upgradeGoalMeasures()
     expect((await db.goalMetricEntries.get('old-client'))?.measure_id).toBe(measureIdOfGoal(save))
     expect((await scores()).Save.progress).toBeCloseTo(0.25)
+  })
+
+  it('an offline device upgrading later never brings back a deleted or renamed measure (PR #78 review)', async () => {
+    const save = await createGoal({ ...base, title: 'Save', metric_kind: 'total', metric_start: 0, metric_target: 100 })
+    const before = (await db.goals.get(save))!
+    const entries = await db.goalMetricEntries.toArray()
+    await upgradeGoalMeasures()
+    const id = measureIdOfGoal(save)
+    await mutateMany([{ entity: 'measure', entityId: id, patch: { title: 'Savings pot', deleted_at: 1 } }])
+    // Device B still has the goal without a measure and upgrades it now.
+    await mutateMany(planMeasureUpgrade([before], entries).filter((c) => c.entity !== 'goal_metric_entry'), { stampAt: upgradeStamp(before) })
+    expect(await db.measures.get(id)).toMatchObject({ title: 'Savings pot', deleted_at: 1 })
   })
 
   it('converges when two devices upgrade the same goal offline', async () => {

@@ -4,6 +4,7 @@
 // in internal/measures runs the same measures.vectors.json.
 import { parseDuration, formatMinutes } from './duration'
 import { habitNumberSeries, parseHabitRef } from './habitNumbers'
+import { DURATION_UNIT } from './goals'
 import type { HabitOptions } from './habits'
 import type { Goal, GoalMetricEntry, Measure, Task } from './types'
 
@@ -229,4 +230,19 @@ export function shownAs(m: Pick<Measure, 'kind' | 'unit' | 'format' | 'places' |
   if (m.auto_source === 'share7') return { unit: '', format: 'percent', places: 0 }
   if (m.auto_source === 'minutes7') return { unit: '', format: 'duration', places: 0 }
   return { unit: m.auto_source === 'since' ? 'days' : m.unit, format: 'number', places: 0 }
+}
+
+/**
+ * Goals as they read: a goal on a measure shows the measure's current unit and
+ * format (PR #78 review), so changing the measure changes its goals at once.
+ */
+export function withMeasureUnits(goals: readonly Goal[], measures: readonly Measure[]): Goal[] {
+  const byId = new Map(measures.filter((m) => !m.deleted_at).map((m) => [m.id, m]))
+  return goals.map((g) => {
+    const m = g.metric_measure_id ? byId.get(g.metric_measure_id) : undefined
+    if (!m) return g
+    const as = shownAs(m)
+    const unit = as.format === 'duration' ? DURATION_UNIT : as.unit
+    return unit === g.metric_unit ? g : { ...g, metric_unit: unit }
+  })
 }

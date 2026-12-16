@@ -383,6 +383,11 @@ export interface MutateOptions {
    * the value cap goes as its document alone instead of being refused (note-text-byte-cap D3).
    */
   docAlone?: boolean
+  /**
+   * A fixed past timestamp for a create-only migration (measures review): every
+   * device writes the same ops at the same time, so any edit made since wins.
+   */
+  stampAt?: number
 }
 
 /** The op device of a batch with this origin. */
@@ -504,7 +509,7 @@ export async function mutateMany(changes: Change[], opts: MutateOptions = {}): P
   changes = [...changes, ...(await reminderFollowUps(changes))]
   if (!changes.some((c) => Object.keys(c.patch).length > 0)) return
   const rt = await richTextFor(changes)
-  const ts = hlcNow()
+  const ts = opts.stampAt && opts.stampAt > 0 ? opts.stampAt : hlcNow()
   await db.transaction('rw', mutationTables(), async () => {
     if (rt) {
       changes = await withNotePairs(rt, changes, ts, device, opts.docAlone === true)

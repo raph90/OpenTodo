@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import vectors from './measures.vectors.json'
-import { formatMeasure, isHabitNumber, measureValueAt, parseMeasure, readingsOf } from './measures'
-import type { GoalMetricEntry, Measure } from './types'
+import { formatMeasure, isHabitNumber, measureValueAt, parseMeasure, readingsOf, withMeasureUnits } from './measures'
+import type { Goal, GoalMetricEntry, Measure } from './types'
 
 const entry = (over: Partial<GoalMetricEntry>, i = 0): GoalMetricEntry => ({
   id: `e${i}`, goal_id: '', date: null, value: 0, note: '', measure_id: 'm', mode: '', position: 0,
@@ -68,5 +68,18 @@ describe('readingsOf', () => {
   it('gives a habit number no entries', () => {
     expect(isHabitNumber('habit:t1:streak')).toBe(true)
     expect(readingsOf({ ...goal, metric_measure_id: 'habit:t1:streak' }, entries, [])).toEqual([])
+  })
+})
+
+describe('withMeasureUnits (PR #78 review)', () => {
+  const goal = (over: Partial<Goal>) => ({ id: 'g', title: 'Sleep', metric_unit: 'min', metric_measure_id: 'm', deleted_at: null, ...over }) as Goal
+  const measure = (over: Partial<Measure>) => ({ id: 'm', kind: 'read', unit: 'min', format: 'number', places: 0, auto_source: '', deleted_at: null, ...over }) as Measure
+  it('reads a goal in its measure\'s current unit and format', () => {
+    expect(withMeasureUnits([goal({})], [measure({ format: 'duration', unit: '' })])[0].metric_unit).toBe('h:mm')
+    expect(withMeasureUnits([goal({})], [measure({ unit: 'kg' })])[0].metric_unit).toBe('kg')
+    const same = goal({})
+    expect(withMeasureUnits([same], [measure({})])[0]).toBe(same)
+    expect(withMeasureUnits([goal({ metric_measure_id: 'habit:x:streak' })], [measure({ unit: 'kg' })])[0].metric_unit).toBe('min')
+    expect(withMeasureUnits([goal({})], [measure({ unit: 'kg', deleted_at: 1 })])[0].metric_unit).toBe('min')
   })
 })

@@ -75,6 +75,11 @@ export function planMeasureUpgrade(goals: readonly Goal[], entries: readonly Goa
   return changes
 }
 
+/** When a goal's upgrade writes are stamped: just after the goal's creation op. */
+export function upgradeStamp(goal: Pick<Goal, 'created_at' | '_clock'>): number {
+  return Math.max(goal._clock?.created_at?.ts ?? goal.created_at, 0) + 1
+}
+
 let running: Promise<void> | null = null
 resettable('measureUpgrade', () => { running = null })
 
@@ -82,8 +87,16 @@ resettable('measureUpgrade', () => { running = null })
 export function upgradeGoalMeasures(): Promise<void> {
   running ??= (async () => {
     const [goals, entries] = await Promise.all([db.goals.toArray(), db.goalMetricEntries.toArray()])
-    const changes = planMeasureUpgrade(goals, entries)
-    if (changes.length) await mutateMany(changes)
+    // A goal's measure and its link are stamped just after the goal was created, the
+    // same on every device: an offline device upgrading later never overrides an edit
+    // or delete made since. Tagging entries is plain (a newer entry's own write).
+    for (const goal of goals) {
+      const changes = planMeasureUpgrade([goal], entries)
+      const tags = changes.filter((c) => c.entity === 'goal_metric_entry')
+      const made = changes.filter((c) => c.entity !== 'goal_metric_entry')
+      if (made.length) await mutateMany(made, { stampAt: upgradeStamp(goal) })
+      if (tags.length) await mutateMany(tags)
+    }
   })().finally(() => { running = null })
   return running
 }

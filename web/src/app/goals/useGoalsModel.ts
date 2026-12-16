@@ -2,7 +2,7 @@
 // entries, tasks, projects and labels through lib hooks and evaluates progress offline.
 import { useEffect, useMemo } from 'react'
 import { useAllLabels, useAllProjects, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows, useMeasureRows } from '../../lib/localData'
-import { goalEntries } from '../../lib/measures'
+import { goalEntries, withMeasureUnits } from '../../lib/measures'
 import { needsUpgrade, upgradeGoalMeasures } from '../../lib/measureUpgrade'
 import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
@@ -12,10 +12,12 @@ import { useHabitOptions } from '../habits/useHabitOptions'
 const EMPTY_TASKS: Task[] = []
 
 export function useGoalsModel(today: string) {
-  const goals = useGoalRows()
+  const goalRows = useGoalRows()
   const links = useGoalLinkRows()
   const rawEntries = useGoalMetricEntryRows()
   const measures = useMeasureRows()
+  // A goal on a measure reads in the measure's current unit and format.
+  const goals = useMemo(() => withMeasureUnits(goalRows, measures), [goalRows, measures])
   // Each goal reads its measure's readings (measures D1); the scorers select them by goal_id.
   // A goal that kept its own entries gets a measure made from them (measures D3).
   const upgrade = needsUpgrade(goals, rawEntries)
