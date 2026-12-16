@@ -470,6 +470,16 @@ ot log choc 45g --date yesterday             # an amount on an earlier day
 
 A name matches an activity's name or the start of a word in it; more than one match, or none, exits 2 and logs nothing. On an encrypted account, log by id. `ot log` writes, so `--dry-run`, `--read-only` and token scope apply. See [Activities](activities.md).
 
+## Stats
+
+```sh
+ot stats                                     # stats with their level, band and change over 4 weeks
+ot stats --weeks 1                           # the change over 1 week (1, 4 or 12)
+ot stats nutrition                           # one stat: its effects, what moved it by day and the drift
+```
+
+A name matches a stat's name or the start of a word in it; on an encrypted account, use the id from `ot stats --json`. Stats are made and changed in the app. See [Stats](stats.md).
+
 ## Issue connections
 
 Your [issue import](issue-import.md) connections, once the server owner has turned the feature on:

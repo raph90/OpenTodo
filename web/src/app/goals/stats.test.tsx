@@ -7,6 +7,8 @@ import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { setHabitsOn } from '../../lib/habitPrefs'
+import { loadHelp } from '../../lib/help'
+import { useHelpRequest } from '../../lib/helpRequest'
 import { mutate, resetDeviceId } from '../../lib/ops'
 import { addStatEffect, createStat } from '../../lib/statActions'
 import { click, render, type, waitFor } from '../../ui/test-utils'
@@ -115,4 +117,20 @@ it('an activity moves a stat: −3 Nutrition on Pizza, then one logged (3.4)', a
   const tab = await render(<GoalsScreen tab="stats" />)
   await waitFor(() => q(`[data-stat-row="${nutrition}"] [data-stat-level]`)?.textContent === '47', 'Nutrition 47')
   await tab.unmount()
+})
+
+it('opens the Stats guide from the tab and from a stat\'s page (5.1)', async () => {
+  const { bundle } = await loadHelp()
+  expect(bundle.screens['goals/stats']?.page).toBe('stats')
+  let asked: string | undefined
+  function Probe() { asked = useHelpRequest()?.screen; return null }
+  const id = await createStat({ title: 'Focus' })
+  for (const ui of [<GoalsScreen key="tab" tab="stats" />, <GoalsScreen key="page" tab="stats" stat={id} />]) {
+    asked = undefined
+    const r = await render(<><Probe />{ui}</>)
+    await waitFor(() => !!q('button[data-help-screen="goals/stats"]'), 'the Help action')
+    await click(q('button[data-help-screen="goals/stats"]')!)
+    await waitFor(() => asked === 'goals/stats', 'the guide asked for')
+    await r.unmount()
+  }
 })

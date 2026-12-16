@@ -55,7 +55,7 @@ Goals saved as **Average of entries**, **Running average** or **Daily rating** r
 
 ## Goals space and trackers
 
-- **Goals space**: open from the sidebar space switch to see active goals, their progress, dates and pace, or open any goal's dashboard. Its **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
+- **Goals space**: open from the sidebar space switch to see active goals, their progress, dates and pace, or open any goal's dashboard. Its **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). Its **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
 - **Today trackers**: enable **Pin tracker to Today** on a goal to show a compact progress tracker on Today.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 

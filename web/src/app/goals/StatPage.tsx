@@ -63,7 +63,7 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
 
   return (
     <PageBody width="wide" data-stat-page={id}>
-      <PageHeader title={stat.title} back={back} help="stats"
+      <PageHeader title={stat.title} back={back} help="goals/stats"
         overflow={(
           <>
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-stat-edit />

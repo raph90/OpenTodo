@@ -97,7 +97,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
       <PageBody width="wide" data-stats-page>
         <PageHeader
           title={t('Stats')}
-          help="stats"
+          help="goals/stats"
           actions={(
             <div className="flex items-center gap-2">
               {tabs}

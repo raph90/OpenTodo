@@ -29,6 +29,6 @@
 
 ## 5. Docs and checks
 
-- [ ] 5.1 `docs/stats.md` and `docs/goals-stats-measures.md` (D6), each under 600 words; one line each in `goals.md`, `habits.md`, `activities.md`, `mcp.md`, `cli.md`; `api.md` rows; test: `?` on the Stats tab opens the guide; `make docs` and `make docs-check` pass
-- [ ] 5.2 Changelog fragment `changelog.d/Added/stats.md` and a `fork/CHANGES.md` row; `node scripts/i18n/extract.mjs --write`
+- [x] 5.1 `docs/stats.md` and `docs/goals-stats-measures.md` (D6), each under 600 words; one line each in `goals.md`, `habits.md`, `activities.md`, `mcp.md`, `cli.md`; `api.md` rows; test: `?` on the Stats tab opens the guide; `make docs` and `make docs-check` pass
+- [x] 5.2 Changelog fragment `changelog.d/Added/stats.md` and a `fork/CHANGES.md` row; `node scripts/i18n/extract.mjs --write`
 - [ ] 5.3 `npm test` and `npm run build` in `web/`, `go test ./...`, `make check` pass

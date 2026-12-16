@@ -71,7 +71,7 @@ export function StatsTab({ stats, weeks, onNew }: { stats: readonly StatView[]; 
         control={(
           <div className="flex gap-2">
             <Button size="sm" variant="primary" onClick={onNew}>{t('New stat')}</Button>
-            <Button size="sm" variant="ghost" onClick={(e) => openHelp('stats', e.currentTarget)}>{t('How stats work')}</Button>
+            <Button size="sm" variant="ghost" onClick={(e) => openHelp('goals/stats', e.currentTarget)}>{t('How stats work')}</Button>
           </div>
         )} />
     )
