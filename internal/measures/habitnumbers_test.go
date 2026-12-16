@@ -25,26 +25,35 @@ func TestHabitNumberVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	var v struct {
-		HabitNumbers struct {
-			Rule, Due, Today, DoneFrom, DoneTo string
-			Records                            map[string]string
-			Cases                              []struct {
-				Name, Ref, Date string
-				Expect          float64
-			}
-		} `json:"habitNumbers"`
+		HabitNumbers       habitNumberFixture `json:"habitNumbers"`
+		HabitNumbersWeekly habitNumberFixture `json:"habitNumbersWeekly"`
 	}
 	if err := json.Unmarshal(b, &v); err != nil {
 		t.Fatal(err)
 	}
-	h := v.HabitNumbers
-	if len(h.Cases) == 0 {
-		t.Fatal("no cases")
+	for _, h := range []habitNumberFixture{v.HabitNumbers, v.HabitNumbersWeekly} {
+		if len(h.Cases) == 0 {
+			t.Fatal("no cases")
+		}
+		runHabitNumberFixture(t, h)
 	}
+}
+
+type habitNumberFixture struct {
+	Rule, Due, Today, DoneFrom, DoneTo string
+	Records                            map[string]string
+	Cases                              []struct {
+		Name, Ref, Date string
+		Expect          float64
+	}
+}
+
+func runHabitNumberFixture(t *testing.T, h habitNumberFixture) {
+	t.Helper()
 	const id = "series-1"
 	series := ent(map[string]any{"id": id, "recurrence": h.Rule, "due": map[string]string{"date": h.Due}, "habit": true, "completed_at": nil, "deleted_at": nil})
 	marks := map[string]string{}
-	for d := h.DoneFrom; d <= h.DoneTo; d = habits.AddDays(d, 1) {
+	for d := h.DoneFrom; d != "" && d <= h.DoneTo; d = habits.AddDays(d, 1) {
 		marks[d] = "done"
 	}
 	maps.Copy(marks, h.Records)

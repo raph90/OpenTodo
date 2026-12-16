@@ -72,6 +72,22 @@ func HabitFormat(series opsync.Entity, number string) (unit, format string, plac
 }
 
 // asOf is the habit's rows and tallies as they stood at the end of date.
+// occurrenceFrom is the first day on or after from the habit's rule schedules,
+// anchored at its real due date, so an interval habit keeps its phase.
+func occurrenceFrom(series opsync.Entity, realDue, from string) string {
+	r, ok := habits.Rule(series)
+	if !ok {
+		return from
+	}
+	for i := range 400 {
+		d := habits.AddDays(from, i)
+		if r.Scheduled(realDue, d) {
+			return d
+		}
+	}
+	return from
+}
+
 func asOf(ids map[string]bool, series opsync.Entity, tasks, tallies []opsync.Entity, date string) (opsync.Entity, []opsync.Entity, []opsync.Entity) {
 	rows := make([]opsync.Entity, 0, len(tasks))
 	for _, t := range tasks {
@@ -89,7 +105,7 @@ func asOf(ids map[string]bool, series opsync.Entity, tasks, tallies []opsync.Ent
 	if opsync.IsNull(series["due"]) || jsonInto(series["due"], &due) != nil || due.Date >= next {
 		s = opsync.Entity{}
 		maps.Copy(s, series)
-		s["due"] = opsync.JSONOf(map[string]string{"date": next})
+		s["due"] = opsync.JSONOf(map[string]string{"date": occurrenceFrom(series, due.Date, next)})
 	}
 	var ts []opsync.Entity
 	for _, x := range tallies {

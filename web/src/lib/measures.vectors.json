@@ -467,5 +467,38 @@
         "expect": 1
       }
     ]
+  },
+  "habitNumbersWeekly": {
+    "rule": "every week",
+    "due": "2026-12-14",
+    "today": "2026-12-15",
+    "doneFrom": "",
+    "doneTo": "",
+    "records": {
+      "2026-11-16": "done",
+      "2026-11-23": "done",
+      "2026-11-30": "done",
+      "2026-12-07": "done"
+    },
+    "cases": [
+      {
+        "name": "weekly: a streak midweek keeps the Monday phase",
+        "ref": "habit:series-1:streak",
+        "date": "2026-12-09",
+        "expect": 4
+      },
+      {
+        "name": "weekly: kept rate over four weeks, midweek",
+        "ref": "habit:series-1:rate:4",
+        "date": "2026-12-09",
+        "expect": 100
+      },
+      {
+        "name": "weekly: a streak on a kept Monday",
+        "ref": "habit:series-1:streak",
+        "date": "2026-11-30",
+        "expect": 3
+      }
+    ]
   }
 }

@@ -89,19 +89,20 @@ describe('a habit number\'s history', () => {
 })
 
 describe('habit number vectors (measures.vectors.json)', () => {
-  const v = vectors.habitNumbers
-  const rows: Task[] = [task({ id: 'series-1', habit: true, recurrence: v.rule, due: { date: v.due } })]
-  const marks: Record<string, string> = {}
-  for (let d = v.doneFrom; d <= v.doneTo; d = addDaysISO(d, 1)) marks[d] = 'done'
-  Object.assign(marks, v.records)
-  for (const [date, st] of Object.entries(marks)) {
-    if (st === 'none') continue
-    rows.push(task({ id: occurrenceId('series-1', date), series_id: 'series-1', due: { date }, completed_at: 100, skipped: st === 'skipped' || st === 'failed', failed: st === 'failed', tiny: st === 'tiny' }))
-  }
-  for (const c of v.cases) {
-    it(c.name, () => {
-      const s = habitNumberSeries(parseHabitRef(c.ref)!, rows, v.today)
-      expect(s.find((r) => r.date === c.date)?.value ?? null).toBe(c.expect)
-    })
+  for (const v of [vectors.habitNumbers, vectors.habitNumbersWeekly]) {
+    const rows: Task[] = [task({ id: 'series-1', habit: true, recurrence: v.rule, due: { date: v.due } })]
+    const marks: Record<string, string> = {}
+    for (let d = v.doneFrom; d && d <= v.doneTo; d = addDaysISO(d, 1)) marks[d] = 'done'
+    Object.assign(marks, v.records)
+    for (const [date, st] of Object.entries(marks)) {
+      if (st === 'none') continue
+      rows.push(task({ id: occurrenceId('series-1', date), series_id: 'series-1', due: { date }, completed_at: 100, skipped: st === 'skipped' || st === 'failed', failed: st === 'failed', tiny: st === 'tiny' }))
+    }
+    for (const c of v.cases) {
+      it(c.name, () => {
+        const s = habitNumberSeries(parseHabitRef(c.ref)!, rows, v.today)
+        expect(s.find((r) => r.date === c.date)?.value ?? null).toBe(c.expect)
+      })
+    }
   }
 })

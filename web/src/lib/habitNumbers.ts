@@ -4,7 +4,7 @@
 // at the end of that day; today's is exactly what the habit's page shows.
 import { addDaysISO } from './dateParts'
 import { habitValues } from './goalAverage'
-import { habitGoal, habitRowsOf, habitStats, measureUnit, type HabitOptions } from './habits'
+import { habitGoal, habitRowsOf, habitRule, habitStats, measureUnit, scheduled, type HabitOptions } from './habits'
 import { lineageOf } from './lineage'
 import { isRecordOf, recordDate } from './recurring'
 import { keptRate } from './trends'
@@ -53,13 +53,26 @@ export function habitNumberMeasure(series: Task, ref: HabitRef): Pick<Measure, '
   }
 }
 
+/** The first day on or after `from` the habit's rule schedules, anchored at its real due date. */
+function occurrenceFrom(series: Task, from: string): string {
+  const rule = habitRule(series)
+  if (!rule) return from
+  for (let i = 0; i < 400; i++) {
+    const d = addDaysISO(from, i)
+    if (scheduled(rule, series.due?.date ?? null, d)) return d
+  }
+  return from
+}
+
 /** The rows and tallies of a habit as they stood at the end of `date`. */
 function asOf(series: Task, ids: readonly string[], rows: readonly Task[], tallies: readonly HabitTally[], date: string): { series: Task; rows: Task[]; tallies: HabitTally[] } {
   // Records after that day, of any piece of the habit's lineage, had not happened yet.
   const kept = rows.filter((t) => !(ids.some((id) => isRecordOf(id, t)) && (recordDate(t) ?? '') > date))
   const next = addDaysISO(date, 1)
-  // The current occurrence then was after that day: the next day, or the real one if earlier.
-  const due = series.due?.date && series.due.date < next ? series.due : { ...(series.due ?? { date: next }), date: next }
+  // The current occurrence then was after that day: the real one if earlier, else the
+  // first day the rule schedules from the next day on, in the rule's phase (an
+  // `every week` habit anchored on Monday stays on Mondays).
+  const due = series.due?.date && series.due.date < next ? series.due : { ...(series.due ?? { date: next }), date: occurrenceFrom(series, next) }
   return { series: { ...series, due } as Task, rows: kept, tallies: tallies.filter((x) => (x.date ?? '') <= date) }
 }
 
