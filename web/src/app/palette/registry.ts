@@ -505,9 +505,7 @@ export function commands(ctx: PaletteContext): Command[] {
     ...(ctx.habits ? [
       { id: 'go:habits', label: t('Go to Habits'), icon: 'leaf' as const, shortcut: keysOf('go.habits'), keywords: 'habits streak routine daily tracker', run: () => navigate({ view: 'habits' }) },
       { id: 'habit:new', label: t('New habit'), icon: 'leaf' as const, keywords: 'habit create start tracker daily', run: () => openHabitForm() },
-      // No default keys (activities D6).
-      { id: 'activity:log', label: t('Log activity…'), icon: 'activity' as const, keywords: 'activity log takeaway snack track amount',
-        run: () => { setTimeout(openLogActivity, 0) } },
+      { id: 'activity:log', label: t('Log activity…'), icon: 'activity' as const, keywords: 'activity log takeaway snack track amount', run: () => { setTimeout(openLogActivity, 0) } }, // no keys (activities D6)
     ] : []),
     // Today's closed list (today-closed-list D5, D6): no default keys.
     { id: 'today:log-win', label: t('Log a win'), icon: 'party-popper', keywords: 'done today completed logged win record unplanned',

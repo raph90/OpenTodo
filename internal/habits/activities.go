@@ -94,7 +94,7 @@ func MatchActivity(name string, tasks []opsync.Entity) (match opsync.Entity, amb
 			exact = append(exact, t)
 		}
 		hit := strings.HasPrefix(title, q)
-		for _, w := range strings.Fields(title) {
+		for w := range strings.FieldsSeq(title) {
 			hit = hit || strings.HasPrefix(w, q)
 		}
 		if hit {

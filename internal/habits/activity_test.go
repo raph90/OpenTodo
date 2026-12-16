@@ -2,6 +2,7 @@ package habits
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 
@@ -47,17 +48,13 @@ func TestPlanActivityLog(t *testing.T) {
 			found := false
 			for _, r := range rows {
 				if r.String("id") == w.ID {
-					for k, v := range w.Patch {
-						r[k] = v
-					}
+					maps.Copy(r, w.Patch)
 					found = true
 				}
 			}
 			if !found {
 				r := opsync.Entity{"id": opsync.JSONOf(w.ID)}
-				for k, v := range w.Patch {
-					r[k] = v
-				}
+				maps.Copy(r, w.Patch)
 				rows = append(rows, r)
 			}
 		}

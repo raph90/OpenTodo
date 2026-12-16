@@ -8,6 +8,7 @@ import type { Effect, Goal, Measure, Task } from '../../../lib/types'
 import { Button, Input, Select } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
+import { composing } from '../../../lib/composeKey'
 import { readSigned } from './readSigned'
 import { activityGoals, countedMeasures, targetName } from './effectText'
 
@@ -25,7 +26,7 @@ function AmountCell({ effect }: { effect: Effect }) {
     if (n !== effect.amount) act(updateEffect(effect.id, { amount: n }))
   }
   return <Input aria-label={t('Amount per unit')} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={save}
-    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24" data-effect-amount={effect.id} />
+    onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24" data-effect-amount={effect.id} />
 }
 
 export function EffectsEditor(p: Props) {
