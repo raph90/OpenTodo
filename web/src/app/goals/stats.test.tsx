@@ -253,6 +253,21 @@ it('shows Gym frequency on the habit page', async () => {
   await page.unmount()
 })
 
+it('scores a failed habit immediately and removes the penalty on correction', async () => {
+  const date = '2026-02-01'
+  await mutate('task', 'walk', { title: 'Walk', habit: true, recurrence: 'every day', due: { date: '2026-02-02' }, created_at: Date.now() })
+  const id = await createStat({ title: 'Fitness', baseline: 60 })
+  await addStatEffect(id, { kind: 'habit', id: 'walk' }, { trigger: 'missed', amount: -4 })
+  const record = occurrenceId('walk', date)
+  await mutate('task', record, { series_id: 'walk', due: { date }, completed_at: Date.now(), skipped: true, failed: true })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => q('[data-stat-level]')?.textContent === '56', 'today’s penalty')
+  expect(q('[data-effect-rule]')?.textContent).toContain('failed')
+  await mutate('task', record, { failed: false })
+  await waitFor(() => q('[data-stat-level]')?.textContent === '60', 'excused skip')
+  await page.unmount()
+})
+
 it('opens shared subtrees only on the chosen path', async () => {
   const leaf = await createStat({ title: 'Steps' })
   const shared = await createStat({ title: 'Movement', kind: 'composite' })

@@ -25333,6 +25333,7 @@
     "web/src/app/PublicLinksSection.tsx"
   ],
   "failed": [
+    "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/habitText.ts"
   ],
   "failed at step {n}": [
@@ -25690,7 +25691,6 @@
     "web/src/app/RemindersField.tsx"
   ],
   "missed": [
-    "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/habitText.ts"
   ],
   "missing pattern after \"every\"": [

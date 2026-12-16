@@ -66,7 +66,7 @@ An effect SHALL be able to target a stat. Its amount SHALL be the points it adds
 | An activity | none | amount logged that day ÷ usual serving × points |
 | A habit | done | points for a done day. For an amount habit: × that day's amount ÷ its daily target, so half the target gives half the points |
 | A habit | tiny | points for a tiny day. With no tiny effect, a tiny day SHALL get half of done's points |
-| A habit | missed | points on the day after a due day ended not done and not skipped, as the habit's own streak decides it |
+| A habit | failed | points on the date explicitly marked failed, or the next day for an unattended due day. A skip is excused. |
 | A task | none | points on the day it is completed |
 | A label or a project | done | points for each of its tasks completed that day |
 | A label or a project | overdue | points for each of its open tasks that is overdue that day |
@@ -89,7 +89,7 @@ Rules:
 - **THEN** Nutrition takes −2.25 and reads 47.75
 
 #### Scenario: A missed call
-- **WHEN** Family has "Call mum, missed −2" and Call mum is due on Sunday, and Sunday ends with no call
+- **WHEN** Family has "Call mum, failed −2" and Call mum is due on Sunday, and Sunday ends with no call
 - **THEN** Family takes −2 on Monday
 
 #### Scenario: A skipped day
@@ -472,6 +472,13 @@ The stat form SHALL offer Composite as a kind when creating. A composite's page 
 #### Scenario: Unknown stat
 - **WHEN** a client asks `GET /api/v1/stats/{id}` for an id that is not one of its stats
 - **THEN** it gets 404
+
+### Requirement: Immediate failed habit effects
+A habit effect labelled failed SHALL apply once on the date explicitly marked failed. Unmarked missed days SHALL apply the next day. Skips SHALL have no effect.
+
+#### Scenario: Immediate failed habit effects
+- **WHEN** a habit with a −2 failure effect is marked failed today
+- **THEN** the stat loses two points today and undoing the mark removes that penalty.
 
 ### Requirement: Foldable core stats
 The Stats tab SHALL label top-level stats Core stats and nest members under every composite they belong to. Each composite with members SHALL fold independently without changing chart selection.
