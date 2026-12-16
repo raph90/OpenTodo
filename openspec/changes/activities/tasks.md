@@ -35,9 +35,9 @@
 
 ## 6. Assistant, REST, CLI
 
-- [ ] 6.1 MCP `list_activities`, `create_activity`, `log_activity` (D7), in `notInApp`; goldens and tool counts updated; tests: log by name, ambiguous name, future date refused, encrypted account refuses names; `go test ./internal/agenttools ./internal/mcp` passes
-- [ ] 6.2 REST routes in `internal/httpapi/activities.go` with signed-in policy, agent route through `log_activity`, demo write budget, OpenAPI examples; tests: log by name 201, no session 401, unknown name 404, zero 400; `go test ./internal/httpapi` passes
-- [ ] 6.3 `ot activities` and `ot log <name> [amount] [--date]` with local matching, schemas and dry-run; `go test ./internal/cli` passes
+- [x] 6.1 MCP `list_activities`, `create_activity`, `log_activity` (D7), in `notInApp`; goldens and tool counts updated; tests: log by name, ambiguous name, future date refused, encrypted account refuses names; `go test ./internal/agenttools ./internal/mcp` passes
+- [x] 6.2 REST routes in `internal/httpapi/activities.go` with signed-in policy, agent route through `log_activity`, demo write budget, OpenAPI examples; tests: log by name 201, no session 401, unknown name 404, zero 400; `go test ./internal/httpapi` passes
+- [x] 6.3 `ot activities` and `ot log <name> [amount] [--date]` with local matching, schemas and dry-run; `go test ./internal/cli` passes
 
 ## 7. Docs and checks
 

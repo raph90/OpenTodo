@@ -359,6 +359,12 @@ var cmdSpecs = []cmdSpec{
 			{Name: "date", Type: "string", Description: "the day: YYYY-MM-DD, today or yesterday (default today)"},
 			{Name: "note", Type: "string", Description: "a note on the reading"},
 		}, Writes: true, DryRun: true, Output: ref("measure_reading")},
+	{Name: "activities", Aliases: []string{"activities list", "activities ls"}, Summary: "list activities with their usual serving and today's total", Output: arrayOf("activity")},
+	{Name: "log", Summary: "log an activity by name: its usual serving, or the amount given (ot log choc 45), for today or an earlier day, and print the day's total",
+		Args: []argSpec{{Name: "name", Required: true, Repeatable: true}, {Name: "amount"}},
+		Flags: []flagSpec{
+			{Name: "date", Type: "string", Description: "the day: YYYY-MM-DD, today or yesterday (default today)"},
+		}, Writes: true, DryRun: true, Output: ref("activity_log")},
 	{Name: "away", Summary: "set an away period: skip the occurrences of repeating tasks from one day to another and pause reminders and the digest; or end it with --end (its skips stay)",
 		Args: []argSpec{{Name: "from"}, {Name: "to"}},
 		Flags: []flagSpec{

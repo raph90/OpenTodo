@@ -2,6 +2,26 @@
   "cli_version": "dev",
   "commands": [
     {
+      "name": "activities",
+      "aliases": [
+        "activities list",
+        "activities ls"
+      ],
+      "summary": "list activities with their usual serving and today's total",
+      "args": [],
+      "flags": [],
+      "writes": false,
+      "destructive": false,
+      "dry_run": false,
+      "idempotency_key": false,
+      "output_schema": {
+        "items": {
+          "$ref": "#/schemas/activity"
+        },
+        "type": "array"
+      }
+    },
+    {
       "name": "add",
       "summary": "create a task and print its id",
       "args": [
@@ -1107,6 +1127,36 @@
           "$ref": "#/schemas/task"
         },
         "type": "array"
+      }
+    },
+    {
+      "name": "log",
+      "summary": "log an activity by name: its usual serving, or the amount given (ot log choc 45), for today or an earlier day, and print the day's total",
+      "args": [
+        {
+          "name": "name",
+          "required": true,
+          "repeatable": true
+        },
+        {
+          "name": "amount",
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "flags": [
+        {
+          "name": "date",
+          "type": "string",
+          "description": "the day: YYYY-MM-DD, today or yesterday (default today)"
+        }
+      ],
+      "writes": true,
+      "destructive": false,
+      "dry_run": true,
+      "idempotency_key": false,
+      "output_schema": {
+        "$ref": "#/schemas/activity_log"
       }
     },
     {
@@ -3468,6 +3518,141 @@
   ],
   "output_version": 1,
   "schemas": {
+    "activity": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "activity",
+      "description": "An activity as the activities route returns it (OpenSpec activities): something logged in amounts whenever it happens, with its usual serving, today's total and its effects. Text in untrusted_text was written by people; \"[encrypted]\" when the server cannot read it.",
+      "type": "object",
+      "required": [
+        "id",
+        "untrusted_text",
+        "serving",
+        "today",
+        "effects"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "untrusted_text": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          }
+        },
+        "serving": {
+          "type": "number",
+          "description": "what one log adds by default"
+        },
+        "today": {
+          "type": "number"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "target_kind",
+              "target_id",
+              "amount"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "target_kind": {
+                "type": "string",
+                "enum": [
+                  "measure",
+                  "goal"
+                ]
+              },
+              "target_id": {
+                "type": "string"
+              },
+              "target_deleted": {
+                "type": "boolean"
+              },
+              "amount": {
+                "type": "number",
+                "description": "added to the target per unit logged"
+              },
+              "untrusted_text": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "activity_log": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "activity_log",
+      "description": "The answer to logging an activity (OpenSpec activities): the day and its new total.",
+      "type": "object",
+      "required": [
+        "results"
+      ],
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "date",
+              "total",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "untrusted_text": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                }
+              },
+              "serving": {
+                "type": "number"
+              },
+              "date": {
+                "type": "string"
+              },
+              "total": {
+                "type": "number"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "logged"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "audit_verification": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "audit_verification",

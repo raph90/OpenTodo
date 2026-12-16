@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "activity_log",
+  "description": "The answer to logging an activity (OpenSpec activities): the day and its new total.",
+  "type": "object",
+  "required": ["results"],
+  "properties": {
+    "results": {"type": "array", "items": {"type": "object", "required": ["id", "date", "total", "status"], "properties": {
+      "id": {"type": "string"},
+      "untrusted_text": {"type": "object", "properties": {"title": {"type": "string"}, "unit": {"type": "string"}}},
+      "serving": {"type": "number"},
+      "date": {"type": "string"},
+      "total": {"type": "number"},
+      "status": {"type": "string", "enum": ["logged"]}
+    }}}
+  }
+}

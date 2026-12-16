@@ -585,6 +585,7 @@ func TestDryRunSendsNoWrites(t *testing.T) {
 	h.put("note", "meet0001", map[string]any{"title": "Meeting", "description": "- agenda", "labels": []string{}, "project_id": nil, "deleted_at": nil})
 	h.put("objective", "obj00001", map[string]any{"title": "Ship", "period": "2026-Q4", "position": 1, "done_at": 0})
 	h.put("measure", "meas0001", map[string]any{"title": "Savings", "unit": "£", "kind": "counted", "created_at": 1, "deleted_at": nil})
+	h.put("task", "actv0001", map[string]any{"title": "Chocolate", "habit": true, "habit_activity": true, "habit_unit": "g", "habit_step": 20, "labels": []string{}, "created_at": 1, "deleted_at": nil})
 	h.put("task", "habi0001", map[string]any{"title": "Stretch", "recurrence": "every day", "habit": true, "due": map[string]any{"date": "2030-01-07"}, "labels": []string{}, "project_id": nil, "completed_at": nil, "deleted_at": nil})
 	cfgBefore, _ := os.ReadFile(h.configPath)
 	schemas := loadSchemas(t)
@@ -639,6 +640,7 @@ func TestDryRunSendsNoWrites(t *testing.T) {
 		{"task", "split", "plum", "--from", "2030-01-09", "--title", "Dry split"},
 		{"habits", "log", "Stretch", "--note", "dry"},
 		{"measure", "savings", "50", "--add"},
+		{"log", "choc", "45"},
 		{"away", "2030-01-08", "2030-01-10"},
 		{"away", "--end"},
 	}
