@@ -269,3 +269,18 @@ it('opens shared subtrees only on the chosen path', async () => {
   expect(rows()).toHaveLength(1)
   await r.unmount()
 })
+
+it('keeps a rootless pair of synced composites reachable without repeating an ancestor', async () => {
+  const a = await createStat({ title: 'A', kind: 'composite' })
+  const b = await createStat({ title: 'B', kind: 'composite' })
+  for (const [source, target] of [[a, b], [b, a]]) {
+    await mutate('effect', source, { source_kind: 'stat', source_id: source, target_kind: 'stat', target_id: target, weight: 1 })
+  }
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-stat-row]').length === 2, 'two reachable stats')
+  expect(document.querySelectorAll('[data-stats-list] > li')).toHaveLength(1)
+  expect(q(`[data-stat-row="${a}"]`)).toBeTruthy()
+  expect(q(`[data-stat-row="${b}"]`)).toBeTruthy()
+  expect(q('[data-stat-row] [data-stat-row] [data-fold-stat]')).toBeNull()
+  await r.unmount()
+})
