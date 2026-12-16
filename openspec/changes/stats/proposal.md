@@ -72,10 +72,10 @@ This is the third of five changes in the plan:
   - new `stat` entity, personal: `title`, `icon`, `color`, `kind`, `baseline`, `lasts`, `bands`, `position`, `created_at`, `deleted_at`
   - `effect` gains `trigger`, `threshold` and `cap`; `source_kind` takes `habit`, `task`, `label`, `project` and `measure` as well as `activity`; `target_kind` takes `stat`
   - regenerated schema, v1 surface and OpenAPI
-- **Calculation in one place, twice:** `web/src/lib/stats.ts` and `internal/stats`, run against shared `web/src/lib/stats.vectors.json`, listed in `docs/contracts.md`.
+- **Calculation in one place, twice:** `web/src/lib/statLevel.ts` and `internal/stats`, run against shared `web/src/lib/statLevel.vectors.json`, listed in `docs/contracts.md`.
 - **Server:** `internal/httpapi/stats.go`, `internal/agenttools/read_stats.go`, `internal/cli/cmd_stats.go`; `ot mcp --decrypt` opens stat titles.
 - **Web:**
-  - `web/src/lib/stats.ts` and `statActions.ts`
+  - `web/src/lib/statLevel.ts` and `statActions.ts`
   - the Goals space tab switch gains Stats; `StatsTab`, `StatPage`, `StatForm` and a stat effects editor
   - the activity `EffectsEditor` lists stats
 - **Docs:** `docs/stats.md`, `docs/goals-stats-measures.md`, a line each in `goals.md`, `habits.md`, `activities.md`, `mcp.md` and `cli.md`, a `fork/CHANGES.md` row and a changelog fragment.

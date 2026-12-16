@@ -71,6 +71,9 @@ func (o Options) weekStart() int {
 type Day struct {
 	Date  string
 	State string
+	// Amount is an amount habit's summed amount of the day, 0 when none
+	// (web DayCell.amount).
+	Amount float64
 }
 
 // record marks (web RecordMark).
@@ -456,7 +459,11 @@ func DaysWith(id string, series opsync.Entity, tasks []opsync.Entity, from, to, 
 		} else {
 			state = dayState(m, due, first, records, d, today)
 		}
-		out = append(out, Day{Date: d, State: state})
+		day := Day{Date: d, State: state}
+		if m != nil {
+			day.Amount = m.amounts[d]
+		}
+		out = append(out, day)
 	}
 	return out
 }

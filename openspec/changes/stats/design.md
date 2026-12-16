@@ -77,7 +77,7 @@ On a stat, the effect's `amount` is its points:
 
 ### D3. One calculation in two parts: daily points, then levels
 
-`web/src/lib/stats.ts` and `internal/stats` (Go twin):
+`web/src/lib/statLevel.ts` and `internal/stats` (Go twin):
 
 1. **`statPoints(stat, effects, data, from, today)`** gives, for each day, the points of each effect after its cap: `Map<date, Array<{effectId, points, count}>>`.
    - **Activity:** daily totals from `dayTotals`, × amount ÷ `servingOf`.
@@ -104,7 +104,7 @@ On a stat, the effect's `amount` is its points:
 
 **Days:** logical days throughout. On the web: the device's zone and day start. On the server: the owner's zone and day start, as the measures job and habit tools use.
 
-**Vectors:** `web/src/lib/stats.vectors.json`, listed in `docs/contracts.md`, run by `stats.test.ts` and `internal/stats/stats_test.go`. Two sections:
+**Vectors:** `web/src/lib/statLevel.vectors.json`, listed in `docs/contracts.md`, run by `statLevel.test.ts` and `internal/stats/stats_test.go`. Two sections:
 - **levels from daily points:** drift by lasts, the clamp, bands and moved bands;
 - **points from data:** activity servings, habit done/tiny/missed/skipped/amount, a task, label done and overdue with a cap, a measure threshold, a trashed source.
 
@@ -175,7 +175,7 @@ The spec's scenarios are cases in them.
 
 - [Overdue history reads the current due date: rescheduling a late task forward erases its past overdue days] → Accepted and stated in the spec. Storing daily snapshots would need a job and storage, against "computed, not stored". The cap limits the swing.
 - [Editing an effect rewrites the past] → Intended: the level is always "as if these rules had always applied". The stat page shows effects next to the chart, so the reason is visible.
-- [Long histories cost CPU on each render or call] → Memoised per stat on the web. The server works per request over one stat's inputs. The vectors include a two-year case so the cost is tested and stays linear.
+- [Long histories cost CPU on each render or call] → Memoised per stat on the web. The server works per request over one stat's inputs. A two-year test in each language keeps the cost tested and linear.
 - [Web and server disagree on a day boundary] → Both use the owner's zone and day start. Vectors pin logical-day cases for task completion times near the day start.
 - [A newer client writes an unknown trigger] → The calculation ignores effects it doesn't understand, so an old client shows a level without them instead of failing.
 

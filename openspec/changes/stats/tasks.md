@@ -7,10 +7,10 @@
 
 ## 2. The calculation
 
-- [ ] 2.1 `stats.vectors.json` with the spec's scenarios as cases (levels: one pizza 47.0 then 47.9, lasts 48.8 / 46.9 / 45.7, two pizzas a week 38.0, the clamp at 100, default and moved bands; points: chocolate −2.25, missed call, skipped day, cap +8, overdue −3, Inbox over 20, Water half target +2, trashed task, a two-year case); listed in `docs/contracts.md`
-- [ ] 2.2 `statLevels` and bands in `web/src/lib/stats.ts` and `internal/stats` (D3); the level vectors pass in `npx vitest run src/lib/stats` and `go test ./internal/stats`
-- [ ] 2.3 `statPoints` for activities, habits (done, tiny with the half fallback, missed, amount-scaled, skipped nothing), tasks, labels and projects (done, overdue with sub-projects), measures (over, under) and caps, on logical days, in both; the points vectors pass in both
-- [ ] 2.4 `statSummary` (level, band, change over 1, 4 or 12 weeks, what moved it by day, drift) in both; vectors for the summary pass in both
+- [x] 2.1 `statLevel.vectors.json` with the spec's scenarios as cases (levels: one pizza 47.0 then 47.9, lasts 48.8 / 46.9 / 45.7, two pizzas a week 38.0, the clamp at 100, default and moved bands; points: chocolate −2.25, missed call, skipped day, cap +8, overdue −3, Inbox over 20, Water half target +2, trashed task; summaries over 1, 4 and 12 weeks), with a two-year cost test in each language; listed in `docs/contracts.md`
+- [x] 2.2 `statLevels` and bands in `web/src/lib/statLevel.ts` and `internal/stats` (D3); the level vectors pass in `npx vitest run src/lib/statLevel` and `go test ./internal/stats`
+- [x] 2.3 `statPoints` for activities, habits (done, tiny with the half fallback, missed, amount-scaled, skipped nothing), tasks, labels and projects (done, overdue with sub-projects), measures (over, under) and caps, on logical days, in both; the points vectors pass in both
+- [x] 2.4 `statSummary` (level, band, change over 1, 4 or 12 weeks, what moved it by day, drift) in both; vectors for the summary pass in both
 - [ ] 2.5 `statActions.ts`: `createStat`, `updateStat`, `deleteStat` (Undo toast), `reorderStats`, and effect add, edit and remove for stat targets; tests: Undo restores a stat, the form refuses bands out of order, a new stat reads 50 and OK
 
 ## 3. Screens
