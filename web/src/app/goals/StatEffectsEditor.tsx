@@ -8,7 +8,7 @@ import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
 import { addStatEffect, updateStatEffect, type StatSource } from '../../lib/statActions'
 import type { Effect, Label, Measure, Project, Task } from '../../lib/types'
-import { Button, Input, Select } from '../../ui'
+import { Button, Input, Select, Tooltip } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { readSigned } from '../habits/activities/readSigned'
@@ -101,9 +101,11 @@ function RuleCell({ effect }: { effect: Effect }) {
   const ok = (effect.source_kind !== 'measure' || limit !== null) && (cap.trim() === '' || (capN !== null && capN !== 0))
   if (!open) {
     return (
-      <button type="button" className="min-w-0 flex-1 truncate text-start text-muted hover:text-default" onClick={() => setOpen(true)} title={t('Change when it counts')} data-effect-rule={effect.id}>
-        {effectRule(effect)}
-      </button>
+      <Tooltip label={t('Change when it counts')}>
+        <button type="button" className="min-w-0 flex-1 truncate text-start text-muted hover:text-default" onClick={() => setOpen(true)} data-effect-rule={effect.id}>
+          {effectRule(effect)}
+        </button>
+      </Tooltip>
     )
   }
   function save(e: FormEvent) {
