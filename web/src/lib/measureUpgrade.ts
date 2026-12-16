@@ -18,7 +18,7 @@ export function measureIdOfGoal(goalId: string): string {
 
 /** Whether a goal still reads its own entries and needs a measure. */
 export function needsMeasure(goal: Goal): boolean {
-  return !goal.deleted_at && !goal.metric_measure_id && ENTRY_KINDS.has(goal.metric_kind) && goal.metric_source !== 'habit'
+  return !goal.deleted_at && !goal.metric_measure_id && ENTRY_KINDS.has(goal.metric_kind) && goal.metric_source !== 'habit' && goal.metric_source !== 'activities'
 }
 
 /** Whether the device has goals to upgrade or entries to tag. */

@@ -268,7 +268,7 @@ export async function applyOps(
     await recordActivity(recorded)
   })
   // Stored, so a reload (and the service worker) keeps stamping after them.
-  if (!opts.local && hlcLast() > (await getMeta<number>(HLC_META, 0))) await setMeta(HLC_META, hlcLast())
+  if (!opts.local) await db.transaction('rw', db.meta, () => raiseHlcMeta(hlcLast()))
   // Merge-and-republish (design D1): only when the merge grew the winning value.
   if (republish.length) await republishNotes(republish)
 }
@@ -541,10 +541,20 @@ export async function mutateMany(changes: Change[], opts: MutateOptions = {}): P
       if (stale.length) await db.outbox.bulkDelete(stale)
     }
     await db.outbox.bulkAdd(opts.seal ? ops.map((o): OutboxOp => ({ ...o, seal: true })) : ops)
-    await db.meta.put({ key: HLC_META, value: ts })
+    await raiseHlcMeta(ts)
   })
   const info = { push: opts.push ?? 'now' }
   for (const fn of mutationListeners) fn(info)
+}
+
+/**
+ * Raises the stored newest stamp, never lowers it: a tab whose clock lags (or a batch
+ * stamped at an earlier `stampAt`) must not overwrite another tab's newer stamp, which a
+ * tally log seeds its clock from (PR #80 review). Run inside a transaction on `db.meta`.
+ */
+async function raiseHlcMeta(ts: number): Promise<void> {
+  const was = (await db.meta.get(HLC_META))?.value
+  if (typeof was !== 'number' || ts > was) await db.meta.put({ key: HLC_META, value: ts })
 }
 
 /**

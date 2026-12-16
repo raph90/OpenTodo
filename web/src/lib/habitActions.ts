@@ -29,6 +29,7 @@ import { planLog, planPastDay, planUncheck } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
+import { withTallyLock } from './tallyLock'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
 function lastScheduledBefore(series: Task, today: string): string | null {
@@ -373,7 +374,11 @@ function scheduledToday(rows: readonly Task[], today: string, recordId: string, 
 }
 
 /** Add to, subtract from or set a day's amount (habit-targets D2) with an Undo offer. */
-export async function changeAmount(seriesId: string, how: AmountChange, opts: { now?: number; today?: string; date?: string } = {}) {
+export function changeAmount(seriesId: string, how: AmountChange, opts: { now?: number; today?: string; date?: string } = {}) {
+  return withTallyLock(() => changeAmountNow(seriesId, how, opts))
+}
+
+async function changeAmountNow(seriesId: string, how: AmountChange, opts: { now?: number; today?: string; date?: string }) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const today = opts.today ?? logicalToday()
@@ -387,7 +392,13 @@ export async function changeAmount(seriesId: string, how: AmountChange, opts: { 
 }
 
 /** Set a past day (D6) with an Undo offer. */
-export async function setPastDay(seriesId: string, date: string, choice: DayChoice, now = Date.now(), today = logicalToday()) {
+export function setPastDay(seriesId: string, date: string, choice: DayChoice, now = Date.now(), today = logicalToday()) {
+  // Clear reads the day's tallies and zeroes them: under the tally lock, so a log
+  // made at the same moment is not written back over it (PR #80 review).
+  return withTallyLock(() => setPastDayNow(seriesId, date, choice, now, today))
+}
+
+async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, now: number, today: string) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const rows = await lineageRows(seriesId)

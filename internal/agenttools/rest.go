@@ -64,6 +64,13 @@ func (r *Registry) writeAll(ctx context.Context, c Caller, calls []ToolCall, cou
 	if ok, retry := r.limits.AllowCallFor(c.UserID, c.TokenID); !ok {
 		return nil, rateLimited(retry, fmt.Sprintf("at most %d write calls per minute for each token and %d for each account", PerMinute, AccountPerMinute))
 	}
+	for _, call := range calls {
+		if tallyTools[call.Name] {
+			// A batch that logs reads tallies and writes them back (tallylock.go).
+			defer r.tallies.lock()()
+			break
+		}
+	}
 	plans, err := r.PlanAll(ctx, c, calls)
 	if err != nil {
 		return nil, err

@@ -6,6 +6,7 @@
 // the last 20 batches, from the assistant and from bulk actions alike.
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
+import { withTallyLock } from './tallyLock'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
 import { holdScheduled, inboxShown, noteMoved } from './inboxHold'
@@ -53,7 +54,8 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
       // marked undone (open and skipped, which no other write leaves in the Trash), so the Trash leaves it
       // out (trash.ts undoneRecord). A re-tick revives it (recordFields).
       const open = c.entity === 'task' && isRecordId(c.entityId, c.patch) && 'completed_at' in c.patch ? { completed_at: null, skipped: true } : {}
-      if (!c.patch.deleted_at) inverse.push({ entity: c.entity, entityId: c.entityId, patch: { deleted_at: Date.now(), ...open }, created: true })
+      const createdCount = c.entity === 'habit_tally' && typeof c.patch.count === 'number' ? { createdCount: c.patch.count } : {}
+      if (!c.patch.deleted_at) inverse.push({ entity: c.entity, entityId: c.entityId, patch: { deleted_at: Date.now(), ...open }, created: true, ...createdCount })
       continue
     }
     const local = (await tableOf(c.entity).get(c.entityId)) as (Record<string, unknown> & { _clock?: Record<string, FieldClock>; _e2ee?: { raw?: Record<string, unknown> } }) | undefined
@@ -275,6 +277,16 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     if (!set) { set = new Set(); canMatch.set(k, set) }
     set.add(stamp(ck))
   }
+  // A log that created its day's tally, which no longer holds the count it wrote, sits under
+  // a later log of the day (still standing, or redone): the whole log is kept, its check-in
+  // and series changes with the tally, and named as skipped (PR #80 review).
+  for (const inv of src.inverse) {
+    if (inv.entity !== 'habit_tally' || typeof inv.createdCount !== 'number') continue
+    const tally = await db.habitTallies.get(inv.entityId)
+    if (tally && !tally.deleted_at && tally.count !== inv.createdCount) {
+      return { restored: 0, skipped: [(await db.tasks.get(tally.series_id))?.title ?? 'a log'], back: { inverse: [], clocks: [] } }
+    }
+  }
   for (const inv of src.inverse) if (inv.prev) for (const [f, ck] of Object.entries(inv.prev)) allow(inv.entity, inv.entityId, f, ck)
   for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
   for (const inv of src.inverse) {
@@ -356,7 +368,11 @@ async function runsAnother(entry: Record<string, unknown>): Promise<boolean> {
 // batch again as a no-op and overwrites the real redo payload with an empty one.
 let chain: Promise<unknown> = Promise.resolve()
 function serialize<T>(fn: () => Promise<T>): Promise<T> {
-  const run = chain.then(fn, fn)
+  // A reversal may write a tally: it takes the tally lock too, so a log in between
+  // cannot write back a count read before it (PR #80 review). Logs never wait on
+  // this queue, so the two locks are always taken in this order.
+  const locked = () => withTallyLock(fn)
+  const run = chain.then(locked, locked)
   chain = run.catch(() => undefined)
   return run
 }

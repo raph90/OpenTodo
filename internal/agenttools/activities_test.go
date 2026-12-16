@@ -60,6 +60,10 @@ func TestLogActivity(t *testing.T) {
 	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "choc", "date": "2026-10-13"}); toolCode(err) != "invalid_input" || !strings.Contains(err.Error(), "after today") {
 		t.Fatalf("future = %v", err)
 	}
+	// A null total is refused, never read as zero (PR #78 review); 0 itself clears the day.
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "choc", "set_total": nil}); !isArgErr(err) {
+		t.Fatalf("null set_total = %v", err)
+	}
 	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "choc", "amount": 0}); !isArgErr(err) {
 		t.Fatalf("zero = %v", err)
 	}

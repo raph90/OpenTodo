@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { dayTotals, liveEffects } from './activities'
 import { addEffect, createActivity, deleteActivity, logActivity, removeEffect, setDayTotal } from './activityActions'
 import { db, useDatabase } from './db'
-import { getDeviceId, resetDeviceId } from './ops'
-import { undoBatch } from './undo'
+import { createTask, getDeviceId, resetDeviceId } from './ops'
+import { tallyId } from './habitAmounts'
+import { redoBatch, undoBatch } from './undo'
 
 const today = '2026-12-15'
 let n = 0
@@ -27,6 +28,67 @@ describe('activity actions', () => {
     expect(await total(choc)).toBe(65)
     await undoBatch(second!.entry.id)
     expect(await total(choc)).toBe(20)
+  })
+
+  it('logs at the same moment each count, and each Undo takes back its own (PR #78 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const [a, b] = await Promise.all([logActivity(choc, undefined, { today }), logActivity(choc, undefined, { today })])
+    expect(await total(choc)).toBe(40)
+    await undoBatch(b!.entry.id)
+    expect(await total(choc)).toBe(20)
+    expect(a).toBeTruthy()
+  })
+
+  it('undoing the first log of a day after a second keeps the second (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    await logActivity(choc, undefined, { today })
+    const undone = await undoBatch(first!.entry.id)
+    expect(undone.skipped).toEqual(['Chocolate'])
+    expect(await total(choc)).toBe(40)
+  })
+
+  it('undoing both logs of a day newest first leaves nothing (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    const second = await logActivity(choc, undefined, { today })
+    expect((await undoBatch(second!.entry.id)).skipped).toEqual([])
+    expect((await undoBatch(first!.entry.id)).skipped).toEqual([])
+    expect(await total(choc)).toBe(0)
+  })
+
+  it('after Undo and Redo of the second log, undoing the first keeps it (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    const second = await logActivity(choc, undefined, { today })
+    await undoBatch(second!.entry.id)
+    await redoBatch(second!.entry.id)
+    expect((await undoBatch(first!.entry.id)).skipped).toEqual(['Chocolate'])
+    expect(await total(choc)).toBe(40)
+  })
+
+  it('an Undo and a log at the same moment are never lost (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    const first = await logActivity(choc, undefined, { today })
+    const [undone] = await Promise.all([undoBatch(first!.entry.id), logActivity(choc, undefined, { today })])
+    // Undo first: 0 then 20. The log first: 40, and the Undo says it skipped the tally.
+    if (undone.skipped.length) {
+      expect(undone.skipped).toEqual(['Chocolate'])
+      expect(await total(choc)).toBe(40)
+    }
+    else expect(await total(choc)).toBe(20)
+  })
+
+  it('a log after another tab\'s later write is stamped after it (PR #80 review)', async () => {
+    const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
+    // Another tab sharing this device wrote with a clock well ahead of this tab's.
+    const ahead = Date.now() + 3_600_000
+    await db.meta.put({ key: 'hlc', value: ahead })
+    await db.habitTallies.put({ id: tallyId(choc, today, await getDeviceId()), series_id: choc, date: today, device: await getDeviceId(), count: 20, created_at: ahead, deleted_at: null, _clock: { count: { ts: ahead, device: await getDeviceId() } } } as never)
+    // An unrelated edit in this tab, whose clock lags, does not lower the stored stamp.
+    await createTask({ title: 'Unrelated' })
+    await logActivity(choc, undefined, { today })
+    expect(await total(choc)).toBe(40)
   })
 
   it('a day\'s total can be changed and cleared, never below zero', async () => {

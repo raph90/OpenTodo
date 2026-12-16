@@ -9,6 +9,7 @@ import { servingOf, amountText, planActivityLog } from './activities'
 import { uuid } from './ids'
 import { getDeviceId, mutateMany, planTask, type Change } from './ops'
 import { t } from './i18n'
+import { withTallyLock } from './tallyLock'
 import type { Effect, Task } from './types'
 
 export interface ActivityInput {
@@ -52,7 +53,11 @@ export async function deleteActivity(a: Pick<Task, 'id' | 'title'>, now = Date.n
  * default), `{ exact }` sets the day's total. Returns the undo entry and its
  * label for the toast, or null when nothing was logged.
  */
-export async function logActivity(id: string, how?: AmountChange, opts: { date?: string; today?: string; now?: number } = {}) {
+export function logActivity(id: string, how?: AmountChange, opts: { date?: string; today?: string; now?: number } = {}) {
+  return withTallyLock(() => logActivityNow(id, how, opts))
+}
+
+async function logActivityNow(id: string, how: AmountChange | undefined, opts: { date?: string; today?: string; now?: number }) {
   const activity = await db.tasks.get(id)
   if (!activity) return null
   const today = opts.today ?? logicalToday()

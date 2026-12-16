@@ -83,6 +83,14 @@ describe('the upgrade of goals with their own entries (measures D3)', () => {
     expect(await db.measures.get(id)).toMatchObject({ title: 'Savings pot', deleted_at: 1 })
   })
 
+  it('leaves an Average goal on activities without a measure (PR #78 review)', async () => {
+    const id = await createGoal({ ...base, title: 'Calories', metric_kind: 'average', metric_start: 0, metric_target: 2000, metric_group: 'day', metric_combine: 'sum', metric_source: 'activities' })
+    expect(planMeasureUpgrade(await db.goals.toArray(), await db.goalMetricEntries.toArray())).toEqual([])
+    await upgradeGoalMeasures()
+    expect((await db.goals.get(id))?.metric_measure_id).toBeFalsy()
+    expect(await db.measures.count()).toBe(0)
+  })
+
   it('converges when two devices upgrade the same goal offline', async () => {
     const save = await createGoal({ ...base, title: 'Save', metric_kind: 'total', metric_start: 0, metric_target: 5000 })
     await logGoalMetric(save, '2026-02-01', 3200)

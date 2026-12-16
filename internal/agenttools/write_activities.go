@@ -191,7 +191,9 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, _ Chan
 			return 0, false, nil
 		}
 		var n float64
-		if json.Unmarshal(v, &n) != nil || math.IsInf(n, 0) || n < 0 || (key == "amount" && n == 0) {
+		// JSON null decodes as zero without an error: it is no amount (PR #78 review).
+		null := strings.TrimSpace(string(v)) == "null"
+		if null || json.Unmarshal(v, &n) != nil || math.IsInf(n, 0) || n < 0 || (key == "amount" && n == 0) {
 			if key == "amount" {
 				return 0, false, argErr("amount: must be a number above zero")
 			}
