@@ -1,6 +1,6 @@
 ---
 title: Stats
-summary: "Scores from 0 to 100 for areas of your life, such as nutrition or focus, that what you do moves and that fade back when you stop."
+summary: "Follow an area of life with a score based on effort, measurements or other scores."
 audience: user
 section: Guides
 specs: [stats]
@@ -11,22 +11,11 @@ order: 55
 
 <picture><source srcset="images/goal-stats-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/goal-stats-light.webp" alt="The Stats tab: Nutrition 59, OK, up 4; Cardio fitness 47, OK, up 2; Focus 38, Bad; each with a small line of its last weeks."></picture>
 
-A stat is a score from 0 to 100 for an area of your life that you keep up rather than finish: Nutrition, Cardio fitness, Focus, Organisation. What you do moves it, and it drifts back to where it rests when you stop. Open **Goals → Stats**.
+Open **Goals → Stats** to track an area of life over time. Choose **New stat**, pick a kind and give it a name. You can edit the name, colour, icon and band boundaries later. The kind stays fixed.
 
-To reach a number by a date, use a [goal](goals.md); to record a number such as your weight, use a [measure](measures.md). [Goals, stats and measures](goals-stats-measures.md) compares the three.
+## Effort stats
 
-## Make one
-
-**New stat** asks for:
-
-- a **name**, an icon and a colour;
-- where it **rests at**: 50 unless you change it;
-- how long **effort lasts**: **Days**, **Weeks** or **Months**;
-- where the **bands** start: Bad at 20, OK at 40, Good at 60, Excellent at 80. Below Bad is Very bad.
-
-## What moves it
-
-On a stat's page, **Effects** lists what adds or takes away points. Pick what moves it, then the points:
+Choose where your score rests and how long effort lasts. Open **Effects** to assign points. A salad might add 2 to Nutrition and a pizza take away 3. Set a daily cap of +4 if you want only the first two salads to count.
 
 | From | When | Points are |
 |---|---|---|
@@ -36,30 +25,22 @@ On a stat's page, **Effects** lists what adds or takes away points. Pick what mo
 | A label or project | a task in it is done, or late | per task; late counts each whole day it stays late; sub-projects count |
 | A [measure](measures.md) | it reads over or under a number | per day |
 
-A **cap** limits what one effect can add or take away in a day: Salad +2 a serving, cap +4, so a salad-only day adds at most 4.
+An effort score stays between 0 and 100. Half the points fade in about five days. The rest fade over days, weeks or months, depending on **Effort lasts**. As the points fade, your score returns towards its resting level.
 
-## How it fades
+## Measured stats
 
-Every day the score moves part of the way back to where it rests. Half of what you add fades quickly, in about five days; the other half fades at the speed of **Effort lasts**. So one pizza dents Nutrition for a few days, and months of runs keep Cardio fitness up for weeks after you stop. A score never goes below 0 or above 100.
+Pick a measure or a habit number. Enter the readings worth zero and 100 points, or copy a goal’s start and target. Later edits to the goal leave the range alone. If lower is better, enter the higher number first. Measured scores can exceed 100. Until you log a reading, the score stays blank.
 
-## What moved it
+For Strength, set zero to 60 kg and 100 to 90 kg. An **Estimate** starts at your latest test. After seven days without a test or a holding action, it fades towards the floor, initially 60 kg. Choose **Held by** to add Gym. A workout recovers a fifth of the gap to your test and restarts the seven days.
 
-A stat's page shows its chart with the bands behind it and, under **What moved it**, each day of the period with points: "Dec 14 · Pizza ×2 −6". The last line is the drift: what fading did over the period. The period (1, 4 or 12 weeks) is in the menu, shared with Measures.
+Choose **7-day average** to smooth out readings. If the week has no readings, the previous average carries forward. Automatic measures and habit numbers always use the latest value.
 
-## Two examples
+## Composite stats and what changed
 
-**Nutrition**, resting at 55, effort lasts weeks:
+Use **Made of** to combine stats. Give Nutrition a weight of 3 and Fitness 2 to make them 60% and 40% of Health. Each member contributes at most 100. Members without a score sit out until they have one.
 
-- Pizza −3 a serving;
-- Salad +2 a serving, cap +4;
-- the habit "Cook dinner" +3 when done, −2 when missed.
-
-**Organisation**, resting at 50, effort lasts days:
-
-- #admin late −1 a task, cap −5;
-- the project Home done +1 a task;
-- the measure "Inbox" over 20 −2 a day.
+Tick stats to compare their lines **Over time**. Your device remembers your choices. Use the menu to switch between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. Drift shows the effect of fading. Open the stat for details by day.
 
 ## Assistants, the API and the command line
 
-Assistants connected with [MCP](mcp.md) read stats with `list_stats` and `stat_summary`; the [REST API](api.md#stats) and [`ot stats`](cli.md#stats) do the same. Stats are made and changed in the app. On an account with end-to-end encryption, ask for a stat by id rather than by name.
+Read scores with [MCP](mcp.md) tools `list_stats` and `stat_summary`, the [REST API](api.md#stats) or [`ot stats`](cli.md#stats). On an encrypted account, use the stat ID. Make changes in the app.

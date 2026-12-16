@@ -4,14 +4,15 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActivity, logActivity } from '../../lib/activityActions'
 import { db } from '../../lib/db'
-import { setDateTime } from '../../lib/dates'
+import { occurrenceId } from '../../lib/ids'
+import { addDaysISO, setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
 import { mutate, resetDeviceId } from '../../lib/ops'
-import { createMeasure } from '../../lib/measureActions'
-import { addStatEffect, createStat } from '../../lib/statActions'
+import { createMeasure, recordReading } from '../../lib/measureActions'
+import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
 import GoalsScreen from './GoalsScreen'
@@ -170,4 +171,77 @@ it('an edit writes only the fields that changed (review)', async () => {
   const sent = (await db.outbox.toArray()).slice(before).map((o) => o.field)
   expect(sent).toEqual(['baseline'])
   await r.unmount()
+})
+
+it('fills the measured range from a goal and shows three weeks of fading', async () => {
+  const m = await createMeasure({ title: 'Squat', kind: 'read', unit: 'kg', format: 'number', places: 1, direction: 'up' })
+  await mutate('goal', 'goal1', { title: 'Squat 90 kg', metric_measure_id: m, metric_start: 60, metric_target: 90, created_at: jan(1) })
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q("[data-new-stat]"), "new stat")
+  await click(q('[data-new-stat]')!)
+  await click(q('[data-segment="measured"]')!)
+  await choose('[data-stat-measure]', m)
+  await choose('[data-stat-goal]', 'goal1')
+  expect(q<HTMLInputElement>('[data-stat-zero]')!.value).toContain('60')
+  expect(q<HTMLInputElement>('[data-stat-hundred]')!.value).toContain('90')
+  await r.unmount()
+  const id = await createStat({ title: 'Strength', kind: 'measured', measure_id: m, zero: 60, hundred: 90 })
+  await recordReading(m, '2026-01-11', 90)
+  const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q('[data-stat-estimate]'), 'estimate')
+  expect(q('[data-stat-estimate]')!.textContent).toContain('Squat ≈ 82.7 kg (tested 90 kg, 3 weeks ago)')
+  expect(q('[data-stat-drift]')!.textContent).toContain('60 kg')
+  await choose('[data-effect-source]', 'activity:' + gym)
+  expect(q('[data-effect-new-amount]')).toBeNull()
+  await click(q('[data-effect-add]')!)
+  await waitFor(() => q('[data-effect-text]')?.textContent === 'Gym', 'Gym holds Strength')
+  await logActivity(gym)
+  await waitFor(() => !!q('[data-stat-moved]')?.textContent?.includes('Regained'), 'a workout regains strength')
+  await page.unmount()
+})
+
+it('shows Health first, remembers chart ticks and guards synced loops', async () => {
+  const a = await createStat({ title: 'Nutrition', baseline: 60 })
+  const b = await createStat({ title: 'Fitness', baseline: 70 })
+  const c = await createStat({ title: 'Health', kind: 'composite' })
+  await addStatMember(c, a, 35)
+  await addStatMember(c, b, 25)
+  await mutate('effect', 'loop', { source_kind: 'stat', source_id: c, target_kind: 'stat', target_id: c, weight: 20 })
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => q('[data-stat-row] [data-stat-level]')?.textContent === '64', 'weighted Health')
+  await click(q(`[data-stat-tick="${c}"]`)!)
+  await click(q(`[data-stat-tick="${a}"]`)!)
+  await r.unmount()
+  const reopened = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-stat-line]').length === 2, 'two lines')
+  expect(document.querySelectorAll('[data-over-time]')).toHaveLength(1)
+  await reopened.unmount()
+})
+
+it('shows four shares on Health and caps Strength at 100', async () => {
+  const id = await createStat({ title: 'Health', kind: 'composite' })
+  for (const [title, baseline, weight] of [['Nutrition',60,35],['Fitness',70,25],['Sleep',50,20]] as const) {
+    await addStatMember(id, await createStat({ title, baseline }), weight)
+  }
+  const m = await createMeasure({ title: 'Squat', kind: 'read', unit: 'kg', format: 'number', places: 1, direction: 'up' })
+  await recordReading(m,'2026-02-01',117)
+  await addStatMember(id,await createStat({ title: 'Strength', kind: 'measured', measure_id: m, zero: 0, hundred: 100 }),20)
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => q('[data-stat-level]')?.textContent === '69', 'rounded 68.5')
+  expect([...document.querySelectorAll('[data-member]')].map((x) => x.textContent)).toEqual(expect.arrayContaining(['Nutrition35%', 'Fitness25%', 'Strength20%', 'Sleep20%']))
+  await page.unmount()
+})
+
+it('shows Gym frequency on the habit page', async () => {
+  await mutate('task', 'gym', { title: 'Gym', habit: true, recurrence: 'every day', due: { date: '2025-11-01' }, created_at: Date.UTC(2025,10,1) })
+  for (const days of [8,12]) {
+    for (let i = 0; i < days; i++) {
+      const date = addDaysISO('2026-02-01', -i - (days === 8 ? 28 : 0))
+      await mutate('task', occurrenceId('gym',date), { series_id: 'gym', due: { date }, completed_at: Date.parse(date+'T12:00:00Z') })
+    }
+  }
+  const page = await render(<HabitsScreen id="gym" />)
+  await waitFor(() => q('[data-habit-rate]')?.textContent === '3 a week, up from 2', 'Gym weekly comparison')
+  await page.unmount()
 })

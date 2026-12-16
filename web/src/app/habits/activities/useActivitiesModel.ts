@@ -36,7 +36,7 @@ export function useActivitiesModel(today: string): ActivitiesModel {
   const statRows = useStatRows()
   return useMemo(() => {
     const activities = tasks.filter(isOpenActivity).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
-    const stats = statRows.filter((s) => !s.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
+    const stats = statRows.filter((s) => !s.deleted_at && s.kind === 'effort').sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
     const liveStat = new Set(stats.map((s) => s.id))
     // An effect on a deleted stat is hidden until the stat is restored (stats D1).
     const effects = liveEffects(effectRows, new Map(tasks.map((x) => [x.id, x]))).filter((e) => e.target_kind !== 'stat' || liveStat.has(e.target_id))

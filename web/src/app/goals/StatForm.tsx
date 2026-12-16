@@ -3,11 +3,15 @@
 import { useState, type FormEvent } from 'react'
 import { bandsInOrder, createStat, updateStat } from '../../lib/statActions'
 import { t } from '../../lib/i18n'
+import { MEASURED_BOUNDS } from '../../lib/statLevel'
 import type { Stat } from '../../lib/types'
 import { Button, Dialog, DialogFooter, ErrorText, Field, Input, SegmentedControl } from '../../ui'
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { SidebarAppearance } from '../sidebarAppearanceLazy'
+
+import { draftMeasure, measuredInput, StatMeasure } from './StatMeasure'
+import type { EffectSources } from './StatEffectsEditor'
 
 const LASTS = ['days', 'weeks', 'months'] as const
 const BAND_NAMES = () => [t('Bad'), t('OK'), t('Good'), t('Excellent')]
@@ -20,7 +24,9 @@ function readLevel(text: string): number | null {
   return n <= 100 ? n : null
 }
 
-export function StatForm({ stat, onClose }: { stat?: Stat | null; onClose: () => void }) {
+export function StatForm({ stat, sources, onClose }: { sources?: EffectSources; stat?: Stat | null; onClose: () => void }) {
+  const [kind, setKind] = useState(stat?.kind || 'effort')
+  const [draft, setDraft] = useState(() => draftMeasure(stat))
   const [title, setTitle] = useState(stat?.title ?? '')
   const [icon, setIcon] = useState<string | null>(stat?.icon ?? null)
   const [color, setColor] = useState<string | undefined>(stat?.color ?? undefined)
@@ -37,11 +43,13 @@ export function StatForm({ stat, onClose }: { stat?: Stat | null; onClose: () =>
     if (base === null) return setError(t('Enter a number from 0 to 100'))
     if (b.some((x) => x === null) || !bandsInOrder(b as number[])) return setError(t('Bands must rise from 0 to 100'))
     const [bandBad, bandOk, bandGood, bandExcellent] = b as number[]
-    const input = { title, icon, color: color ?? null, baseline: base, lasts, band_bad: bandBad, band_ok: bandOk, band_good: bandGood, band_excellent: bandExcellent }
+    const settings = kind === 'measured' ? measuredInput(draft, sources) : kind === 'effort' ? { baseline: base, lasts } : {}
+    if (!settings) return setError(t('Choose a measure and enter its range'))
+    const input = { title, icon, color: color ?? null, ...settings, band_bad: bandBad, band_ok: bandOk, band_good: bandGood, band_excellent: bandExcellent }
     act((async () => {
       // An edit writes only the fields that changed, so another device's edit of another field survives.
       if (!stat) {
-        navigate({ view: 'goals', tab: 'stats', stat: await createStat(input) })
+        navigate({ view: 'goals', tab: 'stats', stat: await createStat({ ...input, kind: kind === 'measured' || kind === 'composite' ? kind : 'effort' }) })
       } else {
         const was = stat as unknown as Record<string, unknown>
         const changed = Object.fromEntries(Object.entries(input).filter(([k, v]) => (k === 'title' ? (v as string).trim() !== stat.title : v !== (was[k] ?? null))))
@@ -55,13 +63,19 @@ export function StatForm({ stat, onClose }: { stat?: Stat | null; onClose: () =>
   return (
     <Dialog title={stat ? t('Edit stat') : t('New stat')} onClose={onClose} placement="sheet" testId="stat-form">
       <form className="space-y-4" onSubmit={submit} data-stat-form>
+        {!stat && <SegmentedControl label={t('Kind')} value={kind} onChange={(k) => {
+          setKind(k)
+          setBands((k === 'measured' ? MEASURED_BOUNDS : [20, 40, 60, 80]).map(String))
+          setError(undefined)
+        }} options={[{ id: 'effort', label: t('Effort') }, { id: 'measured', label: t('Measured') }, { id: 'composite', label: t('Composite') }]} />}
         <Field label={t('Name')}>
           <div className="flex items-center gap-2">
             <SidebarAppearance color={color} onColor={setColor} icon={icon} onIcon={setIcon} />
             <Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} placeholder={t('Nutrition')} className="min-w-0 flex-1" data-stat-title />
           </div>
         </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[6rem_1fr]">
+        {kind === 'measured' && <StatMeasure sources={sources} draft={draft} set={setDraft} />}
+        {kind === 'effort' && <div className="grid grid-cols-1 gap-3 sm:grid-cols-[6rem_1fr]">
           <Field label={t('Rests at')}>
             <Input inputMode="numeric" value={baseline} onChange={(e) => { setBaseline(e.target.value); setError(undefined) }} data-stat-baseline />
           </Field>
@@ -69,7 +83,7 @@ export function StatForm({ stat, onClose }: { stat?: Stat | null; onClose: () =>
             <SegmentedControl label={t('Effort lasts')} value={lasts} onChange={setLasts}
               options={LASTS.map((id) => ({ id, label: id === 'days' ? t('Days') : id === 'weeks' ? t('Weeks') : t('Months') }))} />
           </Field>
-        </div>
+        </div>}
         <fieldset>
           <legend className="mb-1.5 text-meta font-medium text-default">{t('Bands start at')}</legend>
           <div className="grid grid-cols-4 gap-2">

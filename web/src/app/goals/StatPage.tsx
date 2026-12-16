@@ -11,22 +11,24 @@ import { Button, EmptyState, MenuItem, PageBody, PageHeader } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
-import { useToday } from '../useViews'
 import { GoalChart } from './GoalChart'
-import { periodName, storedPeriod } from './MeasuresTab'
+import { periodName } from './MeasuresTab'
 import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffectsEditor'
+import { BreakdownLine, Members, Reading, ReadingHistory } from './StatParts'
 import { StatForm } from './StatForm'
 import { bandName, changeText, StatMark } from './StatsTab'
-import { useGoalsModel } from './useGoalsModel'
-import { useStatsModel, type StatView } from './useStatsModel'
+import type { useGoalsModel } from './useGoalsModel'
+import type { StatView } from './useStatsModel'
 
 const signed = (v: number) => `${v < 0 ? '−' : '+'}${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(Math.abs(v))}`
 
-export function StatPage({ id }: { id: string }) {
-  const today = useToday()
-  const weeks = storedPeriod.use()
-  const model = useGoalsModel(today)
-  const { stats } = useStatsModel(model, today, weeks)
+export function StatPage({ id, today, weeks, model, stats }: {
+  id: string
+  today: string
+  weeks: number
+  model: ReturnType<typeof useGoalsModel>
+  stats: readonly StatView[]
+}) {
   const view = stats.find((v) => v.stat.id === id)
   const back = { label: t('Stats'), onClick: () => navigate({ view: 'goals', tab: 'stats' }) }
 
@@ -39,7 +41,7 @@ export function StatPage({ id }: { id: string }) {
     )
   }
 
-  const sources: EffectSources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures }
+  const sources: EffectSources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures, goals: model.goals, stats: stats.map((v) => v.stat) }
   return <StatDetail view={view} sources={sources} effects={model.effects} weeks={weeks} today={today} back={back} />
 }
 
@@ -66,8 +68,8 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
       <PageHeader title={stat.title} back={back} help="goals/stats" leading={<StatMark stat={stat} />}
         meta={(
           <span className="tabular-nums" data-stat-facts>
-            <span className="font-medium text-strong" data-stat-level>{Math.round(s.level)}</span>
-            {' · '}<span data-stat-band={s.band}>{bandName(s.band)}</span>
+            <span className="font-medium text-strong" data-stat-level>{s.level === null ? t('No reading') : Math.round(s.level)}</span>
+            {s.band && <>{' · '}<span data-stat-band={s.band}>{bandName(s.band)}</span></>}
             {change && <>{' · '}<span className={s.change > 0 ? 'text-success' : 'text-danger'}>{t('{change} over {period}', { change, period: periodName(weeks) })}</span></>}
           </span>
         )}
@@ -81,16 +83,20 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
           </>
         )} />
 
-      <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
+      <Reading view={view} sources={sources} today={today} />
+      <BreakdownLine view={view} sources={sources} />
+      {levels.length > 0 && <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
         <GoalChart chart={chart} />
-      </section>
+      </section>}
 
-      <section className="mb-6" aria-labelledby="stat-effects">
-        <h2 id="stat-effects" className="mb-2 text-meta font-medium text-muted">{t('Effects')}</h2>
-        <StatEffectsEditor statId={stat.id} effects={effects} sources={sources} />
-      </section>
+      {stat.kind === 'composite' && <Members view={view} sources={sources} effects={allEffects} />}
+      {(stat.kind === 'effort' || view.measured?.read === 'estimate') && <section className="mb-6" aria-labelledby="stat-effects">
+        <h2 id="stat-effects" className="mb-2 text-meta font-medium text-muted">{view.measured ? t('Held by') : t('Effects')}</h2>
+        <StatEffectsEditor statId={stat.id} effects={view.measured ? view.effects : effects} holding={!!view.measured} sources={sources} />
+      </section>}
+      <ReadingHistory view={view} sources={sources} />
 
-      {(s.moved.length > 0 || Math.round(s.drift) !== 0) && <section className="mb-6" aria-labelledby="stat-moved">
+      {stat.kind === 'effort' && (s.moved.length > 0 || Math.round(s.drift) !== 0) && <section className="mb-6" aria-labelledby="stat-moved">
         <h2 id="stat-moved" className="mb-2 text-meta font-medium text-muted">{t('What moved it')}</h2>
         <ul className="space-y-1" data-stat-moved>
           {s.moved.map((d) => (
@@ -115,7 +121,7 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
         </ul>
       </section>}
 
-      {editing && <StatForm stat={stat} onClose={() => setEditing(false)} />}
+      {editing && <StatForm sources={sources} stat={stat} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

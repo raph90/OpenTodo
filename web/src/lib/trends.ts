@@ -3,7 +3,7 @@
 // measured by its kept rate (days kept over days due; a failed day is due and not kept, skipped and
 // rest days count for neither (habit-failed D3)),
 // a goal by its progress, read as of each day from the evidence dated up to it. Pure.
-import { addDaysISO, weekStartOf } from './dates'
+import { addDaysISO, daysBetweenISO, logicalDay, weekStartOf } from './dates'
 import { evaluateGoal, type GoalEvalContext } from './goals'
 import { habitDays, type HabitOptions } from './habits'
 import { addMonthsISO } from './month'
@@ -35,7 +35,7 @@ export function trendWindows(today: string, weekStart: (iso: string) => string =
 }
 
 /** Days kept over days due in [from, to]; today counts only once kept. Null with no day due. */
-export function keptRate(series: Task, rows: readonly Task[], from: string, to: string, today: string, opts?: HabitOptions): number | null {
+function habitCounts(series: Task, rows: readonly Task[], from: string, to: string, today: string, opts?: HabitOptions) {
   let kept = 0
   let due = 0
   for (const day of habitDays(series, rows, from, to, today, opts)) {
@@ -45,6 +45,18 @@ export function keptRate(series: Task, rows: readonly Task[], from: string, to: 
     // Today counts only once kept: an amount part-logged today is not yet due.
     else if ((day.state === 'partial' || day.state === 'missed') && day.date !== today) due++
   }
+  return { kept, due }
+}
+
+export function weeklyHabitRate(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions) {
+  const age = Math.max(1, daysBetweenISO(logicalDay(series.created_at), today) + 1)
+  const days = Math.min(28, age)
+  const count = (start: number, end: number) => habitCounts(series, rows, addDaysISO(today,start), addDaysISO(today,end), today, opts).kept
+  return { now: count(1-days,0)*7/days, prev: age >= 56 ? count(-55,-28)/4 : null }
+}
+
+export function keptRate(series: Task, rows: readonly Task[], from: string, to: string, today: string, opts?: HabitOptions): number | null {
+  const { kept, due } = habitCounts(series,rows,from,to,today,opts)
   return due > 0 ? kept / due : null
 }
 

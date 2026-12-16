@@ -6,8 +6,8 @@ import { removeEffect } from '../../lib/activityActions'
 import { composing } from '../../lib/composeKey'
 import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
-import { addStatEffect, updateStatEffect, type StatSource } from '../../lib/statActions'
-import type { Effect, Label, Measure, Project, Task } from '../../lib/types'
+import { addStatEffect, addStatHold, updateStatEffect, type StatSource } from '../../lib/statActions'
+import type { Effect, Goal, Stat, Label, Measure, Project, Task } from '../../lib/types'
 import { Button, Input, Select, Tooltip } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
@@ -25,6 +25,8 @@ export interface EffectSources {
   projects: readonly Project[]
   labels: readonly Label[]
   measures: readonly Measure[]
+  goals?: readonly Goal[]
+  stats?: readonly Stat[]
 }
 
 function triggerName(trigger: string): string {
@@ -135,7 +137,7 @@ function RuleCell({ effect }: { effect: Effect }) {
   )
 }
 
-export function StatEffectsEditor({ statId, effects, sources }: { statId: string; effects: readonly Effect[]; sources: EffectSources }) {
+export function StatEffectsEditor({ statId, effects, sources, holding }: { holding?: boolean; statId: string; effects: readonly Effect[]; sources: EffectSources }) {
   const [pick, setPick] = useState('')
   const [trigger, setTrigger] = useState('')
   const [amount, setAmount] = useState('')
@@ -147,7 +149,7 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
   const n = readSigned(amount)
   const limit = threshold.trim() === '' ? null : readSigned(threshold)
   const capN = cap.trim() === '' ? null : readSigned(cap)
-  const ready = !!kind && n !== null && n !== 0 && (kind !== 'measure' || limit !== null) && (cap.trim() === '' || (capN !== null && capN !== 0))
+  const ready = holding ? !!kind && kind !== 'measure' : !!kind && n !== null && n !== 0 && (kind !== 'measure' || limit !== null) && (cap.trim() === '' || (capN !== null && capN !== 0))
 
   const groups: { label: string; kind: Kind; rows: { id: string; title: string }[] }[] = [
     { label: t('Activities'), kind: 'activity', rows: sources.tasks.filter(isOpenActivity) },
@@ -161,7 +163,7 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
   function add(e: FormEvent) {
     e.preventDefault()
     if (!ready || !kind) return
-    act(addStatEffect(statId, { kind, id }, { trigger: chosen, amount: n!, threshold: limit ?? 0, cap: capN }))
+    act(holding ? addStatHold(statId, { kind, id }) : addStatEffect(statId, { kind, id }, { trigger: chosen, amount: n!, threshold: limit ?? 0, cap: capN }))
     setPick('')
     setAmount('')
     setThreshold('')
@@ -177,11 +179,11 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
             const name = sourceName(e, sources)
             return (
               <li key={e.id} className="flex items-center gap-3 text-meta" data-effect={e.id}>
-                <PointsCell key={e.amount} effect={e} />
+                {!holding && <PointsCell key={e.amount} effect={e} />}
                 <span className="flex min-w-0 flex-1 items-center" data-effect-text>
                   <span className="shrink-0 text-default">{name}</span>
-                  <span className="shrink-0 whitespace-pre text-muted">{' · '}</span>
-                  <RuleCell key={`${e.trigger}|${e.threshold}|${e.cap}`} effect={e} />
+                  {!holding && <><span className="shrink-0 whitespace-pre text-muted">{' · '}</span>
+                  <RuleCell key={`${e.trigger}|${e.threshold}|${e.cap}`} effect={e} /></>}
                 </span>
                 <Button type="button" size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name })} onClick={() => remove(e)} data-effect-remove />
               </li>
@@ -192,20 +194,20 @@ export function StatEffectsEditor({ statId, effects, sources }: { statId: string
       <form className="flex flex-wrap items-center gap-2" onSubmit={add} data-stat-effect-form>
         <Select aria-label={t('Source')} value={pick} onChange={(e) => { setPick(e.target.value); setTrigger('') }} className="min-w-0 basis-full sm:flex-1 sm:basis-48" data-effect-source>
           <option value="">{t('Choose what moves it…')}</option>
-          {groups.filter((g) => g.rows.length > 0).map((g) => (
+          {groups.filter((g) => g.rows.length > 0 && (!holding || g.kind !== 'measure')).map((g) => (
             <optgroup key={g.kind} label={g.label}>
               {g.rows.map((r) => <option key={r.id} value={`${g.kind}:${r.id}`}>{r.title}</option>)}
             </optgroup>
           ))}
         </Select>
-        {triggers.length > 1 && (
+        {!holding && <>{triggers.length > 1 && (
           <Select aria-label={t('When')} value={chosen} onChange={(e) => setTrigger(e.target.value)} className="w-32" data-effect-trigger>
             {triggers.map((x) => <option key={x} value={x}>{triggerName(x)}</option>)}
           </Select>
         )}
         {kind === 'measure' && <Input aria-label={t('Threshold')} inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} placeholder={t('Threshold')} className="w-24" data-effect-threshold />}
         <Input aria-label={t('Points')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="−1" className="w-20 flex-1 sm:flex-none" data-effect-new-amount />
-        <Input aria-label={t('Daily cap (optional)')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20 flex-1 sm:flex-none" data-effect-cap />
+        <Input aria-label={t('Daily cap (optional)')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20 flex-1 sm:flex-none" data-effect-cap /></>}
         <Button type="submit" size="sm" variant="secondary" disabled={!ready} data-effect-add>{t('Add')}</Button>
       </form>
     </div>

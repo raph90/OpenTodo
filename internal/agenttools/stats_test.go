@@ -61,3 +61,24 @@ func TestStatToolsLeaveOutTrashedProjects(t *testing.T) {
 		t.Fatalf("stats = %v", list)
 	}
 }
+
+func TestMeasuredAndCompositeStats(t *testing.T) {
+	f := newFixture(t)
+	f.put("u1", "measure", "squat", map[string]any{"title": "Squat", "unit": "kg", "kind": "read"})
+	f.put("u1", "stat", "strength", map[string]any{"title": "Strength", "kind": "measured", "measure_id": "squat", "zero": 60, "hundred": 90})
+	summary := func(id string) map[string]any {
+		return f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": id})
+	}
+	if s := summary("strength"); s["level"] != nil || s["band"] != nil {
+		t.Fatal(s)
+	}
+	f.put("u1", "goal_metric_entry", "test", map[string]any{"measure_id": "squat", "date": "2026-10-12", "value": 95})
+	if s := summary("strength"); s["level"] != 116.7 || s["tested"] != 95.0 || untrusted(s)["unit"] != "kg" {
+		t.Fatal(s)
+	}
+	f.put("u1", "stat", "health", map[string]any{"title": "Health", "kind": "composite"})
+	f.put("u1", "effect", "member", map[string]any{"source_kind": "stat", "source_id": "strength", "target_kind": "stat", "target_id": "health", "weight": 20})
+	if s := summary("health"); s["level"] != 100.0 || s["breakdown"] == nil || s["members"] == nil {
+		t.Fatal(s)
+	}
+}

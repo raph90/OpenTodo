@@ -363,7 +363,7 @@ var cmdSpecs = []cmdSpec{
 	{Name: "stats", Aliases: []string{"stats list", "stats ls"}, Summary: "list stats with their level, band and change over the period, or show one stat's effects, what moved it by day and its drift",
 		Args:   []argSpec{{Name: "ref", Repeatable: true}},
 		Flags:  []flagSpec{{Name: "weeks", Type: "int", Description: "the period the change is over: 1, 4 or 12 weeks (default 4)"}},
-		Output: map[string]any{"oneOf": []any{arrayOf("stat"), ref("stat_detail")}}},
+		Output: map[string]any{"oneOf": []any{map[string]any{"type": "array", "items": map[string]any{"oneOf": []any{ref("stat"), ref("stat_unrated")}}}, ref("stat_detail"), ref("stat_unrated")}}},
 	{Name: "log", Summary: "log an activity by name: its usual serving, or the amount given (ot log choc 45), for today or an earlier day, and print the day's total",
 		Args: []argSpec{{Name: "name", Required: true, Repeatable: true}, {Name: "amount"}},
 		Flags: []flagSpec{

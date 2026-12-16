@@ -11,7 +11,8 @@ import { graduate, resume } from '../../lib/habitActions'
 import { habitRowsOf, habitStats, habitTarget, isGraduated, keptDays, measureUnit, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { useHabitsChoice } from '../../lib/habitPrefs'
 import { trackAsHabit } from '../../lib/habitPrefs'
-import { t } from '../../lib/i18n'
+import { currentLocale, t } from '../../lib/i18n'
+import { weeklyHabitRate } from '../../lib/trends'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { useProjects } from '../../lib/localData'
 import type { Task } from '../../lib/types'
@@ -136,6 +137,14 @@ function menuItems(task: Task, graduated: boolean, choice: ReturnType<typeof use
   ]
 }
 
+function weeklyLine({ now, prev }: ReturnType<typeof weeklyHabitRate>) {
+  const fmt = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 })
+  const rate = fmt.format(now)
+  if (prev === null || rate === fmt.format(prev)) return t('{rate} a week', { rate })
+  const before = fmt.format(prev)
+  return now > prev ? t('{rate} a week, up from {before}', { rate, before }) : t('{rate} a week, down from {before}', { rate, before })
+}
+
 export function HabitPage({ id }: { id: string }) {
   const tasks = useLiveTasks()
   const projects = useProjects()
@@ -178,6 +187,7 @@ export function HabitPage({ id }: { id: string }) {
               <Button size="sm" variant="secondary" onClick={() => undo(resume(task.id))} data-resume>{t('Resume')}</Button>
             </div>
           )}
+          {stats && <p className="text-meta text-muted" data-habit-rate>{weeklyLine(weeklyHabitRate(task,rows,today,opts))}</p>}
           {stats && <Tiles task={task} stats={stats} rows={rows} today={today} opts={opts} />}
           {/* The month and the weekdays side by side from 1024 px, the year under them (habits-board D4). */}
           <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">

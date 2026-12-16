@@ -38,13 +38,15 @@
       "cap",
       "created_at",
       "deleted_at",
+      "holds",
       "position",
       "source_id",
       "source_kind",
       "target_id",
       "target_kind",
       "threshold",
-      "trigger"
+      "trigger",
+      "weight"
     ],
     "field": [
       "created_at",
@@ -325,11 +327,17 @@
       "color",
       "created_at",
       "deleted_at",
+      "fade",
+      "floor",
+      "hundred",
       "icon",
       "kind",
       "lasts",
+      "measure_id",
       "position",
-      "title"
+      "read",
+      "title",
+      "zero"
     ],
     "task": [
       "assignee_id",

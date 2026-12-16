@@ -315,7 +315,7 @@ export function measureChart(points: readonly GoalChartPoint[], today: string, d
 }
 
 /**
- * A stat's chart (stats D4): its daily levels over the last `days` on a fixed 0 to 100
+ * A stat's chart (stats D4): its daily levels over the last `days` on a 0 to at least 100
  * axis whose ticks are the band boundaries, with the bands as stripes.
  */
 export function statChart(levels: readonly GoalChartPoint[], today: string, days: number, bands: readonly number[]): GoalChart {
@@ -323,9 +323,10 @@ export function statChart(levels: readonly GoalChartPoint[], today: string, days
   // Whole numbers, as the page shows the level.
   const actual = levels.filter((p) => p.date >= from && p.date <= today).map((p) => ({ date: p.date, value: Math.round(p.value) }))
   const start = actual[0]?.date ?? from
+  const yMax = actual.reduce((max, p) => Math.max(max, Math.ceil(p.value / 10) * 10), 100)
   return {
     start: start < today ? start : addDaysISO(today, -1), end: today, today, percent: false, milestone: false, mean: null, unit: '',
-    yMin: 0, yMax: 100, ticks: [0, ...bands, 100], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
+    yMin: 0, yMax, ticks: [...new Set([0, ...bands, yMax])], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
     status: { now: actual.at(-1)?.value ?? null, pace: null, delta: null, state: 'empty' },
   }
 }

@@ -1,5 +1,27 @@
 {
  "_note": "Stats calculation vectors (OpenSpec change stats, D3), read by web/src/lib/statLevel.test.ts and internal/stats/stats_test.go. levels: a stat's level from daily points; bands: a level's band; points: each day's points of stat s from the data, then its level; summaries: level, band, change over a period of weeks, the days that moved it and the drift. Times: a task's completed date is noon UTC, day start 0.",
+ "composite": [
+  {"name":"Health","levels":[60,70,117,50],"weights":[35,25,20,20],"level":68.5},
+  {"name":"missing reading","levels":[60,70,null,50],"weights":[35,25,20,20],"level":60.625},
+  {"name":"empty","levels":[null],"weights":[2],"level":null}
+ ],
+ "breakdown": [
+  {"name":"effort","points":[-9,6],"change":-5,"drift":-2,"other":0},
+  {"name":"weighted rounding","points":[-2.1,2.25,-0.8],"change":0,"drift":0,"other":1}
+ ],
+ "measured": [
+  {"name": "three weeks off", "today": "2026-01-22", "read": "estimate", "zero": 60, "hundred": 90, "fade": "normal", "values": {"2026-01-01": 90}, "holds": [], "value": 82.73574849765598, "level": 75.78582832551993, "drift": -24.21417167448007, "event": "fade"},
+  {"name": "grace ends after seven days", "today": "2026-01-08", "read": "estimate", "zero": 60, "hundred": 90, "fade": "normal", "values": {"2026-01-01": 90}, "holds": [], "value": 90, "level": 100, "drift": 0, "event": ""},
+  {"name": "held every week", "today": "2026-01-22", "read": "estimate", "zero": 60, "hundred": 90, "fade": "normal", "values": {"2026-01-01": 90}, "holds": ["2026-01-08", "2026-01-15", "2026-01-22"], "value": 90, "level": 100, "drift": 0, "event": ""},
+  {"name": "regain once", "today": "2026-01-23", "read": "estimate", "zero": 60, "hundred": 90, "fade": "normal", "values": {"2026-01-01": 90}, "holds": ["2026-01-23"], "value": 84.18859879812479, "level": 80.62866266041594, "drift": -24.21417167448007, "event": "regain"},
+  {"name": "past target on a holding day", "today": "2026-01-22", "read": "estimate", "zero": 60, "hundred": 90, "fade": "normal", "values": {"2026-01-22": 95}, "holds": ["2026-01-22"], "value": 95, "level": 116.66666666666667, "drift": 0, "event": "reading"},
+  {"name": "lower is better", "today": "2026-01-22", "read": "latest", "zero": 15, "hundred": 0, "fade": "normal", "values": {"2026-01-02": 3}, "holds": [], "value": 3, "level": 80, "drift": 0, "event": ""},
+  {"name": "average", "today": "2026-01-22", "read": "average", "zero": 5, "hundred": 8, "fade": "normal", "values": {"2026-01-15": 2, "2026-01-16": 7, "2026-01-22": 7.2}, "holds": [], "value": 7.1, "level": 70, "drift": 0, "event": "reading"},
+  {"name": "stale average", "today": "2026-01-22", "read": "average", "zero": 60, "hundred": 90, "fade": "normal", "values": {"2026-01-01": 60, "2026-01-02": 90}, "holds": [], "value": 90, "level": 100, "drift": 0, "event": ""},
+  {"name": "no reading", "today": "2026-01-22", "read": "estimate", "zero": 60, "hundred": 90, "fade": "normal", "values": {}, "holds": [], "value": null, "level": null, "drift": 0, "event": ""},
+  {"name": "fast fade", "today": "2026-01-22", "read": "estimate", "zero": 60, "hundred": 90, "fade": "fast", "values": {"2026-01-01": 90}, "holds": [], "value": 75, "level": 50, "drift": -50, "event": "fade"},
+  {"name": "equal bounds", "today": "2026-01-08", "read": "estimate", "zero": 90, "hundred": 90, "fade": "normal", "values": {"2026-01-01": 90}, "holds": [], "value": 90, "level": 0, "drift": 0, "event": ""}
+ ],
  "levels": [
   {
    "name": "One pizza, then nothing: 47.0, and 47.9 five days later",

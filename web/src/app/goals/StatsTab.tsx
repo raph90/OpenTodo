@@ -1,6 +1,10 @@
 // The Stats tab of the Goals space (OpenSpec change stats, D4): one row per stat in
 // the owner's order with its level, band, change over the period and a sparkline.
 // A row opens the stat's page.
+import { useState } from 'react'
+import { createStoredValue, jsonCodec } from '../../lib/deviceStorage'
+import { BreakdownLine } from './StatParts'
+import type { EffectSources } from './StatEffectsEditor'
 import { currentLocale, t } from '../../lib/i18n'
 import { openHelp } from '../../lib/helpRequest'
 import type { Band } from '../../lib/statLevel'
@@ -36,19 +40,52 @@ export function StatMark({ stat }: { stat: StatView['stat'] }) {
   )
 }
 
-function StatRow({ view, weeks }: { view: StatView; weeks: number }) {
+const ticks = createStoredValue('ot.stats-over-time', jsonCodec<string[]>([], (v) => Array.isArray(v) && v.every((id) => typeof id === 'string') ? v : null))
+
+function OverTime({ stats, weeks }: { stats: StatView[]; weeks: number }) {
+  const days = weeks * 7
+  const lines = stats.map(({ stat, levels }, i) => ({
+    stat, values: levels.slice(-days), hue: stat.color ? hueFor(stat.color) : ['blue','violet','orange','teal'][i % 4],
+  }))
+  const max = lines.reduce((m,l) => l.values.reduce((n,v) => Math.max(n,Math.ceil(v.level/10)*10),m),100)
+  const y = (v: number) => 100 - 100*v/max
+  return <section className="surface-card mb-4 p-4" data-over-time>
+    <h2 className="text-body font-medium text-default">{t('Over time')}</h2>
+    <div className="my-3 flex gap-2 text-meta text-muted">
+      <div className="flex flex-col justify-between"><span>{max}</span><span>0</span></div>
+      <svg className="h-36 min-w-0 flex-1 overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={periodName(weeks)}>
+        {[40,80].map((v) => <rect key={v} width="100" y={y(v)} height={2000/max} className="fill-(--ot-border-soft)" fillOpacity="0.5" />)}
+        {lines.map(({stat,values,hue}) => {
+          const points = values.map((v,i) => [100*(days-values.length+i)/(days-1),y(v.level)].join(','))
+          return <polyline key={stat.id} data-stat-line={stat.id} data-hue={hue} points={points.length === 1 ? points[0]+' '+points[0] : points.join(' ')}
+            fill="none" className="text-hue-solid stroke-current" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        })}
+      </svg>
+    </div>
+    <ul className="flex flex-wrap gap-3 text-meta text-default">{lines.map(({stat,hue,values}) =>
+      <li key={stat.id}><span data-hue={hue} className="inline-block size-2 rounded-full bg-hue-solid" /> {stat.title} {values.length ? whole(values.at(-1)!.level) : t('No reading')}</li>)}</ul>
+  </section>
+}
+
+function StatRow({ view, weeks, sources, selected }: { view: StatView; weeks: number; sources?: EffectSources; selected: string[] }) {
+  const [open, toggle] = useState(false)
   const { stat, summary: s } = view
   const change = changeText(s.change)
   return (
-    <li data-stat-row={stat.id}>
+    <li data-stat-row={stat.id} className="surface-card">
+      <div className="flex items-center">
+      <label className="flex h-11 w-11 shrink-0 items-center justify-center">
+        <input type="checkbox" data-stat-tick={stat.id} aria-label={t('Chart {name}', { name: stat.title })} checked={selected.includes(stat.id)}
+          onChange={(e) => ticks.set(e.target.checked ? [...selected, stat.id] : selected.filter((id) => id !== stat.id))} />
+      </label>
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
-        className="surface-card flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-hover">
+        className="flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
         <StatMark stat={stat} />
         {/* On a phone the band and change sit under the name, so the name keeps its room. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
           <span className="min-w-0 truncate text-body font-medium text-default sm:flex-1">{stat.title}</span>
           <span className="flex shrink-0 items-center gap-2 text-meta">
-            <span className="text-muted" data-stat-band={s.band}>{bandName(s.band)}</span>
+            <span className="text-muted" data-stat-band={s.band}>{s.band ? bandName(s.band) : t('No reading')}</span>
             {change && (
               <span className={`tabular-nums ${s.change > 0 ? 'text-success' : 'text-danger'}`} data-stat-change>
                 {change}<span className="sr-only">{' '}{t('over {period}', { period: periodName(weeks) })}</span>
@@ -56,15 +93,23 @@ function StatRow({ view, weeks }: { view: StatView; weeks: number }) {
             )}
           </span>
         </span>
-        <Sparkline values={s.spark} />
-        <span className="w-10 shrink-0 text-end text-body font-medium tabular-nums text-strong" data-stat-level>{whole(s.level)}</span>
+
+        <span className="w-10 shrink-0 text-end text-body font-medium tabular-nums text-strong" data-stat-level>{s.level === null ? '—' : whole(s.level)}</span>
         <Icon name="chevron-right" size="sm" className="shrink-0 text-faint rtl:-scale-x-100" />
       </button>
+      {sources && view.breakdown && <button type="button" className="flex min-h-11 items-center gap-1 px-2 text-muted" aria-expanded={open}
+        aria-label={t('What moved {name}', { name: stat.title })} onClick={() => toggle(!open)}>
+        <Sparkline values={s.spark} /><Icon name="chevron-down" size="sm" />
+      </button>}
+      </div>
+      {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
     </li>
   )
 }
 
-export function StatsTab({ stats, weeks, onNew }: { stats: readonly StatView[]; weeks: number; onNew: () => void }) {
+export function StatsTab({ stats, weeks, onNew, sources }: { sources?: EffectSources; stats: readonly StatView[]; weeks: number; onNew: () => void }) {
+  const selected = ticks.use()
+  const chart = stats.filter((v) => selected.includes(v.stat.id))
   if (stats.length === 0) {
     return (
       <EmptyState title={t('Score an area of life that your actions move, such as nutrition or focus.')}
@@ -76,5 +121,5 @@ export function StatsTab({ stats, weeks, onNew }: { stats: readonly StatView[]; 
         )} />
     )
   }
-  return <ul className="space-y-2" data-stats-list>{stats.map((v) => <StatRow key={v.stat.id} view={v} weeks={weeks} />)}</ul>
+  return <>{chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}<ul className="space-y-2" data-stats-list>{stats.map((v) => <StatRow selected={selected} sources={sources} key={v.stat.id} view={v} weeks={weeks} />)}</ul></>
 }

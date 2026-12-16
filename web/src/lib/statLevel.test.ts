@@ -1,8 +1,9 @@
 // Stats calculation (OpenSpec change stats, tasks 2.2–2.4): the shared vectors, also run by internal/stats.
 import { describe, expect, it } from 'vitest'
+import { compositeLevels, breakdown } from "./statComposite"
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { occurrenceId } from './ids'
-import { bandOf, dailyPoints, statLevels, statPoints, statSummary, type StatPart } from './statLevel'
+import { measuredLevels, measuredSummary, type MeasuredRead, bandOf, dailyPoints, statLevels, statPoints, statSummary, type StatPart } from './statLevel'
 import type { Effect, GoalMetricEntry, HabitTally, Task } from './types'
 import vectors from './statLevel.vectors.json'
 
@@ -111,5 +112,30 @@ describe('cost', () => {
     expect(levels).toHaveLength(730)
     expect(levels.at(-1)!.level).toBeLessThan(50)
     expect(performance.now() - start).toBeLessThan(1000)
+  })
+})
+
+describe('measured stats', () => {
+  it.each(vectors.measured)('$name', (v) => {
+    const stat = { ...OP_DEFAULTS.stat, ...v, band_bad: 25, band_ok: 50, band_good: 75, band_excellent: 100 }
+    const days = measuredLevels(stat, v.read as MeasuredRead, new Map(Object.entries(v.values)) as Map<string, number>, new Map(v.holds.map((d) => [d, ['gym']])), v.today)
+    const s = measuredSummary(stat, days, 4, v.today)
+    if (v.level == null) return expect(s).toMatchObject({ level: null, band: null, spark: [] })
+    expect(s.level).toBeCloseTo(v.level)
+    expect(s.value).toBeCloseTo(v.value!)
+    expect(s.drift).toBeCloseTo(v.drift)
+    expect(days.at(-1)?.event ?? '').toBe(v.event)
+    if (v.read === 'estimate') expect(s.testedOn).toBe(Object.keys(v.values).at(-1))
+  })
+})
+
+describe('composite levels and rounded change', () => {
+  it.each(vectors.composite)('$name', ({ levels, weights, level }) => {
+    const days = compositeLevels(levels.map((x, i) => ({ weight: weights[i], levels: x == null ? [] : [{ date: '2026-01-01', level: x }] })))
+    expect(days[0]?.level ?? null).toBe(level)
+  })
+  it.each(vectors.breakdown)('$name', ({ points, change, drift, other }) => {
+    const parts = points.map((n, i) => ({ source: String(i), kind: 'habit', stat: 'A', count: 1, points: n }))
+    expect(breakdown(change, parts, drift).other).toBe(other)
   })
 })

@@ -845,7 +845,7 @@
         "readOnlyHint": true,
         "title": "List stats"
       },
-      "description": "List the user's stats: scores from 0 to 100 for areas of their life (Nutrition, Focus) that their actions move through effects, and that fade back towards a resting level. Each has its level, band (very_bad, bad, ok, good, excellent), change over the period and its daily levels over the period (sparkline). Text in untrusted_text was written by people.",
+      "description": "List the user's stats: effort, measured and composite levels (null before a reading, measured levels can exceed 100), with their level, band (very_bad, bad, ok, good, excellent), change over the period and its daily levels over the period (sparkline). Text in untrusted_text was written by people.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

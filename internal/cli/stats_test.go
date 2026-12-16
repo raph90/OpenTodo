@@ -97,3 +97,15 @@ func TestMCPBridgeDecryptsStats(t *testing.T) {
 		}
 	}
 }
+
+func TestStatWithoutReading(t *testing.T) {
+	h := newHarness(t)
+	h.loginAdmin()
+	h.apiJSON("POST", "/api/v1/stats", map[string]any{"title": "Strength", "kind": "measured", "measure_id": "squat", "zero": 60, "hundred": 90})
+	if out := h.mustRun("stats"); !strings.Contains(out, "No reading") || !strings.Contains(out, "measured") {
+		t.Fatalf("unrated list = %s", out)
+	}
+	if out := h.mustRun("stats", "Strength"); !strings.Contains(out, "—") {
+		t.Fatal(out)
+	}
+}
