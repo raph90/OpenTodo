@@ -42,3 +42,22 @@ func TestStatTools(t *testing.T) {
 		t.Fatalf("weeks 3 = %v", err)
 	}
 }
+
+// A label effect leaves out tasks in a trashed project, as the app does (review).
+func TestStatToolsLeaveOutTrashedProjects(t *testing.T) {
+	f := newFixture(t)
+	made := float64(time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC).UnixMilli())
+	done := float64(time.Date(2026, 10, 12, 12, 0, 0, 0, time.UTC).UnixMilli())
+	f.put("u1", "label", "admin", map[string]any{"name": "admin", "created_at": 1})
+	f.put("u1", "project", "old", map[string]any{"name": "Old", "created_at": 1})
+	f.task("u1", "kept", "Filed", map[string]any{"labels": []string{"admin"}, "completed_at": done})
+	f.task("u1", "gone", "Archived work", map[string]any{"labels": []string{"admin"}, "project_id": "old", "completed_at": done})
+	f.put("u1", "project", "old", map[string]any{"deleted_at": made})
+	f.put("u1", "stat", "org", map[string]any{"title": "Organisation", "kind": "effort", "baseline": 50, "lasts": "weeks", "position": 1, "created_at": made})
+	f.put("u1", "effect", "e1", map[string]any{"source_kind": "label", "source_id": "admin", "target_kind": "stat", "target_id": "org", "trigger": "done", "amount": 2, "created_at": made})
+
+	list := f.mustCall(agent("u1"), "list_stats", map[string]any{"weeks": 1})["stats"].([]map[string]any)
+	if len(list) != 1 || list[0]["change"] != 2.0 {
+		t.Fatalf("stats = %v", list)
+	}
+}

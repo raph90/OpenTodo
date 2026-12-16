@@ -217,8 +217,10 @@ func plainTask(t opsync.Entity, tasks map[string]opsync.Entity) bool {
 	if t.Bool("habit") || t.Bool("habit_activity") {
 		return false
 	}
-	if s, ok := tasks[t.String("series_id")]; ok && s.Bool("habit") {
-		return false
+	// A record whose series is gone (a deleted habit's check-ins) is not one either.
+	if id := t.String("series_id"); id != "" {
+		s, ok := tasks[id]
+		return ok && !s.Deleted() && !s.Bool("habit")
 	}
 	return true
 }

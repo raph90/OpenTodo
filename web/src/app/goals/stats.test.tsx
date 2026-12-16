@@ -144,7 +144,13 @@ it('an effect\'s trigger, threshold and cap change in place; a threshold keeps i
   const effect = await addStatEffect(stat, { kind: 'measure', id: m }, { trigger: 'under', amount: -2, threshold: -5 })
   const r = await render(<GoalsScreen tab="stats" stat={stat} />)
   await waitFor(() => q(`[data-effect-rule="${effect}"]`)?.textContent === 'under −5 · a day', 'the signed threshold')
+  // A cancelled change is forgotten: reopening starts from what is saved.
   await click(q(`[data-effect-rule="${effect}"]`)!)
+  await choose('[data-effect-rule-trigger]', 'over')
+  await click([...document.querySelectorAll<HTMLButtonElement>(`[data-effect-rule-form="${effect}"] button`)].find((b) => b.textContent === 'Cancel')!)
+  await click(q(`[data-effect-rule="${effect}"]`)!)
+  expect((q('[data-effect-rule-trigger]') as HTMLSelectElement).value).toBe('under')
+  expect((q('[data-effect-rule-threshold]') as HTMLInputElement).value).toBe('−5')
   await choose('[data-effect-rule-trigger]', 'over')
   await type(q('[data-effect-rule-cap]') as HTMLInputElement, '−4')
   await click(q('[data-effect-rule-save]')!)

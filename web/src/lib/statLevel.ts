@@ -109,11 +109,12 @@ export function statEffects(statId: string, effects: readonly Effect[], data: Pi
     .sort((a, b) => a.position - b.position || a.created_at - b.created_at || (a.id < b.id ? -1 : 1))
 }
 
-/** A plain task: not a habit, an activity or a habit's record. */
+/** A plain task: not a habit, an activity or a habit's record. A record whose series is gone (a deleted habit's check-ins) is not one either. */
 function plainTask(t: Task, byId: ReadonlyMap<string, Task>): boolean {
   if (t.habit || t.habit_activity) return false
-  const series = t.series_id ? byId.get(t.series_id) : undefined
-  return !series?.habit
+  if (!t.series_id) return true
+  const series = byId.get(t.series_id)
+  return !!series && !series.deleted_at && !series.habit
 }
 
 /**

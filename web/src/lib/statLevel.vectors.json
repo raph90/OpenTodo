@@ -1134,6 +1134,56 @@
     "2026-12-15": -1,
     "2026-12-16": -1
    }
+  },
+  {
+   "name": "A deleted habit's check-ins are not tasks: a label's done points come from plain tasks only",
+   "today": "2026-12-16",
+   "from": "2026-12-14",
+   "labels": [
+    {
+     "id": "admin"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "read",
+     "title": "Read",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-16",
+     "deleted": true,
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "record_of": "read",
+     "date": "2026-12-15",
+     "mark": "done",
+     "labels": [
+      "admin"
+     ]
+    },
+    {
+     "id": "file",
+     "title": "File taxes",
+     "completed": "2026-12-15",
+     "labels": [
+      "admin"
+     ]
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "label",
+     "source_id": "admin",
+     "trigger": "done",
+     "amount": 2
+    }
+   ],
+   "points": {
+    "2026-12-15": 2
+   }
   }
  ],
  "summaries": [

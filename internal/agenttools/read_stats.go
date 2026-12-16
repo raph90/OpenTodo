@@ -99,7 +99,14 @@ func (r *Registry) loadStats(ctx context.Context, userID string, a args) (*statD
 		}
 		return d.stats[i].String("id") < d.stats[j].String("id")
 	})
-	d.data = stats.Data{Tasks: md.snap.tasks, Tallies: md.opts.Tallies, WeekStart: md.opts.WeekStart, Projects: md.snap.projList,
+	// Tasks in a trashed project and kept subtasks give nothing, as in the app.
+	listed := make([]opsync.Entity, 0, len(md.snap.tasks))
+	for _, t := range md.snap.tasks {
+		if md.snap.listed(t, true) {
+			listed = append(listed, t)
+		}
+	}
+	d.data = stats.Data{Tasks: listed, Tallies: md.opts.Tallies, WeekStart: md.opts.WeekStart, Projects: md.snap.projList,
 		Labels: md.snap.labelList, Measures: md.measures, Readings: md.readings, DayOf: stats.DayIn(loc, dayStart)}
 	tasks := map[string]opsync.Entity{}
 	for _, t := range md.snap.tasks {

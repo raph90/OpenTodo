@@ -52,6 +52,8 @@ const num = (v: number) => new Intl.NumberFormat(currentLocale(), { maximumFract
 const signed = (v: number) => `${v < 0 ? '−' : '+'}${num(v)}`
 /** A threshold keeps its sign: "under −5". */
 const plain = (v: number) => `${v < 0 ? '−' : ''}${num(v)}`
+/** An editable number: every digit kept, a true minus or a plus. */
+const exact = (v: number, sign = true) => `${v < 0 ? '−' : sign ? '+' : ''}${Math.abs(v)}`
 
 export function sourceName(e: Pick<Effect, 'source_kind' | 'source_id'>, s: EffectSources): string {
   switch (e.source_kind) {
@@ -71,10 +73,10 @@ export function effectRule(e: Pick<Effect, 'source_kind' | 'trigger' | 'threshol
 }
 
 function PointsCell({ effect }: { effect: Effect }) {
-  const [text, setText] = useState(signed(effect.amount))
+  const [text, setText] = useState(exact(effect.amount))
   const save = () => {
     const n = readSigned(text)
-    if (n === null || n === 0) return setText(signed(effect.amount))
+    if (n === null || n === 0) return setText(exact(effect.amount))
     if (n !== effect.amount) act(updateStatEffect(effect.id, { amount: n }))
   }
   return <Input aria-label={t('Points')} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={save}
@@ -86,14 +88,20 @@ function RuleCell({ effect }: { effect: Effect }) {
   const [open, setOpen] = useState(false)
   const triggers = TRIGGERS[effect.source_kind as Kind] ?? ['']
   const [trigger, setTrigger] = useState(effect.trigger)
-  const [threshold, setThreshold] = useState(plain(effect.threshold))
-  const [cap, setCap] = useState(effect.cap == null ? '' : signed(effect.cap))
+  const [threshold, setThreshold] = useState(exact(effect.threshold, false))
+  const [cap, setCap] = useState(effect.cap == null ? '' : exact(effect.cap))
+  const close = () => {
+    setTrigger(effect.trigger)
+    setThreshold(exact(effect.threshold, false))
+    setCap(effect.cap == null ? '' : exact(effect.cap))
+    setOpen(false)
+  }
   const limit = readSigned(threshold)
   const capN = cap.trim() === '' ? null : readSigned(cap)
   const ok = (effect.source_kind !== 'measure' || limit !== null) && (cap.trim() === '' || (capN !== null && capN !== 0))
   if (!open) {
     return (
-      <button type="button" className="min-w-0 flex-1 truncate text-start text-muted hover:text-default" onClick={() => setOpen(true)} aria-label={t('Change when it counts')} data-effect-rule={effect.id}>
+      <button type="button" className="min-w-0 flex-1 truncate text-start text-muted hover:text-default" onClick={() => setOpen(true)} title={t('Change when it counts')} data-effect-rule={effect.id}>
         {effectRule(effect)}
       </button>
     )
@@ -120,7 +128,7 @@ function RuleCell({ effect }: { effect: Effect }) {
       )}
       <Input aria-label={t('Daily cap')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20" data-effect-rule-cap />
       <Button type="submit" size="sm" disabled={!ok} data-effect-rule-save>{t('Save')}</Button>
-      <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('Cancel')}</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={close}>{t('Cancel')}</Button>
     </form>
   )
 }
