@@ -479,3 +479,10 @@ A habit effect labelled failed SHALL apply once on the date explicitly marked fa
 #### Scenario: Immediate failed habit effects
 - **WHEN** a habit with a −2 failure effect is marked failed today
 - **THEN** the stat loses two points today and undoing the mark removes that penalty.
+
+### Requirement: Foldable core stats
+The Stats tab SHALL label top-level stats Core stats and nest members under every composite they belong to. Each composite with members SHALL fold independently without changing chart selection.
+
+#### Scenario: Foldable core stats
+- **WHEN** Nutrition contributes to Health and the owner folds Health
+- **THEN** Nutrition disappears under Health and its selected chart line remains visible.

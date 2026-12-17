@@ -67,16 +67,80 @@ function OverTime({ stats, weeks }: { stats: StatView[]; weeks: number }) {
   </section>
 }
 
-function StatRow({ view, weeks, sources, selected }: { view: StatView; weeks: number; sources?: EffectSources; selected: string[] }) {
+const toggles = createStoredValue('ot.stats-toggles', jsonCodec<string[]>([], (v) =>
+  Array.isArray(v) && v.every((id) => typeof id === 'string') ? v : null))
+
+function hierarchy(stats: readonly StatView[]) {
+  const byId = new Map(stats.map((v) => [v.stat.id, v]))
+  const children = new Map<string, StatView[]>()
+  const members = new Set<string>()
+  for (const { stat, effects } of stats) {
+    if (stat.kind !== 'composite') continue
+    const ids = new Set(effects.map((e) => e.source_id))
+    ids.delete(stat.id)
+    for (const id of ids) members.add(id)
+    children.set(stat.id, [...ids].flatMap((id) => byId.get(id) ?? []))
+  }
+  const roots = stats.filter((v) => !members.has(v.stat.id))
+  // A cycle synced from two devices can leave a component without a root.
+  const seen = new Set<string>()
+  function visit({ stat }: StatView) {
+    if (seen.has(stat.id)) return
+    seen.add(stat.id)
+    children.get(stat.id)?.forEach(visit)
+  }
+  roots.forEach(visit)
+  for (const v of stats) {
+    if (!seen.has(v.stat.id)) {
+      roots.push(v)
+      visit(v)
+    }
+  }
+  return { roots, children }
+}
+
+// Retain working controls for this screen even when device storage refuses a write.
+function useChoices(storage: typeof ticks) {
+  const [values, setValues] = useState(storage.get)
+  function flip(id: string) {
+    const next = values.includes(id) ? values.filter((x) => x !== id) : [...values, id]
+    setValues(next)
+    storage.set(next)
+  }
+  return { values, flip }
+}
+
+interface RowProps {
+  view: StatView
+  weeks: number
+  sources?: EffectSources
+  selected: ReturnType<typeof useChoices>
+  folds: ReturnType<typeof useChoices>
+  childrenById: Map<string, StatView[]>
+  path: string[]
+}
+
+function StatRow(props: RowProps) {
+  const { view, weeks, sources, selected, childrenById, path } = props
   const [open, toggle] = useState(false)
   const { stat, summary: s } = view
   const change = changeText(s.change)
+  const nested = childrenById.get(stat.id)?.filter((v) => !path.includes(v.stat.id))
+  // Auto-open only roots. Shared subtrees expand independently on demand.
+  const key = JSON.stringify([...path, stat.id])
+  const toggled = props.folds.values.includes(key)
+  const expanded = path.length === 0 ? !toggled : toggled
   return (
-    <li data-stat-row={stat.id} className="surface-card">
+    <li data-stat-row={stat.id} className={path.length ? "border-s border-soft" : "surface-card"}>
       <div className="flex items-center">
+      {!!nested?.length && <button type="button" className="flex size-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
+        aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
+        onClick={() => props.folds.flip(key)}>
+        <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
+      </button>}
       <label className="flex h-11 w-11 shrink-0 items-center justify-center">
-        <input type="checkbox" data-stat-tick={stat.id} aria-label={t('Chart {name}', { name: stat.title })} checked={selected.includes(stat.id)}
-          onChange={(e) => ticks.set(e.target.checked ? [...selected, stat.id] : selected.filter((id) => id !== stat.id))} />
+        <input type="checkbox" data-stat-tick={stat.id} aria-label={t('Chart {name}', { name: stat.title })} checked={selected.values.includes(stat.id)}
+          onChange={() => selected.flip(stat.id)} />
       </label>
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
         className="flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
@@ -103,13 +167,17 @@ function StatRow({ view, weeks, sources, selected }: { view: StatView; weeks: nu
       </button>}
       </div>
       {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
+      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-4 sm:ms-6' : ''}>
+        {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]} />)}
+      </ul>}
     </li>
   )
 }
 
 export function StatsTab({ stats, weeks, onNew, sources }: { sources?: EffectSources; stats: readonly StatView[]; weeks: number; onNew: () => void }) {
-  const selected = ticks.use()
-  const chart = stats.filter((v) => selected.includes(v.stat.id))
+  const selected = useChoices(ticks)
+  const folds = useChoices(toggles)
+  const chart = stats.filter((v) => selected.values.includes(v.stat.id))
   if (stats.length === 0) {
     return (
       <EmptyState title={t('Score an area of life that your actions move, such as nutrition or focus.')}
@@ -121,5 +189,13 @@ export function StatsTab({ stats, weeks, onNew, sources }: { sources?: EffectSou
         )} />
     )
   }
-  return <>{chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}<ul className="space-y-2" data-stats-list>{stats.map((v) => <StatRow selected={selected} sources={sources} key={v.stat.id} view={v} weeks={weeks} />)}</ul></>
+  const { roots, children } = hierarchy(stats)
+  return <>
+    {chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}
+    <h2 className="mb-2 text-body font-medium text-default">{t('Core stats')}</h2>
+    <ul className="space-y-2" data-stats-list>
+      {roots.map((v) => <StatRow folds={folds} selected={selected} sources={sources} key={v.stat.id} view={v} weeks={weeks}
+        childrenById={children} path={[]} />)}
+    </ul>
+  </>
 }
