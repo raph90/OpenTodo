@@ -11,10 +11,9 @@ import { getTask } from '../lib/localData'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { createSlot } from '../lib/slots'
 import { click, render, waitFor } from '../ui/test-utils'
-import { anchoredScrollTop, MIN_SCALE, wheelScale } from '../lib/gridScale'
+import { anchoredScrollTop, DEFAULT_SCALE, MIN_SCALE, wheelScale } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
 import { HOLD_MS } from './calendar/hold'
-import { GRID_HEIGHT, PX_PER_MIN } from './calendar/grid'
 import { resetPanel } from './panel'
 import { resetTaskPage } from './taskPage.testkit'
 
@@ -63,13 +62,13 @@ function wheel(el: HTMLElement, deltaY: number, mods: { ctrlKey?: boolean; metaK
 
 describe('calendar zoom (fork: calendar-zoom)', () => {
   it('keeps the upstream grid measures at the default scale', () => {
-    expect(PX_PER_MIN).toBe(0.8)
-    expect(GRID_HEIGHT).toBe(24 * 60 * 0.8)
+    expect(DEFAULT_SCALE).toBe(0.8)
   })
   it('Ctrl + wheel over the Week grid makes hours taller and blocks page zoom; a plain wheel only scrolls', async () => {
     const r = await render(<CalendarView mode="week" date={DATE} />)
     await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
     expect(hourTop()).toBe('48px')
+    expect(document.querySelector<HTMLElement>('[data-hour-gutter]')!.style.height).toBe('1152px')
     const plain = wheel(scroller(), -100)
     expect(plain.defaultPrevented).toBe(false)
     expect(hourTop()).toBe('48px')
@@ -130,7 +129,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     const r = await render(<CalendarView mode="day" date={DATE} />)
     await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
     // The day column starts at y 0; the block sits where its minutes put it (as calendarResizeStart.test).
-    const y = (minutes: number) => minutes * PX_PER_MIN
+    const y = (minutes: number) => minutes * DEFAULT_SCALE
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
       if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
@@ -169,11 +168,11 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     vi.spyOn(gutter, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 100, height: 0, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON() {} } as DOMRect)
     scroller().scrollTop = 500
     act(() => { fire(); fire() }) // both before React renders
-    const once = wheelScale(PX_PER_MIN, -100)
+    const once = wheelScale(DEFAULT_SCALE, -100)
     const twice = wheelScale(once, -100)
     await waitFor(() => Math.abs(parseFloat(hourTop()) - twice * 60) < 1e-6, 'two steps')
     // The anchor is the minute under the pointer at the DOM's real (original) scale, kept across the burst.
-    expect(scroller().scrollTop).toBeCloseTo(anchoredScrollTop(500, (300 - 100) / PX_PER_MIN, PX_PER_MIN, twice), 6)
+    expect(scroller().scrollTop).toBeCloseTo(anchoredScrollTop(500, (300 - 100) / DEFAULT_SCALE, DEFAULT_SCALE, twice), 6)
     await r.unmount()
   })
   it('a second finger on a slot name (which stops pointerdown) still cancels the drag, it never drops (Z8)', async () => {
@@ -181,7 +180,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     const slot = (await createSlot({ date: DATE, start: '15:00', minutes: 120, title: 'Admin' })).id
     const r = await render(<CalendarView mode="day" date={DATE} />)
     await waitFor(() => !!r.container.querySelector(`[data-block="${id}"]`) && !!r.container.querySelector(`[data-slot-name="${slot}"]`), 'the block and the slot')
-    const y = (minutes: number) => minutes * PX_PER_MIN
+    const y = (minutes: number) => minutes * DEFAULT_SCALE
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
       if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
@@ -208,7 +207,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
     const r = await render(<CalendarView mode="day" date={DATE} />)
     await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
-    const y = (minutes: number) => minutes * PX_PER_MIN
+    const y = (minutes: number) => minutes * DEFAULT_SCALE
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
       if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))
@@ -278,7 +277,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     Object.defineProperty(e, 'clientY', { value: 300 })
     act(() => { el.dispatchEvent(e) }) // to the smallest scale: the grid becomes 576 px
     await waitFor(() => hourTop() === `${MIN_SCALE * 60}px`, 'at the smallest')
-    expect(set.at(-1)).toBeCloseTo(anchoredScrollTop(1000, (300 - 100) / PX_PER_MIN, PX_PER_MIN, MIN_SCALE), 6)
+    expect(set.at(-1)).toBeCloseTo(anchoredScrollTop(1000, (300 - 100) / DEFAULT_SCALE, DEFAULT_SCALE, MIN_SCALE), 6)
     await r.unmount()
   })
   it('a pinch on empty grid never opens "Add here": the first finger\'s long press ends when the second lands', async () => {
@@ -347,7 +346,7 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     const id = await createTask({ title: 'Write the report', due: { date: DATE, time: '10:00' }, estimate_minutes: 60 })
     const r = await render(<CalendarView mode="day" date={DATE} />)
     await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
-    const y = (minutes: number) => minutes * PX_PER_MIN
+    const y = (minutes: number) => minutes * DEFAULT_SCALE
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect
       if (this.hasAttribute('data-block')) return box(y(10 * 60), y(60))

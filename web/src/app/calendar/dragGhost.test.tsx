@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setDateTime } from '../../lib/dates'
 import { render } from '../../ui/test-utils'
 import { DragGhost, GHOST_TIME_LINE_FROM } from './DayColumn'
-import { PX_PER_MIN } from './grid'
+import { DEFAULT_SCALE } from '../../lib/gridScale'
 
 const LONG = 'Prepare the quarterly report for the whole team'
 
@@ -44,7 +44,7 @@ describe('DragGhost', () => {
       if (height >= 8 + 16 + 18) expect(lines).toBeGreaterThanOrEqual(1)
       await r.unmount()
     }
-    expect(15 * PX_PER_MIN).toBeLessThan(GHOST_TIME_LINE_FROM)
+    expect(15 * DEFAULT_SCALE).toBeLessThan(GHOST_TIME_LINE_FROM)
   })
 
   it('names no length while a block is moved', async () => {

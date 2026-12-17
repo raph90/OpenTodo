@@ -11,7 +11,7 @@ import { db } from '../lib/db'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { click, key, render, type, waitFor } from '../ui/test-utils'
 import { CalendarView } from './CalendarView'
-import { PX_PER_MIN } from './calendar/grid'
+import { DEFAULT_SCALE } from '../lib/gridScale'
 import { ADD_HOLD_MS } from './calendar/addHere'
 import { MonthView } from './MonthView'
 import { resetPanel } from './panel'
@@ -37,7 +37,7 @@ afterEach(() => {
 
 const column = (root: ParentNode, d: string) => root.querySelector<HTMLElement>(`[data-drop-day="${d}"]`)!
 /** The pointer over `minutes` of a day column (happy-dom places every box at 0). */
-const at = (minutes: number) => ({ bubbles: true, cancelable: true, clientX: 10, clientY: minutes * PX_PER_MIN + 1 })
+const at = (minutes: number) => ({ bubbles: true, cancelable: true, clientX: 10, clientY: minutes * DEFAULT_SCALE + 1 })
 
 async function dblclick(el: Element, init: MouseEventInit = { bubbles: true }) {
   await act(async () => { el.dispatchEvent(new MouseEvent('dblclick', init)) })

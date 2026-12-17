@@ -11,11 +11,11 @@ import { createTask, resetDeviceId } from '../lib/ops'
 import { key, render, waitFor } from '../ui/test-utils'
 import { useBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
-import { PX_PER_MIN } from './calendar/grid'
+import { DEFAULT_SCALE } from '../lib/gridScale'
 import { resetPanel } from './panel'
 
 const DAY = '2026-10-14'
-const y = (minutes: number) => minutes * PX_PER_MIN
+const y = (minutes: number) => minutes * DEFAULT_SCALE
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })

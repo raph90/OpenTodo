@@ -1,11 +1,6 @@
 // Shared measures of the Day and Week grids (OpenSpec `time-blocking`).
-import { DAY_MINUTES, formatTime as toHHMM } from '../../lib/calendar'
+import { formatTime as toHHMM } from '../../lib/calendar'
 import { formatTime as formatWallTime } from '../../lib/dates'
-import { DEFAULT_SCALE } from '../../lib/gridScale'
-
-/** 48 px per hour, 12 px per 15-minute slot: the grid's height before it is zoomed. */
-export const PX_PER_MIN = DEFAULT_SCALE
-export const GRID_HEIGHT = DAY_MINUTES * PX_PER_MIN
 
 /** Pointer-down this close to a block's lower edge starts a resize. */
 export const RESIZE_ZONE_PX = 7
