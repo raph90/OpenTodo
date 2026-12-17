@@ -80,7 +80,8 @@ export function contextAsOf(ctx: GoalEvalContext, date: string): GoalEvalContext
   const end = endOf(date)
   const asOf = (list: readonly Task[]) => list.flatMap((x) => (x.created_at > end ? [] : x.completed_at && x.completed_at > end ? [{ ...x, completed_at: null }] : [x]))
   const goals = ctx.goals.flatMap((g) => (g.created_at > end ? [] : g.done_at && g.done_at > end ? [{ ...g, done_at: 0 }] : [g]))
-  return { ...ctx, goals, links: ctx.links.filter((l) => l.created_at <= end), tasks: asOf(ctx.tasks), ...(ctx.allTasks ? { allTasks: asOf(ctx.allTasks) } : {}), entries: ctx.entries.filter((e) => !e.date || e.date <= date) }
+  const directTasks = ctx.directTasks && new Map(asOf([...ctx.directTasks.values()]).map((x) => [x.id, x]))
+  return { ...ctx, goals, directTasks, links: ctx.links.filter((l) => l.created_at <= end), tasks: asOf(ctx.tasks), ...(ctx.allTasks ? { allTasks: asOf(ctx.allTasks) } : {}), entries: ctx.entries.filter((e) => !e.date || e.date <= date) }
 }
 
 /** A goal's progress now against a week and a month ago, each read from the evidence up to that day. */

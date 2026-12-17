@@ -278,3 +278,20 @@ it('counts kept subtasks and offers individual occurrences instead of recurring 
   await waitFor(() => q('[data-goal-progress]')?.textContent === '100%', 'both done')
   await page.unmount()
 })
+
+it('ignores a task in a trashed project in another workspace', async () => {
+  await db.workspaces.bulkPut(['personal', 'other'].map((id) => ({
+    id, name: id, icon: '', color: '', default: id === 'personal', role: 'owner' as const, ownerId: 'u1',
+  })))
+  await mutate('project', 'away', { name: 'Away', workspace_id: 'other', created_at: 1 })
+  await mutate('task', 'here', { title: 'Here', created_at: 1 })
+  await mutate('task', 'there', { title: 'There', project_id: 'away', created_at: 1, completed_at: Date.now() })
+  const id = await createGoal({ title: 'Both', start_date: '2026-01-01', target_date: null })
+  await setGoalLink(id, 'task', 'here')
+  await setGoalLink(id, 'task', 'there')
+  const page = await render(<GoalsScreen id={id} />)
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '50%', 'both workspaces')
+  await mutate('project', 'away', { deleted_at: Date.now() })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '0%', 'trashed project omitted')
+  await page.unmount()
+})

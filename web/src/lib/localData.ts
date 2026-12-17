@@ -141,6 +141,11 @@ export function useWorkspaceStateLoaded(): WorkspaceState | undefined {
   return workspaceState.use()
 }
 
+/** All workspaces including trashed projects, for personal references across workspaces. */
+export function useEveryProjectRow(): Project[] {
+  return everyProjectRow.use() ?? NO_PROJECTS
+}
+
 /** Live projects of every workspace, in position order (the palette and grouped pickers). */
 export function useProjectsOfEveryWorkspace(): Project[] {
   const all = everyProjectRow.use()
