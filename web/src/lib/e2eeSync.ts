@@ -267,7 +267,7 @@ export async function decryptIncoming(ops: Op[], opts: { downgrade?: boolean } =
 }
 
 /** Kinds whose sealed content shows that their project is personal (personal-stays-sealed D2). */
-const EVIDENCE: ReadonlySet<Entity> = new Set<Entity>(['project', 'task', 'section', 'comment', 'note', 'time_entry'])
+const EVIDENCE: ReadonlySet<Entity> = new Set<Entity>(['project', 'task', 'section', 'comment', 'note', 'time_entry', 'habit_tally'])
 /** Kinds that count only while the sealed value is the field's current one: older clients sealed some in shared projects. */
 const CURRENT_ONLY: ReadonlySet<Entity> = new Set<Entity>(['note', 'time_entry'])
 
