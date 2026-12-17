@@ -394,6 +394,7 @@ export function useHabitTallies(): HabitTally[] {
 }
 
 const NO_INSTANCES: HabitInstance[] = []
+export const getHabitInstance = (id: string) => db.habitInstances.get(id)
 
 /** Every habit instance on the device (habit-times D2): the times of a day of a habit with two or more. */
 export function useHabitInstances(): HabitInstance[] {

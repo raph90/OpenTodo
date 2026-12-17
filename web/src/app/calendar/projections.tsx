@@ -14,7 +14,8 @@ import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/localData'
 import { instanceSeriesIds, MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
-import { dayInstances, movedTimes } from '../../lib/habitInstances'
+import { dayInstances, instanceId, movedTimes } from '../../lib/habitInstances'
+import type { CalendarTask } from '../../lib/calendarDays'
 import { isOpenHabit, recordedOn } from '../../lib/habits'
 import { archivedIds, listed } from '../../lib/dayLists'
 import { habitTimesOf } from '../../lib/habitTimes'
@@ -112,7 +113,7 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
   const { raw, viewed, hueOf, own: tasks, today, from, to, projects, keeps } = args
   const grid = !!tasks
   const placements = useMemo(() => {
-    const placed = new Map<string, Task>()
+    const placed = new Map<string, CalendarTask>()
     if (!grid || today < from || today > to) return placed
     const archived = archivedIds(projects)
     let recorded: ReturnType<typeof recordedOn> | undefined
@@ -120,24 +121,29 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
       if (r.date !== today || r.deleted_at || r.time || !r.moved_to || r.outcome !== 'open') continue
       const task = viewed.get(r.series_id)
       if (!task || !isOpenHabit(task) || !task.due || task.due.date >= today || task.due.time || !listed(task, archived)) continue
-      if (!(recorded ??= recordedOn(raw))(task, today)) placed.set(task.id, { ...task, due: { date: today, time: r.moved_to } })
+      if (!(recorded ??= recordedOn(raw))(task, today)) placed.set(task.id, placedHabit(task, today, r.moved_to))
     }
     return placed
   }, [grid, from, to, today, projects, raw, viewed, records])
   const projections = useMemo(() => placements.size ? predicted.filter((p) => p.date !== today || !placements.has(p.seriesId) || !!p.time) : predicted, [predicted, placements, today])
   const hue = useCallback((p: Projection) => { const series = viewed.get(p.seriesId); return series ? hueOf(series) : undefined }, [viewed, hueOf])
   const own = useMemo(() => {
-    const place = (rows: Task[]) => withoutInstanceHabits(rows, projections, today).map((task) => {
+    const place = (rows: Task[]): CalendarTask[] => withoutInstanceHabits(rows, projections, today).map((task) => {
       const due = task.due
       if (!task.habit || task.completed_at || due?.date !== today) return task
       // An untimed habit placed today has a block at its placed time (today-habit-deck D3).
       const time = moved(task.id, due.time ?? '')
-      return !time || time === due.time ? task : { ...task, due: { ...due, time } }
+      if (!time || time === due.time) return task
+      return due.time ? { ...task, due: { ...due, time } } : placedHabit(task, today, time)
     })
     const added = [...placements.values()]
     return { drawn: place(tasks?.drawn ?? []).concat(keeps ? added.filter(keeps) : added), shown: place(tasks?.shown ?? []).concat(added) }
   }, [tasks?.drawn, tasks?.shown, projections, today, moved, placements, keeps])
   return { projections, hue, own }
+}
+
+function placedHabit(task: Task, date: string, time: string): CalendarTask {
+  return { ...task, due: { date, time }, placement: { id: instanceId(task.id, date, ''), seriesId: task.id, date, time } }
 }
 
 /**

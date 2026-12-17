@@ -5,11 +5,12 @@ import { Suspense, useState } from 'react'
 import { lazy } from '../../lib/lazy'
 import { resettable } from '../../lib/moduleState'
 import type { Task } from '../../lib/types'
+import type { HabitPlacement } from '../../lib/calendarDays'
 
 const HabitBlockMenu = lazy(() => import('./habitBlockMenu'))
 
 /** The gestures of a habit's block; none for another task or a completed habit. */
-export function useHabitBlockMenu(task: Task) {
+export function useHabitBlockMenu(task: Task, placement?: HabitPlacement) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   if (!task.habit || task.completed_at) return { handlers: null, menu: null }
   const handlers = {
@@ -24,7 +25,7 @@ export function useHabitBlockMenu(task: Task) {
     /** A finger's still long press (stillHold) opens the menu where it lifts. */
     openAt: (x: number, y: number) => setAt({ x, y }),
   }
-  const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
+  const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} placement={placement} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
   return { handlers, menu }
 }
 

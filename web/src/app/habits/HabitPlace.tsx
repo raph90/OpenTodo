@@ -6,6 +6,9 @@ import { useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { beginDrag } from '../../lib/dnd'
 import { everyDayAt } from '../../lib/habitActions'
 import { placeHabit } from '../../lib/habitInstanceActions'
+import type { HabitPlacement } from '../../lib/calendarDays'
+import { getHabitInstance } from '../../lib/localData'
+import { logicalToday } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { createStore } from '../../lib/store'
 import { Button, Dialog } from '../../ui'
@@ -40,6 +43,14 @@ export function liftCard(seriesId: string, title: string, e: ReactPointerEvent, 
   }
   // Held and let go without moving, it asks "When?" in place: the drag's single-pointer alternative (accessibility-aa D3).
   beginDrag(e, { label: title, onStart: onLift, onDrop: (_key, x, y) => settle(x, y), onMiss: settle, onHoldRelease: () => askWhen(seriesId, title) })
+}
+
+/** Resolve the placement again: queued nudges must start at the last move, not the last render. */
+export async function movePlacementWithUndo(placement: HabitPlacement, title: string, time: (current: string) => string): Promise<void> {
+  const record = await getHabitInstance(placement.id)
+  if (placement.date !== logicalToday() || !record?.moved_to || record.deleted_at || record.outcome !== 'open') return
+  const to = time(record.moved_to)
+  if (to !== record.moved_to) await placeWithUndo(placement.seriesId, title || t('Untitled'), to)
 }
 
 /** "When?" for a card without dragging it: a right-click or a still hold (accessibility-aa D3). */

@@ -167,6 +167,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   }), [dates, feeds.visibleEvents, prefs.countEvents, feeds.eventsShown, feeds.subs.length, feeds.win, online, zone])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const placements = useMemo(() => new Map(own.drawn.flatMap(({ placement }) => placement ? [[placement.id, placement] as const] : [])), [own.drawn])
+  const selectedPlacement = selectedId ? placements.get(selectedId) : undefined
   // Changeable events of connected calendars join the selection order (calendar-event-edits D7).
   const { events, order, eventCommands, commitEvent } = useCalendarEvents(days, taskOrder, zone, setSelectedId)
   const openId = usePanelTaskId()
@@ -247,7 +249,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const dragStart: typeof startDrag = useCallback((...args) => { if (!previewing) startDrag(...args) }, [previewing, startDrag])
 
   useCalendarKeys({
-    mode, span, anchor, today, nowMinutes, prefs, days, order, taskMap, selectedId, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(),
+    mode, span, anchor, today, nowMinutes, prefs, days, order, taskMap, selectedId, selectedPlacement, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(),
     placing, setPlacing, expanded, setExpanded, commit, startPlacing, goTo, follow, slots: slotIndex, events, commitEvent,
     replan: previewing ? { apply: rp.apply, cancel: rp.cancel } : null,
     // `q` adds on the focused day without a time (calendar-clarity D2).
@@ -264,7 +266,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   useEffect(() => {
     if (!selectedId) return
     for (const d of days) {
-      const o = d.layout.overflow.find((x) => x.ids.includes(selectedId))
+      const o = d.layout.overflow.find((x) => x.ids.some(id => (d.blocks.get(id)?.placement?.id ?? id) === selectedId))
       if (o) setExpanded(`${d.date}:${o.start}`)
     }
   }, [selectedId, days])
@@ -278,7 +280,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // Placing over a slot: Shift+Enter adds the task to it (calendar-slots D7).
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
   /** New slot (calendar-slots "Create slots"): the focused day, the next free quarter hour, 30 minutes. */
-  const newSlotHere = () => act(newSlotFor({ selectedDate: selectedId ? (taskMap.get(selectedId)?.due?.date ?? slotIndex.get(selectedId)?.slot.date) : null,
+  const newSlotHere = () => act(newSlotFor({ selectedDate: selectedId ? (selectedPlacement?.date ?? taskMap.get(selectedId)?.due?.date ?? slotIndex.get(selectedId)?.slot.date) : null,
     dates, days, today, nowMinutes, startHour: prefs.startHour, zone }))
   const placingTask = placing ? taskMap.get(placing.taskId) : undefined
 
@@ -300,7 +302,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     onTap: tap.onTap,
     onEscape: () => { if (!placing) return false; setPlacing(null); return true },
   }
-  const select = (id: string) => setSelectedId(id), open = (id: string) => { setSelectedId(id); setOpenId(id) }
+  const select = (id: string) => setSelectedId(id), open = (id: string) => { setSelectedId(id); setOpenId(placements.get(id)?.seriesId ?? id) }
   // A task's right-click menu, as in a list (calendar-task-menu); a lifted drag keeps the right-click.
   const taskMenu = useCalendarTaskMenu(useCallback((id: string) => rawMap.has(id), [rawMap]), setOpenId, !!drag)
   const step = (dir: 1 | -1) => goTo(addDaysISO(anchor, span * dir))

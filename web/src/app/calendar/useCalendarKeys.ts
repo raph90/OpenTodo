@@ -5,7 +5,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useRef } from 'react'
 import { addDaysISO, dueFromView, viewedTask } from '../../lib/dates'
 import { clamp, formatTime as toHHMM, LAST_SLOT, nudgeDue, parseTime, placementStart, SLOT_MINUTES, stepEstimate, stepStart, type GridPrefs } from '../../lib/calendar'
-import type { DayData } from '../../lib/calendarDays'
+import type { DayData, HabitPlacement } from '../../lib/calendarDays'
 import { getTask } from '../../lib/liveData'
 import { calendarEditUndoable } from '../../lib/undoActions'
 import type { Task } from '../../lib/types'
@@ -56,6 +56,7 @@ export interface CalendarKeyContext {
   order: string[]
   taskMap: Map<string, Task>
   selectedId: string | null
+  selectedPlacement?: HabitPlacement
   setSelectedId: (id: string | null) => void
   openId: string | null
   setOpenId: (id: string | null) => void
@@ -104,6 +105,8 @@ export function focusedDay(dates: readonly string[], today: string, selectedDate
 export function useCalendarKeys(c: CalendarKeyContext) {
   const { placing, setPlacing, selectedId, setSelectedId, order, mode, anchor, today } = c
   const edit = useQueuedEdit()
+  const placementQueue = useRef(Promise.resolve())
+  const placement = c.selectedPlacement
   const idx = selectedId ? order.indexOf(selectedId) : -1
   const task = selectedId && order.includes(selectedId) ? c.taskMap.get(selectedId) : undefined
   const block = task ? c.days.find((d) => d.date === task.due?.date)?.blocks.get(task.id) : undefined
@@ -135,6 +138,7 @@ export function useCalendarKeys(c: CalendarKeyContext) {
   /** Arrows with no selection pick the first item; with a dated task they run `move`. */
   const arrows = (move: (task: Task, due: NonNullable<Task['due']>, e: KeyboardEvent) => void) => (e: KeyboardEvent) => {
     if (placing) return false
+    if (placement) return
     if (slotKeys(e)) return
     if (!task || !task.due) {
       if (!task && order.length) { setSelectedId(order[0]); return }
@@ -172,6 +176,7 @@ export function useCalendarKeys(c: CalendarKeyContext) {
     'calendar.open': (e) => {
       if (placing) { c.commit(placing.taskId, { type: 'slot', date: placing.date, start: placing.start }); setPlacing(null); return }
       if (slot) return false
+      if (placement && !isActivationTarget(e.target)) { c.setOpenId(placement.seriesId); return }
       if (!task || isActivationTarget(e.target)) return false
       c.setOpenId(task.id)
     },
@@ -186,6 +191,14 @@ export function useCalendarKeys(c: CalendarKeyContext) {
     'calendar.nudge': (e) => {
       const dir = e.key === 'ArrowUp' ? -1 : 1
       if (placing) { ghost({ ...placing, start: clamp(placing.start + dir * SLOT_MINUTES, 0, LAST_SLOT) }); return }
+      if (placement) {
+        const series = c.taskMap.get(placement.seriesId)
+        if (series && editable(series)) placementQueue.current = placementQueue.current.then(async () => {
+          const { movePlacementWithUndo } = await import('../habits/HabitPlace')
+          await movePlacementWithUndo(placement, series.title, time => toHHMM(clamp(parseTime(time)! + dir * SLOT_MINUTES, 0, LAST_SLOT)))
+        }).catch(reportActionError)
+        return
+      }
       if (eventKey('nudge', e)) return
       // A span is whole days, never a block (multi-day-tasks D3).
       if (task && spanOf(task)) return
@@ -233,7 +246,7 @@ export function useCalendarKeys(c: CalendarKeyContext) {
     'calendar.edit-estimate': unlessPlacing(() => { if (!task?.due || task.completed_at) return false; estimateFocus.request(task.id); c.setOpenId(task.id) }),
     'calendar.quick-add': unlessPlacing(() => {
       if (!c.onQuickAdd) return false
-      c.onQuickAdd(focusedDay(c.days.map((d) => d.date), today, task?.due?.date ?? slot?.slot.date))
+      c.onQuickAdd(focusedDay(c.days.map((d) => d.date), today, placement?.date ?? task?.due?.date ?? slot?.slot.date))
     }),
     'calendar.complete': unlessPlacing(() => {
       if (!task?.due || task.completed_at) return false

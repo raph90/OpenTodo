@@ -1,1 +1,1 @@
-- **An overdue habit appears on today's calendar when you place it.** Drag it to another time or into a slot without changing the habit's due date.
+- **An overdue habit appears on today's calendar when you place it.** Move it with the arrow keys, “Move to…”, or a drag from the grid or overlap list. Only today's time changes, even when it lands in a slot.

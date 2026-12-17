@@ -8,6 +8,7 @@
 import { useRef, useState } from 'react'
 import { t } from '../../lib/i18n'
 import type { Projection } from '../../lib/occurrences'
+import type { HabitPlacement } from '../../lib/calendarDays'
 import { useMembershipMap, useSeriesRecords, useTask } from '../../lib/localData'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { instanceId } from '../../lib/habitInstances'
@@ -24,6 +25,7 @@ import { setPanelTaskId } from '../panel'
 import { useToday } from '../useViews'
 import { MoveOccurrenceDialog } from './occurrenceMenu'
 import { runSlot } from './slotActions'
+import { movePlacementWithUndo } from '../habits/HabitPlace'
 
 type Instance = NonNullable<Projection['instance']>
 
@@ -37,8 +39,9 @@ function instanceItems(task: Task, i: Instance): ActionItem[] {
   ]
 }
 
-export default function HabitBlockMenu({ task, instance, at, x, y, onClose, note = false, onTaskMenu }: {
+export default function HabitBlockMenu({ task, placement, instance, at, x, y, onClose, note = false, onTaskMenu }: {
   task: Task
+  placement?: HabitPlacement
   /** Note… for today (a project's habit row, project-habit-rows follow-ups). */
   note?: boolean
   /** The task's own menu, from a project's habit row, whose task actions stay one step away. */
@@ -69,12 +72,16 @@ export default function HabitBlockMenu({ task, instance, at, x, y, onClose, note
   const key = instance ? instanceId(task.id, instance.date, instance.time) : ''
   const daySlots = canAct && instance?.state === 'pending' ? slots.filter((x) => !x.deleted_at && x.date === instance.date) : []
   const canMove = canAct && (instance ? instance.state === 'pending' : !!due)
-  if (moving && instance) {
+  if (moving && canAct && placement) {
+    return <MoveOccurrenceDialog p={{ ...placement, occurrence: placement.date }} onClose={onClose}
+      onMoveTime={(to) => act(movePlacementWithUndo(placement, task.title, () => to))} />
+  }
+  if (moving && canAct && instance) {
     // The same day only (D4): the day is shown, not changed.
     return <MoveOccurrenceDialog p={{ seriesId: task.id, occurrence: instance.date, date: instance.date, time: at ?? instance.time }} onClose={onClose}
       onMoveTime={(to) => act(moveInstanceWithUndo(task.id, instance.time, to))} />
   }
-  if (moving && due) {
+  if (moving && canAct && due) {
     return <MoveOccurrenceDialog p={{ seriesId: task.id, occurrence: due.date, date: due.date, time: due.time }} onClose={onClose} />
   }
   return (
