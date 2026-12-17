@@ -570,7 +570,9 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			extra = fieldOps("task", recordID, record, ts)
 			// A recurring checklist starts again (recurring-checklists D1).
-			reopen, err := s.sync.SubtasksToReopen(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), existing)
+			series := maps.Clone(existing)
+			maps.Copy(series, body)
+			reopen, err := s.sync.SubtasksToReopen(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), series)
 			if err != nil {
 				s.internal(w, err)
 				return
