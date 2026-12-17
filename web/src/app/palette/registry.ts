@@ -279,13 +279,22 @@ function connectionsCommand(kind: 'task' | 'project' | 'note', id: string, title
     keywords: 'connections graph links linked references map', run: () => openConnections(kind, id) }
 }
 
-/** Every command available in this context, in registry order. */
 /** "Switch to All workspaces" (all-workspaces D8): with two or more workspaces, while not in it; no key. */
 function allWorkspacesCommand(ctx: PaletteContext): Command[] {
   if ((ctx.workspaces?.list.length ?? 0) < 2 || ctx.workspaces?.all) return []
   return [{ id: 'workspace:switch:all', label: t('Switch to All workspaces'), icon: 'layers', keywords: 'workspace all combined every', run: () => switchWorkspace(ALL_WORKSPACES, ctx.route, true) }]
 }
 
+/** Today's Earlier group (page-rhythm D6): the header's two actions, without keys. */
+function earlierCommands(ids: PaletteContext['earlier']): Command[] {
+  if (!ids?.length) return []
+  return [
+    { id: 'earlier:today', label: t('Move earlier tasks to today'), icon: 'calendar-check', keywords: 'earlier overdue late reschedule', run: () => runGroupDue(ids, 'today') },
+    { id: 'earlier:reschedule', label: t('Reschedule earlier tasks…'), icon: 'calendar-days', keywords: 'earlier overdue late tomorrow next week', run: () => rescheduleEarlierStep(ids) },
+  ]
+}
+
+/** Every command available in this context, in registry order. */
 export function commands(ctx: PaletteContext): Command[] {
   const out: Command[] = []
   // A feature the current workspace has off offers none of its commands (workspace-feature-switches D4).
@@ -447,14 +456,7 @@ export function commands(ctx: PaletteContext): Command[] {
     }), 'section'))
   }
 
-  // Today's Earlier group (page-rhythm D6): the header's two actions, without keys.
-  if (ctx.earlier && ctx.earlier.length > 0) {
-    const ids = ctx.earlier
-    out.push(
-      { id: 'earlier:today', label: t('Move earlier tasks to today'), icon: 'calendar-check', keywords: 'earlier overdue late reschedule', run: () => runGroupDue(ids, 'today') },
-      { id: 'earlier:reschedule', label: t('Reschedule earlier tasks…'), icon: 'calendar-days', keywords: 'earlier overdue late tomorrow next week', run: () => rescheduleEarlierStep(ids) },
-    )
-  }
+  out.push(...earlierCommands(ctx.earlier))
 
   // Re-plan the rest of the day (replan-the-day D4): no key; in place on Day and Week, else on the Day view.
   if (ctx.missedBlocks && ctx.missedBlocks > 0) {
