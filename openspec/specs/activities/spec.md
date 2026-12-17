@@ -169,3 +169,10 @@ Each activity addition in the app SHALL have a distinct history entry. The amoun
 #### Scenario: Activity log entries
 - **WHEN** two runs are logged on one day and only the second has a note
 - **THEN** both amounts contribute and the note stays with the second run.
+
+### Requirement: Editing activity entries
+The owner SHALL be able to edit an entry’s amount, date and note or remove the entry with Undo. Changes SHALL update daily totals and the effects derived from them.
+
+#### Scenario: Editing activity entries
+- **WHEN** one of two runs moves to yesterday and its distance changes
+- **THEN** the other remains intact and Undo restores the original run and both totals.

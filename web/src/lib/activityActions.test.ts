@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { dayTotals, liveEffects } from './activities'
-import { addEffect, createActivity, deleteActivity, logActivity, removeEffect, setDayTotal } from './activityActions'
+import { addEffect, editActivityLog, createActivity, deleteActivity, logActivity, removeEffect, setDayTotal } from './activityActions'
 import { db, useDatabase } from './db'
 import { createTask, getDeviceId, resetDeviceId } from './ops'
 import { tallyId } from './habitAmounts'
@@ -112,6 +112,28 @@ describe('activity actions', () => {
   })
 })
 
+it('edits, moves, removes and restores one completion without changing another', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  await logActivity(run, undefined, { today, note: 'First' })
+  await logActivity(run, undefined, { today, note: 'Second' })
+  const row = (await db.habitTallies.toArray()).find((x) => x.note === 'First')!
+  const yesterday = '2026-12-14'
+  expect(await editActivityLog(row, { date: '2026-12-16', amount: 8, note: '' }, today)).toBeNull()
+  const moved = await editActivityLog(row, { date: yesterday, amount: 8, note: 'Hills' }, today)
+  expect(await total(run)).toBe(5)
+  expect(await total(run, yesterday)).toBe(8)
+  const hills = (await db.habitTallies.toArray()).find((x) => x.note === 'Hills')!
+  const removed = await editActivityLog(hills, null, today)
+  expect(await total(run, yesterday)).toBe(0)
+  await undoBatch(removed!.entry.id)
+  expect(await total(run, yesterday)).toBe(8)
+  await undoBatch(moved!.entry.id)
+  expect(await total(run)).toBe(10)
+  expect(await total(run, yesterday)).toBe(0)
+  await editActivityLog(row, { date: today, amount: 6, note: '' }, today)
+  expect(await total(run)).toBe(11)
+  expect((await db.habitTallies.get(row.id))?.note).toBe('')
+})
 it('clears fractional entries without leaving any residue', async () => {
   const id = await createActivity({ title: 'Run', unit: 'km', serving: 1 })
   for (const [i, add] of [0.3, 0.2, 0.1].entries()) await logActivity(id, { add }, { today, now: i + 1 })
