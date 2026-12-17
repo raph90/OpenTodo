@@ -150,6 +150,7 @@
       "date",
       "deleted_at",
       "device",
+      "note",
       "series_id"
     ],
     "label": [
@@ -587,6 +588,9 @@
       "title"
     ],
     "goal_metric_entry": [
+      "note"
+    ],
+    "habit_tally": [
       "note"
     ],
     "label": [

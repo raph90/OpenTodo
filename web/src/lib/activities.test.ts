@@ -27,31 +27,31 @@ function apply(tallies: HabitTally[], plan: ReturnType<typeof planActivityLog>):
 
 describe('planActivityLog', () => {
   it('one tap logs the usual serving to the device\'s own tally, with no check-in', () => {
-    const plan = planActivityLog(choc, [], today, { add: 20 }, 'phone', 1, today)!
+    const plan = planActivityLog(choc, [], today, { add: 20 }, 'phone', 1, today, 'one')!
     expect(plan.total).toBe(20)
-    expect(plan.changes).toEqual([{ entity: 'habit_tally', entityId: tallyId('choc', today, 'phone'), patch: { series_id: 'choc', date: today, device: 'phone', count: 20, created_at: 1, deleted_at: null } }])
+    expect(plan.changes).toEqual([{ entity: 'habit_tally', entityId: tallyId('choc', today, 'phone:log:one'), patch: { series_id: 'choc', date: today, device: 'phone:log:one', count: 20, created_at: 1, deleted_at: null } }])
   })
 
   it('two devices offline both count: 20 g and 45 g make 65 g', () => {
-    const phone = apply([], planActivityLog(choc, [], today, { add: 20 }, 'phone', 1, today))
-    const laptop = apply([], planActivityLog(choc, [], today, { add: 45 }, 'laptop', 1, today))
+    const phone = apply([], planActivityLog(choc, [], today, { add: 20 }, 'phone', 1, today, 'one'))
+    const laptop = apply([], planActivityLog(choc, [], today, { add: 45 }, 'laptop', 1, today, 'one'))
     expect(dayTotals('choc', [...phone, ...laptop]).get(today)).toBe(65)
   })
 
   it('refuses zero, a negative amount, a future day and a habit', () => {
-    expect(planActivityLog(choc, [], today, { add: 0 }, 'phone', 1, today)).toBeNull()
-    expect(planActivityLog(choc, [], today, { add: -5 }, 'phone', 1, today)).toBeNull()
-    expect(planActivityLog(choc, [], '2026-12-16', { add: 5 }, 'phone', 1, today)).toBeNull()
-    expect(planActivityLog({ ...choc, habit_activity: false }, [], today, { add: 5 }, 'phone', 1, today)).toBeNull()
+    expect(planActivityLog(choc, [], today, { add: 0 }, 'phone', 1, today, 'one')).toBeNull()
+    expect(planActivityLog(choc, [], today, { add: -5 }, 'phone', 1, today, 'one')).toBeNull()
+    expect(planActivityLog(choc, [], '2026-12-16', { add: 5 }, 'phone', 1, today, 'one')).toBeNull()
+    expect(planActivityLog({ ...choc, habit_activity: false }, [], today, { add: 5 }, 'phone', 1, today, 'one')).toBeNull()
   })
 
   it('setting a day\'s total never takes the own tally below zero', () => {
-    let rows = apply([], planActivityLog(choc, [], today, { add: 45 }, 'laptop', 1, today))
-    rows = apply(rows, planActivityLog(choc, rows, today, { add: 20 }, 'phone', 1, today))
-    const plan = planActivityLog(choc, rows, today, { exact: 10 }, 'phone', 2, today)!
+    let rows = apply([], planActivityLog(choc, [], today, { add: 45 }, 'laptop', 1, today, 'one'))
+    rows = apply(rows, planActivityLog(choc, rows, today, { add: 20 }, 'phone', 1, today, 'one'))
+    const plan = planActivityLog(choc, rows, today, { exact: 10 }, 'phone', 2, today, 'one')!
     expect(plan.total).toBe(45)
     expect(plan.added).toBe(-20)
-    const clear = planActivityLog(choc, apply(rows, plan), today, { exact: 50 }, 'phone', 3, today)!
+    const clear = planActivityLog(choc, apply(rows, plan), today, { exact: 50 }, 'phone', 3, today, 'one')!
     expect(clear.total).toBe(50)
   })
 })

@@ -65,8 +65,10 @@ it('a tap logs the usual serving; right-click asks for an amount; a total is edi
   await type(q<HTMLInputElement>('[data-activity-amount]')!, '45')
   await click(q('[data-activity-log-save]')!)
   await waitFor(async () => (await total(choc)) === 65, 'logged 45')
+  await waitFor(() => !q('[data-activity-log-save]'), 'log closed')
   await waitFor(() => !!q(`[data-activity-day="${today}"] [data-activity-total="${choc}"]`), 'today group')
   await click(q(`[data-activity-total="${choc}"]`)!)
+  await waitFor(() => !!q('[data-activity-date]:disabled'), 'total editor')
   await type(q<HTMLInputElement>('[data-activity-amount]')!, '30')
   await click(q('[data-activity-log-save]')!)
   await waitFor(async () => (await total(choc)) === 30, 'total set')
@@ -174,4 +176,36 @@ it("? on the Activities tab and an activity's page opens the Activities guide (7
     await waitFor(() => asked === 'activities', 'the guide asked for')
     await r.unmount()
   }
+})
+
+it('keeps a note attached to its own addition in the activity history', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  const r = await render(<HabitsScreen activity={run} />)
+  await waitFor(() => !!q('[data-activity-page-log]'), 'log button')
+  for (const note of ['Morning loop', 'Evening hills']) {
+    await click(q('[data-activity-page-log]')!)
+    await waitFor(() => !!q('[data-activity-note]'), 'note editor')
+    await type(q<HTMLTextAreaElement>('[data-activity-note]')!, note)
+    await click(q('[data-activity-log-save]')!)
+    await waitFor(() => !q('[data-activity-note]'), 'entry saved')
+    await waitFor(() => !!q('[data-activity-history]')?.textContent?.includes(note), 'note in history')
+  }
+  expect(document.querySelectorAll('[data-activity-entry]')).toHaveLength(2)
+  expect(await total(run)).toBe(10)
+  await r.unmount()
+})
+
+it('keeps an oversized note open for correction', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  const r = await render(<HabitsScreen activity={run} />)
+  await waitFor(() => !!q('[data-activity-page-log]'), 'log button')
+  await click(q('[data-activity-page-log]')!)
+  await waitFor(() => !!q('[data-activity-note]'), 'note editor')
+  const note = '📝'.repeat(17000)
+  await type(q<HTMLTextAreaElement>('[data-activity-note]')!, note)
+  await click(q('[data-activity-log-save]')!)
+  expect(q('[data-activity-log-form]')?.textContent).toContain('Shorten the note')
+  expect(q<HTMLTextAreaElement>('[data-activity-note]')?.value).toBe(note)
+  expect(await total(run)).toBe(0)
+  await r.unmount()
 })

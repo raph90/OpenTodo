@@ -44,8 +44,8 @@ describe('activity actions', () => {
     const first = await logActivity(choc, undefined, { today })
     await logActivity(choc, undefined, { today })
     const undone = await undoBatch(first!.entry.id)
-    expect(undone.skipped).toEqual(['Chocolate'])
-    expect(await total(choc)).toBe(40)
+    expect(undone.skipped).toEqual([])
+    expect(await total(choc)).toBe(20)
   })
 
   it('undoing both logs of a day newest first leaves nothing (PR #80 review)', async () => {
@@ -63,20 +63,16 @@ describe('activity actions', () => {
     const second = await logActivity(choc, undefined, { today })
     await undoBatch(second!.entry.id)
     await redoBatch(second!.entry.id)
-    expect((await undoBatch(first!.entry.id)).skipped).toEqual(['Chocolate'])
-    expect(await total(choc)).toBe(40)
+    expect((await undoBatch(first!.entry.id)).skipped).toEqual([])
+    expect(await total(choc)).toBe(20)
   })
 
   it('an Undo and a log at the same moment are never lost (PR #80 review)', async () => {
     const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
     const first = await logActivity(choc, undefined, { today })
     const [undone] = await Promise.all([undoBatch(first!.entry.id), logActivity(choc, undefined, { today })])
-    // Undo first: 0 then 20. The log first: 40, and the Undo says it skipped the tally.
-    if (undone.skipped.length) {
-      expect(undone.skipped).toEqual(['Chocolate'])
-      expect(await total(choc)).toBe(40)
-    }
-    else expect(await total(choc)).toBe(20)
+    expect(undone.skipped).toEqual([])
+    expect(await total(choc)).toBe(20)
   })
 
   it('a log after another tab\'s later write is stamped after it (PR #80 review)', async () => {
@@ -114,4 +110,12 @@ describe('activity actions', () => {
     await undoBatch(removed!.entry.id)
     expect(await effects()).toHaveLength(1)
   })
+})
+
+it('clears fractional entries without leaving any residue', async () => {
+  const id = await createActivity({ title: 'Run', unit: 'km', serving: 1 })
+  for (const [i, add] of [0.3, 0.2, 0.1].entries()) await logActivity(id, { add }, { today, now: i + 1 })
+  await setDayTotal(id, today, 0, { today })
+  expect(await total(id)).toBe(0)
+  expect((await db.habitTallies.toArray()).every((row) => row.count === 0)).toBe(true)
 })

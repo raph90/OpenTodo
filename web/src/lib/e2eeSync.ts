@@ -55,9 +55,9 @@ async function personalResolver(batch: Op[]): Promise<Resolver> {
   const projectPersonal = await personalProjects()
   const latest = new Map<string, unknown>()
   for (const op of batch) {
-    if (op.field === 'project_id' || op.field === 'task_id') latest.set(`${op.entity}:${op.entityId}:${op.field}`, op.value)
+    if (op.field === 'project_id' || op.field === 'task_id' || op.field === 'series_id') latest.set(`${op.entity}:${op.entityId}:${op.field}`, op.value)
   }
-  const ref = async (entity: Entity, id: string, field: 'project_id' | 'task_id'): Promise<string | null> => {
+  const ref = async (entity: Entity, id: string, field: 'project_id' | 'task_id' | 'series_id'): Promise<string | null> => {
     const k = `${entity}:${id}:${field}`
     if (latest.has(k)) return (latest.get(k) as string | null) ?? null
     const row = await tableOf(entity).get(id)
@@ -76,10 +76,11 @@ async function personalResolver(batch: Op[]): Promise<Resolver> {
       case 'note':
         return ref(entity, id, 'project_id')
       // Time entries follow their task's scope (time-tracking D1), like comments.
+      case 'habit_tally':
       case 'time_entry':
       case 'comment':
       case 'attachment': {
-        const taskId = await ref(entity, id, 'task_id')
+        const taskId = await ref(entity, id, entity === 'habit_tally' ? 'series_id' : 'task_id')
         return taskId ? ref('task', taskId, 'project_id') : null
       }
       default: return null
@@ -266,7 +267,7 @@ export async function decryptIncoming(ops: Op[], opts: { downgrade?: boolean } =
 }
 
 /** Kinds whose sealed content shows that their project is personal (personal-stays-sealed D2). */
-const EVIDENCE: ReadonlySet<Entity> = new Set<Entity>(['project', 'task', 'section', 'comment', 'note', 'time_entry'])
+const EVIDENCE: ReadonlySet<Entity> = new Set<Entity>(['project', 'task', 'section', 'comment', 'note', 'time_entry', 'habit_tally'])
 /** Kinds that count only while the sealed value is the field's current one: older clients sealed some in shared projects. */
 const CURRENT_ONLY: ReadonlySet<Entity> = new Set<Entity>(['note', 'time_entry'])
 
@@ -419,7 +420,7 @@ const runs = new Map<string, Promise<boolean>>()
  */
 export const MIGRATION_ORDER: readonly Entity[] = [
   'project', 'label', 'section', 'view', 'field', 'task', 'comment', 'attachment', 'objective',
-  'note', 'time_entry', 'rule', 'frame', 'slot', 'place', 'review', 'memory', 'user_prefs', 'form', 'goal', 'goal_metric_entry', 'measure', 'stat',
+  'note', 'time_entry', 'rule', 'frame', 'slot', 'place', 'review', 'memory', 'user_prefs', 'form', 'goal', 'goal_metric_entry', 'measure', 'stat', 'habit_tally',
 ]
 /** The kinds the last complete run of the job on this device covered (catchUpEncryption). */
 const K_COVERED = 'e2ee.covered'

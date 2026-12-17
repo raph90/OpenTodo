@@ -60,3 +60,27 @@ func TestHabitTallies(t *testing.T) {
 		t.Fatalf("late tally = %+v", res)
 	}
 }
+
+func TestActivityLogNotes(t *testing.T) {
+	t.Parallel()
+	f := newSharing(t)
+	f.add("alice", "bob", RoleViewer)
+	for _, id := range []string{"morning", "evening"} {
+		ops := append(f.tallyOps(id, "t1", "A:"+id, 2), f.op("habit_tally", id, "note", strconv.Quote(id)))
+		if res := f.apply("alice", "A", ops...); len(res.Rejected) != 0 {
+			t.Fatal(res.Rejected)
+		}
+	}
+	list, err := f.s.List(f.ctx, "bob", "habit_tally", false)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("rows %v, %v", list, err)
+	}
+	for _, row := range list {
+		if row.String("device") != "A:"+row.String("note") {
+			t.Fatalf("note on wrong log: %v", row)
+		}
+	}
+	if res := f.apply("bob", "B", f.op("habit_tally", "morning", "note", strconv.Quote("changed"))); res.Applied != 0 || len(res.Rejected) == 0 {
+		t.Fatal("viewer edited note")
+	}
+}
