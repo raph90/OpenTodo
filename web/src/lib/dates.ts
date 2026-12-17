@@ -336,10 +336,10 @@ export function describeDue(due: Due | null, today = logicalToday(), zone?: stri
 
 /**
  * A reminder notification's body (push-due-date D1): the due in a row's words as of
- * the day the reminder fires, "Today 14:00", "Tomorrow", "Friday", "28 Nov"; null without a due.
+ * the day it is shown, "Today 14:00", "Tomorrow", "Friday", "28 Nov"; null without a due.
  */
-export function notificationDue(due: Due | null | undefined, fireAt: number): string | null {
-  return describeDue(due ?? null, logicalDay(fireAt))?.label ?? null
+export function notificationDue(due: Due | null | undefined, displayAt: number): string | null {
+  return describeDue(due ?? null, logicalDay(displayAt))?.label ?? null
 }
 
 /**
