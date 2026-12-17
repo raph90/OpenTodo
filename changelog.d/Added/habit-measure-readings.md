@@ -1,0 +1,1 @@
+- **Record measures at habit check-in.** Link measures in the habit editor, then accept, change or skip each suggested reading when you check in.

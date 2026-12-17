@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
-import { setDayValue, uncheckToday } from '../../lib/habitActions'
+import { createHabit, setDayValue, uncheckToday } from '../../lib/habitActions'
 import { occurrenceId } from '../../lib/ids'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { undoBatch } from '../../lib/undo'
@@ -19,6 +19,10 @@ import HabitFormHost from './HabitForm'
 import { openHabitForm } from './habitFormStore'
 import { closeNote } from './checkInNoteStore'
 import { dayNote } from './dayNoteStore'
+import { createMeasure } from '../../lib/measureActions'
+import { habitReadingRequest } from '../../lib/habitReadingStore'
+import { checkInInstanceWithUndo, checkInWithUndo } from './habitUndo'
+import HabitReadingDialog from './HabitReadingDialog'
 
 const originalMedia = window.matchMedia
 
@@ -52,6 +56,108 @@ async function reading(due = '2026-11-11'): Promise<string> {
 }
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-habit-row="${id}"]`)
 const valueLine = () => document.querySelector<HTMLInputElement>('[data-value-line]')
+
+describe('linked measures', () => {
+  it('saves and removes a link in the editor without changing the habit number setting', async () => {
+    const habit = await reading()
+    const props = { format: 'number', unit: 'km', places: 1, direction: 'up' }
+    const measure = await createMeasure({ ...props, title: 'Distance', kind: 'read' })
+    await createMeasure({ ...props, title: 'Open tasks', kind: 'automatic' })
+    const choice = (title: string) => Array.from(document.querySelectorAll('details label'))
+      .find((l) => l.textContent === title)?.querySelector<HTMLElement>('[role="switch"]')
+    const open = async () => {
+      openHabitForm({ taskId: habit })
+      const r = await render(<HabitFormHost />)
+      await waitFor(() => !!choice('Distance'), 'measure choice')
+      return r
+    }
+    const toggle = () => choice('Distance')!
+    const preset = () => document.querySelector<HTMLInputElement>('[aria-label="Suggested value for Distance"]')
+    const save = () => click(document.querySelector<HTMLElement>('[data-habit-save]')!)
+    const first = await open()
+    expect(choice('Open tasks')).toBeUndefined()
+    await click(toggle())
+    await type(preset()!, '2.5')
+    await save()
+    await waitFor(async () => (await db.effects.where('target_id').equals(measure).first())?.preset === 2.5, 'link saved')
+    await first.unmount()
+    const second = await open()
+    await waitFor(() => preset()?.value === '2.5', 'saved suggestion')
+    await click(toggle())
+    await save()
+    await waitFor(async () => !!(await db.effects.where('target_id').equals(measure).first())?.deleted_at, 'link removed')
+    expect((await db.tasks.get(habit))?.habit_measure).toBe(true)
+    await second.unmount()
+  })
+
+  it('offers every instance, saves only selected readings and undoes them without undoing the habit', async () => {
+    const newMeasure = (title: string, kind: string) => createMeasure({ title, kind, format: 'number', unit: '', places: 1, direction: 'up' })
+    const distance = await newMeasure('Distance', 'counted')
+    const level = await newMeasure('Level', 'read')
+    const other = await newMeasure('Other', 'read')
+    const habit = await createHabit({ title: 'Check equipment', rule: 'every day', tiny: '', anchor: '', part: null, times: ['09:00', '18:00'],
+      measureLinks: [{ id: distance, preset: 3 }, { id: level, preset: null }, { id: other, preset: null }] })
+    await checkInInstanceWithUndo(habit!.id, '09:00')
+    const first = habitReadingRequest.get()!
+    const dialog = await render(<HabitReadingDialog request={first} />)
+    const field = (name: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
+    expect(field('Distance').value).toBe('3')
+    await type(field('Distance'), '4.5')
+    const button = (label: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent === label)!
+    await type(field('Level'), 'invalid')
+    await click(button('Save'))
+    expect(await db.goalMetricEntries.count()).toBe(0)
+    expect(document.body.textContent).toContain('Enter a valid reading for Level')
+    await type(field('Level'), '12')
+    expect(document.body.textContent).not.toContain('Enter a valid reading for Level')
+    await click(button('Save'))
+    await waitFor(() => {
+      const error = document.querySelector('[role="alert"]')
+      if (error?.textContent) throw new Error(error.textContent)
+      return habitReadingRequest.get() === null
+    }, 'readings saved')
+    const entries = (await db.goalMetricEntries.toArray()).filter((e) => !e.deleted_at)
+    expect(entries.map((e) => [e.measure_id, e.value])).toEqual(expect.arrayContaining([[distance, 4.5], [level, 12]]))
+    expect(entries).toHaveLength(2)
+    await undoBatch(bulkToast()!.undoId!)
+    expect((await db.goalMetricEntries.toArray()).filter((e) => !e.deleted_at)).toHaveLength(0)
+    expect((await db.habitInstances.toArray()).some((i) => i.time === '09:00' && i.outcome === 'done')).toBe(true)
+    await dialog.unmount()
+    await checkInInstanceWithUndo(habit!.id, '18:00')
+    const second = habitReadingRequest.get()!
+    expect(second.submission).not.toBe(first.submission)
+    const another = await render(<HabitReadingDialog request={second} />)
+    await click(button('Skip'))
+    expect(habitReadingRequest.get()).toBeNull()
+    expect((await db.goalMetricEntries.toArray()).filter((e) => !e.deleted_at)).toHaveLength(0)
+    await another.unmount()
+  })
+
+  it('offers readings for intermediate tallies before the day is kept', async () => {
+    const id = await createMeasure({ title: 'Total', kind: 'counted', format: 'number', unit: '', places: 0, direction: 'up' })
+    const habit = await createHabit({ title: 'Walk', rule: 'every day', part: null, tiny: '', anchor: '',
+      amount: { goal: 3, step: 1, unit: 'laps' }, measureLinks: [{ id, preset: 1 }] })
+    await checkInWithUndo(habit!.id, false)
+    const first = habitReadingRequest.get()!
+    await checkInWithUndo(habit!.id, false)
+    expect(habitReadingRequest.get()?.fields[0].measure.id).toBe(id)
+    expect(habitReadingRequest.get()?.submission).not.toBe(first.submission)
+    expect(await db.goalMetricEntries.count()).toBe(0)
+  })
+
+  it('offers separate readings for weekly check-ins on different days', async () => {
+    const id = await createMeasure({ title: 'Level', kind: 'read', format: 'number', unit: '', places: 1, direction: 'up' })
+    const habit = await createHabit({ title: 'Practice', rule: 'every day', part: null, tiny: '', anchor: '',
+      target: { count: 2, period: 'week' }, measureLinks: [{ id, preset: null }] })
+    await checkInWithUndo(habit!.id, false)
+    expect(habitReadingRequest.get()?.date).toBe('2026-11-11')
+    vi.setSystemTime(new Date(2026, 10, 12, 12, 0))
+    await checkInWithUndo(habit!.id, false)
+    expect(habitReadingRequest.get()?.date).toBe('2026-11-12')
+    expect((await db.tasks.get(habit!.id))?.habit_target).toBe(2)
+    expect(await db.goalMetricEntries.count()).toBe(0)
+  })
+})
 
 describe('the number after a check-in', () => {
   it('Log pages after checking in: Enter saves 32, Undo removes the 32 and keeps the check-in', async () => {

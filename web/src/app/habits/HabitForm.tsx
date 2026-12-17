@@ -16,6 +16,7 @@ import { closeHabitForm, useHabitForm, type HabitFormRequest } from './habitForm
 import { DAY_LABEL, DAYS, oftenOf, partOf, type Often, type Part } from './habitRule'
 import { HabitTimesField } from './HabitTimesField'
 import { HabitTile } from './HabitTile'
+import { HabitMeasureFields, useHabitMeasureDraft } from './HabitMeasureFields'
 
 const PART_TILES: { id: Part; label: () => string; icon: IconName }[] = [
   { id: 'morning', label: () => t('Morning'), icon: 'sunrise' },
@@ -42,6 +43,8 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const [step, setStep] = useState(String(task?.habit_step || 1))
   // A measured habit (habit-measure D5): a number a day in its unit; not with a daily target.
   const [measure, setMeasure] = useState(!!task?.habit_measure && !task?.habit_amount)
+  const [linkDraft, setLinkDraft] = useState<Record<string, string | null>>({})
+  const links = useHabitMeasureDraft(task?.id ?? '', linkDraft)
   const own = reminders.filter((r) => r.task_id === task?.id)
   const shownTimes = task ? habitTimesOf(task, own) : []
   const [at, setAt] = useState<(string | null)[]>(shownTimes)
@@ -63,13 +66,14 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!title.trim() || problem || sameTimes(at)) return
+    if (!title.trim() || problem || sameTimes(at) || links.invalid) return
     const amount = measure ? 0 : Number(goal)
     const input: HabitInput = {
       title, rule, tiny, anchor, part: part === 'any' ? null : part, color, icon,
       target: periodic ? { count, period: often } : null,
       amount: !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1 } : null,
       measure: measure ? { unit } : null,
+      measureLinks: links.edits,
       ...timesInput(at, before, shownTimes, shownBefore),
     }
     act((async () => {
@@ -211,6 +215,8 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
             )}
           </div>
         )}
+
+        <HabitMeasureFields fields={links.fields} change={(id, text) => setLinkDraft((old) => ({ ...old, [id]: text }))} />
 
         <Field label={t('Part of the day')}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t('Part of the day')} data-habit-part>

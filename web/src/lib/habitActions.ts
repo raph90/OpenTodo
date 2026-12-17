@@ -30,6 +30,7 @@ import { relativeFireAt } from './reminderTime'
 import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
 import { withTallyLock } from './tallyLock'
+import { linkChanges, type MeasureLinkEdit } from './habitMeasureLinks'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
 function lastScheduledBefore(series: Task, today: string): string | null {
@@ -93,6 +94,7 @@ export function planResume(series: Task, tasks: readonly Task[], now: number, to
 
 /** What the New habit form fills in (D9: title, how often, tiny version, anchor, part of the day). */
 export interface HabitInput {
+  measureLinks?: MeasureLinkEdit[]
   title: string
   /** A calendar rule in any spelling the grammar accepts. */
   rule: string
@@ -507,7 +509,7 @@ export async function createHabit(input: HabitInput) {
     patch.due = remind.due
     extra.push(...remind.changes, ...planRemindAlso(planned.id, remind.due ?? due, input.remindAlso ?? [], [], Date.now()))
   }
-  const r = await apply([{ entity: 'task', entityId: planned.id, patch }, ...extra], t('Habit created'))
+  const r = await apply([{ entity: 'task', entityId: planned.id, patch }, ...extra, ...linkChanges(planned.id, input.measureLinks ?? [], Date.now())], t('Habit created'))
   return r ? { ...r, id: planned.id } : null
 }
 
@@ -518,7 +520,7 @@ export async function makeHabit(taskId: string, input: HabitInput, today = logic
   // Today's instance records, whose moved one-off reminders the Times follow (habit-times D5).
   const records = input.times !== undefined ? await db.habitInstances.where('series_id').equals(taskId).toArray() : []
   const changes = task ? planMakeHabit(task, input, today, reminders, Date.now(), records) : null
-  return changes ? apply(changes, task?.habit ? t('Habit saved') : t('Habit created')) : null
+  return changes ? apply([...changes, ...linkChanges(taskId, input.measureLinks ?? [], Date.now())], task?.habit ? t('Habit saved') : t('Habit created')) : null
 }
 
 /** Take back today's check-in (habits-complete D4) with an Undo offer. */

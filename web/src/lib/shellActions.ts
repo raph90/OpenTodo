@@ -13,7 +13,7 @@
 // The Android quick-add notification's reply opens `/?add=<text>&id=<id>` in a background
 // run, which saves the task with that id (android-quick-add-notification D4); the
 // visible app only ever prefills.
-import { localDueOf } from './dates'
+import { localDueOf, logicalDay } from './dates'
 import { db } from './db'
 import { completeTask } from './ops'
 import { lineageRows } from './lineageRows'
@@ -98,8 +98,11 @@ export async function applyReminderAction(id: string, action: ReminderAction, no
     if (seriesRule(task) && (movedOn(r, task, now) || (at !== undefined && await answeredSince(task.id, at)))) return true
     // A habit's Done is its check-in: one step of a daily amount, the day done (GitHub issue #2459),
     // or, on a habit made of instances, the instance its reminder serves (habit-times D3).
-    if (task.habit) await (await import('./habitInstanceActions')).checkInFromReminder(task.id, id, { now, firedAt: at })
-    else await completeTask(task.id, { now })
+    if (task.habit) {
+      const today = logicalDay(now)
+      const result = await (await import('./habitInstanceActions')).checkInFromReminder(task.id, id, { today, now, firedAt: at })
+      if (result?.entry) await (await import('./habitReadingActions')).offerReadings(task.id, result.entry.id, today)
+    } else await completeTask(task.id, { now })
   }
   return true
 }
