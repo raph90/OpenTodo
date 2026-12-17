@@ -430,6 +430,25 @@ describe('a hostile server (design D4)', () => {
     expect(plainOps(uploadedOps())).toEqual([])
   })
 
+  it('imports tally notes only for a resolved personal parent', async () => {
+    await encrypted()
+    const habit_tallies = [T1, 'missing'].map((series_id, i) => ({
+      id: 'log' + i, series_id, date: '2026-12-16', device: 'A:log:' + i, count: 1, note: 'Private',
+    }))
+    const file = new File([JSON.stringify({ ...readable(), habit_tallies })], 'export.json')
+    const prepared = await prepareImport(file, { existing: 'skip' }, true)
+    const options = await saveDraft(prepared.split!, prepared.options)
+    serverImports(JSON.parse(await prepared.file.text()), { ...KINDS, habit_tallies: 'habit_tally' })
+    await attachJob(options.clientToken, 'job1')
+    await syncNow()
+    expect(await db.habitTallies.count()).toBe(2)
+    await db.memberships.put({ projectId: P, role: 'editor', ownerId: 'other', members: [] } as never)
+    await writeImportContent('job1')
+    await syncNow()
+    expect(wrote('habit_tally', 'log0')).toBe(false)
+    expect(wrote('habit_tally', 'log1')).toBe(false)
+  })
+
   it('does not follow a row the server moved into a shared project', async () => {
     await setUp()
     await db.memberships.put({ projectId: 'shared-1', role: 'editor', ownerId: 'other', members: [] } as never)
