@@ -11,8 +11,8 @@ import { draftOf, GoalEffectsField, saveGoalEffects, type DraftEffect } from '..
 import { HABIT_NUMBER_WEEKS, habitNumberMeasure, habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
 import { t } from '../../lib/i18n'
 import { createMeasure } from '../../lib/measureActions'
-import { shownAs } from '../../lib/measures'
-import type { Goal, GoalMetricEntry, Measure, Task, Effect } from '../../lib/types'
+import { shownAs, statIdOf } from '../../lib/measures'
+import type { Goal, GoalMetricEntry, Measure, Stat, Task, Effect } from '../../lib/types'
 import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
@@ -28,7 +28,7 @@ export function averageHabits(tasks: readonly Task[]): { task: Task; unit: strin
     .map((task) => ({ task, unit: measureUnit(task) ?? task.habit_unit ?? '' }))
 }
 
-export function GoalForm({ goal, goals, today, entries = [], habits = [], measures = [], effects = [], onClose }: { entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; onClose: () => void }) {
+export function GoalForm({ goal, goals, today, entries = [], habits = [], measures = [], stats = [], effects = [], onClose }: { entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; stats?: readonly Stat[]; onClose: () => void }) {
   const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
@@ -83,11 +83,11 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
   const chosenHabit = parseHabitRef(measureRef)
   // An Average goal on its own values reads a measure too; a habit's numbers only feed the other kinds.
   const measurePicker = !!metricKind && (!average || source === 'entries')
+  const statId = measurePicker ? statIdOf(measureRef) : undefined
   const chosenSeries = chosenHabit ? habits.find((h) => h.id === chosenHabit.seriesId) : undefined
-  const picked = measurePicker && (!!chosenMeasure || (!average && !!chosenSeries))
-  const numberHabits = habits.filter((h) => isOpenHabit(h) && !h.deleted_at)
+  const picked = measurePicker && (!!statId || !!chosenMeasure || (!average && !!chosenSeries))
   // A chosen measure brings its own unit and format, as it shows them (D6): an automatic source's, a habit number's.
-  const pickedAs = chosenMeasure ? shownAs(chosenMeasure) : chosenSeries && chosenHabit ? habitNumberMeasure(chosenSeries, chosenHabit) : null
+  const pickedAs = statId ? { format: 'number', unit: '' } : chosenMeasure ? shownAs(chosenMeasure) : chosenSeries && chosenHabit ? habitNumberMeasure(chosenSeries, chosenHabit) : null
   const timeFormat = picked ? pickedAs?.format === 'duration' : duration
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -100,6 +100,10 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
     const time = metricKind && timeFormat && !fromHabit ? new FormData(e.currentTarget) : null
     const start = time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null
     const target = time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null
+    if (statId && target === null) {
+      setError(t('Enter a target score.'))
+      return
+    }
     if (average && direction === 'below' && (start === null || target === null || start <= target)) {
       setError(t('For Below, set a start above the target.'))
       return
@@ -131,19 +135,20 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
       metric_window_weeks: !metricKind || average ? weeks : goal?.metric_window_weeks ?? 0,
       ...(average ? {
         metric_source: source === 'habit' || source === 'activities' ? source : '', metric_habit_id: fromHabit ? habitId : null,
-        metric_group: group, metric_combine: combine, metric_fill: fill === '' ? null : Number(fill),
+        metric_group: statId ? 'day' : group, metric_combine: statId ? 'mean' : combine, metric_fill: statId || fill === '' ? null : Number(fill),
         metric_direction: direction,
       } : goal && isAverageGoal(goal) ? { metric_group: '', metric_source: '', metric_habit_id: null } : {}),
     }
     act((async () => {
       let measureId: string | null = measureRef || null
-      if (measurePicker && !measureId && !goal) {
+      if (measurePicker && !measureId && (!goal || !!goal.metric_measure_id)) {
         // A new goal with its own unit gets a measure of that name (measures D3), better
         // in the goal's direction: a target under the start means lower is better.
         const down = average ? direction === 'below' : start !== null && target !== null && target < start
         measureId = await createMeasure({ title: payload.title, unit: time ? '' : metricUnit, kind: metricKind === 'total' ? 'counted' : 'read', format: time ? 'duration' : 'number', places: 1, direction: down ? 'down' : 'up' })
       }
-      const withMeasure = { ...payload, ...(measurePicker && measureId ? { metric_measure_id: measureId } : {}),
+      const withMeasure = { ...payload, ...(measurePicker && measureId ? { metric_measure_id: measureId }
+          : statIdOf(goal?.metric_measure_id) ? { metric_measure_id: null } : {}),
         ...(picked && pickedAs ? { metric_unit: pickedAs.format === 'duration' ? DURATION_UNIT : pickedAs.unit } : {}) }
       const id = goal ? (await updateGoal(goal.id, withMeasure), goal.id) : await createGoal(withMeasure)
       if (fromActivities) await saveGoalEffects(id, effectDraft, effectsBefore)
@@ -182,19 +187,15 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
             <WindowField value={windowWeeks} onChange={setWindowWeeks} />
           </div>
         )}
-        <Field label={t('Manual metric')}>
-          <Select value={metricKind} onChange={(e) => setMetricKind(e.target.value)} data-goal-metric-kind>
-            <option value="">{t('None (derived from linked items)')}</option>
-            <option value="total">{t('Total (adds up)')}</option>
-            <option value="milestone">{t('Reach a target')}</option>
-            <option value="latest">{t('Latest value')}</option>
-            <option value="average">{t('Average')}</option>
-          </Select>
-        </Field>
+        <ProgressField metricKind={metricKind} onChange={(next) => {
+          if (next === 'total' && statIdOf(measureRef)) setMeasureRef(liveMeasures.find((m) => m.id === goal?.metric_measure_id)?.id ?? '')
+          setMetricKind(next)
+          setError(undefined)
+        }} />
         {average && (
           <div className="space-y-3" data-goal-average>
             <SegmentedControl label={t('Values')} value={source} onChange={(v) => { setSource(v); setError(undefined) }}
-              options={[{ id: 'entries', label: t('Entered by hand') }, { id: 'habit', label: t('From a habit') }, { id: 'activities', label: t('From activities') }]} />
+              options={[{ id: 'entries', label: t('Measure or stat') }, { id: 'habit', label: t('Habit') }, { id: 'activities', label: t('Activities') }]} />
             {fromActivities && <GoalEffectsField tasks={habits} value={effectDraft} onChange={setEffectDraft} />}
             {fromHabit && (
               <Field label={t('Habit')} error={error && !habitId ? error : undefined}>
@@ -204,45 +205,35 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
                 </Select>
               </Field>
             )}
-            <div className="flex flex-wrap gap-3">
-              <Field label={t('Per')}>
-                <SegmentedControl label={t('Per')} value={group} onChange={setGroup} options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }]} />
-              </Field>
-              <Field label={t('Within each')}>
-                <SegmentedControl label={t('Within each')} value={combine} onChange={setCombine} options={[{ id: 'sum', label: t('Total') }, { id: 'mean', label: t('Average') }]} />
-              </Field>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={t('If nothing is logged')}>
-                <Input type="number" step="any" value={fill} onChange={(e) => setFill(e.target.value)} placeholder={t('Skip')} data-goal-fill />
-              </Field>
-              <WindowField value={windowWeeks} onChange={setWindowWeeks} />
-            </div>
+          </div>
+        )}
+        {measurePicker && <SourceField goal={goal} measures={liveMeasures} stats={stats} habits={habits} metricKind={metricKind}
+          measureRef={measureRef} onChange={(value) => { setMeasureRef(value); setError(undefined) }} />}
+        {average && (
+          <div className="space-y-3">
+            {statId ? <WindowField value={windowWeeks} onChange={setWindowWeeks} /> : (
+              <>
+                <div className="flex flex-wrap gap-3">
+                  <Field label={t('Per')}>
+                    <SegmentedControl label={t('Per')} value={group} onChange={setGroup} options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }]} />
+                  </Field>
+                  <Field label={t('Within each')}>
+                    <SegmentedControl label={t('Within each')} value={combine} onChange={setCombine} options={[{ id: 'sum', label: t('Total') }, { id: 'mean', label: t('Average') }]} />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label={t('If nothing is logged')}>
+                    <Input type="number" step="any" value={fill} onChange={(e) => setFill(e.target.value)} placeholder={t('Skip')} data-goal-fill />
+                  </Field>
+                  <WindowField value={windowWeeks} onChange={setWindowWeeks} />
+                </div>
+              </>
+            )}
             <Field label={t('Success when the average is')}>
               <SegmentedControl label={t('Success when the average is')} value={direction} onChange={(v) => { setDirection(v); setError(undefined) }}
                 options={[{ id: 'above', label: t('At or above') }, { id: 'below', label: t('At or below') }]} />
             </Field>
           </div>
-        )}
-        {measurePicker && (
-          <Field label={t('Measure')}>
-            <Select value={measureRef} onChange={(e) => setMeasureRef(e.target.value)} data-goal-measure>
-              {/* A goal already on a measure keeps one: its own entries became that measure's readings (D3). */}
-              {!goal?.metric_measure_id && <option value="">{goal ? t('Its own entries') : t('New measure')}</option>}
-              {liveMeasures.length > 0 && (
-                <optgroup label={t('Measures')}>
-                  {liveMeasures.map((m) => <option key={m.id} value={m.id}>{m.unit ? `${m.title} (${m.unit})` : m.title}</option>)}
-                </optgroup>
-              )}
-              {!average && numberHabits.map((h) => (
-                <optgroup key={h.id} label={h.title}>
-                  {numbersOf(h).flatMap((n) => n === 'rate' || n === 'amount'
-                    ? HABIT_NUMBER_WEEKS.map((w) => <option key={`${n}:${w}`} value={habitRef(h.id, n, w)}>{habitNumberTitle(h.title, n, w)}</option>)
-                    : [<option key={n} value={habitRef(h.id, n)}>{habitNumberTitle(h.title, n)}</option>])}
-                </optgroup>
-              ))}
-            </Select>
-          </Field>
         )}
         {metricKind && (
           <>
@@ -281,6 +272,60 @@ function WindowField({ value, onChange }: { value: string; onChange: (v: string)
   return (
     <Field label={t('Last weeks')}>
       <Input type="number" inputMode="numeric" min={1} max={520} step={1} value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('Since start')} data-goal-window />
+    </Field>
+  )
+}
+
+function ProgressField({ metricKind, onChange }: { metricKind: string; onChange: (value: string) => void }) {
+  return (
+    <Field label={t('Progress')}>
+      <Select value={metricKind} onChange={(e) => onChange(e.target.value)} data-goal-metric-kind>
+        <option value="">{t('Linked items')}</option>
+        <option value="total">{t('Total (adds up)')}</option>
+        <option value="milestone">{t('Reach a target')}</option>
+        <option value="latest">{t('Latest value')}</option>
+        <option value="average">{t('Average')}</option>
+      </Select>
+    </Field>
+  )
+}
+
+function SourceField({ goal, measures: liveMeasures, stats, habits, metricKind, measureRef, onChange }: {
+  goal?: Goal | null
+  measures: readonly Measure[]
+  stats: readonly Stat[]
+  habits: readonly Task[]
+  metricKind: string
+  measureRef: string
+  onChange: (value: string) => void
+}) {
+  const statId = statIdOf(measureRef)
+  const liveStats = stats.filter((s) => !s.deleted_at)
+  const numberHabits = habits.filter((h) => isOpenHabit(h) && !h.deleted_at)
+  return (
+    <Field label={t('Source')}>
+      <Select value={measureRef} onChange={(e) => onChange(e.target.value)} data-goal-measure>
+        {/* A goal already on a measure keeps one: its own entries became that measure's readings (D3). */}
+        {(!measureRef || !goal?.metric_measure_id || statIdOf(goal.metric_measure_id)) && <option value="">{goal && !goal.metric_measure_id ? t('Its own entries') : t('New measure')}</option>}
+        {liveMeasures.length > 0 && (
+          <optgroup label={t('Measures')}>
+            {liveMeasures.map((m) => <option key={m.id} value={m.id}>{m.unit ? `${m.title} (${m.unit})` : m.title}</option>)}
+          </optgroup>
+        )}
+        {statId && !liveStats.some((s) => s.id === statId) && <option value={measureRef}>{t('Stat unavailable')}</option>}
+        {metricKind !== 'total' && liveStats.length > 0 && (
+          <optgroup label={t('Stats')}>
+            {liveStats.map((s) => <option key={s.id} value={`stat:${s.id}`}>{s.title}</option>)}
+          </optgroup>
+        )}
+        {metricKind !== 'average' && numberHabits.map((h) => (
+          <optgroup key={h.id} label={h.title}>
+            {numbersOf(h).flatMap((n) => n === 'rate' || n === 'amount'
+              ? HABIT_NUMBER_WEEKS.map((w) => <option key={`${n}:${w}`} value={habitRef(h.id, n, w)}>{habitNumberTitle(h.title, n, w)}</option>)
+              : [<option key={n} value={habitRef(h.id, n)}>{habitNumberTitle(h.title, n)}</option>])}
+          </optgroup>
+        ))}
+      </Select>
     </Field>
   )
 }

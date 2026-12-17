@@ -7,7 +7,8 @@ import { setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
-import { createGoal } from '../../lib/goalActions'
+import { createStat } from '../../lib/statActions'
+import { createGoal, logGoalMetric, setGoalLink } from '../../lib/goalActions'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
 import { mutate, resetDeviceId } from '../../lib/ops'
@@ -202,4 +203,95 @@ it('a note-only correction keeps a value another device changed meanwhile (PR #7
   await waitFor(async () => (await db.goalMetricEntries.get(entry.id))?.note === 'new belt', 'the note')
   expect((await db.goalMetricEntries.get(entry.id))?.value).toBe(95)
   await r.unmount()
+})
+
+it('offers a stat for an average and reads levels without creating manual entries', async () => {
+  const stat = await createStat({ title: 'Focus', baseline: 70 }, Date.UTC(2026,0,31,12))
+  const form = await render(<GoalForm goals={[]} stats={await db.stats.toArray()} today="2026-02-01" onClose={() => {}} />)
+  await type(q<HTMLInputElement>('[data-goal-title]')!, 'Average focus')
+  await choose('[data-goal-metric-kind]', 'average')
+  expect(q('[data-goal-measure]')!.textContent).toContain('Focus')
+  await choose('[data-goal-measure]', 'stat:' + stat)
+  await type(q<HTMLInputElement>('[data-goal-metric-target]')!, '80')
+  await click(q('[data-goal-save]')!)
+  await waitFor(async () => (await db.goals.count()) === 1, 'saved')
+  await form.unmount()
+  const [g] = await db.goals.toArray()
+  expect(g.metric_measure_id).toBe('stat:' + stat)
+  expect(await db.measures.count()).toBe(0)
+  await expect(logGoalMetric(g.id, '2026-02-01', 100)).rejects.toThrow()
+  const page = await render(<GoalsScreen id={g.id} />)
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '70 / 80', 'daily stat average')
+  await mutate('stat', stat, { baseline: 60 })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '60 / 80', 'updated stat average')
+  await mutate('stat', stat, { deleted_at: Date.now() })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '– / 80', 'deleted stat')
+  expect(await db.goalMetricEntries.count()).toBe(0)
+  await page.unmount()
+})
+
+it('links a specific task and follows completion and reopening on the goal page', async () => {
+  const id = await createGoal({ title: 'Release', start_date: '2026-01-01', target_date: null })
+  await mutate('task', 'release', { title: 'Publish', created_at: 1 })
+  const page = await render(<GoalsScreen id={id} />)
+  await waitFor(() => !!q('[aria-label="Link type"]'), 'link controls')
+  await choose('[aria-label="Link type"]', 'task')
+  await waitFor(() => !!q('option[value="release"]'), 'task option')
+  await choose('select[aria-label="Target"]', 'release')
+  await click(button('Link'))
+  await waitFor(async () => (await db.goalLinks.count()) === 1, 'linked')
+  await mutate('task', 'release', { completed_at: Date.now() })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '100%', 'completed')
+  await mutate('task', 'release', { completed_at: null })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '0%', 'reopened')
+  await click(button('Remove'))
+  await waitFor(async () => !!(await db.goalLinks.toArray())[0]?.deleted_at, 'removed')
+  await page.unmount()
+})
+
+it('restores the saved measure when switching from a stat to Total', async () => {
+  const id = await createMeasure({ title: 'Distance', unit: 'km', kind: 'counted', format: 'number', places: 1, direction: 'up' })
+  const stat = await createStat({ title: 'Fitness' })
+  const key = await createGoal({ title: 'Run', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_target: 80, metric_measure_id: id })
+  const goal = (await db.goals.get(key))!
+  const form = await render(<GoalForm goals={[goal]} goal={goal} measures={await db.measures.toArray()} stats={await db.stats.toArray()} today="2026-02-01" onClose={vi.fn()} />)
+  await choose('[data-goal-measure]', 'stat:' + stat)
+  await choose('[data-goal-metric-kind]', 'total')
+  expect(q<HTMLSelectElement>('[data-goal-measure]')!.value).toBe(id)
+  await form.unmount()
+})
+
+it('counts kept subtasks and offers individual occurrences instead of recurring series', async () => {
+  const id = await createGoal({ title: 'Release', start_date: '2026-01-01', target_date: null })
+  await mutate('task', 'parent', { title: 'Ship', created_at: 1, completed_at: Date.now() })
+  await mutate('task', 'child', { title: 'Publish', parent_id: 'parent', created_at: 1 })
+  await mutate('task', 'series', { title: 'Call', recurrence: 'every day', due: { date: '2026-02-01' }, created_at: 1 })
+  await mutate('task', 'one', { title: 'One call', series_id: 'series', created_at: 1 })
+  await setGoalLink(id, 'task', 'parent')
+  await setGoalLink(id, 'task', 'child')
+  const page = await render(<GoalsScreen id={id} />)
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '50%', 'kept subtask still open')
+  await choose('[aria-label="Link type"]', 'task')
+  await waitFor(() => !!q('option[value="one"]'), 'occurrence')
+  expect(q('option[value="series"]')).toBeNull()
+  await mutate('task', 'child', { completed_at: Date.now() })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '100%', 'both done')
+  await page.unmount()
+})
+
+it('ignores a task in a trashed project in another workspace', async () => {
+  await db.workspaces.bulkPut(['personal', 'other'].map((id) => ({
+    id, name: id, icon: '', color: '', default: id === 'personal', role: 'owner' as const, ownerId: 'u1',
+  })))
+  await mutate('project', 'away', { name: 'Away', workspace_id: 'other', created_at: 1 })
+  await mutate('task', 'here', { title: 'Here', created_at: 1 })
+  await mutate('task', 'there', { title: 'There', project_id: 'away', created_at: 1, completed_at: Date.now() })
+  const id = await createGoal({ title: 'Both', start_date: '2026-01-01', target_date: null })
+  await setGoalLink(id, 'task', 'here')
+  await setGoalLink(id, 'task', 'there')
+  const page = await render(<GoalsScreen id={id} />)
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '50%', 'both workspaces')
+  await mutate('project', 'away', { deleted_at: Date.now() })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '0%', 'trashed project omitted')
+  await page.unmount()
 })

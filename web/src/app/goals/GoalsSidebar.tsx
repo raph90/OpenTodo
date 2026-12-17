@@ -86,7 +86,7 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
             })}
           </ul>
         </SidebarGroup>
-      {creating && <GoalForm goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
+      {creating && <GoalForm stats={model.stats} measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
     </div>
   )
 }

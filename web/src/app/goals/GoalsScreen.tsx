@@ -21,7 +21,6 @@ import { MEASURE_PERIODS, MeasuresTab, periodName, storedPeriod } from './Measur
 import { StatForm } from './StatForm'
 import { StatPage } from './StatPage'
 import { StatsTab } from './StatsTab'
-import { useStatsModel } from './useStatsModel'
 
 type GoalsTab = 'goals' | 'measures' | 'stats'
 // The tab and the space's period (Measures and Stats) are remembered on the device (measures D6, stats D4).
@@ -40,12 +39,11 @@ export function GoalsOff() {
 export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?: string; tab?: 'measures' | 'stats'; measure?: string; stat?: string } = {}) {
   const on = useGoalsEnabled()
   const today = useToday()
-  const model = useGoalsModel(today)
   const stored = storedTab.use()
   const weeks = storedPeriod.use()
-  const stats = useStatsModel(model, today, weeks)
   const phone = !useMediaQuery('(min-width: 48rem)')
   const tab: GoalsTab = routeTab ?? stored
+  const model = useGoalsModel(today, stat || tab === 'stats' ? weeks : undefined)
   const [creating, setCreating] = useState(false)
   const [creatingMeasure, setCreatingMeasure] = useState(false)
   const [creatingStat, setCreatingStat] = useState(false)
@@ -79,7 +77,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
 
   if (!on) return <GoalsOff />
   if (measure) return <MeasurePage key={measure} id={measure} />
-  if (stat) return <StatPage key={stat} id={stat} model={model} stats={stats.stats} today={today} weeks={weeks} />
+  if (stat) return <StatPage key={stat} id={stat} model={model} stats={model.statViews} today={today} weeks={weeks} />
   if (id) return <GoalPage key={id} id={id} />
 
   const switchTab = (next: GoalsTab) => {
@@ -94,7 +92,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
   ))
 
   if (tab === 'stats') {
-    const sources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures, goals: model.goals, stats: stats.stats.map((v) => v.stat) }
+    const sources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures, goals: model.goals, stats: model.statViews.map((v) => v.stat) }
     return (
       <PageBody width="wide" data-stats-page>
         <PageHeader
@@ -110,7 +108,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
           )}
           overflow={periods}
         />
-        <StatsTab sources={sources} stats={stats.stats} weeks={weeks} onNew={() => setCreatingStat(true)} />
+        <StatsTab sources={sources} stats={model.statViews} weeks={weeks} onNew={() => setCreatingStat(true)} />
         {creatingStat && <StatForm sources={sources} onClose={() => setCreatingStat(false)} />}
       </PageBody>
     )
@@ -186,7 +184,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
         </section>
       )}
 
-      {creating && <GoalForm measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
+      {creating && <GoalForm stats={model.stats} measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setCreating(false)} />}
     </PageBody>
   )
 }

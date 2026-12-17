@@ -4,7 +4,7 @@
 import { db } from './db'
 import { t } from './i18n'
 import { nameId, uuid } from './ids'
-import { isHabitNumber } from './measures'
+import { isHabitNumber, statIdOf } from './measures'
 import { mutate, mutateMany, type Change } from './ops'
 import type { Goal, GoalMetricEntry } from './types'
 
@@ -30,7 +30,7 @@ export interface GoalInput {
   metric_group?: string
   metric_combine?: string
   metric_fill?: number | null
-  /** The measure or habit number the goal reads (measures D3). */
+  /** The measure, stat or habit number the goal reads (measures D3). */
   metric_measure_id?: string | null
 }
 
@@ -109,7 +109,7 @@ export async function deleteGoal(id: string, now = Date.now()): Promise<void> {
   await mutateMany([{ entity: 'goal', entityId: id, patch: { deleted_at: now } }])
 }
 
-export async function setGoalLink(goalId: string, targetKind: 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
+export async function setGoalLink(goalId: string, targetKind: 'task' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
   const id = nameId('goal-link', `${goalId}:${targetKind}:${targetId}`)
   // A live link keeps when it was made: a new weight is no new evidence (a goal's trend reads it).
   const live = await db.goalLinks.get(id)
@@ -134,6 +134,7 @@ export async function logGoalMetric(goalOrId: string | Pick<Goal, 'id' | 'metric
   const goal = (await db.goals.get(goalId)) ?? (typeof goalOrId === 'string' ? { id: goalId, metric_measure_id: null } : goalOrId)
   // A habit's number is worked out from the habit, an automatic measure is recorded by the server (measures D4, D5).
   if (isHabitNumber(goal.metric_measure_id)) throw new Error(t('This goal reads a habit; log the habit instead.'))
+  if (statIdOf(goal.metric_measure_id)) throw new Error(t('This goal reads a stat.'))
   const measureId = goal.metric_measure_id || null
   if (measureId && (await db.measures.get(measureId))?.kind === 'automatic') throw new Error(t('OpenTodo records this measure itself.'))
   await mutateMany([{

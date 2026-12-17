@@ -3,6 +3,7 @@
 import { addDaysISO } from './dates'
 import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
+import { plainTask } from './recurring'
 import { dayStateOf } from './habitDay'
 import { habitRowsOf, habitTarget, periodStart, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task, Effect } from './types'
@@ -19,6 +20,7 @@ export interface GoalEvalContext {
   tasks: readonly Task[]
   /** Every workspace's tasks: an Average goal reads its habit wherever it lives (goal-average-metric D2). */
   allTasks?: readonly Task[]
+  directTasks?: ReadonlyMap<string, Task>
   projects: readonly Project[]
   labels: readonly Label[]
   habitOpts?: HabitOptions
@@ -29,7 +31,7 @@ export interface GoalEvalContext {
 
 export interface GoalItemScore {
   id: string
-  kind: 'habit' | 'project' | 'label' | 'metric' | 'subgoal'
+  kind: 'task' | 'habit' | 'project' | 'label' | 'metric' | 'subgoal'
   label: string
   score: number // 0..1
   weight: number
@@ -174,6 +176,12 @@ export function scoreHabitForGoal(
   return { score: total > 0 ? clamp01(kept / total) : 0, kept, total }
 }
 
+/** An ordinary detached occurrence is a task. A habit record belongs to its series. */
+export function goalTasks(tasks: readonly Task[]): Map<string, Task> {
+  const byId = new Map(tasks.map((x) => [x.id, x]))
+  return new Map(tasks.filter((x) => !x.deleted_at && !x.skipped && !x.recurrence && plainTask(x, byId)).map((x) => [x.id, x]))
+}
+
 /** Share of tasks in play that are completed: completed / (completed + open). */
 export function scoreTasksForGoal(tasks: readonly Task[], predicate: (t: Task) => boolean): { score: number; done: number; total: number } {
   let done = 0
@@ -215,7 +223,7 @@ export function scoreMetricForGoal(
   record?: GoalEvalContext['record'],
 ): Pick<GoalItemScore, 'score' | 'detail' | 'average'> {
   const unit = goal.metric_unit ? ` ${goal.metric_unit}` : ''
-  const display = (value: number) => goal.metric_unit === DURATION_UNIT ? formatMinutes(value) : `${value}${unit}`
+  const display = (value: number) => goal.metric_measure_id?.startsWith('stat:') ? metricDisplay(goal, value) : goal.metric_unit === DURATION_UNIT ? formatMinutes(value) : `${value}${unit}`
   const live = entries
     .filter((e) => !e.deleted_at && e.goal_id === goal.id && e.date && e.date >= start && e.date <= end)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.created_at - b.created_at)
@@ -323,6 +331,7 @@ export function evaluateGoal(
   const rowsOf = habitRowsOf(ctx.tasks)
   const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
+  let direct = ctx.directTasks
   const childWeights = new Map<string, number>()
   for (const link of myLinks) {
     const weight = link.weight > 0 ? link.weight : 1
@@ -334,6 +343,12 @@ export function evaluateGoal(
       if (!series) continue
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
       items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
+    } else if (link.target_kind === 'task') {
+      direct ??= goalTasks(ctx.allTasks ?? ctx.tasks)
+      const task = direct.get(link.target_id)
+      if (!task) continue
+      const score = task.completed_at ? 1 : 0
+      items.push({ id: link.id, kind: 'task', label: task.title, score, weight, detail: `${score}/1` })
     } else if (link.target_kind === 'project') {
       const proj = ctx.projects.find((p) => p.id === link.target_id && !p.deleted_at)
       if (!proj) continue

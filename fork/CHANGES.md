@@ -57,6 +57,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Edit activity entries | Change amounts, notes and days or remove one log | Correct a completion without overwriting the day | Fork only |
 | Activity notes | Separate app log entries with optional encrypted content | Keep context for each completion | Fork only |
 | Activities | A task flag `habit_activity` and an `effect` entity: an Activities tab, page, chip row and "Log activity…"; effects add to counted measures and to Average goals from activities; `list_activities`/`create_activity`/`log_activity`, `/api/v1/activities` and `ot log` (OpenSpec `activities`) | Things that just happen (a takeaway, a coffee) had to be habits or tasks, and nothing linked them to the numbers they move | Fork only |
+| Goal sources | Goals read daily stat levels and linked task completion (OpenSpec `goal-sources`) | Reach or average a stat over a period and track specific tasks | Fork only |
 | Measured stats | Stat ranges, estimates, holding actions, averages and automatic readings across web, API, assistant and CLI (OpenSpec `stats-measured`) | Track a capacity between tests | Fork only |
 | Core stats | Foldable members on the Stats tab | Distinguish core stats from inputs | Fork only |
 | Composite stats and trends | Weighted membership, period breakdown, shared chart and weekly habit frequency (OpenSpec `stats-composite-trends`) | Explain changes across several scores | Fork only |

@@ -7,7 +7,7 @@ import { Button, Dialog } from '../../ui'
 
 const toTwoDecimals = (value: number) => Math.round(value * 100) / 100
 
-export function GoalCalculation({ goal, evaluation, goals }: { goal: Goal; evaluation: GoalEvaluation; goals: Goal[] }) {
+export function GoalCalculation({ goal, evaluation, goals, metricName }: { metricName?: string; goal: Goal; evaluation: GoalEvaluation; goals: Goal[] }) {
   const [open, setOpen] = useState(false)
   const { items, progress, windowStart, windowEnd } = evaluation
   const total = items.reduce((sum, item) => sum + item.weight, 0)
@@ -31,7 +31,7 @@ export function GoalCalculation({ goal, evaluation, goals }: { goal: Goal; evalu
               return (
                 <div key={item.id} className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-medium text-strong">{item.kind === 'metric' ? t('Manual metric') : item.label}</div>
+                    <div className="font-medium text-strong">{item.kind === 'metric' ? metricName ?? t('Metric') : item.label}</div>
                     <div className="text-meta text-muted">{detail}</div>
                     <div className="text-meta">{t('{score}% × weight {weight} / {total}', { score: toTwoDecimals(item.score * 100), weight: item.weight, total: toTwoDecimals(total) })}</div>
                   </div>

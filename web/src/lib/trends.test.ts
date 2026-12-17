@@ -91,6 +91,10 @@ describe('a goal\'s trend', () => {
     expect(t.week.prev).toBeCloseTo(1 / 3)
     expect(t.month.prev).toBeCloseTo(1 / 3)
     expect(t.week.delta).toBeCloseTo(0.75 - 1 / 3)
+    const direct = goalTrends(goal, { ...ctx, tasks: [], directTasks: new Map(tasks.map((x) => [x.id, x])),
+      links: tasks.map((x) => ({ ...link, id: x.id, target_kind: 'task', target_id: x.id })),
+    }, '2026-12-16')
+    expect(direct).toEqual(t)
   })
   it('has nothing to compare before the goal began', () => {
     const goal = { id: 'g', title: 'New', start_date: '2026-12-12', target_date: null, parent_id: null, metric_kind: '', metric_window_weeks: 0, done_at: 0, deleted_at: null } as unknown as Goal
