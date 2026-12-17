@@ -299,3 +299,23 @@ it('keeps a rootless pair of synced composites reachable without repeating an an
   expect(q('[data-stat-row] [data-stat-row] [data-fold-stat]')).toBeNull()
   await r.unmount()
 })
+
+it('allows folding and chart selection when storage refuses writes', async () => {
+  const leaf = await createStat({ title: 'Steps' })
+  const parent = await createStat({ title: 'Fitness', kind: 'composite' })
+  await addStatMember(parent, leaf, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q('[data-fold-stat]'), 'member control')
+  const blocked = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+  try {
+    await click(q('[data-fold-stat]')!)
+    expect(q(`[data-stat-row="${leaf}"]`)).toBeNull()
+    await click(q('[data-fold-stat]')!)
+    await click(q(`[data-stat-tick="${leaf}"]`)!)
+    expect(q(`[data-stat-line="${leaf}"]`)).toBeTruthy()
+    expect(blocked).toHaveBeenCalled()
+  } finally {
+    blocked.mockRestore()
+    await r.unmount()
+  }
+})
