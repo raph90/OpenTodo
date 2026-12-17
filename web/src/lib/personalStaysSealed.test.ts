@@ -258,6 +258,23 @@ describe('a project held as personal', () => {
     expect(sentSince(n).find((o) => o.entityId === 't1' && o.field === 'title')?.value).toBe('Shared with the family')
   })
 
+  it('a new device holds a project from its activity note alone', async () => {
+    await encryptedWithHome()
+    await mutate('habit_tally', 'run', { series_id: 't1', date: '2026-12-16', device: 'A:log:1', count: 1, note: 'River' })
+    await syncNow()
+    server.log = server.log.filter((o) => o.entity === 'habit_tally' || !isContentField(o.entity, o.field))
+    server.memberships = [shared(HOME)]
+    await device('B')
+    await unlock(PASS, 'passphrase')
+    await syncNow()
+    expect((await db.habitTallies.get('run'))?.note).toBe('River')
+    const n = server.calls.length
+    await mutate('habit_tally', 'run', { note: 'River walk' })
+    await syncNow()
+    expect(sentSince(n).some((o) => o.entityId === 'run' && o.field === 'note' && isEnvelope(o.value))).toBe(true)
+    expect(plaintext(sentSince(n))).toEqual([])
+  })
+
   it('a new device holds a project from its notes and comments, and its catch-up only encrypts', async () => {
     await encryptedWithHome()
     // Only structure, notes and comments of "Home" reach the new device.

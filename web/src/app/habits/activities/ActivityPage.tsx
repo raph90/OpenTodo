@@ -4,9 +4,9 @@
 import { useState } from 'react'
 import { amountText } from '../../../lib/activities'
 import { deleteActivity } from '../../../lib/activityActions'
-import { addDaysISO, formatShort } from '../../../lib/dates'
+import { addDaysISO, formatInstant, formatShort } from '../../../lib/dates'
 import { t } from '../../../lib/i18n'
-import type { Task } from '../../../lib/types'
+import type { HabitTally, Task } from '../../../lib/types'
 import { Button, EmptyState, ListGroupHeader, MenuItem, PageBody, PageHeader } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
@@ -46,6 +46,14 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   const days = Array.from({ length: DAYS }, (_, i) => addDaysISO(model.today, i - DAYS + 1))
   const values = days.map((d) => totals.get(d) ?? 0)
   const sum = values.reduce((a, v) => a + v, 0)
+  const entries = new Map<string, HabitTally[]>()
+  for (const row of model.tallies) {
+    if (!row.device.includes(':log:') || row.series_id !== activity.id || !row.date || row.deleted_at || !(row.count > 0)) continue
+    const day = entries.get(row.date) ?? []
+    day.push(row)
+    entries.set(row.date, day)
+  }
+  for (const day of entries.values()) day.sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
   const history = [...totals].filter(([d, v]) => v > 0 && d <= model.today).sort((a, b) => b[0].localeCompare(a[0]))
   return (
     <PageBody width="form" data-activity-page={id}>
@@ -80,6 +88,15 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                   <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(date)}</span>
                   <span className="flex-1 tabular-nums text-strong">{amountText(total, unit)}</span>
                 </button>
+                {entries.get(date)?.map((row) => (
+                  <div key={row.id} data-activity-entry={row.id} className="flex items-start gap-3 px-3 py-1.5 text-meta">
+                    <span className="w-24 shrink-0 tabular-nums text-muted">{formatInstant(row.created_at, 'time')}</span>
+                    <div className="min-w-0">
+                      <span className="tabular-nums text-default">{amountText(row.count, unit)}</span>
+                      {row.note && <p className="whitespace-pre-wrap wrap-anywhere text-muted">{row.note}</p>}
+                    </div>
+                  </div>
+                ))}
               </li>
             ))}
           </ul>

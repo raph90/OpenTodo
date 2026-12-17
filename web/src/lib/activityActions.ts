@@ -53,17 +53,17 @@ export async function deleteActivity(a: Pick<Task, 'id' | 'title'>, now = Date.n
  * default), `{ exact }` sets the day's total. Returns the undo entry and its
  * label for the toast, or null when nothing was logged.
  */
-export function logActivity(id: string, how?: AmountChange, opts: { date?: string; today?: string; now?: number } = {}) {
+export function logActivity(id: string, how?: AmountChange, opts: { date?: string; today?: string; now?: number; note?: string } = {}) {
   return withTallyLock(() => logActivityNow(id, how, opts))
 }
 
-async function logActivityNow(id: string, how: AmountChange | undefined, opts: { date?: string; today?: string; now?: number }) {
+async function logActivityNow(id: string, how: AmountChange | undefined, opts: { date?: string; today?: string; now?: number; note?: string }) {
   const activity = await db.tasks.get(id)
   if (!activity) return null
   const today = opts.today ?? logicalToday()
   const tallies = await db.habitTallies.where('series_id').equals(id).toArray()
   const change = how ?? { add: servingOf(activity) }
-  const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? Date.now(), today)
+  const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? Date.now(), today, uuid(), opts.note)
   if (!plan) return null
   const unit = activity.habit_unit ?? ''
   const label = 'add' in change
