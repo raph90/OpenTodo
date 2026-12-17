@@ -8,6 +8,7 @@ import { db } from '../lib/db'
 import { movedTimes } from '../lib/habitInstances'
 import { placeHabit } from '../lib/habitInstanceActions'
 import { getTask } from '../lib/localData'
+import { createSlot } from '../lib/slots'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { render, waitFor } from '../ui/test-utils'
 import { DEFAULT_SCALE } from '../lib/gridScale'
@@ -52,16 +53,25 @@ async function drag(el: Element, fromY: number, toY: number) {
 }
 
 describe('an untimed habit in the calendar', () => {
-  it('its placed block moves for today only; the habit keeps no time', async () => {
-    const id = await createTask({ title: 'Journal', due: { date: DAY }, recurrence: 'every day' })
+  it.each([DAY, '2026-10-13', '2026-10-10'])('moves a placed block due %s into a slot without changing the habit or adding an exception', async due => {
+    const id = await createTask({ title: 'Journal', due: { date: due }, recurrence: 'every day' })
     await updateTask(id, { habit: true })
     await placeHabit(id, '10:00', { today: DAY })
+    const slot = await createSlot({ title: 'Afternoon', date: DAY, start: '12:30', minutes: 90 })
     const r = await render(<CalendarView mode="day" />)
     await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the placed block')
     layout(10 * 60, 30)
-    await drag(r.container.querySelector(`[data-block="${id}"]`)!, y(10 * 60 + 10), y(13 * 60 + 10))
+    await drag(r.container.querySelector(`[data-block="${id}"]`)!, y(10 * 60 + 10), y(11 * 60 + 10))
+    await waitFor(async () => movedTimes(await db.habitInstances.toArray(), DAY)(id, '') === '11:00', 'moved on the grid')
+    vi.restoreAllMocks()
+    layout(11 * 60, 30)
+    document.elementFromPoint = () => r.container.querySelector(`[data-drop-slot="${slot.id}"]`)
+    await drag(r.container.querySelector(`[data-block="${id}"]`)!, y(11 * 60 + 10), y(13 * 60 + 10))
     await waitFor(async () => movedTimes(await db.habitInstances.toArray(), DAY)(id, '') === '13:00', 'moved for today')
-    expect((await getTask(id))?.due?.time).toBeUndefined()
+    expect((await getTask(id))?.due).toEqual({ date: due })
+    await waitFor(() => !!r.container.querySelector(`[data-slot-habit="${id}"]`), 'the placement inside the slot')
+    expect(r.container.querySelector(`[data-block="${id}"], [data-projected^="proj:${id}:${DAY}"]`)).toBeNull()
+    expect((await db.tasks.toArray()).filter(task => task.series_id === id)).toHaveLength(0)
     await r.unmount()
   })
 })

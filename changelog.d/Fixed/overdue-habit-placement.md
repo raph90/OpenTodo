@@ -1,0 +1,1 @@
+- **An overdue habit appears on today's calendar when you place it.** Drag it to another time or into a slot without changing the habit's due date.

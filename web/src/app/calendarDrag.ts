@@ -74,7 +74,7 @@ export interface StartOptions {
  * `onDrop` receives the final target; the caller turns it into one `updateTask` call.
  * `scroller` is the scrollable grid container, scrolled when the pointer nears its edge.
  */
-export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; busy?: React.RefObject<() => boolean>; onDrop: (taskId: string, target: DropTarget) => void }) {
+export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; busy?: React.RefObject<() => boolean>; onDrop: (taskId: string, target: DropTarget, habitDate?: string) => void }) {
   const [drag, setDragState] = useState<DragState | null>(null)
   /** The latest target, read on drop (state updaters must stay free of side effects). */
   const targetRef = useRef<DropTarget | null>(null)
@@ -122,7 +122,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     if (p?.timer) clearTimeout(p.timer)
     const target = targetRef.current
     setDrag(null)
-    if (commit && p?.lifted && target && (p.pointerType === 'mouse' || p.moved)) optsRef.current.onDrop(p.taskId, target)
+    if (commit && p?.lifted && target && (p.pointerType === 'mouse' || p.moved)) optsRef.current.onDrop(p.taskId, target, p.habitDate)
     if (p?.lifted) {
       suppressClick.current = true
       setTimeout(() => (suppressClick.current = false), 0)

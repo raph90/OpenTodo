@@ -215,9 +215,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // After a placement from the list: focus back on it, or for a tap placement the list itself back (D2).
   usePlacementReturn(placing, placeFrom, scroller, tap.end)
 
-  const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, busy: dragBusy, onDrop: (id, target) => {
+  const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, busy: dragBusy, onDrop: (id, target, habitDate) => {
     const task = taskMap.get(id)
-    if (commitHabitDrop(task, target, today, toHHMM)) return
+    if (commitHabitDrop(task, target, today, toHHMM, habitDate)) return
     if (isEventDrag(id)) commitEvent(id, target)
     else if (!commitProjectionDrop(id, target, toHHMM, setSelectedId)) commit(id, target)
   } })
