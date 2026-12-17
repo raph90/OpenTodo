@@ -411,8 +411,8 @@ async function labelToggle(ids: readonly string[], labelId: string) {
 
 /** A task's edges in its list while the menu is open, for the Reorder items; null outside a manual order. */
 function useReorderEdges(id: string, reorder: ListReorder | null) {
-  const { data: edges } = useLoaded(async () => (reorder ? { id, at: await reorder.edges(id) } : null), [id, reorder], { initial: null, when: !!id && !!reorder })
-  return edges?.id === id && reorder ? edges.at : null
+  const { data: edges, loading } = useLoaded(async () => (reorder ? { id, at: await reorder.edges(id) } : null), [id, reorder], { initial: null, when: !!id && !!reorder })
+  return loading ? undefined : edges?.id === id && reorder ? edges.at : null
 }
 
 /** Live data the menu needs, read while it is mounted. */
@@ -468,7 +468,7 @@ export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClass
   const reorder = useContext(ListReorderContext)
   const edges = useReorderEdges(ids.length === 1 ? ids[0] : '', reorder)
   const bulk = useBulkData(ids)
-  const data = useMemo(() => ({ ...bulk, edges }), [bulk, edges])
+  const data = useMemo(() => ({ ...bulk, edges, ready: bulk.ready && edges !== undefined }), [bulk, edges])
   // Held back only until the first full read: a later selection's read must not close an open menu.
   const [settled, setSettled] = useState(false)
   if (data.ready && !settled) setSettled(true)

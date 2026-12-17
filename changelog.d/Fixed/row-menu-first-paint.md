@@ -1,0 +1,1 @@
+- **Task menus open with all their actions in place.** “Add task below” and “Add subtask” no longer shift the menu after it opens.
