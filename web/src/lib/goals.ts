@@ -20,6 +20,7 @@ export interface GoalEvalContext {
   tasks: readonly Task[]
   /** Every workspace's tasks: an Average goal reads its habit wherever it lives (goal-average-metric D2). */
   allTasks?: readonly Task[]
+  directTasks?: ReadonlyMap<string, Task>
   projects: readonly Project[]
   labels: readonly Label[]
   habitOpts?: HabitOptions
@@ -178,7 +179,7 @@ export function scoreHabitForGoal(
 /** An ordinary detached occurrence is a task. A habit record belongs to its series. */
 export function goalTasks(tasks: readonly Task[]): Map<string, Task> {
   const byId = new Map(tasks.map((x) => [x.id, x]))
-  return new Map(tasks.filter((x) => !x.deleted_at && !x.skipped && plainTask(x, byId)).map((x) => [x.id, x]))
+  return new Map(tasks.filter((x) => !x.deleted_at && !x.skipped && !x.recurrence && plainTask(x, byId)).map((x) => [x.id, x]))
 }
 
 /** Share of tasks in play that are completed: completed / (completed + open). */
@@ -330,7 +331,7 @@ export function evaluateGoal(
   const rowsOf = habitRowsOf(ctx.tasks)
   const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
-  let direct: Map<string, Task> | undefined
+  let direct = ctx.directTasks
   const childWeights = new Map<string, number>()
   for (const link of myLinks) {
     const weight = link.weight > 0 ? link.weight : 1

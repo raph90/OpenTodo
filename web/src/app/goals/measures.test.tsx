@@ -8,7 +8,7 @@ import { setGoalsOn } from '../../lib/goalPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
 import { createStat } from '../../lib/statActions'
-import { createGoal, logGoalMetric } from '../../lib/goalActions'
+import { createGoal, logGoalMetric, setGoalLink } from '../../lib/goalActions'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
 import { mutate, resetDeviceId } from '../../lib/ops'
@@ -259,4 +259,22 @@ it('restores the saved measure when switching from a stat to Total', async () =>
   await choose('[data-goal-metric-kind]', 'total')
   expect(q<HTMLSelectElement>('[data-goal-measure]')!.value).toBe(id)
   await form.unmount()
+})
+
+it('counts kept subtasks and offers individual occurrences instead of recurring series', async () => {
+  const id = await createGoal({ title: 'Release', start_date: '2026-01-01', target_date: null })
+  await mutate('task', 'parent', { title: 'Ship', created_at: 1, completed_at: Date.now() })
+  await mutate('task', 'child', { title: 'Publish', parent_id: 'parent', created_at: 1 })
+  await mutate('task', 'series', { title: 'Call', recurrence: 'every day', due: { date: '2026-02-01' }, created_at: 1 })
+  await mutate('task', 'one', { title: 'One call', series_id: 'series', created_at: 1 })
+  await setGoalLink(id, 'task', 'parent')
+  await setGoalLink(id, 'task', 'child')
+  const page = await render(<GoalsScreen id={id} />)
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '50%', 'kept subtask still open')
+  await choose('[aria-label="Link type"]', 'task')
+  await waitFor(() => !!q('option[value="one"]'), 'occurrence')
+  expect(q('option[value="series"]')).toBeNull()
+  await mutate('task', 'child', { completed_at: Date.now() })
+  await waitFor(() => q('[data-goal-progress]')?.textContent === '100%', 'both done')
+  await page.unmount()
 })

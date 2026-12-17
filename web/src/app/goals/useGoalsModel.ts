@@ -1,11 +1,12 @@
 // Live local data for Goals (OpenSpec change goals): reads goals, links, metric
 // entries, tasks, projects and labels through lib hooks and evaluates progress offline.
 import { useEffect, useMemo } from 'react'
-import { useAllLabels, useAllProjects, useEffectRows, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows, useHabitTallies, useMeasureRows } from '../../lib/localData'
+import { useAllLabels, useAllProjects, useEffectRows, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows, useHabitTallies, useMeasureRows, useTasksById } from '../../lib/localData'
 import { activityReadings } from '../../lib/activities'
 import { goalEntries, withMeasureUnits } from '../../lib/measures'
 import { needsUpgrade, upgradeGoalMeasures } from '../../lib/measureUpgrade'
-import { evaluateGoal, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
+import { evaluateGoal, goalTasks, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
+import { deletedProjectIds, isTaskVisible } from '../../lib/trash'
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import type { Goal, Task } from '../../lib/types'
 import { useStatsModel } from './useStatsModel'
@@ -30,6 +31,15 @@ export function useGoalsModel(today: string, statsWeeks?: number) {
   const labels = useAllLabels()
   const tasks = useLiveTasks() ?? EMPTY_TASKS
   const allTasks = useTasksOfEveryWorkspace() ?? tasks
+  // A kept subtask disappears from lists when its parent is done. Its own link still counts.
+  const ids = useMemo(() => links.filter((l) => !l.deleted_at && l.target_kind === 'task').map((l) => l.target_id), [links])
+  const linked = useTasksById(ids)
+  const seriesIds = useMemo(() => linked.flatMap((x) => x.series_id ? [x.series_id] : []), [linked])
+  const parents = useTasksById(seriesIds)
+  const directTasks = useMemo(() => {
+    const gone = deletedProjectIds(projects)
+    return goalTasks([...linked, ...parents].filter((x) => isTaskVisible(x, gone)))
+  }, [linked, parents, projects])
   const habitOpts = useHabitOptions()
   // Counted measures add what their activities' logs move (activities D4), worked out here, never stored.
   const rawEntries = useMemo(() => {
@@ -45,8 +55,8 @@ export function useGoalsModel(today: string, statsWeeks?: number) {
   }, [goals, rawEntries, measures, allTasks, today, habitOpts, statViews])
 
   const ctx = useMemo<GoalEvalContext>(() => ({
-    goals, links, entries, tasks, allTasks, projects, labels, habitOpts, effects,
-  }), [goals, links, entries, tasks, allTasks, projects, labels, habitOpts, effects])
+    goals, links, entries, tasks, allTasks, directTasks, projects, labels, habitOpts, effects,
+  }), [goals, links, entries, tasks, allTasks, directTasks, projects, labels, habitOpts, effects])
   const live = useMemo(() => goals.filter((g) => !g.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)), [goals])
   const open = useMemo(() => live.filter((g) => !g.done_at), [live])
   const completed = useMemo(() => live.filter((g) => g.done_at > 0), [live])
