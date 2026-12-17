@@ -30,6 +30,8 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 
 Open the activity to read your notes in **History**. Each new app log has its own entry. Older logs stay grouped by day. Logs made offline add up when they sync. Tap a day's total under **Today** or **Yesterday**, or a day in an activity's history, to correct it. Reducing the total adjusts the newest entries from this device first.
 
+Tap a **History** entry beside the pencil to change the amount, day or note. Choose **Delete** to remove just that entry. **Undo** restores the previous log. Earlier logs can be corrected as a group for each device and day.
+
 ## What an activity moves
 
 On an activity's page, **Moves** says what each unit logged adds:

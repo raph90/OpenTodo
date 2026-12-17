@@ -7,7 +7,7 @@ import { deleteActivity } from '../../../lib/activityActions'
 import { addDaysISO, formatInstant, formatShort } from '../../../lib/dates'
 import { t } from '../../../lib/i18n'
 import type { HabitTally, Task } from '../../../lib/types'
-import { Button, EmptyState, ListGroupHeader, MenuItem, PageBody, PageHeader } from '../../../ui'
+import { Button, EmptyState, Icon, ListGroupHeader, MenuItem, PageBody, PageHeader } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
@@ -48,7 +48,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   const sum = values.reduce((a, v) => a + v, 0)
   const entries = new Map<string, HabitTally[]>()
   for (const row of model.tallies) {
-    if (!row.device.includes(':log:') || row.series_id !== activity.id || !row.date || row.deleted_at || !(row.count > 0)) continue
+    if (row.series_id !== activity.id || !row.date || row.deleted_at || !(row.count > 0)) continue
     const day = entries.get(row.date) ?? []
     day.push(row)
     entries.set(row.date, day)
@@ -89,13 +89,17 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                   <span className="flex-1 tabular-nums text-strong">{amountText(total, unit)}</span>
                 </button>
                 {entries.get(date)?.map((row) => (
-                  <div key={row.id} data-activity-entry={row.id} className="flex items-start gap-3 px-3 py-1.5 text-meta">
-                    <span className="w-24 shrink-0 tabular-nums text-muted">{formatInstant(row.created_at, 'time')}</span>
-                    <div className="min-w-0">
+                  <button type="button" key={row.id} data-activity-entry={row.id} onClick={() => setAsking({ kind: 'entry', entry: row })}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
+                    <span className="w-24 shrink-0 tabular-nums text-muted">
+                      {row.device.includes(':log:') && row.created_at ? formatInstant(row.created_at, 'time') : t('Earlier log')}
+                    </span>
+                    <span className="min-w-0 flex-1">
                       <span className="tabular-nums text-default">{amountText(row.count, unit)}</span>
-                      {row.note && <p className="whitespace-pre-wrap wrap-anywhere text-muted">{row.note}</p>}
-                    </div>
-                  </div>
+                      {row.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{row.note}</span>}
+                    </span>
+                    <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
+                  </button>
                 ))}
               </li>
             ))}
