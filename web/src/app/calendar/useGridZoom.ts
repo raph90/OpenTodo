@@ -1,6 +1,7 @@
 // Ctrl/⌘ + wheel and a two-finger pinch over the Day/Week grid change its hour height, keeping
 // the minute under the pointer in place (fork: calendar-zoom Z4–Z6). Persist the hour height locally (upstream #2889).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import type { GridPrefs } from '../../lib/calendar'
 import { readGridPrefs } from '../../lib/liveData'
 import { saveGridPrefs } from '../../lib/localData'
 import { act } from '../actionError'
@@ -8,7 +9,8 @@ import { setPinching } from './hold'
 import { anchoredScrollTop, clampScale, minuteAtPointer, pinchScale, wheelScale } from '../../lib/gridScale'
 
 /** `busy` says a calendar drag is under way: its grab offset is in pixels of the scale it began at, so nothing zooms. */
-export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, hourHeight: number, enabled: boolean, busy?: RefObject<() => boolean>) {
+export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, prefs: GridPrefs, enabled: boolean, mode: string, busy?: RefObject<() => boolean>) {
+  const { hourHeight, startHour } = prefs
   const [scale, setScale] = useState(hourHeight / 60)
   const live = useRef(scale)
   live.current = scale
@@ -127,6 +129,10 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, hourHeig
     }
   }, [scroller, enabled, zoomTo])
 
-  /** `live` is the scale for effects that must not re-run on zoom (the initial scroll). */
-  return { scale, zoomTo, live }
+  // Only reset on changing the view or its start hour, not during a gesture.
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = enabled ? Math.max(0, startHour * 60 * live.current - 8) : 0
+  }, [startHour, mode, enabled, scroller])
+
+  return { scale, zoomTo }
 }

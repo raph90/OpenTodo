@@ -313,3 +313,43 @@ describe('a target habit whose series stands past today (#2648)', () => {
     expect((await db.tasks.get(occurrenceId(id, TODAY)))).toBeUndefined()
   })
 })
+
+describe('checking in an overdue habit (#2798)', () => {
+  const TODAY = '2026-10-14' // a Wednesday
+
+  it('records today, leaves the skipped-over days unkept and moves the series past today', async () => {
+    const id = await habit('Read', 'every day', '2026-10-05')
+    const r = await checkIn(id, false, { today: TODAY })
+    const rec = (await db.tasks.get(occurrenceId(id, TODAY)))!
+    expect(rec).toMatchObject({ skipped: false, tiny: false })
+    expect(rec.completed_at).not.toBeNull()
+    expect(r?.recordId).toBe(rec.id)
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-05'))).toBeUndefined()
+    const series = (await db.tasks.get(id))!
+    expect(series.due?.date).toBe('2026-10-15')
+    expect(checkStateOf(series, await lineageRows(id), TODAY)).toBe('kept')
+    await undoBatch(r!.entry!.id)
+    const gone = await db.tasks.get(occurrenceId(id, TODAY))
+    expect(!gone || !!gone.deleted_at).toBe(true)
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-05')
+  })
+
+  it('the tiny version records today as tiny', async () => {
+    const id = await habit('Read', 'every day', '2026-10-12')
+    await checkIn(id, true, { today: TODAY })
+    expect(await db.tasks.get(occurrenceId(id, TODAY))).toMatchObject({ tiny: true, skipped: false })
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-12'))).toBeUndefined()
+  })
+
+  it('an overdue check-in records today even off schedule and Undo restores the original due day', async () => {
+    const id = await habit('Gym', 'every mon', '2026-10-12')
+    const result = await checkIn(id, false, { today: TODAY })
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-12'))).toBeUndefined()
+    expect((await db.tasks.get(occurrenceId(id, TODAY)))?.completed_at).toBeTruthy()
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-19')
+    await undoBatch(result!.entry!.id)
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-12')
+    const record = await db.tasks.get(occurrenceId(id, TODAY))
+    expect(!record || !!record.deleted_at).toBe(true)
+  })
+})

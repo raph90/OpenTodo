@@ -3,10 +3,10 @@ import { DAY_MINUTES, formatTime as toHHMM } from '../../lib/calendar'
 import { formatTime as formatWallTime } from '../../lib/dates'
 import { DEFAULT_SCALE } from '../../lib/gridScale'
 
-/** 48 px per hour, 12 px per 15-minute slot: the default of the zoomable scale (fork: calendar-zoom). */
+/** 48 px per hour, 12 px per 15-minute slot: the grid's height before it is zoomed. */
 export const PX_PER_MIN = DEFAULT_SCALE
-/** @public Kept for upstream parity; the grid now draws at a live scale (fork: calendar-zoom). */
 export const GRID_HEIGHT = DAY_MINUTES * PX_PER_MIN
+
 /** Pointer-down this close to a block's lower edge starts a resize. */
 export const RESIZE_ZONE_PX = 7
 /** The same for a finger (OpenSpec change phone-calendar, design D5): WCAG 2.2's target size. */
@@ -34,6 +34,8 @@ export interface Preview {
   start: number
   length: number
   title: string
+  /** A resize: the ghost names the length it would take (GitHub issue 2938). */
+  resize?: boolean
 }
 
 /** Minutes from midnight as shown to the user, in their time format (date-time-preferences D2). */

@@ -8,7 +8,9 @@
 // not know, or one the page does not offer, reads as the page's default and is never
 // rewritten.
 import { doneTodayShown } from './closedListPrefs'
-import { db } from './db'
+import { useMemo } from 'react'
+import { db, setMeta } from './db'
+import { useMeta } from './localData'
 import { mutate } from './ops'
 import { rowLayoutOf, type RowLayout } from './rowLayout'
 import { USER_PREFS_ID } from './userPrefs'
@@ -33,6 +35,16 @@ export interface ListDisplay {
   eventsInline?: boolean
   /** Show on rows (GitHub issue #2263): the row properties the page leaves out, as a saved view's hidden_props. */
   hidden?: readonly RowProperty[]
+}
+
+/** Today's tiles on a phone (phone-today-tiles-option D1): a device meta key, true while they are hidden. */
+export const TODAY_TILES_HIDDEN_KEY = 'today.tilesHidden'
+
+/** Whether Today's tiles show on this device, and (`offered`: a phone's Today) the display panel's Cards choice. */
+export function useTodayTiles(offered: boolean): { shown: boolean; option?: { shown: boolean; onChange: (on: boolean) => void } } {
+  const shown = useMeta<unknown>(TODAY_TILES_HIDDEN_KEY, false) !== true
+  const option = useMemo(() => offered ? { shown, onChange: (on: boolean) => { void setMeta(TODAY_TILES_HIDDEN_KEY, !on) } } : undefined, [offered, shown])
+  return { shown, option }
 }
 
 /** The built-in lists with display options (builtin-view-options). */
@@ -73,7 +85,7 @@ interface DisplayKind {
 export const DISPLAY_KINDS: Record<DisplayScope['kind'], DisplayKind> = {
   project: { groups: PROJECT_GROUP_OPTIONS, sorts: LIST_SORT_OPTIONS, groupBy: 'section', sortBy: 'position', fields: true },
   label: { groups: LABEL_GROUP_OPTIONS, sorts: LIST_SORT_OPTIONS, groupBy: 'project', sortBy: 'position', fields: true },
-  today: { groups: ['day', 'project', 'deadline', 'priority', 'label', 'none'], sorts: DAY_SORT_OPTIONS, groupBy: 'day', sortBy: 'due', nest: true, done: true, inline: true, fields: true },
+  today: { groups: ['day', 'project', 'deadline', 'priority', 'label', 'assignee', 'none'], sorts: DAY_SORT_OPTIONS, groupBy: 'day', sortBy: 'due', nest: true, done: true, inline: true, fields: true },
   // Upcoming is its days: no Group by.
   upcoming: { groups: [], sorts: DAY_SORT_OPTIONS, groupBy: 'none', sortBy: 'due', nest: true, later: true, fields: true },
   // The Inbox's own sections first (inbox-sections D2); without any it reads as None.

@@ -54,9 +54,7 @@ func (s *Service) NotePageData(ctx context.Context, publisherID, noteID string) 
 			np.Attachments = append(np.Attachments, a)
 		}
 	}
-	sort.SliceStable(np.Attachments, func(i, j int) bool {
-		return np.Attachments[i].Number("created_at") < np.Attachments[j].Number("created_at")
-	})
+	byCreated(np.Attachments)
 	return np, true, nil
 }
 

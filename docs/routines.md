@@ -3,7 +3,7 @@ title: Routines
 summary: A routine is a rule with several steps, each using what the steps before it produced, such as turning the lines of a note into tasks every Friday.
 audience: user
 section: Reference
-screens: [routines]
+screens: [routines, features/routines]
 specs: [automation-rules, routines, routine-inbox, project-sharing]
 order: 31
 ---
@@ -94,6 +94,8 @@ Starters to build on: *Weekly review note* (Find tasks completed this week → C
 With more than one [workspace](workspaces.md), a routine works in one of them or in every workspace. The When card says which: *When **a task is created** in **Work** if **no project***. A new routine starts in the workspace you create it in; choose **Every workspace** on that word for one that acts everywhere. Routines made before workspaces existed in routines work in every workspace and keep doing what they did. On the Routines page, a routine of another workspace than the current one names it under its line.
 
 A routine of a workspace sees only that workspace: its trigger fires only for the workspace's tasks, Find tasks and a schedule's matching tasks find only them, and Create tasks (without a project) and Create a project make them there. It never moves a task out of its workspace: a Change tasks step that would move a task into another workspace's project fails with *this routine works only in the workspace Work*, and nothing is written; a one-card routine skips the move (*other workspace*) and makes its other changes. A routine of every workspace moves tasks across workspaces as before. If you leave or delete the routine's workspace, it stops running until you choose another.
+
+A routine of every workspace works in every workspace you belong to. Each workspace has its own labels, so a label in its trigger or condition counts by name in all of them: *When **Errand** is added* also fires when you add Work's *errand*, for example on the tasks of a project you moved to Work. A label of a workspace you left never counts. A routine of one workspace keeps its one label.
 
 So the *default project* routine is: *When **a task is created** in **Work** if **no project** → Change the task: move to **Triage***. Tasks you add to another workspace's Inbox stay there.
 

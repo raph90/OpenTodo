@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startFakeLLM } from './fake-llm.mjs'
 import { chooseProjectLayout, setListColumns } from './lib/harness.mjs'
+import { allFeaturesOn } from './lib/features.mjs'
 
 const OUT = 'docs/images'
 let eisenhowerPath = null
@@ -42,7 +43,7 @@ const PHONE = { width: 390, height: 780 }
 const QUALITY = 0.72
 // Shots of today's plan read the browser's clock at 08:00 UTC today, so a late run still shows
 // the day ahead ("10:00 Get three quotes…") instead of an empty evening.
-const MORNING = new Set(['today', 'today-agenda', 'sidebar-schedule', 'display-today', 'upcoming', 'week', 'day', 'plan',
+const MORNING = new Set(['today', 'copy-subtasks', 'today-agenda', 'sidebar-schedule', 'display-today', 'upcoming', 'week', 'day', 'plan',
   'mobile-today', 'mobile-menu', 'store-today', 'store-upcoming-dark', 'store-menu'])
 const morning = () => new Date(`${new Date().toISOString().slice(0, 10)}T08:00:00Z`)
 const PASSWORD = 'correct horse battery staple'
@@ -199,6 +200,8 @@ async function plainSetup() {
   const { link } = await api('POST', '/api/v1/invitations', { email: 'bob@example.com' })
   const bc = await browser.newContext()
   await api('POST', '/api/v1/auth/register', { email: 'bob@example.com', name: 'Bob Okafor', password: PASSWORD, invitation: link.split('/invite/')[1] }, bc)
+  await allFeaturesOn(api)
+  await allFeaturesOn((m, path, b) => api(m, path, b, bc))
   await api('POST', '/api/v1/invitations', { email: 'chen@example.com' })
   const home = await api('POST', '/api/v1/projects', { name: 'Home renovation', color: '#f59e0b' })
   await api('POST', `/api/v1/projects/${home.id}/members`, { email: 'bob@example.com', role: 'editor' })
@@ -335,6 +338,7 @@ async function assistantSetup() {
     const t = await r.text(); return t ? JSON.parse(t) : null
   }
   await api('POST', '/api/v1/auth/register', { email: 'ada@example.com', name: 'Ada Lovelace', password: PASSWORD })
+  await allFeaturesOn(api)
   const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
   const home = await api('POST', '/api/v1/projects', { name: 'Home renovation', color: '#f59e0b' })
   await api('POST', '/api/v1/tasks', { title: 'Water the plants', due: { date: day(-2) } })
@@ -864,6 +868,15 @@ const shots = [
     await li.locator('[data-row-title]').click(); await p.keyboard.press('ArrowRight'); await p.locator('[data-row-details] [data-subtasks]').waitFor()
     await p.mouse.move(700, 40); await p.locator('body').evaluate(() => (document.activeElement)?.blur()); await settle(p, 500)
   } },
+  // Copy subtasks to project (copy-subtasks): the kitchen quotes' row menu on its project picker.
+  { name: 'copy-subtasks', server: D, async run(p) {
+    await go(p, demoBase, '/today', () => p.getByRole('heading', { level: 1, name: 'Today' }).waitFor())
+    const li = p.locator('li[data-task-id]', { has: p.locator('[data-row-title]', { hasText: 'Get three quotes for the kitchen' }) }).first()
+    await li.locator('[data-row-title]').click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Copy subtasks to project/ }).click()
+    await p.locator('[data-picker-step]').waitFor(); await p.keyboard.type('Shopping'); await p.locator('[data-picker-step]').hover(); await settle(p, 500)
+  }, async after(p) {
+    await p.keyboard.press('Escape'); await p.keyboard.press('Escape')
+  } },
   // Completed tasks kept in the project (project-completed-section): the switch is per device, so the scene turns it on and off again.
   { name: 'project-completed', server: D, async run(p) {
     await go(p, demoBase, '/inbox'); await openProject(p, 'Work')
@@ -1212,13 +1225,13 @@ const shots = [
     const main = await p.locator('main').boundingBox(); const top = await h.boundingBox()
     return { x: main.x, y: Math.max(0, top.y - 20), width: main.width, height: 240 }
   } },
-  // Settings → Features (settings-features-section): the Planning group, each row with its icon, line, Learn more and switch.
+  // Settings → Features (features-one-list): the Planning group, each row with its icon, line, Learn more and switch.
   { name: 'settings-features', server: P, async run(p) {
     await go(p, plainBase, '/settings/features', () => p.getByRole('heading', { name: 'Features', level: 1 }).waitFor())
     const h = p.getByRole('heading', { level: 2, name: 'Planning' }); await h.waitFor()
     await h.evaluate((el) => el.scrollIntoView({ block: 'start' })); await settle(p, 400)
     const main = await p.locator('main').boundingBox(); const top = await h.boundingBox()
-    return { x: main.x, y: Math.max(0, top.y - 20), width: main.width, height: 400 }
+    return { x: main.x, y: Math.max(0, top.y - 20), width: main.width, height: 520 }
   } },
   // The AI overview (ai-settings-clarity): the three ways to use AI, each with its line and state, then routines and memory.
   { name: 'settings-ai', server: P, async run(p) {
@@ -1353,6 +1366,23 @@ const shots = [
     await go(p, plainBase, '/settings/workspaces', () => p.getByRole('heading', { name: 'Workspaces', level: 1 }).waitFor())
     await p.getByRole('button', { name: /^Family/ }).first().click(); await p.getByRole('tab', { name: /^Features/ }).click()
     await p.locator('[data-feature-switch="locations"]').waitFor(); await settle(p, 600)
+  } },
+  // What else it can do (start-guide-discovery D6): a new account's core, the sidebar's "more features" row and its sheet.
+  { name: 'what-else', server: P, async run(p) {
+    const head = { Origin: plainBase, 'Content-Type': 'application/json' }
+    const { workspaces } = await (await p.request.fetch(plainBase + '/api/v1/workspaces', { headers: head })).json()
+    const own = workspaces.find((w) => w.default)
+    const core = { notes: false, habits: false, 'time-tracking': false, focus: false, routines: false, reviews: false, locations: false }
+    await p.request.fetch(plainBase + `/api/v1/workspaces/${own.id}`, { method: 'PATCH', headers: head, data: JSON.stringify({ features: core }) })
+    await go(p, plainBase, '/inbox', () => p.locator('[data-more-features-open]').waitFor())
+    await p.locator('[data-more-features-open]').click()
+    await p.locator('[data-testid="more-features"] [data-feature-line]').first().waitFor(); await settle(p, 600)
+  }, async after(p) {
+    const head = { Origin: plainBase, 'Content-Type': 'application/json' }
+    const { workspaces } = await (await p.request.fetch(plainBase + '/api/v1/workspaces', { headers: head })).json()
+    const own = workspaces.find((w) => w.default)
+    const all = { notes: true, habits: true, 'time-tracking': true, focus: true, routines: true, reviews: true, locations: true }
+    await p.request.fetch(plainBase + `/api/v1/workspaces/${own.id}`, { method: 'PATCH', headers: head, data: JSON.stringify({ features: all }) })
   } },
   // All workspaces (all-workspaces): Today with Personal's and Family's tasks, each chip with its workspace.
   { name: 'all-workspaces', server: P, async run(p) {

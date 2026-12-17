@@ -650,3 +650,29 @@ A paragraph whose only content is a link to a task SHALL read as a task line, in
 #### Scenario: Typing beside the link
 - **WHEN** the user types "by Friday" after the link on a task line
 - **THEN** the line shows the link with its icon and no circle
+
+### Requirement: Links open by a click outside writing
+With a mouse or a pen, a plain click (the main button, no modifier key) on a link in the notes editor while the editor does not have focus SHALL open the link as a tap does on a touch screen: a web or mail address in a new tab (in the native apps, the system browser), and a link to a note, task or project in the app. The press SHALL neither focus the editor nor place the caret. While the editor has focus, a plain click SHALL place the caret and Ctrl or Cmd and a click SHALL open the link, as before. Clicks on text that is not a link SHALL still start editing. It reads the page only, so it works offline.
+
+#### Scenario: Click a link in a task's notes
+- **WHEN** the user is not writing in a task's notes and clicks the link "the ferry" (https://example.com/ferry)
+- **THEN** the address opens in a new tab and the notes are not put into editing
+
+#### Scenario: Click while writing
+- **WHEN** the caret is in the task's notes and the user clicks the same link
+- **THEN** the caret moves into the link's text and nothing opens
+
+### Requirement: The formatting row stays in view
+While the formatting row is shown (on a coarse pointer while the editor has focus, or through the Formatting toggle), it SHALL stay in view while a long note scrolls: at the top of the panel's or page's own scroller, just under the page's sticky header, on the scroller's background, with the note's corner buttons beside it, until the note's end scrolls past. It SHALL not become a chrome row of the page nor add a scroll region. A line of the note that wraps SHALL start at the text's edge, in a list item too. Nothing is stored, so offline behaviour and convergence are unchanged.
+
+#### Scenario: Formatting halfway down a long note
+- **WHEN** the user on a phone writes in a note longer than the screen and scrolls to its middle
+- **THEN** the formatting row is under the page's header, and tapping Bold applies bold to the selection
+
+#### Scenario: Past the note's end
+- **WHEN** the user scrolls on to the note's Project and Labels
+- **THEN** the row has left with the note's end and no longer covers anything
+
+#### Scenario: A wrapped bullet
+- **WHEN** a bullet's text wraps onto a second line
+- **THEN** the second line starts exactly under the first line's first letter

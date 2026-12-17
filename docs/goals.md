@@ -71,7 +71,7 @@ Time goals store whole minutes. You can also switch an existing goal measured in
 
 ## Correct a metric entry
 
-In **Metric history**, choose a date, enter the value and an optional note, then select **Log entry**. The date defaults to today. To correct an earlier reading, select **Edit** beside it, change the date, value or note and select **Save**. To remove it, select **Edit** and then **Delete** and confirm.
+In **Metric history**, choose a date, enter the value and an optional note, then select **Log entry**. The date defaults to today. To correct a manual entry, select **Edit** beside it and save your changes, or press Escape to cancel. Edit shared readings at their source so you know which measure or activity you are changing.
 
 ## How progress is calculated
 

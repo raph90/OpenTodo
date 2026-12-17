@@ -1,0 +1,23 @@
+## ADDED Requirements
+
+### Requirement: Add an amount with optional linked readings
+For an amount habit that asks how much, the check-in SHALL offer one form for the amount and its eligible linked readings on every addition. Linked readings SHALL be optional and independent of the amount and each other. Saving valid input SHALL record the addition and supplied readings with one Undo and no follow-up prompt. Cancel or invalid input SHALL write nothing. The form SHALL expose only authorized measures. Offline writes SHALL converge and replay without duplicating readings.
+
+#### Scenario: Below target
+- **WHEN** the person adds two toward a target of eight, fills one linked reading and leaves another blank
+- **THEN** the habit gains two, only the entered reading is written, and Undo reverses both writes
+
+#### Scenario: Authorization changed
+- **WHEN** a linked measure is no longer eligible by the time the person submits its value
+- **THEN** the submission does not write the amount or any reading
+
+#### Scenario: Overdue outside the schedule
+- **WHEN** a Monday habit is overdue and the person checks in on Wednesday
+- **THEN** Wednesday carries the check-in, Monday remains unkept, and one Undo restores the previous state
+
+### Requirement: Schedule reminders for the current habit day
+For a habit with multiple instance times, the native shell SHALL use the stored firing times of those instances until the habit advances or the person skips today. Other reminders SHALL retain the upstream repeat rules.
+
+#### Scenario: An earlier time passed today
+- **WHEN** a habit has times of 10:00 and 15:00 and the shell publishes reminders at noon
+- **THEN** it schedules today's 15:00 instance without also scheduling tomorrow's 10:00 instance

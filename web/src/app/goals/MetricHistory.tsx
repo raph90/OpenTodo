@@ -4,18 +4,18 @@ import { formatMinutes } from '../../lib/duration'
 import { DURATION_UNIT } from '../../lib/goals'
 import { deleteGoalMetric, editGoalMetric, logGoalMetric } from '../../lib/goalActions'
 import { t } from '../../lib/i18n'
-import { deleteReading } from '../../lib/measureActions'
+import { composing } from '../../lib/composeKey'
+import { navigate } from '../router'
 import type { Goal, GoalMetricEntry } from '../../lib/types'
 import { Button, ConfirmDialog, Input } from '../../ui'
 import { act } from '../actionError'
-import { showUndoToast } from '../bulk/toastStore'
 import { DurationFields, durationValue } from './DurationFields'
 
 interface Props {
   goal: Goal
   today: string
   entries: GoalMetricEntry[]
-  /** False for a goal on an automatic measure: its readings can be deleted, not recorded or changed (measures D4). */
+  shared?: boolean
   recordable?: boolean
 }
 
@@ -51,7 +51,9 @@ function EntryForm({ goal, today, entry, close }: Omit<Props, 'entries'> & { ent
 
   return (
     <>
-      <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+      <form onSubmit={submit} onKeyDown={(e) => {
+        if (original && !deleting && !composing(e) && e.key === 'Escape') { e.stopPropagation(); close?.() }
+      }} className="flex flex-wrap items-center gap-2">
         <Input autoFocus={!!original} type="date" aria-label={t('Date')} required max={today} value={day} onChange={(e) => setDate(e.target.value)} disabled={saving} className="w-40" />
         {duration ? (
           <DurationFields name="reading" label={t('Value')} value={original?.value} disabled={saving} />
@@ -76,26 +78,27 @@ function EntryForm({ goal, today, entry, close }: Omit<Props, 'entries'> & { ent
   )
 }
 
-export function MetricHistory({ goal, entries, today, recordable = true }: Props) {
+export function MetricHistory({ goal, entries, today, recordable = true, shared = false }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const active = entries.some((entry) => entry.id === editing)
   return (
     <section className="mb-6" aria-label={t('Metric history')}>
       <h2 className="mb-2 text-meta font-medium text-muted">{t('Metric history')}</h2>
-      {recordable && <EntryForm goal={goal} today={today} />}
+      {goal.metric_measure_id && <Button type="button" size="sm" variant="ghost" data-reading-source onClick={() => navigate({ view: 'goals', tab: 'measures', measure: goal.metric_measure_id! })}>{t('Measure')}</Button>}
+      {recordable && !shared && <EntryForm goal={goal} today={today} />}
       <ul className="mt-3 space-y-1">
         {entries.map((entry) => (
           <li key={entry.id}>
-            {editing === entry.id ? (
+            {editing === entry.id && recordable && !shared && entry.goal_id === goal.id ? (
               <EntryForm goal={goal} today={today} entry={entry} close={() => setEditing(null)} />
             ) : (
               <div className="flex items-center gap-3 text-meta">
                 <span className="shrink-0 tabular-nums text-muted">{entry.date}</span>
                 <span className="font-medium tabular-nums text-default">{goal.metric_unit === DURATION_UNIT ? formatMinutes(entry.value) : `${entry.value} ${goal.metric_unit}`}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{isActivityReading(entry) ? t('{title} ×{count}', { title: entry.activity.title, count: amountText(entry.activity.count, '') }) : entry.note}</span>
-                {isActivityReading(entry) ? null : recordable
-                  ? <Button type="button" size="sm" variant="ghost" disabled={active} onClick={() => setEditing(entry.id)}>{t('Edit')}</Button>
-                  : <Button type="button" size="sm" variant="ghost" onClick={() => act(deleteReading(entry.id).then((undo) => showUndoToast(t('Deleted the reading'), undo)))}>{t('Delete')}</Button>}
+                {!isActivityReading(entry) && recordable && !shared && entry.goal_id === goal.id && (
+                  <Button type="button" size="sm" variant="ghost" disabled={active} onClick={() => setEditing(entry.id)}>{t('Edit')}</Button>
+                )}
               </div>
             )}
           </li>

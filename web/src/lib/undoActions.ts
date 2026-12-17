@@ -10,12 +10,12 @@ import { formatDate, logicalToday } from './dates'
 import { planSkip, seriesRule } from './recurring'
 import { duePatch, refusedSeries, seriesDateRefusal, withNotMoved } from './seriesDates'
 import { lineageRows } from './lineageRows'
-import { editRedirected, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, pastScopeActive, planRecurrence, planReminders, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, type Change } from './ops'
+import { editRedirected, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, pastScopeActive, planProject, planRecurrence, planReminders, planTask, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, withStartTime, type Change } from './ops'
 import type { ReminderPhrase } from './nlp'
-import { currentUserId, memberName, membershipMap } from './sharing'
+import { assignableIn, currentUserId, memberName, membershipMap } from './sharing'
 import type { FilterContext } from './filter'
 import { planRule, ruleParts, type RuleNames } from './rules'
-import type { Due, Project, Task, View } from './types'
+import type { Due, Membership, Project, Task, View } from './types'
 import { applyBatch } from './undo'
 import type { ProposedChange } from './assistantTypes'
 import { compileView } from './views'
@@ -45,7 +45,8 @@ export interface UndoableResult {
   label: string
 }
 
-async function apply(changes: Change[], label: string): Promise<UndoableResult> {
+/** Apply changes as one step of undo history, labelled for the toast. */
+export async function apply(changes: Change[], label: string): Promise<UndoableResult> {
   await getDeviceId()
   const entry = await applyBatch(await toProposed(changes, await membershipMap()), { source: 'action', label })
   return { entry, label }
@@ -187,6 +188,14 @@ export function originRemovedUndoable(id: string): Promise<UndoableResult> {
   return plainEditUndoable(id, { origin: null }, t('Task updated'))
 }
 
+/** Remove the origin of every ticked task that has one (import-origin-quiet D2): one batch, one Undo. */
+export async function originsRemovedUndoable(ids: readonly string[]): Promise<UndoableResult> {
+  const { tasks } = await readTicked(ids)
+  const changes: Change[] = tasks.filter((task) => task.origin).map((task) => ({ entity: 'task', entityId: task.id, patch: { origin: null } }))
+  if (!changes.length) return { entry: null, label: '' }
+  return apply(changes, t('{n, plural, one {# task changed} other {# tasks changed}}', { n: changes.length }))
+}
+
 /**
  * A date move from the keyboard (Month, Plan, Day and Week, a span's ends), in the timeline
  * (keys and drags), the phone's Schedule sheet or the task panel's Start, Multi-day and zone
@@ -212,7 +221,7 @@ export async function calendarEditUndoable(id: string, patch: Partial<Task>): Pr
   if (task.recurrence) return seriesEditUndoable(id, patch, label)
   if (!Object.keys(changed).length) return { entry: null, label: '' }
   if (changed.due && !('start' in patch) && task.start === 'someday') changed.start = null
-  return apply([{ entity: 'task', entityId: id, patch: changed }], label)
+  return apply([{ entity: 'task', entityId: id, patch: withStartTime(task, changed) }], label)
 }
 
 /** Rename one task, as one step of undo history named with both titles (OpenSpec change undo-rename). */
@@ -325,9 +334,25 @@ export function deadlineUndoable(id: string, deadline: string | null): Promise<U
  * change undo-assignee). The step is named with the member's name, or "you" for the person.
  */
 export async function assigneeUndoable(id: string, assignee: string | null): Promise<UndoableResult> {
-  const name = assignee && assignee !== await currentUserId() ? memberName(assignee, await membershipMap()) ?? t('Former member') : null
-  const label = !assignee ? t('Unassigned') : name ? t('Assigned to {name}', { name }) : t('Assigned to you')
-  return plainEditUndoable(id, { assignee_id: assignee }, label)
+  return plainEditUndoable(id, { assignee_id: assignee }, await assigneeLabel(assignee, await membershipMap()))
+}
+
+async function assigneeLabel(assignee: string | null, memberships: Map<string, Membership>): Promise<string> {
+  const name = assignee && assignee !== await currentUserId() ? memberName(assignee, memberships) ?? t('Former member') : null
+  return !assignee ? t('Unassigned') : name ? t('Assigned to {name}', { name }) : t('Assigned to you')
+}
+
+/**
+ * Tasks dropped on a shared board's assignee column (board-by-assignee): assigned to that
+ * member, or with null unassigned, as one step with Undo. A task in a project the member
+ * may not be assigned in, or already theirs, is left as it is.
+ */
+export async function assignManyUndoable(ids: readonly string[], assignee: string | null): Promise<UndoableResult> {
+  const [{ tasks }, memberships, me] = await Promise.all([readTicked(ids), membershipMap(), currentUserId()])
+  const changes: Change[] = tasks.filter((task) => (task.assignee_id ?? null) !== assignee && (!assignee || assignableIn(task.project_id, memberships, me).has(assignee)))
+    .map((task) => ({ entity: 'task', entityId: task.id, patch: { assignee_id: assignee } }))
+  if (!changes.length) return { entry: null, label: '' }
+  return apply(changes, await assigneeLabel(assignee, memberships))
 }
 
 /** Move one task and its subtasks to the Trash. */
@@ -383,15 +408,33 @@ export async function moveUndoable(id: string, projectId: string | null, targetN
  * Move tasks dropped on a sidebar project or the Inbox (OpenSpec change
  * ux-feedback-2, project-organization "Drop a task on a project"): as the Move
  * action does, as one batch; tasks already in that project are left alone, and
- * tasks dropped on the Inbox lose their schedule (inbox-drop-unplaces).
+ * tasks dropped on the Inbox lose their schedule (inbox-drop-unplaces). With
+ * `toWorkspace` and no project, they go to that workspace's Inbox and only their
+ * workspace changes, as one task's move does (move-menu-every-workspace).
  */
-export async function moveManyUndoable(ids: readonly string[], projectId: string | null, targetName: string, now = Date.now(), sectionId?: string | null): Promise<UndoableResult> {
+export async function moveManyUndoable(ids: readonly string[], projectId: string | null, targetName: string, now = Date.now(), sectionId?: string | null, toWorkspace?: string): Promise<UndoableResult> {
   const { tasks, all } = await readTicked(ids)
-  const repeating = projectId === null ? repeatingStays(tasks, all) : []
+  const workspace = projectId === null && toWorkspace !== undefined ? workspaceIdFor(toWorkspace, (await readWorkspaceState()).list) : undefined
+  const repeating = projectId === null && workspace === undefined ? repeatingStays(tasks, all) : []
   const moving = projectId === null ? tasks : tasks.filter((task) => (task.project_id ?? null) !== projectId)
-  const changes = planMove(moving, all, { projectId, inbox: true, ...(sectionId !== undefined ? { sectionId } : {}) }, await membershipMap(), await currentUserId(), now, await keepWorkspaceFor())
+  const target = workspace !== undefined ? { projectId: null, workspace } : { projectId, inbox: true, ...(sectionId !== undefined ? { sectionId } : {}) }
+  const changes = planMove(moving, all, target, await membershipMap(), await currentUserId(), now, await keepWorkspaceFor())
   if (!changes.length) return { entry: null, label: inboxLabel(targetName, repeating, false) }
   return apply(changes, inboxLabel(targetName, repeating, true))
+}
+
+/**
+ * Move tasks to a new project named as typed in the Move picker (move-to-new-project):
+ * the project, top-level in the current workspace, and the moves in one batch, so one
+ * Undo removes the project and puts the tasks back.
+ */
+export async function moveToNewProjectUndoable(ids: readonly string[], name: string, now = Date.now()): Promise<UndoableResult & { projectId?: string }> {
+  const trimmed = name.trim()
+  const { tasks, all } = await readTicked(ids)
+  if (!trimmed || !tasks.length) return { entry: null, label: '' }
+  const project = await planProject({ name: trimmed })
+  const moves = planMove(tasks, all, { projectId: project.id, inbox: true }, await membershipMap(), await currentUserId(), now, await keepWorkspaceFor())
+  return { ...(await apply([project.change, ...moves], t('Moved to {target}', { target: trimmed }))), projectId: project.id }
 }
 
 /**
@@ -435,6 +478,8 @@ export async function dropUndoable(target: string, ids: readonly string[]): Prom
     const status = target.slice('request:'.length)
     return isRequestStatus(status) ? requestStatusUndoable(ids, status) : null
   }
+  // A shared board's assignee columns (board-by-assignee); `assignee:` is Unassigned.
+  if (target.startsWith('assignee:')) return assignManyUndoable(ids, target.slice('assignee:'.length) || null)
   // Upcoming's day groups (upcoming-drag).
   if (target.startsWith('day:')) {
     const date = target.slice('day:'.length)
@@ -470,6 +515,19 @@ export async function sectionMoveUndoable(id: string, sectionId: string | null, 
 /** Delete a section and take its open tasks out of it, as one step with Undo (undo-coverage). */
 export async function deleteSectionUndoable(id: string): Promise<UndoableResult> {
   return apply(await planDeleteSection(id), t('Section deleted'))
+}
+
+/**
+ * Turn a section with no open task into a task of the same name where it was, in its
+ * project or the Inbox (section-to-task): the section is deleted and the task created
+ * in one step with Undo. A section with open tasks, or without a name, changes nothing.
+ */
+export async function sectionToTaskUndoable(id: string): Promise<UndoableResult & { taskId?: string }> {
+  const section = await db.sections.get(id)
+  const changes = await planDeleteSection(id)
+  if (!section || !section.name.trim() || changes.length !== 1) return { entry: null, label: '' }
+  const task = await planTask({ title: section.name, project_id: section.project_id || null })
+  return { ...(await apply([...changes, task.change], t('Turned into a task'))), taskId: task.id }
 }
 
 /** Delete a label and take it off every task, as one step with Undo (undo-coverage). */
@@ -616,7 +674,7 @@ export async function parkUndoable(id: string): Promise<UndoableResult> {
   const patch: Partial<Task> = { start: 'someday' }
   if (task.due) patch.due = null
   if (task.evening) patch.evening = false
-  return apply([{ entity: 'task', entityId: id, patch }], t('Moved to Someday'))
+  return apply([{ entity: 'task', entityId: id, patch: withStartTime(task, patch) }], t('Moved to Someday'))
 }
 
 /** The toast after a part is set: "Moved to Morning", "Moved to Any time". */

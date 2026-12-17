@@ -39,6 +39,8 @@ On a day without events, nothing is shown. Events of a calendar you disabled und
 
 Open an event (or hold it on a phone) and choose **Hide this event**; a repeating event also offers **Hide every** and its name. It leaves Today, Upcoming and the calendar on all your devices, with **Undo**, and still counts as busy for free time. A single event shows again a week after its day. To restore an event or series earlier, open **Hidden events** from Today’s menu or the calendar’s **Calendars** menu and choose **Show**.
 
+The local hide action affects only Today on this device. Restoring locally hidden events leaves account-wide hides unchanged.
+
 ## In Upcoming
 
 Upcoming has the same choice, in its own **More actions** menu, next to **Show repeating occurrences**. It is off until you turn it on, saved with your account, and separate from Today's choice.

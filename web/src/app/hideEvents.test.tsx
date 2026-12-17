@@ -77,7 +77,7 @@ describe('hiding from the popover', () => {
     expect((await hidden()).occurrences).toEqual({ review: '2026-10-22' })
     // The toast renders in the Shell; its Undo is the offer's action.
     const toast = bulkToast()
-    expect(toast?.label).toBe('Design review hidden')
+    expect(toast?.label).toBe('Design review hidden on all devices')
     await act(async () => { toast!.action!.run() })
     await waitFor(() => !!row('review'), 'back after Undo')
     await r.unmount()
@@ -103,7 +103,7 @@ describe('hiding from the popover', () => {
     const r = await openToday([standup, standupNext])
     await click(row('standup-22')!)
     await waitFor(() => !!document.querySelector('[data-hide-event="series"]'), 'the series button')
-    expect(document.querySelector('[data-hide-event="series"]')!.textContent).toBe('Hide every “Standup”')
+    expect(document.querySelector('[data-hide-event="series"]')!.textContent).toBe('Hide every “Standup” on all devices')
     await click(document.querySelector<HTMLElement>('[data-hide-event="series"]')!)
     await waitFor(() => !row('standup-22'), 'the event gone')
     expect(await hidden()).toEqual({ occurrences: {}, series: [['work', 'standup']] })

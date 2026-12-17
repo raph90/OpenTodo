@@ -8,7 +8,7 @@ import { habitTimesOf, normaliseTimes, remindBeforeOf, type RemindBefore } from 
 import { t } from '../../lib/i18n'
 import { useTask, useLoadedReminderRows } from '../../lib/localData'
 import type { Reminder, Task } from '../../lib/types'
-import { Button, Dialog, Field, HUES, hueFor, Icon, IconPicker, type IconName, Input, Menu, Switch } from '../../ui'
+import { Button, Checkbox, Dialog, Field, HUES, hueFor, Icon, IconPicker, type IconName, Input, Menu, Switch } from '../../ui'
 import { hueName } from '../../lib/colourNames'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
@@ -51,6 +51,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   // A habit without times reminds at the time once one is added (D5).
   const shownBefore: RemindBefore = task && shownTimes.length ? remindBeforeOf(task, own) : 0
   const [before, setBefore] = useState<RemindBefore>(shownBefore)
+  const [ask, setAsk] = useState(!!task?.habit_ask)
   const [tried, setTried] = useState(habitRuleProblem(start) === 'after-completion')
   const periodic = often === 'week' || often === 'month'
   const rule = often === 'daily' || periodic ? 'every day' : often === 'days' ? `every ${DAYS.filter((d) => days.includes(d)).join(', ')}` : other
@@ -71,7 +72,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
     const input: HabitInput = {
       title, rule, tiny, anchor, part: part === 'any' ? null : part, color, icon,
       target: periodic ? { count, period: often } : null,
-      amount: !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1 } : null,
+      amount: !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1, ask } : null,
       measure: measure ? { unit } : null,
       measureLinks: links.edits,
       ...timesInput(at, before, shownTimes, shownBefore),
@@ -203,6 +204,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
                   <Input type="number" inputMode="decimal" min={0} value={step} onChange={(e) => setStep(e.target.value)} aria-label={t('Each check adds')} placeholder="1" className="w-24" data-habit-step />
                 </div>
               )}
+              {Number(goal) > 0 && <Checkbox label={t('Ask how much at each check-in')} checked={ask} onChange={(e) => setAsk(e.target.checked)} data-habit-ask />}
             </div>
           </Field>
         )}

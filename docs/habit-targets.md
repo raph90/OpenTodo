@@ -25,6 +25,8 @@ Some habits don't fit fixed days or a single tick. In the habit form, **How ofte
 
 "Water, 8 glasses" adds a glass each time you press the check button (or the step you chose). The row reads "5 of 8 glasses". A day at 8 is done and checks in as any habit does; a day with less is partial and counts like the tiny version. The button's menu has **Subtract** and **Set amount…**, and a past day can be changed like any other.
 
+For an amount that varies, tick **Ask how much at each check-in**. Enter the amount to add, not the day's total. If the habit has linked measures, the same form offers optional readings, even before you reach the daily target.
+
 Each device adds to its own count of the day, so two phones adding glasses offline both count once they sync. **Set amount…** sets the day's total.
 
 ## Log a number

@@ -9,6 +9,8 @@ import { allDayEvents, eventBlocks, formatTime as toHHMM, type EventBlock } from
 import { cachedWindow, covers, eventsStatus, refreshEvents, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
 import { formatTime as formatWallTime } from '../../lib/dates'
 import { t } from '../../lib/i18n'
+import { hiddenCount, isHidden, useHiddenEvents } from '../../lib/hiddenEvents'
+import { lazy } from '../../lib/lazy'
 import { useCachedEventsWindow, useVisibleCalendarEvents } from '../../lib/liveData'
 import { useUserPrefsRow } from '../../lib/localData'
 import { useOnline } from '../../lib/online'
@@ -22,6 +24,8 @@ import { resettable } from '../../lib/moduleState'
 
 /** When Today's last fetch failed on this device (D3): no new attempt from Today for STALE_MS. */
 let lastMiss = -Infinity
+
+const DeviceHideActions = lazy(() => import('./HideEventActions'))
 
 /** Tests start without a remembered failure. */
 export function resetTodayAgendaFetch(): void {
@@ -77,12 +81,17 @@ export function useTodayCalendar(active: boolean, shown: boolean, today: string,
  */
 export function useTodayAgenda(active: boolean, today: string, zone?: string): { cal: TodayCalendar; toggle: boolean | undefined } {
   const shown = todayEventsShown(useUserPrefsRow())
-  const cal = useTodayCalendar(active, shown, today, zone)
+  const all = useTodayCalendar(active, shown, today, zone)
+  const hidden = useHiddenEvents()
+  const cal = useMemo(() => hiddenCount(hidden) ? {
+    ...all, allDay: all.allDay.filter((ev) => !isHidden(hidden, ev)), timed: all.timed.filter((b) => !isHidden(hidden, b.event)),
+  } : all, [all, hidden])
   return { cal, toggle: active && cal.available ? shown : undefined }
 }
 
 /** One event as a button that toggles the calendar's details popover. */
-export function AgendaEvent({ ev, sub, zone, className, data, children, extra }: {
+export function AgendaEvent({ ev, sub, zone, className, data, children, extra, today }: {
+  today?: string
   ev: CalendarEvent
   sub?: CalendarSubscription
   zone?: string
@@ -92,7 +101,7 @@ export function AgendaEvent({ ev, sub, zone, className, data, children, extra }:
   /** Hidden text after the visible content (WCAG 2.5.3 Label in Name). */
   extra: (string | false | undefined)[]
 }) {
-  const details = useEventDetails(ev, sub, zone)
+  const details = useEventDetails(ev, sub, zone, today ? (close) => <DeviceHideActions ev={ev} today={today} onDone={close} /> : undefined)
   const rest = extra.filter(Boolean).join(', ')
   return (
     <>
@@ -111,10 +120,10 @@ export function AgendaEvent({ ev, sub, zone, className, data, children, extra }:
  * A timed event's line: its time range, summary and location in the calendar's shape, a button
  * that opens the event's popover. Today's agenda and its timeline rows (fork: today-timeline) share it.
  */
-export function TimedEvent({ b, sub, zone, past }: { b: EventBlock; sub?: CalendarSubscription; zone?: string; past: boolean }) {
+export function TimedEvent({ b, sub, zone, past, today }: { today?: string; b: EventBlock; sub?: CalendarSubscription; zone?: string; past: boolean }) {
   const ev = b.event
   return (
-    <AgendaEvent ev={ev} sub={sub} zone={zone} data={{ 'data-agenda-event': ev.id, 'data-free': ev.free || undefined, 'data-past': past || undefined }}
+    <AgendaEvent ev={ev} sub={sub} zone={zone} today={today} data={{ 'data-agenda-event': ev.id, 'data-free': ev.free || undefined, 'data-past': past || undefined }}
       className={`flex w-full items-center gap-2 px-2 py-1 text-meta ${shape(ev.free, past)}`}
       extra={[sub?.name, ev.free && t('Shown as free'), past && t('Ended')]}>
       {!ev.free && <span aria-hidden className="ui-block-dot" />}
@@ -132,7 +141,8 @@ function shape(free: boolean, past: boolean): string {
 }
 
 /** All-day chips, then timed rows in start order (today-agenda). Shared by Today and Upcoming. */
-export function AgendaEvents({ allDay, timed, subMap, zone }: {
+export function AgendaEvents({ allDay, timed, subMap, zone, today }: {
+  today?: string
   allDay: CalendarEvent[]
   timed: EventBlock[]
   subMap: Map<string, CalendarSubscription>
@@ -147,7 +157,7 @@ export function AgendaEvents({ allDay, timed, subMap, zone }: {
             const sub = subMap.get(ev.subscriptionId)
             return (
               <li key={ev.id} className="min-w-0 max-w-full">
-                <AgendaEvent ev={ev} sub={sub} zone={zone} data={{ 'data-agenda-event': ev.id, 'data-free': ev.free || undefined }}
+                <AgendaEvent ev={ev} sub={sub} zone={zone} today={today} data={{ 'data-agenda-event': ev.id, 'data-free': ev.free || undefined }}
                   className={`flex max-w-full items-center gap-1 px-2 py-0.5 text-meta ${shape(ev.free, false)}`}
                   extra={[t('All day'), sub?.name, ev.free && t('Shown as free')]}>
                   {!ev.free && <span aria-hidden className="ui-block-dot" />}
@@ -160,7 +170,7 @@ export function AgendaEvents({ allDay, timed, subMap, zone }: {
       )}
       {timed.length > 0 && (
         <ul className="space-y-1" data-agenda-timed>
-          {timed.map((b) => <li key={b.id}><TimedEvent b={b} sub={subMap.get(b.event.subscriptionId)} zone={zone} past={b.end <= now} /></li>)}
+          {timed.map((b) => <li key={b.id}><TimedEvent b={b} sub={subMap.get(b.event.subscriptionId)} zone={zone} past={b.end <= now} today={today} /></li>)}
         </ul>
       )}
     </>
@@ -171,16 +181,16 @@ export function AgendaEvents({ allDay, timed, subMap, zone }: {
  * The agenda block (D6): all-day chips, then timed rows in start order, then the
  * freshness line (D7). Nothing at all on a day without events.
  */
-export function TodayAgenda({ cal, zone, online }: { cal: TodayCalendar; zone?: string; online?: boolean }) {
+export function TodayAgenda({ cal, zone, online, today }: { cal: TodayCalendar; today?: string; zone?: string; online?: boolean }) {
   const deviceOnline = useOnline()
-  const status = <CalendarStatus status={cal.status} online={online ?? deviceOnline} fetchedAt={cal.fetchedAt} />
+  const status = <CalendarStatus status={cal.status} online={online ?? deviceOnline} fetchedAt={cal.fetchedAt} subs={cal.subMap.values()} />
   if (cal.allDay.length === 0 && cal.timed.length === 0) {
     // Every event is a row in the list: only the line saying how old they are, when there is one.
     return cal.listed ? <div className="mb-3 empty:hidden" data-today-agenda>{status}</div> : null
   }
   return (
     <section aria-label={t('Calendar events today')} className="mb-3 space-y-1.5" data-today-agenda>
-      <AgendaEvents allDay={cal.allDay} timed={cal.timed} subMap={cal.subMap} zone={zone} />
+      <AgendaEvents allDay={cal.allDay} timed={cal.timed} subMap={cal.subMap} zone={zone} today={today} />
       <div className="empty:hidden">{status}</div>
     </section>
   )

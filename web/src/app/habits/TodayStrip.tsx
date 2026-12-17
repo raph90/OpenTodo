@@ -9,7 +9,8 @@
 // ones on an even grid; what does not fit folds into a "+N" card that opens Habits. No
 // heading, count or fold. On the first load: no thread, no menu, no form.
 import { useTaskFeature } from '../../lib/allWorkspaces'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy } from '../../lib/lazy'
+import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, isGraduated, isOpenHabit, measureUnit, threadDays, type DayState, type HabitStats } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { HabitInstance, Project, Reminder, Task } from '../../lib/types'
@@ -30,6 +31,8 @@ import { habitTrends, type Trend } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { useSeenOpen } from './DoneToday'
 import { deckCount, HabitDeck } from './HabitDeck'
+
+const AmountHost = lazy(() => import('./AmountDialog').then((m) => ({ default: m.AmountHost })))
 
 /** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
 const EMOJI_START = /^\p{Extended_Pictographic}/u
@@ -150,7 +153,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   // Before the first measure (and in tests without layout) every card is drawn, wide.
   const grid = size.width > 0 && !deck ? stripGrid(size.width, size.rem, cards.length) : null
   const shown = grid ? cards.slice(0, grid.shown) : cards
-  const more = cards.length - shown.length
+  const more = cards.slice(shown.length).filter((c) => !c.kept && !c.skipped).length
   const stacked = grid?.stacked ?? false
   // Titles line up: while any shown card has a measure, every wide card keeps its line.
   const measured = !stacked && shown.some((c) => cardMeasure(c.stats, c.task.habit_unit))
@@ -186,6 +189,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
       </div>
     </section>
     <WhenHost />
+    {habits.some(({ task }) => task.habit_ask) && <Suspense fallback={null}><AmountHost /></Suspense>}
     {/* "How did it go?" under the strip for the habit just checked in (habit-notes D2). */}
     {habits.map(({ task }) => <CheckInNoteSlot key={task.id} seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} className="-mt-2 mb-4 max-w-md px-2" />)}
     </>
@@ -226,7 +230,7 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
   const mark: DayState = kept || skipped ? state : 'pending'
   // A skip has no check-in to take back here: the mark only shows it; Undo or the habit's page changes it (fork: habit-skip-card).
   const ringEl = skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size={big ? 'xl' : 'lg'} /><span className="sr-only">{mark === 'failed' ? t('Failed') : t('Skipped')}</span></span> : (
-      <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title) : t('Check in {title}', { title })}
+      <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title, task.habit_ask) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
         onClick={check}
         className={`touch-target relative z-1 flex shrink-0 items-center justify-center rounded-full ${kept ? '[&>span]:ring-2 [&>span]:ring-surface' : ''} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&>[data-ring=due]]:hover:bg-hue-soft`}>
@@ -247,15 +251,15 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
         {/* The card's own target: the title's button stretches over it (the mark sits above). */}
         <button type="button" onClick={() => navigate({ view: 'habits', id: task.id })} data-strip-open
           className={`min-w-0 max-w-full rounded-card text-default after:absolute after:inset-0 after:rounded-card max-md:after:rounded-phone-card after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus
-            ${stacked ? 'text-hint' : 'truncate text-start text-body'}`}>
+            ${stacked ? 'text-hint' : 'text-start text-body'}`}>
           {/* A button does not clamp its own lines: a span inside it does, two lines ending in an ellipsis (state-fixes). */}
-          {stacked ? <span className="line-clamp-2 break-words">{title}</span> : title}
+          <span className="line-clamp-2 break-words">{title}</span>
         </button>
         {/* Under a title that starts with an emoji, the count steps in by the emoji's side bearing to line up with the title text (fork: habit-count-indent). */}
         {measure ? (
           <span className={`flex min-w-0 items-center gap-1.5 ${stacked ? 'justify-center' : emojiTitle ? 'ps-1' : ''}`}>
             {/* A stacked card has no room for the count: it is spoken, and the week's change shows (fork: habit-goal-trends). */}
-            <span className={stacked ? 'sr-only' : 'truncate text-hint text-muted tabular-nums'} data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
+            <span className={stacked ? 'sr-only' : 'whitespace-nowrap text-hint text-muted tabular-nums'} data-strip-measure data-emoji-lead={emojiTitle || undefined}>{measure}</span>
             <TrendChange trend={trend} span="week" />
           </span>
         ) : stacked ? <TrendChange trend={trend} span="week" />

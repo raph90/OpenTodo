@@ -102,7 +102,7 @@ export function useTabActions(onSearch?: () => void): { tap: (id: string) => voi
 export function TabBar({ route, minimised = false, withAdd = false }: { route: Route; minimised?: boolean; withAdd?: boolean }) {
   // Three destinations: this device's choice, else Inbox, Today and Upcoming in the user's order (fork: tab-bar-choice).
   // Search is not a destination: it is the top bar's (fork: three-tabs), so each tab has room.
-  const tabs = useTabBarTabs().map((id) => ({ id, label: tabLabel(id), icon: TAB_META[id].icon }))
+  const tabs = useTabBarTabs().map((id) => ({ id, label: id === 'inbox' ? t('Inbox', { context: 'tab' }) : id === 'upcoming' ? t('Upcoming', { context: 'tab' }) : tabLabel(id), icon: TAB_META[id].icon }))
   const nav = useRef<HTMLElement>(null)
   useTabBarRoom(nav)
   const counts = useTabCounts()

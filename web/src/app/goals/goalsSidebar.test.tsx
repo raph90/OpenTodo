@@ -6,6 +6,8 @@ import { db, getMeta } from '../../lib/db'
 import { createGoal, updateGoal } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
 import { click, key, render, waitFor } from '../../ui/test-utils'
+import type { Goal } from '../../lib/types'
+import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
 import { GoalsSidebar } from './GoalsSidebar'
 
 beforeEach(async () => {
@@ -121,5 +123,38 @@ describe('New goal in the sidebar', () => {
     await click(document.querySelector<HTMLElement>('[data-sidebar-new-goal]')!)
     await waitFor(() => !!document.querySelector('[role="dialog"]'), 'the goal form')
     await r.unmount()
+  })
+})
+
+const goal = (id: string, position: number, parent_id: string | null = null) => ({
+  id, title: id, start_date: null, target_date: null, parent_id, counts_towards_parent: true, pinned_to_today: false,
+  color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '',
+  metric_window_weeks: 0, done_at: 0, position, created_at: 0, deleted_at: null, _clock: {},
+}) as unknown as Goal
+
+const rows = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('[data-goal-row]')].map((li) => `${li.getAttribute('aria-level')}:${li.dataset.goalRow}`)
+
+describe('GoalsSidebar', () => {
+  beforeEach(async () => {
+    await db.goals.bulkPut([goal('Fitness', 1), goal('Run', 2, 'Fitness'), goal('Reading', 3)])
+  })
+
+  it('nests a sub-goal under its parent and folds it on this device', async () => {
+    const view = await render(<GoalsSidebar route={{ view: 'goals' }} collapsed={false} />)
+    await waitFor(() => rows(view.container).length === 3, 'three goal rows')
+    expect(rows(view.container)).toEqual(['1:Fitness', '2:Run', '1:Reading'])
+    expect(view.container.querySelector('[data-goal-row="Fitness"]')!.getAttribute('aria-expanded')).toBe('true')
+
+    await click(view.container.querySelector<HTMLElement>('[data-goal-fold="Fitness"]')!)
+    await waitFor(() => rows(view.container).length === 2, 'Run folded away')
+    expect(await getMeta(COLLAPSED_GOALS_KEY, [])).toEqual(['Fitness'])
+    expect(view.container.querySelector('[data-goal-row="Fitness"]')!.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('shows the open sub-goal under a folded parent', async () => {
+    await db.meta.put({ key: COLLAPSED_GOALS_KEY, value: ['Fitness'] })
+    const view = await render(<GoalsSidebar route={{ view: 'goals', id: 'Run' }} collapsed={false} />)
+    await waitFor(() => rows(view.container).length === 3, 'Run revealed')
+    expect(await getMeta(COLLAPSED_GOALS_KEY, [])).toEqual(['Fitness'])
   })
 })

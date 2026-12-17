@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { habitMeasureLinks, readingChanges, writableMeasure, type ReadingValue } from './habitMeasureLinks'
@@ -14,13 +15,17 @@ async function readingFields(seriesId: string) {
   })
 }
 
+export function useHabitReadingFields(seriesId: string | null) {
+  return useLiveQuery(() => seriesId ? readingFields(seriesId) : [], [seriesId])
+}
+
 export async function offerReadings(seriesId: string, submission: string, date: string) {
   const fields = await readingFields(seriesId)
   if (fields.length) habitReadingRequest.enqueue({ submission, seriesId, fields, date, now: Date.now() })
 }
 
-export async function saveHabitReadings(seriesId: string, submission: string, date: string, values: ReadingValue[], now: number) {
-  if (!values.length) return null
+export async function validatedReadingChanges(seriesId: string, submission: string, date: string, values: readonly ReadingValue[], now: number) {
+  if (!values.length) return []
   if (date > logicalToday()) throw new Error(t('Choose today or an earlier day'))
   const fields = await readingFields(seriesId)
   for (const { id, value } of values) {
@@ -28,5 +33,10 @@ export async function saveHabitReadings(seriesId: string, submission: string, da
     if (!field) throw new Error(t('This measure is no longer linked to the habit.'))
     if (!Number.isFinite(value) || (field.measure.kind === 'counted' && value === 0)) throw new Error(t('Enter a valid reading for {title}', { title: field.measure.title }))
   }
-  return applyChanges(readingChanges(submission, date, values, now), t('Recorded measure readings'))
+  return readingChanges(submission, date, values, now)
+}
+
+export async function saveHabitReadings(seriesId: string, submission: string, date: string, values: ReadingValue[], now: number) {
+  if (!values.length) return null
+  return applyChanges(await validatedReadingChanges(seriesId, submission, date, values, now), t('Recorded measure readings'))
 }
