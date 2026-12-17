@@ -3,12 +3,14 @@
 // the settings save as Average fields, an older Running average opens as Average,
 // Below needs a start above the target, and a habit-sourced goal lists the habit's days.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { createGoal } from '../../lib/goalActions'
 import { occurrenceId } from '../../lib/ids'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { createStat } from '../../lib/statActions'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
@@ -34,6 +36,30 @@ const radio = (group: string, label: string) =>
   [...document.querySelectorAll<HTMLElement>(`[aria-label="${group}"] [role="radio"], [aria-label="${group}"] button`)].find((b) => b.textContent === label)!
 
 describe('the Average form', () => {
+  it('explains each grouping choice only when the goal offers it', async () => {
+    const stat = await createStat({ title: 'Focus', baseline: 70 })
+    const r = await render(<GoalForm goals={[]} stats={await db.stats.toArray()} today="2026-03-04" onClose={() => {}} />)
+    try {
+      const choose = (selector: string, value: string) => act(() => {
+        const el = q<HTMLSelectElement>(selector)!
+        el.value = value
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      await choose('[data-goal-metric-kind]', 'average')
+      const hint = (field: string) => q(`[aria-label="${field}"]`)?.parentElement?.querySelector('[data-field-hint]')?.getAttribute('aria-label')
+      expect(hint('Per')).toBe('Group values by day or week, then average the results.')
+      expect(hint('Within each')).toBe('Total adds the values in each day or week. Average divides that total by the number of values.')
+
+      await choose('[data-goal-measure]', `stat:${stat}`)
+      expect(q('[aria-label="Per"]')).toBeNull()
+      expect(q('[aria-label="Within each"]')).toBeNull()
+      expect(q('[aria-label^="Group values by day or week"]')).toBeNull()
+      expect(q('[aria-label^="Total adds the values"]')).toBeNull()
+    } finally {
+      await r.unmount()
+    }
+  })
+
   it('saves the settings as Average fields; Below needs a start above the target', async () => {
     const onClose = vi.fn()
     const r = await render(<GoalForm goals={[]} today="2026-03-04" onClose={onClose} />)

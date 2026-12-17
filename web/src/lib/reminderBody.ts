@@ -21,10 +21,10 @@ export function reminderDue(task: Pick<Task, 'habit' | 'due'>, fireAt: number): 
 }
 
 /**
- * The body as of `at` (ms, the firing time): the tiny version, else the due's words, else null for the generic text.
+ * The body as of display time. Native notifications scheduled ahead use their firing time as display time.
  * A notification is not laid out by the page, so it carries no direction isolates (arabic-rtl D5).
  */
-export function reminderBody(task: Pick<Task, 'habit' | 'habit_tiny' | 'due'>, at: number): string | null {
-  const body = tinyText(task) ?? notificationDue(reminderDue(task, at), at)
+export function reminderBody(task: Pick<Task, 'habit' | 'habit_tiny' | 'due'>, fireAt: number, displayAt = fireAt): string | null {
+  const body = tinyText(task) ?? notificationDue(reminderDue(task, fireAt), displayAt)
   return body === null ? null : stripIsolates(body)
 }

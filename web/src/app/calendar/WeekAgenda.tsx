@@ -50,11 +50,11 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
   // On a phone with the phone screens the task is the phone row (phone-calendar): the list keeps its own otherwise.
   const draw = use(CalendarRowDrawContext)
   const loading = useCalendarLoading()
-  const row = (task: Task, time: string | null, past: boolean, date: string, position?: string) => draw ? draw({ task, date, today, time, note: position }) : (
+  const row = (task: Task, time: string | null, past: boolean, date: string, position?: string, selectionId = task.id) => draw ? draw({ task, date, today, time, note: position }) : (
     <li key={task.id}>
-      <button type="button" data-cal-id={task.id} data-agenda-task={task.id} onClick={(e) => tapTask(e, task.id, onSelect, onOpen)} onDoubleClick={() => onOpen(task.id)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onOpen(task.id) } }}
-        className={`ui-block title-phone-row flex min-h-11 w-full items-center gap-2 px-2 py-1 text-start text-body ${past || task.completed_at ? 'ui-block--past' : ''} ${selectedId === task.id ? 'ring-1 ring-accent' : ''}`}
+      <button type="button" data-cal-id={selectionId} data-agenda-task={task.id} onClick={(e) => tapTask(e, selectionId, onSelect, onOpen)} onDoubleClick={() => onOpen(selectionId)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onOpen(selectionId) } }}
+        className={`ui-block title-phone-row flex min-h-11 w-full items-center gap-2 px-2 py-1 text-start text-body ${past || task.completed_at ? 'ui-block--past' : ''} ${selectedId === selectionId ? 'ring-1 ring-accent' : ''}`}
         data-hue={hueOf(task)}>
         <span className="w-14 shrink-0 text-meta tabular-nums">{time ?? t('all day')}</span>
         <span className={`title-phone min-w-0 flex-1 ${task.completed_at ? 'line-through' : ''}`}>{task.title || t('Untitled')}</span>
@@ -84,7 +84,7 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
         const dayDeadlines = deadlines?.get(d.date) ?? []
         // Each frame heading goes before the first timed task that starts at or after its start.
         const timed = [...dayFrames.map((f) => ({ at: f.start, order: 0, node: <FrameHeading key={`frame:${f.frame.id}`} occ={f} /> })),
-          ...blocks.map(({ b, t: item }) => ({ at: b.start, order: 1, node: row(item, formatTime(b.start), d.date < today, d.date) })),
+          ...blocks.map(({ b, t: item }) => ({ at: b.start, order: 1, node: row(item, formatTime(b.start), d.date < today, d.date, undefined, d.blocks.get(b.id)?.placement?.id) })),
           ...[...d.slots.values()].map((v) => ({ at: v.start, order: 1, node: <AgendaSlot key={v.key} view={v} past={d.date < today} onOpen={onOpen} /> })),
           ...[...d.events.values()].map((b) => ({ at: b.start, order: 2, node: <li key={b.id}><EventRow ev={b.event} start={b.start} end={b.end} sub={subMap?.get(b.event.subscriptionId)} zone={zone} variant="agenda" /></li> }))]
           .sort((a, b) => a.at - b.at || a.order - b.order)

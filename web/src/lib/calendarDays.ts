@@ -13,10 +13,15 @@ import type { CalendarEvent, Task } from './types'
 import { daysBetweenISO } from './dates'
 import { spanCovers, spanOf, type Span } from './span'
 
+/** Selection belongs to the displayed placement, not the series row earlier in the week. */
+export interface HabitPlacement { id: string; seriesId: string; date: string; time: string }
+export type CalendarTask = Task & { placement?: HabitPlacement }
+type TaskBlock = Block & { placement?: HabitPlacement }
+
 export interface DayData {
   date: string
   lane: Task[]
-  blocks: Map<string, Block>
+  blocks: Map<string, TaskBlock>
   /** Timed events of subscribed calendars, keyed `event:<id>` like their layout entries. */
   events: Map<string, EventBlock>
   /** The day's slots, keyed `slot:<id>` like their layout entries (calendar-slots). */
@@ -68,13 +73,13 @@ const NO_PROJECTIONS: readonly Projection[] = []
  * date-only tasks sit in the lane (by priority, then position). Events and slots share the
  * lanes and the overlap marker with task blocks; capacity counts events only when the device counts meetings (meeting-aware-capacity).
  */
-export function calendarDays(dates: readonly string[], shown: readonly Task[], events: readonly CalendarEvent[], zone?: string, slots: ReadonlyMap<string, SlotView[]> = NO_SLOT_VIEWS, projections: readonly Projection[] = NO_PROJECTIONS,
+export function calendarDays(dates: readonly string[], shown: readonly CalendarTask[], events: readonly CalendarEvent[], zone?: string, slots: ReadonlyMap<string, SlotView[]> = NO_SLOT_VIEWS, projections: readonly Projection[] = NO_PROJECTIONS,
   habitOf: (task: Task) => boolean = (task) => !!task.habit): DayData[] {
   const spans = spanEntries(shown, projections)
   const spanIds = new Set(spans.map((x) => x.id))
   return dates.map((d) => {
     const lane: Task[] = []
-    const blocks = new Map<string, Block>()
+    const blocks = new Map<string, TaskBlock>()
     const views = slots.get(d) ?? []
     const held = heldTaskIds(views)
     // The slot whose time holds a habit's start (fork: habits-in-slots), the earliest-starting on an overlap.
@@ -92,7 +97,7 @@ export function calendarDays(dates: readonly string[], shown: readonly Task[], e
       if (task.due?.date !== d || held.has(task.id) || spanIds.has(task.id)) continue
       const b = blockFor(task)
       if (b && habitOf(task) && joinSlot(b.start, (start) => ({ kind: 'task', id: task.id, task, start }))) continue
-      if (b) blocks.set(task.id, b)
+      if (b) blocks.set(task.id, task.placement ? { ...b, placement: task.placement } : b)
       else lane.push(task)
     }
     lane.sort((a, b) => a.priority - b.priority || compareByPosition(a, b))
@@ -120,5 +125,5 @@ export function calendarOrder(days: readonly DayData[]): string[] {
   // A span task takes its place once, on its first shown day, before the day's lane (multi-day-tasks D4).
   const seen = new Set<string>()
   const spansOf = (d: DayData) => d.spans.flatMap((x) => (x.kind === 'task' && !seen.has(x.id) ? (seen.add(x.id), [x.id]) : []))
-  return days.flatMap((d) => [...spansOf(d), ...d.lane.map((task) => task.id), ...d.layout.blocks.filter((b) => !isEventId(b.id) && !isProjectionId(b.id) && !d.slots.has(b.id)).map((b) => b.id)])
+  return days.flatMap((d) => [...spansOf(d), ...d.lane.map((task) => task.id), ...d.layout.blocks.filter((b) => !isEventId(b.id) && !isProjectionId(b.id) && !d.slots.has(b.id)).map((b) => d.blocks.get(b.id)?.placement?.id ?? b.id)])
 }

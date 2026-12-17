@@ -221,10 +221,10 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
             {statId ? <WindowField value={windowWeeks} onChange={setWindowWeeks} /> : (
               <>
                 <div className="flex flex-wrap gap-3">
-                  <Field label={t('Per')}>
+                  <Field label={t('Per')} hint={t('Group values by day or week, then average the results.')}>
                     <SegmentedControl label={t('Per')} value={group} onChange={setGroup} options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }]} />
                   </Field>
-                  <Field label={t('Within each')}>
+                  <Field label={t('Within each')} hint={t('Total adds the values in each day or week. Average divides that total by the number of values.')}>
                     <SegmentedControl label={t('Within each')} value={combine} onChange={setCombine} options={[{ id: 'sum', label: t('Total') }, { id: 'mean', label: t('Average') }]} />
                   </Field>
                 </div>

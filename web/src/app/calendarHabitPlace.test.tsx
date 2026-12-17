@@ -8,8 +8,9 @@ import { db } from '../lib/db'
 import { movedTimes } from '../lib/habitInstances'
 import { placeHabit } from '../lib/habitInstanceActions'
 import { getTask } from '../lib/localData'
+import { createSlot } from '../lib/slots'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
-import { render, waitFor } from '../ui/test-utils'
+import { click, key, render, waitFor } from '../ui/test-utils'
 import { DEFAULT_SCALE } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
 import { resetPanel } from './panel'
@@ -52,16 +53,96 @@ async function drag(el: Element, fromY: number, toY: number) {
 }
 
 describe('an untimed habit in the calendar', () => {
-  it('its placed block moves for today only; the habit keeps no time', async () => {
-    const id = await createTask({ title: 'Journal', due: { date: DAY }, recurrence: 'every day' })
+  async function placed() {
+    const id = await createTask({ title: 'Journal', due: { date: '2026-10-13' }, recurrence: 'every day' })
     await updateTask(id, { habit: true })
     await placeHabit(id, '10:00', { today: DAY })
+    return id
+  }
+
+  it('nudges the selected Week placement into a slot without moving the earlier series row', async () => {
+    const id = await placed()
+    await createSlot({ title: 'Morning', date: DAY, start: '10:30', minutes: 90 })
+    const r = await render(<CalendarView mode="week" />)
+    const block = () => r.container.querySelector(`[data-drop-day="${DAY}"] [data-block="${id}"]`)
+    await waitFor(() => !!block(), 'today’s placement')
+    const earlier = () => r.container.querySelector(`[data-lane-task="${id}"]`)
+    expect(earlier()).not.toBeNull()
+    await click(block()!)
+    await key(document.body, 'ArrowRight')
+    await key(document.body, 'k')
+    await key(document.body, 'j')
+    await key(document.body, 'ArrowDown')
+    await key(document.body, 'ArrowDown')
+    await waitFor(async () => movedTimes(await db.habitInstances.toArray(), DAY)(id, '') === '10:30', 'both nudges')
+    await waitFor(() => !!r.container.querySelector(`[data-slot-habit="${id}"]`), 'the placement inside the slot')
+    expect((await getTask(id))?.due).toEqual({ date: '2026-10-13' })
+    expect(await db.tasks.where('series_id').equals(id).count()).toBe(0)
+    await click(earlier()!)
+    await key(document.body, 'ArrowLeft')
+    await waitFor(async () => (await getTask(id))?.due?.date === '2026-10-12', 'the selected series row moves')
+    expect(movedTimes(await db.habitInstances.toArray(), DAY)(id, '')).toBe('10:30')
+    await r.unmount()
+  })
+
+  it('lets a viewer open a placement but not move it with keys or the menu', async () => {
+    const id = await placed()
+    await updateTask(id, { project_id: 'shared' })
+    await db.memberships.put({ projectId: 'shared', role: 'viewer', ownerId: 'owner', members: [] })
+    const r = await render(<CalendarView mode="day" />)
+    const block = () => r.container.querySelector(`[data-block="${id}"]`)
+    await waitFor(() => !!block())
+    await click(block()!)
+    await key(document.body, 'ArrowDown')
+    await key(document.body, 'ArrowRight')
+    await key(block()!, 'F10', { shiftKey: true })
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="open"]'))
+    expect(document.querySelector('[data-occurrence-action="move"]')).toBeNull()
+    expect(movedTimes(await db.habitInstances.toArray(), DAY)(id, '')).toBe('10:00')
+    expect((await getTask(id))?.due).toEqual({ date: '2026-10-13' })
+    await r.unmount()
+  })
+
+  it('drags the placement from the overlap list into a slot only on its displayed day', async () => {
+    const id = await placed()
+    for (let i = 0; i < 4; i++) await createTask({ title: `Meeting ${i}`, due: { date: DAY, time: '09:45' }, estimate_minutes: 60 })
+    const slot = await createSlot({ title: 'Lunch', date: DAY, start: '12:00', minutes: 60 })
+    const r = await render(<CalendarView mode="week" />)
+    const overflow = () => r.container.querySelector(`[data-drop-day="${DAY}"] [data-overflow]`)
+    await waitFor(() => !!overflow(), 'the overlap')
+    await click(overflow()!)
+    const row = [...r.container.querySelectorAll('[data-drag-id="calendar-overflow-task"]')].find(el => el.textContent?.includes('Journal'))!
+    layout(600, 30)
+    document.elementFromPoint = () => r.container.querySelector('[data-drop-day="2026-10-15"]')
+    await drag(row, y(600), y(720))
+    document.elementFromPoint = () => r.container.querySelector(`[data-drop-slot="${slot.id}"]`)
+    await drag(row, y(600), y(750))
+    await waitFor(() => !!r.container.querySelector(`[data-slot-habit="${id}"]`), 'the placement inside the slot')
+    expect(movedTimes(await db.habitInstances.toArray(), DAY)(id, '')).toBe('12:30')
+    expect((await getTask(id))?.due).toEqual({ date: '2026-10-13' })
+    expect(await db.tasks.where('series_id').equals(id).count()).toBe(0)
+    await r.unmount()
+  })
+
+  it.each([DAY, '2026-10-13', '2026-10-10'])('moves a placed block due %s into a slot without changing the habit or adding an exception', async due => {
+    const id = await createTask({ title: 'Journal', due: { date: due }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    await placeHabit(id, '10:00', { today: DAY })
+    const slot = await createSlot({ title: 'Afternoon', date: DAY, start: '12:30', minutes: 90 })
     const r = await render(<CalendarView mode="day" />)
     await waitFor(() => r.container.querySelector(`[data-block="${id}"]`) !== null, 'the placed block')
     layout(10 * 60, 30)
-    await drag(r.container.querySelector(`[data-block="${id}"]`)!, y(10 * 60 + 10), y(13 * 60 + 10))
+    await drag(r.container.querySelector(`[data-block="${id}"]`)!, y(10 * 60 + 10), y(11 * 60 + 10))
+    await waitFor(async () => movedTimes(await db.habitInstances.toArray(), DAY)(id, '') === '11:00', 'moved on the grid')
+    vi.restoreAllMocks()
+    layout(11 * 60, 30)
+    document.elementFromPoint = () => r.container.querySelector(`[data-drop-slot="${slot.id}"]`)
+    await drag(r.container.querySelector(`[data-block="${id}"]`)!, y(11 * 60 + 10), y(13 * 60 + 10))
     await waitFor(async () => movedTimes(await db.habitInstances.toArray(), DAY)(id, '') === '13:00', 'moved for today')
-    expect((await getTask(id))?.due?.time).toBeUndefined()
+    expect((await getTask(id))?.due).toEqual({ date: due })
+    await waitFor(() => !!r.container.querySelector(`[data-slot-habit="${id}"]`), 'the placement inside the slot')
+    expect(r.container.querySelector(`[data-block="${id}"], [data-projected^="proj:${id}:${DAY}"]`)).toBeNull()
+    expect((await db.tasks.toArray()).filter(task => task.series_id === id)).toHaveLength(0)
     await r.unmount()
   })
 })

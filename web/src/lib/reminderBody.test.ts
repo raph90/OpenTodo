@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { formatDate } from './dates'
 import { applyCatalog } from './i18n/catalog'
 import { reminderBody, tinyText } from './reminderBody'
 
@@ -21,5 +22,16 @@ describe('reminder notification body (arabic-rtl D5)', () => {
     expect(reminderBody(habit, at(21))).toBe('Today 21:00')
     expect(reminderBody({ ...habit, habit: false }, at(17))).toBe('Today 14:00')
     expect(reminderBody({ ...habit, due: { date: '2026-11-03' } }, at(17))).toBe('Today')
+  })
+
+  it.each([
+    [false, '14:00'],
+    [true, '21:00'],
+  ] as const)('uses the display day after a late delivery (habit: %s)', (habit, expectedTime) => {
+    const task = { habit, due: { date: '2026-11-03', time: '14:00' } }
+    const fireAt = new Date(2026, 10, 3, 21).getTime()
+    const displayAt = new Date(2026, 10, 4, 9).getTime()
+    const pastDate = formatDate('2026-11-03', 'compact', undefined, '2026-11-04')
+    expect(reminderBody(task, fireAt, displayAt)).toBe(`${pastDate} ${expectedTime}`)
   })
 })

@@ -363,7 +363,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         const task = taskMap.get(b.id)
         const block = day.blocks.get(b.id)
         if (!task || !block) return null
-        return <TaskBlock isToday={isToday} key={b.id} b={b} block={block} task={task} date={day.date} past={isPast} hue={hueOf(task)} selected={selectedId === b.id}
+        return <TaskBlock isToday={isToday} key={b.id} b={b} block={block} task={task} date={day.date} past={isPast} hue={hueOf(task)} selected={selectedId === (block.placement?.id ?? b.id)}
           dragging={draggingId === b.id} movesTo={replan?.movesTo.get(b.id)} onSelect={onSelect} onOpen={onOpen} onDragStart={onDragStart} />
       })}
 
@@ -376,7 +376,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
       ))}
 
       {day.layout.overflow.map((o) => (
-        <OverflowStack key={`${day.date}:${o.start}`} o={o} day={day} taskMap={taskMap} selectedId={selectedId} expanded={expanded} setExpanded={setExpanded}
+        <OverflowStack key={`${day.date}:${o.start}`} o={o} day={day} isToday={isToday} taskMap={taskMap} selectedId={selectedId} expanded={expanded} setExpanded={setExpanded}
           onSelect={onSelect} onOpen={onOpen} onDragStart={onDragStart} />
       ))}
 
@@ -417,11 +417,12 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
   const lines = blockTitleLines(height)
   // A habit's block: its menu (fork: habit-calendar-menu) on a long press, a right-click or the keyboard;
   // a tap or double-click opens the habit.
-  const habit = useHabitBlockMenu(task)
+  const habit = useHabitBlockMenu(task, block.placement)
+  const selectionId = block.placement?.id ?? b.id
   return (
     <>
     <div data-drag-id="calendar-block"
-      data-cal-id={b.id}
+      data-cal-id={selectionId}
       data-block={b.id}
       data-overlap={b.overlap || undefined}
       data-estimated={block.estimated || undefined}
@@ -446,10 +447,10 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
         else if (e.clientY <= rect.top + zone) onDragStart(e, { taskId: b.id, kind: 'resize-start', blockEnd: block.start + (task.estimate_minutes || DEFAULT_BLOCK_MINUTES), blockDate: date })
         else onDragStart(e, { taskId: b.id, kind: 'move', grabOffset: e.clientY - rect.top })
       }}
-      onClick={(e) => tapTask(e, b.id, onSelect, onOpen)}
+      onClick={(e) => tapTask(e, selectionId, onSelect, onOpen)}
       // A finger's still long press on a habit opens its menu where the finger lifts (calendar-open-fixes).
       onPointerUp={habit.handlers ? (e) => { if (stillHold(e)) habit.handlers.openAt(e.clientX, e.clientY) } : undefined}
-      onDoubleClick={() => onOpen(b.id)}
+      onDoubleClick={() => onOpen(selectionId)}
       // Filled, not outlined (surfaces-v2 D1): the project's soft fill, a hue edge, strong text; dashed edge without an estimate.
       className={`ui-block absolute z-raised ${task.completed_at ? '' : 'cursor-grab'} touch-manipulation overflow-hidden px-1.5 ${height < 20 ? 'py-0 text-hint leading-[10px]' : 'py-0.5 text-meta'} ${block.estimated ? '' : 'ui-block--dashed'} ${past || task.completed_at || movesTo !== undefined ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${ghost}`}
       style={{
@@ -490,7 +491,8 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
 }
 
 /** A "+N" marker of overlapping items and, while open, the list of them. */
-function OverflowStack({ o, day, taskMap, selectedId, expanded, setExpanded, onSelect, onOpen, onDragStart }: {
+function OverflowStack({ o, day, isToday, taskMap, selectedId, expanded, setExpanded, onSelect, onOpen, onDragStart }: {
+  isToday: boolean
   o: Overflow
   day: DayData
   taskMap: Map<string, Task>
@@ -542,15 +544,16 @@ function OverflowStack({ o, day, taskMap, selectedId, expanded, setExpanded, onS
             }
             const tk = taskMap.get(id)
             const blk = day.blocks.get(id)
+            const selectionId = blk?.placement?.id ?? id
             return (
               <li key={id}>
                 <button data-drag-id="calendar-overflow-task"
                   type="button"
-                  data-cal-id={id}
-                  onPointerDown={tk?.completed_at ? undefined : (e) => onDragStart(e, { taskId: id, kind: 'move' })}
-                  onClick={(e) => tapTask(e, id, onSelect, onOpen)}
-                  onDoubleClick={() => onOpen(id)}
-                  className={`flex w-full gap-1 truncate rounded-control px-1 py-0.5 text-start text-meta ${selectedId === id ? 'bg-selected-row' : 'hover:bg-hover'}`}
+                  data-cal-id={selectionId}
+                  onPointerDown={tk?.completed_at ? undefined : (e) => onDragStart(e, { taskId: id, kind: 'move', habitDate: tk?.habit && isToday ? day.date : undefined })}
+                  onClick={(e) => tapTask(e, selectionId, onSelect, onOpen)}
+                  onDoubleClick={() => onOpen(selectionId)}
+                  className={`flex w-full gap-1 truncate rounded-control px-1 py-0.5 text-start text-meta ${selectedId === selectionId ? 'bg-selected-row' : 'hover:bg-hover'}`}
                 >
                   <span className="text-hint tabular-nums text-muted">{blk ? formatTime(blk.start) : ''}</span>
                   <span dir="auto" className={`truncate ${tk?.completed_at ? 'line-through' : ''}`}>{tk?.title || t('Untitled')}</span>

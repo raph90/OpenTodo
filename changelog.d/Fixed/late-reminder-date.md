@@ -1,0 +1,1 @@
+- **Late reminders show the right date.** If a hidden tab delivers a reminder the next day, the notification shows the original date instead of “Today”. A habit reminder still shows its own scheduled time.

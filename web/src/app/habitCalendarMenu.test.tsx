@@ -13,8 +13,8 @@ import { habitExtraReminderId, habitReminderId } from '../lib/habitReminders'
 import { planTimesReminders } from '../lib/habitTimes'
 import { createTask, mutateMany, resetDeviceId, updateTask } from '../lib/ops'
 import { checkIn, skipToday } from '../lib/habitActions'
-import { checkInInstance } from '../lib/habitInstanceActions'
-import { click, flush, render, waitFor } from '../ui/test-utils'
+import { checkInInstance, placeHabit } from '../lib/habitInstanceActions'
+import { click, flush, render, type, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
 import { DEFAULT_SCALE } from '../lib/gridScale'
@@ -97,6 +97,30 @@ describe('The habit\'s own block', () => {
     await act(async () => { form.requestSubmit() })
     await waitFor(async () => (await db.tasks.get(occurrenceId(id, '2026-10-12')))?.due?.date === '2026-10-14', 'the moved record')
     expect((await db.tasks.get(id))?.recurrence).toBe('every day')
+    await r.unmount()
+  })
+
+  it('Move to… changes only the displayed time of an overdue placement', async () => {
+    const due = { date: '2026-10-10' }
+    const id = await habit({ due })
+    await placeHabit(id, '11:15')
+    const r = await render(<CalendarView mode="day" />)
+    await waitFor(() => !!r.container.querySelector(`[data-block="${id}"]`))
+    await rightClick(r.container.querySelector(`[data-block="${id}"]`)!)
+    await waitFor(() => !!item('move'))
+    await click(item('move')!)
+    await waitFor(() => !!document.querySelector('[data-move-occurrence]'))
+    const form = document.querySelector<HTMLFormElement>('[data-move-occurrence]')!
+    const date = form.querySelector<HTMLInputElement>('input[type=date]')!
+    const time = form.querySelector<HTMLInputElement>('input[type=time]')!
+    expect(date.value).toBe('2026-10-12')
+    expect(date.disabled).toBe(true)
+    expect(time.value).toBe('11:15')
+    await type(time, '13:45')
+    await act(async () => { form.requestSubmit() })
+    await waitFor(async () => (await db.habitInstances.get(instanceId(id, '2026-10-12', '')))?.moved_to === '13:45')
+    expect((await db.tasks.get(id))?.due).toEqual(due)
+    expect(await db.tasks.where('series_id').equals(id).count()).toBe(0)
     await r.unmount()
   })
 

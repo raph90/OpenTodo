@@ -1,0 +1,1 @@
+- **Inbox and Today scroll with your projects.** On tall desktop windows, scrolling the sidebar moves its destinations out of the way while the workspace and account controls stay visible.
