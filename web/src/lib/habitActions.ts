@@ -5,7 +5,7 @@
 // everything works offline and converges as ordinary field operations.
 import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { habitGoal, habitRule, habitStep, habitTarget, isGraduated, pieceFor, scheduled } from './habits'
+import { habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { lineageOf } from './lineage'
 import { occurrenceId, pieceId } from './ids'
@@ -344,14 +344,12 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const r = await changeAmount(seriesId, { add: habitStep(series) }, opts)
     return r ? { ...r, recordId: null } : null
   }
-  // A target habit's series moves past dates that only hold records, so it can stand on
-  // another day than today (#2648): the check-in then records today and leaves the series.
-  // Its entries scheduled for today go in the same batch (fork: habit-scheduled-entry).
   const today = opts.today ?? logicalToday()
   const now = opts.now ?? Date.now()
   // Changes that go with the check-in, in its batch (habit-times D3: the instance that keeps the day).
   const extra = opts.extra ?? []
-  if (series && habitTarget(series) && series.due && series.due.date !== today) {
+  // Extra check-ins leave the next scheduled day alone. Target habits also log today when overdue.
+  if (series && isOpenHabit(series) && series.due && (series.due.date > today || (habitTarget(series) && series.due.date < today))) {
     const rows = await lineageRows(seriesId)
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
     if (!changes) return null

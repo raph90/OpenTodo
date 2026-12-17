@@ -10,7 +10,7 @@ import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { checkIn, makeHabit, setPastDay, skipToday } from '../../lib/habitActions'
 import { habitExtraReminderId, habitReminderId } from '../../lib/habitReminders'
 import { applyReminderAction } from '../../lib/shellActions'
-import { checkInInstance, moveInstance, skipInstance } from '../../lib/habitInstanceActions'
+import { checkInFromReminder, checkInInstance, moveInstance, skipInstance } from '../../lib/habitInstanceActions'
 import { instanceId } from '../../lib/habitInstances'
 import { instanceReminderId, planTimesReminders } from '../../lib/habitTimes'
 import { mutateMany } from '../../lib/ops'
@@ -128,6 +128,20 @@ it('a target habit standing past an unkept today: its last instance still writes
   await updateTask(id, { habit: true, habit_target: 3, habit_period: 'week', habit_times: ['09:00', '13:00', '18:00'] })
   for (const time of ['09:00', '13:00', '18:00']) await checkInInstance(id, time, false, { today: T })
   expect((await db.tasks.get(occurrenceId(id, T)))?.completed_at).toBeTruthy()
+})
+
+it('the last reminder check-in of an extra day records that day and keeps Friday scheduled', async () => {
+  const thursday = '2026-11-12', friday = '2026-11-13'
+  const id = await createTask({ title: 'Run', due: { date: friday, time: '09:00' }, recurrence: 'every mon, fri' })
+  await updateTask(id, { habit: true, habit_times: ['09:00', '13:00'] })
+  await checkInInstance(id, '09:00', false, { today: thursday })
+  const result = await checkInFromReminder(id, habitExtraReminderId(id, 1), { today: thursday })
+  expect((await db.tasks.get(occurrenceId(id, thursday)))?.completed_at).toBeTruthy()
+  expect(await db.tasks.get(occurrenceId(id, friday))).toBeUndefined()
+  expect((await db.tasks.get(id))?.due).toEqual({ date: friday, time: '09:00' })
+  await undoBatch(result!.entry!.id)
+  expect((await db.tasks.get(occurrenceId(id, thursday)))?.deleted_at).toBeTruthy()
+  expect((await db.tasks.get(id))?.due?.date).toBe(friday)
 })
 
 it('a moved instance gets a one-off reminder; checking it in takes it back (habit-times D5)', async () => {

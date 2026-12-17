@@ -272,9 +272,11 @@ describe('habits-polish', () => {
     expect(title.textContent).toBe(long)
     const early = document.querySelector<HTMLElement>(`[data-check-in="${run}"]`)!
     expect(early.dataset.later).toBe('true')
-    expect(early.getAttribute('aria-label')).toBe('Check in Run early (Friday 13 November)')
+    expect(early.getAttribute('aria-label')).toBe('Check in Run early (Wednesday 11 November)')
     await click(early)
-    await waitFor(async () => !!(await db.tasks.get(occurrenceId(run, '2026-11-13')))?.completed_at, 'checked in early')
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(run, '2026-11-11')))?.completed_at, 'checked in today')
+    expect((await db.tasks.get(run))?.due?.date).toBe('2026-11-13')
+    expect(await db.tasks.get(occurrenceId(run, '2026-11-13'))).toBeUndefined()
     await r.unmount()
   })
 

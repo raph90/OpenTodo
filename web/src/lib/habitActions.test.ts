@@ -305,12 +305,30 @@ describe('a target habit whose series stands past today (#2648)', () => {
     expect(targetThread((await db.tasks.get(id))!, await lineageRows(id), TODAY)?.count).toBe(1)
   })
 
-  it('a habit without a target still checks in its current occurrence early', async () => {
-    const id = await habit('Read', 'every day', '2026-10-15')
-    expect(checkStateOf((await db.tasks.get(id))!, await lineageRows(id), TODAY)).toBe('later')
-    await checkIn(id, false, { today: TODAY })
-    expect((await db.tasks.get(occurrenceId(id, '2026-10-15')))?.completed_at).not.toBeNull()
-    expect((await db.tasks.get(occurrenceId(id, TODAY)))).toBeUndefined()
+  it.each([false, true])('records an extra Monday/Friday check-in on Thursday, not Friday (tiny: %s)', async (tiny) => {
+    const thursday = '2026-10-15', friday = '2026-10-16'
+    const id = await habit('Run', 'every mon, fri', friday)
+    const result = await checkIn(id, tiny, { today: thursday })
+    expect(result?.recordId).toBe(occurrenceId(id, thursday))
+    expect(await db.tasks.get(occurrenceId(id, thursday))).toMatchObject({ tiny, completed_at: expect.any(Number) })
+    expect(await db.tasks.get(occurrenceId(id, friday))).toBeUndefined()
+    expect((await db.tasks.get(id))!.due?.date).toBe(friday)
+    await setPastDay(id, '2026-10-12', 'done', Date.now(), thursday)
+    await undoBatch(result!.entry!.id)
+    expect((await db.tasks.get(occurrenceId(id, thursday)))?.deleted_at).toBeTruthy()
+    expect((await db.tasks.get(occurrenceId(id, '2026-10-12')))?.completed_at).toBeTruthy()
+    expect((await db.tasks.get(id))!.due?.date).toBe(friday)
+  })
+
+  it('an extra amount reaching its target records Thursday without consuming Friday', async () => {
+    const id = await habit('Water', 'every mon, fri', '2026-10-16')
+    await updateTask(id, { habit_amount: 1, habit_step: 1 })
+    const result = await checkIn(id, false, { today: '2026-10-15' })
+    expect((await db.tasks.get(occurrenceId(id, '2026-10-15')))?.completed_at).toBeTruthy()
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-16')
+    await undoBatch(result!.entry!.id)
+    expect((await db.tasks.get(occurrenceId(id, '2026-10-15')))?.deleted_at).toBeTruthy()
+    expect((await db.habitTallies.toArray()).filter((row) => !row.deleted_at && row.count)).toHaveLength(0)
   })
 })
 
