@@ -5412,6 +5412,7 @@
     "web/src/app/goals/StatPage.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx",
+    "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/notes/NoteRow.tsx",
     "web/src/app/task-detail/CommentsTab.tsx",
     "web/src/app/task-detail/TaskActionsMenu.tsx",
@@ -6251,6 +6252,9 @@
   "Earlier conversations on this device": [
     "web/src/app/assistant/AssistantPanelBody.tsx"
   ],
+  "Earlier log": [
+    "web/src/app/habits/activities/ActivityPage.tsx"
+  ],
   "Earlier versions": [
     "web/src/app/WhatsNew.tsx"
   ],
@@ -6322,6 +6326,9 @@
   ],
   "Edit link": [
     "web/src/app/LinkDialog.tsx"
+  ],
+  "Edit log for {title}": [
+    "web/src/app/habits/activities/LogDialog.tsx"
   ],
   "Edit measure": [
     "web/src/app/goals/MeasureForm.tsx"
@@ -16180,6 +16187,9 @@
   "Removed label": [
     "web/src/app/RuleEditor.tsx"
   ],
+  "Removed log for {title}": [
+    "web/src/lib/activityActions.ts"
+  ],
   "Removed the effect": [
     "web/src/lib/activityActions.ts"
   ],
@@ -23122,6 +23132,9 @@
   ],
   "Updated": [
     "web/src/app/ProjectsTable.tsx"
+  ],
+  "Updated log for {title}": [
+    "web/src/lib/activityActions.ts"
   ],
   "Updated {n} h ago": [
     "web/src/app/routines/RunHistory.tsx"
