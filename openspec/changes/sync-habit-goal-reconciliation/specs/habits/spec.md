@@ -1,5 +1,12 @@
 ## ADDED Requirements
 
+### Requirement: Search for measures to link
+The habit editor SHALL show preset fields only for linked measures and offer a searchable picker for eligible, unlinked measures. Selecting or removing a measure SHALL change only the editor draft until saved.
+
+#### Scenario: Choose from a large collection
+- **WHEN** a person searches for a measure by part of its name and selects it
+- **THEN** it appears once beside its optional preset, and already linked or automatic measures are not offered
+
 ### Requirement: Add an amount with optional linked readings
 For an amount habit that asks how much, the check-in SHALL offer one form for the amount and its eligible linked readings on every addition. Linked readings SHALL be optional and independent of the amount and each other. Saving valid input SHALL record the addition and supplied readings with one Undo and no follow-up prompt. Cancel or invalid input SHALL write nothing. The form SHALL expose only authorized measures. Offline writes SHALL converge and replay without duplicating readings.
 

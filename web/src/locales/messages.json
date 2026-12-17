@@ -1372,6 +1372,9 @@
   "Add location": [
     "web/src/app/locations/PlacesView.tsx"
   ],
+  "Add measure": [
+    "web/src/app/habits/HabitMeasureFields.tsx"
+  ],
   "Add new tasks": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -16322,6 +16325,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatParts.tsx",
+    "web/src/app/habits/HabitMeasureFields.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
