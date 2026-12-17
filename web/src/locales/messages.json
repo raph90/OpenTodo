@@ -3807,7 +3807,8 @@
   ],
   "Choose today or an earlier day": [
     "web/src/app/goals/MeasurePage.tsx",
-    "web/src/app/habits/activities/LogDialog.tsx"
+    "web/src/app/habits/activities/LogDialog.tsx",
+    "web/src/lib/habitReadingActions.ts"
   ],
   "Choose what moves it…": [
     "web/src/app/goals/StatEffectsEditor.tsx"
@@ -6741,6 +6742,11 @@
   ],
   "Enter a title.": [
     "web/src/app/assistant/ItemEditor.tsx"
+  ],
+  "Enter a valid reading for {title}": [
+    "web/src/app/habits/HabitMeasureFields.tsx",
+    "web/src/app/habits/HabitReadingDialog.tsx",
+    "web/src/lib/habitReadingActions.ts"
   ],
   "Enter a valid redirect address: the exact address, starting with https://, without wildcards.": [
     "web/src/lib/i18n/errors.ts"
@@ -11009,6 +11015,9 @@
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx"
+  ],
+  "Measures at check-in": [
+    "web/src/app/habits/HabitMeasureFields.tsx"
   ],
   "Measuring…": [
     "web/src/app/themes/ContrastPanel.tsx",
@@ -15855,6 +15864,12 @@
     "web/src/app/AuditPanel.tsx",
     "web/src/lib/settingsCopy.ts"
   ],
+  "Record measures": [
+    "web/src/app/habits/HabitReadingDialog.tsx"
+  ],
+  "Recorded measure readings": [
+    "web/src/lib/habitReadingActions.ts"
+  ],
   "Recording": [
     "web/src/app/editorCommands.ts"
   ],
@@ -17061,6 +17076,7 @@
     "web/src/app/goals/StatForm.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
+    "web/src/app/habits/HabitReadingDialog.tsx",
     "web/src/app/habits/activities/ActivityForm.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/locations/LocationEditor.tsx",
@@ -18451,6 +18467,7 @@
     "web/src/app/TriageView.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/HabitReadingDialog.tsx",
     "web/src/app/review/ProjectWalk.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
@@ -19233,6 +19250,12 @@
   ],
   "Suggested next steps": [
     "web/src/app/assistant/blocks/FollowupChips.tsx"
+  ],
+  "Suggested value (optional)": [
+    "web/src/app/habits/HabitMeasureFields.tsx"
+  ],
+  "Suggested value for {title}": [
+    "web/src/app/habits/HabitMeasureFields.tsx"
   ],
   "Suggestions": [
     "web/src/app/notes/NoteSearchField.tsx",
@@ -21431,6 +21454,9 @@
   ],
   "This list is public: anyone with the link can see it and tick items.": [
     "web/src/app/PublicListScreen.tsx"
+  ],
+  "This measure is no longer linked to the habit.": [
+    "web/src/lib/habitReadingActions.ts"
   ],
   "This message will not appear again. You can open it from Settings → About.": [
     "web/src/app/WelcomeDialog.tsx"

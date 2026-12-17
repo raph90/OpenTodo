@@ -1185,7 +1185,8 @@ var Schema = map[string]map[string]Field{
 		// A holding action of a measured stat (OpenSpec change stats-measured,
 		// D1): it stops the stat fading for 7 days; its amount is 0.
 		"holds":  {Kind: kBool, Default: `false`},
-		"weight": {Kind: kNumber, Default: `0`}, // A stat member in a composite.
+		"weight": {Kind: kNumber, Default: `0`},            // A stat member in a composite.
+		"preset": {Kind: kNullableNumber, Default: `null`}, // Suggested reading for a habit-to-measure link.
 	},
 	// stat: something to maintain, a level from 0 to 100 (OpenSpec change
 	// stats, D1), moved by effects and drifting back to its baseline. Levels are

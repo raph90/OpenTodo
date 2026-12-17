@@ -82,3 +82,28 @@ func TestGoalIsPersonalAndConverges(t *testing.T) {
 		t.Fatalf("goal = %v", e)
 	}
 }
+
+func TestHabitMeasureLinksStayPersonal(t *testing.T) {
+	f := newSharing(t)
+	f.add("alice", "bob", "editor")
+	f.apply("alice", "A", f.op("task", "t1", "habit", `true`))
+	for _, id := range []string{"weight", "training"} {
+		result := f.apply("alice", "A",
+			f.op("effect", "link-"+id, "source_kind", `"habit"`),
+			f.op("effect", "link-"+id, "source_id", `"t1"`),
+			f.op("effect", "link-"+id, "target_kind", `"measure"`),
+			f.op("effect", "link-"+id, "target_id", `"`+id+`"`),
+			f.op("effect", "link-"+id, "preset", `30`),
+			f.op("goal_metric_entry", "entry-"+id, "measure_id", `"`+id+`"`),
+		)
+		if result.Applied != 6 {
+			t.Fatalf("habit measure ops: %+v", result)
+		}
+	}
+	ops, _ := f.pullAll("bob", "B", 0)
+	for _, o := range ops {
+		if o.Entity == "effect" || o.Entity == "goal_metric_entry" {
+			t.Fatalf("project editor received a private %s op", o.Entity)
+		}
+	}
+}

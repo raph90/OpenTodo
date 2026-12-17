@@ -6,6 +6,7 @@ import { ROUTE_FEATURES } from './screens'
 import { useHabitsEnabled } from '../lib/habitPrefs'
 import { resettable } from '../lib/moduleState'
 import { useHabitForm } from './habits/habitFormStore'
+import { habitReadingRequest } from '../lib/habitReadingStore'
 import { useLogActivityOpen } from './habits/activities/logActivityStore'
 import { useNoteComposer } from './notes/noteComposer'
 import { takeRecordLaunch, useVoiceNote } from './notes/voiceNote'
@@ -154,6 +155,7 @@ const FirstRunGuide = lazy(() => import('./FirstRun').then((m) => ({ default: m.
 const HabitsScreen = lazy(() => import('./habits/HabitsScreen'))
 const GoalsScreen = lazy(() => import('./goals/GoalsScreen'))
 const HabitFormHost = lazy(() => import('./habits/HabitForm'))
+const HabitReadingDialog = lazy(() => import('./habits/HabitReadingDialog'))
 const LogActivityHost = lazy(() => import('./habits/activities/LogActivityHost'))
 const NoteComposerDialog = lazy(() => import('./notes/NoteComposerDialog'))
 const VoiceNoteDialog = lazy(() => import('./notes/VoiceNoteDialog'))
@@ -377,6 +379,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
   // Off means off (habits-home D2, daily-notes D5): `g Shift+H` and `g j` do nothing unless Habits or Daily notes is on.
   const habitsOn = useHabitsEnabled(), dailyOn = useUserPrefsRow()?.daily_notes === true
   const habitForm = useHabitForm()
+  const habitReading = habitReadingRequest.use()
   const logActivityOpen = useLogActivityOpen()
   useShortcutScope('global', {
     'go.inbox': go({ view: 'inbox' }), 'go.today': go({ view: 'today' }), 'go.upcoming': go({ view: 'upcoming' }), 'go.someday': go({ view: 'someday' }),
@@ -524,6 +527,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       {/* The start guide after it (first-run "Three-step first run"); never a row of the list. */}
       {!consentPending && <PanelBoundary><Suspense fallback={null}><FirstRunGuide user={user} /></Suspense></PanelBoundary>}
       {habitForm && <PanelBoundary><Suspense fallback={null}><HabitFormHost /></Suspense></PanelBoundary>}
+      {habitReading && <PanelBoundary><Suspense fallback={null}><HabitReadingDialog key={habitReading.submission} request={habitReading} /></Suspense></PanelBoundary>}
       {logActivityOpen && <PanelBoundary><Suspense fallback={null}><LogActivityHost /></Suspense></PanelBoundary>}
       <NoteComposerHost />
       {/* The g … spotlight (shortcut-spotlight): shown after a hesitation, never focused. */}

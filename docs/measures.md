@@ -27,6 +27,8 @@ Each measure shows its value, its change over the period and a small chart of it
 
 Your habits' numbers appear under **From habits** once a goal reads one: a habit's streak, strength, kept rate over 4 weeks, and its amount or value. OpenTodo computes them from your check-ins, so they have no input.
 
+To enter a reading on an existing measure when you complete a [habit](habits.md), link it under **Measures at check-in** in the habit editor. A read measure records the value; a counted measure adds the amount. Both appear in measure history. Automatic measures do not accept these readings.
+
 ## A measure's page
 
 Type a reading in the measure's terms (`81.6`, `£50`, `7h 20m`, `40%`), with a day up to today and an optional note. The page shows the value and its change over 4 weeks, the goals that read it, a chart of the last 90 days and every reading. **Edit** on a reading corrects or deletes it; a deleted reading or measure comes back with **Undo**. Deleting a measure hides its readings from the goals that read it.

@@ -57,7 +57,7 @@ The menu includes **Edit**, **Graduate**, **Open as a task**, **Stop tracking as
 - **How did it go?** After a check-in, one line opens under it; `Enter` keeps it as the day's note. On a touch screen it is **Add a note** first.
 - **A past day**: choose it in the month history, then **Note**. **Check-ins** lists noted days, newest first.
 
-Day notes are ordinary task notes: [linked](note-links.md), searchable, offline. Habits can also [log a number](habit-targets.md#log-a-number).
+Day notes are ordinary task notes: [linked](note-links.md), searchable, offline. Habits can also [log a number](habit-targets.md#log-a-number) or [record measures](measures.md) with optional presets.
 
 ## Start a habit
 
