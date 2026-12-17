@@ -8608,6 +8608,9 @@
   "Group role on a project changed": [
     "web/src/app/auditFormat.ts"
   ],
+  "Group values by day or week, then average the results.": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
   "Group · {n, plural, one {# person} other {# people}}": [
     "web/src/app/task-detail/MentionOption.tsx"
   ],
@@ -22622,6 +22625,9 @@
     "web/src/app/goals/GoalForm.tsx"
   ],
   "Total (adds up)": [
+    "web/src/app/goals/GoalForm.tsx"
+  ],
+  "Total adds the values in each day or week. Average divides that total by the number of values.": [
     "web/src/app/goals/GoalForm.tsx"
   ],
   "Total per account": [
