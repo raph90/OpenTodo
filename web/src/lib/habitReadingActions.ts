@@ -16,7 +16,7 @@ async function readingFields(seriesId: string) {
 
 export async function offerReadings(seriesId: string, submission: string, date: string) {
   const fields = await readingFields(seriesId)
-  if (fields.length) habitReadingRequest.set({ submission, seriesId, fields, date, now: Date.now() })
+  if (fields.length) habitReadingRequest.enqueue({ submission, seriesId, fields, date, now: Date.now() })
 }
 
 export async function saveHabitReadings(seriesId: string, submission: string, date: string, values: ReadingValue[], now: number) {

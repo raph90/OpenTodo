@@ -9,4 +9,13 @@ export interface ReadingRequest {
   now: number
 }
 
-export const habitReadingRequest = createStore<ReadingRequest | null>('habit readings', null)
+const pending = createStore<readonly ReadingRequest[]>('habit readings', [])
+
+export const habitReadingRequest = {
+  get: () => pending.get()[0] ?? null,
+  use: () => pending.use()[0] ?? null,
+  enqueue: (request: ReadingRequest) => pending.update((items) =>
+    items.some((item) => item.submission === request.submission) ? items : [...items, request]),
+  finish: (submission: string) => pending.update((items) =>
+    items[0]?.submission === submission ? items.slice(1) : items),
+}

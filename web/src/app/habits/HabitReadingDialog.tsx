@@ -11,7 +11,7 @@ export default function HabitReadingDialog({ request }: { request: ReadingReques
   const [text, setText] = useState<Record<string, string>>(() => Object.fromEntries(request.fields.map(({ measure, preset }) => [measure.id, String(preset ?? '')])))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const close = () => habitReadingRequest.set(null)
+  const close = () => habitReadingRequest.finish(request.submission)
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy) return

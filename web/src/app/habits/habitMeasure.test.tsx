@@ -140,6 +140,10 @@ describe('linked measures', () => {
     await checkInWithUndo(habit!.id, false)
     const first = habitReadingRequest.get()!
     await checkInWithUndo(habit!.id, false)
+    expect(habitReadingRequest.get()?.submission).toBe(first.submission)
+    const sheet = await render(<HabitReadingDialog request={first} />)
+    await click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Skip')!)
+    await sheet.unmount()
     expect(habitReadingRequest.get()?.fields[0].measure.id).toBe(id)
     expect(habitReadingRequest.get()?.submission).not.toBe(first.submission)
     expect(await db.goalMetricEntries.count()).toBe(0)
@@ -150,7 +154,11 @@ describe('linked measures', () => {
     const habit = await createHabit({ title: 'Practice', rule: 'every day', part: null, tiny: '', anchor: '',
       target: { count: 2, period: 'week' }, measureLinks: [{ id, preset: null }] })
     await checkInWithUndo(habit!.id, false)
-    expect(habitReadingRequest.get()?.date).toBe('2026-11-11')
+    const first = habitReadingRequest.get()!
+    expect(first.date).toBe('2026-11-11')
+    const sheet = await render(<HabitReadingDialog request={first} />)
+    await click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Skip')!)
+    await sheet.unmount()
     vi.setSystemTime(new Date(2026, 10, 12, 12, 0))
     await checkInWithUndo(habit!.id, false)
     expect(habitReadingRequest.get()?.date).toBe('2026-11-12')

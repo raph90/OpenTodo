@@ -113,6 +113,12 @@
           "position": {
             "type": "number"
           },
+          "preset": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "source_id": {
             "type": "string"
           },
@@ -12288,6 +12294,7 @@
                       "holds": false,
                       "id": "00000000-0000-4000-8000-000000000001",
                       "position": 1,
+                      "preset": 1,
                       "source_id": "00000000-0000-4000-8000-000000000001",
                       "source_kind": "example",
                       "target_id": "00000000-0000-4000-8000-000000000001",
@@ -12366,6 +12373,12 @@
                   },
                   "position": {
                     "type": "number"
+                  },
+                  "preset": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   },
                   "source_id": {
                     "type": "string"
@@ -12484,6 +12497,7 @@
                   "holds": false,
                   "id": "00000000-0000-4000-8000-000000000001",
                   "position": 1,
+                  "preset": 1,
                   "source_id": "00000000-0000-4000-8000-000000000001",
                   "source_kind": "example",
                   "target_id": "00000000-0000-4000-8000-000000000001",
@@ -12534,6 +12548,7 @@
                 "deleted_at": 1794906000000,
                 "holds": false,
                 "position": 1,
+                "preset": 1,
                 "source_id": "00000000-0000-4000-8000-000000000001",
                 "source_kind": "example",
                 "target_id": "00000000-0000-4000-8000-000000000001",
@@ -12567,6 +12582,12 @@
                   },
                   "position": {
                     "type": "number"
+                  },
+                  "preset": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   },
                   "source_id": {
                     "type": "string"
@@ -12608,6 +12629,7 @@
                   "holds": false,
                   "id": "00000000-0000-4000-8000-000000000001",
                   "position": 1,
+                  "preset": 1,
                   "source_id": "00000000-0000-4000-8000-000000000001",
                   "source_kind": "example",
                   "target_id": "00000000-0000-4000-8000-000000000001",
