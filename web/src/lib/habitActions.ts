@@ -5,7 +5,7 @@
 // everything works offline and converges as ordinary field operations.
 import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { habitGoal, habitRule, habitStep, habitTarget, isGraduated, pieceFor, scheduled } from './habits'
+import { habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { lineageOf } from './lineage'
 import { occurrenceId, pieceId } from './ids'
@@ -30,7 +30,7 @@ import { relativeFireAt } from './reminderTime'
 import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
 import { withTallyLock } from './tallyLock'
-import { linkChanges, type MeasureLinkEdit } from './habitMeasureLinks'
+import { linkChanges, type MeasureLinkEdit, type ReadingValue } from './habitMeasureLinks'
 
 /** The last date the rule schedules before `today`, within a year; null when none. */
 function lastScheduledBefore(series: Task, today: string): string | null {
@@ -110,7 +110,7 @@ export interface HabitInput {
   /** Times per week or month (habit-targets D1), with the rule every day; null for none; left out keeps the stored one. */
   target?: { count: number; period: 'week' | 'month' } | null
   /** A daily amount with its unit and step (habit-targets D2); null for none; left out keeps the stored one. */
-  amount?: { goal: number; unit: string; step: number } | null
+  amount?: { goal: number; unit: string; step: number; /** The check button asks how much (habit-ask-amount D1). */ ask?: boolean } | null
   /** A measured habit with its unit (habit-measure D5); null for none; left out keeps the stored one. Not with an amount. */
   measure?: { unit: string } | null
   /** Remind me at (habits-complete D6): "HH:MM" sets the due time and the reminder, null clears them, left out keeps both. */
@@ -269,6 +269,7 @@ function habitPatch(input: HabitInput): Record<string, unknown> {
     ...(input.amount !== undefined ? {
       habit_amount: input.amount && input.amount.goal > 0 ? input.amount.goal : 0,
       habit_unit: input.amount?.unit.trim() ?? '', habit_step: input.amount && input.amount.step > 0 ? input.amount.step : 1,
+      habit_ask: !!input.amount?.ask,
     } : {}),
     // After the amount, so a measure's unit is the one written (habit-measure D5).
     ...(input.measure !== undefined ? { habit_measure: !!input.measure && !(input.amount && input.amount.goal > 0), ...(input.measure ? { habit_unit: input.measure.unit.trim() } : {}) } : {}),
@@ -327,6 +328,12 @@ async function apply(changes: Change[], label: string) {
 /** One batch of changes with an Undo offer (habit-times D4: an instance's own write). */
 export { apply as applyChanges }
 
+/** Whether the habit's check button asks how much to add (habit-ask-amount D1): an amount habit with `habit_ask`. */
+export async function asksAmount(seriesId: string): Promise<boolean> {
+  const series = await db.tasks.get(seriesId)
+  return !!series?.habit_ask && habitGoal(series) > 0
+}
+
 /**
  * Check in the current occurrence (D5): completes it exactly as completing the task does; `tiny` logs the tiny version.
  * An amount habit adds its step to today instead (habit-targets D2), checking in once the amount is reached.
@@ -337,14 +344,12 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const r = await changeAmount(seriesId, { add: habitStep(series) }, opts)
     return r ? { ...r, recordId: null } : null
   }
-  // A target habit's series moves past dates that only hold records, so it can stand on
-  // another day than today (#2648): the check-in then records today and leaves the series.
-  // Its entries scheduled for today go in the same batch (fork: habit-scheduled-entry).
   const today = opts.today ?? logicalToday()
   const now = opts.now ?? Date.now()
   // Changes that go with the check-in, in its batch (habit-times D3: the instance that keeps the day).
   const extra = opts.extra ?? []
-  if (series && habitTarget(series) && series.due && series.due.date !== today) {
+  // Extra check-ins leave the next scheduled day alone. Target habits also log today when overdue.
+  if (series && isOpenHabit(series) && series.due && (series.due.date > today || (habitTarget(series) && series.due.date < today))) {
     const rows = await lineageRows(seriesId)
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
     if (!changes) return null
@@ -375,22 +380,34 @@ function scheduledToday(rows: readonly Task[], today: string, recordId: string, 
     .map((x) => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } }))
 }
 
+interface AmountOptions {
+  now?: number
+  today?: string
+  date?: string
+  readings?: { submission: string; values: readonly ReadingValue[] }
+}
+
 /** Add to, subtract from or set a day's amount (habit-targets D2) with an Undo offer. */
-export function changeAmount(seriesId: string, how: AmountChange, opts: { now?: number; today?: string; date?: string } = {}) {
+export function changeAmount(seriesId: string, how: AmountChange, opts: AmountOptions = {}) {
   return withTallyLock(() => changeAmountNow(seriesId, how, opts))
 }
 
-async function changeAmountNow(seriesId: string, how: AmountChange, opts: { now?: number; today?: string; date?: string }) {
+async function changeAmountNow(seriesId: string, how: AmountChange, opts: AmountOptions) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const today = opts.today ?? logicalToday()
   const rows = await lineageRows(seriesId)
   const ids = lineageOf(series, rows).map((p) => p.task.id)
   const tallies = await db.habitTallies.where('series_id').anyOf(ids).toArray()
-  const plan = planAmount(series, rows, tallies, opts.date ?? today, how, await getDeviceId(), opts.now ?? Date.now(), today)
+  const now = opts.now ?? Date.now()
+  const date = opts.date ?? today
+  const plan = planAmount(series, rows, tallies, date, how, await getDeviceId(), now, today)
   if (!plan) return null
   const unit = series.habit_unit ?? ''
-  return apply(plan.changes, unit ? t('{amount} of {goal} {unit}', { amount: plan.amount, goal: plan.goal, unit }) : t('{amount} of {goal}', { amount: plan.amount, goal: plan.goal }))
+  const linked = opts.readings?.values.length ? await (await import('./habitReadingActions')).validatedReadingChanges(
+    seriesId, opts.readings.submission, date, opts.readings.values, now,
+  ) : []
+  return apply([...plan.changes, ...linked], unit ? t('{amount} of {goal} {unit}', { amount: plan.amount, goal: plan.goal, unit }) : t('{amount} of {goal}', { amount: plan.amount, goal: plan.goal }))
 }
 
 /** Set a past day (D6) with an Undo offer. */

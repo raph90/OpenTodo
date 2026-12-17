@@ -43,7 +43,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
   onOpen: (id: string) => void
   onDragStart: DragStart
 }) {
-  const pxm = useGridScale()
+  const pxPerMin = useGridScale()
   const [open, setOpen] = useState(false)
   const [editTitle, setEditTitle] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
@@ -57,8 +57,8 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
     setOpen(true)
   }, [request, view.slot.id])
 
-  const top = b.start * pxm
-  const height = Math.max(MIN_BLOCK_MINUTES * pxm, (Math.min(b.end, DAY_MINUTES) - b.start) * pxm)
+  const top = b.start * pxPerMin
+  const height = Math.max(MIN_BLOCK_MINUTES * pxPerMin, (Math.min(b.end, DAY_MINUTES) - b.start) * pxPerMin)
   const rows = [...view.open, ...view.done]
   const room = Math.max(0, Math.floor((height - HEAD_PX - 2) / ROW_PX))
   const total = rows.length + habits.length

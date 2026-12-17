@@ -17,7 +17,7 @@ import { checkInInstance } from '../lib/habitInstanceActions'
 import { click, flush, render, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
-import { PX_PER_MIN } from './calendar/grid'
+import { DEFAULT_SCALE } from '../lib/gridScale'
 import { resetPanel } from './panel'
 import { setCalendarProjections } from './calendar/projectionSwitches'
 import { openedTask, resetTaskPage } from './taskPage.testkit'
@@ -134,7 +134,7 @@ describe('The habit\'s own block', () => {
   it('a finger\'s still hold opens the menu where it lifts and moves nothing (calendar-open-fixes)', async () => {
     const id = await habit()
     const r = await week(id)
-    const top = (min: number) => min * PX_PER_MIN
+    const top = (min: number) => min * DEFAULT_SCALE
     // A grid whose column has scrolled an hour since the press: a drop on release would move the habit to 19:00.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const box = (t: number, h: number) => ({ top: t, bottom: t + h, height: h, left: 0, right: 100, width: 100, x: 0, y: t, toJSON() {} }) as DOMRect
@@ -276,7 +276,7 @@ describe('A habit\'s instance blocks', () => {
     })
     await act(async () => { form.requestSubmit() })
     await waitFor(async () => (await record(id, '13:00'))?.moved_to === '15:00', 'the moved instance')
-    await waitFor(() => block(id, '13:00')?.style.top === `${15 * 60 * PX_PER_MIN}px`, 'the block at its new time')
+    await waitFor(() => block(id, '13:00')?.style.top === `${15 * 60 * DEFAULT_SCALE}px`, 'the block at its new time')
     await r.unmount()
   })
 
@@ -362,7 +362,7 @@ describe('A habit\'s instance blocks', () => {
   })
 
   describe('a drag', () => {
-    const y = (minutes: number) => minutes * PX_PER_MIN
+    const y = (minutes: number) => minutes * DEFAULT_SCALE
     function layout(start: number, over: string) {
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
         const box = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON() {} }) as DOMRect

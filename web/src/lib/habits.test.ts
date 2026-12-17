@@ -206,3 +206,14 @@ it('does not offer Clear for a synthetic completion on an earlier piece', () => 
   expect(day.state).toBe('done')
   expect(day.clearOnly).toBeUndefined()
 })
+
+describe('scheduled: every N months on a weekday of the month (month-interval-weekdays)', () => {
+  const rule = (text: string) => { const p = parseRule(text); if (!p.ok) throw new Error(p.error); return p.rule }
+  it('takes its months from the due date', () => {
+    const r = rule('every 6 months on the last weekday')
+    expect(scheduled(r, '2026-12-31', '2027-06-30')).toBe(true)
+    expect(scheduled(r, '2026-12-31', '2027-03-31')).toBe(false)
+    expect(scheduled(r, '2026-12-31', '2027-06-29')).toBe(false)
+    expect(scheduled(r, null, '2027-06-30')).toBe(false)
+  })
+})

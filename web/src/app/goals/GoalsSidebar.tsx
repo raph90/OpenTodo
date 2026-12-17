@@ -3,9 +3,8 @@
 // their goal and goals fold (fork: goals-sidebar-tree), as the projects do.
 import { type KeyboardEvent, useMemo, useState } from 'react'
 import { inlineKey } from '../../lib/direction'
-import { buildGoalTree, toggleCollapsedGoal, useCollapsedGoals, type GoalNode } from '../../lib/goalTree'
+import { goalTreeRows, toggleCollapsedGoal, useCollapsedGoals, type GoalTreeRow } from '../../lib/goalTree'
 import { t } from '../../lib/i18n'
-import { flattenTree } from '../../lib/tree'
 import { Icon, SidebarGroup, SidebarGroupAction, SidebarItem } from '../../ui'
 import { navigate, type Route } from '../router'
 import { MAX_INDENT } from '../TaskRow'
@@ -26,21 +25,20 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
   const openId = route.view === 'goals' ? route.id : undefined
   const folded = useCollapsedGoals() ?? EMPTY
   const [creating, setCreating] = useState(false)
-  const tree = useMemo(() => buildGoalTree(model.open), [model.open])
-  const rows = useMemo(() => flattenTree(tree.roots, (id) => folded.has(id)), [tree, folded])
+  const rows = useMemo(() => goalTreeRows(model.open, folded, openId), [model.open, folded, openId])
 
   /** Left folds (or climbs to the parent), Right unfolds (or descends to the first subgoal), as on project rows. */
-  function onRowKey(e: KeyboardEvent<HTMLButtonElement>, n: GoalNode) {
+  function onRowKey(e: KeyboardEvent<HTMLButtonElement>, n: GoalTreeRow) {
     const k = inlineKey(e)
     if (k !== 'ArrowLeft' && k !== 'ArrowRight') return
     e.preventDefault()
     e.stopPropagation()
-    const has = n.children.length > 0
+    const has = n.parent
     if (k === 'ArrowLeft') {
-      if (has && !folded.has(n.id)) void toggleCollapsedGoal(n.id, true)
-      else focusRow(n.parent)
-    } else if (has && folded.has(n.id)) void toggleCollapsedGoal(n.id, false)
-    else if (has) focusRow(n.children[0].id)
+      if (has && !n.folded) void toggleCollapsedGoal(n.goal.id, true)
+      else focusRow(n.goal.parent_id)
+    } else if (has && n.folded) void toggleCollapsedGoal(n.goal.id, false)
+    else if (has) focusRow(rows[rows.indexOf(n) + 1]?.goal.id ?? null)
   }
 
   return (
@@ -50,21 +48,21 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
         actions={<SidebarGroupAction onClick={() => setCreating(true)} aria-label={t('New goal')} data-sidebar-new-goal><Icon name="plus" size="xs" /></SidebarGroupAction>}>
           <ul role="tree">
             {rows.map((n) => {
-              const g = n.item
+              const g = n.goal
               const ev = model.evaluate(g, 'whole')
               const pct = `${Math.round(ev.progress * 100)}%`
-              const has = n.children.length > 0
-              const isFolded = folded.has(n.id)
+              const has = n.parent
+              const isFolded = n.folded
               const title = g.title || t('Untitled')
               const levels = collapsed ? 0 : Math.min(n.depth, MAX_INDENT)
               return (
-                <li key={n.id} role="treeitem" aria-level={n.depth + 1} aria-expanded={has ? !isFolded : undefined}
+                <li key={g.id} data-goal-row={g.id} role="treeitem" aria-level={n.depth + 1} aria-expanded={has ? !isFolded : undefined}
                   className="relative mb-0.5 flex items-center rounded-control" style={{ paddingInlineStart: collapsed ? 0 : `${levels * INDENT_REM}rem` }}>
                   {!collapsed && (
                     <span className="flex h-6 w-4 shrink-0 items-center justify-center pointer-coarse:w-9">
                       {has && (
-                        <button type="button" tabIndex={-1} aria-label={isFolded ? t('Expand {name}', { name: title }) : t('Collapse {name}', { name: title })}
-                          onClick={() => void toggleCollapsedGoal(n.id)}
+                        <button type="button" data-goal-fold={g.id} tabIndex={-1} aria-label={isFolded ? t('Expand {name}', { name: title }) : t('Collapse {name}', { name: title })}
+                          onClick={() => void toggleCollapsedGoal(n.goal.id)}
                           className="flex h-5 w-4 items-center justify-center rounded-chip text-meta text-faint hover:bg-sunken hover:text-muted dark:hover:bg-raised pointer-fine:-mx-1 pointer-fine:h-6 pointer-fine:w-6 pointer-coarse:-mx-1 pointer-coarse:-my-2.5 pointer-coarse:h-11 pointer-coarse:w-11">
                           <Icon name="chevron-right" size="xs" className={`transition-transform duration-(--duration-ui) ${isFolded ? '' : 'rotate-90'}`} />
                         </button>

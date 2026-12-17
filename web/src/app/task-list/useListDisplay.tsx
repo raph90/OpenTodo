@@ -3,17 +3,21 @@
 // display button (D2) and the switch back to manual order a drag or keyboard move makes
 // while another order is shown (D4), the `r` sequences that change the same options
 // from the keyboard (display-keys), and the built-in views' Reset (builtin-view-options D7).
+// `people`: how many others share a project with you; Today offers Group by Assignee with one or more.
 // `todayChanged`: Today keeps a day order, or Completed tasks differs from the mode's default; Reset clears both.
 import { useCallback, type ReactNode } from 'react'
-import { DISPLAY_KINDS, isBuiltinScope, isDefaultDisplay, listSortOptions, resetListDisplay, setListDisplay, type DisplayScope, type ListDisplay } from '../../lib/listDisplay'
+import { DISPLAY_KINDS, isBuiltinScope, isDefaultDisplay, listSortOptions, resetListDisplay, setListDisplay, useTodayTiles, type DisplayScope, type ListDisplay } from '../../lib/listDisplay'
 import type { RowLayout } from '../../lib/rowLayout'
 import type { FieldDef } from '../../lib/types'
 import { act } from '../actionError'
 import { DisplayPanel, DisplayPopover } from '../views/DisplayPanel'
+import { DESKTOP_HEADER_QUERY, useMediaQuery } from '../../ui'
 import { useDisplayKeys } from '../views/useDisplayKeys'
 import { setFoldWaiting, useFoldWaitingOn } from './waitingFoldStore'
 
-export function useListDisplay(display: ListDisplay | undefined, scope: DisplayScope | null, shown: boolean, sortFields: readonly FieldDef[], account: RowLayout, todayChanged = false): { control: ReactNode; panel: (lead: ReactNode, trigger?: ReactNode) => ReactNode; onReorder: () => void } {
+export function useListDisplay(display: ListDisplay | undefined, scope: DisplayScope | null, shown: boolean, sortFields: readonly FieldDef[], account: RowLayout, todayChanged = false, people = 0): { control: ReactNode; panel: (lead: ReactNode, trigger?: ReactNode) => ReactNode; onReorder: () => void; tilesShown: boolean } {
+  // Today's tiles (phone-today-tiles-option D1): shown unless this device hides them; Cards is offered on a phone's Today only.
+  const tiles = useTodayTiles(!useMediaQuery(DESKTOP_HEADER_QUERY) && scope?.kind === 'today')
   const kind = scope ? DISPLAY_KINDS[scope.kind] : null
   const sorts = scope && display ? listSortOptions(scope.kind) : []
   const otherOrder = !!display && sorts.includes('position') && !(display.sortBy === 'position' && display.sortDir === 'asc')
@@ -23,15 +27,17 @@ export function useListDisplay(display: ListDisplay | undefined, scope: DisplayS
   const on = display && scope && kind && shown
   // Collapse waiting steps lives on this device, not in the synced options (fork: hide-dependents).
   const foldWaiting = useFoldWaitingOn(scope)
+  // Group by Assignee only when you share a project with someone, or while it is chosen (group-by-assignee).
+  const groups = kind && display && !people && display.groupBy !== 'assignee' ? kind.groups.filter((g) => g !== 'assignee') : kind?.groups ?? []
   const fields = kind?.fields ? sortFields : []
-  useDisplayKeys(on ? { value: display, groupOptions: kind.groups, sortOptions: sorts, sortFields: fields, set: (patch) => setListDisplay(scope, patch) } : null)
+  useDisplayKeys(on ? { value: display, groupOptions: groups, sortOptions: sorts, sortFields: fields, set: (patch) => setListDisplay(scope, patch) } : null)
   // A project's layout (and the timeline's scale, the columns) opens the panel: every layout has the button (header-diet).
   const panel = (lead?: ReactNode, trigger?: ReactNode) => on ? (
     <DisplayPanel<ListDisplay & { foldWaiting?: boolean }> lead={lead} trigger={trigger} value={{ ...display, foldWaiting }}
       onChange={({ foldWaiting: fold, ...patch }) => (fold !== undefined ? setFoldWaiting(scope, fold) : act(setListDisplay(scope, patch)))}
-      groupOptions={kind.groups} sortOptions={sorts} sortFields={fields}
+      groupOptions={groups} sortOptions={sorts} sortFields={fields} tiles={tiles.option}
       onReset={isBuiltinScope(scope) && (todayChanged || !isDefaultDisplay(scope.kind, display, account)) ? () => act(resetListDisplay(scope)) : undefined} />
   ) : lead ? <DisplayPopover lead={lead} trigger={trigger} /> : null
   const control = panel()
-  return { control, panel, onReorder }
+  return { control, panel, onReorder, tilesShown: tiles.shown }
 }

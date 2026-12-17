@@ -12,7 +12,7 @@ import { HABIT_NUMBER_WEEKS, habitNumberMeasure, habitRef, numbersOf, parseHabit
 import { t } from '../../lib/i18n'
 import { createMeasure } from '../../lib/measureActions'
 import { shownAs, statIdOf } from '../../lib/measures'
-import type { Goal, GoalMetricEntry, Measure, Stat, Task, Effect } from '../../lib/types'
+import type { Goal, GoalLink, GoalMetricEntry, Measure, Stat, Task, Effect } from '../../lib/types'
 import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
@@ -28,7 +28,7 @@ export function averageHabits(tasks: readonly Task[]): { task: Task; unit: strin
     .map((task) => ({ task, unit: measureUnit(task) ?? task.habit_unit ?? '' }))
 }
 
-export function GoalForm({ goal, goals, today, entries = [], habits = [], measures = [], stats = [], effects = [], onClose }: { entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; stats?: readonly Stat[]; onClose: () => void }) {
+export function GoalForm({ goal, goals, today, links = [], entries = [], habits = [], measures = [], stats = [], effects = [], onClose }: { links?: readonly GoalLink[]; entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; stats?: readonly Stat[]; onClose: () => void }) {
   const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
@@ -36,6 +36,9 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
   const [parentId, setParentId] = useState(goal?.parent_id ?? '')
   const [countsTowardsParent, setCountsTowardsParent] = useState(goal?.counts_towards_parent ?? false)
+  const [weights, setWeights] = useState<Record<string, string>>({})
+  const storedWeight = links.find((l) => !l.deleted_at && l.goal_id === parentId && l.target_kind === 'subgoal' && l.target_id === goal?.id)?.weight ?? 1
+  const weight = weights[parentId] ?? String(storedWeight)
   const [pinnedToToday, setPinnedToToday] = useState(goal?.pinned_to_today ?? false)
   // Older averaging kinds open as Average, so saving writes the Average fields (D4).
   const [metricKind, setMetricKind] = useState(goal && isAverageGoal(goal) ? 'average' : goal?.metric_kind ?? '')
@@ -126,6 +129,7 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
       target_date: targetDate || null,
       parent_id: parentId || null,
       counts_towards_parent: parentId ? countsTowardsParent : false,
+      ...(parentId && countsTowardsParent && Number(weight) !== storedWeight && Number.isSafeInteger(Number(weight)) && Number(weight) > 0 ? { relationshipWeight: Number(weight) } : {}),
       pinned_to_today: pinnedToToday,
       metric_kind: metricKind,
       metric_start: start,
@@ -176,6 +180,9 @@ export function GoalForm({ goal, goals, today, entries = [], habits = [], measur
         )}
         {parentId && (
           <Switch checked={countsTowardsParent} onChange={setCountsTowardsParent} label={t('Counts towards parent')} />
+        )}
+        {parentId && countsTowardsParent && (
+          <Field label={t('Weight')}><Input type="number" min={1} step={1} value={weight} required onChange={(e) => setWeights({ ...weights, [parentId]: e.target.value })} className="w-20" data-goal-weight /></Field>
         )}
         <Switch checked={pinnedToToday} onChange={setPinnedToToday} label={t('Pin tracker to Today')} />
         {!metricKind && (

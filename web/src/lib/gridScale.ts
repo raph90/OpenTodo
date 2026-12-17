@@ -1,6 +1,5 @@
 // The time grid's zoom (fork: calendar-zoom, fork/plans/2026-12-11-calendar-zoom-design.md):
 // the hour height as px per minute, and the maths that keeps the pointer's minute in place.
-// lib never imports app (web layering): grid.ts's PX_PER_MIN is defined from DEFAULT_SCALE instead.
 
 import { DEFAULT_GRID_PREFS, MAX_HOUR_PX, MIN_HOUR_PX } from './calendar'
 

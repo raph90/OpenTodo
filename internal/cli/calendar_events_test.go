@@ -13,8 +13,9 @@ import (
 // fake CalDAV account holding one event on the harness's fixed day.
 func calendarHarness(t *testing.T) (*harness, *calsynctest.Server, func()) {
 	t.Helper()
-	// The sync window follows the server clock; pin it to the fixture day so the event stays in it.
-	h := newHarnessWith(t, func() time.Time { return fixedNow })
+	// The sync reads a window around its own clock: on the harness's fixed day,
+	// not the real one, or the event falls out of it 62 days later.
+	h := newHarnessAt(t, func() time.Time { return fixedNow })
 	h.apiJSON("PUT", "/api/v1/settings/calendar-sync", map[string]any{"enabled": true})
 	h.apiJSON("PUT", "/api/v1/settings/webhooks", map[string]any{"allowPrivate": true})
 	cal := calsynctest.New()

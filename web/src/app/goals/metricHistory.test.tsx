@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
-import { createGoal, editGoalMetric, logGoalMetric } from '../../lib/goalActions'
+import { createGoal, editGoalMetric, logGoalMetric, setGoalLink } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
-import { click, render, type, waitFor } from '../../ui/test-utils'
+import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { GoalPage } from './GoalPage'
 
 beforeEach(async () => {
@@ -42,6 +43,11 @@ it('logs a past reading, edits it in place and deletes only after confirmation',
   expect(entry).toMatchObject({ date: '2026-01-15', value: 3, note: 'Novel' })
   await click(button('Edit'))
   expect(document.activeElement).toBe(field('Date'))
+  await type(field('Value'), '999')
+  await key(field('Value'), 'Escape')
+  expect(section().querySelector('li form')).toBeNull()
+  expect((await db.goalMetricEntries.get(entry.id))?.value).toBe(3)
+  await click(button('Edit'))
   await type(field('Date'), '2026-01-16')
   await type(field('Value'), '0')
   await type(field('Note (optional)'), 'Correction')
@@ -114,17 +120,60 @@ it('queues only the edited field when another edit changed the reading underneat
   expect(await db.outbox.toArray()).toMatchObject([{ entityId: id, field: 'note' }])
 })
 
-it('deletes an automatic reading with an Undo (PR #78 review)', async () => {
+it('leaves automatic and shared readings untouched and links to their source', async () => {
   const { MetricHistory } = await import('./MetricHistory')
-  const { bulkToast } = await import('../bulk/toastStore')
-  const id = await createGoal({ title: 'Inbox', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_target: 0 })
-  const entryId = await logGoalMetric((await db.goals.get(id))!, '2026-01-31', 7)
+  const id = await createGoal({ title: 'Steps', start_date: null, target_date: null, metric_measure_id: 'measure' })
+  const entryId = await logGoalMetric(id, '2026-01-31', 7)
   const goal = (await db.goals.get(id))!
   const entry = (await db.goalMetricEntries.get(entryId))!
-  const r = await render(<MetricHistory goal={goal} entries={[entry]} today="2026-02-01" recordable={false} />)
-  const del = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Delete')!
-  await click(del)
-  await waitFor(async () => !!(await db.goalMetricEntries.get(entryId))?.deleted_at, 'deleted')
-  await waitFor(() => bulkToast()?.label === 'Deleted the reading' && !!bulkToast()?.undoId, 'an Undo toast')
-  await r.unmount()
+  for (const props of [{ recordable: false }, { shared: true }]) {
+    const page = await render(<MetricHistory goal={goal} entries={[entry]} today="2026-02-01" {...props} />)
+    const buttons = [...page.container.querySelectorAll('button')].map((b) => b.textContent)
+    expect(buttons).not.toContain('Edit')
+    expect(buttons).not.toContain('Delete')
+    expect(buttons).not.toContain('Log entry')
+    expect(page.container.querySelector('[data-reading-source]')).not.toBeNull()
+    expect((await db.goalMetricEntries.get(entryId))?.deleted_at).toBeFalsy()
+    await page.unmount()
+  }
+})
+
+it('deletes an automatic reading at its source with Undo, not from its goal', async () => {
+  const { createMeasure } = await import('../../lib/measureActions')
+  const { MeasurePage } = await import('./MeasurePage')
+  const { bulkToast } = await import('../bulk/toastStore')
+  const { undoBatch } = await import('../../lib/undo')
+  const measure = await createMeasure({ title: 'Inbox', unit: '', kind: 'automatic', format: 'number', places: 0, direction: 'down', auto_source: 'inbox' })
+  const { recordReading } = await import('../../lib/measureActions')
+  const id = await recordReading(measure, '2026-01-31', 7)
+  const page = await render(<MeasurePage id={measure} />)
+  const remove = () => [...document.querySelectorAll<HTMLButtonElement>('[data-measure-history] button')].find((b) => b.textContent === 'Delete')
+  await waitFor(() => !!remove(), 'source offers Delete')
+  await click(remove()!)
+  await waitFor(async () => !!(await db.goalMetricEntries.get(id))?.deleted_at, 'deleted from its source')
+  await waitFor(() => bulkToast()?.label === 'Deleted the reading' && !!bulkToast()?.undoId, 'Undo')
+  await undoBatch(bulkToast()!.undoId!)
+  expect(await db.goalMetricEntries.get(id)).toMatchObject({ value: 7, deleted_at: null })
+  await page.unmount()
+})
+
+it('edits the selected relationship without carrying its weight to a new parent', async () => {
+  const goal = (title: string, parent_id?: string) => createGoal({ title, parent_id, counts_towards_parent: !!parent_id, start_date: null, target_date: null })
+  const a = await goal('Parent A'), b = await goal('Parent B'), child = await goal('Child', a)
+  const link = await setGoalLink(a, 'subgoal', child, 4)
+  const page = await render(<GoalPage id={child} />)
+  await waitFor(() => !!document.querySelector('[data-goal-page]'), 'page')
+  await click([...document.querySelectorAll('button')].find((button) => button.textContent === 'Edit')!)
+  const form = document.querySelector('[data-goal-form]')!
+  const weight = form.querySelector<HTMLInputElement>('[data-goal-weight]')!
+  expect(weight.value).toBe('4')
+  const select = [...form.querySelectorAll('select')].find((field) => field.value === a)!
+  await act(async () => { select.value = b; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(weight.value).toBe('1')
+  await type(weight, '2')
+  await click(form.querySelector('[data-goal-save]')!)
+  await waitFor(async () => (await db.goals.get(child))?.parent_id === b, 'reparented')
+  expect(await db.goalLinks.get(link)).toMatchObject({ weight: 4 })
+  expect((await db.goalLinks.toArray()).find((l) => l.goal_id === b)).toMatchObject({ target_id: child, weight: 2 })
+  await page.unmount()
 })

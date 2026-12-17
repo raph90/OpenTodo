@@ -70,7 +70,7 @@ A visible task (open by default, also completed when Show completed tasks is on)
 - **THEN** today's column shows a line at 10:17 that moves as time passes, and the other six columns show none
 
 ### Requirement: Planning list and phone agenda
-The list of tasks to plan SHALL open in the shell's panel slot with a design-system picker for its source, from Day, Week, Month and Plan. Its source SHALL be one of the Inbox, tasks without a date, earlier tasks, a project, a label or a saved list view, chosen with the Combobox (typing narrows the choices), and SHALL be remembered on the device; a source that no longer exists SHALL read as the Inbox. It SHALL list the source's open tasks only (never completed or deleted ones, nor tasks of archived projects), a label's by due date then priority and a view's in the view's own order. It SHALL stay open while the user moves to another day, week or month and switches between Day, Week, Month and Plan, and work with the range on screen. After `s` on a task in the list, Day and Week SHALL take the keys for the placement (arrows move it, Enter places it, Escape cancels it without closing the list) and SHALL then return focus to the list. Only its close button, Escape outside a placement, or opening a page outside the Calendar SHALL close it. Whether it is open SHALL be remembered on the device: closing it with its close button, Escape or the menu item remembers it closed, opening it remembers it open, and from 1024 px Day, Week, Month and Plan SHALL open it again on arrival while it is remembered open and the panel slot is empty; a task opened from the Calendar, or leaving the Calendar, SHALL not change what is remembered. Below 640 px the Week SHALL render as a vertical agenda grouped by day.
+The list of tasks to plan SHALL open in the shell's panel slot with a design-system picker for its source, from Day, Week, Month and Plan. Its source SHALL be one of the Inbox, tasks without a date, earlier tasks, a project, a label or a saved list view, chosen with the Combobox (typing narrows the choices), and SHALL be remembered on the device; a source that no longer exists SHALL read as the Inbox. It SHALL list the source's open tasks only (never completed or deleted ones, nor tasks of archived projects), a label's by due date then priority and a view's in the view's own order. It SHALL stay open while the user moves to another day, week or month and switches between Day, Week, Month and Plan, and work with the range on screen. After `s` on a task in the list, Day and Week SHALL take the keys for the placement (arrows move it, Enter places it, Escape cancels it without closing the list) and SHALL then return focus to the list. Only its close button, Escape outside a placement, or opening a page outside the Calendar SHALL close it. Whether it is open SHALL be remembered on the device: closing it with its close button, Escape or the menu item remembers it closed, opening it remembers it open, and from 1024 px Day, Week, Month and Plan SHALL open it again on arrival while it is remembered open and the panel slot is empty; a task opened from the Calendar, or leaving the Calendar, SHALL not change what is remembered. Below 640 px the Week SHALL render as a vertical agenda grouped by day, or, while the device's **Time grid** choice in the page's menu is on, as the time grid of three consecutive days starting on the anchor day (today, or the day in the address). On that grid the previous and next controls and keys SHALL move three days, and a horizontal swipe across the grid SHALL do the same (a mostly vertical move scrolls, and a drag or a placement never swipes). The choice SHALL be stored with the device's grid preferences, off by default, and never synced.
 
 #### Scenario: Week on a phone
 - **WHEN** the user opens the Week on a 390 px screen
@@ -111,6 +111,10 @@ The list of tasks to plan SHALL open in the shell's panel slot with a design-sys
 #### Scenario: The list is open again on return
 - **WHEN** on a 1280 px screen the user opens Plan from a list in the Week, opens Today and then the Week again
 - **THEN** the planning list is open, and after closing it with its close button, opening Today and the Week again, the panel slot is empty
+
+#### Scenario: Three days on a phone
+- **WHEN** the user turns on Time grid in the Week's menu on a 390 px screen on Wednesday the 14th
+- **THEN** the Week shows the 14th, 15th and 16th as columns of the time grid, swiping left shows the 17th to the 19th, and after a reload the grid is still shown on this device while another device keeps its agenda
 
 #### Scenario: Not on a phone
 - **WHEN** the planning list was left open and the user opens the Week on a 390 px screen
@@ -240,7 +244,7 @@ Inbox, Today, Upcoming and project views SHALL offer a duration filter with "Qui
 - **THEN** the same filter is still active
 
 ### Requirement: Grid preferences
-Start hour, end hour, day length and "Count meetings in capacity" SHALL be per-device preferences editable in Settings › Calendar, with defaults that need no setup (the option off), and SHALL not be synced. The option SHALL be shown only while the device knows at least one subscribed or connected calendar; a stored value SHALL be kept while it is hidden. A missing or invalid stored value SHALL read as its default.
+Start hour, end hour, day length and "Count meetings in capacity" SHALL be per-device preferences editable in Settings › Calendar, with defaults that need no setup (the option off), and SHALL not be synced. The height of an hour in the Day and Week grid SHALL be a per-device preference too, set by zooming the grid (see "Zoom the time grid"), 48 px by default. The option SHALL be shown only while the device knows at least one subscribed or connected calendar; a stored value SHALL be kept while it is hidden. A missing or invalid stored value SHALL read as its default.
 
 #### Scenario: Change day length
 - **WHEN** the user sets the day length to 6 hours in Settings
@@ -605,3 +609,14 @@ In Day and Week, at every width and with any pointer, a chevron in the hour gutt
 #### Scenario: Nothing changes until folded
 - **WHEN** a device has never folded the section
 - **THEN** Day and Week show it as before
+
+### Requirement: The ghost of a drag names its times
+While a task, a slot or an event is dragged, resized or placed on the Day or Week grid, its dashed ghost SHALL read its start and end time first and, for a resize, the length it would take, then as many lines of its title as fit under them, ending with an ellipsis when the title does not fit; nothing SHALL be drawn outside the ghost, so a long title never hides the times. A ghost too short for the times and one title line SHALL read its start time and its title on one line. The ghost writes nothing: what a drop writes is unchanged, offline and on sync.
+
+#### Scenario: Resize a task with a long title
+- **WHEN** the user drags the lower edge of the 09:00 block "Prepare the quarterly report for the whole team" until it would end at 10:30
+- **THEN** the ghost reads "09:00–10:30 1h 30m" on its first line and the title on the lines under it, cut with an ellipsis where it does not fit
+
+#### Scenario: Move a block
+- **WHEN** the user drags a one-hour block to 14:00
+- **THEN** the ghost reads "14:00–15:00" and the title, without a length

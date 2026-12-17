@@ -274,7 +274,9 @@ describe('a habit with times on the board (habit-times D6)', () => {
     const r = await render(<HabitsScreen />)
     await waitFor(() => !!cell(h, '2026-11-11'), 'the board')
     await click(cell(h, '2026-11-11')!)
-    await waitFor(async () => (await db.tasks.get(h))!.due?.date !== '2026-11-16', 'checked in early')
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(h, '2026-11-11')))?.completed_at, 'recorded today')
+    expect((await db.tasks.get(h))!.due?.date).toBe('2026-11-16')
+    expect(await db.tasks.get(occurrenceId(h, '2026-11-16'))).toBeUndefined()
     expect(await db.habitInstances.count()).toBe(0)
     await r.unmount()
   })
@@ -282,14 +284,19 @@ describe('a habit with times on the board (habit-times D6)', () => {
   it('below 640 px a habit with times not due today checks in early from the button and Space', async () => {
     width = 600
     const h = await habit('Stretch', 'every mon', '2026-11-16', { habit_times: ['09:00', '13:00', '18:00'] })
+    const other = await habit('Read', 'every mon', '2026-11-16', { habit_times: ['09:00', '18:00'] })
     const r = await render(<HabitsScreen />)
     const button = () => document.querySelector<HTMLElement>(`[data-habit-row="${h}"] [data-check-in]`)
     await waitFor(() => !!button(), 'the row')
     await click(button()!)
-    await waitFor(async () => (await db.tasks.get(h))!.due?.date === '2026-11-23', 'checked in early')
-    const row = document.querySelector<HTMLElement>(`[data-habit-row="${h}"]`)!
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(h, '2026-11-11')))?.completed_at, 'button recorded today')
+    const row = document.querySelector<HTMLElement>(`[data-habit-row="${other}"]`)!
     act(() => { row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })) })
-    await waitFor(async () => (await db.tasks.get(h))!.due?.date === '2026-11-30', 'again early')
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(other, '2026-11-11')))?.completed_at, 'Space recorded today')
+    for (const id of [h, other]) {
+      expect((await db.tasks.get(id))!.due?.date).toBe('2026-11-16')
+      expect(await db.tasks.get(occurrenceId(id, '2026-11-16'))).toBeUndefined()
+    }
     expect(await db.habitInstances.count()).toBe(0)
     await r.unmount()
   })

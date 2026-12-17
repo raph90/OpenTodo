@@ -273,3 +273,29 @@ Each row SHALL show a selection checkbox whenever any row is ticked; it SHALL NO
 #### Scenario: The checkbox sits in the row's control slot on every device
 - **WHEN** a phone user enters Select mode and compares a row's selection box with where its completion circle sits
 - **THEN** the box is centred in the same 20 px slot, at the same size, with no platform-specific offset
+
+### Requirement: Move to a new project
+The task menu's "Move to project" picker, for one task or for the ticked tasks, SHALL offer "Create “<name>”" while the typed text matches no project exactly. Choosing it SHALL create a top-level project with that name in the current workspace and move every task into it as one step with Undo, without a review, since the project is new and shared with nobody. Undo SHALL remove the project and put each task back where it was. It works offline and converges like a project create and a task move.
+
+#### Scenario: A project that does not exist yet
+- **WHEN** the user opens "Move to project" on two ticked Inbox tasks, types "Moving house" and chooses "Create “Moving house”"
+- **THEN** the project "Moving house" exists, both tasks are in it, and the toast reads "Moved to Moving house" with Undo
+
+#### Scenario: Undo
+- **WHEN** the user chooses Undo on that toast
+- **THEN** the project is gone and both tasks are back in the Inbox
+
+#### Scenario: An existing name
+- **WHEN** the typed text is exactly the name of a project
+- **THEN** the picker offers that project and no "Create" choice
+
+### Requirement: Remove origin from several tasks
+The bulk menu SHALL offer "Remove origin" while two or more tasks are ticked, at least one of them has an origin and every one of them may be changed. Choosing it SHALL clear the origin of every ticked task that has one, as one step with Undo, and SHALL leave the other tasks unchanged. It works offline and converges like any edit of the origin field.
+
+#### Scenario: Thousands of imported tasks
+- **WHEN** the user ticks every task of a list imported from Todoist and chooses "Remove origin"
+- **THEN** none of them has an origin any more, the toast names how many tasks changed, and Undo puts every origin back
+
+#### Scenario: Not for one task
+- **WHEN** one task is ticked
+- **THEN** the bulk menu does not offer "Remove origin"; the task panel's header menu does

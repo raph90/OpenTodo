@@ -204,6 +204,7 @@ export function GoalPage({ id }: { id: string }) {
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />
         : average?.source !== 'activities' && goal.metric_kind && !statId && !isHabitNumber(goal.metric_measure_id) && <MetricHistory key={goal.id} goal={goal} entries={entries} today={today}
+          shared={!!goal.metric_measure_id && model.goals.some((g) => g.id !== goal.id && g.metric_measure_id === goal.metric_measure_id)}
           recordable={model.measures.find((m) => m.id === goal.metric_measure_id)?.kind !== 'automatic'} />}
 
       {subGoals.length > 0 && (
@@ -225,7 +226,7 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm stats={model.stats} entries={entries} measures={model.measures} effects={model.effects} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm links={model.links} stats={model.stats} entries={entries} measures={model.measures} effects={model.effects} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

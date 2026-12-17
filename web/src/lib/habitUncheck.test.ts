@@ -56,11 +56,20 @@ describe('taking back today (task 1.1)', () => {
   it('moves nothing when a later day was recorded since', async () => {
     const id = await habit('Read', 'every day', TODAY)
     await checkIn(id, false, { now: NOW, today: TODAY })
-    await checkIn(id, false, { now: NOW + 1, today: TODAY }) // tomorrow, early
+    await checkIn(id, false, { now: NOW + 1, today: '2026-11-26' })
     expect((await row(id)).due?.date).toBe('2026-11-27')
     await uncheckToday(id, NOW + 2, TODAY)
     expect((await row(id)).due?.date).toBe('2026-11-27')
     expect((await db.tasks.get(occurrenceId(id, TODAY)))?.deleted_at).toBeTruthy()
+  })
+
+  it.each(['uncheck', 'clear'])('taking back an extra check-in leaves the future schedule alone (%s)', async (action) => {
+    const id = await habit('Run', 'every mon, fri', '2026-11-27')
+    await checkIn(id, false, { today: TODAY, now: NOW })
+    if (action === 'uncheck') await uncheckToday(id, NOW + 1, TODAY)
+    else await setPastDay(id, TODAY, 'clear', NOW + 1, TODAY)
+    expect((await db.tasks.get(occurrenceId(id, TODAY)))?.deleted_at).toBeTruthy()
+    expect((await row(id)).due?.date).toBe('2026-11-27')
   })
 
   it('is null with nothing to take back, for a skip, and for an amount habit', async () => {

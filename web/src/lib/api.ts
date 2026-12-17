@@ -610,9 +610,9 @@ export const api = {
   // Calendar feeds (OpenSpec calendar-feeds).
   calendarFeedsSwitch: ownerSwitch('calendar-feeds'),
   calendarSubscriptions: () => request<{ subscriptions: CalendarSubscription[] }>('GET', '/api/v1/calendar-feeds/subscriptions'),
-  createCalendarSubscription: (body: { url: string; name?: string; color?: string }) =>
+  createCalendarSubscription: (body: { url: string; name?: string; color?: string; workspaceId?: string | null }) =>
     request<{ subscription: CalendarSubscription }>('POST', '/api/v1/calendar-feeds/subscriptions', body),
-  updateCalendarSubscription: (id: string, body: { url?: string; name?: string; color?: string; enabled?: boolean }) =>
+  updateCalendarSubscription: (id: string, body: { url?: string; name?: string; color?: string; enabled?: boolean; workspaceId?: string | null }) =>
     request<{ subscription: CalendarSubscription }>('PATCH', `/api/v1/calendar-feeds/subscriptions/${encodeURIComponent(id)}`, body),
   deleteCalendarSubscription: (id: string) => request<void>('DELETE', `/api/v1/calendar-feeds/subscriptions/${encodeURIComponent(id)}`),
   refreshCalendarSubscription: (id: string) =>
@@ -630,6 +630,7 @@ export const api = {
     request<{ event: CalendarEvent }>('POST', `/api/v1/calendar-sync/connections/${encodeURIComponent(connectionId)}/events`, body),
   calendarFeed: () => request<{ feed: CalendarFeed | null }>('GET', '/api/v1/calendar-feeds/feed'),
   rotateCalendarFeed: () => request<{ feed: CalendarFeed; url: string }>('POST', '/api/v1/calendar-feeds/feed'),
+  setCalendarFeedHabits: (includeHabits: boolean) => request<{ feed: CalendarFeed }>('PATCH', '/api/v1/calendar-feeds/feed', { includeHabits }),
   revokeCalendarFeed: () => request<void>('DELETE', '/api/v1/calendar-feeds/feed'),
   // Calendar sync (OpenSpec change calendar-two-way): connections are server data, never ops.
   calendarSyncSwitch: ownerSwitch<{ enabled: boolean; google: boolean; microsoft?: boolean; max_connections: number }, { enabled: boolean }>('calendar-sync'),

@@ -11,7 +11,7 @@ import { getTask } from '../lib/localData'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { click, flush, key, minWidthPx, render, waitFor } from '../ui/test-utils'
 import { bulkToast } from './bulk/toastStore'
-import { PX_PER_MIN } from './calendar/grid'
+import { DEFAULT_SCALE } from '../lib/gridScale'
 import { openPlanPanel } from './calendar/PlanPanel'
 import { CalendarView } from './CalendarView'
 import { MonthView } from './MonthView'
@@ -238,7 +238,7 @@ describe('tap to place from the planning list', () => {
   const bar = () => document.querySelector<HTMLElement>('[data-tap-place]')
   const day = () => document.querySelector<HTMLElement>('[data-drop-day="2026-10-14"]')!
   /** A tap on the day column at a clock time (the column's top is at 0 in this environment). */
-  const tapAt = (el: HTMLElement, minutes: number) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: minutes * PX_PER_MIN + 1 }))
+  const tapAt = (el: HTMLElement, minutes: number) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: minutes * DEFAULT_SCALE + 1 }))
 
   async function tapFirst(title: string) {
     // On a phone the menu lives in the shell's bar; open the list as its item does.
@@ -332,7 +332,7 @@ describe('tap to place from the planning list', () => {
     await tapFirst('Call the plumber')
     await waitFor(() => !!bar(), 'the bar')
     const block = [...day().querySelectorAll<HTMLElement>('[data-cal-id]')].find((e) => e.textContent?.includes('Dentist'))!
-    block.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 9 * 60 * PX_PER_MIN + 1 }))
+    block.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 9 * 60 * DEFAULT_SCALE + 1 }))
     await flush()
     expect((await getTask(id))?.due).toBeFalsy()
     expect(bar()).toBeTruthy()

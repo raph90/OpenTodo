@@ -8,6 +8,7 @@ import { t } from '../../lib/i18n'
 import { useMemberships, useUserPrefsRow } from '../../lib/localData'
 import { briefingHidden, othersTasksShown, setBriefingShown, setOthersTasksShown, setTodayEventsShown, setUpcomingEventsShown, setUpcomingStartsWithToday, upcomingStartsWithToday } from '../../lib/userPrefs'
 import { useMe } from '../../lib/sharing'
+import { hiddenCount, showHiddenEvents, useHiddenEvents } from '../../lib/hiddenEvents'
 import type { Label } from '../../lib/types'
 import { MenuGroup, MenuItem, MenuSeparator } from '../../ui'
 import { openAssistantWith, useAssistantStatus } from '../../lib/assistantStatus'
@@ -64,7 +65,11 @@ export function useListMenu(route: ListRoute, { items, label, agenda, upcomingEv
       onSelect={() => act(setUpcomingStartsWithToday(!withToday))} />
   )
   const hiddenItem = route.view === 'today' && !!prefs?.events_hidden && (
-    <MenuItem icon="eye" label={t('Hidden events')} data-show-hidden-events onSelect={openHidden} />
+    <MenuItem icon="eye" label={t('Events hidden on all devices')} data-show-hidden-events onSelect={openHidden} />
+  )
+  const deviceHidden = hiddenCount(useHiddenEvents())
+  const restoreDevice = route.view === 'today' && deviceHidden > 0 && (
+    <MenuItem icon="eye" label={t('Show events hidden from Today on this device')} data-show-device-hidden-events onSelect={() => act(showHiddenEvents())} />
   )
   const agendaItem = agenda !== undefined && (
     <MenuItem icon="calendar-range" label={agenda ? t('Hide calendar events') : t('Show calendar events')} data-today-events-toggle
@@ -99,7 +104,7 @@ export function useListMenu(route: ListRoute, { items, label, agenda, upcomingEv
   const phoneItems = route.view !== 'inbox' && route.view !== 'label' && items.length > 0 ? <PhoneMenuItems items={items} /> : null
   // First task per project (fewer-destinations D1): Anytime's choice of each project's next action.
   const firstItem = route.view === 'anytime' && <AnytimeFirstItem on={false} />
-  const own = phoneItems || toggle || othersItem || firstItem ? <>{phoneItems}{displayItem}{(phoneItems || displayItem) && (toggle || othersItem || firstItem) && <MenuSeparator />}{firstItem}{toggle}{othersItem}{startItem}{route.view === 'upcoming' && <ProjectionsMenuItem surface="upcoming" />}{upcomingItem}{agendaItem}{hiddenItem}{partsItem}{closedItems}{route.view === 'today' && <><ReplanTodayItem /><AwayMenuItems /></>}{briefItem}</> : briefItem || null
+  const own = phoneItems || toggle || othersItem || firstItem ? <>{phoneItems}{displayItem}{(phoneItems || displayItem) && (toggle || othersItem || firstItem) && <MenuSeparator />}{firstItem}{toggle}{othersItem}{startItem}{route.view === 'upcoming' && <ProjectionsMenuItem surface="upcoming" />}{upcomingItem}{agendaItem}{hiddenItem}{restoreDevice}{partsItem}{closedItems}{route.view === 'today' && <><ReplanTodayItem /><AwayMenuItems /></>}{briefItem}</> : briefItem || null
   // Print… ends every list's menu (print-lists); the Inbox and a label have their own menu.
   return { menu, overflow: menu || (!own && !canPrint()) ? undefined : <>{own}{own && canPrint() && <MenuSeparator />}<PrintMenuItem /></> }
 }

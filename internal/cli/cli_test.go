@@ -78,12 +78,12 @@ func writesIn(log []string) []string {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	return newHarnessWith(t, nil)
+	return newHarnessAt(t, nil)
 }
 
-// newHarnessWith is newHarness with the server's background clock (calendar
-// sync, digest) set to now, when given.
-func newHarnessWith(t *testing.T, now func() time.Time) *harness {
+// newHarnessAt is newHarness with the server's background clock (calendar
+// sync, digests) set to now, for tests whose data sits on fixedNow's days.
+func newHarnessAt(t *testing.T, now func() time.Time) *harness {
 	t.Helper()
 	db, err := storetest.OpenDir(t.TempDir())
 	if err != nil {
@@ -1107,6 +1107,12 @@ func TestAddNatural(t *testing.T) {
 	tk = h.task(created.ID)
 	if due, _ := tk["due"].(map[string]any); tk["title"] != "Board" || tk["recurrence"] != "every 2nd tuesday" || due["date"] != "2026-10-13" || due["time"] != "10:00" {
 		t.Fatalf("ordinal weekday = %v", tk)
+	}
+	// A start phrase sets the start date (quick-add-start), not the due date.
+	_ = json.Unmarshal([]byte(h.mustRun("add", "--natural", "Write essay start monday", "--json")), &created)
+	tk = h.task(created.ID)
+	if tk["title"] != "Write essay" || tk["start"] != "2026-10-12" || tk["due"] != nil {
+		t.Fatalf("start phrase = %v", tk)
 	}
 	// Unknown project token stays in the title.
 	_ = json.Unmarshal([]byte(h.mustRun("add", "--natural", "Read #nosuch tomorrow", "--json")), &created)

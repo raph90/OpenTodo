@@ -2,8 +2,10 @@ package agenttools
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -308,5 +310,51 @@ func TestLogHabitClearAmountDay(t *testing.T) {
 	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "water", "date": "2026-10-09", "state": "clear"})
 	if c := counts(); c["t-only"] != 0 || c["t-other"] != 8 {
 		t.Fatalf("tallies after clearing the 9th = %v", c)
+	}
+}
+
+// A target habit's series rests on a past day between check-ins: it is never
+// late, and once its period's target is met Today leaves it out (#2948).
+func TestTargetHabitIsNeverLate(t *testing.T) {
+	f := newFixture(t)
+	f.clock = time.Date(2026, 10, 15, 10, 0, 0, 0, time.UTC) // a Thursday
+	c := agent("u1")
+	f.task("u1", "gym", "Gym", map[string]any{"habit": true, "recurrence": "every day", "habit_target": 2, "habit_period": "week",
+		"due": map[string]any{"date": "2026-10-13", "time": "11:00"}})
+	record := func(date string) {
+		f.task("u1", opsync.OccurrenceID("gym", date), "Gym", map[string]any{"series_id": "gym", "occurrence_date": date, "habit": true,
+			"due": map[string]any{"date": date}, "completed_at": f.clock.UnixMilli()})
+	}
+	summary := func() (overdue, today []string) {
+		out := f.mustCall(c, "today_summary", map[string]any{"timezone": "UTC"})
+		raw, _ := json.Marshal(out)
+		var res struct {
+			Overdue  []struct{ ID string } `json:"overdue"`
+			DueToday []struct {
+				ID      string
+				Overdue bool
+			} `json:"due_today"`
+		}
+		if err := json.Unmarshal(raw, &res); err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range res.Overdue {
+			overdue = append(overdue, x.ID)
+		}
+		for _, x := range res.DueToday {
+			if x.Overdue {
+				t.Fatalf("%s reads overdue", x.ID)
+			}
+			today = append(today, x.ID)
+		}
+		return
+	}
+	record("2026-10-12")
+	if o, d := summary(); len(o) != 0 || fmt.Sprint(d) != "[gym]" {
+		t.Fatalf("one of two: overdue %v, today %v", o, d)
+	}
+	record("2026-10-15")
+	if o, d := summary(); len(o) != 0 || len(d) != 0 {
+		t.Fatalf("target met: overdue %v, today %v", o, d)
 	}
 }

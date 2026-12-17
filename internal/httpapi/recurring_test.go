@@ -11,6 +11,25 @@ import (
 
 func dayOffset(n int) string { return time.Now().Local().AddDate(0, 0, n).Format("2006-01-02") }
 
+func TestRestCompletionUsesPatchedReopenSubtasks(t *testing.T) {
+	e := registeredEnv(t)
+	for _, reopen := range []bool{true, false} {
+		resp, out := e.do("POST", "/api/v1/tasks", map[string]any{"title": "Weekly checklist", "recurrence": "every week", "due": map[string]string{"date": dayOffset(0)}, "reopen_subtasks": !reopen})
+		e.mustStatus(resp, 201, out)
+		parent := out["id"].(string)
+		resp, out = e.do("POST", "/api/v1/tasks", map[string]any{"title": "Finished step", "parent_id": parent, "completed_at": 1000})
+		e.mustStatus(resp, 201, out)
+		child := out["id"].(string)
+		resp, out = e.do("PATCH", "/api/v1/tasks/"+parent, map[string]any{"completed_at": 2000, "reopen_subtasks": reopen})
+		e.mustStatus(resp, 200, out)
+		resp, out = e.do("GET", "/api/v1/tasks/"+child, nil)
+		e.mustStatus(resp, 200, out)
+		if got := out["completed_at"] == nil; got != reopen {
+			t.Errorf("patched reopen_subtasks=%t: child reopened=%t", reopen, got)
+		}
+	}
+}
+
 func dueOf(t *testing.T, v any) map[string]any {
 	t.Helper()
 	m, ok := v.(map[string]any)

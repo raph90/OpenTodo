@@ -345,10 +345,11 @@ describe('listGroups', () => {
     const buckets = sectionBuckets('p', tree, [s1, s2])
     const base = input({ view: 'project', projectId: 'p', tasks: split.active, laterTasks: split.later, tree, buckets, sectionCount: 2 })
     // Folded by default: each Later shows its count and no rows; "No section" is listed for its Later alone.
+    // A task counts once with its subtasks (count-top-level-tasks): s1's Later is Deferred with Sub.
     const folded = listGroups(base)
     expect(folded.map((g) => [g.key, g.count, g.folded ?? null, titles(g)])).toEqual([
       ['section:', 0, null, []], ['later:', 2, true, []],
-      ['section:s1', 1, null, ['Active']], ['later:s1', 2, true, []],
+      ['section:s1', 1, null, ['Active']], ['later:s1', 1, true, []],
       ['section:s2', 0, null, []], ['later:s2', 1, true, []],
     ])
     expect(folded[3]).toMatchObject({ heading: 'Later', laterOf: 's1', openKey: laterOpenKey('p', 's1') })
@@ -752,6 +753,16 @@ describe('built-in view options (builtin-view-options)', () => {
     expect(byLabel[1].rows[0].implied).toEqual({ date: TODAY })
     expect(shape(listGroups(today([a, b], { display: d('today', { groupBy: 'none' }) })))).toEqual([['day:all', null, ['A', 'B']]])
     expect(shape(listGroups(today([late, a, b], { display: d('today', { groupBy: 'none' }) })))).toEqual([['earlier', 'Earlier', ['Late']], ['day:all', 'Today', ['A', 'B']]])
+  })
+
+  it('Today by assignee: you first, Unassigned last, Earlier in place (group-by-assignee)', () => {
+    const late = task({ title: 'Late', due: { date: '2026-10-13' }, assignee_id: 'u-me' })
+    const mine = task({ title: 'Mine', due: { date: TODAY }, assignee_id: 'u-me' })
+    const free = task({ title: 'Free', due: { date: TODAY } })
+    const people = { me: 'u-me', members: [{ userId: 'u-me', name: 'Me', email: 'me@x' }, { userId: 'u-jo', name: 'Jo', email: 'jo@x' }] }
+    const g = listGroups(today([late, mine, free], { people, display: d('today', { groupBy: 'assignee' }) }))
+    expect(shape(g)).toEqual([['earlier', 'Earlier', ['Late']], ['day:person:u-me', 'You', ['Mine']], ['day:person:', 'Unassigned', ['Free']]])
+    expect(g[1].daySlot && !g[1].named).toBe(true)
   })
 
   it('Today by deadline: the day\'s own tasks under their deadline, Earlier and Blocked in place (group-by-deadline)', () => {

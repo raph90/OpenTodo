@@ -50,7 +50,7 @@ When the server owner has turned on [calendar feeds](calendar-feeds.md), events 
 
 ## Adjust the grid
 
-On a phone, Week lists each day’s unscheduled and timed tasks in order. Tap a task to open it. Tap a habit instance to open the habit. Enter opens the selected task.
+On a phone, Week lists days. Choose **Time grid** for three days at a time; swipe for the next three. Tap a task or habit to open it. Enter opens the selected task.
 
 In **Settings → Language and region → Calendar grid** you can set when the grid starts and ends (6:00 to 22:00 by default) and how long your working day is (8 hours by default). **Count meetings in capacity** adds busy meetings to each day's total. These settings belong to each device, so your phone and laptop can differ.
 

@@ -9,9 +9,9 @@ import type { Task } from './types'
 type ColumnFields = Pick<Task, 'due' | 'deadline' | 'completed_at'> & Partial<Pick<Task, 'evening' | 'day_part'>>
 
 /** Whether the task has a value for the column: a due time, or, while open, a part of the day or a deadline. */
-export function hasColumnValue(task: ColumnFields, parts = true): boolean {
+export function hasColumnValue(task: ColumnFields, { parts = true, deadlines = true }: { parts?: boolean; deadlines?: boolean } = {}): boolean {
   if (task.due?.time) return true
-  return !task.completed_at && (!!task.deadline || (parts && (!!task.evening || task.day_part === 'morning' || task.day_part === 'afternoon')))
+  return !task.completed_at && ((deadlines && !!task.deadline) || (parts && (!!task.evening || task.day_part === 'morning' || task.day_part === 'afternoon')))
 }
 
 /**
@@ -20,8 +20,8 @@ export function hasColumnValue(task: ColumnFields, parts = true): boolean {
  * (calendar-slots D8). With `parts: false` (a project list, fork: project-time-column) a part of
  * the day alone gives no column, so titles stay beside their circles; the part is then a word after the date.
  */
-export function hasTimeColumn<T extends ColumnFields>(tasks: Iterable<T>, slotted?: (task: T) => boolean, o: { parts?: boolean } = {}): boolean {
-  for (const task of tasks) if (hasColumnValue(task, o.parts) || (slotted && !task.completed_at && slotted(task))) return true
+export function hasTimeColumn<T extends ColumnFields>(tasks: Iterable<T>, slotted?: (task: T) => boolean, o: { parts?: boolean; deadlines?: boolean } = {}): boolean {
+  for (const task of tasks) if (hasColumnValue(task, o) || (slotted && !task.completed_at && slotted(task))) return true
   return false
 }
 

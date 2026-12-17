@@ -274,7 +274,7 @@ type Write struct {
 // PlanLog plans logging the habit id (stored row) on date as state with an
 // optional note, as the app does: the current occurrence (its own date, or
 // today while the series is overdue) completes or skips and moves the series;
-// an earlier scheduled day writes its record alone; clear tombstones the day's
+// an extra check-in today or an earlier scheduled day writes its record alone; clear tombstones the day's
 // record. note "" leaves a record's note as it is. Nothing to write returns no
 // writes and no error.
 func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64, today string) ([]Write, error) {
@@ -291,12 +291,15 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	if due != "" && (date == due || (date == today && due < today)) && state != LogClear {
 		return planCurrent(id, row, tasks, state, note, now, today)
 	}
-	days := Days(id, row, tasks, date, date, today)
-	if len(days) != 1 || !Editable(days[0], today) {
-		if state == LogClear && len(days) == 1 && days[0].State == Pending {
-			return nil, nil
+	extra := date == today && date < due && (state == LogDone || state == LogTiny)
+	if !extra {
+		days := Days(id, row, tasks, date, date, today)
+		if len(days) != 1 || !Editable(days[0], today) {
+			if state == LogClear && len(days) == 1 && days[0].State == Pending {
+				return nil, nil
+			}
+			return nil, ErrNotADay
 		}
-		return nil, ErrNotADay
 	}
 	piece := PieceFor(id, row, tasks, date)
 	rid := opsync.OccurrenceID(piece, date)

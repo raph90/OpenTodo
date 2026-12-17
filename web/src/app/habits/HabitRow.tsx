@@ -56,7 +56,7 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
   const step = habitStep(series)
   if (habitGoal(series) > 0) {
     return [
-      ...(state === 'kept' ? [] : [{ kind: 'action' as const, id: 'add', label: t('Add {step}', { step }), icon: 'plus' as const, shortcut: 'Space', onSelect: () => checkInWithUndo(series.id, false) }]),
+      ...(state === 'kept' ? [] : [{ kind: 'action' as const, id: 'add', label: t('Add {step}', { step }), icon: 'plus' as const, shortcut: 'Space', onSelect: () => stepAmount(series.id, step) }]),
       { kind: 'action', id: 'subtract', label: t('Subtract {step}', { step }), icon: 'minus', onSelect: () => stepAmount(series.id, -step) },
       { kind: 'action', id: 'set', label: t('Set amount…'), icon: 'pencil', onSelect: () => openSetAmount(series.id, today) },
     ]
@@ -99,13 +99,13 @@ export function onCheck(series: Task, state: CheckState): Promise<void> {
 }
 
 /**
- * The check button's name: a habit due later checks in its current occurrence early, named with its
+ * The check button's name: a habit due later records an extra check-in, named with today's
  * date (D2); an amount habit's button adds its step to today (habit-targets D2).
  */
 export function checkInName(series: Task, state: CheckState, today: string): string {
   const title = series.title || t('Untitled')
-  if (habitGoal(series) > 0) return addStepName(habitStep(series), series.habit_unit, title)
-  return state === 'later' && series.due ? t('Check in {title} early ({date})', { title, date: formatDate(series.due.date, 'full', undefined, today) }) : t('Check in {title}', { title })
+  if (habitGoal(series) > 0) return addStepName(habitStep(series), series.habit_unit, title, series.habit_ask)
+  return state === 'later' && series.due ? t('Check in {title} early ({date})', { title, date: formatDate(today, 'full', undefined, today) }) : t('Check in {title}', { title })
 }
 
 /** The check button; a habit made of instances (`instances`), due today, checks in the day's next one, the tiny version on a long press (habit-times D6). */

@@ -15,6 +15,7 @@ export interface GoalInput {
   parent_id?: string | null
   counts_towards_parent?: boolean
   success_percent?: number | null
+  relationshipWeight?: number
   pinned_to_today?: boolean
   color?: string
   icon?: string | null
@@ -92,7 +93,7 @@ export async function createGoal(input: GoalInput, now = Date.now()): Promise<st
       created_at: now,
       deleted_at: null,
     },
-  }])
+  }, ...(input.parent_id && input.relationshipWeight ? [await goalLinkChange(input.parent_id, 'subgoal', id, input.relationshipWeight, now)] : [])])
   return id
 }
 
@@ -102,24 +103,32 @@ export async function updateGoal(id: string, patch: Partial<GoalInput> & { done_
   const nextStart = patch.start_date !== undefined ? patch.start_date : existing?.start_date ?? null
   const nextTarget = patch.target_date !== undefined ? patch.target_date : existing?.target_date ?? null
   const clamps = planSubGoalDateClamps(id, nextStart, nextTarget, all)
-  await mutateMany([{ entity: 'goal', entityId: id, patch }, ...clamps])
+  const { relationshipWeight, ...fields } = patch
+  const parent = patch.parent_id === undefined ? existing?.parent_id : patch.parent_id
+  const link = relationshipWeight && parent ? [await goalLinkChange(parent, 'subgoal', id, relationshipWeight, Date.now())] : []
+  await mutateMany([{ entity: 'goal', entityId: id, patch: fields }, ...clamps, ...link])
 }
 
 export async function deleteGoal(id: string, now = Date.now()): Promise<void> {
   await mutateMany([{ entity: 'goal', entityId: id, patch: { deleted_at: now } }])
 }
 
-export async function setGoalLink(goalId: string, targetKind: 'task' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
+async function goalLinkChange(goalId: string, targetKind: 'task' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<Change> {
   const id = nameId('goal-link', `${goalId}:${targetKind}:${targetId}`)
   // A live link keeps when it was made: a new weight is no new evidence (a goal's trend reads it).
   const live = await db.goalLinks.get(id)
   const created = live && !live.deleted_at ? live.created_at : now
-  await mutateMany([{
+  return {
     entity: 'goal_link',
     entityId: id,
     patch: { goal_id: goalId, target_kind: targetKind, target_id: targetId, weight, created_at: created, deleted_at: null },
-  }])
-  return id
+  }
+}
+
+export async function setGoalLink(goalId: string, targetKind: 'task' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
+  const change = await goalLinkChange(goalId, targetKind, targetId, weight, now)
+  await mutateMany([change])
+  return change.entityId
 }
 
 export async function removeGoalLink(linkId: string, now = Date.now()): Promise<void> {

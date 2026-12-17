@@ -2,15 +2,18 @@
 // Habits screen, the Today strip and the habit's page. The planning loads on first
 // use, so the Today strip adds almost nothing to the first load.
 import type { DayChoice } from '../../lib/habitActions'
-import { showUndoToast } from '../bulk/toastStore'
-import { success } from '../motion'
 import { logicalToday } from '../../lib/dates'
+import { showUndoToast } from '../bulk/toastStore'
+import { openAddAmount } from './amountStore'
+import { success } from '../motion'
 import { offerReadings } from '../../lib/habitReadingActions'
 
 /** Check in (or the tiny version) with the Undo toast and the haptic tick. */
 export async function checkInWithUndo(seriesId: string, tiny: boolean): Promise<void> {
-  const { checkIn } = await import('../../lib/habitActions')
+  const { asksAmount, checkIn } = await import('../../lib/habitActions')
+  // A habit that asks how much opens the amount field instead (habit-ask-amount D1).
   const today = logicalToday()
+  if (await asksAmount(seriesId)) return openAddAmount(seriesId, today)
   const r = await checkIn(seriesId, tiny, { today })
   if (r?.entry) { success(); showUndoToast(r.label, r.entry.id) }
   // "How did it go?" opens under what made the check-in (habit-notes D2).
@@ -28,8 +31,9 @@ export async function pickDay(seriesId: string, date: string, choice: DayChoice)
 
 /** Subtract a step from today's amount, or add one (habit-targets D2), with the Undo toast. */
 export async function stepAmount(seriesId: string, step: number): Promise<void> {
-  const { changeAmount } = await import('../../lib/habitActions')
+  const { asksAmount, changeAmount } = await import('../../lib/habitActions')
   const today = logicalToday()
+  if (step > 0 && await asksAmount(seriesId)) return openAddAmount(seriesId, today)
   const r = await changeAmount(seriesId, { add: step }, { today })
   if (r?.entry) showUndoToast(r.label, r.entry.id)
   if (r?.entry && step > 0) await offerReadings(seriesId, r.entry.id, today)

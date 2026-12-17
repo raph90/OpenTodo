@@ -3,7 +3,7 @@
 // A habit with a time or a part of the day of its own is a row with its check-in mark, the
 // strip's behaviour (TodayStrip's HabitCard): the mark checks in, or adds a step to an amount;
 // the title opens the habit. Neither takes part in selection, drags, order or counts.
-import { formatTime as formatWallTime } from '../../lib/dates'
+import { formatTime as formatWallTime, logicalToday } from '../../lib/dates'
 import { habitGoal, habitStep, streakLabel, type HabitStats } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { DayEntry } from '../../lib/dayTimeline'
@@ -51,7 +51,7 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
     const b = entry.block
     return (
       <li data-day-entry="event" data-entry-key={entry.key} className="px-1 py-0.5">
-        <TimedEvent b={b} sub={ctx.subMap.get(b.event.subscriptionId)} zone={ctx.zone} past={b.end <= ctx.now} />
+        <TimedEvent today={ctx.view === 'today' ? logicalToday() : undefined} b={b} sub={ctx.subMap.get(b.event.subscriptionId)} zone={ctx.zone} past={b.end <= ctx.now} />
       </li>
     )
   }

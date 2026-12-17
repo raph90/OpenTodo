@@ -2,6 +2,7 @@ package habits
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -236,6 +237,9 @@ func TestScheduled(t *testing.T) {
 		{"every year", "2026-02-28", "2024-02-28", true},
 		{"every day", "", "2026-10-14", false},
 		{"every day until 2026-10-20", "2026-10-14", "2026-10-21", false},
+		{"every 1st, 15th", "", "2026-10-15", true},
+		{"every 1st, 15th", "", "2026-10-14", false},
+		{"every 15th, 31st", "", "2027-02-28", true},
 	}
 	for _, c := range cases {
 		r, err := recurrence.Parse(c.rule)
@@ -255,5 +259,50 @@ func TestLogicalToday(t *testing.T) {
 	}
 	if got := LogicalToday(at, time.UTC, 0); got != "2026-10-15" {
 		t.Fatalf("got %s", got)
+	}
+}
+
+func TestEarlyCheckIn(t *testing.T) {
+	const today = "2026-10-15" // Thursday before the next Monday/Friday occurrence.
+	const due = "2026-10-16"
+	tasks := rows("every mon, fri", due, map[string]string{"2026-10-09": "done"}, nil)
+	row := tasks[0]
+	for _, tc := range []struct{ date, state string }{{today, LogDone}, {today, LogTiny}, {"2026-10-12", LogDone}, {"2026-10-12", LogSkipped}} {
+		t.Run(tc.date+"/"+tc.state, func(t *testing.T) {
+			ws, err := PlanLog(series, row, tasks, tc.date, tc.state, "outside", 1000, today)
+			if err != nil || len(ws) != 1 || !ws[0].Create || ws[0].ID != opsync.OccurrenceID(series, tc.date) {
+				t.Fatalf("writes = %+v, err = %v", ws, err)
+			}
+			rec := opsync.Entity(ws[0].Patch)
+			if rec.String("occurrence_date") != tc.date || dueDate(rec) != tc.date || rec.Number("completed_at") != 1000 || rec.Bool("tiny") != (tc.state == LogTiny) || rec.Bool("skipped") != (tc.state == LogSkipped) || rec.String("description") != "outside" {
+				t.Fatalf("record = %+v", rec)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		date, state string
+		want        error
+	}{{today, LogSkipped, ErrNotADay}, {today, LogFailed, ErrNotADay}, {today, LogClear, ErrNotADay}, {"2026-10-14", LogDone, ErrNotADay}, {due, LogDone, ErrFuture}} {
+		if ws, err := PlanLog(series, row, tasks, tc.date, tc.state, "", 1000, today); len(ws) != 0 || !errors.Is(err, tc.want) {
+			t.Errorf("%s %s: writes = %+v, err = %v, want %v", tc.date, tc.state, ws, err, tc.want)
+		}
+	}
+}
+
+func TestEarlyAmountAndValue(t *testing.T) {
+	const today = "2026-10-15"
+	tasks := rows("every mon, fri", "2026-10-16", nil, nil)
+	row := tasks[0]
+	rid := opsync.OccurrenceID(series, today)
+	row["habit_measure"] = opsync.JSONOf(true)
+	ws, err := PlanValue(series, row, tasks, today, LogTiny, "", 4.5, 1000, today)
+	if err != nil || len(ws) != 1 || ws[0].ID != rid || opsync.NumberOf(ws[0].Patch["habit_value"]) != 4.5 || !opsync.Entity(ws[0].Patch).Bool("tiny") {
+		t.Errorf("value writes = %+v, err = %v", ws, err)
+	}
+	delete(row, "habit_measure")
+	row["habit_amount"] = opsync.JSONOf(3)
+	ws, sum, err := PlanAmount(series, row, tasks, nil, today, 3, nil, "phone", 1000, today)
+	if err != nil || sum != 3 || len(ws) != 2 || ws[0].ID != TallyID(series, today, "phone") || opsync.Entity(ws[0].Patch).String("date") != today || ws[1].ID != rid || opsync.Entity(ws[1].Patch).Number("completed_at") != 1000 {
+		t.Errorf("sum = %v, writes = %+v, err = %v", sum, ws, err)
 	}
 }

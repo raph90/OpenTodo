@@ -14,6 +14,15 @@ import type { HabitTally, Task } from './types'
 /** `failed`: a skip that counts against the habit (habit-failed D1). */
 export type DayChoice = 'done' | 'tiny' | 'skipped' | 'failed' | 'clear'
 
+// A scheduled check-in moves the series and writes the record in the same op batch.
+// A standalone extra check-in (or a later reschedule) must not pull the series back.
+function movedWithRecord(series: Task, record: Task): boolean {
+  const due = series._clock.due
+  // Without a due-field clock, retain the existing clear behavior for legacy rows.
+  return !due || [record._clock.created_at, record._clock.completed_at, record._clock.skipped]
+    .some((clock) => clock?.ts === due.ts && clock.device === due.device)
+}
+
 /**
  * Setting a past scheduled day (D6): Done, Tiny, Skipped and Failed write that date's
  * record (the derived id of the piece whose range holds it) without moving the
@@ -32,7 +41,7 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
     // Clearing today's check-in or skip brings the habit back to today, as taking it back does, so
     // today is due again rather than missed with the habit stood on a later day (habit-skip-fixes).
     const due = series.due?.date
-    if (existing && date === today && piece.id === series.id && due && due > today) {
+    if (existing && date === today && piece.id === series.id && due && due > today && movedWithRecord(series, existing)) {
       const pieces = new Set(lineageOf(series, tasks).map((p) => p.task.id))
       const later = tasks.some((x) => !x.deleted_at && x.id !== id && !!x.series_id && pieces.has(x.series_id) && (recordDate(x) ?? '') > today)
       if (!later) changes.push({ entity: 'task', entityId: series.id, patch: moveDates(series, today, today) })
@@ -72,8 +81,12 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
     if (plan.end) return [{ entity: 'task', entityId: series.id, patch: { completed_at: now, tiny: state === 'tiny' } }]
     return withNote(plan.changes, plan.recordId)
   }
-  const [cell] = habitDays(series, tasks, date, date, today)
-  if (!cell || !editableDay(cell, today, !!habitTarget(series))) return 'invalid_input'
+  // The current logical day can be an extra check-in even when it is off schedule.
+  const extra = date === today && due && date < due && (state === 'done' || state === 'tiny')
+  if (!extra) {
+    const [cell] = habitDays(series, tasks, date, date, today)
+    if (!cell || !editableDay(cell, today, !!habitTarget(series))) return 'invalid_input'
+  }
   const cs = planPastDay(series, tasks, date, state, now, today) ?? []
   return withNote(cs, occurrenceId(pieceFor(series, tasks, date).id, date))
 }
@@ -93,7 +106,7 @@ export function planUncheck(series: Task, tasks: readonly Task[], today: string,
   if (!record?.completed_at || record.skipped) return null
   const changes: Change[] = [{ entity: 'task', entityId: id, patch: { deleted_at: now } }]
   const due = series.due?.date
-  if (piece.id !== series.id || !due || due <= today) return changes
+  if (piece.id !== series.id || !due || due <= today || !movedWithRecord(series, record)) return changes
   const pieces = new Set(lineageOf(series, tasks).map((p) => p.task.id))
   const later = tasks.some((x) => !x.deleted_at && x.id !== id && !!x.series_id && pieces.has(x.series_id) && (recordDate(x) ?? '') > today)
   if (!later) changes.push({ entity: 'task', entityId: series.id, patch: moveDates(series, today, today) })

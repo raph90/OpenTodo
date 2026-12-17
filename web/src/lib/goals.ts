@@ -1,6 +1,6 @@
 // Pure device-side goal progress, pace, chart data and period windowing
 // (OpenSpec change goals, design D2). Works 100% offline from local rows.
-import { addDaysISO } from './dates'
+import { addDaysISO, weekStartOf } from './dates'
 import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
 import { plainTask } from './recurring'
@@ -68,9 +68,9 @@ export function metricStartDate(goal: Goal, entries: readonly GoalMetricEntry[],
 
 export function periodWindow(goal: Pick<Goal, 'start_date' | 'target_date'>, period: GoalPeriod, today: string): { start: string; end: string } {
   const gStart = goal.start_date ?? today
-  const gEnd = goal.target_date ?? today
-  if (period === 'whole') return { start: gStart, end: gEnd }
+  if (period === 'whole') return { start: gStart, end: goal.target_date ?? today }
   const { start, end } = calendarWindow(period, today)
+  const gEnd = goal.target_date ?? end
   const clampedStart = start < gStart ? gStart : start
   const clampedEnd = end > gEnd ? gEnd : end
   return { start: clampedStart, end: clampedEnd < clampedStart ? clampedStart : clampedEnd }
@@ -81,8 +81,7 @@ export function calendarWindow(period: Exclude<GoalPeriod, 'whole'>, today: stri
   let start = today
   let end = today
   if (period === 'week') {
-    const dow = (d.getUTCDay() + 6) % 7 // Monday = 0
-    start = addDaysISO(today, -dow)
+    start = weekStartOf(today)
     end = addDaysISO(start, 6)
   } else if (period === 'month') {
     const y = d.getUTCFullYear()

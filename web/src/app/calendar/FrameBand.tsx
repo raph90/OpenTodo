@@ -26,7 +26,7 @@ export function FrameBands({ frames, past }: { frames: readonly PlacedFrame[]; p
 }
 
 function FrameBand({ occ, past }: { occ: PlacedFrame; past: boolean }) {
-  const pxm = useGridScale()
+  const pxPerMin = useGridScale()
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const title = occ.frame.title || t('Untitled')
@@ -35,7 +35,7 @@ function FrameBand({ occ, past }: { occ: PlacedFrame; past: boolean }) {
     <div data-frame-band={occ.frame.id} data-hue={hueFor(occ.frame.color)}
       className={`ui-frame-band pointer-events-none absolute z-0 overflow-hidden ${past ? 'ui-frame-band--past' : ''}`}
       style={{
-        top: occ.start * pxm, height: (occ.end - occ.start) * pxm,
+        top: occ.start * pxPerMin, height: (occ.end - occ.start) * pxPerMin,
         insetInlineStart: `${(occ.lane / occ.lanes) * 100}%`, width: `${100 / occ.lanes}%`,
       }}>
       <button ref={anchor} type="button" data-frame-name={occ.frame.id} aria-haspopup="dialog" aria-expanded={open}

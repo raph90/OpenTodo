@@ -6,8 +6,8 @@ import { MenuItem } from '../../ui'
 export function CalendarScaleItems({ scale, zoomTo }: { scale: number; zoomTo: (s: number) => void }) {
   return (
     <>
-      <MenuItem label={t('Larger time slots')} icon="plus" disabled={scale >= MAX_SCALE} keepOpen data-scale-in onSelect={() => zoomTo(stepScale(scale, 'in'))} />
-      <MenuItem label={t('Smaller time slots')} icon="minus" disabled={scale <= MIN_SCALE} keepOpen data-scale-out onSelect={() => zoomTo(stepScale(scale, 'out'))} />
+      <MenuItem label={t('Larger time slots')} icon="plus" disabled={scale >= MAX_SCALE} keepOpen data-scale-in data-grid-zoom="in" onSelect={() => zoomTo(stepScale(scale, 'in'))} />
+      <MenuItem label={t('Smaller time slots')} icon="minus" disabled={scale <= MIN_SCALE} keepOpen data-scale-out data-grid-zoom="out" onSelect={() => zoomTo(stepScale(scale, 'out'))} />
       {/* ×1.25 then ÷1.25 drifts in floating point, so compare with a tolerance. */}
       {Math.abs(scale - DEFAULT_SCALE) > 1e-6 && <MenuItem label={t('Default size')} icon="rotate-ccw" data-scale-reset onSelect={() => zoomTo(DEFAULT_SCALE)} />}
     </>

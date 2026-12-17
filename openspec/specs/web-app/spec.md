@@ -646,7 +646,7 @@ After sign-in the client SHALL ask the browser to keep its storage persistent, s
 - **THEN** the app requests it once, and works the same whatever the answer
 
 ### Requirement: Task panel facets
-The panel SHALL group the task's properties into four facet lines, each with a leading icon and parts separated by a middle dot: Where (project › section, the parent task, the origin), When (do on, repeat, deadline, start, evening, reminders, zone), How (priority, estimate, labels) and Who (assignee, blocked by, blocks). Where, When and How SHALL always be shown; Who SHALL be shown when any of its parts has a value. A part SHALL read with the words the list row uses for the same fact.
+The panel SHALL group the task's properties into four facet lines, each with a leading icon and parts separated by a middle dot: Where (project › section, the parent task, the origin, except an import's origin without a link), When (do on, repeat, deadline, start, evening, reminders, zone), How (priority, estimate, labels) and Who (assignee, blocked by, blocks). Where, When and How SHALL always be shown; Who SHALL be shown when any of its parts has a value. A part SHALL read with the words the list row uses for the same fact. An import's origin without a link ("Imported from Todoist") SHALL NOT be a part of the Where line: it SHALL be shown as one quiet line at the foot of the panel's properties, after the notes, while an origin with a link keeps its part in Where.
 
 #### Scenario: Full task reads as four lines
 - **WHEN** the user opens a task due tomorrow at 09:00 that repeats every 3 months, has a deadline in 9 days, a start two days ago, two reminders, priority 2, a 2 h estimate, three labels, is assigned to the user and waits for "Collect the numbers", in "Website launch › Doing"
@@ -667,6 +667,14 @@ The panel SHALL group the task's properties into four facet lines, each with a l
 #### Scenario: Viewer reads the lines
 - **WHEN** a viewer of a shared project opens one of its tasks
 - **THEN** the facet lines render as text, no part opens an editor, and the Add menu is absent
+
+#### Scenario: Import origin without a link at the foot
+- **WHEN** the user opens a task imported from Todoist, whose origin has no link
+- **THEN** the Where line shows its project without the origin, and "Imported from Todoist" is one quiet line after the notes
+
+#### Scenario: Import origin with a link stays
+- **WHEN** the user opens a task imported from Trello, whose origin links to the card
+- **THEN** "Imported from Trello" is a part of the Where line that opens the card
 
 ### Requirement: Facet editors are popovers
 Activating a part SHALL open its editor as a popover anchored to the part from 640 px and as a bottom sheet below, with the facet's name and icon as its title and a footer offering Clear (when the part has a value) and Close. The panel's content SHALL not move while a popover is open. Close, Escape or a committed single-value edit SHALL close the popover and return focus to the part; Clear SHALL remove the value and close it.
@@ -1535,3 +1543,56 @@ The More actions menu of one task's row SHALL offer **Duplicate**, showing the S
 #### Scenario: Viewer
 - **WHEN** a viewer of a shared project opens a task row's More actions menu
 - **THEN** Duplicate is not offered
+
+### Requirement: Task details in a dialog
+For a user who chose the dialog (`appearance-preferences` "Task opening preference"), a task opened on a screen at least 1024 px wide, anywhere a task would otherwise open as its page, SHALL show in a centred dialog over the page instead, with the page dimmed and still in view behind it. A page that docks tasks beside its list itself (the Inbox's split, Process the Inbox) SHALL keep docking them. The dialog SHALL show the docked task as "Task panel layout" describes it: the checkbox, the title, the menu with Expand, Close, the facts, the custom fields, the subtasks, the attachments, the notes and the activity, with its body scrolling inside the dialog. Opening a subtask or the parent from it SHALL show that task in the same dialog. Escape (when no picker or menu inside it is open), a click outside the dialog and its Close SHALL close it, and focus SHALL return to the row or control that opened it. While it is open the page behind it SHALL NOT take focus or input. The task's address (`?task=`) SHALL be kept while it is open, as for a docked task. Below 1024 px the task SHALL open as before. The dialog's code SHALL load only when a task first opens in it.
+
+#### Scenario: Open a task from a board
+- **WHEN** a user who chose the dialog clicks a card on a project's board on a 1440 px wide screen
+- **THEN** the task opens in a centred dialog with the board dimmed behind it, and the address stays on the board
+
+#### Scenario: Close it
+- **WHEN** the dialog is open and the user presses Escape or clicks outside it
+- **THEN** it closes and focus is back on the task's row
+
+#### Scenario: A picker inside it
+- **WHEN** the When editor is open inside the dialog and the user presses Escape
+- **THEN** the editor closes and the dialog stays open
+
+#### Scenario: Narrow window
+- **WHEN** a user who chose the dialog opens a task in a 900 px wide window or on a phone
+- **THEN** the task opens as it would with "As a page"
+
+### Requirement: Change when a task was completed
+A completed task's facts SHALL show when it was completed, in the viewer's clock and date format: in the task panel as the last part of the When line ("completed Tue 12 Oct, 14:05"), on the task page and the phone's task page as a **Completed** fact. Activating it SHALL open its editor with a **Day** and a **Time** field holding the completion. Leaving a field or pressing Enter with another day or minute SHALL write the task's `completed_at` as one operation, locally first and offline included, and as one step of undo history; `completed_by` SHALL stay as it was. A day and time after the present SHALL be refused with "Choose a moment that has passed." and write nothing; Escape SHALL discard the draft. The change SHALL converge like any task field (last writer wins) and SHALL NOT move a recurring series. An open task SHALL show no completion fact, and a viewer of a shared project SHALL read it as text.
+
+#### Scenario: Move a completion back a day
+- **WHEN** the user opens a task completed on 12 October at 14:05, activates "completed Tue 12 Oct, 14:05", sets the Day to 10 October and presses Enter
+- **THEN** the editor closes, the task's completion is 10 October at 14:05 on every device after sync, the person who completed it is unchanged, and Undo puts it back to 12 October
+
+#### Scenario: A time still to come
+- **WHEN** the user sets the Day of a completion to a date after today and presses Enter
+- **THEN** "Choose a moment that has passed." is shown and nothing is written
+
+#### Scenario: Open task
+- **WHEN** the user opens a task that is not completed
+- **THEN** its facts show no completion
+
+### Requirement: A link that completes a task
+Opening a task's address with `complete` (`/task/<id>?complete`, with any value or none) in the signed-in app SHALL show the task's page and, once the first sync has ended, ask **Complete task** with the task's title, offering Cancel and Complete. Complete SHALL complete the task as ticking its row does (a repeating task its current occurrence, with Undo); Cancel SHALL write nothing. `complete` SHALL be removed from the address as the app opens, so a reload asks nothing. A task the device does not have SHALL get "This task no longer exists." and Close alone; a task in a project the user only views SHALL get the read-only reason and Close alone; a task already done SHALL ask nothing. The link SHALL never complete a task without the answer, and a background run of a native shell SHALL neither ask nor complete from it. The completion SHALL be written locally first, work offline and sync and converge like any completion.
+
+#### Scenario: A tag on the washing machine
+- **WHEN** the user opens `/task/<id>?complete` for the open task "Empty the washing machine" and chooses Complete
+- **THEN** the task is completed with an Undo, and the address is `/task/<id>`
+
+#### Scenario: Cancel
+- **WHEN** the user opens the same link and chooses Cancel
+- **THEN** the task is still open and nothing is written
+
+#### Scenario: A repeating chore
+- **WHEN** the task repeats every week and the user completes it from the link
+- **THEN** its current occurrence is completed and it moves to its next date
+
+#### Scenario: Not signed in
+- **WHEN** the link is opened in a browser without a session
+- **THEN** the sign-in screen shows and nothing is asked or written

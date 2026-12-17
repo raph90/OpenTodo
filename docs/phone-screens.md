@@ -13,7 +13,7 @@ order: 153
 
 On a phone OpenTodo shows screens designed for a phone, in the apps and in the browser alike. They cover every **task list** (the Inbox, Today, Upcoming, Anytime, Someday, Assigned to me, Completed, a label, a location and a project as a list) and the **task page**. Every other screen keeps its content and gets the same bar, title and task rows.
 
-There is nothing to turn on: every screen narrower than 768 px shows them, and a wider one the screens of a computer.
+Every screen narrower than 768 px shows them, and a wider one the screens of a computer.
 
 ## The task lists
 
@@ -34,7 +34,7 @@ Every list shows the same tasks, groups and order as on a computer.
 - What the task has is a list of rows: its date, project, priority, labels and so on. Tap a row to change it.
 - What the task does not have yet is a row of small buttons under them: **Deadline**, **Reminder**, **Repeat**, the rest, and **Attach**.
 - Subtasks, custom fields, attachments, comments, activity, time and history follow.
-- The bar has **Back** with the name of the list you came from and the task's menu, which starts with the next and previous task.
+- The bar has **Back** to the list you came from and the task's menu: the next and previous task, or **Arrows in the bar**.
 
 ### Choosing a date
 

@@ -10,7 +10,7 @@ import type { Reminder, Task } from './types'
 import { habitReminderId, habitExtraReminderId, minutesOf } from './habitReminders'
 import { relativeFireAt } from './reminderTime'
 import { logicalDay, logicalToday } from './dates'
-import { habitTarget, pieceFor } from './habits'
+import { pieceFor } from './habits'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 
@@ -33,10 +33,8 @@ function movedReminder(seriesId: string, today: string, target: DayInstance, to:
 
 const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
 
-/** Whether today is kept outside its instances: its record done, or (not a target habit) the series already past today. */
+/** Only a day record proves a check-in; a later due date may simply be the upcoming schedule. */
 async function dayKept(series: Task, today: string): Promise<boolean> {
-  // A target habit's series can stand past an unkept today (#2648): checkIn then records today.
-  if (!habitTarget(series) && series.due && series.due.date > today) return true
   const rows = await lineageRows(series.id)
   const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, today).id, today))
   return !!record && !record.deleted_at && !!record.completed_at
@@ -55,8 +53,7 @@ async function setState(seriesId: string, time: string | null, to: Exclude<Insta
   const quiet = movedReminder(seriesId, today, target, null, s.series, s.reminders, now)
   // The instance that keeps the day writes the day record with it; one already kept never
   // checks in again (the series has moved on by then), nor does a day already kept as a whole
-  // (Check in, log_habit, another device) or a series standing past today: checkIn would
-  // complete the next occurrence.
+  // (Check in, log_habit, another device).
   if (!kept(target.state) && completesDay(s.list, target, to) && !(await dayKept(s.series, today))) {
     const anyTiny = to === 'tiny' || s.list.some((i) => i.state === 'tiny')
     return checkIn(seriesId, anyTiny, { today, now, extra: [write, ...quiet] })
