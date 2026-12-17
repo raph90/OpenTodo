@@ -129,6 +129,18 @@ describe('the habit page', () => {
     await r.unmount()
   })
 
+  it('shows today’s amount beside the log action as glasses are added', async () => {
+    const water = await habit('Water', 'every day', '2026-11-11', { habit_amount: 8, habit_unit: 'glasses', habit_step: 3 })
+    const r = await render(<HabitPage id={water} />)
+    const logRow = () => document.querySelector('[data-habit-log]')
+    await waitFor(() => !!logRow(), 'the log row')
+    expect(logRow()?.textContent).toContain('0 of 8 glasses')
+    await click(logRow()!.querySelector<HTMLElement>('[data-check-in]')!)
+    await waitFor(() => !!logRow()?.textContent?.includes('3 of 8 glasses'), 'three glasses logged')
+    expect(document.querySelector('[data-tile="recent"]')?.textContent).not.toContain('3 of 8 glasses')
+    await r.unmount()
+  })
+
   it('skips today from the page, a target habit too (habit-skip-fixes)', async () => {
     const run = await habit('Run', 'every mon, wed, fri', '2026-11-11')
     const gym = await habit('Gym', 'every day', '2026-11-11', { habit_target: 3, habit_period: 'week' })

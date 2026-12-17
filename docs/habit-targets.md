@@ -23,7 +23,7 @@ Some habits don't fit fixed days or a single tick. In the habit form, **How ofte
 
 ## Amounts
 
-"Water, 8 glasses" adds a glass each time you press the check button (or the step you chose). The row reads "5 of 8 glasses". A day at 8 is done and checks in as any habit does; a day with less is partial and counts like the tiny version. The button's menu has **Subtract** and **Set amount…**, and a past day can be changed like any other.
+"Water, 8 glasses" adds a glass each time you press the check button (or the step you chose). The row reads "5 of 8 glasses". On the habit page, today's count sits beside the log button. A day at 8 is done and checks in as any habit does; a day with less is partial and counts like the tiny version. The button's menu has **Subtract** and **Set amount…**, and a past day can be changed like any other.
 
 For an amount that varies, tick **Ask how much at each check-in**. Enter the amount to add, not the day's total. If the habit has linked measures, the same form offers optional readings, even before you reach the daily target.
 

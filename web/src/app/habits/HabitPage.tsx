@@ -25,7 +25,7 @@ import { navigate, routeBeforeHabit } from '../router'
 import { useToday } from '../useViews'
 import { openHabitForm } from './habitFormStore'
 import { habitFacts } from './habitRule'
-import { habitHue, measureText } from './habitText'
+import { amountText, habitHue, measureText } from './habitText'
 import { checkStateOf, onCheck, type CheckState } from './HabitRow'
 import { checkInInstanceWithUndo, checkInWithUndo, pickDay, skipWithUndo, stepAmount } from './habitUndo'
 import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
@@ -52,7 +52,7 @@ const undo = (p: Undoable) => act(p.then((r) => { if (r?.entry) showUndoToast(r.
 function Tiles({ task, stats, rows, today, opts }: { task: Task; stats: HabitStats; rows: readonly Task[]; today: string; opts?: HabitOptions }) {
   const days = (n: number) => (stats.period ? String(n) : t('{n, plural, one {# day} other {# days}}', { n }))
   const recent = recentKept(task, rows, today, 30, opts)
-  const measure = stats.period || stats.goal ? measureText({ ...stats, backOnTrack: false }, task.habit_unit) : undefined
+  const measure = stats.period ? measureText({ ...stats, backOnTrack: false }, task.habit_unit) : undefined
   const tile = 'surface-card min-w-0 p-3'
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-habit-numbers>
@@ -86,7 +86,7 @@ function Tiles({ task, stats, rows, today, opts }: { task: Task; stats: HabitSta
  * habits-complete D4; Check in early for a habit due later; Add N for an amount habit), and
  * beside it the tiny version and Skip this day, on the terms their menu items had (D2).
  */
-function LogToday({ task, state, today }: { task: Task; state: CheckState; today: string }) {
+function LogToday({ task, state, today, tally }: { task: Task; state: CheckState; today: string; tally?: string }) {
   const kept = state === 'kept'
   // An amount habit adds its step (habit-targets D2).
   const step = task.habit_amount ? task.habit_step || 1 : 0
@@ -102,6 +102,7 @@ function LogToday({ task, state, today }: { task: Task; state: CheckState; today
         onClick={() => act(multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state))} data-check-in={task.id} data-kept={kept || undefined}>
         {kept ? t('Done today') : step ? t('Add {step}', { step }) : state === 'later' ? t('Check in early') : t('Check in')}
       </Button>
+      {tally && <span className="text-meta tabular-nums text-muted">{tally}</span>}
       {tiny && (
         <Tooltip label={task.habit_tiny ? t('Log the tiny version: {tiny}', { tiny: task.habit_tiny }) : t('Log the tiny version')}>
           <Button size="sm" variant="ghost" icon="circle" onClick={() => act(multi ? checkInInstanceWithUndo(task.id, null, true) : checkInWithUndo(task.id, true))} data-log-tiny>{t('Tiny version')}</Button>
@@ -179,7 +180,8 @@ export function HabitPage({ id }: { id: string }) {
           leading={<span className="h-3 w-3 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />}
           menu={<ActionMenu label={t('Habit actions')} groups={[{ items: menuItems(task, graduated, choice, today) }]} />} />
         <div className="max-w-[72rem] space-y-4 px-1 pb-8">
-          {!graduated && <LogToday task={task} state={state} today={today} />}
+          {!graduated && <LogToday task={task} state={state} today={today}
+            tally={stats?.goal ? amountText(stats.amount ?? 0, stats.goal, task.habit_unit) : undefined} />}
           <CheckInNote seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} />
           {graduated && (
             <div className="flex items-center gap-2" data-habit-graduated>

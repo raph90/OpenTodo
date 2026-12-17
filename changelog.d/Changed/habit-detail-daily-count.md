@@ -1,0 +1,1 @@
+- **See today’s count as you log a habit.** The habit page shows progress such as “3 of 8 glasses” beside the log button instead of under “Last 30 days”.
