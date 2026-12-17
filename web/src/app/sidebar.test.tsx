@@ -37,7 +37,7 @@ function touchScreen() {
     return { matches, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }
   }) as typeof window.matchMedia
 }
-/** A short window (sidebar-pinned-destinations): below 640 px tall the destinations scroll with the groups. */
+/** Simulate a short desktop window without changing its width or pointer. */
 function shortWindow() {
   const before = window.matchMedia
   window.matchMedia = ((q: string) => {
@@ -46,12 +46,6 @@ function shortWindow() {
   }) as typeof window.matchMedia
 }
 afterEach(() => { window.matchMedia = realMatchMedia })
-/** Puts back a layout getter mocked on HTMLElement.prototype: the own one, or none (the inherited one then applies again). */
-function restore(name: 'clientHeight' | 'offsetHeight', own: PropertyDescriptor | undefined) {
-  if (own) Object.defineProperty(HTMLElement.prototype, name, own)
-  else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]
-}
-
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -69,8 +63,8 @@ function openGroups(...ids: ('labels' | 'filters')[]) {
 
 
 describe('one scroller', () => {
-  it('on a window under 640 px tall, everything between the workspace row and the footer scrolls as one, the destinations included (sidebar-small-screens, issue 2193)', async () => {
-    shortWindow()
+  it.each(['short', 'tall'])('on a %s desktop window, destinations and projects share a scroller between the workspace row and footer', async (height) => {
+    if (height === 'short') shortWindow()
     for (let i = 0; i < 40; i++) await createProject({ name: `Project ${i}` })
     await createLabel({ name: 'errand' })
     openGroups('labels')
@@ -90,8 +84,8 @@ describe('one scroller', () => {
     // many promoted destinations on a short screen never leave the projects without room.
     expect(side.querySelector('nav[data-sidebar-primary] [data-sidebar-more-menu]')).not.toBeNull()
     expect(scroller.contains(side.querySelector('nav[data-sidebar-primary]'))).toBe(true)
-    const inbox = [...side.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('Inbox'))!
-    expect(scroller.contains(inbox)).toBe(true)
+    expect(primaryOf(scroller)).toEqual(expect.arrayContaining(['inbox', 'today']))
+    expect(scroller.querySelector('nav[aria-label="Projects"]')?.textContent).toContain('Project 39')
     // Pinned ends: the workspace row and the account row are outside the scroller.
     const account = side.querySelector('[data-account-menu]')!
     expect(account.textContent).toContain('Ada')
@@ -110,81 +104,6 @@ const moreToggle = (root: ParentNode) => moreOf(root).querySelector<HTMLButtonEl
 describe('primary destinations and More (ux-overhaul 4.1)', () => {
   // The inline More group is the touch layout (sidebar-compact-desktop); the desktop menu is tested below.
   beforeEach(touchScreen)
-
-  it('on a desktop window 640 px tall or more, the space switch and destinations are pinned and only Favourites down scrolls (sidebar-pinned-destinations)', async () => {
-    for (let i = 0; i < 40; i++) await createProject({ name: `Project ${i}` })
-    const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
-    await waitFor(() => r.container.textContent!.includes('Project 39'), 'the projects')
-    const side = r.container.querySelector('[data-sidebar]')!
-    const pinned = side.querySelector('[data-sidebar-pinned]')!
-    const scroller = side.querySelector('[data-sidebar-scroll]')!
-    expect(pinned).not.toBeNull()
-    expect(pinned.contains(side.querySelector('nav[data-sidebar-primary]'))).toBe(true)
-    expect(scroller.contains(side.querySelector('nav[data-sidebar-primary]'))).toBe(false)
-    expect(scroller.contains(side.querySelector('nav[aria-label="Projects"]'))).toBe(true)
-    // Still one scroller: the pinned block does not scroll.
-    expect([...side.querySelectorAll('*')].filter((el) => /\boverflow-y-auto\b/.test(el.className))).toHaveLength(1)
-    await r.unmount()
-  })
-
-  it('a tall window whose scroller would keep under 200 px falls back to one scroller (sidebar-pinned-destinations, review)', async () => {
-    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
-    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return this.hasAttribute('data-sidebar-scroll') ? 150 : 0 } })
-    try {
-      const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
-      await waitFor(() => !r.container.querySelector('[data-sidebar-pinned]'), 'the single scroller')
-      expect(r.container.querySelector('[data-sidebar-scroll]')!.contains(r.container.querySelector('nav[data-sidebar-primary]'))).toBe(true)
-      await r.unmount()
-    } finally { restore('clientHeight', height) }
-  })
-
-  it('at exactly 200 px of room the layout settles pinned: pinning takes no height beyond the destinations themselves (sidebar-pinned-destinations, review)', async () => {
-    // A 450 px sidebar body: the scroller gets what the pinned block (the destinations plus its own padding) leaves.
-    const TOP = 250, BODY = 450
-    const pad = (el: Element) => [...el.className.matchAll(/\b(?:pb|pt|py)-(\d+(?:\.\d+)?)\b/g)].reduce((n, m) => n + Number(m[1]) * 4 * (m[0].startsWith('py') ? 2 : 1), 0)
-    const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
-    const oh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() {
-      if (this.hasAttribute('data-sidebar-pinned')) return TOP + pad(this)
-      return this.querySelector(':scope > [data-space-switch], :scope > nav[data-sidebar-primary]') ? TOP : 0
-    } })
-    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() {
-      if (!this.hasAttribute('data-sidebar-scroll')) return 0
-      const pinned = this.parentElement?.querySelector(':scope > [data-sidebar-pinned]') as HTMLElement | null
-      return BODY - (pinned ? pinned.offsetHeight : 0)
-    } })
-    try {
-      const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
-      await flush()
-      await flush()
-      expect(r.container.querySelector('[data-sidebar-pinned]')).not.toBeNull()
-      await r.unmount()
-    } finally {
-      restore('clientHeight', ch)
-      restore('offsetHeight', oh)
-    }
-  })
-
-  it('a pixel lost to rounding once pinned does not unpin: the layout settles (sidebar-pinned-destinations, review)', async () => {
-    // Unpinned the room reads 200 px; pinned, rounding makes it 199 px.
-    const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
-    const oh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { return this.querySelector(':scope > [data-space-switch]') ? 250 : 0 } })
-    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() {
-      if (!this.hasAttribute('data-sidebar-scroll')) return 0
-      return this.parentElement?.querySelector(':scope > [data-sidebar-pinned]') ? 199 : 450
-    } })
-    try {
-      const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
-      await flush()
-      await flush()
-      expect(r.container.querySelector('[data-sidebar-pinned]')).not.toBeNull()
-      await r.unmount()
-    } finally {
-      restore('clientHeight', ch)
-      restore('offsetHeight', oh)
-    }
-  })
 
   it('on a touch screen the More group scrolls with the groups, so opening it on a short phone screen cannot squeeze the scroller away (sidebar-drawer-scroll)', async () => {
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)

@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Fragment, Suspense, useMemo, useRef, useState } from 'react'
 import { hueFor, Icon, ReadAs, SidebarGroup, SidebarGroupAction, SidebarHeader, SidebarItem, useMediaQuery, useScrollEdges } from '../ui'
 // ProjectHeader imports through this re-export to preserve the entry chunk split (see the bundle budget).
 export { ProjectMark } from './ProjectMark'
@@ -33,38 +33,6 @@ import { ProjectsGroup, useProjectEdits, useRevealProject } from './SidebarProje
 import { openTasksLabel, useSidebarCounts } from './useSidebarCounts'
 import { useSidebarFind } from './useSidebarFind'
 import { type GroupId, useSidebarGroups } from './useSidebarGroups'
-
-/** Tall enough to pin the destinations above the scroller, before the sidebar is measured (sidebar-pinned-destinations). */
-const PIN_QUERY = '(min-height: 40rem)'
-/** The least room the scroller keeps for Favourites and the groups while the destinations are pinned: about six rows. */
-const PIN_ROOM_PX = 200
-/** How far under PIN_ROOM_PX the room may fall before pinned destinations unpin. */
-const PIN_SLACK_PX = 8
-
-/**
- * Whether pinning the destinations leaves the scroller PIN_ROOM_PX. The scroller's room with
- * them pinned is its height when pinned, and its height less theirs when not; with the slack
- * below, rounding in either cannot make the layout flip. Before a measurement (or without layout,
- * as in tests) the window's height decides.
- */
-function useRoomToPin(scroller: RefObject<HTMLDivElement | null>, top: RefObject<HTMLDivElement | null>, tall: boolean): boolean {
-  const [room, setRoom] = useState<boolean | null>(null)
-  useLayoutEffect(() => {
-    const s = scroller.current, t = top.current
-    if (!s || !t || typeof ResizeObserver === 'undefined') return
-    const measure = () => {
-      if (!s.clientHeight) return
-      const r = s.contains(t) ? s.clientHeight - t.offsetHeight : s.clientHeight
-      // Hysteresis: once pinned, unpin only well under the line, so rounding in either measurement cannot flip it back and forth.
-      setRoom((was) => r >= (was ? PIN_ROOM_PX - PIN_SLACK_PX : PIN_ROOM_PX))
-    }
-    const ro = new ResizeObserver(measure)
-    ro.observe(s); ro.observe(t)
-    measure()
-    return () => ro.disconnect()
-  })
-  return room ?? tall
-}
 
 // The Resurface row's dot (notes-resurface D2): its own chunk, loaded with the Notes space.
 const ResurfaceDot = lazy(() => import('./notes/ResurfaceDot').then((m) => ({ default: m.ResurfaceDot })))
@@ -118,11 +86,6 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const installed = (useMediaQuery('(display-mode: standalone)') || (navigator as Navigator & { standalone?: boolean }).standalone === true) && shell() === null
   const projectCountMode = useMediaQuery('(pointer: coarse)') ? 'always' : 'hover'
   const scroller = useRef<HTMLDivElement>(null)
-  // Pinned above the scroller while the scroller keeps room for the groups (sidebar-pinned-destinations):
-  // measured, so a rail, many promoted destinations or an open Schedule fall back to one scroller.
-  const topRef = useRef<HTMLDivElement>(null)
-  const roomy = useRoomToPin(scroller, topRef, useMediaQuery(PIN_QUERY))
-  const pin = !drawer && roomy
   useScrollEdges(scroller)
   const prefsRow = useUserPrefsRow()
   // Every count on (sidebar-polish D1, D2): counts at rest, the row's menu in their place on hover.
@@ -167,11 +130,19 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const isOpen = (id: GroupId) => (found ? true : groupOpen[id])
   const { item, primary, rest } = useDestinations({ route, collapsed, drawer, hints, prefsRow, today, counts, shared: memberMap.size > 0, unreadTotal: unread.total, on, all })
 
-  // The space switch and the destinations (with More as a menu row on a desktop with a mouse).
-  const top = (
-    <>
+  return (
+    <div className="flex h-full flex-col" data-sidebar-collapsed={collapsed || undefined}>
+      <div className={`shrink-0 pt-[max(0.75rem,var(--safe-top))] ${collapsed ? 'px-1.5' : 'px-3'}`}>
+        {/* The header row is the workspace control (sidebar-v2 D1, workspaces D6), then Add task in the Tasks space and search (sidebar-room D1);
+            the rail stacks the same three at its top (D3). The phone drawer leaves adding to the add button. */}
+        <SidebarHeader left={<WorkspaceControl route={route} />} rail={<WorkspaceMark workspace={workspace.workspace} all={workspace.all} size={24} />} railLabel={workspace.name}
+          collapsed={collapsed} onAdd={space === 'tasks' && !drawer ? onAddTask : undefined} addLabel={t('Add task')} addShortcut={keysOf('list.quick-add')} addSlot={!drawer}
+          onSearch={onSearch} searchLabel={t('Search and commands')} searchShortcut={keysOf('global.palette')}
+          nav={installed && !drawer ? <Suspense fallback={HISTORY_SLOT}><HistoryButtons /></Suspense> : undefined} />
+      </div>
+      <div ref={scroller} className={`ui-scroller relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-scroll onPointerDown={holdForRowMenu} onContextMenu={contextForRowMenu}>
       {/* The block above the groups: its top padding, not the scroller's, keeps a focus ring's room at the top edge while the group headers stick at 0. */}
-      <div className="pt-1" ref={topRef}>
+      <div className="pt-1">
         <SpaceSwitch space={space} collapsed={collapsed} />
         {space === 'notes' ? (
           <nav className="space-y-0.5" aria-label={t('Notes')} data-sidebar-primary>
@@ -195,26 +166,6 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           )}
         </nav>}
       </div>
-    </>
-  )
-  return (
-    // The workspace row stays at the top and the account at the bottom (app-shell "Sidebar
-    // structure"). On a desktop window tall enough, the space switch and destinations are pinned
-    // too, so only Favourites and the groups below scroll (sidebar-pinned-destinations); on a short
-    // window or the phone drawer everything between scrolls as one, so many promoted
-    // destinations never leave the projects without room (sidebar-small-screens, issue 2193).
-    <div className="flex h-full flex-col" data-sidebar-collapsed={collapsed || undefined}>
-      <div className={`shrink-0 pt-[max(0.75rem,var(--safe-top))] ${collapsed ? 'px-1.5' : 'px-3'}`}>
-        {/* The header row is the workspace control (sidebar-v2 D1, workspaces D6), then Add task in the Tasks space and search (sidebar-room D1);
-            the rail stacks the same three at its top (D3). The phone drawer leaves adding to the add button. */}
-        <SidebarHeader left={<WorkspaceControl route={route} />} rail={<WorkspaceMark workspace={workspace.workspace} all={workspace.all} size={24} />} railLabel={workspace.name}
-          collapsed={collapsed} onAdd={space === 'tasks' && !drawer ? onAddTask : undefined} addLabel={t('Add task')} addShortcut={keysOf('list.quick-add')} addSlot={!drawer}
-          onSearch={onSearch} searchLabel={t('Search and commands')} searchShortcut={keysOf('global.palette')}
-          nav={installed && !drawer ? <Suspense fallback={HISTORY_SLOT}><HistoryButtons /></Suspense> : undefined} />
-      </div>
-      {pin && <div className={`shrink-0 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-pinned>{top}</div>}
-      <div ref={scroller} className={`ui-scroller relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-scroll onPointerDown={holdForRowMenu} onContextMenu={contextForRowMenu}>
-      {!pin && top}
       {all ? null : space === 'notes' ? <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>
         : space === 'habits' ? <Suspense fallback={null}><HabitsSidebar route={route} collapsed={collapsed} /></Suspense>
         : space === 'goals' ? <Suspense fallback={null}><GoalsSidebar route={route} collapsed={collapsed} /></Suspense> : <>
