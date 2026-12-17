@@ -210,12 +210,19 @@ it('shows Health first, remembers chart ticks and guards synced loops', async ()
   await mutate('effect', 'loop', { source_kind: 'stat', source_id: c, target_kind: 'stat', target_id: c, weight: 20 })
   const r = await render(<GoalsScreen tab="stats" />)
   await waitFor(() => q('[data-stat-row] [data-stat-level]')?.textContent === '64', 'weighted Health')
+  expect(document.querySelectorAll('[data-stats-list] > li')).toHaveLength(1)
+  expect(q(`[data-stat-row="${c}"] [data-stat-row="${a}"]`)).toBeTruthy()
   await click(q(`[data-stat-tick="${c}"]`)!)
   await click(q(`[data-stat-tick="${a}"]`)!)
+  await click(q('[data-fold-stat][aria-expanded="true"]')!)
+  expect(q(`[data-stat-row="${a}"]`)).toBeNull()
   await r.unmount()
   const reopened = await render(<GoalsScreen tab="stats" />)
   await waitFor(() => document.querySelectorAll('[data-stat-line]').length === 2, 'two lines')
   expect(document.querySelectorAll('[data-over-time]')).toHaveLength(1)
+  expect(q(`[data-stat-row="${a}"]`)).toBeNull()
+  await click(q('[data-fold-stat][aria-expanded="false"]')!)
+  expect(q(`[data-stat-row="${a}"]`)).toBeTruthy()
   await reopened.unmount()
 })
 
@@ -259,4 +266,56 @@ it('scores a failed habit immediately and removes the penalty on correction', as
   await mutate('task', record, { failed: false })
   await waitFor(() => q('[data-stat-level]')?.textContent === '60', 'excused skip')
   await page.unmount()
+})
+
+it('opens shared subtrees only on the chosen path', async () => {
+  const leaf = await createStat({ title: 'Steps' })
+  const shared = await createStat({ title: 'Movement', kind: 'composite' })
+  await addStatMember(shared, leaf, 1)
+  for (const title of ['Health', 'Outdoors']) {
+    const parent = await createStat({ title, kind: 'composite' })
+    await addStatMember(parent, shared, 1)
+  }
+  const r = await render(<GoalsScreen tab="stats" />)
+  const rows = () => document.querySelectorAll(`[data-stat-row="${leaf}"]`)
+  await waitFor(() => document.querySelectorAll(`[data-fold-stat="${shared}"]`).length === 2, 'both copies')
+  expect(rows()).toHaveLength(0)
+  await click(q(`[data-fold-stat="${shared}"]`)!)
+  expect(rows()).toHaveLength(1)
+  await r.unmount()
+})
+
+it('keeps a rootless pair of synced composites reachable without repeating an ancestor', async () => {
+  const a = await createStat({ title: 'A', kind: 'composite' })
+  const b = await createStat({ title: 'B', kind: 'composite' })
+  for (const [source, target] of [[a, b], [b, a]]) {
+    await mutate('effect', source, { source_kind: 'stat', source_id: source, target_kind: 'stat', target_id: target, weight: 1 })
+  }
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-stat-row]').length === 2, 'two reachable stats')
+  expect(document.querySelectorAll('[data-stats-list] > li')).toHaveLength(1)
+  expect(q(`[data-stat-row="${a}"]`)).toBeTruthy()
+  expect(q(`[data-stat-row="${b}"]`)).toBeTruthy()
+  expect(q('[data-stat-row] [data-stat-row] [data-fold-stat]')).toBeNull()
+  await r.unmount()
+})
+
+it('allows folding and chart selection when storage refuses writes', async () => {
+  const leaf = await createStat({ title: 'Steps' })
+  const parent = await createStat({ title: 'Fitness', kind: 'composite' })
+  await addStatMember(parent, leaf, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q('[data-fold-stat]'), 'member control')
+  const blocked = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+  try {
+    await click(q('[data-fold-stat]')!)
+    expect(q(`[data-stat-row="${leaf}"]`)).toBeNull()
+    await click(q('[data-fold-stat]')!)
+    await click(q(`[data-stat-tick="${leaf}"]`)!)
+    expect(q(`[data-stat-line="${leaf}"]`)).toBeTruthy()
+    expect(blocked).toHaveBeenCalled()
+  } finally {
+    blocked.mockRestore()
+    await r.unmount()
+  }
 })

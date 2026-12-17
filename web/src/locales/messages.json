@@ -4623,6 +4623,9 @@
   "Copyright": [
     "web/src/app/ThemeAbout.tsx"
   ],
+  "Core stats": [
+    "web/src/app/goals/StatsTab.tsx"
+  ],
   "Corner radii in pixels, 0 to 20.": [
     "web/src/app/themes/templateText.ts"
   ],
@@ -11048,7 +11051,8 @@
     "web/src/app/SsoPanel.tsx"
   ],
   "Members of {name}": [
-    "web/src/app/WorkspaceGroups.tsx"
+    "web/src/app/WorkspaceGroups.tsx",
+    "web/src/app/goals/StatsTab.tsx"
   ],
   "Members’ own keys": [
     "web/src/lib/settingsCopy.ts"

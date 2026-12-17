@@ -36,6 +36,8 @@ export const ACCOUNT_KEYS = [
   'opentodo.collapsed', // task ids
   'ot.groups.collapsed', // project and group ids
   'ot.subprojects.collapsed', // project ids
+  'ot.stats-toggles', // composite member paths
+  'ot.stats-over-time', // charted stat ids
   'ot.objectives.collapsed', // objective ids
   'ot.quickAddDraft.list', // quick add's unsent line and notes (#2707)
   'ot.quickAddDraft.sheet',
