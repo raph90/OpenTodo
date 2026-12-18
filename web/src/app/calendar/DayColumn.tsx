@@ -26,7 +26,7 @@ import { DeadlineDiamond, deadlineMark, DeadlineMarker } from './DeadlineMarker'
 import { FrameBands } from './FrameBand'
 import { SlotBlock } from './SlotBlock'
 import { ProjectedItem } from './projections'
-import { noteHold, stillHold, useHabitBlockMenu } from './habitBlock'
+import { CalendarTaskItem, noteHold, stillHold, useHabitBlockMenu } from './habitBlock'
 import type { Projection } from '../../lib/occurrences'
 import type { DayMeetings } from './meetingCapacity'
 import { formatTime, resizeZone, type Preview } from './grid'
@@ -546,7 +546,7 @@ function OverflowStack({ o, day, isToday, taskMap, selectedId, expanded, setExpa
             const blk = day.blocks.get(id)
             const selectionId = blk?.placement?.id ?? id
             return (
-              <li key={id}>
+              <CalendarTaskItem key={id} task={tk} placement={blk?.placement}>
                 <button data-drag-id="calendar-overflow-task"
                   type="button"
                   data-cal-id={selectionId}
@@ -559,7 +559,7 @@ function OverflowStack({ o, day, isToday, taskMap, selectedId, expanded, setExpa
                   <span dir="auto" className={`truncate ${tk?.completed_at ? 'line-through' : ''}`}>{tk?.title || t('Untitled')}</span>
                   {tk?.completed_at ? <span className="sr-only">{t('(completed)')}</span> : null}
                 </button>
-              </li>
+              </CalendarTaskItem>
             )
           })}
         </ul>

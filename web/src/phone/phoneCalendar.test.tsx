@@ -10,9 +10,11 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { addDaysISO, logicalToday } from '../lib/dates'
-import { createProject, createTask } from '../lib/ops'
+import { createProject, createTask, updateTask } from '../lib/ops'
+import { placeHabit } from '../lib/habitInstanceActions'
+import { instanceId } from '../lib/habitInstances'
 import type { User } from '../lib/types'
-import { click, minWidthPx, render, waitFor } from '../ui/test-utils'
+import { click, minWidthPx, render, type, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from '../app/bulk/toastStore'
 import { navigate, type Route } from '../app/router'
 import { Shell } from '../app/Shell'
@@ -72,6 +74,30 @@ async function swipe(el: HTMLElement, xs: number[]) {
 }
 
 describe('Week\'s list of days in the phone UI', () => {
+  it('right-clicking a placed habit opens its menu and moves only today’s time', async () => {
+    const due = { date: addDaysISO(today, -1) }
+    const id = await createTask({ title: 'Stretch', due, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    await placeHabit(id, '11:15')
+    const r = await open({ view: 'week' })
+    const placed = () => document.querySelector(`[data-week-agenda] [data-calendar-row="${today}"] [data-row-open]`)
+    await waitFor(() => !!placed()?.textContent?.includes('Stretch'), 'the phone placement')
+    await act(async () => { placed()!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    const move = () => document.querySelector('[data-occurrence-action="move"]')
+    await waitFor(() => !!move(), 'the habit menu')
+    await click(move()!)
+    const form = () => document.querySelector<HTMLFormElement>('[data-move-occurrence]')
+    await waitFor(() => !!form(), 'the move dialog')
+    expect(form()!.querySelector<HTMLInputElement>('input[type=date]')!.disabled).toBe(true)
+    const time = form()!.querySelector<HTMLInputElement>('input[type=time]')!
+    expect(time.value).toBe('11:15')
+    await type(time, '13:45')
+    await act(async () => { form()!.requestSubmit() })
+    await waitFor(async () => (await db.habitInstances.get(instanceId(id, today, '')))?.moved_to === '13:45', 'the new time')
+    expect((await db.tasks.get(id))?.due).toEqual(due)
+    await r.unmount()
+  })
+
   it('lists a timed task with its time and an untimed one as all day, and a tap opens the task page and Back returns to Week', async () => {
     const timed = await createTask({ title: 'Call the plumber', due: { date: today, time: '09:30' } })
     const plain = await createTask({ title: 'Buy primer', due: { date: today } })
