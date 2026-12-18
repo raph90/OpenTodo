@@ -23,6 +23,7 @@ import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
 import { GoalNote } from './GoalNote'
+import { selectGoalsTab } from './goalsTabs'
 import { HabitValues } from './HabitValues'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
@@ -50,7 +51,7 @@ export function GoalPage({ id }: { id: string }) {
     return (
       <PageBody width="form" data-goal-missing>
         <PageHeader title={t('Goal')} />
-        <EmptyState title={t('Goal not found')} control={<Button size="sm" variant="secondary" onClick={() => navigate({ view: 'goals' })}>{t('Back to Goals')}</Button>} />
+        <EmptyState title={t('Goal not found')} control={<Button size="sm" variant="secondary" onClick={() => selectGoalsTab('goals')}>{t('Back to Goals')}</Button>} />
       </PageBody>
     )
   }
