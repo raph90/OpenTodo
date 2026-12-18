@@ -18,6 +18,9 @@ import type { Effect, Op, Task } from './types'
 
 export type ActivityEdit = { id: string; reverse: boolean | null }
 
+// tallyId already includes the habit and date. All tasks fill the same remaining amount.
+export const TASK_CHECK_IN = 'check-in:day'
+
 export function activityEdits(source: string, edits: ActivityEdit[] = []): Change[] {
   const now = Date.now()
   return edits.map(({ id, reverse }) => ({ entity: 'effect', entityId: nameId('habit-activity', `${source}:${id}`),
@@ -30,6 +33,19 @@ export function activityEdits(source: string, edits: ActivityEdit[] = []): Chang
 
 function active(e: Effect) {
   return !e.deleted_at && e.target_kind === 'activity' && e.source_kind === 'habit'
+}
+
+/** Undo must leave the shared day in place while another linked task still supplies it. */
+export async function hasOtherTaskServing(habit: string, date: string, reversing: ReadonlySet<string>) {
+  const links = await db.effects.where('source_id').equals(habit).toArray()
+  for (const e of links) {
+    if (!active(e) || e.trigger !== 'check_in') continue
+    const other = await db.habitTallies.where('series_id').equals(e.target_id).filter((row) =>
+      row.date === date && !row.deleted_at && row.device.startsWith('task:') && !reversing.has(row.id)
+      && row._clock.created_at?.ts >= e.created_at).first()
+    if (other) return true
+  }
+  return false
 }
 
 const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
@@ -119,8 +135,7 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)
         if (!log.length) continue
-        // Like the serving, the remaining progress belongs to this occurrence, not the device.
-        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, `check-in:${entityId}`, checked))
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked))
       }
     }
   }

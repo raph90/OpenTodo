@@ -78,6 +78,35 @@ func TestHabitActivityLinks(t *testing.T) {
 	}
 }
 
+func TestTaskActivityLinksShareDailyProgress(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.put("u1", "effect", "lift-link", map[string]any{"source_kind": "habit", "source_id": "lift", "target_kind": "activity", "target_id": "choc", "trigger": "check_in"})
+	rows := map[string]opsync.Entity{}
+	for _, id := range []string{"walk", "run"} {
+		f.task("u1", id, id, nil)
+		f.put("u1", "effect", id+"-link", map[string]any{"source_kind": "task", "source_id": id, "target_kind": "activity", "target_id": "choc"})
+		plan, err := f.reg.LinkedCompletions(t.Context(), agent("u1"), ChangeSet{{Entity: "task", EntityID: id, Patch: opsync.Entity{"completed_at": raw(stamp())}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ch := range plan {
+			if ch.Entity == "habit_tally" {
+				rows[ch.EntityID] = ch.Patch
+			}
+		}
+	}
+	var tallies []opsync.Entity
+	for _, row := range rows {
+		tallies = append(tallies, row)
+	}
+	for id, want := range map[string]float64{"choc": 40, "lift": 2} {
+		if got := habits.ActivityTotals(id, tallies)["2026-10-12"]; got != want {
+			t.Errorf("%s: got %v, want %v", id, got, want)
+		}
+	}
+}
+
 func TestTaskActivityLinks(t *testing.T) {
 	for _, trigger := range []string{"", "check_in"} {
 		f := activityFixture(t)

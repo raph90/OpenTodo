@@ -4,7 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { linkedChanges, withCompletionLock } from './activityLinks'
+import { hasOtherTaskServing, linkedChanges, TASK_CHECK_IN, withCompletionLock } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -286,27 +286,37 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     if (!set) { set = new Set(); canMatch.set(k, set) }
     set.add(stamp(ck))
   }
+  const sharedDays = new Set<string>()
+  const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
+  const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
+  const reversing = new Set(tallies.flatMap((t) => t?.device.startsWith('task:') ? [t.id] : []))
   // A log that created its day's tally, which no longer holds the count it wrote, sits under
   // a later log of the day (still standing, or redone): the whole log is kept, its check-in
   // and series changes with the tally, and named as skipped (PR #80 review).
-  for (const inv of src.inverse) {
-    if (inv.entity !== 'habit_tally' || typeof inv.createdCount !== 'number') continue
-    const tally = await db.habitTallies.get(inv.entityId)
-    if (tally && !tally.deleted_at && tally.count !== inv.createdCount) {
+  for (const [i, inv] of logs.entries()) {
+    const tally = tallies[i]
+    if (reversing.size && tally?.device === TASK_CHECK_IN && tally.date && await hasOtherTaskServing(tally.series_id, tally.date, reversing)) {
+      sharedDays.add(tally.id)
+      sharedDays.add(tally.series_id)
+      sharedDays.add(occurrenceId(tally.series_id, tally.date))
+      continue
+    }
+    if (typeof inv.createdCount === 'number' && tally && !tally.deleted_at && tally.count !== inv.createdCount) {
       return { restored: 0, skipped: [(await db.tasks.get(tally.series_id))?.title ?? 'a log'], back: { inverse: [], clocks: [] } }
     }
   }
   for (const inv of src.inverse) if (inv.prev) for (const [f, ck] of Object.entries(inv.prev)) allow(inv.entity, inv.entityId, f, ck)
   for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
   for (const inv of src.inverse) {
+    if (sharedDays.has(inv.entityId)) continue
     const row = (await tableOf(inv.entity as Entity).get(inv.entityId)) as (Record<string, unknown> & { _clock?: Record<string, { ts: number; device: string }> }) | undefined
     // Two devices can create the same occurrence, serving and check-in.
     // Never trash or revive any of them over another completion.
     let source: string | undefined
     if (inv.entity === 'habit_tally' && typeof row?.device === 'string') {
       source = /^(?:task|check-in):(.+)$/.exec(row.device)?.[1]
-      if (row.device.startsWith('habit:') && typeof row.date === 'string') {
-        const series = row.device.slice('habit:'.length)
+      if ((row.device.startsWith('habit:') || row.device === TASK_CHECK_IN) && typeof row.date === 'string') {
+        const series = row.device === TASK_CHECK_IN ? String(row.series_id) : row.device.slice('habit:'.length)
         const day = occurrenceId(series, row.date)
         // The final day completes the series itself instead of creating an occurrence.
         source = src.clocks.some((c) => c.entity === 'task' && c.entityId === day && c.field === 'completed_at') ? day : series

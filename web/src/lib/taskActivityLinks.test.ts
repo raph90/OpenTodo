@@ -123,6 +123,47 @@ it('merges offline task check-ins once alongside manual habit progress', async (
   expect(await total(activity)).toBe(3)
 })
 
+it.each([false, true])('fills one habit day for different offline tasks and keeps the other serving on Undo (undo winner: %s)', async (undoWinner) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await updateTask(habit, { habit_amount: 2 })
+  if (undoWinner) await changeAmount(habit, { add: 1 }, { today })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const base = await db.outbox.toArray()
+  const original = db.name
+  const a = await completeUndoable(task, true, { today, now })
+  const first = await db.outbox.toArray()
+  useDatabase(`different-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  const b = await completeUndoable(other, true, { today, now: now + 1 })
+  const second = await db.outbox.toArray()
+  const check = async (ops: typeof first) => {
+    await applyOps(ops)
+    await applyOps(ops)
+    expect(await total(habit)).toBe(2)
+    expect(await total(activity)).toBe(6)
+  }
+  await check(first)
+  const winner = db.name
+  useDatabase(original)
+  resetDeviceId()
+  await check(second)
+  if (undoWinner) {
+    useDatabase(winner)
+    resetDeviceId()
+  }
+  const entry = (undoWinner ? b : a).entry!
+  await undoBatch(entry.id)
+  expect(await total(activity)).toBe(3)
+  expect(await total(habit)).toBe(2)
+  expect(await db.tasks.get(occurrenceId(habit, today))).toMatchObject({ completed_at: expect.any(Number), deleted_at: null })
+  await redoBatch(entry.id)
+  expect(await total(activity)).toBe(6)
+  expect(await total(habit)).toBe(2)
+})
+
 it('can subtract, set and undo progress filled by a linked task', async () => {
   await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
   const { entry } = await completeUndoable(task, true, { today, now })
