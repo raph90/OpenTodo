@@ -33,6 +33,18 @@ async function seed() {
 const mount = () => render(<GoalsSidebar route={{ view: 'goals' }} collapsed={false} />)
 
 describe('goals tree in the sidebar', () => {
+  it.each([
+    { tab: 'stats', label: 'Stats', detail: { stat: 'fitness' } },
+    { tab: 'measures', label: 'Measures', detail: { measure: 'weight' } },
+  ] as const)('marks $label as current only on its list', async ({ tab, label, detail }) => {
+    const r = await render(<GoalsSidebar route={{ view: 'goals', tab }} collapsed={false} />)
+    const current = () => [...r.container.querySelectorAll('nav [aria-current="page"]')].map((link) => link.textContent)
+    expect(current()).toEqual([label])
+    await r.rerender(<GoalsSidebar route={{ view: 'goals', tab, ...detail }} collapsed={false} />)
+    expect(current()).toEqual([])
+    await r.unmount()
+  })
+
   it('puts tab links above Active goals and highlights the remembered tab', async () => {
     localStorage.setItem('ot.goals.tab', 'measures')
     const r = await mount()
