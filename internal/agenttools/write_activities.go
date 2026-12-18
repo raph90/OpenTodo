@@ -265,7 +265,7 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, _ Chan
 		cs = append(cs, ch)
 	}
 	if !hasTotal {
-		extra, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, device)
+		extra, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, device, map[string]bool{})
 		if err != nil {
 			return Plan{}, err
 		}

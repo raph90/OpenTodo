@@ -1063,6 +1063,7 @@
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/menus/useProjectMenu.tsx",
+    "web/src/app/task-detail/TaskActivityPicker.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",
     "web/src/lib/assistantBlocks.ts"
   ],
@@ -5643,7 +5644,8 @@
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
-    "web/src/app/habits/activities/effectText.ts"
+    "web/src/app/habits/activities/effectText.ts",
+    "web/src/app/task-detail/TaskActivityPicker.tsx"
   ],
   "Deleted / restored": [
     "web/src/lib/activity.ts"
@@ -7705,6 +7707,9 @@
   ],
   "Find a workspace…": [
     "web/src/app/menus/projectMenu.tsx"
+  ],
+  "Find an activity…": [
+    "web/src/app/task-detail/TaskActivityPicker.tsx"
   ],
   "Find an interval…": [
     "web/src/app/menus/reviewMenu.ts"
@@ -10506,6 +10511,12 @@
     "web/src/app/task-detail/AttachmentsRow.tsx",
     "web/src/lib/fields.ts",
     "web/src/ui/AccentPicker.tsx"
+  ],
+  "Link activity": [
+    "web/src/app/task-detail/TaskTimeline.tsx"
+  ],
+  "Link activity…": [
+    "web/src/app/task-detail/TaskActionsMenu.tsx"
   ],
   "Link address": [
     "web/src/app/LinkDialog.tsx",
@@ -16368,7 +16379,8 @@
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/app/quickadd/PendingFiles.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx",
-    "web/src/app/task-detail/RotationEditor.tsx"
+    "web/src/app/task-detail/RotationEditor.tsx",
+    "web/src/app/task-detail/TaskActivityPicker.tsx"
   ],
   "Remove {name} from {group}": [
     "web/src/app/WorkspaceGroups.tsx"

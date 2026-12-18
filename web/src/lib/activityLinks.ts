@@ -1,6 +1,6 @@
 import { isOpenActivity, servingOf } from './activities'
 import type { ProposedChange } from './assistantTypes'
-import { logicalToday } from './dates'
+import { logicalDay, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
@@ -31,10 +31,12 @@ function active(e: Effect) {
 
 const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
 
-export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string) {
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>()) {
   const changes: Change[] = []
   const links = await db.effects.where('target_id').equals(activity).toArray()
   for (const id of new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))) {
+    if (seen.has(id)) continue
+    seen.add(id)
     const series = await db.tasks.get(id)
     if (!series || !isOpenHabit(series) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
     const rows = await lineageRows(id)
@@ -60,8 +62,14 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
   return changes
 }
 
-async function serving(link: Effect, date: string, complete: boolean, now: number): Promise<Change[]> {
-  const device = `habit:${link.source_id}`
+export function taskActivityEdit(taskId: string, activityId: string | null, userId: string, existing?: string): Change {
+  const now = Date.now()
+  return { entity: 'effect', entityId: existing ?? nameId('task-activity', `${userId}:${taskId}`), patch: activityId ? {
+    source_kind: 'task', source_id: taskId, target_kind: 'activity', target_id: activityId, created_at: now, deleted_at: null,
+  } : { deleted_at: now } }
+}
+
+async function serving(link: Effect, date: string, complete: boolean, now: number, device: string): Promise<Change[]> {
   const entityId = tallyId(link.target_id, date, device)
   const row = await db.habitTallies.get(entityId)
   if (!complete) return row && !row.deleted_at ? [{ entity: 'habit_tally', entityId, patch: { deleted_at: now } }] : []
@@ -73,24 +81,51 @@ async function serving(link: Effect, date: string, complete: boolean, now: numbe
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[]): Promise<ProposedChange[]> {
+export async function linkedChanges(changes: ProposedChange[], device: string): Promise<ProposedChange[]> {
   const extra: Change[] = []
+  const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {
     if (entity !== 'task' || !('completed_at' in patch || 'deleted_at' in patch || 'skipped' in patch)) continue
     const before = await db.tasks.get(entityId)
     const after = { ...before, ...patch, id: entityId } as Task
     if (done(before) === done(after)) continue
     const source = after.series_id ?? entityId
-    const links = (await db.effects.where('source_id').equals(source).toArray()).filter(active)
-    if (!links.length) continue
+    const links = await db.effects.where('source_id').equals(source).toArray()
+    const now = Date.now()
     const date = after.occurrence_date ?? after.due?.date
-    if (!date) continue
-    for (const e of links) extra.push(...await serving(e, date, done(after), Date.now()))
+    for (const e of links) {
+      if (active(e) && date) extra.push(...await serving(e, date, done(after), now, `habit:${source}`))
+      if (e.source_kind !== 'task' || e.target_kind !== 'activity' || after.habit || !('completed_at' in patch)) continue
+      const key = `task:${entityId}`
+      if (!done(after)) {
+        const entries = await db.habitTallies.where('series_id').equals(e.target_id).toArray()
+        for (const row of entries) {
+          if (row.device === key && !row.deleted_at) extra.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: now } })
+        }
+      } else if (!e.deleted_at) {
+        const day = logicalDay(after.completed_at!)
+        const log = await serving(e, day, true, after.completed_at!, key)
+        if (!log.length) continue
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, device, checked))
+      }
+    }
   }
   if (!extra.length) return changes
   const result = [...changes]
   for (const c of extra) result.push(await tableOf(c.entity).get(c.entityId) ? c : { ...c, create: true })
   return result
+}
+
+// Tally dates are immutable. On conflicting completions keep the row matching the winning timestamp.
+async function duplicateTaskEntries(activity: string, key: string): Promise<Change[]> {
+  const task = await db.tasks.get(key.slice('task:'.length))
+  if (!task?.completed_at) return []
+  const rows = (await db.habitTallies.where('series_id').equals(activity).toArray())
+    .filter((t) => !t.deleted_at && t.device === key && t.date && t.id === tallyId(activity, t.date, key))
+  if (rows.length < 2) return []
+  const winner = rows.find((t) => t.created_at === task.completed_at)
+  if (!winner) return []
+  return rows.filter((t) => t !== winner).map((t) => ({ entity: 'habit_tally', entityId: t.id, patch: { deleted_at: Date.now() } }))
 }
 
 // Two offline devices can each finish part of a day without either writing its occurrence.
@@ -101,8 +136,13 @@ export async function mergedHabitDays(ops: Op[]): Promise<Change[]> {
   for (const op of ops) {
     if (!(op.entity === 'habit_tally' && op.field === 'count' || op.entity === 'habit_instance' && op.field === 'outcome')) continue
     const row = op.entity === 'habit_tally' ? await db.habitTallies.get(op.entityId) : await db.habitInstances.get(op.entityId)
-    if (!row?.date || row.date > today || row.deleted_at) continue
+    if (!row?.date || row.deleted_at) continue
     const id = row.series_id
+    if ('device' in row && row.device.startsWith('task:')) {
+      changes.push(...await duplicateTaskEntries(id, row.device))
+      continue
+    }
+    if (row.date > today) continue
     const links = await db.effects.where('source_id').equals(id).toArray()
     if (links.some((e) => active(e) && e.created_at <= op.ts)) days.set(`${id}:${row.date}`, { id, date: row.date })
   }

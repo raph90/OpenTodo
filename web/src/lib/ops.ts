@@ -498,7 +498,7 @@ export function unfoldFieldPatches(changes: Change[]): Change[] {
 
 /** Tables a read-modify-write helper must lock to wrap mutate()/mutateMany() in one transaction. */
 export function mutationTables() {
-  return [...entityTables(), db.outbox, db.meta]
+  return [...entityTables(), db.outbox, db.meta, db.memberships]
 }
 
 /**
@@ -509,7 +509,7 @@ export function mutationTables() {
  * `db.transaction('rw', mutationTables(), …)` after awaiting getDeviceId() once.
  */
 export async function mutateMany(changes: Change[], opts: MutateOptions = {}): Promise<void> {
-  if (!opts.restore && !opts.linksPlanned && !opts.stampAt && !opts.seal) changes = await linkedChanges(changes)
+  if (!opts.restore && !opts.linksPlanned && !opts.stampAt && !opts.seal) changes = await linkedChanges(changes, await getDeviceId())
   changes = unfoldFieldPatches(changes)
   checkEncryptedSize(changes)
   const device = await deviceFor(opts)

@@ -1,0 +1,81 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, expect, it } from 'vitest'
+import { dayTotals } from './activities'
+import { createActivity, logActivity } from './activityActions'
+import { activityEdits } from './activityLinks'
+import { db, useDatabase } from './db'
+import { changeAmount } from './habitActions'
+import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { undoBatch } from './undo'
+import { completeUndoable } from './undoActions'
+
+const today = '2026-10-12'
+const now = new Date(2026, 9, 12, 14).getTime()
+let n = 0
+let activity: string, task: string, habit: string
+const total = async (id: string) => dayTotals(id, await db.habitTallies.toArray()).get(today) ?? 0
+const attach = (id: string) => mutateMany([{ entity: 'effect', entityId: `link-${id}`, patch: {
+  source_kind: 'task', source_id: id, target_kind: 'activity', target_id: activity, created_at: 1,
+} }])
+beforeEach(async () => {
+  useDatabase(`task-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  task = await createTask({ title: 'Walk the dog' })
+  habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: today } })
+  await updateTask(habit, { habit: true, habit_amount: 3 })
+  await attach(task)
+})
+
+it.each([false, true])('records one serving and respects reverse opt-in %s through Undo', async (reverse) => {
+  await logActivity(activity, { add: 2 }, { today })
+  expect((await db.tasks.get(task))?.completed_at).toBeFalsy()
+  await changeAmount(habit, { add: 1 }, { today })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse }]))
+  const result = await completeUndoable(task, true, { today, now })
+  expect(await total(activity)).toBe(5)
+  expect(await total(habit)).toBe(reverse ? 3 : 1)
+  await undoBatch(result.entry!.id)
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(2)
+})
+
+it('keeps distinct occurrences on the same completion day', async () => {
+  await updateTask(task, { recurrence: 'every day', due: { date: today } })
+  await completeTask(task, { now, today })
+  const second = await completeUndoable(task, true, { now: now + 1, today })
+  expect(await total(activity)).toBe(6)
+  await undoBatch(second.entry!.id)
+  expect(await total(activity)).toBe(3)
+})
+
+it('deduplicates two offline completions and only reopens the requested task', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const base = await db.outbox.toArray()
+  await mutateMany([task, other].map((entityId) => ({ entity: 'task', entityId, patch: { completed_at: now } })))
+  const all = await db.outbox.toArray()
+  useDatabase(`other-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await completeTask(task, { now: now + 100, today })
+  await applyOps(all)
+  expect(await total(activity)).toBe(6)
+  await completeUndoable(task, false)
+  expect(await total(activity)).toBe(3)
+})
+
+it('keeps just the winning day for an offline completion across midnight', async () => {
+  const base = await db.outbox.toArray()
+  await completeTask(task, { now, today })
+  const first = await db.outbox.toArray()
+  useDatabase(`late-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await completeTask(task, { now: now + 86400000, today: '2026-10-13' })
+  await applyOps(first)
+  expect([...dayTotals(activity, await db.habitTallies.toArray()).values()]).toEqual([3])
+})

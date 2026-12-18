@@ -23,9 +23,13 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 
 ## Link a habit
 
-In the habit editor, open **Activities at check-in** and choose **Add activity**. Reaching the full daily goal logs one usual serving. Taking back the check-in removes only that serving.
+Edit a habit. Choose **Activities at check-in → Add activity**. Reaching the full daily goal logs one usual serving. Taking back the check-in removes only that serving.
 
-Turn on **Also check in this habit** to complete the whole day when you log the activity. This switch starts off.
+Enable **Also check in this habit** to complete the day from an activity log.
+
+## Link a task
+
+Choose **Task actions → Link activity…**. Completion logs one serving per occurrence and checks in opted-in habits. Reopening removes only that task’s serving. Logging the activity never completes a task.
 
 ## Log one
 

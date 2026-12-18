@@ -404,7 +404,7 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 		out = append(out, item)
 		n++
 	}
-	extra, err := r.LinkedCompletions(ctx, c.UserID, cs, today)
+	extra, err := r.LinkedCompletions(ctx, c, cs, today)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -413,12 +413,18 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 }
 
 func (r *Registry) planReopenTasks(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	return r.planSimple(ctx, c, a, overlay, "reopen_tasks", func(t opsync.Entity) (map[string]json.RawMessage, string) {
+	p, err := r.planSimple(ctx, c, a, overlay, "reopen_tasks", func(t opsync.Entity) (map[string]json.RawMessage, string) {
 		if isOpen(t) {
 			return nil, "already_open"
 		}
 		return map[string]json.RawMessage{"completed_at": nullRaw}, "reopened"
 	}, "completed_at")
+	if err != nil || len(p.Changes) == 0 {
+		return p, err
+	}
+	extra, err := r.LinkedCompletions(ctx, c, p.Changes, r.today0())
+	p.Changes = append(p.Changes, extra...)
+	return p, err
 }
 
 // planSimple plans a per-task patch over an id list.

@@ -1,8 +1,9 @@
 package agenttools
 
 import (
-	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"testing"
+
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 )
 
 func TestHabitActivityLinks(t *testing.T) {
@@ -33,5 +34,49 @@ func TestHabitActivityLinks(t *testing.T) {
 	}
 	if got := f.mustCall(agent("u2"), "list_activities", nil)["activities"].([]map[string]any); len(got) != 0 {
 		t.Fatalf("private logs leaked: %v", got)
+	}
+}
+
+func TestTaskActivityLinks(t *testing.T) {
+	for _, trigger := range []string{"", "check_in"} {
+		f := activityFixture(t)
+		c := agent("u1")
+		f.task("u1", "walk", "Walk", nil)
+		f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+		f.put("u1", "effect", "walk-link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+		f.put("u1", "effect", "lift-link", map[string]any{"source_kind": "habit", "source_id": "lift", "target_kind": "activity", "target_id": "choc", "trigger": trigger})
+		for _, tool := range []string{"complete_tasks", "complete_tasks", "reopen_tasks"} {
+			f.mustCall(c, tool, map[string]any{"ids": []string{"walk"}})
+			tallies, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := 45.0
+			if tool == "reopen_tasks" {
+				want = 25
+			}
+			if got := habits.ActivityTotals("choc", tallies)["2026-10-12"]; got != want {
+				t.Fatalf("%s: got %v, want %v", tool, got, want)
+			}
+			if got := habits.ActivityTotals("lift", tallies)["2026-10-12"]; (got == 2) != (trigger == "check_in") {
+				t.Fatalf("reverse %q: %v", trigger, got)
+			}
+		}
+	}
+}
+
+func TestRecurringTaskActivityLinks(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "walk", "Walk", map[string]any{"recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.put("u1", "effect", "walk-link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+	for range 2 {
+		f.mustCall(agent("u1"), "complete_tasks", map[string]any{"ids": []string{"walk"}})
+	}
+	rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := habits.ActivityTotals("choc", rows)["2026-10-12"]; got != 65 {
+		t.Fatalf("two occurrences and a manual entry: got %v", got)
 	}
 }

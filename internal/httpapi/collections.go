@@ -586,7 +586,7 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 			if ok {
 				changes = append(changes, agenttools.Change{Entity: "task", EntityID: recordID, Patch: record, Create: true})
 			}
-			linked, err := s.agentTools.LinkedCompletions(r.Context(), userFrom(r.Context()).ID, changes, localToday(s.now()))
+			linked, err := s.agentTools.LinkedCompletions(r.Context(), agenttools.Caller{UserID: userFrom(r.Context()).ID}, changes, localToday(s.now()))
 			if err != nil {
 				s.internal(w, err)
 				return
