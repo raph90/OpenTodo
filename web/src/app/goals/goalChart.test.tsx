@@ -70,13 +70,22 @@ describe('the goal chart', () => {
     const r = await render(<GoalPage id={id} />)
     await waitFor(() => document.querySelectorAll('[data-goal-point]').length === 3, 'three nights')
     expect(document.querySelectorAll('[data-goal-bucket]')).toHaveLength(3)
-    expect(document.querySelector('[data-goal-actual]')?.getAttribute('points')?.split(' ')).toHaveLength(3)
+    const stroke = document.querySelector('[data-goal-actual]')?.getAttribute('d')
+    expect(stroke).toBeTruthy()
+    const ends = [...stroke!.matchAll(/[MC]([^MC]+)/g)].map(([, coords]) =>
+      coords.trim().split(' ').at(-1)!.split(',').map(Number))
+    const markers = [...document.querySelectorAll<HTMLElement>('[data-goal-point]')]
+    expect(ends).toEqual(markers.map((p) => [parseFloat(p.style.left), parseFloat(p.style.top)]))
+    expect(document.querySelector('[data-goal-area]')?.getAttribute('d')).toMatch(`${stroke} L`)
     expect(document.querySelector('[data-goal-status]')?.textContent).toContain('Average 7h 15m')
     expect(document.querySelector('[data-goal-target-label]')?.textContent).toBe('7h 30m')
     const plot = document.querySelector('[data-goal-svg]')!.parentElement!
     plot.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
     await act(async () => { plot.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 17, clientY: 1 })) })
     expect(document.querySelector('[data-goal-tooltip]')?.textContent).toContain('29 Jan · 8h')
+    await act(async () => { markers[1].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' })) })
+    expect(document.activeElement).toBe(markers[2])
+    expect(document.querySelector('[data-goal-tooltip]')?.textContent).toContain('30 Jan · 6h 45m')
     await r.unmount()
   })
 

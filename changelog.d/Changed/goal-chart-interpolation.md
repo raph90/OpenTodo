@@ -1,0 +1,1 @@
+- **Smoother progress charts in Goals.** Goal, measure and stat detail charts now curve through the recorded points without adding peaks or dips. Select a point to see its date and value as before.

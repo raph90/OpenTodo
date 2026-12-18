@@ -11,6 +11,7 @@ import { daysBetweenISO, formatShort } from '../../lib/dates'
 import { formatMinutes } from '../../lib/duration'
 import { DURATION_UNIT } from '../../lib/goals'
 import type { GoalChart as Chart } from '../../lib/goalChart'
+import { goalChartPath } from '../../lib/goalChartPath'
 import { currentLocale, t } from '../../lib/i18n'
 import { unitLeads } from '../../lib/measures'
 
@@ -62,6 +63,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
   const range = c.yMax - c.yMin || 1
   const y = (v: number) => ((c.yMax - v) / range) * 100
   const line = (pts: Chart['actual']) => pts.map((p) => `${x(p.date).toFixed(2)},${y(p.value).toFixed(2)}`).join(' ')
+  const progressPath = goalChartPath(c.actual.map((p) => [x(p.date), y(p.value)]))
 
   const n = c.actual.length
   const first = c.actual[0]
@@ -146,10 +148,10 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
             ))}
             {c.ticks.map((v) => <line key={v} x1="0" x2="100" y1={y(v)} y2={y(v)} className="stroke-(--ot-border-soft)" strokeWidth="1" vectorEffect="non-scaling-stroke" data-goal-grid />)}
             {todayX !== null && <line x1={todayX} x2={todayX} y1="0" y2="100" className="stroke-(--ot-border)" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" data-goal-today />}
-            {n > 1 && !c.bands && <polygon points={`${x(first.date)},100 ${line(c.actual)} ${x(last.date)},100`} fill={`url(#${gradient})`} data-goal-area />}
+            {n > 1 && !c.bands && <path d={`${progressPath} L${x(last.date)},100 L${x(first.date)},100 Z`} fill={`url(#${gradient})`} data-goal-area />}
             {c.target.length > 0 && <polyline points={line(c.target)} fill="none" className="stroke-(--ot-border-input)" strokeWidth="2" strokeDasharray="6 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-target />}
             {c.mean !== null && !c.buckets && <line x1="0" x2="100" y1={y(c.mean)} y2={y(c.mean)} className="stroke-chart-base" strokeWidth="2" strokeDasharray="1 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-mean />}
-            {n > 1 && <polyline points={line(c.actual)} fill="none" className="stroke-chart-base" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-actual />}
+            {n > 1 && <path d={progressPath} fill="none" className="stroke-chart-base" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" data-goal-actual />}
           </svg>
           {/* Markers as HTML so they stay round at any width. */}
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
