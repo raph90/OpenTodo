@@ -66,6 +66,7 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
  * task's menu on a right-click or a touch hold, as the task row it replaces did. Today passes none.
  */
 export interface HabitRowBinding {
+  selected?: boolean
   onPointerDown?: (e: PointerEvent<HTMLLIElement>) => void
   onContextMenu?: (e: MouseEvent) => void
   onRowMenu?: (x: number, y: number, row: HTMLElement) => void
@@ -88,6 +89,7 @@ function boundRow(task: Task, bind: HabitRowBinding | undefined) {
   if (!bind) return {}
   return {
     'data-task-id': task.id,
+    'aria-current': bind.selected || undefined,
     'data-drop-target': bind.dropKey,
     'data-draggable': bind.onPointerDown ? '' : undefined,
     'data-dragging': bind.dragging || undefined,
@@ -187,7 +189,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
     <li data-drag-id="habit-instance-row" data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-skipped={skipped || undefined} data-hue={hue}
       data-task-group-separator={separator && !bind?.dragging && bind?.dropIndicator !== 'before' ? '' : undefined} data-in-slot={inSlot ? '' : undefined}
       style={inSlot ? { paddingInlineStart: rowIndent(1) } : undefined} onPointerDown={drag} {...menuHandlers} {...plain} {...row}
-      className={`group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row transition-[opacity,transform,box-shadow] duration-(--duration-emphasis) ease-calm ${bind ? 'row-hover' : ''} ${lift}`}>
+      className={`group row-pad relative flex items-start gap-2 rounded-control px-2 @container/row transition-[opacity,transform,box-shadow] duration-(--duration-emphasis) ease-calm ${bind?.selected ? 'row-selected' : bind ? 'row-hover' : ''} ${lift}`}>
       <DropLine zone={bind?.dropIndicator} />
       <span className="row-lead flex h-5" data-leading-slot aria-hidden />
       <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
