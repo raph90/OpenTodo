@@ -5,6 +5,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from '../lib/db'
+import { createActivity } from '../lib/activityActions'
+import { buildModel } from '../lib/dashboard'
+import { toCSV } from '../lib/time'
 import { setDateTime } from '../lib/dates'
 import { applyOps, createTask, resetDeviceId } from '../lib/ops'
 import { setCurrentUserId } from '../lib/sharing'
@@ -408,4 +411,30 @@ describe('a Focus break in the running indicator (focus-break-visible)', () => {
     await waitFor(() => !!r.container.querySelector('[data-tracking-indicator]'), 'the entry pill')
     expect(r.container.querySelector('[data-break-pill]')).toBeNull()
   })
+})
+
+it.each([1280, 390])('opens the running activity from the indicator at %i px', async (px) => {
+  width = px
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  await startTracking(run)
+  const phone = px === 390
+  const r = await render(phone ? <TrackingPill /> : <TrackingIndicator />)
+  const control = phone ? '[data-tracking-pill]' : '[data-tracking-open]'
+  await waitFor(() => !!r.container.querySelector(control))
+  await click(r.container.querySelector(control)!)
+  if (phone) await click([...document.querySelectorAll('[data-testid="tracking-sheet"] button')].find((b) => b.textContent === 'Open')!)
+  expect(location.pathname).toBe(`/habits/activities/${run}`)
+  await r.unmount()
+})
+
+it('counts activity time once in Today, Statistics and CSV', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  await logTime(run, Date.now() - 30 * 60000, Date.now())
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  await waitFor(() => r.container.querySelector('[data-tracked-link]')?.textContent === '30m tracked')
+  const data = { tasks: await db.tasks.toArray(), entries: await db.timeEntries.toArray(), projects: [], now: Date.now() }
+  const model = buildModel({ ...data, shared: new Set(), me: 'u1', today: '2026-10-14', weekStart: 1 })
+  expect(model.listed).toMatchObject([{ minutes: 30, entry: { task_id: run } }])
+  expect(toCSV({ ...data, labels: [], fields: [] }).trim().split('\n').slice(1)).toEqual([expect.stringContaining(',30,Run,')])
+  await r.unmount()
 })

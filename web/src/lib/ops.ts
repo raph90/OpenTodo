@@ -1,5 +1,7 @@
 // Every local mutation becomes field-level ops that are applied to IndexedDB
 // immediately (optimistic, offline-safe) and queued for the server.
+import { linkedChanges, linkTouches, mergedHabitDays, withCompletionLock, type LinkTouch } from './activityLinks'
+import { withTallyLock } from './tallyLock'
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { db, entityTables, getMeta, localEpoch, setMeta, tableOf, type EntityRow, type OutboxOp } from './db'
 import { dueToInstant, hhmmOf, logicalToday, todayISO } from './dates'
@@ -146,9 +148,12 @@ const SERVER_REWRITTEN = new Set(['comment.mentions', 'task.note_mentions'])
  * author (`op.actor`, else `opts.actor` for local edits) and old value.
  */
 export async function applyOps(
-  ops: Op[], opts: { actor?: string; local?: boolean; wire?: Map<string, { kind: 'p' | 'c' | 'x'; raw?: string; v2?: boolean }> } = {},
+  ops: Op[], opts: { actor?: string; local?: boolean; hasMore?: boolean; wire?: Map<string, { kind: 'p' | 'c' | 'x'; raw?: string; v2?: boolean }> } = {},
 ): Promise<void> {
-  if (ops.length === 0) return
+  if (ops.length === 0) {
+    if (opts.hasMore === false) await reconcileLinks([], false)
+    return
+  }
   // The clock's receive rule (hlcReceive): a later local edit, including an
   // encrypt-on-sight rewrite of these very values, is stamped after them.
   if (!opts.local) hlcReceive(ops.reduce((m, o) => Math.max(m, o.ts), 0))
@@ -273,6 +278,23 @@ export async function applyOps(
   if (!opts.local) await db.transaction('rw', db.meta, () => raiseHlcMeta(hlcLast()))
   // Merge-and-republish (design D1): only when the merge grew the winning value.
   if (republish.length) await republishNotes(republish)
+  if (!opts.local) await reconcileLinks(ops, opts.hasMore)
+}
+
+// Keep touched IDs alongside the pull cursor across interruptions. A partial
+// pull can lack the winning completion or one of the day's contributions.
+async function reconcileLinks(ops: Op[], hasMore?: boolean) {
+  const key = 'pendingActivityLinks'
+  const pending = hasMore === undefined ? [] : await getMeta<LinkTouch[]>(key, [])
+  const touched = [...pending, ...linkTouches(ops)]
+  if (!touched.length) return
+  if (hasMore) return setMeta(key, touched)
+  // A correction must not slip between reading a split goal and writing its serving.
+  await withTallyLock(async () => {
+    const merged = await mergedHabitDays(touched)
+    if (merged.length) await mutateMany(merged, { linksPlanned: true })
+  })
+  if (pending.length) await db.meta.delete(key)
 }
 
 /**
@@ -378,6 +400,7 @@ export interface MutateOptions {
    * Trash): it adds no default reminder (default-reminders D6).
    */
   restore?: boolean
+  linksPlanned?: boolean
   /** When to push the batch: 'deferred' only for the note editor's timed save (default 'now'). */
   push?: PushTiming
   /** The batch is an encrypted import's content: its ops leave the device only sealed (encrypted-reimport D4). */
@@ -492,7 +515,7 @@ export function unfoldFieldPatches(changes: Change[]): Change[] {
 
 /** Tables a read-modify-write helper must lock to wrap mutate()/mutateMany() in one transaction. */
 export function mutationTables() {
-  return [...entityTables(), db.outbox, db.meta]
+  return [...entityTables(), db.outbox, db.meta, db.memberships]
 }
 
 /**
@@ -503,6 +526,13 @@ export function mutationTables() {
  * `db.transaction('rw', mutationTables(), …)` after awaiting getDeviceId() once.
  */
 export async function mutateMany(changes: Change[], opts: MutateOptions = {}): Promise<void> {
+  if (!opts.restore && !opts.linksPlanned && !opts.stampAt && !opts.seal) {
+    return withCompletionLock(changes, async () => commitMany(await linkedChanges(changes), opts))
+  }
+  return commitMany(changes, opts)
+}
+
+async function commitMany(changes: Change[], opts: MutateOptions) {
   changes = unfoldFieldPatches(changes)
   checkEncryptedSize(changes)
   const device = await deviceFor(opts)
@@ -1450,7 +1480,8 @@ export async function completeTask(id: string, opts: { now?: number; today?: str
   const members = pid ? memberSet(await db.memberships.get(pid)) : undefined
   let recordId: string | null = null
   let plain = false
-  await db.transaction('rw', mutationTables(), async () => {
+  // A pending amount edit can already have read the tally before this transaction.
+  await withTallyLock(() => db.transaction('rw', mutationTables(), async () => {
     const series = await db.tasks.get(id)
     const rule = seriesRule(series)
     if (!series || !rule) {
@@ -1467,7 +1498,7 @@ export async function completeTask(id: string, opts: { now?: number; today?: str
     // A recurring checklist starts again (recurring-checklists D1): in the same batch, one Undo.
     const reopen = series.reopen_subtasks ? planReopenSubtasks(id, await liveSubtree(id)) : []
     await mutateMany([...plan.changes, ...reopen, ...stops])
-  })
+  }))
   if (plain) await completePlain(id, now, stops)
   return recordId
 }

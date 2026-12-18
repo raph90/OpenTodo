@@ -10,6 +10,7 @@
 // "Break 4:32", with End the break, on every screen but Focus (focus-break-visible D2).
 import { useEffect, useRef, useState } from 'react'
 import { Button, DESKTOP_HEADER_QUERY, Dialog, Icon, IconButton, Menu, MenuItem, Tooltip, useMediaQuery } from '../ui'
+import { isActivity } from '../lib/activities'
 import { useTask } from '../lib/localData'
 import { useFocusPrefs } from '../lib/focus/prefs'
 import { breakSession } from '../lib/focus/session'
@@ -29,7 +30,7 @@ import { useFocusClock } from './focus/useFocusTimer'
 export const LONG_RUNNING_MINUTES = 12 * 60
 
 /** `focus`: the entry is the running work stretch of the Focus session, so activation goes back to it. */
-export type Running = { entry: TimeEntry; title: string; minutes: number; focus: boolean }
+export type Running = { entry: TimeEntry; title: string; minutes: number; focus: boolean; activity: boolean }
 
 /** Whether the entry is the stretch the Focus session runs (its id, or not yet recorded on the session) (design D1). */
 const focusEntry = (s: FocusState | null | undefined, e: TimeEntry) =>
@@ -43,11 +44,14 @@ export function useRunning(): Running | null {
   const focus = useFocusState()
   // Wait for the task row, so the first thing shown and announced is its title.
   if (!entry || task === undefined) return null
-  return { entry, title: task?.title || t('Untitled'), minutes: minutesOf(entry, now), focus: focusEntry(focus, entry) }
+  return { entry, title: task?.title || t('Untitled'), minutes: minutesOf(entry, now), focus: focusEntry(focus, entry), activity: !!task && isActivity(task) }
 }
 
-/** Activation: the Focus screen for a Focus session's entry, the task otherwise. */
-const openRunning = (r: Running) => (r.focus ? navigate({ view: 'focus' }) : openTaskPanel(r.entry.task_id))
+function openRunning(r: Running) {
+  if (r.focus) navigate({ view: 'focus' })
+  else if (r.activity) navigate({ view: 'habits', tab: 'activities', activity: r.entry.task_id })
+  else openTaskPanel(r.entry.task_id)
+}
 
 /** One polite announcement when tracking starts and when it stops, never per tick. */
 function Announcer({ id, title }: { id: string | null; title: string }) {
@@ -94,7 +98,7 @@ export function RunningPill({ running: r, collapsed = false }: { running: Runnin
           trigger={<span aria-hidden="true" data-tracking-text>{elapsedText(r.minutes)}</span>}>
           {r.focus
             ? <MenuItem label={t('Go to Focus')} icon="clock" onSelect={() => openRunning(r)} />
-            : <MenuItem label={t('Open the tracked task')} icon="external-link" onSelect={() => openRunning(r)} />}
+            : <MenuItem label={r.activity ? t('Open {title}', { title: r.title }) : t('Open the tracked task')} icon="external-link" onSelect={() => openRunning(r)} />}
           <MenuItem label={t('Stop')} icon="square" shortcut={keysOf('list.track')} onSelect={stop} data-tracking-stop />
         </Menu>
       </div>
@@ -222,7 +226,7 @@ export function TrackingPill() {
           <p className="user-text mb-1 text-body font-medium">{r.title}</p>
           <p className="mb-4 text-meta tabular-nums text-muted">{spokenMinutes(r.minutes)}</p>
           <div className="flex gap-2">
-            <Button variant="secondary" icon="external-link" onClick={() => { setOpen(false); openTaskPanel(r.entry.task_id) }}>{t('Open')}</Button>
+            <Button variant="secondary" icon="external-link" onClick={() => { setOpen(false); openRunning(r) }}>{t('Open')}</Button>
             <Button variant="primary" icon="square" onClick={() => { setOpen(false); act(stopTracking()) }}>{t('Stop tracking')}</Button>
           </div>
         </Dialog>

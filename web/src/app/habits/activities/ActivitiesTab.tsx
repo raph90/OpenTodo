@@ -6,11 +6,13 @@ import { useState } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
+import { useFeature } from '../../../lib/features'
 import { useLabels } from '../../../lib/localData'
+import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, isIconName, ListGroupHeader } from '../../../ui'
+import { Button, EmptyState, Icon, IconButton, isIconName, ListGroupHeader } from '../../../ui'
 import { categoryOptions } from '../../CategoryMenu'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
@@ -25,7 +27,7 @@ export function logServing(activity: Task, today: string) {
   act(logActivity(activity.id, undefined, { today }).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
 }
 
-function ActivityRow({ activity, model, ask }: { activity: Task; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
+function ActivityRow({ activity, model, ask, tracking }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const press = useLogPress(() => logServing(activity, model.today), () => ask(activity, { kind: 'add' }))
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
@@ -43,6 +45,11 @@ function ActivityRow({ activity, model, ask }: { activity: Task; model: Activiti
         </span>
         <span className="shrink-0 text-body tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
       </button>
+      {tracking !== null && (
+        <IconButton icon={tracking ? 'square' : 'timer'}
+          label={tracking ? t('Stop tracking {title}', { title: activity.title }) : t('Start tracking {title}', { title: activity.title })}
+          onClick={() => act(toggleTracking(activity.id))} className="self-center" />
+      )}
       <button type="button" onClick={() => navigate({ view: 'habits', tab: 'activities', activity: activity.id })}
         className="touch-target flex shrink-0 items-center rounded-control px-2 text-faint hover:text-muted" aria-label={t('Open {title}', { title: activity.title })} data-activity-open>
         <Icon name="chevron-right" size="sm" className="rtl:-scale-x-100" />
@@ -84,7 +91,9 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const labels = useLabels()
   const grouped = categoryOptions.activities.group.use()
   const order = categoryOptions.activities.order.use()
-  const rows = (items: Task[]) => <ul className="mb-6">{sortByName(items, order).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} />)}</ul>
+  const tracking = useFeature('time-tracking')
+  const running = useRunningEntry()
+  const rows = (items: Task[]) => <ul className="mb-6">{sortByName(items, order).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
   if (model.activities.length === 0) {
     return (
       <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
