@@ -1,6 +1,6 @@
 // Every local mutation becomes field-level ops that are applied to IndexedDB
 // immediately (optimistic, offline-safe) and queued for the server.
-import { linkedChanges, mergedHabitDays } from './activityLinks'
+import { linkedChanges, linkTouches, mergedHabitDays, type LinkTouch } from './activityLinks'
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { db, entityTables, getMeta, localEpoch, setMeta, tableOf, type EntityRow, type OutboxOp } from './db'
 import { dueToInstant, hhmmOf, logicalToday, todayISO } from './dates'
@@ -147,9 +147,12 @@ const SERVER_REWRITTEN = new Set(['comment.mentions', 'task.note_mentions'])
  * author (`op.actor`, else `opts.actor` for local edits) and old value.
  */
 export async function applyOps(
-  ops: Op[], opts: { actor?: string; local?: boolean; wire?: Map<string, { kind: 'p' | 'c' | 'x'; raw?: string; v2?: boolean }> } = {},
+  ops: Op[], opts: { actor?: string; local?: boolean; hasMore?: boolean; wire?: Map<string, { kind: 'p' | 'c' | 'x'; raw?: string; v2?: boolean }> } = {},
 ): Promise<void> {
-  if (ops.length === 0) return
+  if (ops.length === 0) {
+    if (opts.hasMore === false) await reconcileLinks([], false)
+    return
+  }
   // The clock's receive rule (hlcReceive): a later local edit, including an
   // encrypt-on-sight rewrite of these very values, is stamped after them.
   if (!opts.local) hlcReceive(ops.reduce((m, o) => Math.max(m, o.ts), 0))
@@ -274,10 +277,20 @@ export async function applyOps(
   if (!opts.local) await db.transaction('rw', db.meta, () => raiseHlcMeta(hlcLast()))
   // Merge-and-republish (design D1): only when the merge grew the winning value.
   if (republish.length) await republishNotes(republish)
-  if (!opts.local) {
-    const merged = await mergedHabitDays(ops)
-    if (merged.length) await mutateMany(merged)
-  }
+  if (!opts.local) await reconcileLinks(ops, opts.hasMore)
+}
+
+// Keep touched IDs alongside the pull cursor across interruptions. A partial
+// pull can lack the winning completion or one of the day's contributions.
+async function reconcileLinks(ops: Op[], hasMore?: boolean) {
+  const key = 'pendingActivityLinks'
+  const pending = hasMore === undefined ? [] : await getMeta<LinkTouch[]>(key, [])
+  const touched = [...pending, ...linkTouches(ops)]
+  if (!touched.length) return
+  if (hasMore) return setMeta(key, touched)
+  const merged = await mergedHabitDays(touched)
+  if (merged.length) await mutateMany(merged)
+  if (pending.length) await db.meta.delete(key)
 }
 
 /**

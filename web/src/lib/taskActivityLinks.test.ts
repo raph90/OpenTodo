@@ -90,3 +90,42 @@ it('keeps just the winning day for an offline completion across midnight', async
   await applyOps(first)
   expect([...dayTotals(activity, await db.habitTallies.toArray()).values()]).toEqual([3])
 })
+
+it.each(['created_at', 'completed_at'])('waits for a paginated completion ending in %s', async (last) => {
+  const original = db.name
+  const base = await db.outbox.toArray()
+  await completeTask(task, { now, today })
+  useDatabase(`later-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await completeTask(task, { now: now + 86400000, today: '2026-10-13' })
+  const later = await db.outbox.toArray()
+  useDatabase(original)
+  await applyOps(later.filter((o) => o.field !== last))
+  expect(await total(activity)).toBe(3)
+  await applyOps(later.filter((o) => o.field === last))
+  expect([...dayTotals(activity, await db.habitTallies.toArray())]).toEqual([['2026-10-13', 3]])
+})
+
+it.each([false, true])('removes a stale serving when reopen arrives first: %s', async (first) => {
+  const original = db.name
+  await logActivity(activity, { add: 5 }, { today })
+  const base = await db.outbox.toArray()
+  await completeTask(task, { now, today })
+  const stale = await db.outbox.toArray()
+  useDatabase(`reopen-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await completeTask(task, { now: now + 86400000, today: '2026-10-13' })
+  await completeUndoable(task, false)
+  const reopened = await db.outbox.toArray()
+  if (first) await applyOps(stale)
+  else {
+    useDatabase(original)
+    await applyOps(reopened)
+  }
+  expect((await db.tasks.get(task))?.completed_at).toBeFalsy()
+  expect([...dayTotals(activity, await db.habitTallies.toArray())]).toEqual([[today, 5]])
+})

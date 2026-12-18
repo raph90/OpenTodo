@@ -6,6 +6,7 @@ import { applyChanges } from './assistant'
 import { db, useDatabase } from './db'
 import { changeAmount } from './habitActions'
 import { checkInInstance } from './habitInstanceActions'
+import { instanceId } from './habitInstances'
 import { occurrenceId } from './ids'
 import { applyOps, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { undoBatch } from './undo'
@@ -70,14 +71,58 @@ it('retracts a serving after unlinking a habit without changing manual logs', as
   expect(await total(activity)).toBe(5)
 })
 
-it('reconciles an amount goal split across devices once on replay', async () => {
+it.each(['count', 'deleted_at'])('reconciles a split goal on replay and after correcting %s', async (field) => {
+  await logActivity(activity, { add: 5 }, { today })
   await changeAmount(habit, { add: 1 }, { today })
   const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
     entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
   }))
   await applyOps(ops)
   await applyOps(ops)
+  expect(await total(activity)).toBe(8)
+  const correction = { ...ops[3], id: 'correction', field, value: field === 'count' ? 0 : Date.now(), ts: ops[3].ts + 1 }
+  await applyOps([correction])
+  await applyOps(ops)
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(5)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+})
+
+it('does not clear a separate check-in when a partial tally is withdrawn', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  await mutateMany([{ entity: 'task', entityId: occurrenceId(habit, today),
+    patch: { series_id: habit, occurrence_date: today, completed_at: Date.now() } }])
+  await updateTask(occurrenceId(habit, today), { completed_at: Date.now(), description: 'My note' })
+  await applyOps(Object.entries({ series_id: habit, date: today, device: 'other', count: 0 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  })))
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeFalsy()
   expect(await total(activity)).toBe(3)
+})
+
+it('does not publish a check-in from an incomplete pull', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops, { hasMore: true })
+  expect(await total(habit)).toBe(2)
+  expect(await total(activity)).toBe(0)
+  await applyOps([], { hasMore: false })
+  expect(await total(activity)).toBe(3)
+})
+
+it('withdraws a split instance day without deleting the remaining check-in', async () => {
+  await updateTask(habit, { habit_amount: 0, habit_times: ['08:00', '20:00'] })
+  await checkInInstance(habit, '08:00', false, { today })
+  const ops = Object.entries({ series_id: habit, date: today, time: '20:00', outcome: 'done' }).map(([field, value]) => ({
+    entity: 'habit_instance' as const, entityId: instanceId(habit, today, '20:00'), field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops)
+  expect(await total(activity)).toBe(3)
+  await applyOps([{ ...ops[3], id: 'correction', field: 'deleted_at', value: Date.now(), ts: ops[3].ts + 1 }])
+  expect(await total(activity)).toBe(0)
+  expect((await db.habitInstances.get(instanceId(habit, today, '08:00')))?.outcome).toBe('done')
 })
 
 it('counts only the last required instance and can fill both times from one log', async () => {
