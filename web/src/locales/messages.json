@@ -8450,16 +8450,17 @@
   ],
   "Goals": [
     "web/src/app/DashboardView.tsx",
-    "web/src/app/Sidebar.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/goalsTabs.ts"
+  ],
+  "Goals and stats": [
+    "web/src/app/SpaceSwitch.tsx",
+    "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/lib/settingsCopy.ts"
   ],
   "Goals is off": [
-    "web/src/app/goals/GoalsScreen.tsx"
-  ],
-  "Goals space": [
     "web/src/app/goals/GoalsScreen.tsx"
   ],
   "Good": [
@@ -11179,7 +11180,8 @@
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/MeasurePage.tsx",
-    "web/src/app/goals/StatEffectsEditor.tsx"
+    "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/goals/goalsTabs.ts"
   ],
   "Measures at check-in": [
     "web/src/app/habits/HabitMeasureFields.tsx"
@@ -19276,7 +19278,8 @@
     "web/src/app/DashboardView.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
-    "web/src/app/goals/StatPage.tsx"
+    "web/src/app/goals/StatPage.tsx",
+    "web/src/app/goals/goalsTabs.ts"
   ],
   "Status": [
     "web/src/app/RuleEditor.tsx",
