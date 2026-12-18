@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
-import { createTask, resetDeviceId } from '../../lib/ops'
+import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import type { User } from '../../lib/types'
 import { createView } from '../../lib/views'
 import { render, waitFor } from '../../ui/test-utils'
@@ -43,6 +43,20 @@ async function holdStill(row: HTMLElement) {
 }
 
 describe('a phone\'s hold on a view\'s row (hold-to-select)', () => {
+  it('opens a draggable habit’s menu instead of selecting it in a saved list', async () => {
+    const id = await createTask({ title: 'Stretch', priority: 1, due: { date: '2026-12-09' }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    const view = await createView({ name: 'Urgent', query: 'p1' })
+    navigate({ view: 'view', id: view })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    const row = () => document.querySelector<HTMLElement>(`li[data-task-id="${id}"][data-day-entry="habit"]`)
+    await waitFor(() => !!row())
+    await holdStill(row()!)
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="note"]'))
+    expect(document.querySelector('[data-selection-bar]')).toBeNull()
+    await r.unmount()
+  })
+
   it('ticks the row in the Filter results and in a saved view, and opens no menu', async () => {
     const id = await createTask({ title: 'Renew passport', priority: 1 })
     const view = await createView({ name: 'Urgent', query: 'p1', pinned: true })
