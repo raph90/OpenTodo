@@ -1,0 +1,1 @@
+- **Month and year maps for activities.** Open an activity to compare daily amounts. Tap a square or use the arrow keys to read the total.
