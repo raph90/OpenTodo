@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { amountText } from '../../../lib/activities'
 import { deleteActivity } from '../../../lib/activityActions'
 import { addDaysISO, formatInstant, formatShort } from '../../../lib/dates'
+import { useFeature } from '../../../lib/features'
+import { TimeTab } from '../../task-detail/TimeTab'
 import { t } from '../../../lib/i18n'
 import type { HabitTally, Task } from '../../../lib/types'
 import { Button, EmptyState, Icon, ListGroupHeader, MenuItem, PageBody, PageHeader } from '../../../ui'
@@ -30,6 +32,7 @@ function DayBars({ values }: { values: readonly number[] }) {
 }
 
 export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel }) {
+  const tracking = useFeature('time-tracking')
   const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState<LogMode | null>(null)
   const activity: Task | undefined = model.activities.find((a) => a.id === id)
@@ -74,6 +77,12 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
         <DayBars values={values} />
         <div className="mt-1 flex justify-between text-hint tabular-nums text-faint" aria-hidden="true"><span>{formatShort(days[0])}</span><span>{formatShort(model.today)}</span></div>
       </section>
+      {tracking && (
+        <section className="mb-6" aria-label={t('Time entries')}>
+          <ListGroupHeader title={t('Time entries')} bar />
+          <TimeTab task={activity} readOnly={false} />
+        </section>
+      )}
       <section className="mb-6" aria-label={t('Moves')} data-activity-fact="moves">
         <ListGroupHeader title={t('Moves')} />
         <EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} stats={model.stats} />

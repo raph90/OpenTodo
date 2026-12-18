@@ -1,13 +1,14 @@
 // Activity write actions (OpenSpec change activities, D2, D3): every write goes
 // through the op log and works offline. A log adds to this device's own tally
 // of the day with an Undo offer; an effect is a row of its own.
+import { checkLinkedHabits } from './activityLinks'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { applyChanges } from './habitActions'
 import { type AmountChange } from './habitAmounts'
 import { isOpenActivity, servingOf, amountText, planActivityLog } from './activities'
 import { uuid } from './ids'
-import { getDeviceId, mutateMany, planTask, type Change } from './ops'
+import { getDeviceId, mutateMany, planTask, trackingStops, type Change } from './ops'
 import { t } from './i18n'
 import { withTallyLock } from './tallyLock'
 import type { Effect, HabitTally, Task } from './types'
@@ -47,6 +48,9 @@ export function updateActivity(id: string, input: Partial<ActivityInput>): Promi
 
 /** Delete an activity as one undoable batch; its effects are hidden while it is deleted and come back with it. */
 export async function deleteActivity(a: Pick<Task, 'id' | 'title'>, now = Date.now()) {
+  // Undo restores the activity, not the timer.
+  const stops = await trackingStops(a.id, now)
+  if (stops.length) await mutateMany(stops)
   return applyChanges([{ entity: 'task', entityId: a.id, patch: { deleted_at: now } }], t('Deleted {title}', { title: a.title }))
 }
 
@@ -71,7 +75,8 @@ async function logActivityNow(id: string, how: AmountChange | undefined, opts: {
   const label = 'add' in change
     ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
     : t('{title}: {amount}', { title: activity.title, amount: amountText(plan.total, unit) })
-  return applyChanges(plan.changes, label)
+  if ('add' in change) plan.changes.push(...await checkLinkedHabits(id, opts.date ?? today, today, opts.now ?? Date.now(), await getDeviceId()))
+  return applyChanges(plan.changes, label, { linksPlanned: true })
 }
 
 type EntryEdit = { date: string; amount: number; note: string }
