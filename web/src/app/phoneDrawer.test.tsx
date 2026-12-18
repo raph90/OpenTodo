@@ -40,6 +40,20 @@ const menuButton = () => document.querySelector<HTMLButtonElement>('[data-phone-
 const primary = () => [...document.querySelectorAll('nav[data-sidebar-primary] [data-sidebar-item]')].map((b) => b.textContent ?? '')
 
 describe('the phone drawer at 390 px', () => {
+  it.each([
+    { tab: 'stats', label: 'Stats', detail: { stat: 'fitness' } },
+    { tab: 'measures', label: 'Measures', detail: { measure: 'weight' } },
+  ] as const)('marks $label as current only after leaving its detail for the list', async ({ tab, label, detail }) => {
+    await setGoalsOn(true)
+    const r = await render(<Sidebar route={{ view: 'goals', tab, ...detail }} user={user} />)
+    await waitFor(() => primary().includes(label), 'drawer list links')
+    const current = () => [...r.container.querySelectorAll('nav[data-sidebar-primary] [aria-current="page"]')].map((link) => link.textContent)
+    expect(current()).toEqual([])
+    await r.rerender(<Sidebar route={{ view: 'goals', tab }} user={user} />)
+    expect(current()).toEqual([label])
+    await r.unmount()
+  })
+
   it('opens Goals from Stats on the same path and closes the drawer', async () => {
     await setGoalsOn(true)
     navigate({ view: 'goals' })
