@@ -300,6 +300,16 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
   for (const inv of src.inverse) {
     const row = (await tableOf(inv.entity as Entity).get(inv.entityId)) as (Record<string, unknown> & { _clock?: Record<string, { ts: number; device: string }> }) | undefined
+    // Two devices can create the same serving. If the other completion won,
+    // leave its serving alone just as we leave the task's completed_at alone.
+    if (inv.entity === 'habit_tally' && typeof row?.device === 'string' && row.device.startsWith('task:')) {
+      const id = row.device.slice('task:'.length)
+      const applied = src.clocks.find((c) => c.entity === 'task' && c.entityId === id && c.field === 'completed_at')
+      if (applied) {
+        const current = (await db.tasks.get(id))?._clock.completed_at
+        if (!current || stamp(current) !== stamp(applied)) continue
+      }
+    }
     const patch: Record<string, unknown> = {}
     const now: Record<string, unknown> = {}
     let skippedHere = false

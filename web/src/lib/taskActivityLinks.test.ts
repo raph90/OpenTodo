@@ -89,6 +89,18 @@ it('deduplicates two offline completions and only reopens the requested task', a
   expect(await total(activity)).toBe(3)
 })
 
+it('keeps the winning completion and its serving when undoing a concurrent completion', async () => {
+  const { entry } = await completeUndoable(task, true, { today, now })
+  const ops = await db.outbox.toArray()
+  const stamp = Math.max(...ops.map((op) => op.ts)) + 1
+  await applyOps(ops.filter((op) => op.entity === 'habit_tally' || (op.entityId === task && op.field === 'completed_at'))
+    .map((op) => ({ ...op, id: `remote-${op.id}`, device: 'other', ts: stamp,
+      value: ['completed_at', 'created_at'].includes(op.field) ? now + 1 : op.value })))
+  await undoBatch(entry!.id)
+  expect((await db.tasks.get(task))?.completed_at).toBe(now + 1)
+  expect(await total(activity)).toBe(3)
+})
+
 it('keeps just the winning day for an offline completion across midnight', async () => {
   const base = await db.outbox.toArray()
   await completeTask(task, { now, today })
