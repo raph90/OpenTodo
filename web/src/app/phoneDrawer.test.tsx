@@ -7,6 +7,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
+import { setGoalsOn } from '../lib/goalPrefs'
 import { setMethodMode } from '../lib/method/mode'
 import { createProject, resetDeviceId } from '../lib/ops'
 import type { User } from '../lib/types'
@@ -39,6 +40,26 @@ const menuButton = () => document.querySelector<HTMLButtonElement>('[data-phone-
 const primary = () => [...document.querySelectorAll('nav[data-sidebar-primary] [data-sidebar-item]')].map((b) => b.textContent ?? '')
 
 describe('the phone drawer at 390 px', () => {
+  it('opens Goals from Stats on the same path and closes the drawer', async () => {
+    await setGoalsOn(true)
+    navigate({ view: 'goals' })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!menuButton() && !!document.querySelector('[data-stats-page]'), 'Stats')
+    await click(menuButton()!)
+    await waitFor(() => !!document.querySelector('[data-sidebar-goals]'), 'active goals')
+    expect(primary()).toEqual(['Stats', 'Goals', 'Measures'])
+    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')
+    await click(links[1])
+    await waitFor(() => !!document.querySelector('[data-goals-page]') && !!document.querySelector('aside[data-sidebar][inert]'), 'Goals with drawer closed')
+    await click(menuButton()!)
+    await click(links[2])
+    await waitFor(() => !!document.querySelector('[data-measures-page]'), 'Measures')
+    expect(location.pathname).toBe('/goals/measures')
+    await act(async () => navigate({ view: 'goals' }))
+    expect(document.querySelector('[data-measures-page]')).not.toBeNull()
+    await r.unmount()
+  })
+
   // fewer-destinations D7: the drawer lists what the tab bar lacks, in every mode.
   it('Anytime, Calendar and Views, and no Today, Inbox or Upcoming (the tab bar has them), in every mode', async () => {
     for (const mode of ['companion', 'first'] as const) {
