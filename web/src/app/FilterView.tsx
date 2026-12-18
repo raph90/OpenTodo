@@ -121,8 +121,8 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
   const projects = (every?.projects ?? hereProjects) as typeof hereProjects
   const labels = (every?.labels ?? hereLabels) as typeof hereLabels
   const allTasks = (every?.tasks ?? loadedTasks ?? NO_TASKS) as Task[]
-  const facts = useRowFacts(allTasks, projects, labels, today)
-  const { flow } = facts
+  const facts = useRowFacts(allTasks, projects, labels, today, display.layout, loadedTasks ?? NO_TASKS)
+  const { flow, visibleMatches } = facts
 
   useEffect(() => { setCurrentFilter(good.ast ? good.src : null); return () => setCurrentFilter(null) }, [good])
   // Custom field definitions, tracked minutes (time-tracking: `tracked > 1h` follows a running entry live) and the urgency order's scores (urgency-sort).
@@ -145,9 +145,10 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
     if (!compiled || !compiled.ok) return null
     // Like the other cross-project views, tasks of archived projects stay out.
     const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id))
-    const tasks = allTasks.filter((item) => !(item.project_id && archived.has(item.project_id)) && compiled.test(item))
+    const matches = allTasks.filter((item) => !(item.project_id && archived.has(item.project_id)) && compiled.test(item))
+    const tasks = visibleMatches ? visibleMatches(matches) : matches
     return { tasks: tasks.sort(compareTasks(display.sortBy, display.sortDir, ctx)), warnings: compiled.warnings }
-  }, [compiled, allTasks, projects, display.sortBy, display.sortDir, ctx])
+  }, [compiled, allTasks, projects, visibleMatches, display.sortBy, display.sortDir, ctx])
   // After `origin:` the kinds and providers are offered (task-origin), else field names.
   const origins = useMemo(() => originSuggestions(query, allTasks), [query, allTasks])
   const suggestions = useMemo(() => (origins.length ? origins : fieldSuggestions(query, fieldDefs)), [origins, query, fieldDefs])
