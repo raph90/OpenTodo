@@ -9,7 +9,6 @@ import { useLayoutEffect, useRef, useState, Suspense } from 'react'
 import { roleOf } from '../../lib/sharing'
 import { t } from '../../lib/i18n'
 import { DESKTOP_HEADER_QUERY, IconButton, PAGE_FRAME, PageHeader, useMediaQuery, useNarrow } from '../../ui'
-import { navigate } from '../router'
 import { SampleNotice } from '../SampleNotice'
 import { isSample } from '../../lib/sampleTasks'
 import { useShortcutScope } from '../shortcuts'
@@ -30,7 +29,7 @@ import { lazy } from '../../lib/lazy'
 import { TaskPath } from './TaskPath'
 import { useFooterKeepsScroll } from './pinnedFooterScroll'
 import { useTaskDetail } from './useTaskDetail'
-import type { TaskPageViewProps } from './taskPageProps'
+import { taskProjectLink, type TaskPageViewProps } from './taskPageProps'
 
 // Publishing a task page is rare: its dialog is not on the first load.
 const TaskPageDialog = lazy(() => import('./TaskPageDialog').then((m) => ({ default: m.TaskPageDialog })))
@@ -76,7 +75,7 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
 
   const { task } = m
   if (!task) return null
-  const project = task.project_id ? projects.find((p) => p.id === task.project_id) : undefined
+  const projectLink = taskProjectLink(projects, task.project_id, nav)
 
   const stepper = (
     <>
@@ -98,8 +97,8 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
   const crumbs = (
     <TaskPath
       origin={origin ? { label: nav.backLabel, onClick: nav.onBack } : null}
-      project={project
-        ? { label: project.name, onClick: nav.fromProject ? nav.onBack : () => navigate({ view: 'project', id: project.id }), mark: <ProjectMark project={project} /> }
+      project={projectLink
+        ? { ...projectLink, mark: <ProjectMark project={projectLink.project} /> }
         : !origin ? { label: t('Inbox'), onClick: nav.onBack } : null}
       parents={m.parents.map((p) => ({ id: p.id, title: p.title }))}
       current={task.title || t('Untitled')}
@@ -113,7 +112,7 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
     <div ref={rootRef} className={`${PAGE_FRAME} px-page-gutter lg:flex lg:min-h-full lg:flex-col`} data-task-page={task.id} data-detail-for={task.id} data-detail-variant="page">
       <PageHeader title={crumbs} help="task-panel" barActions
         back={desktop ? undefined : { label: t('Back to the list'), onClick: nav.onBack }}
-        menu={<TaskActionsMenu m={m} page readOnly={locked} onOpen={onOpen} />}
+        menu={<TaskActionsMenu m={m} page readOnly={locked} onOpen={onOpen} projectLink={projectLink} />}
         actions={<>{stepper}{desktop && <IconButton icon="x" size="sm" label={t('Close')} shortcut="Esc" onClick={nav.onBack} data-task-close />}</>} />
       {viewer && <ReadOnlyNote />}
       {isSample(task) && !readOnly && <SampleNotice />}
