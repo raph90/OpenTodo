@@ -55,13 +55,13 @@ Today counts once it has a value. This week counts once it helps: when it moves 
 
 Goals saved as **Average of entries**, **Running average** or **Daily rating** read as Average: per day or per week, averaged, empty days left out. A daily rating keeps its 0 to 10 scale; habit points no longer count. A Running average now scores its distance to the target rather than the share of weeks kept. Saving the goal's form stores the new settings.
 
-## Turn Goals on or off
+## Turn Goals and stats on or off
 
-**Settings → Features → Goals** turns Goals on or off for your account on every device. It is off by default and independent of Habits. Off hides the Goals space and trackers without deleting any goal.
+**Settings → Features → Goals and stats** turns the space on or off for your account on every device. It is off by default and independent of Habits. Turning it off hides the space and trackers without deleting any goal.
 
-## Goals space and trackers
+## Goals and stats space and trackers
 
-- **Goals space**: open from the sidebar space switch to see active goals, their progress, dates and pace, or open any goal's dashboard. Its **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). Its **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
+- **Goals tab**: choose **Goals and stats** in the sidebar, then **Goals** to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
 - **Today trackers**: enable **Pin tracker to Today** on a goal to show a compact progress tracker on Today.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 

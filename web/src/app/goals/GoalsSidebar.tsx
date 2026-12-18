@@ -6,7 +6,8 @@ import { inlineKey } from '../../lib/direction'
 import { goalTreeRows, toggleCollapsedGoal, useCollapsedGoals, type GoalTreeRow } from '../../lib/goalTree'
 import { t } from '../../lib/i18n'
 import { CatalogueIcon, Icon, SidebarGroup, SidebarGroupAction, SidebarItem } from '../../ui'
-import { navigate, type Route } from '../router'
+import { navigate, navigateFromSidebar, type Route } from '../router'
+import { goalsTabs, selectGoalsTab, useGoalsTab } from './goalsTabs'
 import { MAX_INDENT } from '../TaskRow'
 import { useToday } from '../useViews'
 import { GoalForm } from './GoalForm'
@@ -19,10 +20,13 @@ const focusRow = (id: string | null) => {
   if (id) document.querySelector<HTMLElement>(`[data-space-goal="${id}"]`)?.focus()
 }
 
-export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: boolean }) {
+const tabIcons = { stats: 'chart-column', goals: 'flag', measures: 'trending-up' } as const
+
+export function GoalsSidebar({ route, collapsed, onCloseDrawer }: { route: Route; collapsed: boolean; onCloseDrawer?: () => void }) {
   const today = useToday()
   const model = useGoalsModel(today)
   const openId = route.view === 'goals' ? route.id : undefined
+  const tab = useGoalsTab(route.view === 'goals' ? route.tab : undefined)
   const folded = useCollapsedGoals() ?? EMPTY
   const [creating, setCreating] = useState(false)
   const rows = useMemo(() => goalTreeRows(model.open, folded, openId), [model.open, folded, openId])
@@ -43,6 +47,13 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
 
   return (
     <div data-sidebar-goals>
+      <nav className="space-y-0.5" aria-label={t('Goals and stats')} data-sidebar-primary>
+        {goalsTabs().map(({ id, label }) => (
+          <SidebarItem key={id} icon={tabIcons[id]} label={label} collapsed={collapsed} data-destination="goals"
+            active={route.view === 'goals' && !openId && tab === id}
+            onClick={() => { selectGoalsTab(id, navigateFromSidebar); onCloseDrawer?.() }} />
+        ))}
+      </nav>
       {/* The heading stays with no goal open, for its New goal (fork: goals-sidebar-add). */}
       <SidebarGroup title={t('Active goals')} collapsed={collapsed} testId="sidebar-goals-active"
         actions={<SidebarGroupAction onClick={() => setCreating(true)} aria-label={t('New goal')} data-sidebar-new-goal><Icon name="plus" size="xs" /></SidebarGroupAction>}>
