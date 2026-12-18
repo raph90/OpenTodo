@@ -51,6 +51,7 @@ describe('goals tree in the sidebar', () => {
     const links = [...document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')]
     expect(links.map((el) => el.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
     expect(links[2].getAttribute('aria-current')).toBe('page')
+    await waitFor(() => !!document.querySelector('[data-sidebar-new-goal]'), 'Active goals')
     expect(links[2].compareDocumentPosition(document.querySelector('[data-sidebar-new-goal]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await click(links[0])
     expect(location.pathname).toBe('/goals/stats')
