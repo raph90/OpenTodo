@@ -189,9 +189,9 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
             return (
               <li key={e.id} className="flex items-center gap-3 text-meta" data-effect={e.id}>
                 {!holding && <PointsCell key={e.amount} effect={e} />}
-                <span className="flex min-w-0 flex-1 items-center" data-effect-text>
-                  <span className="shrink-0 text-default">{name}</span>
-                  {!holding && <><span className="shrink-0 whitespace-pre text-muted">{' · '}</span>
+                <span className="flex min-w-0 flex-1 flex-col items-stretch sm:flex-row sm:items-center" data-effect-text>
+                  <span className={holding ? 'shrink-0 text-default' : 'truncate text-default sm:max-w-1/2'}>{name}</span>
+                  {!holding && <><span className="hidden shrink-0 whitespace-pre text-muted sm:inline">{' · '}</span>
                   <RuleCell key={`${e.trigger}|${e.threshold}|${e.cap}`} effect={e} /></>}
                 </span>
                 <Button type="button" size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name })} onClick={() => remove(e)} data-effect-remove />
