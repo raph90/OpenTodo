@@ -1371,7 +1371,8 @@
   ],
   "Add label…": [
     "web/src/app/LabelPicker.tsx",
-    "web/src/app/notes/NoteEditor.tsx"
+    "web/src/app/notes/NoteEditor.tsx",
+    "web/src/app/useCategoryField.tsx"
   ],
   "Add location": [
     "web/src/app/locations/PlacesView.tsx"
@@ -2703,6 +2704,7 @@
     "web/src/app/palette/registry.ts"
   ],
   "A–Z": [
+    "web/src/app/CategoryMenu.tsx",
     "web/src/app/notes/NotesPage.tsx"
   ],
   "Back": [
@@ -5413,6 +5415,7 @@
   ],
   "Default": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/CategoryMenu.tsx",
     "web/src/app/FieldsDialog.tsx",
     "web/src/app/WorkspacesSettings.tsx",
     "web/src/app/themes/EditorSections.tsx"
@@ -8575,6 +8578,9 @@
     "web/src/app/views/DisplayOptionsBody.tsx",
     "web/src/lib/shortcuts.ts"
   ],
+  "Group by category": [
+    "web/src/app/CategoryMenu.tsx"
+  ],
   "Group by day part": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -8600,7 +8606,7 @@
     "web/src/lib/shortcuts.ts"
   ],
   "Group by stat": [
-    "web/src/app/habits/activities/ActivitiesTab.tsx"
+    "web/src/app/CategoryMenu.tsx"
   ],
   "Group by time of day (on Today)": [
     "web/src/lib/shortcuts.ts"
@@ -10112,6 +10118,7 @@
     "web/src/app/task-list/InlineEditor.tsx",
     "web/src/app/task-list/RowDetails.tsx",
     "web/src/app/themes/tokenNames.ts",
+    "web/src/app/useCategoryField.tsx",
     "web/src/app/views/DisplayPanel.tsx",
     "web/src/lib/facets.ts",
     "web/src/lib/rules/proposal.ts",
@@ -12538,7 +12545,8 @@
   ],
   "No labels yet. Type a name and press Enter.": [
     "web/src/app/LabelPicker.tsx",
-    "web/src/app/notes/NoteEditor.tsx"
+    "web/src/app/notes/NoteEditor.tsx",
+    "web/src/app/useCategoryField.tsx"
   ],
   "No lightness of these colours reaches AA at their hue.": [
     "web/src/app/themes/ContrastPanel.tsx"
@@ -18975,6 +18983,7 @@
     "web/src/app/TokensSection.tsx"
   ],
   "Sort": [
+    "web/src/app/CategoryMenu.tsx",
     "web/src/app/notes/NotesPage.tsx",
     "web/src/lib/rules/sentence.ts"
   ],
@@ -23031,6 +23040,10 @@
   "Unavailable offline": [
     "web/src/app/rules/RuleFields.tsx"
   ],
+  "Uncategorised": [
+    "web/src/app/goals/MeasuresTab.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Under 30 min": [
     "web/src/lib/filters.ts"
   ],
@@ -23122,6 +23135,9 @@
   ],
   "Unexpected text {text} at position {pos}; quote names after \"@\" or \"#\", or use search:": [
     "web/src/lib/filter/parse.ts"
+  ],
+  "Ungrouped": [
+    "web/src/app/CategoryMenu.tsx"
   ],
   "Unit": [
     "web/src/app/goals/GoalForm.tsx",
@@ -24983,6 +24999,7 @@
     "web/src/app/notes-graph/GraphView.tsx"
   ],
   "Z–A": [
+    "web/src/app/CategoryMenu.tsx",
     "web/src/app/notes/NotesPage.tsx"
   ],
   "[Cannot decrypt]": [

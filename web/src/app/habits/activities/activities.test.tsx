@@ -11,6 +11,7 @@ import { setHabitsOn } from '../../../lib/habitPrefs'
 import { loadHelp } from '../../../lib/help'
 import { useHelpRequest } from '../../../lib/helpRequest'
 import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
+import { createLabel } from '../../../lib/labels'
 import { resetDeviceId } from '../../../lib/ops'
 import { addStatEffect, addStatHold, createStat, deleteStat } from '../../../lib/statActions'
 import type { User } from '../../../lib/types'
@@ -82,6 +83,33 @@ it('an empty tab offers the guide (5.2)', async () => {
   await r.unmount()
 })
 
+async function chooseOrder(label: string) {
+  await click(q('button[aria-label="More actions"]')!)
+  const item = q(`[data-menu-label="${label}"]`)
+  expect(item?.getAttribute('aria-checked')).toBe('false')
+  await click(item!)
+}
+
+it('switches from the saved stat view to sorted categories without duplicating a log', async () => {
+  localStorage.setItem('ot.activities.byStat', '1')
+  const sport = await createLabel({ name: 'Sport' })
+  const outside = await createLabel({ name: 'Outside' })
+  const bike = await createActivity({ title: 'Bike', serving: 1, unit: '', labels: [sport] })
+  const run = await createActivity({ title: 'Run', serving: 1, unit: '', labels: [sport, outside] })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activity-group][aria-label="No stat"]'), 'saved state')
+  await chooseOrder('Group by category')
+  await chooseOrder('Z–A')
+  const rows = () => [...document.querySelectorAll<HTMLElement>('[data-activity-row]')].map((row) => row.dataset.activityRow)
+  await waitFor(() => rows().length === 3, 'two categories')
+  expect(rows()).toEqual([run, run, bike])
+  await click(q('[data-activity-log]')!)
+  await waitFor(() => !!q(`[data-activity-total="${run}"]`), 'logged')
+  expect(document.querySelectorAll(`[data-activity-total="${run}"]`)).toHaveLength(1)
+  expect(await total(run)).toBe(1)
+  await r.unmount()
+})
+
 it('groups by every affected stat, remembers the choice, and logs from either row without duplicating totals', async () => {
   const gym = await createActivity({ title: 'Gym', serving: 1, unit: '' })
   const coffee = await createActivity({ title: 'Coffee', serving: 1, unit: '' })
@@ -92,15 +120,13 @@ it('groups by every affected stat, remembers the choice, and logs from either ro
   await addStatHold(strength, source)
   await addStatEffect(fitness, source, { trigger: '', amount: -1 })
   await addStatEffect(fitness, source, { trigger: '', amount: 2 })
-  const toggle = () => q<HTMLButtonElement>('[data-activities-list] [role="switch"]')
   const groups = () => [...document.querySelectorAll('section[data-activity-group]')].map((s) => [
     s.getAttribute('aria-label'), [...s.querySelectorAll('[data-activity-row]')].map((row) => row.getAttribute('data-activity-row')),
   ])
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q(`[data-activity-row="${gym}"]`), 'the catalog')
   expect(groups()).toEqual([])
-  expect(toggle()?.getAttribute('aria-checked')).toBe('false')
-  await click(toggle()!)
+  await chooseOrder('Group by stat')
   await waitFor(() => groups().length === 3, 'stat groups')
   expect(groups()).toEqual([['Strength', [gym]], ['Fitness', [gym]], ['No stat', [coffee]]])
   for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-activity-row="${gym}"] [data-activity-log]`)) await click(button)
@@ -112,7 +138,7 @@ it('groups by every affected stat, remembers the choice, and logs from either ro
   await deleteStat({ id: fitness, title: 'Fitness' })
   await waitFor(() => groups().length === 2, 'deleted stat hidden')
   expect(groups()).toEqual([['Strength', [gym]], ['No stat', [coffee]]])
-  await click(toggle()!)
+  await chooseOrder('Ungrouped')
   expect(groups()).toEqual([])
   expect(document.querySelectorAll(`[data-activity-row="${gym}"]`)).toHaveLength(1)
   await again.unmount()

@@ -11,6 +11,7 @@ import type { Measure, Task } from '../../lib/types'
 import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select } from '../../ui'
 import { act } from '../actionError'
 import { navigate } from '../router'
+import { useCategoryField } from '../useCategoryField'
 
 export function sourceName(source: string): string {
   switch (source) {
@@ -43,12 +44,14 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
   const automatic = kind === 'automatic'
   const scoped = automatic && SCOPED_SOURCES.includes(source)
   const needsScopeId = scoped && scope !== 'all'
-  const ready = !!title.trim() && (!automatic || (source !== 'since' || !!target) && (!needsScopeId || !!scopeId))
+  const categories = useCategoryField(measure?.labels)
+  const ready = !!title.trim() && !categories.busy && (!automatic || (source !== 'since' || !!target) && (!needsScopeId || !!scopeId))
 
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!ready) return
     const input: MeasureInput = {
+      ...categories.patch,
       title, unit: automatic ? '' : unit, kind, format: automatic ? 'number' : format, direction,
       places: Math.min(3, Math.max(0, Math.floor(Number(places) || 0))),
       auto_source: automatic ? source : '', auto_scope_kind: scoped ? scope : '', auto_scope_id: needsScopeId ? scopeId : null,
@@ -144,6 +147,7 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
           <SegmentedControl label={t('Better when')} value={direction} onChange={setDirection}
             options={[{ id: 'up', label: t('Higher') }, { id: 'down', label: t('Lower') }]} />
         </Field>
+        {categories.field}
         <DialogFooter>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" variant="primary" size="sm" disabled={!ready} data-measure-save>{measure ? t('Save') : t('Create measure')}</Button>

@@ -8,6 +8,7 @@ import { setGoalsOn } from '../../lib/goalPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
 import { createStat } from '../../lib/statActions'
+import { createLabel } from '../../lib/labels'
 import { createGoal, logGoalMetric, setGoalLink } from '../../lib/goalActions'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
@@ -56,6 +57,33 @@ it('lists measures with their change over four weeks, an improvement when it mov
   expect(change.getAttribute('data-measure-change')).toBe('better')
   expect(row.querySelector('[data-sparkline]')).not.toBeNull()
   await r.unmount()
+})
+
+it('keeps habit numbers separate from sorted categories and remembers the choice', async () => {
+  const health = await createLabel({ name: 'Health' })
+  const sport = await createLabel({ name: 'Sport' })
+  const base = { unit: '', kind: 'read', format: 'number', places: 1, direction: 'up' }
+  const weight = await createMeasure({ ...base, title: 'Weight', labels: [health] }, 1)
+  const distance = await createMeasure({ ...base, title: 'Distance', labels: [health, sport] }, 2)
+  const savings = await createMeasure({ ...base, title: 'Savings' }, 3)
+  await mutate('task', 'gym', { title: 'Gym', habit: true, recurrence: 'every day', due: { date: '2026-02-01' }, created_at: 1 })
+  await createGoal({ title: 'Strength', start_date: '2026-01-01', target_date: null, metric_kind: 'latest', metric_target: 80, metric_measure_id: 'habit:gym:strength' })
+  const rows = () => [...document.querySelectorAll<HTMLElement>('[data-measure-row]')].map((r) => r.dataset.measureRow)
+  const page = await render(<GoalsScreen tab="measures" />)
+  await waitFor(() => rows().length === 4, 'default list')
+  expect(rows()).toEqual([weight, distance, savings, 'habit:gym:strength'])
+  for (const choice of ['Group by category', 'A–Z']) {
+    await click(q('button[aria-label="More actions"]')!)
+    await click(q(`[data-menu-label="${choice}"]`)!)
+  }
+  expect(rows()).toEqual([distance, weight, distance, savings, 'habit:gym:strength'])
+  await page.unmount()
+  const again = await render(<GoalsScreen tab="measures" />)
+  await waitFor(() => rows().length === 5, 'saved preferences')
+  expect(rows()).toEqual([distance, weight, distance, savings, 'habit:gym:strength'])
+  expect([...document.querySelectorAll('[data-measures-list] section')].map((s) => s.getAttribute('aria-label')))
+    .toEqual(['Health', 'Sport', 'Uncategorised', 'From habits'])
+  await again.unmount()
 })
 
 it('shows one line and the guide on an empty tab', async () => {
