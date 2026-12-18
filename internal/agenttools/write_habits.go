@@ -184,7 +184,7 @@ func habitPatch(p string, it args, c Caller, patch map[string]json.RawMessage, c
 
 // ---- log_habit ----
 
-func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
+func (r *Registry) planHabitDay(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
 	if err := a.only("", "id", "date", "state", "note", "timezone", "amount", "set_amount", "value"); err != nil {
 		return Plan{}, err
 	}

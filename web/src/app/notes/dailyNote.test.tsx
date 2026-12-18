@@ -82,8 +82,10 @@ describe('a daily note', () => {
     const { container } = await render(<Routed />)
     await waitFor(() => !!container.querySelector('[data-daily-draft] [role="textbox"]'), 'the draft')
     const draft = container.querySelector('[data-daily-draft] [role="textbox"]')!
-    await key(draft, 'H')
-    if (draft.isConnected) await key(draft, 'i')
+    // Send both keys before the first write can replace the draft with the editor.
+    await act(async () => {
+      for (const key of 'Hi') draft.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    })
     await waitFor(() => !!container.querySelector('.ProseMirror'), 'the editor')
     await waitFor(() => container.querySelector('.ProseMirror')!.textContent!.includes('Hi'), 'the typed text in the note')
     // In the note's first write, so no later fold of its document can drop it.
