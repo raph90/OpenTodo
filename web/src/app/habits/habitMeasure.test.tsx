@@ -86,6 +86,7 @@ describe('linked measures', () => {
     await type(preset()!, '2.5')
     await save()
     await waitFor(async () => (await db.effects.where('target_id').equals(measure).first())?.preset === 2.5, 'link saved')
+    await waitFor(() => !document.querySelector('[data-habit-save]'), 'saved editor closed')
     await first.unmount()
     const second = await open()
     await waitFor(() => preset()?.value === '2.5', 'saved suggestion')

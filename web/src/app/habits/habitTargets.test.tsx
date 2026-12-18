@@ -163,6 +163,7 @@ describe('combined amount and private readings', () => {
     await waitFor(async () => (await stats(id))?.amount === 2, 'below-target amount')
     expect(await db.goalMetricEntries.toArray()).toMatchObject([{ measure_id: energy, goal_id: '', value: 7 }])
     expect(habitReadingRequest.get()).toBeNull()
+    await waitFor(() => !!bulkToast()?.undoId, 'the Undo toast')
     await undoBatch(bulkToast()!.undoId!)
     expect((await stats(id))?.amount ?? 0).toBe(0)
     expect((await db.goalMetricEntries.toArray()).filter((e) => !e.deleted_at)).toHaveLength(0)
