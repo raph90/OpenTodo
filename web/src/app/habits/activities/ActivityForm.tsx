@@ -7,6 +7,7 @@ import type { Task } from '../../../lib/types'
 import { Button, Dialog, DialogFooter, ErrorText, Field, Input } from '../../../ui'
 import { act } from '../../actionError'
 import { navigate } from '../../router'
+import { useCategoryField } from '../../useCategoryField'
 
 /** A typed amount: a dot or a comma for decimals; null when it is not a number. */
 export function readAmount(text: string): number | null {
@@ -20,15 +21,17 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
   const [unit, setUnit] = useState(activity?.habit_unit ?? '')
   const [serving, setServing] = useState(String(activity?.habit_step && activity.habit_step > 0 ? activity.habit_step : 1))
   const [error, setError] = useState<string>()
+  const categories = useCategoryField(activity?.labels)
   function submit(e: FormEvent) {
     e.preventDefault()
     const n = readAmount(serving)
-    if (!title.trim()) return
+    if (!title.trim() || categories.busy) return
     if (n === null || n <= 0) return setError(t('Enter an amount greater than zero'))
     act((async () => {
-      if (activity) await updateActivity(activity.id, { title, unit, serving: n })
+      const input = { title, unit, serving: n, ...categories.patch }
+      if (activity) await updateActivity(activity.id, input)
       else {
-        const id = await createActivity({ title, unit, serving: n })
+        const id = await createActivity(input)
         if (opensPage) navigate({ view: 'habits', tab: 'activities', activity: id })
       }
       onClose()
@@ -44,10 +47,11 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
           </Field>
           <Field label={t('Unit')}><Input value={unit} maxLength={16} onChange={(e) => setUnit(e.target.value)} placeholder={t('g')} data-activity-unit /></Field>
         </div>
+        {categories.field}
         {error && <ErrorText>{error}</ErrorText>}
         <DialogFooter>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
-          <Button type="submit" variant="primary" size="sm" disabled={!title.trim()} data-activity-save>{activity ? t('Save') : t('Create activity')}</Button>
+          <Button type="submit" variant="primary" size="sm" disabled={!title.trim() || categories.busy} data-activity-save>{activity ? t('Save') : t('Create activity')}</Button>
         </DialogFooter>
       </form>
     </Dialog>

@@ -771,6 +771,12 @@
             "description": "\"read\", \"counted\" or \"automatic\".",
             "type": "string"
           },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "places": {
             "type": "number"
           },
@@ -27618,6 +27624,12 @@
                   "kind": {
                     "type": "string"
                   },
+                  "labels": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "places": {
                     "type": "number"
                   },
@@ -27855,6 +27867,9 @@
                 "format": "example",
                 "icon": "example",
                 "kind": "example",
+                "labels": [
+                  "example"
+                ],
                 "places": 1,
                 "position": 1,
                 "title": "Buy paint for the fence",
@@ -27907,6 +27922,12 @@
                   "kind": {
                     "type": "string"
                   },
+                  "labels": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "places": {
                     "type": "number"
                   },
@@ -27943,6 +27964,9 @@
                   "icon": "example",
                   "id": "00000000-0000-4000-8000-000000000001",
                   "kind": "example",
+                  "labels": [
+                    "example"
+                  ],
                   "places": 1,
                   "position": 1,
                   "title": "Buy paint for the fence",

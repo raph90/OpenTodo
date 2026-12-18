@@ -33,7 +33,7 @@ Choose **Task actions → Link activity…**. Completion logs one serving per oc
 
 ## Log one
 
-**Group by stat** lists each activity under every stat it moves or holds, or under **No stat**. All groups share one daily total per activity. This device remembers your choice.
+Add labels when creating or editing activities. **More actions** sorts by name or groups by label (category) or each stat the activity moves or holds. **Uncategorised** or **No stat** comes last. Logs count once. This device remembers your choices.
 
 - **Tap** an activity to log its usual amount. **Undo** in the message takes it back.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.

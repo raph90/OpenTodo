@@ -1,0 +1,1 @@
+- **Organise measures and activities.** Add labels, then open **More actions** to group by category or sort by name.
