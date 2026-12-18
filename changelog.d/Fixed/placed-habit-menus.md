@@ -1,0 +1,1 @@
+- **Placed habits keep their calendar actions.** Right-click a placement in the overlap list or Week agenda to open its habit menu. Select a placement and press `c` to check in or `e` to edit its estimate.
