@@ -12296,9 +12296,9 @@
                 "example": {
                   "author_id": "00000000-0000-4000-8000-000000000001",
                   "body": "The shop opens at ten.",
-                  "created_at": 1794906000052,
+                  "created_at": 1794906000051,
                   "deleted_at": null,
-                  "edited_at": 1794906000058,
+                  "edited_at": 1794906000057,
                   "id": "00000000-0000-4000-8000-000000000007",
                   "mentions": [],
                   "my_reactions": [],
@@ -12367,9 +12367,9 @@
                 "example": {
                   "author_id": "00000000-0000-4000-8000-000000000001",
                   "body": "The shop opens at ten.",
-                  "created_at": 1794906000052,
+                  "created_at": 1794906000051,
                   "deleted_at": null,
-                  "edited_at": 1794906000058,
+                  "edited_at": 1794906000057,
                   "id": "00000000-0000-4000-8000-000000000007",
                   "mentions": [],
                   "my_reactions": [
@@ -12429,13 +12429,13 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000119:server:0a1b2c3d",
-                  "created_at": 1794906000118,
+                  "body_version": "1794906000118:server:0a1b2c3d",
+                  "created_at": 1794906000117,
                   "day": "2026-11-17",
                   "description": "## Plan\n- [ ] \n\n## Notes\n\n## How it went\n",
                   "id": "00000000-0000-4000-8000-000000000012",
                   "labels": [],
-                  "position": 1794906000118,
+                  "position": 1794906000117,
                   "project_id": null,
                   "title": "Tuesday 11/17/2026"
                 }
@@ -12689,9 +12689,9 @@
               "application/json": {
                 "example": {
                   "amount": -0.1,
-                  "created_at": 1794906000190,
+                  "created_at": 1794906000189,
                   "id": "00000000-0000-4000-8000-000000000019",
-                  "position": 1794906000190,
+                  "position": 1794906000189,
                   "source_id": "00000000-0000-4000-8000-000000000017",
                   "source_kind": "activity",
                   "target_id": "00000000-0000-4000-8000-000000000018",
@@ -23355,9 +23355,9 @@
                     {
                       "clientId": "00000000-0000-4000-8000-000000000026",
                       "clientName": "Gemini",
-                      "createdAt": 1794906000248,
+                      "createdAt": 1794906000247,
                       "id": "00000000-0000-4000-8000-000000000027",
-                      "lastUsedAt": 1794906000251,
+                      "lastUsedAt": 1794906000250,
                       "scope": "agent",
                       "workspaces": []
                     }
@@ -27642,12 +27642,12 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000136,
+                  "created_at": 1794906000135,
                   "direction": "down",
                   "id": "00000000-0000-4000-8000-000000000014",
                   "kind": "read",
                   "places": 1,
-                  "position": 1794906000136,
+                  "position": 1794906000135,
                   "title": "Body weight",
                   "unit": "kg"
                 },
@@ -27800,7 +27800,7 @@
                   },
                   "readings": [
                     {
-                      "created_at": 1794906000143,
+                      "created_at": 1794906000142,
                       "date": "2026-11-16",
                       "id": "00000000-0000-4000-8000-000000000015",
                       "value": 81.6
@@ -28542,11 +28542,11 @@
                           "text": "- decided: green"
                         }
                       ],
-                      "body_version": "1794906000074:server:0a1b2c3d",
-                      "created_at": 1794906000066,
+                      "body_version": "1794906000073:server:0a1b2c3d",
+                      "created_at": 1794906000065,
                       "description": "- fence\n- beds",
                       "id": "00000000-0000-4000-8000-000000000008",
-                      "position": 1794906000066,
+                      "position": 1794906000065,
                       "title": "Garden plan 2027"
                     }
                   ]
@@ -28689,11 +28689,11 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000067:server:0a1b2c3d",
-                  "created_at": 1794906000066,
+                  "body_version": "1794906000066:server:0a1b2c3d",
+                  "created_at": 1794906000065,
                   "description": "- fence\n- beds",
                   "id": "00000000-0000-4000-8000-000000000008",
-                  "position": 1794906000066,
+                  "position": 1794906000065,
                   "title": "Garden plan"
                 },
                 "schema": {
@@ -28799,11 +28799,11 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000067:server:0a1b2c3d",
-                  "created_at": 1794906000066,
+                  "body_version": "1794906000066:server:0a1b2c3d",
+                  "created_at": 1794906000065,
                   "description": "- fence\n- beds",
                   "id": "00000000-0000-4000-8000-000000000008",
-                  "position": 1794906000066,
+                  "position": 1794906000065,
                   "title": "Garden plan"
                 },
                 "schema": {
@@ -28942,11 +28942,11 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000067:server:0a1b2c3d",
-                  "created_at": 1794906000066,
+                  "body_version": "1794906000066:server:0a1b2c3d",
+                  "created_at": 1794906000065,
                   "description": "- fence\n- beds",
                   "id": "00000000-0000-4000-8000-000000000008",
-                  "position": 1794906000066,
+                  "position": 1794906000065,
                   "title": "Garden plan 2027"
                 },
                 "schema": {
@@ -29080,7 +29080,7 @@
               "application/json": {
                 "example": {
                   "append_id": "00000000-0000-4000-8000-000000000009",
-                  "body_version": "1794906000074:server:0a1b2c3d",
+                  "body_version": "1794906000073:server:0a1b2c3d",
                   "entity": "note",
                   "entity_id": "00000000-0000-4000-8000-000000000008"
                 },
@@ -30102,14 +30102,14 @@
                       "text": "- decided: green"
                     }
                   ],
-                  "body_version": "1794906000115:server:0a1b2c3d",
-                  "created_at": 1794906000114,
+                  "body_version": "1794906000114:server:0a1b2c3d",
+                  "created_at": 1794906000113,
                   "description": "- fence\n- beds",
                   "energy": null,
                   "fields": {},
                   "id": "00000000-0000-4000-8000-000000000011",
                   "origin": null,
-                  "position": 1794906000114,
+                  "position": 1794906000113,
                   "priority": 4,
                   "rotation": [],
                   "sector": null,
@@ -38510,7 +38510,7 @@
                 "example": {
                   "reminders": [
                     {
-                      "created_at": 1794906000043,
+                      "created_at": 1794906000042,
                       "deleted_at": null,
                       "delivered_at": null,
                       "dismissed_at": null,
@@ -38652,7 +38652,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000043,
+                  "created_at": 1794906000042,
                   "deleted_at": null,
                   "delivered_at": null,
                   "dismissed_at": null,
@@ -38738,7 +38738,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000043,
+                  "created_at": 1794906000042,
                   "deleted_at": null,
                   "delivered_at": null,
                   "dismissed_at": null,
@@ -38872,7 +38872,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000043,
+                  "created_at": 1794906000042,
                   "deleted_at": null,
                   "delivered_at": null,
                   "dismissed_at": null,
@@ -48400,11 +48400,11 @@
               "application/json": {
                 "example": {
                   "baseline": 55,
-                  "created_at": 1794906000186,
+                  "created_at": 1794906000185,
                   "id": "00000000-0000-4000-8000-000000000018",
                   "kind": "effort",
                   "lasts": "weeks",
-                  "position": 1794906000186,
+                  "position": 1794906000185,
                   "title": "Nutrition"
                 },
                 "schema": {
@@ -48848,7 +48848,7 @@
                   "ops": [],
                   "purged": [],
                   "rejected": [],
-                  "serverTime": 1794906000086,
+                  "serverTime": 1794906000085,
                   "trashRetentionDays": 0,
                   "workspaces": [
                     {
@@ -50826,7 +50826,7 @@
                     {
                       "author_id": "00000000-0000-4000-8000-000000000001",
                       "body": "The shop opens at nine.",
-                      "created_at": 1794906000052,
+                      "created_at": 1794906000051,
                       "deleted_at": null,
                       "edited_at": null,
                       "id": "00000000-0000-4000-8000-000000000007",
@@ -50909,7 +50909,7 @@
                 "example": {
                   "author_id": "00000000-0000-4000-8000-000000000001",
                   "body": "The shop opens at nine.",
-                  "created_at": 1794906000052,
+                  "created_at": 1794906000051,
                   "deleted_at": null,
                   "edited_at": null,
                   "id": "00000000-0000-4000-8000-000000000007",
@@ -51364,7 +51364,7 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000208,
+                  "created_at": 1794906000207,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-27"
@@ -51374,7 +51374,7 @@
                   "id": "00000000-0000-4000-8000-000000000020",
                   "occurrence_date": "2026-11-27",
                   "origin": null,
-                  "position": 1794906000204,
+                  "position": 1794906000203,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
@@ -51434,9 +51434,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000218,
+                  "completed_at": 1794906000217,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000218,
+                  "created_at": 1794906000217,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-20"
@@ -51447,7 +51447,7 @@
                   "id": "00000000-0000-4000-8000-000000000023",
                   "occurrence_date": "2026-11-20",
                   "origin": null,
-                  "position": 1794906000204,
+                  "position": 1794906000203,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
@@ -51507,9 +51507,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000213,
+                  "completed_at": 1794906000212,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000213,
+                  "created_at": 1794906000212,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-12-04"
@@ -51520,7 +51520,7 @@
                   "id": "00000000-0000-4000-8000-000000000022",
                   "occurrence_date": "2026-12-04",
                   "origin": null,
-                  "position": 1794906000204,
+                  "position": 1794906000203,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
@@ -52228,7 +52228,7 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000227,
+                  "created_at": 1794906000226,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-25",
@@ -52238,7 +52238,7 @@
                   "fields": {},
                   "id": "00000000-0000-4000-8000-000000000024",
                   "origin": null,
-                  "position": 1794906000223,
+                  "position": 1794906000222,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": "every weekday",
