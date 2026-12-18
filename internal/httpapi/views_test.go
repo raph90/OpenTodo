@@ -52,6 +52,31 @@ func TestDashboardItemReferences(t *testing.T) {
 	}
 }
 
+func TestDashboardProjectWorkspace(t *testing.T) {
+	e := registeredEnv(t)
+	work := createWorkspace(e, "Work")
+	resp, root := e.do("POST", "/api/v1/projects", map[string]string{"name": "Office", "workspace_id": work})
+	e.mustStatus(resp, 201, root)
+	resp, child := e.do("POST", "/api/v1/projects", map[string]any{"name": "Desk", "parent_id": root["id"]})
+	e.mustStatus(resp, 201, child)
+
+	for _, project := range []map[string]any{root, child} {
+		ref := "project:" + project["id"].(string)
+		body := map[string]any{"name": "Review", "kind": "dashboard", "panels": []string{ref}}
+		resp, out := e.do("POST", "/api/v1/views", body)
+		e.mustStatus(resp, 400, out)
+		if !strings.Contains(errMessage(out), "item unavailable") {
+			t.Fatalf("unexpected workspace rejection: %v", out)
+		}
+		body["workspace_id"] = work
+		resp, out = e.do("POST", "/api/v1/views", body)
+		e.mustStatus(resp, 201, out)
+		if panels := out["panels"].([]any); len(panels) != 1 || panels[0] != ref {
+			t.Fatalf("dashboard lost project reference %s: %v", ref, panels)
+		}
+	}
+}
+
 func TestViewsRequireAuth(t *testing.T) {
 	e := newEnv(t, false)
 	for _, c := range []struct {
