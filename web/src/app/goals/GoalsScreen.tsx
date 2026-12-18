@@ -1,7 +1,7 @@
 // The Goals screen (OpenSpec change goals): lists active goals with progress,
 // dates and on-pace status, plus a folded Completed group; /goals/<id> opens GoalPage.
 import { type ReactNode, useState } from 'react'
-import { createStoredValue } from '../../lib/deviceStorage'
+import { createPersistedStore, createStoredValue } from '../../lib/deviceStorage'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, IconButton, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery } from '../../ui'
@@ -25,6 +25,9 @@ import { StatsTab } from './StatsTab'
 type GoalsTab = 'goals' | 'measures' | 'stats'
 // The tab and the space's period (Measures and Stats) are remembered on the device (measures D6, stats D4).
 const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', { parse: (raw) => (raw === 'measures' || raw === 'stats' ? raw : 'goals'), serialize: (v) => v })
+const scoreOrder = createPersistedStore('statScoreOrder', 'ot.stats-score-order', {
+  parse: (raw) => raw === 'score', serialize: (on) => on ? 'score' : null,
+})
 
 export function GoalsOff() {
   return (
@@ -41,6 +44,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
   const today = useToday()
   const stored = storedTab.use()
   const weeks = storedPeriod.use()
+  const sortByScore = scoreOrder.use()
   const phone = !useMediaQuery('(min-width: 48rem)')
   const tab: GoalsTab = routeTab ?? stored
   const model = useGoalsModel(today, stat || tab === 'stats' ? weeks : undefined)
@@ -106,9 +110,9 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
                 : <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingStat(true)} data-new-stat>{t('New stat')}</Button>}
             </div>
           )}
-          overflow={periods}
+          overflow={<>{periods}<MenuItem label={t('Sort by score')} checked={sortByScore} onSelect={() => scoreOrder.set(!sortByScore)} /></>}
         />
-        <StatsTab sources={sources} stats={model.statViews} weeks={weeks} onNew={() => setCreatingStat(true)} />
+        <StatsTab sources={sources} stats={model.statViews} weeks={weeks} onNew={() => setCreatingStat(true)} sortByScore={sortByScore} />
         {creatingStat && <StatForm sources={sources} onClose={() => setCreatingStat(false)} />}
       </PageBody>
     )

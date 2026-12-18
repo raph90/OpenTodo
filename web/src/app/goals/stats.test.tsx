@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // The Stats tab, a stat's page and stats in the activity effects editor (OpenSpec change stats, 3.1-3.4).
 import 'fake-indexeddb/auto'
+import { within } from 'storybook/test'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActivity, logActivity } from '../../lib/activityActions'
 import { db } from '../../lib/db'
@@ -10,10 +11,10 @@ import { setGoalsOn } from '../../lib/goalPrefs'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
-import { mutate, resetDeviceId } from '../../lib/ops'
+import { mutate, mutateMany, resetDeviceId } from '../../lib/ops'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
-import { click, render, type, waitFor } from '../../ui/test-utils'
+import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
 import GoalsScreen from './GoalsScreen'
 import { storedPeriod } from './MeasuresTab'
@@ -45,6 +46,57 @@ const choose = async (sel: string, value: string) => {
   await waitFor(() => el.value === value, sel)
 }
 const jan = (day: number) => new Date(2026, 0, day, 12, 0).getTime()
+const searchSource = async (text: string) => {
+  await click(q('[data-effect-source]')!)
+  const field = q<HTMLInputElement>('input[role="combobox"][aria-label="Source"]')
+  expect(field).not.toBeNull()
+  await type(field!, text)
+  return field!
+}
+
+it('names the kind of each source when a project and task share a title', async () => {
+  const stat = await createStat({ title: 'Focus' })
+  await mutate('project', 'project-renewal', { name: 'Renewal', created_at: jan(1) })
+  await mutate('task', 'task-renewal', { title: 'Renewal', created_at: jan(1) })
+  const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await waitFor(() => !!q('[data-effect-source]'), 'source picker')
+  const field = await searchSource('')
+  const list = within(q('[role="listbox"]')!)
+  const expectBothKinds = () => {
+    expect(list.queryByRole('option', { name: /Renewal.*Project/i })).not.toBeNull()
+    expect(list.queryByRole('option', { name: /Renewal.*Task/i })).not.toBeNull()
+  }
+  expectBothKinds()
+  await type(field, 'renew')
+  expectBothKinds()
+  await r.unmount()
+})
+
+it('filters a long source list and adds only the task chosen with the keyboard', async () => {
+  const stat = await createStat({ title: 'Focus' })
+  const titles = [...Array.from({ length: 205 }, (_, i) => `Review invoice ${i + 1}`), 'Review car renewal', 'Review home renewal']
+  await mutateMany(titles.map((title, i) => ({ entity: 'task', entityId: `task-${i}`, patch: { title, created_at: jan(1) } })))
+  const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await waitFor(() => !!q('[data-effect-source]'), 'source picker')
+  await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '2')
+  const field = await searchSource('renewal')
+  const matches = [...document.querySelectorAll('[role="option"]')]
+  expect(matches).toHaveLength(2)
+  const title = titles.find((name) => matches[1].textContent!.includes(name))!
+  expect(title).toMatch(/renewal$/)
+  await key(field, 'ArrowDown')
+  await key(field, 'Enter')
+  expect(q('[data-effect-source]')!.textContent).toContain(title)
+  const again = await searchSource('no such source')
+  expect(q('[role="option"]')).toBeNull()
+  await key(again, 'Escape')
+  expect(q('[data-effect-source]')!.textContent).toContain(title)
+  expect(await db.effects.count()).toBe(0)
+  await click(q('[data-effect-add]')!)
+  await waitFor(() => !!q('[data-effect-text]'), 'saved task rule')
+  expect(await db.effects.toArray()).toMatchObject([{ source_kind: 'task', source_id: `task-${titles.indexOf(title)}`, amount: 2 }])
+  await r.unmount()
+})
 
 it('switches to Stats, remembers it, and shares the period with Measures (3.1)', async () => {
   storedPeriod.set(1)
@@ -98,7 +150,8 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5"
   expect([...friday].map((s) => s.textContent)).toEqual(['30 Jan', 'Pizza ×2', '−6'])
   expect(q('[data-stat-drift]')).not.toBeNull()
   expect(q('[data-goal-band]')).not.toBeNull()
-  await choose('[data-effect-source]', 'label:admin')
+  await searchSource('#admin')
+  await click(q('[role="option"]')!)
   await choose('[data-effect-trigger]', 'overdue')
   await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '-1')
   await type(q<HTMLInputElement>('[data-effect-cap]')!, '-5')
@@ -192,7 +245,10 @@ it('fills the measured range from a goal and shows three weeks of fading', async
   await waitFor(() => !!q('[data-stat-estimate]'), 'estimate')
   expect(q('[data-stat-estimate]')!.textContent).toContain('Squat ≈ 82.7 kg (tested 90 kg, 3 weeks ago)')
   expect(q('[data-stat-drift]')!.textContent).toContain('60 kg')
-  await choose('[data-effect-source]', 'activity:' + gym)
+  const source = await searchSource('Squat')
+  expect(q('[role="option"]')).toBeNull()
+  await type(source, 'Gym')
+  await click(q('[role="option"]')!)
   expect(q('[data-effect-new-amount]')).toBeNull()
   await click(q('[data-effect-add]')!)
   await waitFor(() => q('[data-effect-text]')?.textContent === 'Gym', 'Gym holds Strength')
@@ -223,6 +279,52 @@ it('shows Health first, remembers chart ticks and guards synced loops', async ()
   expect(q(`[data-stat-row="${a}"]`)).toBeNull()
   await click(q('[data-fold-stat][aria-expanded="false"]')!)
   expect(q(`[data-stat-row="${a}"]`)).toBeTruthy()
+  await reopened.unmount()
+})
+
+it('sorts roots within their groups and members by score without changing the saved order', async () => {
+  const empty = await createStat({ title: 'Empty composite', kind: 'composite' }, jan(1))
+  const health = await createStat({ title: 'Health', kind: 'composite' }, jan(2))
+  const missing = await createStat({ title: 'No reading', kind: 'measured' }, jan(3))
+  const zero = await createStat({ title: 'Zero', baseline: 0 }, jan(4))
+  const first = await createStat({ title: 'First', baseline: 90 }, jan(5))
+  const second = await createStat({ title: 'Second', baseline: 90 }, jan(6))
+  const low = await createStat({ title: 'Sleep', baseline: 30 })
+  const high = await createStat({ title: 'Nutrition', baseline: 70 })
+  await mutate('effect', await addStatMember(health, low, 1), { position: 1 })
+  await mutate('effect', await addStatMember(health, high, 1), { position: 2 })
+
+  const roots = '[data-stats-list] > [data-stat-row]'
+  const members = `[data-stat-row="${health}"] > ul > [data-stat-row]`
+  const rows = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset.statRow)
+  const toggle = async (checked: boolean) => {
+    await click(q('button[aria-label="More actions"]')!)
+    const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((el) => el.textContent?.includes('Sort by score'))
+    expect(item?.getAttribute('aria-checked')).toBe(String(checked))
+    await click(item!)
+  }
+  const page = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => rows(roots).length === 6, 'all stats')
+  const original = [empty, health, missing, zero, first, second]
+  expect(rows(roots)).toEqual(original)
+  expect(rows(members)).toEqual([low, high])
+  await click(q(`[data-stat-tick="${low}"]`)!)
+  await toggle(false)
+  const ranked = [health, empty, first, second, zero, missing]
+  expect(rows(roots)).toEqual(ranked)
+  expect(rows(members)).toEqual([high, low])
+  await click(q(`[data-fold-stat="${health}"]`)!)
+  await page.unmount()
+
+  const reopened = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => rows(roots).length === 6, 'all stats after reopening')
+  expect(rows(roots)).toEqual(ranked)
+  await toggle(true)
+  expect(rows(roots)).toEqual(original)
+  expect(rows(members)).toEqual([])
+  expect(q(`[data-stat-line="${low}"]`)).not.toBeNull()
+  await click(q(`[data-fold-stat="${health}"]`)!)
+  expect(rows(members)).toEqual([low, high])
   await reopened.unmount()
 })
 

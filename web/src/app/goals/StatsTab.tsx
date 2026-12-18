@@ -8,6 +8,7 @@ import type { EffectSources } from './StatEffectsEditor'
 import { currentLocale, t } from '../../lib/i18n'
 import { openHelp } from '../../lib/helpRequest'
 import type { Band } from '../../lib/statLevel'
+import { byStatScore } from '../../lib/statViews'
 import { Button, CatalogueIcon, EmptyState, hueFor, Icon } from '../../ui'
 import { navigate } from '../router'
 import { periodName, Sparkline } from './MeasuresTab'
@@ -70,7 +71,7 @@ function OverTime({ stats, weeks }: { stats: StatView[]; weeks: number }) {
 const toggles = createStoredValue('ot.stats-toggles', jsonCodec<string[]>([], (v) =>
   Array.isArray(v) && v.every((id) => typeof id === 'string') ? v : null))
 
-function hierarchy(stats: readonly StatView[]) {
+function hierarchy(stats: readonly StatView[], sortByScore: boolean) {
   const byId = new Map(stats.map((v) => [v.stat.id, v]))
   const children = new Map<string, StatView[]>()
   const members = new Set<string>()
@@ -95,6 +96,10 @@ function hierarchy(stats: readonly StatView[]) {
       roots.push(v)
       visit(v)
     }
+  }
+  if (sortByScore) {
+    roots.sort((a, b) => Number(b.stat.kind === 'composite') - Number(a.stat.kind === 'composite') || byStatScore(a, b))
+    for (const members of children.values()) members.sort(byStatScore)
   }
   return { roots, children }
 }
@@ -174,7 +179,7 @@ function StatRow(props: RowProps) {
   )
 }
 
-export function StatsTab({ stats, weeks, onNew, sources }: { sources?: EffectSources; stats: readonly StatView[]; weeks: number; onNew: () => void }) {
+export function StatsTab({ stats, weeks, onNew, sources, sortByScore = false }: { sources?: EffectSources; stats: readonly StatView[]; weeks: number; onNew: () => void; sortByScore?: boolean }) {
   const selected = useChoices(ticks)
   const folds = useChoices(toggles)
   const chart = stats.filter((v) => selected.values.includes(v.stat.id))
@@ -189,7 +194,7 @@ export function StatsTab({ stats, weeks, onNew, sources }: { sources?: EffectSou
         )} />
     )
   }
-  const { roots, children } = hierarchy(stats)
+  const { roots, children } = hierarchy(stats, sortByScore)
   return <>
     {chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}
     <h2 className="mb-2 text-body font-medium text-default">{t('Core stats')}</h2>

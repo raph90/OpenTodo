@@ -160,6 +160,7 @@ function OptionRow<T>({ state, o, i, renderLeading, renderTrailing, renderSecond
     <li
       id={state.optionId(i)}
       role="option"
+      aria-label={o.kind === 'item' ? state.getAccessibleName?.(o.item) : undefined}
       aria-selected={state.multiple ? selected : active}
       aria-setsize={state.options.length}
       aria-posinset={i + 1}

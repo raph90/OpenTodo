@@ -1,0 +1,1 @@
+- **Search for what moves a stat.** Type part of a source's name, choose a match, then select **Add** to save the rule.

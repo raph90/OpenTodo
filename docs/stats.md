@@ -15,7 +15,7 @@ Open **Goals → Stats** to track an area of life over time. Choose **New stat**
 
 ## Effort stats
 
-Choose where your score rests and how long effort lasts. Open **Effects** to assign points. A salad might add 2 to Nutrition and a pizza take away 3. Set a daily cap of +4 if you want only the first two salads to count.
+Choose where your score rests and how long effort lasts. Open **Effects** and type part of a source's name to find it. Pick the source, set its points, then choose **Add**. A salad might add 2 to Nutrition and a pizza take away 3. Set a daily cap of +4 if you want only the first two salads to count.
 
 | From | When | Points are |
 |---|---|---|
@@ -38,6 +38,8 @@ Choose **7-day average** to smooth out readings. If the week has no readings, th
 ## Composite stats and what changed
 
 Core stats sit at the top. Use the arrow beside a composite to fold or reveal its members.
+
+Choose **More actions → Sort by score** to see the highest scores first. Composites stay above other stats, and each composite sorts its own members. Stats without a reading come last in their group. Turn sorting off to return to the original order.
 
 Use **Made of** to combine stats. Give Nutrition a weight of 3 and Fitness 2 to make them 60% and 40% of Health. Each member contributes at most 100. Members without a score sit out until they have one.
 

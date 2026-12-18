@@ -39,6 +39,7 @@ export interface ComboboxConfig<T> {
   source: readonly T[] | AsyncSource<T>
   getKey: (item: T) => string
   getLabel: (item: T) => string
+  getAccessibleName?: (item: T) => string | undefined
   getSecondary?: (item: T) => string | undefined
   /** Extra words an item matches on without showing them (old names of a command). */
   getKeywords?: (item: T) => string | undefined
@@ -286,7 +287,7 @@ export function useCombobox<T>(cfg: ComboboxConfig<T>) {
   return {
     id, listboxId: `${id}-list`, optionId, query, setQuery, options, more, activeIndex, setActive, loading, announcement,
     onKeyDown, pick, isSelected: (o: ComboOption<T>) => o.kind === 'item' && selected.has(o.key.replace(/^recent:/, '')),
-    multiple: !!cfg.multiple,
+    multiple: !!cfg.multiple, getAccessibleName: cfg.getAccessibleName,
   }
 }
 
