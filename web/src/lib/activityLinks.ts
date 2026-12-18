@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import { isOpenActivity, servingOf } from './activities'
 import type { ProposedChange } from './assistantTypes'
 import { logicalDay, logicalToday } from './dates'
@@ -12,6 +13,7 @@ import { nameId, occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 import type { Change } from './ops'
 import { canEditTask, membershipMap } from './sharing'
+import { withTallyLock } from './tallyLock'
 import type { Effect, Op, Task } from './types'
 
 export type ActivityEdit = { id: string; reverse: boolean | null }
@@ -79,6 +81,13 @@ async function serving(link: Effect, date: string, complete: boolean, now: numbe
   if (!activity || activity.project_id || !isOpenActivity(activity)) return []
   return [{ entity: 'habit_tally', entityId, patch: { series_id: activity.id, date, device,
     count: servingOf(activity), created_at: now, deleted_at: null } }]
+}
+
+// Reverse check-ins read the current tally. Keep the lock through the write, not
+// just the read. An outer IndexedDB write transaction already serializes access.
+export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T>) {
+  return !Dexie.currentTransaction && changes.some((c) => c.entity === 'task' && c.patch.completed_at)
+    ? withTallyLock(commit) : commit()
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.

@@ -6,7 +6,7 @@ import { activityEdits } from './activityLinks'
 import { db, useDatabase } from './db'
 import { changeAmount } from './habitActions'
 import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
-import { undoBatch } from './undo'
+import { applyBatch, undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
 
 const today = '2026-10-12'
@@ -39,6 +39,17 @@ it.each([false, true])('records one serving and respects reverse opt-in %s throu
   await undoBatch(result.entry!.id)
   expect(await total(habit)).toBe(1)
   expect(await total(activity)).toBe(2)
+})
+
+it.each(['direct', 'undoable'])('keeps an increment queued behind a %s linked completion', async (mode) => {
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const changes = [{ entity: 'task' as const, entityId: task, patch: { completed_at: now } }]
+  await Promise.all([
+    mode === 'direct' ? mutateMany(changes) : applyBatch(changes, { source: 'action' }),
+    changeAmount(habit, { add: 1 }, { today }),
+  ])
+  expect(await total(habit)).toBe(4)
+  expect(await total(activity)).toBe(3)
 })
 
 it('retracts the original serving after changing the activity link', async () => {

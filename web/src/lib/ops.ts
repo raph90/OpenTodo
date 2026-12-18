@@ -1,6 +1,6 @@
 // Every local mutation becomes field-level ops that are applied to IndexedDB
 // immediately (optimistic, offline-safe) and queued for the server.
-import { linkedChanges, linkTouches, mergedHabitDays, type LinkTouch } from './activityLinks'
+import { linkedChanges, linkTouches, mergedHabitDays, withCompletionLock, type LinkTouch } from './activityLinks'
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { db, entityTables, getMeta, localEpoch, setMeta, tableOf, type EntityRow, type OutboxOp } from './db'
 import { dueToInstant, hhmmOf, logicalToday, todayISO } from './dates'
@@ -522,7 +522,13 @@ export function mutationTables() {
  * `db.transaction('rw', mutationTables(), …)` after awaiting getDeviceId() once.
  */
 export async function mutateMany(changes: Change[], opts: MutateOptions = {}): Promise<void> {
-  if (!opts.restore && !opts.linksPlanned && !opts.stampAt && !opts.seal) changes = await linkedChanges(changes, await getDeviceId())
+  if (!opts.restore && !opts.linksPlanned && !opts.stampAt && !opts.seal) {
+    return withCompletionLock(changes, async () => commitMany(await linkedChanges(changes, await getDeviceId()), opts))
+  }
+  return commitMany(changes, opts)
+}
+
+async function commitMany(changes: Change[], opts: MutateOptions) {
   changes = unfoldFieldPatches(changes)
   checkEncryptedSize(changes)
   const device = await deviceFor(opts)

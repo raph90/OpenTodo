@@ -4,7 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { linkedChanges } from './activityLinks'
+import { linkedChanges, withCompletionLock } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -23,6 +23,7 @@ const norm = (v: unknown) => (v === undefined ? null : v)
 
 export interface BatchOptions {
   linksPlanned?: boolean
+  tallyLocked?: boolean
   source: 'assistant' | 'bulk' | 'action'
   /** What the undo toast says ("3 tasks completed"). */
   label?: string
@@ -42,6 +43,11 @@ async function refreshHabitReminders(batch: Change[]) {
 /** Applies changes as one batch and stores its inverse. Returns the undo entry, or null for nothing. */
 export async function applyBatch(changes: ProposedChange[], opts: BatchOptions): Promise<AssistantUndo | null> {
   if (changes.length === 0) return null
+  if (opts.linksPlanned || opts.tallyLocked) return commitBatch(changes, opts)
+  return withCompletionLock(changes, () => commitBatch(changes, opts))
+}
+
+async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promise<AssistantUndo | null> {
   // A `fields` map becomes one `fields.<id>` entry per value, each with its own clock (custom-fields).
   // Its base (an occurrence record's state before the action) is unfolded the same way, so each value's undo is its own.
   changes = unfoldFieldPatches(changes as Change[]).map((u, i) => ({ ...changes[i], patch: u.patch, ...(changes[i].base ? { base: unfoldBase(changes[i].base!) } : {}) }))

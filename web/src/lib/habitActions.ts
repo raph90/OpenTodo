@@ -316,14 +316,14 @@ export function proposedRule(task: Pick<Task, 'recurrence'> | null | undefined):
 
 // ---- the actions (one batch, one Undo) ----
 
-async function apply(changes: Change[], label: string, linksPlanned = false) {
+async function apply(changes: Change[], label: string, options: { linksPlanned?: boolean; tallyLocked?: boolean } = {}) {
   await getDeviceId()
   const proposed: ProposedChange[] = []
   for (const c of changes) {
     const local = await tableOf(c.entity).get(c.entityId)
     proposed.push({ entity: c.entity, entityId: c.entityId, patch: c.patch, ...(local ? {} : { create: true }) })
   }
-  const entry = await applyBatch(proposed, { source: 'action', label, linksPlanned })
+  const entry = await applyBatch(proposed, { source: 'action', label, ...options })
   return entry ? { entry, label } : null
 }
 
@@ -409,7 +409,7 @@ async function changeAmountNow(seriesId: string, how: AmountChange, opts: Amount
   const linked = opts.readings?.values.length ? await (await import('./habitReadingActions')).validatedReadingChanges(
     seriesId, opts.readings.submission, date, opts.readings.values, now,
   ) : []
-  return apply([...plan.changes, ...linked], unit ? t('{amount} of {goal} {unit}', { amount: plan.amount, goal: plan.goal, unit }) : t('{amount} of {goal}', { amount: plan.amount, goal: plan.goal }))
+  return apply([...plan.changes, ...linked], unit ? t('{amount} of {goal} {unit}', { amount: plan.amount, goal: plan.goal, unit }) : t('{amount} of {goal}', { amount: plan.amount, goal: plan.goal }), { tallyLocked: true })
 }
 
 /** Set a past day (D6) with an Undo offer. */
@@ -432,7 +432,7 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   // Today set done (or tiny) stands for the habit's entries scheduled for today, as a check-in does (fork: habit-scheduled-entry).
   const kept = date === today && (choice === 'done' || choice === 'tiny')
   const also = kept ? scheduledToday(rows, today, occurrenceId(pieceFor(series, rows, today).id, today), now) : []
-  return apply([...changes, ...also, ...instances], choice === 'clear' ? t('Day cleared') : t('Day changed'))
+  return apply([...changes, ...also, ...instances], choice === 'clear' ? t('Day cleared') : t('Day changed'), { tallyLocked: true })
 }
 
 /**

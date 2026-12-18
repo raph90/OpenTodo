@@ -74,7 +74,7 @@ async function logActivityNow(id: string, how: AmountChange | undefined, opts: {
     ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
     : t('{title}: {amount}', { title: activity.title, amount: amountText(plan.total, unit) })
   if ('add' in change) plan.changes.push(...await checkLinkedHabits(id, opts.date ?? today, today, opts.now ?? Date.now(), await getDeviceId()))
-  return applyChanges(plan.changes, label, true)
+  return applyChanges(plan.changes, label, { linksPlanned: true })
 }
 
 type EntryEdit = { date: string; amount: number; note: string }
