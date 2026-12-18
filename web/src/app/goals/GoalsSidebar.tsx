@@ -50,7 +50,7 @@ export function GoalsSidebar({ route, collapsed, onCloseDrawer }: { route: Route
       <nav className="space-y-0.5" aria-label={t('Goals and stats')} data-sidebar-primary>
         {goalsTabs().map(({ id, label }) => (
           <SidebarItem key={id} icon={tabIcons[id]} label={label} collapsed={collapsed} data-destination="goals"
-            active={route.view === 'goals' && !openId && tab === id}
+            active={route.view === 'goals' && !openId && !route.stat && !route.measure && tab === id}
             onClick={() => { selectGoalsTab(id, navigateFromSidebar); onCloseDrawer?.() }} />
         ))}
       </nav>
