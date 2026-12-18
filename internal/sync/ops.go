@@ -1169,6 +1169,7 @@ var Schema = map[string]map[string]Field{
 	// its measure_id. Personal scope, unique id on the server.
 	"measure": {
 		"title":     {Kind: kObjectiveTitle, Default: `""`, Content: true},
+		"labels":    {Kind: kStringList, Default: `[]`},
 		"unit":      {Kind: kString, Default: `""`, Content: true},
 		"icon":      {Kind: kNullableString, Default: `null`},
 		"direction": {Kind: kString, Default: `"up"`},

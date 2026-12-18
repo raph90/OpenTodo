@@ -9,7 +9,7 @@ import { t } from './i18n'
 import type { Measure, GoalMetricEntry } from './types'
 
 export type MeasureInput = Pick<Measure, 'title' | 'unit' | 'kind' | 'format' | 'places' | 'direction'>
-  & Partial<Pick<Measure, 'icon' | 'auto_source' | 'auto_scope_kind' | 'auto_scope_id' | 'auto_target_id' | 'auto_match'>>
+  & Partial<Pick<Measure, 'labels' | 'icon' | 'auto_source' | 'auto_scope_kind' | 'auto_scope_id' | 'auto_target_id' | 'auto_match'>>
 
 export async function createMeasure(input: MeasureInput, now = Date.now()): Promise<string> {
   const id = uuid()
@@ -21,6 +21,7 @@ export async function createMeasure(input: MeasureInput, now = Date.now()): Prom
       icon: input.icon ?? null, auto_source: input.auto_source ?? '', auto_scope_kind: input.auto_scope_kind ?? '',
       auto_scope_id: input.auto_scope_id ?? null, auto_target_id: input.auto_target_id ?? null, auto_match: input.auto_match ?? '',
       position: now, created_at: now, deleted_at: null,
+      ...(input.labels && { labels: input.labels }),
     },
   }])
   return id
