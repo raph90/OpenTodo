@@ -30,6 +30,8 @@ export function averageHabits(tasks: readonly Task[]): { task: Task; unit: strin
 
 async function saveGoalChanges(goal: Goal, opened: GoalInput, input: GoalInput) {
   const before: GoalInput = { ...goal, ...opened }
+  // Only Activities treats a missing fill as zero. Carry that displayed value to the new source.
+  if (opened.metric_source === 'activities' && input.metric_source !== 'activities') before.metric_fill = goal.metric_fill
   const fields = Object.entries(input)
   const patch = Object.fromEntries(fields.filter(([key, value]) => value !== before[key as keyof GoalInput]))
   // Upgrade legacy averages on a metric edit or explicit resave, not on an unrelated edit (D4).

@@ -48,8 +48,12 @@ it('saves, replaces and clears an icon only on submit', async () => {
   expect(await edit('none')).toBeNull()
 })
 
-it.each(['', 'running_average'])('saves only the icon when a synced rename reaches the open form (metric: %s)', async (metric_kind) => {
-  const id = await createGoal({ title: 'Work', start_date: null, target_date: null, metric_kind })
+it.each([
+  { metric_kind: '' },
+  { metric_kind: 'running_average' },
+  { metric_kind: 'average', metric_source: 'activities', metric_group: 'day', metric_fill: null },
+])('saves only the icon when a synced rename reaches the open form (metric: $metric_kind)', async (metric) => {
+  const id = await createGoal({ title: 'Work', start_date: null, target_date: null, ...metric })
   const close = vi.fn()
   const form = async () => <GoalForm goal={await db.goals.get(id)} goals={[]} today={today} onClose={close} />
   const r = await render(await form())
@@ -60,7 +64,7 @@ it.each(['', 'running_average'])('saves only the icon when a synced rename reach
   await r.rerender(await form())
   await click(q('[data-goal-save]')!)
   await waitFor(() => close.mock.calls.length > 0, 'save icon')
-  expect(await db.goals.get(id)).toMatchObject({ title: 'New job', pinned_to_today: true, start_date: null, metric_kind, icon: 'briefcase' })
+  expect(await db.goals.get(id)).toMatchObject({ title: 'New job', pinned_to_today: true, start_date: null, ...metric, icon: 'briefcase' })
 })
 
 it('does not overwrite a synced icon when only the title changes', async () => {
