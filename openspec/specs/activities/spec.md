@@ -200,6 +200,62 @@ The owner SHALL be able to edit an entry’s amount, date and note or remove the
 - **WHEN** one of two runs moves to yesterday and its distance changes
 - **THEN** the other remains intact and Undo restores the original run and both totals.
 
+### Requirement: Time controls for activities
+When Time tracking is on, each activity row SHALL offer Start or Stop separately from logging. Its page SHALL offer the same control, a time total, entry history and manual addition, editing and removal of time. Time changes SHALL work offline, converge like task time entries and never log amounts, trigger activity effects or check in a habit.
+
+#### Scenario: Log independently
+- **WHEN** someone starts timing a run, taps its row once to log 5 km and stops tracking
+- **THEN** the distance is 5 km and only the timer controls changed the recorded time
+
+#### Scenario: Add past time offline
+- **WHEN** someone adds 30 minutes offline from an activity page and reconnects
+- **THEN** the total grows by 30 minutes on both devices and no amount is logged
+
+### Requirement: Activities linked to habits
+A person SHALL be able to link a habit privately to an activity. Meeting the full goal for a day SHALL log one usual serving on that day, not one per step or reminder. Partial, skipped and failed days SHALL NOT count. Taking back completion or using Undo SHALL remove only the generated log. Linking SHALL NOT backfill earlier days.
+
+Each link SHALL offer “Also check in this habit”, off by default. When enabled, a direct or task-generated activity log SHALL complete the whole habit on the log date without producing another log. Undo SHALL restore the previous progress. Logging again SHALL preserve completed days and all independent entries.
+
+Links and check-ins SHALL work offline. Devices SHALL converge on the same link settings and one generated entry per full day per link, even when the last steps sync from different devices. Web and Go writes SHALL respect the caller’s existing permissions and never expose private links to collaborators.
+
+#### Scenario: Finish a day across devices
+- **WHEN** two offline devices each record one of the two required check-ins and sync
+- **THEN** the completed day adds one usual serving on both devices
+
+#### Scenario: Complete the whole day from a log
+- **WHEN** a person enables the option and logs yesterday’s activity with one of three steps already done yesterday
+- **THEN** all three steps are done yesterday, only the direct amount is logged and Undo restores one step
+
+#### Scenario: No reverse action by default
+- **WHEN** the person logs an activity with a new link
+- **THEN** the habit stays unchanged until the person opts in and logs again
+
+#### Scenario: Correct a day
+- **WHEN** a person reduces a completed amount below its goal after logging the activity separately
+- **THEN** the generated serving disappears and the separate log remains
+
+### Requirement: Activities linked to tasks
+A person SHALL be able to mark a task privately as an instance of an activity. Completing it SHALL add one usual serving on the logical day of completion, once per completed occurrence for a repeating task. Reopening or undoing completion SHALL remove only that completion’s generated entry. Logging an activity SHALL NOT complete tasks. Linking SHALL NOT backfill history.
+
+Linking and completion SHALL work offline. Devices SHALL converge on the same links and count a completion once even after offline retries. Web and Go writes SHALL respect caller permissions. A collaborator SHALL NOT see the private link or generate a log for someone else.
+
+#### Scenario: Complete a repeating task
+- **WHEN** a person completes two different occurrences today and undoes the second
+- **THEN** one serving remains for the first occurrence today
+
+#### Scenario: Reopen after an independent log
+- **WHEN** a person reopens a task after completing it and separately logging the same activity
+- **THEN** only the separate log remains and recording another serving leaves the task open
+
+#### Scenario: Two devices complete the same task
+- **WHEN** the same person completes one linked task on two devices offline and syncs
+- **THEN** both devices show one generated serving
+
+#### Scenario: A task also completes a habit
+- **WHEN** a task adds a serving to an activity linked to a habit
+- **THEN** the log SHALL complete the full day only if “Also check in this habit” is enabled, without adding another serving
+- **AND** Undo SHALL restore prior habit progress and leave independent logs alone
+
 ### Requirement: Organising activities
 The owner SHALL be able to add or remove multiple labels when creating or editing an activity, choosing from the same suggestions as Measures or creating a label. Changes SHALL work offline and converge as one label list per activity, independent of other fields.
 
