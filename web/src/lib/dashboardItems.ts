@@ -1,5 +1,5 @@
 import { isOpenActivity } from './activities'
-import { db } from './db'
+import { db, tableOf } from './db'
 import type { View } from './types'
 import { Partition, readWorkspaceState } from './workspaces'
 
@@ -23,6 +23,6 @@ export async function itemAvailable(kind: DashboardKind, id: string, dashboard: 
     const task = await db.tasks.get(id)
     return !!task && isOpenActivity(task)
   }
-  const row = await ({ stat: db.stats, goal: db.goals, measure: db.measures }[kind]).get(id)
+  const row = await tableOf(kind).get(id)
   return !!row && !row.deleted_at
 }
