@@ -12729,7 +12729,6 @@
   ],
   "No reading": [
     "web/src/app/DashboardItems.tsx",
-    "web/src/app/goals/StatPage.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/goals/StatsTab.tsx"
   ],
@@ -14360,6 +14359,7 @@
     "web/src/app/task-detail/FieldsGroup.tsx"
   ],
   "Open {title}": [
+    "web/src/app/TrackingIndicator.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/palette/registry.ts"
   ],
@@ -19171,6 +19171,9 @@
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/app/task-detail/TrackMenuItem.tsx"
   ],
+  "Start tracking {title}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Start using OpenTodo": [
     "web/src/app/WelcomeNote.tsx"
   ],
@@ -19377,6 +19380,9 @@
   ],
   "Stop tracking as a habit": [
     "web/src/app/habits/HabitPage.tsx"
+  ],
+  "Stop tracking {title}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Stop using as template": [
     "web/src/app/notes/NoteRow.tsx"
@@ -22206,6 +22212,7 @@
     "web/src/lib/rules/sentence.ts"
   ],
   "Time entries": [
+    "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/task-detail/TaskActionsMenu.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",

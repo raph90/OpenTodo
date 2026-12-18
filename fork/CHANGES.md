@@ -35,6 +35,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Goal chart curves | Goal, measure and stat detail charts draw a smooth line through the same values; reference lines stay straight | Make the trend easier to follow without adding peaks or dips | Fork proposal `goal-chart-interpolation` |
 | Search stat sources | Type part of a name to choose what moves or holds a stat | Finding a task in the source menu meant scanning a long list | Fork proposal `stat-source-typeahead` |
 | Member scores on a composite stat | “Made of” shows each member's own score beside its name, or “No reading” | Compare member scores without leaving the composite | Fork proposal `composite-stat-member-scores` |
+| Track time on activities | Use the task timer and time entries without logging an amount or checking in a habit | Time a run without creating a separate task | Fork proposal `activity-time` |
 | Group activities by stat | An activity can appear under every stat it moves or holds; daily totals stay unique | Find what to log for a particular stat | Fork proposal `activity-stat-groups` |
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
 | Sort stats by score | An optional order on the Stats tab ranks composites, other roots and each composite’s members by current score | Compare levels without changing the saved order | Fork proposal `stat-score-sort` |

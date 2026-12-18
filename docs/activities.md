@@ -34,6 +34,10 @@ Open the activity to read your notes in **History**. Each new app log has its ow
 
 Tap a **History** entry beside the pencil to change the amount, day or note. Choose **Delete** to remove just that entry. **Undo** restores the previous log. Earlier logs can be corrected as a group for each device and day.
 
+## Track time
+
+Use the timer beside an activity. Add past time under **Time entries** on its page. [Tracking time](time-tracking.md) never logs an amount or checks in a habit.
+
 ## What an activity moves
 
 On an activity's page, **Moves** says what each unit logged adds:

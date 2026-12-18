@@ -4,14 +4,16 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dayTotals } from '../../../lib/activities'
-import { createActivity } from '../../../lib/activityActions'
+import { createActivity, deleteActivity } from '../../../lib/activityActions'
 import { db } from '../../../lib/db'
+import { startTracking } from '../../../lib/timeEntries'
+import { storeWorkspaces } from '../../../lib/workspaces'
 import { setDateTime } from '../../../lib/dates'
 import { setHabitsOn } from '../../../lib/habitPrefs'
 import { loadHelp } from '../../../lib/help'
 import { useHelpRequest } from '../../../lib/helpRequest'
 import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
-import { resetDeviceId } from '../../../lib/ops'
+import { createTask, resetDeviceId } from '../../../lib/ops'
 import { addStatEffect, addStatHold, createStat, deleteStat } from '../../../lib/statActions'
 import type { User } from '../../../lib/types'
 import { click, render, type, waitFor } from '../../../ui/test-utils'
@@ -254,4 +256,54 @@ it('keeps an oversized note open for correction', async () => {
   expect(q<HTMLTextAreaElement>('[data-activity-note]')?.value).toBe(note)
   expect(await total(run)).toBe(0)
   await r.unmount()
+})
+
+it('times an activity instead of the running task without logging an amount or checking in', async () => {
+  const task = await createTask({ title: 'Work' })
+  const old = await startTracking(task, { now: Date.now() - 60000 })
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  const list = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[aria-label="Start tracking Run"]'), 'start action')
+  await click(q('[aria-label="Start tracking Run"]')!)
+  await waitFor(() => !!q('[aria-label="Stop tracking Run"]'), 'running activity')
+  expect((await db.timeEntries.get(old))?.ended_at).toBe(Date.now())
+  expect(await total(run)).toBe(0)
+  await click(q('[data-activity-log]')!)
+  await waitFor(async () => await total(run) === 5, 'tap still logs')
+  await list.unmount()
+  vi.setSystemTime(Date.now() + 600000)
+  const page = await render(<HabitsScreen activity={run} />)
+  await waitFor(() => q('[data-time-toggle]')?.textContent === 'Stop tracking', 'stop action')
+  await click(q('[data-time-toggle]')!)
+  await waitFor(() => q('[data-time-toggle]')?.textContent === 'Start tracking', 'stopped')
+  await click(q('[data-time-add-open]')!)
+  await type(q<HTMLInputElement>('[data-time-duration]')!, '20m')
+  await click(q('[data-time-add] [type="submit"]')!)
+  await waitFor(() => q('[data-time-total]')?.textContent === 'Total 30m', 'manual plus timed duration')
+  expect(await total(run)).toBe(5)
+  expect(await db.habitInstances.count()).toBe(0)
+  await page.unmount()
+})
+
+it('hides activity time controls when the workspace disables tracking', async () => {
+  await storeWorkspaces([{ id: 'w', name: 'Personal', icon: '', color: '', default: true, role: 'owner', ownerId: 'u1', features: { 'time-tracking': false }, members: [], groups: [] }])
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  const list = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activity-log]'))
+  expect(q('[aria-label="Start tracking Run"]')).toBeNull()
+  await list.unmount()
+  const page = await render(<HabitsScreen activity={run} />)
+  await waitFor(() => !!q('[data-activity-page-log]'))
+  expect(q('[data-time-tab]')).toBeNull()
+  await page.unmount()
+})
+
+it('stops only the deleted activity’s own timer and keeps the time', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  const swim = await createActivity({ title: 'Swim', unit: 'm', serving: 100 })
+  const entry = await startTracking(run, { now: Date.now() - 60000 })
+  await deleteActivity({ id: swim, title: 'Swim' })
+  expect((await db.timeEntries.get(entry))?.ended_at).toBeNull()
+  await deleteActivity({ id: run, title: 'Run' })
+  expect(await db.timeEntries.get(entry)).toMatchObject({ ended_at: Date.now(), deleted_at: null })
 })
