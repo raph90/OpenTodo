@@ -14,7 +14,7 @@ import { planTimesReminders } from '../lib/habitTimes'
 import { createTask, mutateMany, resetDeviceId, updateTask } from '../lib/ops'
 import { checkIn, skipToday } from '../lib/habitActions'
 import { checkInInstance, placeHabit } from '../lib/habitInstanceActions'
-import { click, flush, render, type, waitFor } from '../ui/test-utils'
+import { click, flush, minWidthPx, render, type, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
 import { CalendarView } from './CalendarView'
 import { DEFAULT_SCALE } from '../lib/gridScale'
@@ -37,6 +37,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   setDateTime({ date_format: 'system', time_format: 'system', week_start: 'system' })
@@ -100,13 +101,30 @@ describe('The habit\'s own block', () => {
     await r.unmount()
   })
 
-  it('Move to… changes only the displayed time of an overdue placement', async () => {
+  it.each(['block', 'overlap', 'agenda'])('Move to… changes only the displayed time of an overdue placement in the %s', async surface => {
     const due = { date: '2026-10-10' }
     const id = await habit({ due })
     await placeHabit(id, '11:15')
-    const r = await render(<CalendarView mode="day" />)
-    await waitFor(() => !!r.container.querySelector(`[data-block="${id}"]`))
-    await rightClick(r.container.querySelector(`[data-block="${id}"]`)!)
+    if (surface === 'agenda') {
+      const original = window.matchMedia.bind(window)
+      vi.spyOn(window, 'matchMedia').mockImplementation(q => {
+        const media = original(q)
+        Object.defineProperty(media, 'matches', { value: minWidthPx(q) <= 390 })
+        return media
+      })
+    }
+    if (surface === 'overlap') {
+      for (let i = 0; i < 4; i++) await createTask({ title: `Meeting ${i}`, due: { date: '2026-10-12', time: '11:00' }, estimate_minutes: 60 })
+    }
+    const r = await render(<CalendarView mode={surface === 'block' ? 'day' : 'week'} />)
+    if (surface === 'overlap') {
+      await waitFor(() => !!r.container.querySelector('[data-overflow]'))
+      await click(r.container.querySelector('[data-overflow]')!)
+    }
+    const selector = surface === 'agenda' ? `[data-agenda-task="${id}"]` : surface === 'overlap' ? '[data-drag-id="calendar-overflow-task"]' : `[data-block="${id}"]`
+    const row = () => [...r.container.querySelectorAll(selector)].find(el => el.textContent?.includes('Stretch'))
+    await waitFor(() => !!row())
+    await rightClick(row()!)
     await waitFor(() => !!item('move'))
     await click(item('move')!)
     await waitFor(() => !!document.querySelector('[data-move-occurrence]'))

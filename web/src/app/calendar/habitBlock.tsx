@@ -1,13 +1,32 @@
 // A habit's own block on the calendar (fork: habit-calendar-menu): its menu at a
 // right-click, Shift+F10, the menu key or a finger's still long press (calendar-open-fixes);
 // a tap or double-click opens the habit. A long press that moves drags.
-import { Suspense, useState } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { lazy } from '../../lib/lazy'
 import { resettable } from '../../lib/moduleState'
 import type { Task } from '../../lib/types'
 import type { HabitPlacement } from '../../lib/calendarDays'
+import type { CalendarRowProps } from '../task-list/rowDraw'
 
 const HabitBlockMenu = lazy(() => import('./habitBlockMenu'))
+
+/** The delegated task menu cannot resolve the placement id on an agenda or overflow row. */
+export function CalendarTaskItem({ task, placement, children }: { task?: Task; placement?: HabitPlacement; children: ReactNode }) {
+  if (!task || !placement) return <li>{children}</li>
+  return <PlacementItem task={task} placement={placement}>{children}</PlacementItem>
+}
+
+export function PlacementItem({ task, placement, children }: {
+  task: Task
+  placement: HabitPlacement
+  children: ReactNode | ((props: NonNullable<CalendarRowProps['placement']>) => ReactNode)
+}) {
+  const { handlers, menu } = useHabitBlockMenu(task, placement)
+  const events = { onContextMenu: handlers?.onContextMenu, onKeyDown: handlers?.onKeyDown }
+  // The phone renderer supplies its own list item.
+  if (typeof children === 'function') return <>{children({ id: placement.id, ...events })}{menu}</>
+  return <li {...events}>{children}{menu}</li>
+}
 
 /** The gestures of a habit's block; none for another task or a completed habit. */
 export function useHabitBlockMenu(task: Task, placement?: HabitPlacement) {

@@ -2,7 +2,7 @@
 // design D3): the phone UI gives its row, fed by the same props, so every screen that
 // lists tasks with TaskRow shows the phone row while the phone screens are on. A board's
 // card and the compact shape are not rows and are never handed over.
-import { createContext, type ReactNode } from 'react'
+import { createContext, type HTMLAttributes, type ReactNode } from 'react'
 import type { Project, Task } from '../../lib/types'
 import type { TaskRowProps } from '../TaskRow'
 
@@ -29,6 +29,7 @@ export const ScheduleSheetDrawContext = createContext<((task: Task, onClose: () 
  */
 export interface CalendarRowProps {
   task: Task
+  placement?: { id: string } & Pick<HTMLAttributes<HTMLLIElement>, 'onContextMenu' | 'onKeyDown'>
   /** The day the row is listed under. */
   date: string
   today: string

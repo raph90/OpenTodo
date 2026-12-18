@@ -13,6 +13,7 @@ import { act, reportActionError } from '../actionError'
 import type { DropTarget } from '../calendarDrag'
 import { isActivationTarget, isTypingTarget, useShortcutScope } from '../shortcuts'
 import { estimateFocus } from '../signals'
+import { navigate } from '../router'
 import { addTaskToSlot, isSlotKey, moveSlot, resizeSlot, slotAt, type SlotView } from '../../lib/slots'
 import { runSlot } from './slotActions'
 import { extendToSpanPatch, moveSpanPatch, resizeSpanPatch, spanOf } from '../../lib/span'
@@ -109,6 +110,9 @@ export function useCalendarKeys(c: CalendarKeyContext) {
   const placement = c.selectedPlacement
   const idx = selectedId ? order.indexOf(selectedId) : -1
   const task = selectedId && order.includes(selectedId) ? c.taskMap.get(selectedId) : undefined
+  // Only check-in and estimate editing target the series. Scheduling keeps the placement id.
+  const series = placement ? c.taskMap.get(placement.seriesId) : undefined
+  const actionTask = placement ? series : task
   const block = task ? c.days.find((d) => d.date === task.due?.date)?.blocks.get(task.id) : undefined
   const slot = selectedId && isSlotKey(selectedId) ? c.slots?.get(selectedId) : undefined
   const ev = selectedId ? c.events?.get(selectedId) : undefined
@@ -192,7 +196,6 @@ export function useCalendarKeys(c: CalendarKeyContext) {
       const dir = e.key === 'ArrowUp' ? -1 : 1
       if (placing) { ghost({ ...placing, start: clamp(placing.start + dir * SLOT_MINUTES, 0, LAST_SLOT) }); return }
       if (placement) {
-        const series = c.taskMap.get(placement.seriesId)
         if (series && editable(series)) placementQueue.current = placementQueue.current.then(async () => {
           const { movePlacementWithUndo } = await import('../habits/HabitPlace')
           await movePlacementWithUndo(placement, series.title, time => toHHMM(clamp(parseTime(time)! + dir * SLOT_MINUTES, 0, LAST_SLOT)))
@@ -243,14 +246,21 @@ export function useCalendarKeys(c: CalendarKeyContext) {
     // Keyboard twin of dropping on the lane: keep the date, clear the time.
     'calendar.unschedule': unlessPlacing(() => { if (!task?.due || task.completed_at || !block) return false; edit(task.id, (tk) => (tk.due ? { due: { date: tk.due.date } } : null)) }),
     'calendar.place': unlessPlacing(() => { if (!task?.due || task.completed_at) return false; c.startPlacing(task, task.due.date) }),
-    'calendar.edit-estimate': unlessPlacing(() => { if (!task?.due || task.completed_at) return false; estimateFocus.request(task.id); c.setOpenId(task.id) }),
+    'calendar.edit-estimate': unlessPlacing(() => {
+      if (!actionTask?.due || !editable(actionTask)) return false
+      estimateFocus.request(actionTask.id)
+      // The habit page has no estimate field.
+      if (placement) navigate({ view: 'task', id: actionTask.id, asTask: true })
+      else c.setOpenId(actionTask.id)
+    }),
     'calendar.quick-add': unlessPlacing(() => {
       if (!c.onQuickAdd) return false
       c.onQuickAdd(focusedDay(c.days.map((d) => d.date), today, placement?.date ?? task?.due?.date ?? slot?.slot.date))
     }),
     'calendar.complete': unlessPlacing(() => {
-      if (!task?.due || task.completed_at) return false
-      act(completeWithUndo(task.id, true))
+      if (!actionTask?.due || !editable(actionTask)) return false
+      if (placement) act(import('../habits/habitUndo').then(m => m.checkInWithUndo(actionTask.id, false)))
+      else act(completeWithUndo(actionTask.id, true))
       setSelectedId(order[idx + 1] ?? order[idx - 1] ?? null)
     }),
   })

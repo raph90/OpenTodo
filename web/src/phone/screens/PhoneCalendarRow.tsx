@@ -29,7 +29,7 @@ export function calendarFacts({ task, date, today, time, note, project }: Calend
 }
 
 export function PhoneCalendarRow(p: CalendarRowProps) {
-  const { task } = p
+  const { task, placement } = p
   // A task of a project the person may only read has no circle and takes no swipe.
   const memberships = useMembershipMap()
   const readOnly = p.readOnly ?? !canEditTasks(roleOf(task.project_id, memberships))
@@ -42,7 +42,8 @@ export function PhoneCalendarRow(p: CalendarRowProps) {
     <>
       <PhoneRow row={{ id: task.id, title: shownTitle(task), done, priority, facts: calendarFacts(p) }} readOnly={readOnly}
         swipe={readOnly ? undefined : swiping} onToggle={toggle} onOpen={openTaskFromList}
-        attrs={{ 'data-cal-id': task.id, 'data-calendar-row': p.date, 'data-swipeable': readOnly ? undefined : '' }} />
+        attrs={{ 'data-cal-id': placement?.id ?? task.id, 'data-calendar-row': p.date, 'data-swipeable': readOnly ? undefined : '',
+          onContextMenu: placement?.onContextMenu, onKeyDown: placement?.onKeyDown }} />
       {dating && <TaskDateSheet task={task} onClose={() => setDating(false)} />}
     </>
   )
