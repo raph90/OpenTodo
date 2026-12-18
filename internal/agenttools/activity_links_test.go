@@ -4,7 +4,48 @@ import (
 	"testing"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
+
+func TestDeletedHabitActivityLink(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.put("u1", "effect", "link", map[string]any{"source_kind": "habit", "source_id": "lift", "target_kind": "activity", "target_id": "choc"})
+	log := func(state string, want float64) {
+		t.Helper()
+		f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "lift", "state": state})
+		rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := habits.ActivityTotals("choc", rows)["2026-10-12"]; got != want {
+			t.Errorf("%s: got %v, want %v", state, got, want)
+		}
+	}
+	log("done", 45)
+	f.put("u1", "effect", "link", map[string]any{"deleted_at": 1})
+	log("clear", 25)
+	log("done", 25)
+}
+
+func TestTaskActivityLinkLogicalDay(t *testing.T) {
+	f := activityFixture(t)
+	f.put("u1", "user_prefs", "me", map[string]any{"day_start": "04:00"})
+	f.task("u1", "walk", "Walk", nil)
+	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-11"}})
+	f.put("u1", "effect", "walk-link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+	f.put("u1", "effect", "lift-link", map[string]any{"source_kind": "habit", "source_id": "lift", "target_kind": "activity", "target_id": "choc", "trigger": "check_in"})
+	f.mustCall(agent("u1"), "complete_tasks", map[string]any{"ids": []string{"walk"}, "timezone": "Pacific/Honolulu"})
+	rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]float64{"choc": 20, "lift": 2} {
+		if got := habits.ActivityTotals(id, rows)["2026-10-11"]; got != want {
+			t.Errorf("%s: got %v, want %v on the previous day", id, got, want)
+		}
+	}
+}
 
 func TestHabitActivityLinks(t *testing.T) {
 	f := activityFixture(t)
@@ -78,5 +119,14 @@ func TestRecurringTaskActivityLinks(t *testing.T) {
 	}
 	if got := habits.ActivityTotals("choc", rows)["2026-10-12"]; got != 65 {
 		t.Fatalf("two occurrences and a manual entry: got %v", got)
+	}
+	f.put("u1", "effect", "walk-link", map[string]any{"target_id": "chores"})
+	f.mustCall(agent("u1"), "reopen_tasks", map[string]any{"ids": []string{opsync.OccurrenceID("walk", "2026-10-12")}})
+	rows, err = f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := habits.ActivityTotals("choc", rows)["2026-10-12"]; got != 45 {
+		t.Fatalf("one occurrence and a manual entry after relinking: got %v", got)
 	}
 }

@@ -561,39 +561,10 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 	if entity == "task" {
 		canonicalizeRecurrence(body, existing)
 		pairDayPart(body)
-		// Completing a recurring task records the occurrence and moves the series.
-		recordID, record, ok, err := s.recurringCompletion(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), body, existing, localToday(s.now()))
+		extra, err = s.taskCompletionOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), body, existing, ts)
 		if err != nil {
 			s.internal(w, err)
 			return
-		}
-		if ok {
-			extra = fieldOps("task", recordID, record, ts)
-			// A recurring checklist starts again (recurring-checklists D1).
-			series := maps.Clone(existing)
-			maps.Copy(series, body)
-			reopen, err := s.sync.SubtasksToReopen(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), series)
-			if err != nil {
-				s.internal(w, err)
-				return
-			}
-			for _, kid := range reopen {
-				extra = append(extra, fieldOps("task", kid, map[string]json.RawMessage{"completed_at": json.RawMessage("null")}, ts)...)
-			}
-		}
-		if ok || body["completed_at"] != nil {
-			changes := agenttools.ChangeSet{{Entity: "task", EntityID: r.PathValue("id"), Patch: body}}
-			if ok {
-				changes = append(changes, agenttools.Change{Entity: "task", EntityID: recordID, Patch: record, Create: true})
-			}
-			linked, err := s.agentTools.LinkedCompletions(r.Context(), agenttools.Caller{UserID: userFrom(r.Context()).ID}, changes, localToday(s.now()))
-			if err != nil {
-				s.internal(w, err)
-				return
-			}
-			for _, ch := range linked {
-				extra = append(extra, fieldOps(ch.Entity, ch.EntityID, ch.Patch, ts)...)
-			}
 		}
 		rops, err := s.patchReminderOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), existing, body, ts, withDefault)
 		if err != nil {
@@ -603,6 +574,41 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 		extra = append(extra, rops...)
 	}
 	s.writeFieldsAt(w, withIfMatch(r, entity, body), entity, r.PathValue("id"), body, http.StatusOK, extra, ts)
+}
+
+func (s *Server) taskCompletionOps(ctx context.Context, uid, id string, body, existing opsync.Entity, ts int64) ([]opsync.Op, error) {
+	if body["completed_at"] == nil && body["skipped"] == nil && body["deleted_at"] == nil {
+		return nil, nil
+	}
+	// Completing a recurring task records the occurrence and moves the series.
+	recordID, record, ok, err := s.recurringCompletion(ctx, uid, id, body, existing, localToday(s.now()))
+	if err != nil {
+		return nil, err
+	}
+	var extra []opsync.Op
+	changes := agenttools.ChangeSet{{Entity: "task", EntityID: id, Patch: body}}
+	if ok {
+		extra = fieldOps("task", recordID, record, ts)
+		changes = append(changes, agenttools.Change{Entity: "task", EntityID: recordID, Patch: record, Create: true})
+		// A recurring checklist starts again (recurring-checklists D1).
+		series := maps.Clone(existing)
+		maps.Copy(series, body)
+		reopen, err := s.sync.SubtasksToReopen(ctx, uid, id, series)
+		if err != nil {
+			return nil, err
+		}
+		for _, kid := range reopen {
+			extra = append(extra, fieldOps("task", kid, map[string]json.RawMessage{"completed_at": json.RawMessage("null")}, ts)...)
+		}
+	}
+	linked, err := s.agentTools.LinkedCompletions(ctx, agenttools.Caller{UserID: uid}, changes)
+	if err != nil {
+		return nil, err
+	}
+	for _, ch := range linked {
+		extra = append(extra, fieldOps(ch.Entity, ch.EntityID, ch.Patch, ts)...)
+	}
+	return extra, nil
 }
 
 func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {

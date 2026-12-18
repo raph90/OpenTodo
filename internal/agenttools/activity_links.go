@@ -15,31 +15,37 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	if err != nil || len(p.Changes) == 0 {
 		return p, err
 	}
-	today, _, err := r.habitToday(ctx, c.UserID, a)
-	if err != nil {
-		return Plan{}, err
-	}
-	extra, err := r.LinkedCompletions(ctx, c, p.Changes, today)
+	extra, err := r.linkedCompletions(ctx, c, p.Changes, a)
 	p.Changes = append(p.Changes, extra...)
 	return p, err
 }
 
 // LinkedCompletions plans private activity entries alongside the caller's task writes.
 // Never run it on the resulting changes: a reverse check-in must not echo the log.
-func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet, today string) (ChangeSet, error) {
+func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet) (ChangeSet, error) {
+	return r.linkedCompletions(ctx, c, cs, nil)
+}
+
+func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet, a args) (ChangeSet, error) {
 	links, err := r.list(ctx, c.UserID, "effect", true)
 	if err != nil {
 		return nil, err
 	}
 	checked := map[string]bool{}
+	retracted := map[string]bool{}
+	var today string
 	var d *activityData
 	var extra ChangeSet
 	for _, e := range links {
 		isTask := e.String("source_kind") == "task"
-		if e.String("target_kind") != "activity" || (!isTask && (e.Deleted() || e.String("source_kind") != "habit")) {
+		if e.String("target_kind") != "activity" || (!isTask && e.String("source_kind") != "habit") {
 			continue
 		}
 		if d == nil {
+			today, _, err = r.habitToday(ctx, c.UserID, a)
+			if err != nil {
+				return nil, err
+			}
 			d, err = r.loadActivities(ctx, c.UserID)
 			if err != nil {
 				return nil, err
@@ -47,9 +53,6 @@ func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 		}
 		source, aid := e.String("source_id"), e.String("target_id")
 		activity := d.snap.task(aid)
-		if !habits.IsOpenActivity(activity) || activity.String("project_id") != "" {
-			continue
-		}
 		for _, ch := range cs {
 			if ch.Entity != "task" {
 				continue
@@ -61,6 +64,9 @@ func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 			}
 			done := func(t opsync.Entity) bool { return !t.Deleted() && t.Number("completed_at") > 0 && !t.Bool("skipped") }
 			if done(before) == done(after) {
+				continue
+			}
+			if done(after) && (e.Deleted() || !habits.IsOpenActivity(activity) || activity.String("project_id") != "") {
 				continue
 			}
 			date := after.String("occurrence_date")
@@ -75,15 +81,17 @@ func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 				device = "task:" + ch.EntityID
 				date = today
 				if !done(after) {
+					// The link may now point elsewhere. The occurrence owns its servings.
+					if retracted[device] {
+						continue
+					}
+					retracted[device] = true
 					for _, x := range d.tallies {
-						if x.String("series_id") == aid && x.String("device") == device {
+						if x.String("device") == device {
 							patch := opsync.Entity{"deleted_at": raw(stamp())}
 							extra = append(extra, Change{Entity: "habit_tally", EntityID: x.String("id"), Patch: patch, Base: base(x, patch)})
 						}
 					}
-					continue
-				}
-				if e.Deleted() {
 					continue
 				}
 			}
