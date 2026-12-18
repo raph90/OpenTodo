@@ -33,7 +33,7 @@ Choose **Task actions → Link activity…**. Completion logs one serving per oc
 
 ## Log one
 
-Turn on **Group by stat** to find an activity under every stat it moves or holds. Activities without a stat appear under **No stat**. Logging from any group updates the same activity. Today’s and yesterday’s totals still list it just once. The device remembers your choice.
+**Group by stat** lists each activity under every stat it moves or holds, or under **No stat**. All groups share one daily total per activity. This device remembers your choice.
 
 - **Tap** an activity to log its usual amount. **Undo** in the message takes it back.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
