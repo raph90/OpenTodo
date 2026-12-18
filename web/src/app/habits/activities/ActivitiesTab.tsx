@@ -1,7 +1,3 @@
-// The Activities tab of the Habits space (OpenSpec change activities, D6): one
-// row per activity (a tap logs its usual serving, a long press asks for an
-// amount, the chevron opens its page), then today's and yesterday's totals,
-// each one editable.
 import { useState } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
@@ -20,13 +16,20 @@ import { LogDialog, type LogMode } from './LogDialog'
 import type { ActivitiesModel } from './useActivitiesModel'
 import { useLogPress } from './useLogPress'
 
-/** Log the usual serving with an Undo toast. */
-export function logServing(activity: Task, today: string) {
-  act(logActivity(activity.id, undefined, { today }).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
+export function useActivityActions(activity: Task, today: string, ask: () => void) {
+  const open = useLogPress(() => navigate({ view: 'habits', tab: 'activities', activity: activity.id }), ask)
+  const log = useLogPress(() => {
+    act(logActivity(activity.id, undefined, { today }).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
+  }, ask)
+  const amount = amountText(servingOf(activity), activity.habit_unit ?? '')
+  return {
+    open: { ...open, 'aria-label': t('Open {title}', { title: activity.title }) },
+    log: { ...log, 'aria-label': t('Log {amount} {title}', { amount, title: activity.title }) },
+  }
 }
 
 function ActivityRow({ activity, model, ask }: { activity: Task; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
-  const press = useLogPress(() => logServing(activity, model.today), () => ask(activity, { kind: 'add' }))
+  const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
   const total = model.totals(activity.id).get(model.today) ?? 0
@@ -34,8 +37,8 @@ function ActivityRow({ activity, model, ask }: { activity: Task; model: Activiti
   const icon = <ActivityIcon activity={activity} />
   return (
     <li className="flex items-stretch rounded-control hover:bg-hover" data-activity-row={activity.id}>
-      <button type="button" {...press} className="row-inset flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control py-2 text-start"
-        aria-label={t('Log {amount} {title}', { amount: amountText(serving, unit), title: activity.title })} data-activity-log>
+      <button type="button" {...open} data-activity-open
+        className="row-inset flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control py-2 text-start">
         {icon}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body text-default">{activity.title}{(serving !== 1 || unit) && <span className="text-muted"> · {amountText(serving, unit)}</span>}</span>
@@ -43,9 +46,9 @@ function ActivityRow({ activity, model, ask }: { activity: Task; model: Activiti
         </span>
         <span className="shrink-0 text-body tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
       </button>
-      <button type="button" onClick={() => navigate({ view: 'habits', tab: 'activities', activity: activity.id })}
-        className="touch-target flex shrink-0 items-center rounded-control px-2 text-faint hover:text-muted" aria-label={t('Open {title}', { title: activity.title })} data-activity-open>
-        <Icon name="chevron-right" size="sm" className="rtl:-scale-x-100" />
+      <button type="button" {...log} data-activity-log
+        className="flex w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-surface hover:text-default">
+        <Icon name="plus" size="sm" />
       </button>
     </li>
   )

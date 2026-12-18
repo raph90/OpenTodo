@@ -55,7 +55,7 @@ it('switches to Activities, and the tab is remembered (5.1)', async () => {
   await again.unmount()
 })
 
-it('a tap logs the usual serving; right-click asks for an amount; a total is editable (5.2)', async () => {
+it('the plus logs the usual serving; right-click asks for an amount; a total is editable (5.2)', async () => {
   const choc = await createActivity({ title: 'Chocolate', unit: 'g', serving: 20 })
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q(`[data-activity-row="${choc}"]`), 'the row')
@@ -103,9 +103,15 @@ it('switches from the saved stat view to sorted categories without duplicating a
   const rows = () => [...document.querySelectorAll<HTMLElement>('[data-activity-row]')].map((row) => row.dataset.activityRow)
   await waitFor(() => rows().length === 3, 'two categories')
   expect(rows()).toEqual([run, run, bike])
+  const before = location.pathname
   await click(q('[data-activity-log]')!)
   await waitFor(() => !!q(`[data-activity-total="${run}"]`), 'logged')
   expect(document.querySelectorAll(`[data-activity-total="${run}"]`)).toHaveLength(1)
+  expect(await total(run)).toBe(1)
+  expect(location.pathname).toBe(before)
+  const second = document.querySelectorAll(`[data-activity-row="${run}"]`)[1]
+  await click(second.querySelector('button[aria-label="Open Run"]')!)
+  expect(location.pathname).toBe(`/habits/activities/${run}`)
   expect(await total(run)).toBe(1)
   await r.unmount()
 })
@@ -166,14 +172,59 @@ it('adds "+£14 Takeaway spend" on the page; a deleted target reads Deleted (5.3
   await tab.unmount()
 })
 
+it('opens the activity from its title without logging a serving', async () => {
+  const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activity-row]'), 'the row')
+  const title = q('[data-activity-row] button')!
+  expect(title.textContent).toContain('Coffee')
+  await click(title)
+  expect(location.pathname).toBe(`/habits/activities/${coffee}`)
+  expect(await total(coffee)).toBe(0)
+  await r.unmount()
+})
+
+it('a touch context menu on plus asks for an amount without also logging on release', async () => {
+  const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activity-log]'), 'the plus')
+  const plus = q('[data-activity-log]')!
+  const touch = { pointerType: 'touch', bubbles: true }
+  plus.dispatchEvent(new PointerEvent('pointerdown', touch))
+  plus.dispatchEvent(new PointerEvent('contextmenu', touch))
+  plus.dispatchEvent(new PointerEvent('pointerup', touch))
+  await click(plus)
+  await waitFor(() => !!q('[data-activity-amount]'), 'the amount dialog')
+  expect(await total(coffee)).toBe(0)
+  await r.unmount()
+})
+
+it('Shift+F10 on a chip title asks for an amount without navigating', async () => {
+  const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+  const r = await render(<HabitsScreen />)
+  await waitFor(() => !!q('[data-activity-chip]'), 'the chip')
+  const before = location.pathname
+  await key(q('[data-activity-chip] button[aria-label="Open Coffee"]')!, 'F10', { shiftKey: true })
+  await waitFor(() => !!q('[data-activity-amount]'), 'the amount dialog')
+  expect(location.pathname).toBe(before)
+  expect(await total(coffee)).toBe(0)
+  await r.unmount()
+})
+
 it('the chip row shows only with activities, and logs a serving (5.4)', async () => {
   const r = await render(<HabitsScreen />)
   await waitFor(() => !!q('[data-habits-page]'), 'the Habits screen')
   expect(q('[data-activity-chips]')).toBeNull()
   const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
   await waitFor(() => !!q(`[data-activity-chip="${coffee}"]`), 'the chip')
-  await click(q(`[data-activity-chip="${coffee}"]`)!)
+  const chip = q(`[data-activity-chip="${coffee}"]`)!
+  const before = location.pathname
+  await click(chip.querySelector('button[aria-label="Log 1 Coffee"]')!)
   await waitFor(async () => (await total(coffee)) === 1, 'logged')
+  expect(location.pathname).toBe(before)
+  await click(chip.querySelector('button[aria-label="Open Coffee"]')!)
+  expect(location.pathname).toBe(`/habits/activities/${coffee}`)
+  expect(await total(coffee)).toBe(1)
   await r.unmount()
 })
 

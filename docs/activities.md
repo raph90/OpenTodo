@@ -15,7 +15,7 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 
 ## Make one
 
-**New activity** asks for a name, the usual amount one tap logs, and a unit. For example:
+**New activity** asks for a name, the usual amount **+** logs, and a unit. For example:
 
 - **Chocolate**, 20, g
 - **Doomscrolling**, 30, min
@@ -25,10 +25,11 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 
 Add labels when creating or editing an activity. In **More actions**, sort by name or group by category (each label) or stat (each stat it moves or holds). **Uncategorised** or **No stat** comes last. Daily totals count each log once. This device remembers your choices.
 
-- **Tap** an activity to log its usual amount. **Undo** in the message takes it back.
+- Tap an activity to open its page without logging.
+- Tap **+** beside its name to log the usual amount. **Undo** in the message takes it back.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
-- On the Habits screen, the row of activities under the days logs the same way, on a phone too.
+- On the Habits screen, the activities under the days work the same way, including on phones.
 
 Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the day's total.
 

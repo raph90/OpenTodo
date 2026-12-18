@@ -1,25 +1,23 @@
-// The chip row on the Habits screen (OpenSpec change activities, D6): one
-// sideways-scrolling line of activities in the content, absent without any. A
-// tap logs the usual serving; a long press, right-click or the context-menu key
-// asks for an amount.
 import { useState } from 'react'
-import { servingOf, amountText, isOpenActivity } from '../../../lib/activities'
+import { isOpenActivity } from '../../../lib/activities'
 import { t } from '../../../lib/i18n'
 import { useLiveTasks } from '../../../lib/liveTasks'
 import type { Task } from '../../../lib/types'
+import { Icon } from '../../../ui'
 import { LogDialog } from './LogDialog'
-import { logServing } from './ActivitiesTab'
-import { useLogPress } from './useLogPress'
+import { useActivityActions } from './ActivitiesTab'
 
 function Chip({ activity, today, ask }: { activity: Task; today: string; ask: (a: Task) => void }) {
-  const press = useLogPress(() => logServing(activity, today), () => ask(activity))
-  const serving = servingOf(activity)
+  const { open, log } = useActivityActions(activity, today, () => ask(activity))
   return (
-    <li className="shrink-0">
-      <button type="button" {...press} data-activity-chip={activity.id}
-        aria-label={t('Log {amount} {title}', { amount: amountText(serving, activity.habit_unit ?? ''), title: activity.title })}
-        className="flex min-h-8 items-center gap-1.5 rounded-full border border-subtle bg-surface px-3 text-meta text-default hover:bg-hover">
-        <span className="text-muted" aria-hidden="true">+</span>{activity.title}
+    <li className="flex shrink-0 rounded-full border border-subtle bg-surface" data-activity-chip={activity.id}>
+      <button type="button" {...open} data-activity-open
+        className="min-h-8 rounded-s-full px-3 text-meta text-default hover:bg-hover pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+        {activity.title}
+      </button>
+      <button type="button" {...log} data-activity-log
+        className="flex w-8 items-center justify-center rounded-e-full border-s border-subtle text-muted hover:bg-hover hover:text-default pointer-coarse:w-11">
+        <Icon name="plus" size="sm" />
       </button>
     </li>
   )
