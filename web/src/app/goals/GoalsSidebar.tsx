@@ -26,7 +26,7 @@ export function GoalsSidebar({ route, collapsed, onCloseDrawer }: { route: Route
   const today = useToday()
   const model = useGoalsModel(today)
   const openId = route.view === 'goals' ? route.id : undefined
-  const tab = useGoalsTab(route.view === 'goals' ? route.tab : undefined)
+  const tab = useGoalsTab(route.view === 'goals' ? route.tab ?? route.entryTab : undefined)
   const folded = useCollapsedGoals() ?? EMPTY
   const [creating, setCreating] = useState(false)
   const rows = useMemo(() => goalTreeRows(model.open, folded, openId), [model.open, folded, openId])

@@ -2,6 +2,7 @@
 // The Stats tab, a stat's page and stats in the activity effects editor (OpenSpec change stats, 3.1-3.4).
 import 'fake-indexeddb/auto'
 import { within } from 'storybook/test'
+import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActivity, logActivity } from '../../lib/activityActions'
 import { db } from '../../lib/db'
@@ -13,11 +14,12 @@ import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
 import { mutate, mutateMany, resetDeviceId } from '../../lib/ops'
+import { platform } from '../../lib/platform'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
-import { navigate } from '../router'
+import { navigate, useRoute } from '../router'
 import { FeaturesSettings } from '../FeaturesSettings'
 import { SpaceSwitch } from '../SpaceSwitch'
 import GoalsScreen from './GoalsScreen'
@@ -123,10 +125,59 @@ it('opens Stats first and remembers an explicit Goals selection', async () => {
   await again.unmount()
 })
 
+function RoutedGoals() {
+  const route = useRoute()
+  return route.view === 'goals' ? <GoalsScreen {...route} /> : null
+}
+
+it('restores the initial Stats tab on Back without replacing the last choice', async () => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals' })
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q('[data-stats-page]'), 'Stats')
+  await click(q('[data-segment="measures"]')!)
+  expect(q('[data-measures-page]')).not.toBeNull()
+  await act(async () => history.back())
+  await waitFor(() => location.pathname === '/goals', 'Back')
+  expect(q('[data-stats-page]')).not.toBeNull()
+  expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+  await r.unmount()
+})
+
+it('keeps a Goals selection in memory when storage refuses writes', async () => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals' })
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q('[data-stats-page]'), 'Stats')
+  const write = vi.spyOn(platform.prefs, 'set').mockReturnValue(false)
+  try {
+    await click(q('[data-segment="goals"]')!)
+    expect(q('[data-goals-page]')).not.toBeNull()
+    await r.unmount()
+    navigate({ view: 'today' })
+    navigate({ view: 'goals' })
+    const again = await render(<RoutedGoals />)
+    await waitFor(() => !!q('[data-goals-page]'), 'Goals on a fresh visit')
+    await again.unmount()
+  } finally { write.mockRestore() }
+})
+
+it('returns to the remaining goals after deletion', async () => {
+  const id = await createGoal({ title: 'Read', start_date: null, target_date: null })
+  const other = await createGoal({ title: 'Write', start_date: null, target_date: null })
+  navigate({ view: 'goals', id })
+  const r = await render(<RoutedGoals />)
+  await click(await within(r.container).findByRole('button', { name: 'Delete' }))
+  await waitFor(() => location.pathname === '/goals', 'return to list')
+  expect(q(`[data-goal-row="${other}"]`)).not.toBeNull()
+  expect(localStorage.getItem('ot.goals.tab')).toBeNull()
+  await r.unmount()
+})
+
 it.each(['today', 'habits', 'missing'] as const)('opens the Goals list from the %s Goals link', async (source) => {
   const id = await createGoal({ title: 'Read', start_date: null, target_date: null, pinned_to_today: true })
+  localStorage.setItem('ot.goals.tab', 'measures')
   if (source === 'habits') {
-    localStorage.setItem('ot.goals.tab', 'measures')
     await setGoalLink(id, 'habit', 'reading')
   }
   navigate(source === 'missing' ? { view: 'goals', id: 'missing' } : { view: source })
@@ -135,9 +186,10 @@ it.each(['today', 'habits', 'missing'] as const)('opens the Goals list from the 
   await click(link)
   expect(location.pathname).toBe('/goals')
   await r.unmount()
-  const page = await render(<GoalsScreen />)
+  const page = await render(<RoutedGoals />)
   await waitFor(() => !!q('[data-segment="goals"]'), 'tab switch')
   expect(q('[data-goals-page]')).not.toBeNull()
+  expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
   await page.unmount()
 })
 

@@ -5,7 +5,7 @@ import { createPersistedStore } from '../../lib/deviceStorage'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, IconButton, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery } from '../../ui'
-import { navigate } from '../router'
+import { navigate, type Route } from '../router'
 import { useToday } from '../useViews'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
@@ -38,10 +38,12 @@ export function GoalsOff() {
   )
 }
 
-export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?: string; tab?: 'measures' | 'stats'; measure?: string; stat?: string } = {}) {
+type GoalsProps = Omit<Extract<Route, { view: 'goals' }>, 'view'>
+
+export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat }: GoalsProps = {}) {
   const on = useGoalsEnabled()
   const today = useToday()
-  const tab = useGoalsTab(routeTab)
+  const tab = useGoalsTab(routeTab ?? entryTab)
   const weeks = storedPeriod.use()
   const sortByScore = scoreOrder.use()
   const phone = !useMediaQuery('(min-width: 48rem)')

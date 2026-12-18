@@ -49,12 +49,28 @@ describe('the phone drawer at 390 px', () => {
     await waitFor(() => !!document.querySelector('[data-sidebar-goals]'), 'active goals')
     expect(primary()).toEqual(['Stats', 'Goals', 'Measures'])
     const links = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')
+    const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')!
+    scroller.scrollTop = 450
     await click(links[1])
     await waitFor(() => !!document.querySelector('[data-goals-page]') && !!document.querySelector('aside[data-sidebar][inert]'), 'Goals with drawer closed')
+    expect(scroller.scrollTop).toBe(0)
+    await waitFor(() => document.activeElement?.tagName === 'H1' && document.activeElement.textContent === 'Goals', 'Goals heading')
+    expect(localStorage.getItem('ot.goals.tab')).toBe('goals')
+    await act(async () => menuButton()!.focus())
+    await click(menuButton()!)
+    scroller.scrollTop = 300
+    await click(links[1])
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+    expect(scroller.scrollTop).toBe(300)
+    expect(document.activeElement).toBe(menuButton())
     await click(menuButton()!)
     await click(links[2])
     await waitFor(() => !!document.querySelector('[data-measures-page]'), 'Measures')
     expect(location.pathname).toBe('/goals/measures')
+    await act(async () => history.back())
+    await waitFor(() => !!document.querySelector('[data-goals-page]'), 'Back to Goals')
+    expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+    await act(async () => navigate({ view: 'today' }))
     await act(async () => navigate({ view: 'goals' }))
     expect(document.querySelector('[data-measures-page]')).not.toBeNull()
     await r.unmount()
@@ -241,11 +257,38 @@ describe('Back on the first screen of the Android app', () => {
 })
 
 describe('the sidebar at 1280 px', () => {
-  it('stays a persistent column: neither inert nor hidden from assistive technology', async () => {
+  beforeEach(() => {
     window.matchMedia = ((q: string) => ({
       matches: /pointer:\s*fine/.test(q) ? true : /pointer:\s*coarse/.test(q) ? false : minWidthPx(q) <= 1280,
       media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
     })) as typeof window.matchMedia
+  })
+
+  it('resets scroll and focuses the heading only when switching tabs on /goals', async () => {
+    await setGoalsOn(true)
+    navigate({ view: 'today' })
+    navigate({ view: 'goals' })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!document.querySelector('[data-stats-page]') && !!document.querySelector('[data-sidebar-goals]'), 'Stats and sidebar')
+    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')
+    const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')!
+    scroller.scrollTop = 250
+    await click(links[1])
+    await waitFor(() => document.activeElement?.tagName === 'H1' && document.activeElement.textContent === 'Goals', 'Goals heading')
+    expect(scroller.scrollTop).toBe(0)
+    scroller.scrollTop = 150
+    await act(async () => links[1].focus())
+    await click(links[1])
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+    expect(scroller.scrollTop).toBe(150)
+    expect(document.activeElement).toBe(links[1])
+    await act(async () => history.back())
+    await waitFor(() => !!document.querySelector('[data-stats-page]'), 'Back to Stats on /goals')
+    expect(localStorage.getItem('ot.goals.tab')).toBe('goals')
+    await r.unmount()
+  })
+
+  it('stays a persistent column: neither inert nor hidden from assistive technology', async () => {
     navigate({ view: 'inbox' })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!document.querySelector('aside[data-sidebar]'), 'the shell')
