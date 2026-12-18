@@ -36,6 +36,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Activities from tasks | A private link records a serving per completion or occurrence. | Count completed tasks without logging twice | Fork proposal `task-activity-links` |
 | Daily count on the habit page | Today’s amount and goal sit beside the log button | The count was under “Last 30 days” | Fork proposal `habit-detail-daily-count` |
 | Goal chart curves | Goal, measure and stat detail charts draw a smooth line through the same values; reference lines stay straight | Make the trend easier to follow without adding peaks or dips | Fork proposal `goal-chart-interpolation` |
+| Weekly stat history | Request the selected period only for the enabled Stats list or a stat page | Skip unused calculations without losing stat levels for goals | Fork proposal `goals-and-stats` |
 | Search stat sources | Type part of a name to choose what moves or holds a stat | Finding a task in the source menu meant scanning a long list | Fork proposal `stat-source-typeahead` |
 | Display options and drop previews on filtered habits | Habit rows follow the filter’s choices for Estimate, Project and Workspace. A drop on a habit shows the same preview as a task | See where a task will move before releasing it | Fork only, follow-up to #102 |
 | Member scores on a composite stat | “Made of” shows each member's own score beside its name, or “No reading” | Compare member scores without leaving the composite | Fork proposal `composite-stat-member-scores` |
