@@ -2,8 +2,12 @@
 // the facts each row shows, the list's cursor, open task, label picker, expanded row and
 // bulk selection, and the rows under the query's groups. Each screen keeps its own query
 // and header: a draft on the New view page, the stored view on a saved one.
-import { useMemo, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
+import { Suspense, useMemo, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
 import { blockedMap } from '../../lib/dependencies'
+import { useHabitsEnabled } from '../../lib/habitPrefs'
+import { lazy } from '../../lib/lazy'
+import { taskIndexOf } from '../../lib/liveTasks'
+import { consolidateHabitMatches, drawsAsHabitRow } from '../../lib/projectHabits'
 import { habitStatsMap } from '../../lib/habits'
 import { resolveLabels } from '../../lib/labels'
 import { listSlotsOff } from '../../lib/rowSlots'
@@ -25,16 +29,21 @@ import { useListState, type ListKeys } from '../useListKeys'
 import type { ViewDisplay } from './DisplayPanel'
 import { ViewResults, type ResultGroup } from './ViewResults'
 
+const ProjectHabitRow = lazy(() => import('../task-list/ProjectHabitRow'))
+
 /** What a row shows beside its task: project, labels, parent, subtask progress, blockers, waiting, habit streak. */
-export function useRowFacts(tasks: Task[], projects: Project[], labels: Label[], today: string) {
+export function useRowFacts(tasks: Task[], projects: Project[], labels: Label[], today: string, layout: ViewLayout, localTasks = tasks) {
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   const labelMap = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels])
-  const taskMap = useMemo(() => new Map(tasks.map((tk) => [tk.id, tk])), [tasks])
+  const taskMap = taskIndexOf(tasks)
   const progress = useMemo(() => progressMap(tasks), [tasks])
   const blocked = useMemo(() => blockedMap(tasks), [tasks])
   const flow = useFlowView(tasks, today)
   const habits = useMemo(() => habitStatsMap(tasks, today), [tasks, today])
-  return { projectMap, labelMap, taskMap, progress, blocked, flow, habits }
+  // A workspace: query can reach other workspaces. The habit page and its dialogs can only open local series.
+  const habitScope = useHabitsEnabled() && layout === 'list' ? taskIndexOf(localTasks) : null
+  const visibleMatches = useMemo(() => habitScope ? (matches: Task[]) => consolidateHabitMatches(matches, habitScope) : undefined, [habitScope])
+  return { projectMap, labelMap, taskMap, progress, blocked, flow, habits, habitScope, visibleMatches }
 }
 type RowFacts = ReturnType<typeof useRowFacts>
 
@@ -98,11 +107,25 @@ export function QueryResults({ list, facts, groups, display, foldScope, label, l
       {bulk.render(rows.find((r) => r.key === selected)?.task.id ?? null)}
       <div ref={listRef} tabIndex={-1} className="outline-none" role="region" aria-label={label}>
         <ViewResults groups={groups} layout={display.layout} foldScope={foldScope} projectOf={projectOf} selectedGroup={selected ? selected.slice(0, selected.lastIndexOf(':')) : null}
-          isNested={isNested} renderTask={(tk, key, shape, groupSeparator) => (
-            <TaskRow
+          isNested={isNested} renderTask={(tk, key, shape, groupSeparator) => {
+            const props = rowProps?.(tk, key, shape)
+            const selection = bulk.rowProps(tk)
+            const project = tk.project_id ? projectMap.get(tk.project_id) : undefined
+            if (facts.habitScope?.has(tk.id) && !selection.showCheckbox && !props?.depth && !props?.hasChildren && expanded !== key && drawsAsHabitRow(tk)) {
+              return (
+                <Suspense key={key} fallback={null}>
+                  <ProjectHabitRow task={tk} project={project} stats={habits.get(tk.id)} separator={!!groupSeparator} timeColumn={timeColumn} slotsOff={slotsOff}
+                    bind={{
+                      onTick: selection.onTick, onRowMenu: selection.onRowMenu, readOnly: bulk.readOnly(tk.id), selected: selected === key,
+                      onPointerDown: props?.onPointerDown, dropKey: props?.dropKey, dropIndicator: props?.dropIndicator, dragging: props?.dragging,
+                    }} />
+                </Suspense>
+              )
+            }
+            return <TaskRow
               key={key} shape={shape} groupSeparator={groupSeparator}
               task={tk}
-              project={tk.project_id ? projectMap.get(tk.project_id) : undefined}
+              project={project}
               labels={resolveLabels(tk.labels, labelMap)}
               showProject={display.groupBy !== 'project'} timeColumn={timeColumn} slotsOff={slotsOff}
               hidden={display.hidden} workspace={spaceOf?.(tk)}
@@ -119,10 +142,10 @@ export function QueryResults({ list, facts, groups, display, foldScope, label, l
               expanded={expanded === key}
               onExpand={() => { setSelected(key); setExpanded((cur) => (cur === key ? null : key)) }}
               score={urgency && shape !== 'card' ? <UrgencyChip of={urgency} task={tk} /> : undefined}
-              {...bulk.rowProps(tk)}
-              {...rowProps?.(tk, key, shape)}
+              {...selection}
+              {...props}
             />
-          )} />
+          }} />
       </div>
       <LabelPickerDialog taskId={pickerFor} onClose={() => setPickerFor(null)} />
     </>

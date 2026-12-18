@@ -5,7 +5,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from '../../lib/db'
-import { createTask, resetDeviceId } from '../../lib/ops'
+import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { createView } from '../../lib/views'
 import { switchTo } from '../../lib/workspaces'
 import type { Workspace } from '../../lib/types'
@@ -25,6 +25,23 @@ const panel = () => document.querySelector('[data-display-panel]') as HTMLElemen
 const chips = (root: ParentNode) => [...root.querySelectorAll('[data-task-id] [data-row-workspace]')].map((x) => x.textContent?.trim())
 
 describe('Workspace on rows', () => {
+  it('offers habit controls only where the current workspace can open the habit', async () => {
+    await db.workspaces.bulkPut([ws('w-home', 'Home', true), ws('w-work', 'Work', false)])
+    const ids: string[] = []
+    for (const workspace of ['w-home', 'w-work']) {
+      await switchTo(workspace)
+      const id = await createTask({ title: 'Stretch', due: { date: '2026-12-09' }, recurrence: 'every day' })
+      await updateTask(id, { habit: true })
+      ids.push(id)
+    }
+    const id = await createView({ name: 'Both', query: '(workspace: Home | workspace: Work) & habit', group_by: 'none' })
+    const r = await render(<SavedViewRoute id={id} />)
+    await waitFor(() => !!r.container.querySelector(`[data-task-id="${ids[1]}"] [data-entry-check]`))
+    expect(r.container.querySelector(`[data-task-id="${ids[0]}"] [data-row-open]`)).not.toBeNull()
+    expect(r.container.querySelector(`[data-task-id="${ids[0]}"] [data-entry-check]`)).toBeNull()
+    await r.unmount()
+  })
+
   it('is off by default, and turned on shows each task\'s workspace on a view across workspaces', async () => {
     await db.workspaces.bulkPut([ws('w-home', 'Home', true), ws('w-work', 'Work', false)])
     await switchTo('w-home')

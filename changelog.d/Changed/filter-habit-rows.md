@@ -1,0 +1,1 @@
+- **Check in from filter lists.** “New view” and saved views show one habit row instead of listing its records alongside it. An entry that matches on its own stays visible.
