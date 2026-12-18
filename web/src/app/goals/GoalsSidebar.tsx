@@ -5,7 +5,7 @@ import { type KeyboardEvent, useMemo, useState } from 'react'
 import { inlineKey } from '../../lib/direction'
 import { goalTreeRows, toggleCollapsedGoal, useCollapsedGoals, type GoalTreeRow } from '../../lib/goalTree'
 import { t } from '../../lib/i18n'
-import { Icon, SidebarGroup, SidebarGroupAction, SidebarItem } from '../../ui'
+import { CatalogueIcon, Icon, SidebarGroup, SidebarGroupAction, SidebarItem } from '../../ui'
 import { navigate, type Route } from '../router'
 import { MAX_INDENT } from '../TaskRow'
 import { useToday } from '../useViews'
@@ -73,6 +73,7 @@ export function GoalsSidebar({ route, collapsed }: { route: Route; collapsed: bo
                     data-space-goal={g.id}
                     depth={n.depth}
                     label={title}
+                    leading={g.icon && <CatalogueIcon name={g.icon} />}
                     active={openId === g.id}
                     collapsed={collapsed}
                     badge={<span className="text-meta tabular-nums text-muted">{pct}</span>}

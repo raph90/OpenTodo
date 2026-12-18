@@ -4,6 +4,7 @@ import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
 import { navigate } from '../router'
 import { useGoalsModel } from './useGoalsModel'
+import { GoalTitle } from './GoalTitle'
 import { goalTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 
@@ -34,7 +35,7 @@ function GoalTrackerList({ today, scope }: { today: string; scope: 'today' | 'ha
                 onClick={() => navigate({ view: 'goals', id: g.id })}
                 className="surface-card flex items-center gap-2.5 rounded-control px-3 py-2 text-start transition-colors hover:bg-hover"
               >
-                <span className="max-w-44 truncate text-body font-medium text-default">{g.title}</span>
+                <span className="max-w-44 truncate text-body font-medium text-default"><GoalTitle goal={g} /></span>
                 <span className="text-meta tabular-nums text-muted">{pct}%</span>
                 <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
                 <span role="img" className={`h-2 w-2 rounded-full ${ev.onPace ? 'bg-accent' : 'bg-warning'}`} aria-label={ev.onPace ? t('On pace') : t('Behind pace')} />

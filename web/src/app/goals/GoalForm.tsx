@@ -13,7 +13,7 @@ import { t } from '../../lib/i18n'
 import { createMeasure } from '../../lib/measureActions'
 import { shownAs, statIdOf } from '../../lib/measures'
 import type { Goal, GoalLink, GoalMetricEntry, Measure, Stat, Task, Effect } from '../../lib/types'
-import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select, Switch } from '../../ui'
+import { Button, CatalogueIcon, Dialog, DialogFooter, Field, IconPicker, Input, Menu, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
 import { habitNumberTitle } from './MeasuresTab'
@@ -32,6 +32,8 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
   const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
+  const [pickedIcon, setPickedIcon] = useState<string | null>()
+  const icon = pickedIcon === undefined ? goal?.icon ?? null : pickedIcon
   const [startDate, setStartDate] = useState(goal?.start_date ?? today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
   const [parentId, setParentId] = useState(goal?.parent_id ?? '')
@@ -124,6 +126,7 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
     const habitUnit = choices.find((c) => c.task.id === habitId)?.unit ?? ''
     const payload = {
       title: title.trim(),
+      ...(icon !== (goal?.icon ?? null) ? { icon } : {}),
       success_percent: success === '' ? null : Number(success),
       start_date: startDate || null,
       target_date: targetDate || null,
@@ -165,7 +168,7 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
   return (
     <Dialog title={goal ? t('Edit goal') : t('New goal')} onClose={onClose} testId="goal-form">
       <form ref={form} className="space-y-4" onSubmit={submit} data-goal-form>
-        <Field label={t('Title')}><Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} data-goal-title /></Field>
+        <GoalTitleField title={title} setTitle={setTitle} icon={icon} setPickedIcon={setPickedIcon} />
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('Start date')}><Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setError(undefined) }} data-goal-start /></Field>
           <Field label={t('Target date')} error={error}><Input type="date" value={targetDate} onChange={(e) => { setTargetDate(e.target.value); setError(undefined) }} data-goal-target /></Field>
@@ -333,6 +336,22 @@ function SourceField({ goal, measures: liveMeasures, stats, habits, metricKind, 
           </optgroup>
         ))}
       </Select>
+    </Field>
+  )
+}
+
+function GoalTitleField({ title, setTitle, icon, setPickedIcon }: {
+  title: string; setTitle: (title: string) => void; icon: string | null; setPickedIcon: (icon: string | null) => void
+}) {
+  return (
+    <Field label={t('Title')}>
+      <div className="flex items-center gap-2">
+        <Menu kind="dialog" label={t('Choose icon')} align="start" className="p-1 in-data-[overlay=sheet]:px-2" triggerClassName="ui-btn ui-btn--secondary ui-btn--md"
+          trigger={<CatalogueIcon name={icon} fallback={t('Choose icon')} />}>
+          {(close) => <IconPicker value={icon} onClose={close} onPick={(name) => { setPickedIcon(name); close() }} />}
+        </Menu>
+        <Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} className="min-w-0 flex-1" data-goal-title />
+      </div>
     </Field>
   )
 }
