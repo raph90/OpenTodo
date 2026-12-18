@@ -7,7 +7,7 @@ import { currentLocale, t } from '../../lib/i18n'
 import { deleteStat } from '../../lib/statActions'
 import type { Effect } from '../../lib/types'
 import { bandBounds } from '../../lib/statLevel'
-import { Button, EmptyState, MenuItem, PageBody, PageHeader } from '../../ui'
+import { Button, Dialog, EmptyState, MenuItem, PageBody, PageHeader } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
@@ -57,6 +57,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
   back: { label: string; onClick: () => void }
 }) {
   const [editing, setEditing] = useState(false)
+  const [effectsTrigger, setEffectsTrigger] = useState<HTMLButtonElement | null>(null)
   const { stat, summary: s, levels } = view
   const id = stat.id
   const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id)
@@ -91,9 +92,19 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
       </section>}
 
       {stat.kind === 'composite' && <Members view={view} stats={stats} sources={sources} effects={allEffects} />}
-      {(stat.kind === 'effort' || view.measured?.read === 'estimate') && <section className="mb-6" aria-labelledby="stat-effects">
-        <h2 id="stat-effects" className="mb-2 text-meta font-medium text-muted">{view.measured ? t('Held by') : t('Effects')}</h2>
-        <StatEffectsEditor statId={stat.id} effects={view.measured ? view.effects : effects} holding={!!view.measured} sources={sources} />
+      {stat.kind === 'effort' && (
+        <div className="mb-6">
+          <Button variant="secondary" aria-haspopup="dialog" onClick={(e) => setEffectsTrigger(e.currentTarget)}>{t('Effects')}</Button>
+          {effectsTrigger && (
+            <Dialog title={t('Effects')} size="lg" placement="sheet" trigger={effectsTrigger} onClose={() => setEffectsTrigger(null)}>
+              <StatEffectsEditor statId={id} effects={effects} sources={sources} />
+            </Dialog>
+          )}
+        </div>
+      )}
+      {view.measured?.read === 'estimate' && <section className="mb-6" aria-labelledby="stat-effects">
+        <h2 id="stat-effects" className="mb-2 text-meta font-medium text-muted">{t('Held by')}</h2>
+        <StatEffectsEditor statId={id} effects={view.effects} holding sources={sources} />
       </section>}
       <ReadingHistory view={view} sources={sources} />
 
