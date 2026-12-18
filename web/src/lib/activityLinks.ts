@@ -91,7 +91,7 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[]): Promise<ProposedChange[]> {
+export async function linkedChanges(changes: ProposedChange[], targets?: Effect[]): Promise<ProposedChange[]> {
   const extra: Change[] = []
   const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {
@@ -100,7 +100,7 @@ export async function linkedChanges(changes: ProposedChange[]): Promise<Proposed
     const after = { ...before, ...patch, id: entityId } as Task
     if (done(before) === done(after)) continue
     const source = after.series_id ?? entityId
-    const links = await db.effects.where('source_id').equals(source).toArray()
+    const links = targets ? targets.filter((e) => e.source_id === source) : await db.effects.where('source_id').equals(source).toArray()
     const now = Date.now()
     const date = after.occurrence_date ?? after.due?.date
     for (const e of links) {
@@ -195,36 +195,50 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
   const sources = new Set([...days.values()].map((day) => day.id))
   const links = (await db.effects.where('source_id').anyOf([...sources]).toArray()).filter(active)
   for (const { id, date, ts } of days.values()) {
-    const targets = links.filter((e) => e.source_id === id && e.created_at <= ts)
+    let targets = links.filter((e) => e.source_id === id && e.created_at <= ts)
     if (!targets.length) continue
     const series = await db.tasks.get(id)
     if (!series || !isOpenHabit(series) || series.project_id || isGraduated(series)) continue
     const record = await db.tasks.get(occurrenceId(id, date))
     const times = habitTimesOf(series, [])
     let full: boolean
+    let restore = false
     if (habitGoal(series)) {
       const rows = (await db.habitTallies.where('series_id').equals(id).toArray()).filter((t) => t.date === date)
       if (rows.length < 2) continue
       const live = rows.filter((t) => !t.deleted_at && t.count > 0)
       full = live.reduce((sum, t) => sum + t.count, 0) >= habitGoal(series)
-      if (full && live.length < 2) continue
+      // One device may now hold the full amount after another withdrew its step.
+      restore = full && live.length === 1
     } else if (hasInstances(series, times)) {
       const rows = await db.habitInstances.where('series_id').equals(id).toArray()
       full = dayInstances(id, date, times, rows).every((i) => i.state === 'done' || i.state === 'tiny')
     } else continue
     if (full === done(record) || (record?.skipped && !record.deleted_at)) continue
-    if (!full) {
-      // Only take back a check-in written together with its generated serving.
-      const completed = record?._clock.completed_at
+    if (!full || restore) {
+      // Match the writes that completed or cleared the day. A reverse check-in
+      // has no serving to restore, and a link added later must not backfill.
+      if (restore && (!record?.deleted_at || !record.completed_at)) continue
+      const clock = restore ? record?._clock.deleted_at : record?._clock.completed_at
       const entries = await db.habitTallies.bulkGet(targets.map((e) => tallyId(e.target_id, date, `habit:${id}`)))
-      if (!completed || !entries.some((t) => t && !t.deleted_at && t._clock.created_at?.ts === completed.ts && t._clock.created_at.device === completed.device)) continue
-      changes.push(...(planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), today) ?? []))
+      targets = targets.filter((_, i) => {
+        const t = entries[i]
+        if (!t || !!t.deleted_at !== restore) return false
+        const written = restore ? t._clock.deleted_at : t._clock.created_at
+        return clock && written?.ts === clock.ts && written.device === clock.device
+      })
+    }
+    if (!full) {
+      if (!targets.length) continue
+      const clear = planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), today)
+      if (clear) changes.push(...await linkedChanges(clear))
       continue
     }
     const rows = await lineageRows(id)
     // A regular check-in rolls an overdue occurrence to today, not the day that synced.
     const log = date === today && planLog(series, rows, date, 'done', '', Date.now(), today)
-    changes.push(...(Array.isArray(log) ? log : planPastDay(series, rows, date, 'done', Date.now(), today) ?? []))
+    const checkIn = Array.isArray(log) ? log : planPastDay(series, rows, date, 'done', Date.now(), today)
+    if (checkIn) changes.push(...await linkedChanges(checkIn, targets))
   }
   return changes
 }

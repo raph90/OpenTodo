@@ -63,6 +63,49 @@ it('applies a reviewed assistant check-in without adding a second serving', asyn
   expect((await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBeTruthy()
 })
 
+it.each([false, true])('keeps the winning habit serving when the other device undoes (final day: %s)', async (final) => {
+  if (final) await updateTask(habit, { recurrence: `every day until ${today}` })
+  const id = final ? habit : occurrenceId(habit, today)
+  const original = db.name
+  const base = await db.outbox.toArray()
+  const result = await changeAmount(habit, { add: 2 }, { today })
+  useDatabase(`winning-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await changeAmount(habit, { add: 2 }, { today })
+  const winner = await db.outbox.toArray()
+  useDatabase(original)
+  resetDeviceId()
+  await applyOps(winner)
+  await undoBatch(result!.entry.id)
+  expect((await db.tasks.get(id))?.completed_at).toBeTruthy()
+  expect(await total(habit)).toBe(2)
+  expect(await total(activity)).toBe(3)
+})
+
+it.each([false, true])('restores a split day with one remaining full tally (reverse check-in: %s)', async (reverse) => {
+  await link(reverse)
+  const other = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(other)
+  if (reverse) await logActivity(activity, { add: 5 }, { today })
+  else await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(activity)).toBe(reverse ? 5 : 3)
+  await changeAmount(habit, { add: -1 }, { today })
+  expect(await total(activity)).toBe(reverse ? 5 : 0)
+  const later = await createActivity({ title: 'Walk', serving: 1, unit: 'km' })
+  await mutateMany(activityLinks.activityEdits(habit, [{ id: later, reverse: false }]))
+  const increment = { ...other[3], id: 'increment', value: 2, ts: other[3].ts + 1 }
+  await applyOps([increment])
+  await applyOps([increment])
+  expect(await total(habit)).toBe(2)
+  expect(await db.tasks.get(occurrenceId(habit, today))).toMatchObject({ completed_at: expect.any(Number), deleted_at: null })
+  expect(await total(activity)).toBe(reverse ? 5 : 3)
+  expect(await total(later)).toBe(0)
+})
+
 it('retracts a serving after unlinking a habit without changing manual logs', async () => {
   await logActivity(activity, { add: 5 }, { today })
   await changeAmount(habit, { add: 2 }, { today })

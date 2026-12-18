@@ -305,6 +305,12 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     let source: string | undefined
     if (inv.entity === 'habit_tally' && typeof row?.device === 'string') {
       source = /^(?:task|check-in):(.+)$/.exec(row.device)?.[1]
+      if (row.device.startsWith('habit:') && typeof row.date === 'string') {
+        const series = row.device.slice('habit:'.length)
+        const day = occurrenceId(series, row.date)
+        // The final day completes the series itself instead of creating an occurrence.
+        source = src.clocks.some((c) => c.entity === 'task' && c.entityId === day && c.field === 'completed_at') ? day : series
+      }
     } else if (inv.entity === 'task' && 'completed_at' in inv.patch && 'deleted_at' in inv.patch && row && isRecordId(inv.entityId, row)) {
       source = inv.entityId
     }

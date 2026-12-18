@@ -292,7 +292,7 @@ async function reconcileLinks(ops: Op[], hasMore?: boolean) {
   // A correction must not slip between reading a split goal and writing its serving.
   await withTallyLock(async () => {
     const merged = await mergedHabitDays(touched)
-    if (merged.length) await mutateMany(await linkedChanges(merged), { linksPlanned: true })
+    if (merged.length) await mutateMany(merged, { linksPlanned: true })
   })
   if (pending.length) await db.meta.delete(key)
 }
