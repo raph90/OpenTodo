@@ -52,6 +52,14 @@ it.each(['direct', 'undoable'])('keeps an increment queued behind a %s linked co
   expect(await total(activity)).toBe(3)
 })
 
+it('finishes a pending increment before a recurring completion fills the goal', async () => {
+  await updateTask(task, { recurrence: 'every day', due: { date: today } })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  await Promise.all([changeAmount(habit, { add: 1 }, { today }), completeTask(task, { now, today })])
+  expect(await total(habit)).toBe(3)
+  expect(await total(activity)).toBe(3)
+})
+
 it('retracts the original serving after changing the activity link', async () => {
   const replacement = await createActivity({ title: 'Run', serving: 1, unit: 'km' })
   await logActivity(activity, { add: 2 }, { today })

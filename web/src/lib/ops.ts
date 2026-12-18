@@ -1,6 +1,7 @@
 // Every local mutation becomes field-level ops that are applied to IndexedDB
 // immediately (optimistic, offline-safe) and queued for the server.
 import { linkedChanges, linkTouches, mergedHabitDays, withCompletionLock, type LinkTouch } from './activityLinks'
+import { withTallyLock } from './tallyLock'
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { db, entityTables, getMeta, localEpoch, setMeta, tableOf, type EntityRow, type OutboxOp } from './db'
 import { dueToInstant, hhmmOf, logicalToday, todayISO } from './dates'
@@ -1476,7 +1477,8 @@ export async function completeTask(id: string, opts: { now?: number; today?: str
   const members = pid ? memberSet(await db.memberships.get(pid)) : undefined
   let recordId: string | null = null
   let plain = false
-  await db.transaction('rw', mutationTables(), async () => {
+  // A pending amount edit can already have read the tally before this transaction.
+  await withTallyLock(() => db.transaction('rw', mutationTables(), async () => {
     const series = await db.tasks.get(id)
     const rule = seriesRule(series)
     if (!series || !rule) {
@@ -1493,7 +1495,7 @@ export async function completeTask(id: string, opts: { now?: number; today?: str
     // A recurring checklist starts again (recurring-checklists D1): in the same batch, one Undo.
     const reopen = series.reopen_subtasks ? planReopenSubtasks(id, await liveSubtree(id)) : []
     await mutateMany([...plan.changes, ...reopen, ...stops])
-  })
+  }))
   if (plain) await completePlain(id, now, stops)
   return recordId
 }
