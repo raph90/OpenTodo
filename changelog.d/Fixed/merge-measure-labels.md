@@ -1,0 +1,1 @@
+- **Measures keep their category when you merge labels.** Measures now get the label you keep, just like tasks. One Undo restores the original labels on both.
