@@ -237,7 +237,8 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
     let targets = links.filter((e) => e.source_id === id && e.created_at <= ts)
     if (!targets.length) continue
     const series = await db.tasks.get(id)
-    if (!series || !isOpenHabit(series) || series.project_id || isGraduated(series)) continue
+    if (!series || !isOpenHabit(series) || isGraduated(series)) continue
+    if (series.project_id && await db.memberships.get(series.project_id)) continue
     const record = await db.tasks.get(occurrenceId(id, date))
     const times = habitTimesOf(series, [])
     let full: boolean
