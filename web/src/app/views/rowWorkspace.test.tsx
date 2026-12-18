@@ -5,8 +5,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from '../../lib/db'
-import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
-import { createView } from '../../lib/views'
+import { createProject, createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { createView, updateView } from '../../lib/views'
 import { switchTo } from '../../lib/workspaces'
 import type { Workspace } from '../../lib/types'
 import { click, render, waitFor } from '../../ui/test-utils'
@@ -25,6 +25,27 @@ const panel = () => document.querySelector('[data-display-panel]') as HTMLElemen
 const chips = (root: ParentNode) => [...root.querySelectorAll('[data-task-id] [data-row-workspace]')].map((x) => x.textContent?.trim())
 
 describe('Workspace on rows', () => {
+  it('shows the local habit’s workspace but not its hidden project or estimate', async () => {
+    await db.workspaces.bulkPut([ws('w-home', 'Home', true), ws('w-work', 'Work', false)])
+    await switchTo('w-work')
+    const project = await createProject({ name: 'Office' })
+    const habit = await createTask({ title: 'Stretch', project_id: project, estimate_minutes: 15, due: { date: '2026-12-09' }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    const id = await createView({ name: 'Both', query: '(workspace: Home | workspace: Work) & habit', group_by: 'none', hidden_props: ['project', 'estimate', '+workspace'] })
+    const r = await render(<SavedViewRoute id={id} />)
+    try {
+      const row = () => r.container.querySelector(`[data-task-id="${habit}"]`)
+      await waitFor(() => !!row()?.querySelector('[data-entry-check]'))
+      expect(chips(r.container)).toEqual(['Work'])
+      expect(row()?.textContent).not.toContain('Office')
+      expect(row()?.querySelector('[data-estimate], [data-fact="estimate"]')).toBeNull()
+      await updateView(id, { hidden_props: [] })
+      await waitFor(() => !!row()?.querySelector('[data-estimate], [data-fact="estimate"]'))
+      expect(row()?.textContent).toContain('Office')
+      expect(chips(r.container)).toEqual([])
+    } finally { await r.unmount() }
+  })
+
   it('offers habit controls only where the current workspace can open the habit', async () => {
     await db.workspaces.bulkPut([ws('w-home', 'Home', true), ws('w-work', 'Work', false)])
     const ids: string[] = []
