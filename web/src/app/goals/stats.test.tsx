@@ -15,6 +15,7 @@ import { useHelpRequest } from '../../lib/helpRequest'
 import { mutate, mutateMany, resetDeviceId } from '../../lib/ops'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
+import * as stats from '../../lib/statViews'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
 import { navigate } from '../router'
@@ -39,6 +40,7 @@ beforeEach(async () => {
   await setHabitsOn(true)
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -58,6 +60,18 @@ const searchSource = async (text: string) => {
   await type(field!, text)
   return field!
 }
+
+it.each(['goal', 'measure', 'disabled list', 'disabled stat'])('skips stat history on %s even when Stats is the default', async (page) => {
+  const stat = await createStat({ title: 'Focus' })
+  if (page.startsWith('disabled')) await setGoalsOn(false)
+  const id = page === 'goal' ? await createGoal({ title: 'Read', start_date: null, target_date: null }) : undefined
+  const measure = page === 'measure' ? await createMeasure({ title: 'Pages', kind: 'read', unit: '', format: 'number', places: 0, direction: 'up' }) : undefined
+  const views = vi.spyOn(stats, 'statViews')
+  const r = await render(<GoalsScreen id={id} measure={measure} stat={page === 'disabled stat' ? stat : undefined} />)
+  await waitFor(() => !!q(id ? '[data-goal-page]' : measure ? '[data-measure-page]' : '[data-goals-off]'), page)
+  await r.unmount()
+  expect(views).not.toHaveBeenCalled()
+})
 
 it('names the kind of each source when a project and task share a title', async () => {
   const stat = await createStat({ title: 'Focus' })

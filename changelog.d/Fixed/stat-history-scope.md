@@ -1,0 +1,1 @@
+- **Skip unused stat history.** Opening a goal or measure no longer requests weekly stat history just because Stats was the last tab. Turning off “Goals and stats” skips that request too.
