@@ -18,7 +18,7 @@ import { resetPanel } from './panel'
 import { estimateFocus } from './signals'
 import { resetTaskPage } from './taskPage.testkit'
 import { TaskPage } from './TaskPage'
-import { parseRoute } from './router'
+import { navigate, parseRoute } from './router'
 
 const DAY = '2026-10-14'
 const y = (minutes: number) => minutes * DEFAULT_SCALE
@@ -103,9 +103,13 @@ describe('an untimed habit in the calendar', () => {
     await r.unmount()
   })
 
-  it('opens the task estimate for a placement with e but never places the series with p', async () => {
+  it.each([
+    ['day', 'Close'], ['day', 'Back'], ['day', 'Escape'],
+    ['week', 'Close'], ['week', 'Back'], ['week', 'Escape'],
+  ] as const)('returns to %s on %s after e edits a placed habit’s estimate', async (mode, exit) => {
     const id = await placed()
-    const r = await render(<CalendarView mode="week" />)
+    navigate({ view: mode, date: DAY })
+    const r = await render(<CalendarView mode={mode} />)
     const block = () => r.container.querySelector(`[data-block="${id}"]`)
     await waitFor(() => !!block())
     await click(block()!)
@@ -120,6 +124,12 @@ describe('an untimed habit in the calendar', () => {
     await click(preset()!)
     await waitFor(async () => (await getTask(id))?.estimate_minutes === 60, 'the saved estimate')
     expect((await getTask(id))?.due).toEqual({ date: '2026-10-13' })
+    await key(preset()!, 'Escape')
+    await waitFor(() => !preset(), 'the estimate editor closes')
+    if (exit === 'Close') await click(page.container.querySelector('[data-task-close]')!)
+    else if (exit === 'Back') await act(async () => history.back())
+    else await key(document.body, 'Escape')
+    await waitFor(() => location.pathname === `/${mode}/${DAY}`, 'the original calendar date')
     await page.unmount()
   })
 
