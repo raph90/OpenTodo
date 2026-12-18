@@ -20,6 +20,7 @@ import { showTaskDialog } from './taskDialogs'
 import { useFeature } from '../../lib/features'
 import { openConnections, useConnected } from '../signals'
 import type { TaskDetailModel } from './useTaskDetail'
+import type { TaskPathCrumb } from './TaskPath'
 
 /**
  * The phone page's stepping (phone-calm D2): the place in the list and the two steps, and whether this
@@ -27,7 +28,9 @@ import type { TaskDetailModel } from './useTaskDetail'
  */
 export interface TaskMenuStep { position: string; hasPrev: boolean; hasNext: boolean; onStep: (step: 1 | -1) => void; arrows: boolean; onArrows: (on: boolean) => void }
 
-export function TaskActionsMenu({ m, page, readOnly, onOpen, step }: { m: TaskDetailModel; page: boolean; readOnly: boolean; onOpen?: (id: string) => void; step?: TaskMenuStep }) {
+export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }: {
+  m: TaskDetailModel; page: boolean; readOnly: boolean; onOpen?: (id: string) => void; step?: TaskMenuStep; projectLink?: TaskPathCrumb
+}) {
   const { task, parent, series } = m
   const connected = useConnected('task', task?.id)
   const habits = useHabitsEnabled()
@@ -46,7 +49,9 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step }: { m: TaskDe
       {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => navigate({ view: 'task', id: task.id })} />}
       {/* What links with the task (notes-graph D3), offered while something does. */}
       {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id)} data-show-connections />}
-      {parent && <MenuItem label={t('Open parent task')} icon="corner-down-right" onSelect={() => onOpen?.(parent.id)} />}
+      {projectLink && <MenuItem label={t('Open project')} icon="folder" description={projectLink.label} onSelect={projectLink.onClick} />}
+      {parent && !parent.deleted_at && <MenuItem label={t('Open parent task')} icon="corner-down-right"
+        description={page ? parent.title || t('Untitled') : undefined} onSelect={() => onOpen?.(parent.id)} />}
       {series && <MenuItem label={t('Open recurring task')} icon="repeat" onSelect={() => onOpen?.(series.id)} />}
       {/* A frame later, once the menu gave focus back to its button: the dialog returns it there on close. */}
       <MenuItem label={t('Version history')} icon="history" onSelect={() => requestAnimationFrame(() => showTaskDialog(task.id, 'history'))} data-open-history />
