@@ -11,7 +11,7 @@ order: 55
 
 <picture><source srcset="images/goal-stats-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/goal-stats-light.webp" alt="The Stats tab: Nutrition 59, OK, up 4; Cardio fitness 47, OK, up 2; Focus 38, Bad; each with a small line of its last weeks."></picture>
 
-Open **Goals → Stats** to track an area of life over time. Choose **New stat**, pick a kind and give it a name. You can edit the name, colour, icon and band boundaries later. The kind stays fixed.
+Open **Goals and stats → Stats** to track an area of life over time. Choose **New stat**, pick a kind and give it a name. You can edit the name, colour, icon and band boundaries later. The kind stays fixed.
 
 ## Effort stats
 
