@@ -418,8 +418,8 @@ export function strengthAlpha(f: number): number {
  * Streak and the forgiving measure of a habit (habits-home D4). Null when the task
  * cannot be measured: no calendar rule or no current occurrence. A skipped record
  * keeps the chain without extending it; a scheduled day before the current
- * occurrence without a record ends it; the current occurrence is pending and never
- * breaks it. A tiny day counts as done. A split series is measured over its lineage
+ * occurrence without a record ends it; only an explicit failure breaks it on the
+ * current occurrence. A tiny day counts as done. A split series is measured over its lineage
  * as one series (series-split D5).
  */
 export function habitStats(series: Task, tasks: Iterable<Task>, today: string, opts?: HabitOptions): HabitStats | null {
@@ -445,9 +445,10 @@ export function habitStats(series: Task, tasks: Iterable<Task>, today: string, o
     if (breaks(r)) break
     if (kept(r)) current++
   }
-  // A concurrent completion on another device can leave a record on the current day.
+  // A past-day edit or concurrent check-in can leave a record on the series' due date.
   const own = records.get(dueDate)
-  if (kept(own)) current++
+  if (own === 'failed') current = 0
+  else if (kept(own)) current++
   best = Math.max(best, current)
   // Kept: the last seven scheduled dates before the current occurrence.
   const last = past.slice(-7)
