@@ -20,7 +20,7 @@ import { indentStep } from '../task-list/dropDepth'
 import { t } from '../../lib/i18n'
 import { projectGroupPlacement, type DragDepth } from '../task-list/projectGroupPlacement'
 import { inlineDelta } from '../../lib/direction'
-import { coarsePrimary } from '../task-list/rowHold'
+import { coarsePrimary, holdMenuOf } from '../task-list/rowHold'
 
 /** A row of the view: its key is `<group key>:<task id>` (a task may be in several groups). */
 export interface ViewRow {
@@ -69,6 +69,7 @@ export function useViewOrderDrag(host: OrderHost | null, rows: readonly ViewRow[
   const startDrag = useCallback((e: React.PointerEvent<HTMLElement>, key: string, task: Task) => {
     if (!host) return
     const el = e.currentTarget
+    const habitMenu = holdMenuOf(el)
     const group = groupOfKey(key)
     const start = latest.current.opts.projectGroups?.depthOf(key) ?? 0
     const step = indentStep(el.closest('li') ?? el)
@@ -84,8 +85,8 @@ export function useViewOrderDrag(host: OrderHost | null, rows: readonly ViewRow[
       onStart: () => setDraggingKey(key),
       onHoldChange: (held) => el.toggleAttribute('data-touch-hold', held),
       // A finger's hold ticks the row (hold-to-select); the release then opens no menu.
-      onHold: coarsePrimary() ? latest.current.opts.holdSelect?.(task) : undefined,
-      onHoldRelease: (x, y) => latest.current.opts.openRowMenu(task, x, y, el),
+      onHold: !habitMenu && coarsePrimary() ? latest.current.opts.holdSelect?.(task) : undefined,
+      onHoldRelease: (x, y) => habitMenu ? habitMenu(x, y, el) : latest.current.opts.openRowMenu(task, x, y, el),
       onMove: (target, x, y) => {
         const k = target?.startsWith('vrow:') ? target.slice('vrow:'.length) : null
         if (!k || k === key) return show(null)

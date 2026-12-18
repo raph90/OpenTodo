@@ -106,11 +106,11 @@ export function SavedViewView({ view, data }: { view: View; data: ViewData }) {
   const boardColor = useColorBy(BOARD_COLOR_BY_KEY)
   const display: ViewDisplay = { layout: shown.layout, groupBy: opts.groupBy, sortBy: opts.sortBy, sortDir: opts.sortDir, showCompleted: shown.showCompleted, hidden: shown.hidden, rowLayout: rowLayoutOf(view.row_layout, account), cardNotes: shown.cardNotes,
     ...(shown.layout === 'list' ? { subtasks: shown.nested } : {}) }
-  const result = useMemo(() => runView(view, ctx), [view, ctx])
+  const facts = useRowFacts(tasks, projects, labels, ctx.today, display.layout)
+  const { projectMap, visibleMatches } = facts
+  const result = useMemo(() => runView(view, ctx, visibleMatches), [view, ctx, visibleMatches])
   // The view's rows are on screen (performance-10k D4): once per view opened.
   useEffect(() => { perfMark(LIST_READY, { view: 'view' }) }, [view.id])
-  const facts = useRowFacts(tasks, projects, labels, ctx.today)
-  const { projectMap } = facts
 
   // ---- query editing: the input holds a draft; Enter (or Save) confirms it ----
   const [draft, setDraft] = useState(view.query)
@@ -129,9 +129,9 @@ export function SavedViewView({ view, data }: { view: View; data: ViewData }) {
   const draftCount = useMemo(() => {
     if (!filterOpen) return null
     if (!dirty) return result.ok ? result.tasks.length : null
-    const r = runView({ ...view, query: draft }, ctx)
+    const r = runView({ ...view, query: draft }, ctx, visibleMatches)
     return r.ok ? r.tasks.length : null
-  }, [filterOpen, dirty, draft, view, ctx, result])
+  }, [filterOpen, dirty, draft, view, ctx, result, visibleMatches])
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const focusQuery = () => {
