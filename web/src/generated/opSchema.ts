@@ -1576,6 +1576,7 @@ export interface GoalMetricEntryFields {
  */
 export interface MeasureFields {
   title?: string
+  labels?: string[]
   unit?: string
   icon?: string | null
   direction?: string
@@ -1861,7 +1862,7 @@ export const OP_DEFAULTS = {
     goal_id: '', date: null, value: 0, note: '', measure_id: null, mode: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalMetricEntry, 'id' | '_clock'>,
   measure: {
-    title: '', unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,
+    title: '', labels: [], unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Measure, 'id' | '_clock'>,
   effect: {
     source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0, preset: null,
