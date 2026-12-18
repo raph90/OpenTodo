@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 import { createActivity, logActivity } from './activityActions'
 import { dayTotals } from './activities'
+import { applyChanges } from './assistant'
 import { db, useDatabase } from './db'
 import { changeAmount } from './habitActions'
 import { checkInInstance } from './habitInstanceActions'
@@ -48,6 +49,25 @@ it('completes the remaining amount without echoing the log and undoes the batch'
   await undoBatch(log!.entry.id)
   expect(await total(habit)).toBe(1)
   expect(await total(activity)).toBe(0)
+})
+
+it('applies a reviewed assistant check-in without adding a second serving', async () => {
+  await link(true)
+  await applyChanges([
+    { entity: 'habit_tally', entityId: 'logged', create: true, patch: { series_id: activity, date: today, device: 'assistant', count: 4 } },
+    { entity: 'task', entityId: occurrenceId(habit, today), create: true, patch: { series_id: habit, occurrence_date: today, completed_at: Date.now() } },
+  ])
+  expect(await total(activity)).toBe(4)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBeTruthy()
+})
+
+it('retracts a serving after unlinking a habit without changing manual logs', async () => {
+  await logActivity(activity, { add: 5 }, { today })
+  await changeAmount(habit, { add: 2 }, { today })
+  expect(await total(activity)).toBe(8)
+  await mutateMany([{ entity: 'effect', entityId: 'link', patch: { deleted_at: Date.now() } }])
+  await changeAmount(habit, { exact: 1 }, { today })
+  expect(await total(activity)).toBe(5)
 })
 
 it('reconciles an amount goal split across devices once on replay', async () => {

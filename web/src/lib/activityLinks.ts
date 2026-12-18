@@ -94,13 +94,16 @@ export async function linkedChanges(changes: ProposedChange[], device: string): 
     const now = Date.now()
     const date = after.occurrence_date ?? after.due?.date
     for (const e of links) {
-      if (active(e) && date) extra.push(...await serving(e, date, done(after), now, `habit:${source}`))
+      if (e.source_kind === 'habit' && e.target_kind === 'activity' && date && (!e.deleted_at || !done(after))) {
+        extra.push(...await serving(e, date, done(after), now, `habit:${source}`))
+      }
       if (e.source_kind !== 'task' || e.target_kind !== 'activity' || after.habit || !('completed_at' in patch)) continue
       const key = `task:${entityId}`
       if (!done(after)) {
-        const entries = await db.habitTallies.where('series_id').equals(e.target_id).toArray()
+        // The link may now point to a different activity than the original completion.
+        const entries = await db.habitTallies.filter((row) => row.device === key && !row.deleted_at).toArray()
         for (const row of entries) {
-          if (row.device === key && !row.deleted_at) extra.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: now } })
+          extra.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: now } })
         }
       } else if (!e.deleted_at) {
         const day = logicalDay(after.completed_at!)

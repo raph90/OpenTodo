@@ -41,6 +41,17 @@ it.each([false, true])('records one serving and respects reverse opt-in %s throu
   expect(await total(activity)).toBe(2)
 })
 
+it('retracts the original serving after changing the activity link', async () => {
+  const replacement = await createActivity({ title: 'Run', serving: 1, unit: 'km' })
+  await logActivity(activity, { add: 2 }, { today })
+  await completeTask(task, { now, today })
+  expect(await total(activity)).toBe(5)
+  await mutateMany([{ entity: 'effect', entityId: `link-${task}`, patch: { target_id: replacement } }])
+  await completeUndoable(task, false)
+  expect(await total(activity)).toBe(2)
+  expect(await total(replacement)).toBe(0)
+})
+
 it('keeps distinct occurrences on the same completion day', async () => {
   await updateTask(task, { recurrence: 'every day', due: { date: today } })
   await completeTask(task, { now, today })
