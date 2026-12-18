@@ -33,6 +33,21 @@ async function seed() {
 const mount = () => render(<GoalsSidebar route={{ view: 'goals' }} collapsed={false} />)
 
 describe('goals tree in the sidebar', () => {
+  it('puts tab links above Active goals and highlights the remembered tab', async () => {
+    localStorage.setItem('ot.goals.tab', 'measures')
+    const r = await mount()
+    const links = [...document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')]
+    expect(links.map((el) => el.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
+    expect(links[2].getAttribute('aria-current')).toBe('page')
+    expect(links[2].compareDocumentPosition(document.querySelector('[data-sidebar-new-goal]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await click(links[0])
+    expect(location.pathname).toBe('/goals/stats')
+    await r.unmount()
+    const again = await mount()
+    expect(document.querySelector('nav [aria-current="page"]')?.textContent).toBe('Stats')
+    await again.unmount()
+  })
+
   it('nests subgoals under their parent', async () => {
     const { a, b } = await seed()
     await mount()

@@ -12,6 +12,8 @@ order: 51
 
 **Goals and stats** opens on **Stats** the first time. After that, each device remembers the last tab you chose.
 
+Choose **Stats**, **Goals** or **Measures** above **Active goals** in the sidebar or phone drawer to open that tab directly.
+
 | You want to… | Use | For example |
 |---|---|---|
 | reach something, often by a date | a [goal](goals.md) | Run a 10K by June; save £3,000 this year |

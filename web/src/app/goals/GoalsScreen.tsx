@@ -1,7 +1,7 @@
 // The Goals screen (OpenSpec change goals): lists active goals with progress,
 // dates and on-pace status, plus a folded Completed group; /goals/<id> opens GoalPage.
 import { type ReactNode, useState } from 'react'
-import { createPersistedStore, createStoredValue } from '../../lib/deviceStorage'
+import { createPersistedStore } from '../../lib/deviceStorage'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, IconButton, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery } from '../../ui'
@@ -21,10 +21,8 @@ import { MEASURE_PERIODS, MeasuresTab, periodName, storedPeriod } from './Measur
 import { StatForm } from './StatForm'
 import { StatPage } from './StatPage'
 import { StatsTab } from './StatsTab'
+import { goalsTabs, selectGoalsTab, useGoalsTab } from './goalsTabs'
 
-type GoalsTab = 'goals' | 'measures' | 'stats'
-// The tab and the space's period (Measures and Stats) are remembered on the device (measures D6, stats D4).
-const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', { parse: (raw) => (raw === 'measures' || raw === 'goals' ? raw : 'stats'), serialize: (v) => v })
 const scoreOrder = createPersistedStore('statScoreOrder', 'ot.stats-score-order', {
   parse: (raw) => raw === 'score', serialize: (on) => on ? 'score' : null,
 })
@@ -42,11 +40,10 @@ export function GoalsOff() {
 export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?: string; tab?: 'measures' | 'stats'; measure?: string; stat?: string } = {}) {
   const on = useGoalsEnabled()
   const today = useToday()
-  const stored = storedTab.use()
+  const tab = useGoalsTab(routeTab)
   const weeks = storedPeriod.use()
   const sortByScore = scoreOrder.use()
   const phone = !useMediaQuery('(min-width: 48rem)')
-  const tab: GoalsTab = routeTab ?? stored
   const model = useGoalsModel(today, stat || tab === 'stats' ? weeks : undefined)
   const [creating, setCreating] = useState(false)
   const [creatingMeasure, setCreatingMeasure] = useState(false)
@@ -84,12 +81,8 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
   if (stat) return <StatPage key={stat} id={stat} model={model} stats={model.statViews} today={today} weeks={weeks} />
   if (id) return <GoalPage key={id} id={id} />
 
-  const switchTab = (next: GoalsTab) => {
-    storedTab.set(next)
-    navigate(next === 'goals' ? { view: 'goals' } : { view: 'goals', tab: next })
-  }
   // The tab switch stands in the header's actions, so the chrome keeps its two rows (measures D6).
-  const tabs = <SegmentedControl label={t('Goals and stats')} value={tab} onChange={switchTab} options={[{ id: 'stats', label: t('Stats') }, { id: 'goals', label: t('Goals') }, { id: 'measures', label: t('Measures') }]} />
+  const tabs = <SegmentedControl label={t('Goals and stats')} value={tab} onChange={selectGoalsTab} options={goalsTabs()} />
   // Measures and Stats share the period (stats D4).
   const periods = MEASURE_PERIODS.map((w) => (
     <MenuItem key={w} label={t('Change over {period}', { period: periodName(w) })} checked={w === weeks} radio onSelect={() => storedPeriod.set(w)} />

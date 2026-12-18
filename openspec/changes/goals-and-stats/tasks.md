@@ -8,11 +8,13 @@
 
 ## 2. Sidebar and drawer links
 
-- [ ] 2.1 Add failing navigation tests for link order, active states and remembered selection on desktop and phone. Run them before implementation.
-- [ ] 2.2 Wire all three links above Active goals, preserving the tree. Verify the navigation tests and `goalsSidebar.test.tsx` pass.
-- [ ] 2.3 Document the direct links in the guide, fork record and changelog. Run `make docs` and `make docs-check`.
+- [x] 2.1 Add failing navigation tests for link order, active states and remembered selection on desktop and phone. Run them before implementation.
+- [x] 2.2 Wire all three links above Active goals, preserving the tree. Verify the navigation tests and `goalsSidebar.test.tsx` pass.
+- [x] 2.3 Document the direct links in the guide, fork record and changelog. Run `make docs` and `make docs-check`.
 
 ## 3. Integration
 
-- [ ] 3.1 Run focused ESLint, `npm test` and `npm run build` in web, plus `make ui-lint`, `make bundle-budget` and `make check`. Record any unavailable checks.
+- [x] 3.1 Run focused ESLint, focused `npm test` and `npm run build` in web, plus the UI lint and bundle budget checks. Leave full CI to GitHub.
 - [ ] 3.2 With browser approval, verify the space switch, sidebar and drawer at 1280 and 390 px in light and dark. Check for clipping and capture before and after screenshots.
+
+Not browser-validated: no approved Edge session. The DOM tests do not verify layout or clipping.

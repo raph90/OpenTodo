@@ -1,1 +1,1 @@
-- **Goals and stats.** The renamed space opens on Stats the first time, then remembers the last tab you chose on each device.
+- **Goals and stats.** The renamed space opens on Stats the first time, then remembers the last tab you chose on each device. Open Stats, Goals or Measures directly from the sidebar or phone drawer.
