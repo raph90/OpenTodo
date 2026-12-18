@@ -1,0 +1,208 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, expect, it, vi } from 'vitest'
+import * as activityLinks from './activityLinks'
+import { createActivity, logActivity } from './activityActions'
+import { dayTotals } from './activities'
+import { applyChanges } from './assistant'
+import { db, useDatabase } from './db'
+import { changeAmount } from './habitActions'
+import { checkInInstance } from './habitInstanceActions'
+import { instanceId } from './habitInstances'
+import { occurrenceId } from './ids'
+import { applyOps, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { undoBatch } from './undo'
+
+const today = '2026-10-12'
+let n = 0
+let activity: string, habit: string
+const total = async (id: string) => dayTotals(id, await db.habitTallies.toArray()).get(today) ?? 0
+const link = (reverse: boolean) => mutateMany([{ entity: 'effect', entityId: 'link', patch: {
+  source_kind: 'habit', source_id: habit, target_kind: 'activity', target_id: activity, trigger: reverse ? 'check_in' : '', created_at: 1,
+} }])
+beforeEach(async () => {
+  useDatabase(`links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  activity = await createActivity({ title: 'Gym', serving: 3, unit: 'sets' })
+  habit = await createTask({ title: 'Lift', recurrence: 'every day', due: { date: today } })
+  await updateTask(habit, { habit: true, habit_amount: 2 })
+  await link(false)
+})
+
+it('logs once at the full daily goal and leaves independent entries on correction', async () => {
+  await logActivity(activity, { add: 5 }, { today })
+  expect(await total(habit)).toBe(0)
+  await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(activity)).toBe(5)
+  await changeAmount(habit, { add: 1 }, { today })
+  await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(activity)).toBe(8)
+  await changeAmount(habit, { exact: 1 }, { today })
+  expect(await total(activity)).toBe(5)
+})
+
+it('completes the remaining amount without echoing the log and undoes the batch', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  await link(true)
+  const log = await logActivity(activity, { add: 4 }, { today })
+  expect(await total(activity)).toBe(4)
+  expect(await total(habit)).toBe(2)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBeTruthy()
+  await undoBatch(log!.entry.id)
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(0)
+})
+
+it('applies a reviewed assistant check-in without adding a second serving', async () => {
+  await link(true)
+  await applyChanges([
+    { entity: 'habit_tally', entityId: 'logged', create: true, patch: { series_id: activity, date: today, device: 'assistant', count: 4 } },
+    { entity: 'task', entityId: occurrenceId(habit, today), create: true, patch: { series_id: habit, occurrence_date: today, completed_at: Date.now() } },
+  ])
+  expect(await total(activity)).toBe(4)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBeTruthy()
+})
+
+it.each([false, true])('keeps the winning habit serving when the other device undoes (final day: %s)', async (final) => {
+  if (final) await updateTask(habit, { recurrence: `every day until ${today}` })
+  const id = final ? habit : occurrenceId(habit, today)
+  const original = db.name
+  const base = await db.outbox.toArray()
+  const result = await changeAmount(habit, { add: 2 }, { today })
+  useDatabase(`winning-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await changeAmount(habit, { add: 2 }, { today })
+  const winner = await db.outbox.toArray()
+  useDatabase(original)
+  resetDeviceId()
+  await applyOps(winner)
+  await undoBatch(result!.entry.id)
+  expect((await db.tasks.get(id))?.completed_at).toBeTruthy()
+  expect(await total(habit)).toBe(2)
+  expect(await total(activity)).toBe(3)
+})
+
+it.each([false, true])('restores a split day with one remaining full tally (reverse check-in: %s)', async (reverse) => {
+  await link(reverse)
+  const other = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(other)
+  if (reverse) await logActivity(activity, { add: 5 }, { today })
+  else await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(activity)).toBe(reverse ? 5 : 3)
+  await changeAmount(habit, { add: -1 }, { today })
+  expect(await total(activity)).toBe(reverse ? 5 : 0)
+  const later = await createActivity({ title: 'Walk', serving: 1, unit: 'km' })
+  await mutateMany(activityLinks.activityEdits(habit, [{ id: later, reverse: false }]))
+  const increment = { ...other[3], id: 'increment', value: 2, ts: other[3].ts + 1 }
+  await applyOps([increment])
+  await applyOps([increment])
+  expect(await total(habit)).toBe(2)
+  expect(await db.tasks.get(occurrenceId(habit, today))).toMatchObject({ completed_at: expect.any(Number), deleted_at: null })
+  expect(await total(activity)).toBe(reverse ? 5 : 3)
+  expect(await total(later)).toBe(0)
+})
+
+it('retracts a serving after unlinking a habit without changing manual logs', async () => {
+  await logActivity(activity, { add: 5 }, { today })
+  await changeAmount(habit, { add: 2 }, { today })
+  expect(await total(activity)).toBe(8)
+  await mutateMany([{ entity: 'effect', entityId: 'link', patch: { deleted_at: Date.now() } }])
+  await changeAmount(habit, { exact: 1 }, { today })
+  expect(await total(activity)).toBe(5)
+})
+
+it.each(['count', 'deleted_at'])('reconciles a split goal on replay and after correcting %s', async (field) => {
+  await logActivity(activity, { add: 5 }, { today })
+  await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops)
+  await applyOps(ops)
+  expect(await total(activity)).toBe(8)
+  const correction = { ...ops[3], id: 'correction', field, value: field === 'count' ? 0 : Date.now(), ts: ops[3].ts + 1 }
+  await applyOps([correction])
+  await applyOps(ops)
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(5)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+})
+
+it('keeps a correction queued as sync finishes planning a split goal', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops, { hasMore: true })
+  const plan = activityLinks.mergedHabitDays
+  let correction: ReturnType<typeof changeAmount> | undefined
+  const spy = vi.spyOn(activityLinks, 'mergedHabitDays').mockImplementationOnce(async (touched) => {
+    const changes = await plan(touched)
+    correction = changeAmount(habit, { add: -1 }, { today })
+    return changes
+  })
+  try {
+    await applyOps([], { hasMore: false })
+    await correction
+  } finally {
+    spy.mockRestore()
+  }
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(0)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+})
+
+it('does not clear a separate check-in when a partial tally is withdrawn', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  await mutateMany([{ entity: 'task', entityId: occurrenceId(habit, today),
+    patch: { series_id: habit, occurrence_date: today, completed_at: Date.now() } }])
+  await updateTask(occurrenceId(habit, today), { completed_at: Date.now(), description: 'My note' })
+  await applyOps(Object.entries({ series_id: habit, date: today, device: 'other', count: 0 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  })))
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeFalsy()
+  expect(await total(activity)).toBe(3)
+})
+
+it('does not publish a check-in from an incomplete pull', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops, { hasMore: true })
+  expect(await total(habit)).toBe(2)
+  expect(await total(activity)).toBe(0)
+  await applyOps([], { hasMore: false })
+  expect(await total(activity)).toBe(3)
+})
+
+it('withdraws a split instance day without deleting the remaining check-in', async () => {
+  await updateTask(habit, { habit_amount: 0, habit_times: ['08:00', '20:00'] })
+  await checkInInstance(habit, '08:00', false, { today })
+  const ops = Object.entries({ series_id: habit, date: today, time: '20:00', outcome: 'done' }).map(([field, value]) => ({
+    entity: 'habit_instance' as const, entityId: instanceId(habit, today, '20:00'), field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops)
+  expect(await total(activity)).toBe(3)
+  await applyOps([{ ...ops[3], id: 'correction', field: 'deleted_at', value: Date.now(), ts: ops[3].ts + 1 }])
+  expect(await total(activity)).toBe(0)
+  expect((await db.habitInstances.get(instanceId(habit, today, '08:00')))?.outcome).toBe('done')
+})
+
+it('counts only the last required instance and can fill both times from one log', async () => {
+  await updateTask(habit, { habit_amount: 0, habit_times: ['08:00', '20:00'] })
+  await checkInInstance(habit, '08:00', false, { today })
+  expect(await total(activity)).toBe(0)
+  const last = await checkInInstance(habit, '20:00', false, { today })
+  expect(await total(activity)).toBe(3)
+  await undoBatch(last!.entry!.id)
+  expect(await total(activity)).toBe(0)
+  await link(true)
+  await logActivity(activity, undefined, { today })
+  expect((await db.habitInstances.toArray()).filter((r) => !r.deleted_at && r.outcome === 'done')).toHaveLength(2)
+  expect(await total(activity)).toBe(3)
+})

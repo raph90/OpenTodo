@@ -16,6 +16,7 @@ import { closeHabitForm, useHabitForm, type HabitFormRequest } from './habitForm
 import { DAY_LABEL, DAYS, oftenOf, partOf, type Often, type Part } from './habitRule'
 import { HabitTimesField } from './HabitTimesField'
 import { HabitTile } from './HabitTile'
+import { ActivityFields, useActivityFields } from './ActivityFields'
 import { HabitMeasureFields, useHabitMeasureDraft } from './HabitMeasureFields'
 
 const PART_TILES: { id: Part; label: () => string; icon: IconName }[] = [
@@ -45,6 +46,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const [measure, setMeasure] = useState(!!task?.habit_measure && !task?.habit_amount)
   const [linkDraft, setLinkDraft] = useState<Record<string, string | null>>({})
   const links = useHabitMeasureDraft(task?.id ?? '', linkDraft)
+  const activityFields = useActivityFields(task?.id ?? '')
   const own = reminders.filter((r) => r.task_id === task?.id)
   const shownTimes = task ? habitTimesOf(task, own) : []
   const [at, setAt] = useState<(string | null)[]>(shownTimes)
@@ -75,6 +77,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
       amount: !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1, ask } : null,
       measure: measure ? { unit } : null,
       measureLinks: links.edits,
+      activityLinks: activityFields.edits,
       ...timesInput(at, before, shownTimes, shownBefore),
     }
     act((async () => {
@@ -219,6 +222,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
         )}
 
         <HabitMeasureFields fields={links.fields} change={(id, text) => setLinkDraft((old) => ({ ...old, [id]: text }))} />
+        <ActivityFields {...activityFields} />
 
         <Field label={t('Part of the day')}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t('Part of the day')} data-habit-part>

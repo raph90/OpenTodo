@@ -92,6 +92,8 @@ export type AssistantBlock =
 /** The inverse of one applied change set (in-app-assistant D2): kept for the last 20. */
 export interface AssistantUndo {
   id: string
+  /** Task completions sharing a generated habit day carry the same reversal, identified by its first batch. */
+  checkIns?: { day: string; origin: string; ids: string[] }[]
   created_at: number
   /** How many changes were applied, for the summary. */
   count: number
