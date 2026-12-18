@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { addDaysISO } from '../../../lib/dates'
 import { dayTotals, isOpenActivity, liveEffects } from '../../../lib/activities'
+import { activityStatGroups, type ActivityStatGroup } from '../../../lib/activityStatGroups'
 import { useEffectRows, useGoalRows, useHabitTallies, useMeasureRows, useStatRows } from '../../../lib/localData'
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../../lib/liveTasks'
 import type { Effect, Goal, HabitTally, Measure, Stat, Task } from '../../../lib/types'
@@ -11,6 +12,7 @@ const EMPTY: Task[] = []
 
 export interface ActivitiesModel {
   activities: Task[]
+  statGroups: () => ActivityStatGroup[]
   tasks: readonly Task[]
   tallies: readonly HabitTally[]
   /** Live effects, by source activity. */
@@ -43,6 +45,7 @@ export function useActivitiesModel(today: string): ActivitiesModel {
     const totalsCache = new Map<string, Map<string, number>>()
     return {
       activities, tasks, tallies, today, yesterday: addDaysISO(today, -1),
+      statGroups: () => activityStatGroups(activities, statRows, effectRows, measureRows),
       effectsOf: (id) => effects.filter((e) => e.source_id === id),
       effectsOn: (kind, id) => effects.filter((e) => e.target_kind === kind && e.target_id === id),
       totals: (id) => {

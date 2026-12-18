@@ -23,6 +23,8 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 
 ## Log one
 
+Turn on **Group by stat** to find an activity under every stat it moves or holds. Activities without a stat appear under **No stat**. Logging from any group updates the same activity. Today’s and yesterday’s totals still list it just once. The device remembers your choice.
+
 - **Tap** an activity to log its usual amount. **Undo** in the message takes it back.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.

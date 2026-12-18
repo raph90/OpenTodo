@@ -8587,6 +8587,9 @@
   "Group by section (in a project)": [
     "web/src/lib/shortcuts.ts"
   ],
+  "Group by stat": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Group by time of day (on Today)": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -12791,6 +12794,9 @@
   ],
   "No starter matches. Try another word, or start an empty routine.": [
     "web/src/app/routines/Starters.tsx"
+  ],
+  "No stat": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "No status fetched yet.": [
     "web/src/app/BackupsPanel.tsx"
@@ -23277,6 +23283,7 @@
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/HabitBoard.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/HabitsOverview.tsx",
     "web/src/app/habits/HabitsScreen.tsx",

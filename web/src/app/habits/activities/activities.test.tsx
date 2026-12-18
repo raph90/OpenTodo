@@ -12,6 +12,7 @@ import { loadHelp } from '../../../lib/help'
 import { useHelpRequest } from '../../../lib/helpRequest'
 import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
 import { resetDeviceId } from '../../../lib/ops'
+import { addStatEffect, addStatHold, createStat, deleteStat } from '../../../lib/statActions'
 import type { User } from '../../../lib/types'
 import { click, render, type, waitFor } from '../../../ui/test-utils'
 import { GoalForm } from '../../goals/GoalForm'
@@ -79,6 +80,42 @@ it('an empty tab offers the guide (5.2)', async () => {
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activities-help]'), 'the guide link')
   await r.unmount()
+})
+
+it('groups by every affected stat, remembers the choice, and logs from either row without duplicating totals', async () => {
+  const gym = await createActivity({ title: 'Gym', serving: 1, unit: '' })
+  const coffee = await createActivity({ title: 'Coffee', serving: 1, unit: '' })
+  const weight = await createMeasure({ title: 'Weight', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'up' })
+  const strength = await createStat({ title: 'Strength', kind: 'measured', measure_id: weight }, 1)
+  const fitness = await createStat({ title: 'Fitness' }, 2)
+  const source = { kind: 'activity', id: gym } as const
+  await addStatHold(strength, source)
+  await addStatEffect(fitness, source, { trigger: '', amount: -1 })
+  await addStatEffect(fitness, source, { trigger: '', amount: 2 })
+  const toggle = () => q<HTMLButtonElement>('[data-activities-list] [role="switch"]')
+  const groups = () => [...document.querySelectorAll('section[data-activity-group]')].map((s) => [
+    s.getAttribute('aria-label'), [...s.querySelectorAll('[data-activity-row]')].map((row) => row.getAttribute('data-activity-row')),
+  ])
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q(`[data-activity-row="${gym}"]`), 'the catalog')
+  expect(groups()).toEqual([])
+  expect(toggle()?.getAttribute('aria-checked')).toBe('false')
+  await click(toggle()!)
+  await waitFor(() => groups().length === 3, 'stat groups')
+  expect(groups()).toEqual([['Strength', [gym]], ['Fitness', [gym]], ['No stat', [coffee]]])
+  for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-activity-row="${gym}"] [data-activity-log]`)) await click(button)
+  await waitFor(() => q(`[data-activity-total="${gym}"]`)?.textContent === 'Gym2', 'one daily total')
+  expect(document.querySelectorAll(`[data-activity-total="${gym}"]`)).toHaveLength(1)
+  await r.unmount()
+  const again = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => groups().length === 3, 'remembered groups')
+  await deleteStat({ id: fitness, title: 'Fitness' })
+  await waitFor(() => groups().length === 2, 'deleted stat hidden')
+  expect(groups()).toEqual([['Strength', [gym]], ['No stat', [coffee]]])
+  await click(toggle()!)
+  expect(groups()).toEqual([])
+  expect(document.querySelectorAll(`[data-activity-row="${gym}"]`)).toHaveLength(1)
+  await again.unmount()
 })
 
 it('adds "+£14 Takeaway spend" on the page; a deleted target reads Deleted (5.3)', async () => {
