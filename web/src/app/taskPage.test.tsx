@@ -184,6 +184,26 @@ describe('the task page', () => {
     await r.unmount()
   })
 
+  it('names both destinations in Task actions and opens the parent with a way back', async () => {
+    const project = await createProject({ name: 'Trip' })
+    const parent = await createTask({ title: 'Pack', project_id: project })
+    const id = await createTask({ title: 'Find charger', project_id: project, parent_id: parent })
+    navigate({ view: 'task', id })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => page()?.querySelector('[data-crumb="parent"]')?.textContent === 'Pack')
+    await click(page()!.querySelector('button[aria-label="Task actions"]')!)
+    const action = (label: string) => document.querySelector<HTMLButtonElement>(`[role="menuitem"][data-menu-label="${label}"]`)
+    await waitFor(() => !!action('Open parent task'))
+    const description = (label: string) => document.getElementById(action(label)?.getAttribute('aria-describedby') ?? '')?.textContent
+    expect(description('Open project')).toBe('Trip')
+    expect(description('Open parent task')).toBe('Pack')
+    await click(action('Open parent task')!)
+    await waitFor(() => location.pathname === `/task/${parent}` && title() === 'Pack')
+    await act(async () => history.back())
+    await waitFor(() => location.pathname === `/task/${id}` && title() === 'Find charger')
+    await r.unmount()
+  })
+
   it('shows the parent chain, folds the middle into a menu, and u opens the nearest parent', async () => {
     const project = await createProject({ name: 'Work' })
     const budget = await createTask({ title: 'Draft the budget', project_id: project })
