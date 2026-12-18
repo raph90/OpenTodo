@@ -37,6 +37,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Member scores on a composite stat | “Made of” shows each member's own score beside its name, or “No reading” | Compare member scores without leaving the composite | Fork proposal `composite-stat-member-scores` |
 | Group activities by stat | An activity can appear under every stat it moves or holds; daily totals stay unique | Find what to log for a particular stat | Fork proposal `activity-stat-groups` |
 | Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
+| Weekly change on Today’s habit cards | The weekly change wraps below the count when the two do not fit side by side | Keep the arrow and percentage inside narrow desktop cards | Fork proposal `habit-goal-trends` |
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
 | Categories for measures and activities | Assign several labels, group by category and sort by name on either tab | Find items under more than one heading without duplicating their totals | Fork proposal `activity-categories` |
 | Merge labels on measures | A label merge updates measures and tasks in one undoable step | Keep measures in the destination category instead of losing their label | Fork proposal `merge-measure-labels` |

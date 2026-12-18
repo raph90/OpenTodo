@@ -1,0 +1,1 @@
+- **Weekly changes stay inside habit cards on Today.** On narrow desktop cards, the arrow and percentage move below the count when there isn’t room beside it.
