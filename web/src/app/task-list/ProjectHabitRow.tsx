@@ -70,7 +70,7 @@ export default function ProjectHabitRow({ task, project, stats, separator, slots
   const board = { onCheck: () => (multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state)), checkName: part ? `${name}, ${t('{done} of {total}', part)}` : name, later: state === 'later' }
   return (<>
     <HabitEntryRow entryKey={`habit:${task.id}`} task={task} kept={mark === 'kept'} skipped={mark === 'skipped'} share={share} time={time}
-      hue={habitHue(task, project?.color ?? null)} project={project} separator={separator} slotsOff={slotsOff} streak={stats} bind={{ ...bind, ...habitMenu, onPointerDown, ...board }} />
+      hue={habitHue(task, project?.color ?? null)} project={bind.hideProject ? undefined : project} separator={separator} slotsOff={slotsOff} streak={stats} bind={{ ...bind, ...habitMenu, onPointerDown, ...board }} />
     {menu}
     {hosts && <Suspense fallback={null}><DayNoteHost /><AmountHost /></Suspense>}
   </>)
