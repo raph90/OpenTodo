@@ -3,7 +3,7 @@
 // completion that stops tracking are each one step of the undo history.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
-import { createProject, createTask, resetDeviceId } from './ops'
+import { createProject, createTask, mutate, resetDeviceId } from './ops'
 import { createSection } from './sections'
 import { addLabel, createLabel } from './labels'
 import { createField, liveFields, setFieldValue } from './fields'
@@ -163,6 +163,37 @@ describe('Deleting or merging a label is a step', () => {
     await undoBatch(r.entry!.id)
     expect((await db.labels.get(source))?.deleted_at).toBeNull()
     expect((await db.tasks.bulkGet([a, b])).map((tk) => tk?.labels)).toEqual([[source], [target, source]])
+  })
+
+  it('merges measure and task labels in one step and restores their original lists on Undo', async () => {
+    const source = await createLabel({ name: 'Fitness' })
+    const target = await createLabel({ name: 'Sport' })
+    const other = await createLabel({ name: 'Health' })
+    const task = await createTask({ title: 'Run', labels: [source] })
+    await mutate('measure', 'distance', { labels: [source, other] })
+    await mutate('measure', 'pace', { labels: [target, source] })
+    await mutate('measure', 'deleted', { labels: [source], deleted_at: Date.now() })
+    await db.outbox.clear()
+
+    const r = await mergeLabelsUndoable(source, target, 'Sport')
+    expect(await batches()).toBe(1)
+    expect((await db.tasks.get(task))?.labels).toEqual([target])
+    expect((await db.measures.get('distance'))?.labels).toEqual([target, other])
+    expect((await db.measures.get('pace'))?.labels).toEqual([target])
+    expect((await db.measures.get('deleted'))?.labels).toEqual([source])
+
+    await undoBatch(r.entry!.id)
+    expect((await db.labels.get(source))?.deleted_at).toBeNull()
+    expect((await db.tasks.get(task))?.labels).toEqual([source])
+    expect((await db.measures.get('distance'))?.labels).toEqual([source, other])
+    expect((await db.measures.get('pace'))?.labels).toEqual([target, source])
+  })
+
+  it('keeps measure assignments when deleting a label without merging', async () => {
+    const label = await createLabel({ name: 'Fitness' })
+    await mutate('measure', 'distance', { labels: [label] })
+    await deleteLabelUndoable(label)
+    expect((await db.measures.get('distance'))?.labels).toEqual([label])
   })
 
   it('a label merged into itself records nothing', async () => {
