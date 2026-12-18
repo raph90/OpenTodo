@@ -1,6 +1,6 @@
 ---
 title: Saved views
-summary: Turn a filter query into a view in the sidebar, choose how it looks (list or board, grouping, completed tasks, what rows show), and put up to six views on one board.
+summary: Save a filter as a view, choose how its tasks look, and build a dashboard with up to six task views or item cards.
 audience: user
 section: Guides
 specs: [custom-views, manual-ordering]
@@ -36,11 +36,11 @@ Every saved view has the same menu, wherever you open it: the **⋯** button on 
 
 ## Build a dashboard
 
-A dashboard puts up to six saved views side by side, each with its count and first ten tasks: "Due this week" and "Waiting on others" for a morning review.
+A dashboard puts up to six panels side by side. A saved view shows its count and first ten tasks. An item card opens a stat, goal, measure, project or activity and shows its current value or progress.
 
 <picture><source srcset="images/dashboard-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/dashboard-light.webp" alt="The Weekly review dashboard with three panels: Due this week, Deep work and Waiting on others."></picture>
 
-Open the views list (<kbd>g</kbd> <kbd>v</kbd>), choose **New dashboard**, then **Empty dashboard**, name it, then add saved views as panels from the dashboard's header. Panels stack on a phone. Move between panels with <kbd>Tab</kbd>, and through a panel's tasks with <kbd>j</kbd> / <kbd>k</kbd>.
+In **Views** (<kbd>g</kbd> <kbd>v</kbd>), choose **New dashboard**, then **Empty dashboard**. Name it. Choose items with **Add panel**; move or remove them with **Arrange**. This changes neither Today nor sidebar favourites. Panels stack on phones. Use <kbd>Tab</kbd> between panels and <kbd>j</kbd> / <kbd>k</kbd> between tasks.
 
 ### Sort work by dropping cards
 

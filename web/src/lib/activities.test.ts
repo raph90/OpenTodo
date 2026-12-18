@@ -2,16 +2,29 @@
 import { describe, expect, it } from 'vitest'
 import { activityGoalValues, activityReadings, matchActivity, parseActivityInput, planActivityLog, dayTotals } from './activities'
 import { measureReadings, measureValueAt } from './measures'
+import { activityStatGroups } from './activityStatGroups'
 import vectors from './activities.vectors.json'
 import { tallyId } from './habitAmounts'
 import { OP_DEFAULTS } from '../generated/opSchema'
-import type { Effect, GoalMetricEntry, HabitTally, Measure, Task } from './types'
+import type { Effect, GoalMetricEntry, HabitTally, Measure, Stat, Task } from './types'
 
 const today = '2026-12-15'
 function activity(id: string, title: string, step = 1): Task {
   return { ...OP_DEFAULTS.task, id, title, habit: true, habit_activity: true, habit_step: step, _clock: {} } as Task
 }
 const choc = activity('choc', 'Chocolate', 20)
+
+it('keeps catalog order under No stat when a hold no longer counts or the target is not a live stat', () => {
+  const tea = activity('tea', 'Tea')
+  const stat = { ...OP_DEFAULTS.stat, id: 's', title: 'Strength', kind: 'measured', measure_id: 'm', read: 'average', _clock: {} } as Stat
+  const effect = { ...OP_DEFAULTS.effect, target_id: 's', target_kind: 'stat', source_id: 'tea', source_kind: 'activity', holds: true, _clock: {} } as Effect
+  const measure = { ...OP_DEFAULTS.measure, id: 'm', kind: 'read', _clock: {} } as Measure
+  const effects = [effect, { ...effect, source_id: 'choc', holds: false, amount: 2, target_kind: 'goal' as const }]
+  const groups = (s: Stat) => activityStatGroups([tea, choc], [s], effects, [measure]).map((g) => [g.stat?.title, g.activities.map((a) => a.title)])
+  expect(groups(stat)).toEqual([[undefined, ['Tea', 'Chocolate']]])
+  expect(groups({ ...stat, read: 'estimate' })).toEqual([['Strength', ['Tea']], [undefined, ['Chocolate']]])
+  expect(groups({ ...stat, read: 'estimate', deleted_at: 1 })).toEqual([[undefined, ['Tea', 'Chocolate']]])
+})
 
 /** Applies a plan's tally writes to a device's rows, as sync would. */
 function apply(tallies: HabitTally[], plan: ReturnType<typeof planActivityLog>): HabitTally[] {

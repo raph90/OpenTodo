@@ -406,7 +406,7 @@ var Schema = map[string]map[string]Field{
 	// view: a saved filter query with presentation options (OpenSpec `custom-views`).
 	// kind, group_by, sort_by and sort_dir are enumerations carried as plain strings so
 	// a future option value stays additive: clients map unknown values to defaults at
-	// read time and only the REST API rejects them. panels holds view ids (dashboards).
+	// read time and only the REST API rejects them. Dashboard panels hold list view ids or kind:id references (stat, goal, measure, project, activity).
 	"view": {
 		"name":     {Kind: kString, Default: `""`, Content: true},
 		"query":    {Kind: kString, Default: `""`, Content: true},

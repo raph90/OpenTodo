@@ -6,7 +6,7 @@ Defines saved views: named filter queries with grouping and sort options that sy
 ## Requirements
 
 ### Requirement: Saved view entity
-A saved view SHALL have a name, a query string in the filter grammar, a kind (`list` or `dashboard`), a grouping, a sort field and direction, a pinned flag, a position, a colour, for dashboards an ordered list of panel view ids, for list views an optional on-drop rule (see "On-drop rule") and display options (a layout, `list` or `board`; whether completed matches are listed; the row properties it hides; see "Display panel"), creation time, optional deletion time and an additive `workspace_id` (absent or null means the default workspace). Views SHALL be edited as operations applied locally first so they work offline and SHALL converge under per-field last-writer-wins; the on-drop rule is one field and converges as a whole. Unrecognised option values received by sync SHALL fall back to defaults without being rewritten (an unknown layout reads as `list`, an unknown hidden property is ignored), a view written before the display options existed SHALL read as the list layout with completed matches hidden and every property shown, and a rule key a client does not know SHALL be kept in the row and ignored. A view SHALL be listed, pinned and evaluated within its workspace only: its query matches the tasks of that workspace, and a dashboard's panels that name views of another workspace are shown as unavailable.
+A saved view SHALL have a name, a query string in the filter grammar, a kind (`list` or `dashboard`), a grouping, a sort field and direction, a pinned flag, a position, a colour, for dashboards an ordered list of panel references, for list views an optional on-drop rule (see "On-drop rule") and display options (a layout, `list` or `board`; whether completed matches are listed; the row properties it hides; see "Display panel"), creation time, optional deletion time and an additive `workspace_id` (absent or null means the default workspace). Views SHALL be edited as operations applied locally first so they work offline and SHALL converge under per-field last-writer-wins; the on-drop rule is one field and converges as a whole. Unrecognised option values received by sync SHALL fall back to defaults without being rewritten (an unknown layout reads as `list`, an unknown hidden property is ignored), a view written before the display options existed SHALL read as the list layout with completed matches hidden and every property shown, and a rule key a client does not know SHALL be kept in the row and ignored. A view SHALL be listed, pinned and evaluated within its workspace only: its query matches the tasks of that workspace, and a dashboard's panels that name views of another workspace are shown as unavailable.
 
 #### Scenario: Save offline, appears elsewhere after sync
 - **WHEN** the device is offline and the user saves the query `@work & due <= tomorrow & p1` as "Work tomorrow"
@@ -184,7 +184,7 @@ The user SHALL be able to choose any built-in or saved view, or a display route 
 - **THEN** the Inbox opens with the notice that the start view was removed
 
 ### Requirement: Dashboards
-A view of kind `dashboard` SHALL display up to six panels, each showing a chosen saved list view's name, open-task count and its first ten tasks with an "open view" action, laid out in a responsive grid that stacks on narrow screens. Panels SHALL be added, removed and reordered from the dashboard header, and Tab/Shift+Tab SHALL move between panels with `j`/`k` inside one. A panel whose view has an on-drop rule SHALL be a drop target for the cards of the other panels and SHALL show that it has a rule, with the rule's wording as its accessible description; a panel without a rule SHALL not accept drops. `Shift+→` and `Shift+←` SHALL move the selected card to the next or previous panel that has a rule, applying that rule (see "Dropping a card applies the rule"), and the card SHALL stay selected. A panel whose view was deleted SHALL show a placeholder instead of failing. The board SHALL render from local data offline; a drop SHALL work offline and converge like the field operations it writes.
+A view of kind `dashboard` SHALL display up to six panels, chosen from saved list views and item cards, laid out in a responsive grid that stacks on narrow screens. A saved list panel SHALL show its name, open-task count and first ten tasks with an "open view" action. Panels SHALL be added, removed and reordered from the dashboard header, and Tab/Shift+Tab SHALL move between panels with `j`/`k` inside one. A panel whose view has an on-drop rule SHALL be a drop target for the cards of the other panels and SHALL show that it has a rule, with the rule's wording as its accessible description; a panel without a rule SHALL not accept drops. `Shift+→` and `Shift+←` SHALL move the selected card to the next or previous panel that has a rule, applying that rule (see "Dropping a card applies the rule"), and the card SHALL stay selected. A panel whose view was deleted SHALL show a placeholder instead of failing. The board SHALL render from local data offline; a drop SHALL work offline and converge like the field operations it writes.
 
 #### Scenario: Morning review dashboard
 - **WHEN** the user creates dashboard "Morning" with panels "Today p1", "Waiting" and "Errands"
@@ -637,3 +637,24 @@ When the user has more than one workspace, or while the view shows it, the "Show
 #### Scenario: API
 - **WHEN** a script PATCHes `{"hidden_props":["+workspace"]}` on a list view with a bearer token
 - **THEN** the view is updated, and `{"hidden_props":["+colour"]}` is rejected with 400
+
+### Requirement: Item cards in saved dashboards
+The dashboard editor SHALL let the user add a personal stat, goal, measure, project or activity as a card. Each card SHALL open its item and show its name and current value or progress where available. Cards SHALL update from local data offline. Their selection and order SHALL sync as part of the dashboard, converging as a single field. Adding or removing a card SHALL NOT change Today, sidebar favourites or another dashboard.
+
+#### Scenario: Mixed panels on two devices
+- **WHEN** a user adds one of each item kind beside a saved task view offline and changes the order
+- **THEN** the dashboard shows six panels in that order, the user cannot add a seventh, and a second device shows the same selection and order after sync
+
+#### Scenario: Numbers match the item's page
+- **WHEN** a user opens a dashboard with an item card
+- **THEN** the card shows the stat's current level, the goal's progress, the measure's latest reading with its unit, the project's open-task count, or the activity's total for today with its unit, according to the kind
+- **AND** a missing reading or score is not shown as a measured zero
+- **AND** activating the card by pointer or keyboard opens that item's page
+
+#### Scenario: Unavailable item
+- **WHEN** a selected item is deleted, becomes inaccessible or belongs to a disabled feature
+- **THEN** the dashboard offers to remove its panel without showing the item's name or value, and other panels remain usable
+
+#### Scenario: A task beside an item card
+- **WHEN** a user moves a task by keyboard toward an item card followed by a list panel that has a drop rule
+- **THEN** the task skips the card and the list panel's rule applies

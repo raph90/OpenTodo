@@ -5,10 +5,11 @@
 import { useState } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
+import { createStoredValue } from '../../../lib/deviceStorage'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, isIconName, ListGroupHeader } from '../../../ui'
+import { Button, EmptyState, Icon, isIconName, ListGroupHeader, Switch } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
@@ -16,6 +17,8 @@ import { effectsLine } from './effectText'
 import { LogDialog, type LogMode } from './LogDialog'
 import type { ActivitiesModel } from './useActivitiesModel'
 import { useLogPress } from './useLogPress'
+
+const byStat = createStoredValue('ot.activities.byStat', { parse: (raw) => raw === '1', serialize: (on) => on ? '1' : null })
 
 /** Log the usual serving with an Undo toast. */
 export function logServing(activity: Task, today: string) {
@@ -78,6 +81,8 @@ function DayTotals({ title, date, model, ask }: { title: string; date: string; m
 export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew: () => void }) {
   const [asking, setAsking] = useState<{ activity: Task; mode: LogMode } | null>(null)
   const ask = (activity: Task, mode: LogMode) => setAsking({ activity, mode })
+  const grouped = byStat.use()
+  const rows = (items: Task[]) => <ul className="mb-6">{items.map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} />)}</ul>
   if (model.activities.length === 0) {
     return (
       <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
@@ -91,7 +96,14 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   }
   return (
     <div data-activities-list>
-      <ul className="mb-6">{model.activities.map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} />)}</ul>
+      <div className="row-inset mb-2"><Switch label={t('Group by stat')} checked={grouped} onChange={byStat.set} /></div>
+      {grouped ? model.statGroups().map(({ stat, activities }) => {
+        const title = stat?.title ?? t('No stat')
+        return <section key={stat?.id ?? 'none'} aria-label={title} data-activity-group>
+          <ListGroupHeader title={title} bar />
+          {rows(activities)}
+        </section>
+      }) : rows(model.activities)}
       <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
       <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
       {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}

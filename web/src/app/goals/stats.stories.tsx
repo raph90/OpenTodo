@@ -49,7 +49,7 @@ const meta: Meta = { title: 'Goals/Stats' }
 export default meta
 export const List: StoryObj = { render: () => <StatsTab stats={[nutrition, focus, fitness]} weeks={4} onNew={() => {}} /> }
 export const Empty: StoryObj = { render: () => <StatsTab stats={[]} weeks={4} onNew={() => {}} /> }
-export const Page: StoryObj = { render: () => <StatDetail view={nutrition} sources={sources} effects={effects} weeks={4} today={today} back={back} /> }
+export const Page: StoryObj = { render: () => <StatDetail view={nutrition} stats={[nutrition]} sources={sources} effects={effects} weeks={4} today={today} back={back} /> }
 export const Form: StoryObj = { render: () => <StatForm stat={nutrition.stat} onClose={() => {}} /> }
 export const Effects: StoryObj = { render: () => <StatEffectsEditor statId="focus" effects={[effects[2]]} sources={sources} /> }
 
@@ -61,7 +61,7 @@ const all = [health,strength,nutrition.stat]
 const inputs = { ...sources, measures: [squat], stats: all }
 const views = statViews(all,links,{ ...data, measures: [squat], readings: new Map([[squat.id,[{ date: '2026-01-11', value: 90 } as GoalMetricEntry]]]) },today,4)
 function detail(id: string) {
-  return <StatDetail view={views.find((v) => v.stat.id === id)!} sources={inputs} effects={links} weeks={4} today={today} back={back} />
+  return <StatDetail view={views.find((v) => v.stat.id === id)!} stats={views} sources={inputs} effects={links} weeks={4} today={today} back={back} />
 }
 export const MeasuredPage: StoryObj = { render: () => detail('strength') }
 export const CompositePage: StoryObj = { render: () => detail('health') }

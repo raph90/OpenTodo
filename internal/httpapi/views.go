@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/OpenTodoApp/opentodo/internal/filter"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/iconset"
 	"github.com/OpenTodoApp/opentodo/internal/rules"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -21,7 +22,7 @@ import (
 // value stays additive (clients fall back to defaults at read time), while REST is
 // sequential against current state and can safely reject (design D1, D6).
 
-// maxPanels caps how many views a dashboard shows.
+// maxPanels caps the combined number of list panels and item cards.
 const maxPanels = 6
 
 var (
@@ -164,9 +165,12 @@ func (s *Server) checkView(ctx context.Context, uid, id string, body map[string]
 			return invalidView("view.panels is only allowed on dashboards")
 		}
 		if len(panels) > maxPanels {
-			return invalidView("view.panels holds at most %d views", maxPanels)
+			return invalidView("view.panels holds at most %d panels", maxPanels)
 		}
 		seen := map[string]bool{}
+		var part *opsync.Partition
+		var before []string
+		_ = json.Unmarshal(existing["panels"], &before)
 		for _, pid := range panels {
 			if pid == id {
 				return invalidView("view.panels: a dashboard cannot contain itself")
@@ -175,6 +179,44 @@ func (s *Server) checkView(ctx context.Context, uid, id string, body map[string]
 				return invalidView("view.panels: view %q is listed twice", pid)
 			}
 			seen[pid] = true
+			if item, target, typed := strings.Cut(pid, ":"); typed && slices.Contains([]string{"activity", "project", "goal", "measure", "stat"}, item) {
+				// An unavailable card can still be moved or left alone when editing another panel.
+				if slices.Contains(before, pid) {
+					continue
+				}
+				entity := item
+				if item == "activity" {
+					entity = "task"
+				}
+				row, err := s.sync.Get(ctx, uid, entity, target)
+				if err != nil {
+					return err
+				}
+				if row == nil || row.Deleted() || item == "activity" && !habits.IsOpenActivity(row) || item == "project" && row.Bool("archived") {
+					return invalidView("view.panels: item unavailable")
+				}
+				if item == "project" {
+					if part == nil {
+						projects, err := s.sync.List(ctx, uid, "project", true)
+						if err != nil {
+							return err
+						}
+						workspaces, err := s.sync.Workspaces(ctx, uid)
+						if err != nil {
+							return err
+						}
+						part = projectPartition(projects, workspaces)
+					}
+					ws := existing.String("workspace_id")
+					if raw, set := body["workspace_id"]; set {
+						ws = opsync.StringOf(raw)
+					}
+					if part.Project(target) != part.Own(ws) {
+						return invalidView("view.panels: item unavailable")
+					}
+				}
+				continue
+			}
 			p, err := s.sync.Get(ctx, uid, "view", pid)
 			if err != nil {
 				return err

@@ -1,0 +1,1 @@
+- **See member scores on a composite stat.** “Made of” shows each member’s current score beside its name, or “No reading” if it has none.

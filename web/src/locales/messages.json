@@ -380,6 +380,9 @@
   "A dashboard cannot be shown in display mode. Open one of its views instead.": [
     "web/src/app/display/DisplayScreen.tsx"
   ],
+  "A dashboard shows at most {n} panels": [
+    "web/src/lib/views.ts"
+  ],
   "A day of the week": [
     "web/src/app/filter/ConditionEditor.tsx"
   ],
@@ -1039,6 +1042,7 @@
     "web/src/lib/webhooks.ts"
   ],
   "Activities": [
+    "web/src/app/DashboardView.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
@@ -1504,6 +1508,9 @@
   ],
   "Add to {workspace}…": [
     "web/src/app/task-list/ListChrome.tsx"
+  ],
+  "Add up to six items with “Add panel”.": [
+    "web/src/app/DashboardView.tsx"
   ],
   "Add up to six views as panels.": [
     "web/src/app/NewBoardDialog.tsx"
@@ -8436,6 +8443,7 @@
     "web/src/app/goals/GoalPage.tsx"
   ],
   "Goals": [
+    "web/src/app/DashboardView.tsx",
     "web/src/app/Sidebar.tsx",
     "web/src/app/SpaceSwitch.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
@@ -8586,6 +8594,9 @@
   ],
   "Group by section (in a project)": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "Group by stat": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Group by time of day (on Today)": [
     "web/src/lib/shortcuts.ts"
@@ -9792,6 +9803,10 @@
   "Italic": [
     "web/src/app/EditorChrome.tsx",
     "web/src/app/editorCommands.ts"
+  ],
+  "Item unavailable": [
+    "web/src/app/DashboardView.tsx",
+    "web/src/lib/views.ts"
   ],
   "Items that already exist": [
     "web/src/app/ImportScreen.tsx"
@@ -11150,6 +11165,7 @@
     "web/src/app/goals/StatForm.tsx"
   ],
   "Measures": [
+    "web/src/app/DashboardView.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/MeasurePage.tsx",
@@ -12712,6 +12728,7 @@
     "web/src/app/routines/words.tsx"
   ],
   "No reading": [
+    "web/src/app/DashboardItems.tsx",
     "web/src/app/goals/StatPage.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/goals/StatsTab.tsx"
@@ -12791,6 +12808,9 @@
   ],
   "No starter matches. Try another word, or start an empty routine.": [
     "web/src/app/routines/Starters.tsx"
+  ],
+  "No stat": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "No status fetched yet.": [
     "web/src/app/BackupsPanel.tsx"
@@ -15607,6 +15627,7 @@
   ],
   "Projects": [
     "web/src/app/AgentAccountsSection.tsx",
+    "web/src/app/DashboardView.tsx",
     "web/src/app/LinkOption.tsx",
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/ProjectsView.tsx",
@@ -19239,6 +19260,7 @@
     "web/src/lib/assistantBlocks.ts"
   ],
   "Stats": [
+    "web/src/app/DashboardView.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx"
@@ -22469,6 +22491,9 @@
   "Today, tomorrow or a day a few days away": [
     "web/src/lib/rules/sentence.ts"
   ],
+  "Today: {amount}": [
+    "web/src/app/DashboardItems.tsx"
+  ],
   "Today’s focus": [
     "web/src/lib/listGroups.ts"
   ],
@@ -23277,6 +23302,7 @@
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/HabitBoard.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/HabitPlace.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/HabitsOverview.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
@@ -23788,6 +23814,7 @@
   ],
   "Views": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/DashboardView.tsx",
     "web/src/app/Sidebar.tsx",
     "web/src/app/ViewsView.tsx",
     "web/src/app/palette/entries.ts",
@@ -28131,6 +28158,7 @@
   ],
   "{n, plural, one {# open task} other {# open tasks}}": [
     "web/src/app/ArchivedProjects.tsx",
+    "web/src/app/DashboardItems.tsx",
     "web/src/app/LabelsView.tsx",
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/TimelineView.tsx",

@@ -695,7 +695,7 @@ export function storedHiddenProps(hidden: readonly RowProperty[]): string[] {
  * A saved view (OpenSpec `custom-views`): a filter query plus presentation options.
  * The enumerations are stored as received; a value this build does not know (sent by
  * a newer client) is kept in the row and mapped to the default when read, see
- * `viewOptions` in lib/views.ts. `panels` holds view ids and is only used by dashboards.
+ * `viewOptions` in lib/views.ts. Dashboard `panels` holds list view IDs or kind:id item references.
  */
 export interface View extends ViewFields {
   id: string

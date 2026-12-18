@@ -1,0 +1,1 @@
+- **Group activities by stat.** On the Activities tab, turn on “Group by stat” to find an activity under every stat it moves or holds.

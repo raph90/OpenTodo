@@ -338,7 +338,25 @@ it('shows four shares on Health and caps Strength at 100', async () => {
   await addStatMember(id,await createStat({ title: 'Strength', kind: 'measured', measure_id: m, zero: 0, hundred: 100 }),20)
   const page = await render(<GoalsScreen tab="stats" stat={id} />)
   await waitFor(() => q('[data-stat-level]')?.textContent === '69', 'rounded 68.5')
-  expect([...document.querySelectorAll('[data-member]')].map((x) => x.textContent)).toEqual(expect.arrayContaining(['Nutrition35%', 'Fitness25%', 'Strength20%', 'Sleep20%']))
+  for (const [name, level, share] of [['Nutrition','60','35%'], ['Fitness','70','25%'], ['Strength','117','20%'], ['Sleep','50','20%']]) {
+    const row = within(q(`input[aria-label="Weight of ${name}"]`)!.closest<HTMLElement>('[data-member]')!)
+    expect(row.getByText(name)).toBeTruthy()
+    expect(row.getByText(level)).toBeTruthy()
+    expect(row.getByText(share)).toBeTruthy()
+  }
+  await page.unmount()
+})
+
+it('distinguishes a member at zero from a member without a reading', async () => {
+  const id = await createStat({ title: 'Health', kind: 'composite' })
+  const zero = await createStat({ title: 'Focus', baseline: 0 })
+  const missing = await createStat({ title: 'Strength', kind: 'measured' })
+  await addStatMember(id, zero, 1)
+  await addStatMember(id, missing, 1)
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q(`[data-member="${missing}"]`), 'both members')
+  expect(within(q(`[data-member="${zero}"]`)!).getByText('0')).toBeTruthy()
+  expect(within(q(`[data-member="${missing}"]`)!).getByText('No reading')).toBeTruthy()
   await page.unmount()
 })
 
