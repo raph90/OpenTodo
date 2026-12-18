@@ -6,6 +6,7 @@ import { lazy } from '../../lib/lazy'
 import { resettable } from '../../lib/moduleState'
 import type { Task } from '../../lib/types'
 import type { HabitPlacement } from '../../lib/calendarDays'
+import type { CalendarRowProps } from '../task-list/rowDraw'
 
 const HabitBlockMenu = lazy(() => import('./habitBlockMenu'))
 
@@ -15,9 +16,16 @@ export function CalendarTaskItem({ task, placement, children }: { task?: Task; p
   return <PlacementItem task={task} placement={placement}>{children}</PlacementItem>
 }
 
-function PlacementItem({ task, placement, children }: { task: Task; placement: HabitPlacement; children: ReactNode }) {
+export function PlacementItem({ task, placement, children }: {
+  task: Task
+  placement: HabitPlacement
+  children: ReactNode | ((props: NonNullable<CalendarRowProps['placement']>) => ReactNode)
+}) {
   const { handlers, menu } = useHabitBlockMenu(task, placement)
-  return <li onContextMenu={handlers?.onContextMenu} onKeyDown={handlers?.onKeyDown}>{children}{menu}</li>
+  const events = { onContextMenu: handlers?.onContextMenu, onKeyDown: handlers?.onKeyDown }
+  // The phone renderer supplies its own list item.
+  if (typeof children === 'function') return <>{children({ id: placement.id, ...events })}{menu}</>
+  return <li {...events}>{children}{menu}</li>
 }
 
 /** The gestures of a habit's block; none for another task or a completed habit. */
