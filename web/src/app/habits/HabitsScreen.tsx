@@ -10,6 +10,7 @@ import { t } from '../../lib/i18n'
 import { Button, EmptyState, Icon, IconButton, type IconName, ListGroupHeader, PageBody, PageHeader, SegmentedControl, useMediaQuery, type HueName } from '../../ui'
 import { createStoredValue } from '../../lib/deviceStorage'
 import { ActivitiesTab } from './activities/ActivitiesTab'
+import { CategoryMenu } from '../CategoryMenu'
 import { ActivityChips } from './activities/ActivityChips'
 import { ActivityForm } from './activities/ActivityForm'
 import { ActivityPage } from './activities/ActivityPage'
@@ -88,6 +89,7 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
       <PageBody width="form" data-activities-page>
         {/* A phone's bar has two slots: the way back to Habits (as Habits has the way here) and New activity. */}
         <PageHeader title={t('Activities')} help="activities" barActions
+          overflow={<CategoryMenu tab="activities" />}
           actions={phone ? (
             <>
               <IconButton icon="leaf" label={t('Habits')} onClick={() => navigate({ view: 'habits' })} className="touch-target" data-open-habits />

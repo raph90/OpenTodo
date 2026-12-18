@@ -3,6 +3,9 @@
 // (green when it moves the better way) and a sparkline; habit numbers a goal reads
 // under "From habits". A row opens the measure's page.
 import { addDaysISO } from '../../lib/dates'
+import { categoryGroups, sortByName } from '../../lib/categoryGroups'
+import { useLabels } from '../../lib/localData'
+import { categoryOptions } from '../CategoryMenu'
 import { createStoredValue } from '../../lib/deviceStorage'
 import { currentLocale, t } from '../../lib/i18n'
 import { openHelp } from '../../lib/helpRequest'
@@ -42,6 +45,7 @@ export function Sparkline({ values: given }: { values: readonly number[] }) {
 
 interface RowData {
   id: string
+  labels?: string[]
   title: string
   measure: Pick<Measure, 'kind' | 'direction' | 'unit' | 'format' | 'places'>
   readings: GoalMetricEntry[]
@@ -88,7 +92,10 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
   onNew: () => void
 }) {
   const live = measures.filter((m) => !m.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
-  const rows: RowData[] = live.map((m) => ({ id: m.id, title: m.title, icon: m.icon, measure: { ...m, ...shownAs(m) }, readings: measureReadings(m.id, goals, entries) }))
+  const labels = useLabels()
+  const grouped = categoryOptions.measures.group.use() === 'category'
+  const order = categoryOptions.measures.order.use()
+  const rows: RowData[] = sortByName(live, order).map((m) => ({ id: m.id, labels: m.labels, title: m.title, icon: m.icon, measure: { ...m, ...shownAs(m) }, readings: measureReadings(m.id, goals, entries) }))
   // Habit numbers show only when a goal reads one (D6).
   const habitRows: RowData[] = []
   for (const ref of [...new Set(goals.filter((g) => !g.deleted_at && isHabitNumber(g.metric_measure_id)).map((g) => g.metric_measure_id as string))]) {
@@ -110,9 +117,16 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
         )} />
     )
   }
+  const list = (items: RowData[]) => <ul className="mb-6 space-y-2">{items.map((r) => <MeasureRow key={r.id} row={r} today={today} weeks={weeks} />)}</ul>
   return (
     <div data-measures-list>
-      {rows.length > 0 && <ul className="mb-6 space-y-2">{rows.map((r) => <MeasureRow key={r.id} row={r} today={today} weeks={weeks} />)}</ul>}
+      {grouped ? categoryGroups(rows, labels).map(({ label, items }) => {
+        const title = label?.name ?? t('Uncategorised')
+        return <section key={label?.id ?? 'none'} aria-label={title}>
+          <ListGroupHeader title={title} count={items.length} />
+          {list(items)}
+        </section>
+      }) : rows.length > 0 && list(rows)}
       {habitRows.length > 0 && (
         <section aria-label={t('From habits')}>
           <ListGroupHeader title={t('From habits')} count={habitRows.length} />
