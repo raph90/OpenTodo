@@ -14,7 +14,7 @@ import { navigate } from '../router'
 import { GoalChart } from './GoalChart'
 import { periodName } from './MeasuresTab'
 import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffectsEditor'
-import { BreakdownLine, Members, Reading, ReadingHistory } from './StatParts'
+import { BreakdownLine, Members, Reading, ReadingHistory, scoreText } from './StatParts'
 import { StatForm } from './StatForm'
 import { bandName, changeText, StatMark } from './StatsTab'
 import type { useGoalsModel } from './useGoalsModel'
@@ -42,12 +42,13 @@ export function StatPage({ id, today, weeks, model, stats }: {
   }
 
   const sources: EffectSources = { tasks: model.ctx.allTasks ?? model.ctx.tasks, projects: model.ctx.projects, labels: model.ctx.labels, measures: model.measures, goals: model.goals, stats: stats.map((v) => v.stat) }
-  return <StatDetail view={view} sources={sources} effects={model.effects} weeks={weeks} today={today} back={back} />
+  return <StatDetail view={view} stats={stats} sources={sources} effects={model.effects} weeks={weeks} today={today} back={back} />
 }
 
 /** A stat's page from its worked-out view: what the route shows and the stories draw. */
-export function StatDetail({ view, sources, effects: allEffects, weeks, today, back }: {
+export function StatDetail({ view, stats, sources, effects: allEffects, weeks, today, back }: {
   view: StatView
+  stats: readonly StatView[]
   sources: EffectSources
   /** Every effect: a day's part names its effect even after it is removed. */
   effects: readonly Effect[]
@@ -68,7 +69,7 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
       <PageHeader title={stat.title} back={back} help="goals/stats" leading={<StatMark stat={stat} />}
         meta={(
           <span className="tabular-nums" data-stat-facts>
-            <span className="font-medium text-strong" data-stat-level>{s.level === null ? t('No reading') : Math.round(s.level)}</span>
+            <span className="font-medium text-strong" data-stat-level>{scoreText(s.level)}</span>
             {s.band && <>{' · '}<span data-stat-band={s.band}>{bandName(s.band)}</span></>}
             {change && <>{' · '}<span className={s.change > 0 ? 'text-success' : 'text-danger'}>{t('{change} over {period}', { change, period: periodName(weeks) })}</span></>}
           </span>
@@ -89,7 +90,7 @@ export function StatDetail({ view, sources, effects: allEffects, weeks, today, b
         <GoalChart chart={chart} />
       </section>}
 
-      {stat.kind === 'composite' && <Members view={view} sources={sources} effects={allEffects} />}
+      {stat.kind === 'composite' && <Members view={view} stats={stats} sources={sources} effects={allEffects} />}
       {(stat.kind === 'effort' || view.measured?.read === 'estimate') && <section className="mb-6" aria-labelledby="stat-effects">
         <h2 id="stat-effects" className="mb-2 text-meta font-medium text-muted">{view.measured ? t('Held by') : t('Effects')}</h2>
         <StatEffectsEditor statId={stat.id} effects={view.measured ? view.effects : effects} holding={!!view.measured} sources={sources} />

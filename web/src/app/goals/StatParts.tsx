@@ -75,19 +75,28 @@ export function ReadingHistory({ view, sources }: Props) {
   </section>
 }
 
-export function Members({ view, sources, effects }: Props & { effects: readonly Effect[] }) {
+export function scoreText(level: number | null | undefined) {
+  return level == null ? t('No reading') : Math.round(level)
+}
+
+export function Members({ view, stats, sources, effects }: Props & { stats: readonly StatView[]; effects: readonly Effect[] }) {
   const [id, pick] = useState('')
   const [weight, edit] = useState('1')
   const n = readSigned(weight)
   const links = view.effects
+  const byId = new Map(stats.map((v) => [v.stat.id, v]))
   const sum = links.reduce((total,e) => total + e.weight!,0)
   const choices = sources.stats?.filter((s) => !links.some((e) => e.source_id === s.id) && !wouldLoop(view.stat.id,s.id,effects))
   return <section className="mb-6 space-y-3">
     <h2 className="text-meta font-medium text-muted">{t('Made of')}</h2>
     {links.map((e) => {
-      const name = sources.stats?.find((s) => s.id === e.source_id)?.title ?? t('Deleted')
+      const member = byId.get(e.source_id)
+      const name = member?.stat.title ?? t('Deleted')
       return <div key={e.id} className="flex items-center gap-3 text-body" data-member={e.source_id}>
-        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="truncate">{name}</span>
+          <span className="shrink-0 tabular-nums">{scoreText(member?.summary.level)}</span>
+        </span>
         <span className="text-muted">{new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(e.weight! / sum)}</span>
         <Input key={e.weight} className="w-20" aria-label={t('Weight of {name}', { name })} defaultValue={String(e.weight)} inputMode="decimal" onBlur={(event) => {
           const v = readSigned(event.target.value)
