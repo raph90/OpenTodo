@@ -126,28 +126,31 @@ async function tasksCarrying(labelId: string): Promise<Task[]> {
 
 /** Tombstone the label and drop its id from every non-deleted task, one op per task in one batch, so Undo takes it back as one step (undo-coverage). */
 export function planDeleteLabel(id: string, now = Date.now()): Promise<Change[]> {
-  return relabel(id, (cur) => cur.filter((l) => l !== id), now)
+  return relabel(id, now)
 }
 
 /** Rewrite every carrier of `sourceId` to carry `targetId` (de-duplicated), then delete the source, in one batch; none when the two are one label. */
 export async function planMergeLabels(sourceId: string, targetId: string, now = Date.now()): Promise<Change[]> {
   if (sourceId === targetId) return []
-  return relabel(sourceId, (cur) => {
-    const out: string[] = []
-    for (const id of cur) {
-      const v = id === sourceId ? targetId : id
-      if (!out.includes(v)) out.push(v)
-    }
-    return out
-  }, now)
+  return relabel(sourceId, now, targetId)
 }
 
-/** Each carrier of `labelId` with its labels rewritten by `fn`, then the label's tombstone. */
-async function relabel(labelId: string, fn: (current: string[]) => string[], now: number): Promise<Change[]> {
+async function relabel(labelId: string, now: number, targetId?: string): Promise<Change[]> {
+  function rewrite(labels: string[]): string[] {
+    if (targetId === undefined) return labels.filter((id) => id !== labelId)
+    return [...new Set(labels.map((id) => id === labelId ? targetId : id))]
+  }
+
   const changes: Change[] = []
   for (const task of await tasksCarrying(labelId)) {
-    const next = fn(task.labels)
-    if (next.length !== task.labels.length || next.some((v, i) => v !== task.labels[i])) changes.push({ entity: 'task', entityId: task.id, patch: { labels: next } })
+    changes.push({ entity: 'task', entityId: task.id, patch: { labels: rewrite(task.labels) } })
+  }
+  // Plain deletion keeps measure assignments so restoring the label restores its category.
+  if (targetId !== undefined) {
+    for (const measure of await db.measures.toArray()) {
+      if (measure.deleted_at || !measure.labels?.includes(labelId)) continue
+      changes.push({ entity: 'measure', entityId: measure.id, patch: { labels: rewrite(measure.labels) } })
+    }
   }
   changes.push({ entity: 'label', entityId: labelId, patch: { deleted_at: now } })
   return changes
