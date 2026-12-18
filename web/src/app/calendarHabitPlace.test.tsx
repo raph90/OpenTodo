@@ -8,17 +8,24 @@ import { db } from '../lib/db'
 import { movedTimes } from '../lib/habitInstances'
 import { placeHabit } from '../lib/habitInstanceActions'
 import { getTask } from '../lib/localData'
+import { occurrenceId } from '../lib/ids'
 import { createSlot } from '../lib/slots'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { click, key, render, waitFor } from '../ui/test-utils'
 import { DEFAULT_SCALE } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
 import { resetPanel } from './panel'
+import { estimateFocus } from './signals'
+import { resetTaskPage } from './taskPage.testkit'
+import { TaskPage } from './TaskPage'
+import { parseRoute } from './router'
 
 const DAY = '2026-10-14'
 const y = (minutes: number) => minutes * DEFAULT_SCALE
 
 beforeEach(async () => {
+  resetTaskPage()
+  estimateFocus.take()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 14, 8, 0))
   await db.delete()
@@ -53,8 +60,8 @@ async function drag(el: Element, fromY: number, toY: number) {
 }
 
 describe('an untimed habit in the calendar', () => {
-  async function placed() {
-    const id = await createTask({ title: 'Journal', due: { date: '2026-10-13' }, recurrence: 'every day' })
+  async function placed(date = '2026-10-13') {
+    const id = await createTask({ title: 'Journal', due: { date }, recurrence: 'every day' })
     await updateTask(id, { habit: true })
     await placeHabit(id, '10:00', { today: DAY })
     return id
@@ -85,7 +92,38 @@ describe('an untimed habit in the calendar', () => {
     await r.unmount()
   })
 
-  it('lets a viewer open a placement but not move it with keys or the menu', async () => {
+  it('checks in a placed habit with c', async () => {
+    const id = await placed(DAY)
+    const r = await render(<CalendarView mode="day" />)
+    const block = () => r.container.querySelector(`[data-block="${id}"]`)
+    await waitFor(() => !!block())
+    await click(block()!)
+    await key(document.body, 'c')
+    await waitFor(async () => !!(await getTask(occurrenceId(id, DAY)))?.completed_at, 'today checked in')
+    await r.unmount()
+  })
+
+  it('opens the task estimate for a placement with e but never places the series with p', async () => {
+    const id = await placed()
+    const r = await render(<CalendarView mode="week" />)
+    const block = () => r.container.querySelector(`[data-block="${id}"]`)
+    await waitFor(() => !!block())
+    await click(block()!)
+    await key(document.body, 'p')
+    await key(document.body, 'e')
+    const route = parseRoute(location.pathname + location.search)
+    expect(route).toEqual({ view: 'task', id, asTask: true })
+    await r.unmount()
+    const page = await render(<TaskPage id={id} asTask />)
+    const preset = () => document.querySelector('[data-estimate-preset="60"]')
+    await waitFor(() => !!preset(), 'the estimate editor')
+    await click(preset()!)
+    await waitFor(async () => (await getTask(id))?.estimate_minutes === 60, 'the saved estimate')
+    expect((await getTask(id))?.due).toEqual({ date: '2026-10-13' })
+    await page.unmount()
+  })
+
+  it('lets a viewer open a placement but not change it with keys or the menu', async () => {
     const id = await placed()
     await updateTask(id, { project_id: 'shared' })
     await db.memberships.put({ projectId: 'shared', role: 'viewer', ownerId: 'owner', members: [] })
@@ -95,9 +133,13 @@ describe('an untimed habit in the calendar', () => {
     await click(block()!)
     await key(document.body, 'ArrowDown')
     await key(document.body, 'ArrowRight')
+    await key(document.body, 'e')
+    await key(document.body, 'c')
+    expect(estimateFocus.take()).toBeNull()
     await key(block()!, 'F10', { shiftKey: true })
     await waitFor(() => !!document.querySelector('[data-occurrence-action="open"]'))
     expect(document.querySelector('[data-occurrence-action="move"]')).toBeNull()
+    expect(document.querySelector('[data-occurrence-action="done"]')).toBeNull()
     expect(movedTimes(await db.habitInstances.toArray(), DAY)(id, '')).toBe('10:00')
     expect((await getTask(id))?.due).toEqual({ date: '2026-10-13' })
     await r.unmount()
