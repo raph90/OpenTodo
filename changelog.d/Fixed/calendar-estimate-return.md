@@ -1,0 +1,1 @@
+- **Return to the calendar after editing a placed habit’s estimate.** Press `e` to edit the estimate. Closing the task returns to the same date in Day or Week instead of the Inbox or a project.

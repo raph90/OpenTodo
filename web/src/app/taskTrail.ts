@@ -78,18 +78,19 @@ interface PageEntry { taskTrail?: number; taskStep?: number }
  * Open a task as a page. From a list: remember the list and push the page. From the
  * task page, keeping the trail: the next or previous task (`step`) replaces the page,
  * any other task (a subtask, the parent) is pushed over it so Back returns to it
- * (GitHub issue 1952); Esc still returns to the list in one step. `origin` names the
+ * (GitHub issue 1952); Esc still returns to the list in one step. `from` names the
  * list to return to when the task is opened from somewhere that is not one.
+ * `asTask` opens a habit's task details instead of its habit page.
  */
-export function openTaskPage(id: string, origin?: { from: string; label?: string }, step = false): void {
+export function openTaskPage(id: string, options?: { from?: string; label?: string; asTask?: boolean }, step = false): void {
   taskOpening()
   const here = currentAddress()
   if (TASK_PATH.test(here)) {
-    if (origin) trail = { from: origin.from, label: origin.label ?? '', ids: [], scroll: 0, list: true, depth: 0 }
+    if (options?.from) trail = { from: options.from, label: options.label ?? '', ids: [], scroll: 0, list: true, depth: 0 }
     const was = (history.state ?? {}) as PageEntry
     // Scope changes reopen the same series. Keep its explicit task view without carrying it to other tasks.
     const current = parseRoute(here)
-    const asTask = current.view === 'task' && current.id === id && current.asTask
+    const asTask = options?.asTask ?? (current.view === 'task' && current.id === id && current.asTask)
     navigate({ view: 'task', id, asTask }, { replace: step })
     // Stamp the new entry with how far it sits above the trail's first page, for Esc.
     const depth = trail?.depth ?? 0
@@ -99,14 +100,14 @@ export function openTaskPage(id: string, origin?: { from: string; label?: string
     emit()
     return
   }
-  if (origin) {
+  if (options?.from) {
     // Opened from outside a list (a reminder, the palette, a notification): Esc goes to the task's own list.
-    trail = { from: origin.from, label: origin.label ?? '', ids: [], scroll: 0, list: true, depth: 0 }
-    navigate({ view: 'task', id })
+    trail = { from: options.from, label: options.label ?? '', ids: [], scroll: 0, list: true, depth: 0 }
+    navigate({ view: 'task', id, asTask: options.asTask })
   } else {
     const { ids, list } = listedIds()
     trail = { from: here, label: pageLabel(), ids, scroll: content()?.scrollTop ?? 0, list, depth: 0 }
-    navigate({ view: 'task', id })
+    navigate({ view: 'task', id, asTask: options?.asTask })
     trail.depth = typeof history === 'undefined' ? 0 : history.length
     // Only once the page's entry is the current one (a navigation can wait for an overlay's Back to land).
     if (trail.depth > 0 && TASK_PATH.test(location.pathname)) history.replaceState({ ...(history.state ?? {}), taskTrail: trail.depth }, '')
