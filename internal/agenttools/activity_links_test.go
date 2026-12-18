@@ -103,6 +103,17 @@ func TestTaskActivityLinks(t *testing.T) {
 				t.Fatalf("reverse %q: %v", trigger, got)
 			}
 		}
+		if trigger == "check_in" {
+			c.TokenID = "other"
+			f.mustCall(c, "log_habit", map[string]any{"id": "lift", "set_amount": 1})
+			rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if amount := habits.ActivityTotals("lift", rows)["2026-10-12"]; amount != 1 {
+				t.Fatalf("correcting task progress from another device: got %v, want 1", amount)
+			}
+		}
 	}
 }
 

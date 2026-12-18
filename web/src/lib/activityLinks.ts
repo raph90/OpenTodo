@@ -91,7 +91,7 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[], device: string): Promise<ProposedChange[]> {
+export async function linkedChanges(changes: ProposedChange[]): Promise<ProposedChange[]> {
   const extra: Change[] = []
   const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {
@@ -119,7 +119,8 @@ export async function linkedChanges(changes: ProposedChange[], device: string): 
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)
         if (!log.length) continue
-        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, device, checked))
+        // Like the serving, the remaining progress belongs to this occurrence, not the device.
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, `check-in:${entityId}`, checked))
       }
     }
   }

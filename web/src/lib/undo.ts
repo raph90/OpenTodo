@@ -52,7 +52,7 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   // Its base (an occurrence record's state before the action) is unfolded the same way, so each value's undo is its own.
   changes = unfoldFieldPatches(changes as Change[]).map((u, i) => ({ ...changes[i], patch: u.patch, ...(changes[i].base ? { base: unfoldBase(changes[i].base!) } : {}) }))
   // Dating a sectored task clears its sector here, so one Undo restores it (time-sectors D2).
-  if (!opts.linksPlanned) changes = await linkedChanges(changes, await deviceFor())
+  if (!opts.linksPlanned) changes = await linkedChanges(changes)
   changes = await withSectorClears(changes)
   const inverse: AssistantUndo['inverse'] = []
   // A field this device cannot decrypt (OpenSpec e2ee): the change is written, but no step is kept.
@@ -107,9 +107,9 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
-    if (c.create) continue
+    if (c.create && !(c.entity === 'task' && 'completed_at' in c.patch && isRecordId(c.entityId, c.patch))) continue
     const row = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, { ts: number; device: string }> } | undefined
-    for (const f of Object.keys(c.patch)) {
+    for (const f of c.create ? ['completed_at'] : Object.keys(c.patch)) {
       const ck = row?._clock?.[f]
       if (ck) clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device })
     }
@@ -300,14 +300,22 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
   for (const inv of src.inverse) {
     const row = (await tableOf(inv.entity as Entity).get(inv.entityId)) as (Record<string, unknown> & { _clock?: Record<string, { ts: number; device: string }> }) | undefined
-    // Two devices can create the same serving. If the other completion won,
-    // leave its serving alone just as we leave the task's completed_at alone.
-    if (inv.entity === 'habit_tally' && typeof row?.device === 'string' && row.device.startsWith('task:')) {
-      const id = row.device.slice('task:'.length)
-      const applied = src.clocks.find((c) => c.entity === 'task' && c.entityId === id && c.field === 'completed_at')
+    // Two devices can create the same occurrence, serving and check-in.
+    // Never trash or revive any of them over another completion.
+    let source: string | undefined
+    if (inv.entity === 'habit_tally' && typeof row?.device === 'string') {
+      source = /^(?:task|check-in):(.+)$/.exec(row.device)?.[1]
+    } else if (inv.entity === 'task' && 'completed_at' in inv.patch && 'deleted_at' in inv.patch && row && isRecordId(inv.entityId, row)) {
+      source = inv.entityId
+    }
+    if (source) {
+      const applied = src.clocks.find((c) => c.entity === 'task' && c.entityId === source && c.field === 'completed_at')
       if (applied) {
-        const current = (await db.tasks.get(id))?._clock.completed_at
-        if (!current || stamp(current) !== stamp(applied)) continue
+        const current = inv.entity === 'task' ? row?._clock?.completed_at : (await db.tasks.get(source))?._clock.completed_at
+        if (!current || stamp(current) !== stamp(applied)) {
+          if (inv.entity === 'task') skipped.push(String(row?.title ?? 'a task'))
+          continue
+        }
       }
     }
     const patch: Record<string, unknown> = {}

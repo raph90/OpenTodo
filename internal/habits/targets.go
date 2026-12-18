@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"strings"
 
 	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -247,6 +248,20 @@ func PlanAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 		}
 	}
 	out := []Write{w}
+	// As in planAmount, corrections may reduce task progress, not other devices' manual counts.
+	if exact != nil && sum > *exact && !strings.HasPrefix(device, "check-in:") {
+		for _, x := range tallies {
+			if x.Deleted() || x.String("date") != date || x.String("series_id") != piece || !strings.HasPrefix(x.String("device"), "check-in:") || x.Number("count") <= 0 {
+				continue
+			}
+			take := min(sum-*exact, x.Number("count"))
+			out = append(out, Write{Entity: "habit_tally", ID: x.String("id"), Patch: opsync.Entity{"count": opsync.JSONOf(x.Number("count") - take)}})
+			sum -= take
+			if sum <= *exact {
+				break
+			}
+		}
+	}
 	done := false
 	rid := opsync.OccurrenceID(piece, date)
 	for _, t := range tasks {

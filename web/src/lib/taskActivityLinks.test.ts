@@ -5,8 +5,9 @@ import { createActivity, logActivity } from './activityActions'
 import { activityEdits } from './activityLinks'
 import { db, useDatabase } from './db'
 import { changeAmount } from './habitActions'
+import { occurrenceId } from './ids'
 import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
-import { applyBatch, undoBatch } from './undo'
+import { applyBatch, redoBatch, undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
 
 const today = '2026-10-12'
@@ -97,15 +98,69 @@ it('deduplicates two offline completions and only reopens the requested task', a
   expect(await total(activity)).toBe(3)
 })
 
-it('keeps the winning completion and its serving when undoing a concurrent completion', async () => {
+it('merges offline task check-ins once alongside manual habit progress', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const base = await db.outbox.toArray()
+  const original = db.name
+  const { entry } = await completeUndoable(task, true, { today, now })
+  const first = await db.outbox.toArray()
+  useDatabase(`reverse-links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await completeTask(task, { today, now: now + 1 })
+  await changeAmount(habit, { add: 1 }, { today })
+  const second = await db.outbox.toArray()
+  await applyOps(first)
+  expect(await total(habit)).toBe(4)
+  useDatabase(original)
+  resetDeviceId()
+  await applyOps(second)
+  expect(await total(habit)).toBe(4)
+  await undoBatch(entry!.id)
+  expect(await total(habit)).toBe(4)
+  expect(await total(activity)).toBe(3)
+})
+
+it('can subtract, set and undo progress filled by a linked task', async () => {
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const { entry } = await completeUndoable(task, true, { today, now })
+  const subtract = await changeAmount(habit, { add: -1 }, { today })
+  expect(await total(habit)).toBe(2)
+  const set = await changeAmount(habit, { exact: 1 }, { today })
+  expect(await total(habit)).toBe(1)
+  await undoBatch(set!.entry.id)
+  await undoBatch(subtract!.entry.id)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(entry!.id)
+  expect(await total(habit)).toBe(0)
+})
+
+it('restores a created occurrence and serving through redo and can undo again', async () => {
+  await updateTask(task, { recurrence: 'every day', due: { date: today } })
+  const { entry } = await completeUndoable(task, true, { today, now })
+  await undoBatch(entry!.id)
+  expect(await total(activity)).toBe(0)
+  await redoBatch(entry!.id)
+  expect((await db.tasks.get(occurrenceId(task, today)))?.completed_at).toBe(now)
+  expect(await total(activity)).toBe(3)
+  await undoBatch(entry!.id)
+  expect(await total(activity)).toBe(0)
+})
+
+it.each([false, true])('keeps the winning completion and its serving when undoing a concurrent completion (recurring: %s)', async (recurring) => {
+  if (recurring) await updateTask(task, { recurrence: 'every day', due: { date: today } })
+  const id = recurring ? occurrenceId(task, today) : task
   const { entry } = await completeUndoable(task, true, { today, now })
   const ops = await db.outbox.toArray()
   const stamp = Math.max(...ops.map((op) => op.ts)) + 1
-  await applyOps(ops.filter((op) => op.entity === 'habit_tally' || (op.entityId === task && op.field === 'completed_at'))
+  await applyOps(ops.filter((op) => op.entity === 'habit_tally' || (op.entityId === id && op.field === 'completed_at'))
     .map((op) => ({ ...op, id: `remote-${op.id}`, device: 'other', ts: stamp,
       value: ['completed_at', 'created_at'].includes(op.field) ? now + 1 : op.value })))
   await undoBatch(entry!.id)
-  expect((await db.tasks.get(task))?.completed_at).toBe(now + 1)
+  expect((await db.tasks.get(id))?.completed_at).toBe(now + 1)
+  expect((await db.tasks.get(id))?.deleted_at).toBeFalsy()
   expect(await total(activity)).toBe(3)
 })
 

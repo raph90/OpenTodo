@@ -524,7 +524,7 @@ export function mutationTables() {
  */
 export async function mutateMany(changes: Change[], opts: MutateOptions = {}): Promise<void> {
   if (!opts.restore && !opts.linksPlanned && !opts.stampAt && !opts.seal) {
-    return withCompletionLock(changes, async () => commitMany(await linkedChanges(changes, await getDeviceId()), opts))
+    return withCompletionLock(changes, async () => commitMany(await linkedChanges(changes), opts))
   }
   return commitMany(changes, opts)
 }
