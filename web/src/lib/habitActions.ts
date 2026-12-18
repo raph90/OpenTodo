@@ -3,7 +3,7 @@
 // creating or turning a task into a habit. The planners are pure functions of the
 // local rows; the actions apply them as one batch with one Undo, locally first, so
 // everything works offline and converges as ordinary field operations.
-import { addDaysISO, logicalToday } from './dates'
+import { addDaysISO, localDate, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
@@ -376,7 +376,7 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
  */
 function scheduledToday(rows: readonly Task[], today: string, recordId: string, now: number): Change[] {
   return rows
-    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && x.due?.date === today)
+    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && localDate(x.due) === today)
     .map((x) => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } }))
 }
 

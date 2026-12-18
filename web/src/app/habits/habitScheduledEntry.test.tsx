@@ -5,7 +5,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
-import { setDateTime } from '../../lib/dates'
+import { refreshViewerZone, setDateTime } from '../../lib/dates'
+import { platform } from '../../lib/platform'
 import { checkIn, setPastDay } from '../../lib/habitActions'
 import { belongsToOpenHabit } from '../../lib/habits'
 import { taskIndexOf } from '../../lib/liveTasks'
@@ -26,6 +27,8 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
 })
 afterEach(() => {
+  vi.restoreAllMocks()
+  refreshViewerZone()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   resetPanel()
@@ -41,6 +44,19 @@ async function habitWithMovedEntry(extra: Record<string, unknown>, due: string):
 }
 
 describe('a habit scheduled as a task', () => {
+  it.each([
+    { date: TODAY, localDay: 'tomorrow', cleared: false },
+    { date: '2026-12-08', localDay: 'today', cleared: true },
+  ])('a check-in clears only entries due today: 23:00 UTC on $date is $localDay in Tokyo', async ({ date, cleared }) => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('Asia/Tokyo')
+    refreshViewerZone()
+    const { id, entry } = await habitWithMovedEntry({}, TODAY)
+    await updateTask(entry, { due: { date, time: '23:00', tz: 'UTC' } })
+    await checkIn(id, false, { today: TODAY })
+    expect((await db.tasks.get(occurrenceId(id, TODAY)))?.completed_at).toBeTruthy()
+    expect(!!(await db.tasks.get(entry))!.deleted_at).toBe(cleared)
+  })
+
   it('its open entry belongs to the habit, so Today does not list it as a task', async () => {
     const { id, entry } = await habitWithMovedEntry({}, TODAY)
     const plain = await createTask({ title: 'Pick up the tree', due: { date: TODAY } })
