@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // The Stats tab, a stat's page and stats in the activity effects editor (OpenSpec change stats, 3.1-3.4).
 import 'fake-indexeddb/auto'
+import { within } from 'storybook/test'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActivity, logActivity } from '../../lib/activityActions'
 import { db } from '../../lib/db'
@@ -52,6 +53,24 @@ const searchSource = async (text: string) => {
   await type(field!, text)
   return field!
 }
+
+it('names the kind of each source when a project and task share a title', async () => {
+  const stat = await createStat({ title: 'Focus' })
+  await mutate('project', 'project-renewal', { name: 'Renewal', created_at: jan(1) })
+  await mutate('task', 'task-renewal', { title: 'Renewal', created_at: jan(1) })
+  const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await waitFor(() => !!q('[data-effect-source]'), 'source picker')
+  const field = await searchSource('')
+  const list = within(q('[role="listbox"]')!)
+  const expectBothKinds = () => {
+    expect(list.queryByRole('option', { name: /Renewal.*Project/i })).not.toBeNull()
+    expect(list.queryByRole('option', { name: /Renewal.*Task/i })).not.toBeNull()
+  }
+  expectBothKinds()
+  await type(field, 'renew')
+  expectBothKinds()
+  await r.unmount()
+})
 
 it('filters a long source list and adds only the task chosen with the keyboard', async () => {
   const stat = await createStat({ title: 'Focus' })

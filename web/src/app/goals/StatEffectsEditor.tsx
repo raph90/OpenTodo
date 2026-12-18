@@ -210,6 +210,7 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
           <ComboboxPanel label={t('Source')} placeholder={t('Find a source…')} source={options}
             emptySource={[{ key: '', title: emptyTitle, group: '' }, ...options]}
             getKey={(x) => x.key} getLabel={(x) => x.title} selected={[pick]}
+            getAccessibleName={(x) => x.group ? `${x.title}, ${x.group}` : x.title}
             getGroup={longList ? undefined : (x) => x.group} getSecondary={longList ? (x) => x.group : undefined}
             onPick={(x) => { setPick(x.key); setTrigger('') }} onClose={() => setOpen(false)} />
         </Popover>
