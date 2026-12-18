@@ -415,7 +415,8 @@ export async function refreshReview(r: Review): Promise<Review> {
 
 /** Applies a proposal as one batch with device assistant:<device-id>, undoable in one step (lib/undo.ts). */
 export async function applyChanges(changes: ProposedChange[]): Promise<AssistantUndo | null> {
-  return applyBatch(await withHabitsOn(changes), { source: 'assistant', origin: 'assistant' })
+  // The proposal already includes linked logs and check-ins. Apply only what was reviewed.
+  return applyBatch(await withHabitsOn(changes), { source: 'assistant', origin: 'assistant', linksPlanned: true })
 }
 
 /**
