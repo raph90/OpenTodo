@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dayTotals } from '../../../lib/activities'
-import { createActivity } from '../../../lib/activityActions'
+import { createActivity, logActivity } from '../../../lib/activityActions'
 import { db } from '../../../lib/db'
 import { setDateTime } from '../../../lib/dates'
 import { setHabitsOn } from '../../../lib/habitPrefs'
@@ -14,7 +14,7 @@ import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
 import { resetDeviceId } from '../../../lib/ops'
 import { addStatEffect, addStatHold, createStat, deleteStat } from '../../../lib/statActions'
 import type { User } from '../../../lib/types'
-import { click, render, type, waitFor } from '../../../ui/test-utils'
+import { click, key, render, type, waitFor } from '../../../ui/test-utils'
 import { GoalForm } from '../../goals/GoalForm'
 import { commands, type PaletteContext } from '../../palette/registry'
 import HabitsScreen, { storedHabitsTab } from '../HabitsScreen'
@@ -213,6 +213,26 @@ it("? on the Activities tab and an activity's page opens the Activities guide (7
     await waitFor(() => asked === 'activities', 'the guide asked for')
     await r.unmount()
   }
+})
+
+it('shows the same day and amount in both maps and History after a correction', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  await logActivity(run)
+  await logActivity(run, { add: 3 })
+  const r = await render(<HabitsScreen activity={run} />)
+  const history = () => q(`[data-activity-history-day="${today}"]`)?.textContent
+  await waitFor(() => !!history()?.includes('8 km'), 'two runs')
+  const labels = () => Array.from(document.querySelectorAll(`[role="gridcell"][data-day="${today}"]`), el => el.getAttribute('aria-label'))
+  expect(labels()).toEqual([expect.stringMatching(/16 Dec.*8 km/), expect.stringMatching(/16 Dec.*8 km/)])
+  await key(q('[aria-label="Year"] [role="gridcell"][tabindex="0"]')!, 'ArrowLeft')
+  expect(document.activeElement?.getAttribute('aria-label')).toMatch(/15 Dec.*0 km/)
+  await click(q(`[data-activity-history-day="${today}"]`)!)
+  await waitFor(() => !!q('[data-activity-date]:disabled'), 'total editor')
+  await type(q<HTMLInputElement>('[data-activity-amount]')!, '2')
+  await click(q('[data-activity-log-save]')!)
+  await waitFor(() => !!history()?.includes('2 km'), 'corrected total')
+  expect(labels()).toEqual([expect.stringContaining('2 km'), expect.stringContaining('2 km')])
+  await r.unmount()
 })
 
 it('keeps a note attached to its own addition in the activity history', async () => {

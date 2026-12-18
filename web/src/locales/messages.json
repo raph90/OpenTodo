@@ -5110,6 +5110,9 @@
   "Daily AI budget (tokens)": [
     "web/src/app/routines/AISettings.tsx"
   ],
+  "Daily amounts in the last 53 weeks": [
+    "web/src/app/habits/activities/ActivityMaps.tsx"
+  ],
   "Daily cap": [
     "web/src/app/goals/StatEffectsEditor.tsx"
   ],
@@ -11426,6 +11429,7 @@
     "web/src/app/CalendarRange.tsx",
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/activities/ActivityMaps.tsx",
     "web/src/app/review/YearOfNotes.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
     "web/src/lib/shortcuts.ts"
@@ -12729,7 +12733,6 @@
   ],
   "No reading": [
     "web/src/app/DashboardItems.tsx",
-    "web/src/app/goals/StatPage.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/goals/StatsTab.tsx"
   ],
@@ -24496,7 +24499,8 @@
   ],
   "Year": [
     "web/src/app/goals/GoalPage.tsx",
-    "web/src/app/habits/HabitPage.tsx"
+    "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/activities/ActivityMaps.tsx"
   ],
   "Yes": [
     "web/src/lib/fields.ts"
@@ -27612,6 +27616,9 @@
   ],
   "{date}: already done": [
     "web/src/lib/seriesDates.ts"
+  ],
+  "{date}: {amount}": [
+    "web/src/app/habits/activities/ActivityMaps.tsx"
   ],
   "{date}: {n, plural, one {# note} other {# notes}}": [
     "web/src/app/review/YearOfNotes.tsx"
