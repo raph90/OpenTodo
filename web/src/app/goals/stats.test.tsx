@@ -51,6 +51,14 @@ const choose = async (sel: string, value: string) => {
   await waitFor(() => el.value === value, sel)
 }
 const jan = (day: number) => new Date(2026, 0, day, 12, 0).getTime()
+const openEffects = async () => {
+  await waitFor(() => !!q('[data-stat-page]'), 'stat page')
+  const button = within(document.body).getByRole('button', { name: 'Effects' })
+  await click(button)
+  const dialog = within(document.body).getByRole('dialog', { name: 'Effects' })
+  expect(dialog.querySelector('[data-stat-effects]')).not.toBeNull()
+  return button
+}
 const searchSource = async (text: string) => {
   await click(q('[data-effect-source]')!)
   const field = q<HTMLInputElement>('input[role="combobox"][aria-label="Source"]')
@@ -59,12 +67,34 @@ const searchSource = async (text: string) => {
   return field!
 }
 
+it('saves focused Points on Escape without adding a draft effect', async () => {
+  const stat = await createStat({ title: 'Nutrition' })
+  const salad = await createActivity({ title: 'Salad', unit: '', serving: 1 })
+  const effect = await addStatEffect(stat, { kind: 'activity', id: salad }, { trigger: '', amount: 2 })
+  const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  const button = await openEffects()
+  await searchSource('Salad')
+  await click(q('[role="option"]')!)
+  await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '3')
+  const points = q<HTMLInputElement>(`[data-effect-amount="${effect}"]`)!
+  points.focus()
+  await type(points, '5')
+  expect(document.activeElement).toBe(points)
+  await key(points, 'Escape')
+  await waitFor(() => document.activeElement === button, 'focus on Effects')
+  await waitFor(async () => (await db.effects.get(effect))?.amount === 5, 'saved points')
+  await openEffects()
+  expect(q<HTMLInputElement>('[data-effect-new-amount]')!.value).toBe('')
+  expect(await db.effects.count()).toBe(1)
+  await r.unmount()
+})
+
 it('names the kind of each source when a project and task share a title', async () => {
   const stat = await createStat({ title: 'Focus' })
   await mutate('project', 'project-renewal', { name: 'Renewal', created_at: jan(1) })
   await mutate('task', 'task-renewal', { title: 'Renewal', created_at: jan(1) })
   const r = await render(<GoalsScreen tab="stats" stat={stat} />)
-  await waitFor(() => !!q('[data-effect-source]'), 'source picker')
+  await openEffects()
   const field = await searchSource('')
   const list = within(q('[role="listbox"]')!)
   const expectBothKinds = () => {
@@ -82,7 +112,7 @@ it('filters a long source list and adds only the task chosen with the keyboard',
   const titles = [...Array.from({ length: 205 }, (_, i) => `Review invoice ${i + 1}`), 'Review car renewal', 'Review home renewal']
   await mutateMany(titles.map((title, i) => ({ entity: 'task', entityId: `task-${i}`, patch: { title, created_at: jan(1) } })))
   const r = await render(<GoalsScreen tab="stats" stat={stat} />)
-  await waitFor(() => !!q('[data-effect-source]'), 'source picker')
+  await openEffects()
   await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '2')
   const field = await searchSource('renewal')
   const matches = [...document.querySelectorAll('[role="option"]')]
@@ -209,6 +239,8 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5"
   expect([...friday].map((s) => s.textContent)).toEqual(['30 Jan', 'Pizza ×2', '−6'])
   expect(q('[data-stat-drift]')).not.toBeNull()
   expect(q('[data-goal-band]')).not.toBeNull()
+  expect(q('[data-stat-effects]')).toBeNull()
+  const button = await openEffects()
   await searchSource('#admin')
   await click(q('[role="option"]')!)
   await choose('[data-effect-trigger]', 'overdue')
@@ -216,6 +248,13 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5"
   await type(q<HTMLInputElement>('[data-effect-cap]')!, '-5')
   await click(q('[data-effect-add]')!)
   await waitFor(() => [...document.querySelectorAll('[data-effect-text]')].some((el) => el.textContent === '#admin · late · a task a day, cap −5'), 'the effect')
+  await key(q('[data-effect-source]')!, 'Escape')
+  await waitFor(() => document.activeElement === button, 'focus on Effects')
+  expect(q('[data-stat-effects]')).toBeNull()
+  await openEffects()
+  await click(within(document.body).getByRole('button', { name: 'Remove #admin' }))
+  await waitFor(() => document.querySelectorAll('[data-effect-text]').length === 1, 'removed effect')
+  expect(q('[data-effect-text]')?.textContent).toContain('Pizza')
   await r.unmount()
 })
 
@@ -256,6 +295,7 @@ it('an effect\'s trigger, threshold and cap change in place; a threshold keeps i
   const m = await createMeasure({ title: 'Balance', unit: '', kind: 'read', format: 'number', places: 0, direction: 'up' })
   const effect = await addStatEffect(stat, { kind: 'measure', id: m }, { trigger: 'under', amount: -2, threshold: -5 })
   const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await openEffects()
   await waitFor(() => q(`[data-effect-rule="${effect}"]`)?.textContent === 'under −5 · a day', 'the signed threshold')
   // A cancelled change is forgotten: reopening starts from what is saved.
   await click(q(`[data-effect-rule="${effect}"]`)!)
@@ -441,6 +481,7 @@ it('scores a failed habit immediately and removes the penalty on correction', as
   await mutate('task', record, { series_id: 'walk', due: { date }, completed_at: Date.now(), skipped: true, failed: true })
   const page = await render(<GoalsScreen tab="stats" stat={id} />)
   await waitFor(() => q('[data-stat-level]')?.textContent === '56', 'today’s penalty')
+  await openEffects()
   expect(q('[data-effect-rule]')?.textContent).toContain('failed')
   await mutate('task', record, { failed: false })
   await waitFor(() => q('[data-stat-level]')?.textContent === '60', 'excused skip')

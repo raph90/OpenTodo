@@ -15,7 +15,7 @@ Open **Goals and stats → Stats** to track an area of life over time. Choose **
 
 ## Effort stats
 
-Choose where your score rests and how long effort lasts. Open **Effects** and type part of a source's name to find it. Pick the source, set its points, then choose **Add**. A salad might add 2 to Nutrition and a pizza take away 3. Set a daily cap of +4 if you want only the first two salads to count.
+Choose where your score rests and how long effort lasts. Open **Effects**, search for a source, set points and choose **Add**. Closing saves valid changes to existing points but discards unfinished additions. A salad might add 2 to Nutrition and a pizza subtract 3. A daily cap of +4 counts only the first two salads.
 
 | From | When | Points are |
 |---|---|---|
