@@ -1,4 +1,4 @@
-// The task's two dialogs, Version history and Time entries (OpenSpec change
+// The task's dialogs, Version history, Activity and Time entries (OpenSpec change
 // task-panel-timeline, design D4): asked for by the header menu, the How line's tracked
 // time, the palette, or a caller that opens a task for its time entries (Statistics).
 // Small and free of components, so a screen can import it without the task panel.
@@ -6,7 +6,7 @@ import { openTaskPanel } from '../panel'
 import { resettable } from '../../lib/moduleState'
 import { onTaskOpening } from '../taskOpenHooks'
 
-export type TaskDialog = 'history' | 'time'
+export type TaskDialog = 'history' | 'time' | 'activity'
 
 const listeners = new Set<(id: string, dialog: TaskDialog) => void>()
 /** The dialog one task opens with, once: a request no open task took yet. */

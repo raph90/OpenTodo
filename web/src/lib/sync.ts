@@ -424,7 +424,7 @@ async function exchange(alive: () => void, signal: AbortSignal): Promise<void> {
       alive()
       if (res.memberships) await storeMemberships(res.memberships)
       alive()
-      await applyOps(incoming.ops, { wire: incoming.wire })
+      await applyOps(incoming.ops, { wire: incoming.wire, hasMore: res.hasMore })
       alive()
       if (res.ops.length > 0) {
         received = true

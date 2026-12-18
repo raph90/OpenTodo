@@ -4,6 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
+import { linkedChanges, sharedCheckIns, TASK_CHECK_IN, withCompletionLock } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -21,6 +22,8 @@ export const UNDO_KEEP = 20
 const norm = (v: unknown) => (v === undefined ? null : v)
 
 export interface BatchOptions {
+  linksPlanned?: boolean
+  tallyLocked?: boolean
   source: 'assistant' | 'bulk' | 'action'
   /** What the undo toast says ("3 tasks completed"). */
   label?: string
@@ -40,10 +43,17 @@ async function refreshHabitReminders(batch: Change[]) {
 /** Applies changes as one batch and stores its inverse. Returns the undo entry, or null for nothing. */
 export async function applyBatch(changes: ProposedChange[], opts: BatchOptions): Promise<AssistantUndo | null> {
   if (changes.length === 0) return null
+  if (opts.linksPlanned || opts.tallyLocked) return commitBatch(changes, opts)
+  return withCompletionLock(changes, () => commitBatch(changes, opts))
+}
+
+async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promise<AssistantUndo | null> {
   // A `fields` map becomes one `fields.<id>` entry per value, each with its own clock (custom-fields).
   // Its base (an occurrence record's state before the action) is unfolded the same way, so each value's undo is its own.
   changes = unfoldFieldPatches(changes as Change[]).map((u, i) => ({ ...changes[i], patch: u.patch, ...(changes[i].base ? { base: unfoldBase(changes[i].base!) } : {}) }))
   // Dating a sectored task clears its sector here, so one Undo restores it (time-sectors D2).
+  const checkIns = new Map<string, string[]>()
+  if (!opts.linksPlanned) changes = await linkedChanges(changes, undefined, checkIns)
   changes = await withSectorClears(changes)
   const inverse: AssistantUndo['inverse'] = []
   // A field this device cannot decrypt (OpenSpec e2ee): the change is written, but no step is kept.
@@ -93,19 +103,20 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
   }
   // Scheduled while the Inbox is on screen: held before the write, so the row never leaves (inbox-scheduled-held D2).
   const held = inboxShown() ? await holdScheduled(changes, await deviceFor()) : null
-  await mutateMany(batch, opts.origin ? { origin: opts.origin } : undefined)
+  await mutateMany(batch, { origin: opts.origin, linksPlanned: true })
   await refreshHabitReminders(batch)
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
-    if (c.create) continue
+    if (c.create && !(c.entity === 'task' && 'completed_at' in c.patch && isRecordId(c.entityId, c.patch))) continue
     const row = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, { ts: number; device: string }> } | undefined
-    for (const f of Object.keys(c.patch)) {
+    for (const f of c.create ? ['completed_at'] : Object.keys(c.patch)) {
       const ck = row?._clock?.[f]
       if (ck) clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device })
     }
   }
   const entry: AssistantUndo = { id: uuid(), created_at: Date.now(), count: changes.length, inverse, clocks, source: opts.source, ...(opts.label ? { label: opts.label } : {}) }
+  if (checkIns.size) await rememberCheckIns(entry, checkIns)
   // A new recorded action clears the redo stack (undo-redo-history D3): the undone
   // batches ahead are dropped, so history stays linear — you cannot redo past a new edit.
   const redone = await db.assistantUndo.filter((e) => !!e.undone_at).primaryKeys()
@@ -135,6 +146,52 @@ type FieldClock = { ts: number; device: string }
 const clockKey = (entity: string, entityId: string, field: string) => `${entity}\u0000${entityId}\u0000${field}`
 const stamp = (ck: FieldClock) => `${ck.ts}\u0000${ck.device}`
 
+// A later task skips an already checked day. Keep the original inverse on each contributor
+// so the last one can restore it even if the first batch falls out of the history.
+async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]>) {
+  const checkIns: NonNullable<AssistantUndo['checkIns']> = []
+  for (const [day, ids] of days) {
+    if (ids.length) {
+      checkIns.push({ day, ids, origin: entry.id })
+      continue
+    }
+    const current = (await db.tasks.get(day))?._clock.completed_at
+    if (!current) continue
+    const peer = await db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((c) => c.day === day)
+      && e.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(current))).first()
+    const group = peer?.checkIns?.find((c) => c.day === day)
+    if (!peer || !group) continue
+    checkIns.push(group)
+    entry.inverse.push(...peer.inverse.filter((i) => group.ids.includes(i.entityId)))
+    entry.clocks.push(...peer.clocks.filter((c) => group.ids.includes(c.entityId)))
+  }
+  if (checkIns.length) entry.checkIns = checkIns
+}
+
+// Any contributor can be redone first. The last Undo supplies the day's Redo to
+// its peers; the first Redo consumes it for all of them and refreshes their Undo.
+function shareCheckInReversal(acting: AssistantUndo, peer: AssistantUndo, back: Reversal) {
+  if (!peer.undone_at || !peer.redo || !peer.checkIns) return false
+  let changed = false
+  for (const group of acting.checkIns ?? []) {
+    if (!peer.checkIns.some((c) => c.day === group.day && c.origin === group.origin)) continue
+    const belongs = (c: { entityId: string }) => group.ids.includes(c.entityId)
+    const inverse = back.inverse.filter(belongs)
+    if (!inverse.length) continue
+    const clocks = back.clocks.filter(belongs)
+    changed = true
+    if (acting.undone_at) {
+      peer.clocks = mergeClocks(peer.clocks, clocks)
+      peer.redo.inverse = peer.redo.inverse.filter((i) => !belongs(i))
+      peer.redo.clocks = peer.redo.clocks.filter((c) => !belongs(c))
+    } else {
+      peer.redo.inverse.push(...inverse)
+      peer.redo.clocks.push(...clocks)
+    }
+  }
+  return changed
+}
+
 /**
  * After a reversal rewrote `batch`'s fields with new clocks, point every other batch that
  * sat directly on top of what this reversal overwrote at the new clock, so the next reversal
@@ -147,7 +204,7 @@ const stamp = (ck: FieldClock) => `${ck.ts}\u0000${ck.device}`
  * recorded clock matches neither (a foreign edit broke its chain, or it predates this fix)
  * is never refreshed and is left to skip.
  */
-async function refreshUndoClocks(actingId: string, batch: Change[], canMatch: Map<string, Set<string>>): Promise<void> {
+async function refreshUndoClocks(acting: AssistantUndo, batch: Change[], canMatch: Map<string, Set<string>>, back: Reversal): Promise<void> {
   const fresh = new Map<string, FieldClock>()
   for (const c of batch) {
     const row = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
@@ -157,10 +214,10 @@ async function refreshUndoClocks(actingId: string, batch: Change[], canMatch: Ma
     }
   }
   if (fresh.size === 0) return
-  for (const e of await db.assistantUndo.filter((x) => x.id !== actingId).toArray()) {
+  for (const e of await db.assistantUndo.filter((x) => x.id !== acting.id).toArray()) {
+    let changed = shareCheckInReversal(acting, e, back)
     const list = e.undone_at ? e.redo?.clocks : e.clocks
     if (!list) continue
-    let changed = false
     for (const clk of list) {
       const key = clockKey(clk.entity, clk.entityId, clk.field)
       const nk = fresh.get(key)
@@ -170,7 +227,7 @@ async function refreshUndoClocks(actingId: string, batch: Change[], canMatch: Ma
         changed = true
       }
     }
-    if (changed) await db.assistantUndo.update(e.id, e.undone_at ? { redo: e.redo } : { clocks: e.clocks })
+    if (changed) await db.assistantUndo.update(e.id, e.undone_at ? { redo: e.redo, clocks: e.clocks } : { clocks: e.clocks })
   }
 }
 
@@ -277,20 +334,61 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     if (!set) { set = new Set(); canMatch.set(k, set) }
     set.add(stamp(ck))
   }
+  const sharedDays = new Set<string>()
+  const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
+  const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
+  const reversing = new Set(tallies.flatMap((t) => t?.device.startsWith('task:') ? [t.id] : []))
+  // Binary and timed habits have no progress tally. Start from the task's serving instead.
+  for (const t of tallies) {
+    if (!t?.date || !reversing.has(t.id)) continue
+    for (const habit of await sharedCheckIns(t.series_id, t.date, reversing)) {
+      sharedDays.add(habit)
+      sharedDays.add(occurrenceId(habit, t.date))
+    }
+  }
   // A log that created its day's tally, which no longer holds the count it wrote, sits under
   // a later log of the day (still standing, or redone): the whole log is kept, its check-in
   // and series changes with the tally, and named as skipped (PR #80 review).
-  for (const inv of src.inverse) {
-    if (inv.entity !== 'habit_tally' || typeof inv.createdCount !== 'number') continue
-    const tally = await db.habitTallies.get(inv.entityId)
-    if (tally && !tally.deleted_at && tally.count !== inv.createdCount) {
+  for (const [i, inv] of logs.entries()) {
+    const tally = tallies[i]
+    if (tally?.device === TASK_CHECK_IN && tally.date && sharedDays.has(occurrenceId(tally.series_id, tally.date))) {
+      sharedDays.add(tally.id)
+      continue
+    }
+    if (typeof inv.createdCount === 'number' && tally && !tally.deleted_at && tally.count !== inv.createdCount) {
       return { restored: 0, skipped: [(await db.tasks.get(tally.series_id))?.title ?? 'a log'], back: { inverse: [], clocks: [] } }
     }
   }
   for (const inv of src.inverse) if (inv.prev) for (const [f, ck] of Object.entries(inv.prev)) allow(inv.entity, inv.entityId, f, ck)
   for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
   for (const inv of src.inverse) {
+    if (sharedDays.has(inv.entityId)) continue
     const row = (await tableOf(inv.entity as Entity).get(inv.entityId)) as (Record<string, unknown> & { _clock?: Record<string, { ts: number; device: string }> }) | undefined
+    if (inv.entity === 'habit_instance' && row && sharedDays.has(occurrenceId(String(row.series_id), String(row.date)))) continue
+    // Two devices can create the same occurrence, serving and check-in.
+    // Never trash or revive any of them over another completion.
+    let source: string | undefined
+    if (inv.entity === 'habit_tally' && typeof row?.device === 'string') {
+      source = /^(?:task|check-in):(.+)$/.exec(row.device)?.[1]
+      if ((row.device.startsWith('habit:') || row.device === TASK_CHECK_IN) && typeof row.date === 'string') {
+        const series = row.device === TASK_CHECK_IN ? String(row.series_id) : row.device.slice('habit:'.length)
+        const day = occurrenceId(series, row.date)
+        // The final day completes the series itself instead of creating an occurrence.
+        source = src.clocks.some((c) => c.entity === 'task' && c.entityId === day && c.field === 'completed_at') ? day : series
+      }
+    } else if (inv.entity === 'task' && 'completed_at' in inv.patch && 'deleted_at' in inv.patch && row && isRecordId(inv.entityId, row)) {
+      source = inv.entityId
+    }
+    if (source) {
+      const applied = src.clocks.find((c) => c.entity === 'task' && c.entityId === source && c.field === 'completed_at')
+      if (applied) {
+        const current = inv.entity === 'task' ? row?._clock?.completed_at : (await db.tasks.get(source))?._clock.completed_at
+        if (!current || stamp(current) !== stamp(applied)) {
+          if (inv.entity === 'task') skipped.push(String(row?.title ?? 'a task'))
+          continue
+        }
+      }
+    }
     const patch: Record<string, unknown> = {}
     const now: Record<string, unknown> = {}
     let skippedHere = false
@@ -351,7 +449,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     // batch that sat directly on top of what it overwrote (its recorded clock equals this
     // reversal's pre-batch clock), so undoing our earlier change is still recognised as ours;
     // a hand edit or another device's change in between broke the chain and is left to skip.
-    await refreshUndoClocks(entry.id, batch, canMatch)
+    await refreshUndoClocks(entry, batch, canMatch, { inverse: back, clocks })
   }
   // The review row in a Close/Reopen the day batch is bookkeeping, not an item the person changed.
   return { restored: batch.filter((c) => c.entity !== 'review').length - followUps, skipped, back: { inverse: back, clocks } }
