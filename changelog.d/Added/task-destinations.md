@@ -1,0 +1,1 @@
+- **Open the project from a task page.** On desktop and phone, “Task actions” now shows the project and parent names beside “Open project” and “Open parent task”.

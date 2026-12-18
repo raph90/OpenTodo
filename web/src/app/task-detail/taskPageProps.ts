@@ -3,6 +3,7 @@
 // desktop page (TaskPageView) and the phone page (PhoneTaskPage) take the same props,
 // so TaskPage can hand them to either.
 import type { Label, Project } from '../../lib/types'
+import { navigate } from '../router'
 
 export interface TaskPageNav {
   /** Where the task sits in the list it was opened from, or null when it is not listed there. */
@@ -25,4 +26,14 @@ export interface TaskPageViewProps {
   labelMap: Map<string, Label>
   nav: TaskPageNav
   onOpen: (id: string) => void
+}
+
+export function taskProjectLink(projects: Project[], id: string | null, nav: TaskPageNav) {
+  const project = id && projects.find((p) => p.id === id && !p.deleted_at)
+  if (!project) return
+  return {
+    project,
+    label: project.name,
+    onClick: nav.fromProject ? nav.onBack : () => navigate({ view: 'project', id: project.id }),
+  }
 }
