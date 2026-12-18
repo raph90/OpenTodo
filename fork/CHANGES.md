@@ -36,6 +36,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Search stat sources | Type part of a name to choose what moves or holds a stat | Finding a task in the source menu meant scanning a long list | Fork proposal `stat-source-typeahead` |
 | Member scores on a composite stat | “Made of” shows each member's own score beside its name, or “No reading” | Compare member scores without leaving the composite | Fork proposal `composite-stat-member-scores` |
 | Group activities by stat | An activity can appear under every stat it moves or holds; daily totals stay unique | Find what to log for a particular stat | Fork proposal `activity-stat-groups` |
+| Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
 | Sort stats by score | An optional order on the Stats tab ranks composites, other roots and each composite’s members by current score | Compare levels without changing the saved order | Fork proposal `stat-score-sort` |
 | A card for every habit of the day | Today's strip keeps a card for every habit scheduled today, even one shown as rows at its times; an amount habit's card shows the day's share as its rows are checked | A timed habit lost its card while still to do | Fork only |

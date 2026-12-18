@@ -168,6 +168,17 @@ The assistant (MCP), REST and `ot` SHALL list activities with today's total and 
 - **WHEN** the assistant calls `log_activity` with name "takeaway"
 - **THEN** one usual serving of Takeaway is logged, recorded in history as made by the assistant
 
+### Requirement: Activity amount maps
+An activity's page SHALL show square days for the current month and the last 53 weeks through today. Both maps SHALL respect the chosen start of the week. Each day SHALL show the same total as History for this activity. Larger amounts SHALL use stronger shades, with neutral squares for days without logs. The date and amount with its unit SHALL be available without relying on colour or a mouse. The maps SHALL work offline and converge with History after sync.
+
+#### Scenario: Daily amounts rather than entry counts
+- **WHEN** the owner logs 10 g twice on Monday and 80 g once on Tuesday, with nothing on Wednesday in the current month
+- **THEN** both maps expose 20 g on Monday and a stronger shade for 80 g on Tuesday, with Wednesday neutral
+
+#### Scenario: Offline correction
+- **WHEN** the owner removes the only entry for today while offline
+- **THEN** both maps immediately show today as neutral and other devices show the same after sync
+
 ### Requirement: Activities guide
 The app SHALL include an "Activities" guide of under 600 words, opened with `?` from the Activities tab, an activity's page and the chip row. It SHALL explain when to use an activity rather than a habit, how to make one, how to log one (tap, amount, `choc 45`, phone, offline), and effects on measures and goals.
 

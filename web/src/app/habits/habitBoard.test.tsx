@@ -191,6 +191,25 @@ describe('the board\'s right-click menu', () => {
     await r.unmount()
   })
 
+  it('replacing yesterday’s skip with Failed ends the streak while today is pending', async () => {
+    const stretch = await habit('Stretch', 'every day', '2026-11-08')
+    await completeTask(stretch, { today: '2026-11-08' })
+    await completeTask(stretch, { today: '2026-11-09' })
+    const { setPastDay } = await import('../../lib/habitActions')
+    await setPastDay(stretch, '2026-11-10', 'skipped')
+    const r = await render(<HabitsScreen />)
+    const streak = () => document.querySelector('[data-tile="streak"] [data-tile-value]')?.textContent
+    await waitFor(() => cell(stretch, '2026-11-10')?.dataset.state === 'skipped', 'skipped')
+    expect(streak()).toBe('2 days')
+    rightClick(cell(stretch, '2026-11-10')!)
+    await waitFor(() => !!item('Failed'), 'the menu')
+    await click(item('Failed')!)
+    await waitFor(() => cell(stretch, '2026-11-10')!.dataset.state === 'failed', 'failed')
+    expect(document.querySelector('[data-board-streak]')?.textContent).toBe('0')
+    expect(streak()).toBe('–')
+    await r.unmount()
+  })
+
   it('Failed marks an earlier day with a cross, and it breaks the streak where Skipped did not (habit-failed)', async () => {
     const stretch = await habit('Stretch', 'every day', '2026-11-09')
     await completeTask(stretch, { today: '2026-11-09' })
