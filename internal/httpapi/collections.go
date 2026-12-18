@@ -465,6 +465,11 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_request", "no fields to update")
 		return
 	}
+	completion := entity == "task" && (body["completed_at"] != nil || body["skipped"] != nil || body["deleted_at"] != nil)
+	if completion {
+		// Linked activities can fill a habit goal. Hold the lock through writeFieldsAt.
+		defer s.agentTools.LockTallies()()
+	}
 	existing, err := s.sync.Get(r.Context(), userFrom(r.Context()).ID, entity, r.PathValue("id"))
 	if err != nil {
 		s.internal(w, err)
@@ -561,10 +566,12 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 	if entity == "task" {
 		canonicalizeRecurrence(body, existing)
 		pairDayPart(body)
-		extra, err = s.taskCompletionOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), body, existing, ts)
-		if err != nil {
-			s.internal(w, err)
-			return
+		if completion {
+			extra, err = s.taskCompletionOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), body, existing, ts)
+			if err != nil {
+				s.internal(w, err)
+				return
+			}
 		}
 		rops, err := s.patchReminderOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), existing, body, ts, withDefault)
 		if err != nil {
@@ -577,9 +584,6 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) taskCompletionOps(ctx context.Context, uid, id string, body, existing opsync.Entity, ts int64) ([]opsync.Op, error) {
-	if body["completed_at"] == nil && body["skipped"] == nil && body["deleted_at"] == nil {
-		return nil, nil
-	}
 	// Completing a recurring task records the occurrence and moves the series.
 	recordID, record, ok, err := s.recurringCompletion(ctx, uid, id, body, existing, localToday(s.now()))
 	if err != nil {
