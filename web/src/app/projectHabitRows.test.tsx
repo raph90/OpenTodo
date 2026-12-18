@@ -13,9 +13,13 @@ import { amountsOf } from '../lib/habits'
 import { occurrenceId } from '../lib/ids'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { createLabel } from '../lib/labels'
+import { setHabitsOn } from '../lib/habitPrefs'
+import { createView, updateView } from '../lib/views'
+import { FilterView } from './FilterView'
+import { SavedViewRoute } from './SavedViewView'
 import { createSection, saveCompletedInPlace, saveShowCompleted, saveViewMode } from '../lib/sections'
 import type { Task, User } from '../lib/types'
-import { click, render, waitFor } from '../ui/test-utils'
+import { click, key, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
 import { navigate } from './router'
 import { Shell } from './Shell'
@@ -346,6 +350,115 @@ describe('a habit on a label\'s page (#48 follow-ups)', () => {
     navigate({ view: 'label', id: label })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!anyRow(moved), 'the labelled entry')
+    expect(habitRows()).toHaveLength(0)
+    await r.unmount()
+  })
+})
+
+describe('a habit in filter results', () => {
+  async function matches() {
+    const { project, habit } = await projectWithHabit({ priority: 1 })
+    const moved = occurrenceId(habit, '2026-12-08')
+    await db.tasks.put({ ...await task(habit), id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' } } as never)
+    return { project, habit, moved }
+  }
+
+  it('checks in today from New view without listing the moved entry', async () => {
+    const { habit, moved } = await matches()
+    const r = await render(<FilterView initialQuery="p1" />)
+    await waitFor(() => !!anyRow(habit))
+    expect(anyRow(moved)).toBeNull()
+    await waitFor(() => habitRows().length === 1)
+    await click(habitRows()[0].querySelector('[data-entry-check]')!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(habit, TODAY)))?.completed_at)
+    await r.unmount()
+  })
+
+  it('keeps a moved entry when only its date matches', async () => {
+    const { habit, moved } = await matches()
+    const r = await render(<FilterView initialQuery="due = tomorrow" />)
+    await waitFor(() => !!anyRow(moved))
+    expect(anyRow(habit)).toBeNull()
+    await r.unmount()
+  })
+
+  it('selects only visible tasks in a saved list, including a Ctrl-clicked habit', async () => {
+    const { habit, moved } = await matches()
+    await createTask({ title: 'First', priority: 1 })
+    const id = await createView({ name: 'Urgent', query: 'p1', group_by: 'none' })
+    const r = await render(<SavedViewRoute id={id} />)
+    await waitFor(() => !!anyRow(habit))
+    expect(anyRow(moved)).toBeNull()
+    await waitFor(() => habitRows().length === 1)
+    await act(async () => { habitRows()[0].querySelector('[data-entry-open]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })) })
+    await waitFor(() => !!anyRow(habit)?.hasAttribute('data-ticked'))
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a', ctrlKey: true })) })
+    await waitFor(() => document.querySelector('[data-selection-bar] [role="status"]')?.textContent === '2 selected')
+    expect(await db.tasks.get(occurrenceId(habit, TODAY))).toBeUndefined()
+    await r.unmount()
+  })
+
+  it('moves the habit in the saved order without the hidden entry', async () => {
+    const { habit } = await matches()
+    const other = await createTask({ title: 'Next', priority: 1, due: { date: '2026-12-11' } })
+    const id = await createView({ name: 'Urgent', query: 'p1', group_by: 'none', sort_by: 'due' })
+    const r = await render(<SavedViewRoute id={id} />)
+    await waitFor(() => habitRows().length === 1)
+    await key(document.body, 'j')
+    expect(habitRows()[0].getAttribute('aria-current')).toBe('true')
+    await key(document.body, 'ArrowDown', { altKey: true })
+    await waitFor(async () => (await db.views.get(id))?.sort_by === 'position')
+    expect((await db.views.get(id))?.manual_order).toEqual([other, habit])
+    await r.unmount()
+  })
+
+  it('keeps one dialog host when the same habit appears in two label groups', async () => {
+    const { habit } = await matches()
+    const labels = [await createLabel({ name: 'Health' }), await createLabel({ name: 'Morning' })]
+    await updateTask(habit, { labels })
+    const id = await createView({ name: 'Urgent', query: 'p1', group_by: 'label' })
+    const r = await render(<SavedViewRoute id={id} />)
+    await waitFor(() => habitRows().length === 2)
+    await act(async () => { habitRows()[1].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="note"]'))
+    await click(document.querySelector('[data-occurrence-action="note"]')!)
+    await waitFor(() => !!document.querySelector('[data-testid="day-note"]'))
+    expect(document.querySelectorAll('[data-testid="day-note"]')).toHaveLength(1)
+    await r.unmount()
+  })
+
+  it('keeps the habit menu but disables viewer check-ins', async () => {
+    const { project } = await matches()
+    await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
+    const id = await createView({ name: 'Urgent', query: 'p1' })
+    const r = await render(<SavedViewRoute id={id} />)
+    await waitFor(() => habitRows().length === 1)
+    expect(habitRows()[0].querySelector<HTMLButtonElement>('[data-entry-check]')!.disabled).toBe(true)
+    await act(async () => { habitRows()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    await waitFor(() => !!document.querySelector('[data-occurrence-action="open"]'))
+    expect(document.querySelector('[data-occurrence-action="done"]')).toBeNull()
+    await r.unmount()
+  })
+
+  it('keeps a matching parent habit foldable in a nested saved list', async () => {
+    const { project, habit, moved } = await matches()
+    const child = await createTask({ title: 'Warm up', project_id: project, parent_id: habit, priority: 1 })
+    const id = await createView({ name: 'Urgent', query: 'p1' })
+    await updateView(id, { subtasks: 'nested' })
+    const r = await render(<SavedViewRoute id={id} />)
+    await waitFor(() => !!anyRow(child))
+    await click(anyRow(habit)!.querySelector('button[aria-expanded]')!)
+    await waitFor(() => !anyRow(child))
+    expect(anyRow(moved)).toBeNull()
+    await r.unmount()
+  })
+
+  it.each(['board', 'off'])('keeps both tasks with %s', async (mode) => {
+    const { habit, moved } = await matches()
+    if (mode === 'off') await setHabitsOn(false)
+    const id = await createView({ name: 'Urgent', query: 'p1', layout: mode === 'board' ? 'board' : 'list' })
+    const r = await render(<SavedViewRoute id={id} />)
+    await waitFor(() => !!anyRow(habit) && !!anyRow(moved))
     expect(habitRows()).toHaveLength(0)
     await r.unmount()
   })

@@ -718,12 +718,13 @@ export function otherPeople(ctx: Pick<FilterContext, 'me' | 'members'>): number 
 }
 
 /** Evaluate one list view: its query through the filter compiler, then its sort and grouping. */
-export function runView(view: View, ctx: ViewContext): ViewResult {
+export function runView(view: View, ctx: ViewContext, visibleMatches?: (tasks: Task[]) => Task[]): ViewResult {
   const c = compileView(view, ctx, displayOptions(view).showCompleted)
   if (!c.ok) return c
   const { groupBy, sortBy, sortDir } = viewOptions(view)
   const scoped = viewScope(c, ctx)
-  const tasks = scoped.tasks.filter(c.test).sort(viewComparator(view, sortBy, sortDir, scoped))
+  const matches = scoped.tasks.filter(c.test)
+  const tasks = (visibleMatches ? visibleMatches(matches) : matches).sort(viewComparator(view, sortBy, sortDir, scoped))
   return { ok: true, tasks, groups: groupTasks(tasks, groupBy, scoped), warnings: c.warnings }
 }
 

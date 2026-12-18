@@ -16,6 +16,12 @@ export function isOpenHabitRecord(task: Task, byId: ReadonlyMap<string, Task>): 
   return !!series && drawsAsHabitRow(series)
 }
 
+/** Index only the matches: a filter can match a moved entry without matching its series. */
+export function consolidateHabitMatches(tasks: Task[], here: ReadonlyMap<string, Task>): Task[] {
+  const matches = new Set(tasks.map((task) => task.id))
+  return tasks.filter((task) => !task.series_id || !matches.has(task.series_id) || !isOpenHabitRecord(task, here))
+}
+
 /** Today's mark on the habit's row, as Today's strip reads it: kept (done or tiny), skipped, or none. */
 export function habitTodayMark(series: Task, tasks: readonly Task[], today: string): 'kept' | 'skipped' | null {
   const state = dayStateOf(series, habitRowsOf(tasks)(series), today, today)
