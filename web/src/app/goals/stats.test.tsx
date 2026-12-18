@@ -10,10 +10,10 @@ import { setGoalsOn } from '../../lib/goalPrefs'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
-import { mutate, resetDeviceId } from '../../lib/ops'
+import { mutate, mutateMany, resetDeviceId } from '../../lib/ops'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
-import { click, render, type, waitFor } from '../../ui/test-utils'
+import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
 import GoalsScreen from './GoalsScreen'
 import { storedPeriod } from './MeasuresTab'
@@ -45,6 +45,39 @@ const choose = async (sel: string, value: string) => {
   await waitFor(() => el.value === value, sel)
 }
 const jan = (day: number) => new Date(2026, 0, day, 12, 0).getTime()
+const searchSource = async (text: string) => {
+  await click(q('[data-effect-source]')!)
+  const field = q<HTMLInputElement>('input[role="combobox"][aria-label="Source"]')
+  expect(field).not.toBeNull()
+  await type(field!, text)
+  return field!
+}
+
+it('filters a long source list and adds only the task chosen with the keyboard', async () => {
+  const stat = await createStat({ title: 'Focus' })
+  const titles = [...Array.from({ length: 205 }, (_, i) => `Review invoice ${i + 1}`), 'Review car renewal', 'Review home renewal']
+  await mutateMany(titles.map((title, i) => ({ entity: 'task', entityId: `task-${i}`, patch: { title, created_at: jan(1) } })))
+  const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await waitFor(() => !!q('[data-effect-source]'), 'source picker')
+  await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '2')
+  const field = await searchSource('renewal')
+  const matches = [...document.querySelectorAll('[role="option"]')]
+  expect(matches).toHaveLength(2)
+  const title = titles.find((name) => matches[1].textContent!.includes(name))!
+  expect(title).toMatch(/renewal$/)
+  await key(field, 'ArrowDown')
+  await key(field, 'Enter')
+  expect(q('[data-effect-source]')!.textContent).toContain(title)
+  const again = await searchSource('no such source')
+  expect(q('[role="option"]')).toBeNull()
+  await key(again, 'Escape')
+  expect(q('[data-effect-source]')!.textContent).toContain(title)
+  expect(await db.effects.count()).toBe(0)
+  await click(q('[data-effect-add]')!)
+  await waitFor(() => !!q('[data-effect-text]'), 'saved task rule')
+  expect(await db.effects.toArray()).toMatchObject([{ source_kind: 'task', source_id: `task-${titles.indexOf(title)}`, amount: 2 }])
+  await r.unmount()
+})
 
 it('switches to Stats, remembers it, and shares the period with Measures (3.1)', async () => {
   storedPeriod.set(1)
@@ -98,7 +131,8 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5"
   expect([...friday].map((s) => s.textContent)).toEqual(['30 Jan', 'Pizza ×2', '−6'])
   expect(q('[data-stat-drift]')).not.toBeNull()
   expect(q('[data-goal-band]')).not.toBeNull()
-  await choose('[data-effect-source]', 'label:admin')
+  await searchSource('#admin')
+  await click(q('[role="option"]')!)
   await choose('[data-effect-trigger]', 'overdue')
   await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '-1')
   await type(q<HTMLInputElement>('[data-effect-cap]')!, '-5')
@@ -192,7 +226,10 @@ it('fills the measured range from a goal and shows three weeks of fading', async
   await waitFor(() => !!q('[data-stat-estimate]'), 'estimate')
   expect(q('[data-stat-estimate]')!.textContent).toContain('Squat ≈ 82.7 kg (tested 90 kg, 3 weeks ago)')
   expect(q('[data-stat-drift]')!.textContent).toContain('60 kg')
-  await choose('[data-effect-source]', 'activity:' + gym)
+  const source = await searchSource('Squat')
+  expect(q('[role="option"]')).toBeNull()
+  await type(source, 'Gym')
+  await click(q('[role="option"]')!)
   expect(q('[data-effect-new-amount]')).toBeNull()
   await click(q('[data-effect-add]')!)
   await waitFor(() => q('[data-effect-text]')?.textContent === 'Gym', 'Gym holds Strength')

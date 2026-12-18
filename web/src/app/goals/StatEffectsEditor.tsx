@@ -1,6 +1,6 @@
 // What moves a stat, edited in place on its page (OpenSpec change stats, D2, D4):
 // each effect's source, trigger and points, a measure's threshold and a daily cap.
-import { useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { isOpenActivity } from '../../lib/activities'
 import { removeEffect } from '../../lib/activityActions'
 import { composing } from '../../lib/composeKey'
@@ -8,7 +8,7 @@ import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
 import { addStatEffect, addStatHold, updateStatEffect, type StatSource } from '../../lib/statActions'
 import type { Effect, Goal, Stat, Label, Measure, Project, Task } from '../../lib/types'
-import { Button, Input, Select, Tooltip } from '../../ui'
+import { Button, ComboboxPanel, Icon, Input, Popover, Select, Tooltip, WINDOW_ABOVE } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { readSigned } from '../habits/activities/readSigned'
@@ -151,14 +151,23 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
   const capN = cap.trim() === '' ? null : readSigned(cap)
   const ready = holding ? !!kind && kind !== 'measure' : !!kind && n !== null && n !== 0 && (kind !== 'measure' || limit !== null) && (cap.trim() === '' || (capN !== null && capN !== 0))
 
-  const groups: { label: string; kind: Kind; rows: { id: string; title: string }[] }[] = [
-    { label: t('Activities'), kind: 'activity', rows: sources.tasks.filter(isOpenActivity) },
-    { label: t('Habits'), kind: 'habit', rows: sources.tasks.filter(isOpenHabit) },
-    { label: t('Projects'), kind: 'project', rows: sources.projects.filter((p) => !p.deleted_at).map((p) => ({ id: p.id, title: p.name })) },
-    { label: t('Labels'), kind: 'label', rows: sources.labels.filter((l) => !l.deleted_at).map((l) => ({ id: l.id, title: `#${l.name}` })) },
-    { label: t('Measures'), kind: 'measure', rows: sources.measures.filter((m) => !m.deleted_at) },
-    { label: t('Tasks'), kind: 'task', rows: sources.tasks.filter((x) => !x.habit && !x.completed_at && !x.deleted_at && !x.series_id) },
-  ]
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  const { tasks, projects, labels, measures } = sources
+  const options = useMemo(() => {
+    const groups: { label: string; kind: Kind; rows: { id: string; title: string }[] }[] = [
+      { label: t('Activities'), kind: 'activity', rows: tasks.filter(isOpenActivity) },
+      { label: t('Habits'), kind: 'habit', rows: tasks.filter(isOpenHabit) },
+      { label: t('Projects'), kind: 'project', rows: projects.filter((p) => !p.deleted_at).map((p) => ({ id: p.id, title: p.name })) },
+      { label: t('Labels'), kind: 'label', rows: labels.filter((l) => !l.deleted_at).map((l) => ({ id: l.id, title: `#${l.name}` })) },
+      { label: t('Measures'), kind: 'measure', rows: holding ? [] : measures.filter((m) => !m.deleted_at) },
+      { label: t('Tasks'), kind: 'task', rows: tasks.filter((x) => !x.habit && !x.completed_at && !x.deleted_at && !x.series_id) },
+    ]
+    return groups.flatMap((g) => g.rows.map((r) => ({ key: `${g.kind}:${r.id}`, title: r.title, group: g.label })))
+  }, [tasks, projects, labels, holding, measures])
+  const emptyTitle = t('Choose what moves it…')
+  const shown = options.find((x) => x.key === pick)?.title ?? emptyTitle
+  const longList = options.length + 1 > WINDOW_ABOVE
 
   function add(e: FormEvent) {
     e.preventDefault()
@@ -192,14 +201,18 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
         </ul>
       )}
       <form className="flex flex-wrap items-center gap-2" onSubmit={add} data-stat-effect-form>
-        <Select aria-label={t('Source')} value={pick} onChange={(e) => { setPick(e.target.value); setTrigger('') }} className="min-w-0 basis-full sm:flex-1 sm:basis-48" data-effect-source>
-          <option value="">{t('Choose what moves it…')}</option>
-          {groups.filter((g) => g.rows.length > 0 && (!holding || g.kind !== 'measure')).map((g) => (
-            <optgroup key={g.kind} label={g.label}>
-              {g.rows.map((r) => <option key={r.id} value={`${g.kind}:${r.id}`}>{r.title}</option>)}
-            </optgroup>
-          ))}
-        </Select>
+        <button ref={anchor} type="button" className="ui-input flex min-w-0 basis-full items-center gap-2 text-start sm:flex-1 sm:basis-48"
+          aria-label={`${t('Source')}: ${shown}`} aria-haspopup="dialog" aria-expanded={open} data-effect-source onClick={() => setOpen(true)}
+          onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true) } }}>
+          <span className="min-w-0 flex-1 truncate">{shown}</span><Icon name="chevron-down" className="shrink-0 text-faint" />
+        </button>
+        <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t('Source')} align="start" width="sm:w-80" className="p-2">
+          <ComboboxPanel label={t('Source')} placeholder={t('Find a source…')} source={options}
+            emptySource={[{ key: '', title: emptyTitle, group: '' }, ...options]}
+            getKey={(x) => x.key} getLabel={(x) => x.title} selected={[pick]}
+            getGroup={longList ? undefined : (x) => x.group} getSecondary={longList ? (x) => x.group : undefined}
+            onPick={(x) => { setPick(x.key); setTrigger('') }} onClose={() => setOpen(false)} />
+        </Popover>
         {!holding && <>{triggers.length > 1 && (
           <Select aria-label={t('When')} value={chosen} onChange={(e) => setTrigger(e.target.value)} className="w-32" data-effect-trigger>
             {triggers.map((x) => <option key={x} value={x}>{triggerName(x)}</option>)}

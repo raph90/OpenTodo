@@ -7663,6 +7663,9 @@
   "Find a snippet…": [
     "web/src/app/task-detail/BillingGroup.tsx"
   ],
+  "Find a source…": [
+    "web/src/app/goals/StatEffectsEditor.tsx"
+  ],
   "Find a task this one waits for…": [
     "web/src/app/task-detail/Facets.tsx"
   ],
