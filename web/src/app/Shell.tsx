@@ -185,7 +185,8 @@ const loadSavedView = () => import('./SavedViewView').then((m) => (savedViewModu
 resettable('shell.savedView', () => { savedViewModule = undefined })
 const LazySavedViewRoute = lazy(() => loadSavedView().then((m) => ({ default: m.SavedViewRoute })))
 function SavedViewRoute({ id }: { id: string }) {
-  const Loaded = savedViewModule?.SavedViewRoute
+  // Switching from the lazy tree on a later render would remount the list and close its first habit menu.
+  const [Loaded] = useState(() => savedViewModule?.SavedViewRoute)
   return Loaded ? <Loaded id={id} /> : <Suspense fallback={SCREEN_LOADING}><LazySavedViewRoute id={id} /></Suspense>
 }
 /**

@@ -2,7 +2,7 @@
 // and the day mark it shows.
 import { describe, expect, it } from 'vitest'
 import { occurrenceId } from './ids'
-import { drawsAsHabitRow, habitTodayMark, isOpenHabitRecord } from './projectHabits'
+import { consolidateHabitMatches, drawsAsHabitRow, habitTodayMark, isOpenHabitRecord } from './projectHabits'
 import { taskIndexOf } from './liveTasks'
 import type { Task } from './types'
 
@@ -12,6 +12,15 @@ function task(over: Partial<Task>): Task {
 }
 const series = task({ id: 'h', title: 'Stretch', habit: true, recurrence: 'every day', due: { date: TODAY } })
 const record = (date: string, over: Partial<Task> = {}) => task({ id: occurrenceId('h', date), series_id: 'h', occurrence_date: date, due: { date }, ...over } as Partial<Task>)
+
+it('hides only records whose open habit also matched, preserving match order', () => {
+  const moved = record('2026-12-08', { due: { date: '2026-12-10' } })
+  const done = record('2026-12-07', { completed_at: 1 })
+  const other = task({ id: 'entry', series_id: 'other' })
+  const here = taskIndexOf([series, moved, done, other])
+  expect(consolidateHabitMatches([moved, other, series, done], here)).toEqual([other, series])
+  expect(consolidateHabitMatches([moved, done], here)).toEqual([moved, done])
+})
 
 describe('isOpenHabitRecord', () => {
   it('is true for an open habit’s moved entry and its done and skipped records, not the habit or a task', () => {
