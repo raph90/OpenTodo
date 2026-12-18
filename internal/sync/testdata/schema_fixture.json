@@ -182,6 +182,7 @@
       "format",
       "icon",
       "kind",
+      "labels",
       "places",
       "position",
       "title",
