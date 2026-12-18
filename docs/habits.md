@@ -27,7 +27,7 @@ Choose the leaf at the top of the sidebar, press `g` then `Shift+H` or use the c
 
 The week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier one toggles done) and its streak. Things logged whenever they happen are [activities](activities.md). A habit can also move a [stat](stats.md).
 
-- **Check in**: press the mark or `Space`. An early check-in records today and leaves the next scheduled day unchanged. Undo removes the extra log.
+- **Check in**: press the mark here or in [filter lists](filters.md#open-completed-and-deleted-tasks), or press `Space` here. Early check-ins record today without moving the next date. Undo removes the extra log.
 - **Take it back**: press a kept mark again.
 - **The tiny version**: the row's menu or `Shift+Space`.
 - **Skip this day** (excused) or **Mark as failed** (counts against it): the row's menu; not for targets or amounts.
