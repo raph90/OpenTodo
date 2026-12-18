@@ -2,6 +2,10 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from '../db'
 import { setCurrentUserId } from '../sharing'
+import { createActivity, logActivity } from '../activityActions'
+import { activityEdits, taskActivityEdit } from '../activityLinks'
+import { applyChanges, reviewChangeSet } from '../assistant'
+import { createTask, mutateMany, updateTask } from '../ops'
 import type { ProposedChange, TurnEvent } from '../assistantTypes'
 import promptVectors from './prompt.vectors.json'
 import { manifest, manifestSkill } from './manifest'
@@ -58,6 +62,62 @@ async function run(rounds: Parameters<typeof fake>[0], req: Partial<Parameters<t
     { setup: SETUP, userName: 'Ada', provider, now: () => NOW })
   return { events, seen }
 }
+
+it('reviews the linked serving and its retraction before writing either', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  async function propose(name: string) {
+    const { events } = await run([PROPOSE, { stop: 'tool_use', toolCalls: [{ id: 'c', name, args: '{"ids":["a"]}' }] }, { stop: 'end_turn' }])
+    const changes = events.find((e) => e.type === 'changeset')!.items
+    const review = await reviewChangeSet(changes)
+    expect(review.items.filter((i) => i.checked)).toHaveLength(2)
+    return review.items
+  }
+  const complete = await propose('complete_tasks')
+  expect(complete[1].title).toContain('Walk')
+  expect(complete[1].title).toContain('3')
+  expect(await db.habitTallies.count()).toBe(0)
+  await applyChanges(complete.map((i) => i.change))
+  expect(await db.habitTallies.toArray()).toMatchObject([{ id: complete[1].change.entityId, count: 3 }])
+  await logActivity(activity, { add: 2 }, { today: '2026-10-12' })
+  const reopen = await propose('reopen_tasks')
+  expect(reopen[1].title).toContain('Remove')
+  expect(reopen[1].title).toContain('Walk')
+  expect(reopen[1].change.entityId).toBe(complete[1].change.entityId)
+  const live = () => db.habitTallies.filter((row) => !row.deleted_at).toArray()
+  expect(await live()).toHaveLength(2)
+  await applyChanges(reopen.map((i) => i.change))
+  expect(await live()).toMatchObject([{ count: 2 }])
+  const again = await propose('complete_tasks')
+  await applyChanges(again.map((i) => i.change))
+  expect(await live()).toHaveLength(2)
+})
+
+it('keeps a proposed check-in from generating an extra serving on the next turn', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const first = await run([PROPOSE, { stop: 'tool_use', toolCalls: [{ id: 'c', name: 'complete_tasks', args: '{"ids":["a"]}' }] }, { stop: 'end_turn' }])
+  const items = first.events.find((e) => e.type === 'changeset')!.items
+  expect(items.some((c) => c.patch.series_id === habit && c.patch.completed_at)).toBe(true)
+  const next = await run([{ stop: 'end_turn' }], { open_proposal: items })
+  const amended = next.events.find((e) => e.type === 'changeset')!.items
+  expect(amended.filter((c) => c.entity === 'habit_tally')).toHaveLength(1)
+  expect(next.seen.req!.system).not.toContain(habit)
+})
+
+it('counts the linked serving against the proposal limit', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  const items = Array.from({ length: 49 }, (_, i) => ({ title: `T${i}` }))
+  const { seen } = await run([PROPOSE,
+    { stop: 'tool_use', toolCalls: [{ id: 'c1', name: 'create_tasks', args: JSON.stringify({ items }) }] },
+    { stop: 'tool_use', toolCalls: [{ id: 'c2', name: 'complete_tasks', args: '{"ids":["a"]}' }] },
+    { stop: 'end_turn' },
+  ])
+  expect(JSON.parse(seen.results[2][0].content)).toMatchObject({ error: 'proposal_full', in_proposal: 49 })
+})
 
 describe('prompt vectors', () => {
   for (const v of promptVectors) {

@@ -1,0 +1,1 @@
+- **Review linked activity logs before applying task changes.** The on-device assistant now shows what it will log or remove. Undo keeps a shared habit check-in until you undo the last contributing task.

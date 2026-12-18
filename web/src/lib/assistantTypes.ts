@@ -135,6 +135,8 @@ export interface ProposedChange {
   entity: Entity
   entityId: string
   create?: boolean
+  /** Derived on this device for review, not an input to the next model turn. */
+  linked?: boolean
   patch: Record<string, unknown>
   base?: Record<string, unknown>
   shared?: boolean

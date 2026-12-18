@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 import { dayTotals } from './activities'
 import { createActivity, logActivity } from './activityActions'
-import { activityEdits } from './activityLinks'
+import { activityEdits, linkedChanges } from './activityLinks'
+import { applyChanges } from './assistant'
 import { db, useDatabase } from './db'
 import { changeAmount, checkIn } from './habitActions'
 import { checkInInstance } from './habitInstanceActions'
@@ -28,6 +29,15 @@ beforeEach(async () => {
   habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: today } })
   await updateTask(habit, { habit: true, habit_amount: 3 })
   await attach(task)
+})
+
+it('applies only the reviewed server serving even if the link has changed', async () => {
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const replacement = await createActivity({ title: 'Run', serving: 1, unit: 'km' })
+  await mutateMany([{ entity: 'effect', entityId: `link-${task}`, patch: { target_id: replacement } }])
+  await applyChanges(proposal)
+  expect(await total(activity)).toBe(3)
+  expect(await total(replacement)).toBe(0)
 })
 
 it.each([false, true])('records one serving and respects reverse opt-in %s through Undo', async (reverse) => {
@@ -228,6 +238,39 @@ it.each(['binary', 'timed', 'amount', 'terminal'])('reverses a shared %s day onl
     await redoBatch(redoFirst)
     await check(1)
     await redoBatch(redoLast)
+    await check(2)
+  }
+})
+
+it.each(['binary', 'amount', 'timed', 'terminal'])('shares a %s check-in across reviewed assistant batches', async (kind) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await updateTask(habit, { habit_amount: kind === 'amount' ? 3 : 0, habit_times: kind === 'timed' ? ['08:00', '20:00'] : [] })
+  if (kind === 'amount') await changeAmount(habit, { add: 1 }, { today })
+  if (kind === 'terminal') await updateTask(habit, { recurrence: `every day until ${today}` })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const complete = async (entityId: string) => {
+    const proposed = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+    return (await applyChanges(proposed))!.id
+  }
+  const a = await complete(task)
+  const b = await complete(other)
+  const check = async (count: number) => {
+    expect(await total(activity)).toBe(count * 3)
+    const day = await db.tasks.get(kind === 'terminal' ? habit : occurrenceId(habit, today))
+    expect(!!day?.completed_at && !day.deleted_at).toBe(count > 0)
+    if (kind === 'amount') expect(await total(habit)).toBe(count ? 3 : 1)
+    if (kind === 'timed') expect(await db.habitInstances.filter((i) => !i.deleted_at).count()).toBe(count ? 2 : 0)
+  }
+  await check(2)
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(1)
+    await undoBatch(last)
+    await check(0)
+    await redoBatch(first)
+    await check(1)
+    await redoBatch(last)
     await check(2)
   }
 })

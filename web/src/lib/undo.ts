@@ -4,7 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { linkedChanges, sharedCheckIns, TASK_CHECK_IN, withCompletionLock } from './activityLinks'
+import { linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -53,7 +53,8 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   changes = unfoldFieldPatches(changes as Change[]).map((u, i) => ({ ...changes[i], patch: u.patch, ...(changes[i].base ? { base: unfoldBase(changes[i].base!) } : {}) }))
   // Dating a sectored task clears its sector here, so one Undo restores it (time-sectors D2).
   const checkIns = new Map<string, string[]>()
-  if (!opts.linksPlanned) changes = await linkedChanges(changes, undefined, checkIns)
+  if (opts.linksPlanned) await reviewedCheckIns(changes, checkIns)
+  else changes = await linkedChanges(changes, undefined, checkIns)
   changes = await withSectorClears(changes)
   const inverse: AssistantUndo['inverse'] = []
   // A field this device cannot decrypt (OpenSpec e2ee): the change is written, but no step is kept.

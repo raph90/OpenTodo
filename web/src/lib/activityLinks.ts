@@ -4,7 +4,7 @@ import type { ProposedChange } from './assistantTypes'
 import { logicalDay, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { planAmount, tallyId } from './habitAmounts'
-import { dayInstances, planInstance } from './habitInstances'
+import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { planLog, planPastDay } from './habitLog'
 import { habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
@@ -37,10 +37,9 @@ function active(e: Effect) {
 
 /** Undo must leave the shared day in place while another linked task still supplies it. */
 export async function sharedCheckIns(activity: string, date: string, reversing: ReadonlySet<string>) {
-  const links = await db.effects.where('target_id').equals(activity).toArray()
   const shared: string[] = []
-  for (const e of links) {
-    if (active(e) && e.trigger === 'check_in' && await hasOtherTaskServing(e.source_id, date, reversing)) shared.push(e.source_id)
+  for (const id of await checkInTargets(activity)) {
+    if (await hasOtherTaskServing(id, date, reversing)) shared.push(id)
   }
   return shared
 }
@@ -59,10 +58,42 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
 
 const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
 
+async function checkInTargets(activity: string) {
+  const links = await db.effects.where('target_id').equals(activity).toArray()
+  return new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))
+}
+
+// The proposal already contains its writes. Match only accepted rows to the
+// day's inverse; an empty group lets rememberCheckIns inherit a prior batch.
+export async function reviewedCheckIns(changes: ProposedChange[], days: Map<string, string[]>) {
+  const seen = new Set<string>()
+  for (const { entity, patch } of changes) {
+    const { device, series_id: activity, date } = patch
+    if (entity !== 'habit_tally' || typeof device !== 'string' || !device.startsWith('task:')
+      || typeof activity !== 'string' || typeof date !== 'string' || patch.deleted_at) continue
+    for (const id of await checkInTargets(activity)) {
+      const key = `${date}:${id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const series = await db.tasks.get(id)
+      if (!series) continue
+      const piece = pieceFor(series, await lineageRows(id), date)
+      const record = occurrenceId(piece.id, date)
+      const completion = changes.find((c) => c.entity === 'task' && (c.entityId === record || c.entityId === id) && c.patch.completed_at)
+      if (!completion) {
+        days.set(done(series) && series.due?.date === date ? id : record, [])
+        continue
+      }
+      const ids = new Set([id, record, tallyId(piece.id, date, TASK_CHECK_IN),
+        ...habitTimesOf(series, []).map((time) => instanceId(id, date, time))])
+      days.set(completion.entityId, changes.filter((c) => ids.has(c.entityId)).map((c) => c.entityId))
+    }
+  }
+}
+
 export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: Map<string, string[]>) {
   const changes: Change[] = []
-  const links = await db.effects.where('target_id').equals(activity).toArray()
-  for (const id of new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))) {
+  for (const id of await checkInTargets(activity)) {
     if (seen.has(id)) continue
     seen.add(id)
     const series = await db.tasks.get(id)

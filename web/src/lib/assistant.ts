@@ -5,6 +5,7 @@
 // rule, sentence chunks for the live region, and the device-local threads.
 // The server never applies a proposal; this module does, after review.
 import { ApiError } from './api'
+import { amountText } from './activities'
 import { db, getMeta, setMeta, tableOf, type AssistantMessage, type AssistantThread, type AssistantUndo } from './db'
 import { syncNow } from './sync'
 import type { FieldDef, FieldValue, Label, Project, Section } from './types'
@@ -271,6 +272,17 @@ function checkIn(p: Record<string, unknown>, names: Names): { title: string; lin
   return { title: t('Check in {title}', { title: clip(habit, 50) }), lines }
 }
 
+async function describeLog(c: ProposedChange, local: Record<string, unknown> | undefined) {
+  const row = { ...local, ...c.patch }
+  const series = await db.tasks.get(String(row.series_id))
+  const name = series?.title ?? t('a task')
+  const lines = [dueWords({ date: row.date, time: row.time })]
+  if (c.entity === 'habit_instance') return { title: t('Check in {title}', { title: name }), lines }
+  const amount = amountText(Number(row.count), series?.habit_unit ?? '')
+  const title = row.deleted_at ? t('Remove log: {amount} {title}', { amount, title: name }) : t('Log {amount} {title}', { amount, title: name })
+  return { title, lines }
+}
+
 export function describe(c: ProposedChange, local: Record<string, unknown> | undefined, names: Names): { title: string; lines: string[] } {
   const p = c.patch
   const base = { ...(local ?? {}), ...(c.base ?? {}) } as Record<string, unknown>
@@ -392,7 +404,8 @@ export async function reviewChangeSet(changes: ProposedChange[]): Promise<Review
         if (!sameValue(local ? readField(local, f) : undefined, b)) stale = true
       }
     }
-    const { title, lines } = describe(c, local, names)
+    const { title, lines } = c.entity === 'habit_tally' || c.entity === 'habit_instance'
+      ? await describeLog(c, local) : describe(c, local, names)
     review.items.push({ change: c, state: stale ? 'stale' : 'ok', checked: !stale, title, lines, shared: !!c.shared })
   }
   return review
