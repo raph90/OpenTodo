@@ -18955,6 +18955,9 @@
   "Sort by name": [
     "web/src/app/SidebarProjects.tsx"
   ],
+  "Sort by score": [
+    "web/src/app/goals/GoalsScreen.tsx"
+  ],
   "Sort direction": [
     "web/src/app/views/DisplayOptionsBody.tsx"
   ],

@@ -15,6 +15,12 @@ export interface StatView {
   breakdown?: Breakdown
 }
 
+export function byStatScore(a: StatView, b: StatView): number {
+  const left = a.summary.level, right = b.summary.level
+  if (left === null || right === null) return Number(left === null) - Number(right === null)
+  return right - left
+}
+
 function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, today: string, weeks: number): StatView {
   const id = stat.measure_id ?? ''
   const ref = parseHabitRef(id)

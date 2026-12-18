@@ -263,6 +263,52 @@ it('shows Health first, remembers chart ticks and guards synced loops', async ()
   await reopened.unmount()
 })
 
+it('sorts roots within their groups and members by score without changing the saved order', async () => {
+  const empty = await createStat({ title: 'Empty composite', kind: 'composite' }, jan(1))
+  const health = await createStat({ title: 'Health', kind: 'composite' }, jan(2))
+  const missing = await createStat({ title: 'No reading', kind: 'measured' }, jan(3))
+  const zero = await createStat({ title: 'Zero', baseline: 0 }, jan(4))
+  const first = await createStat({ title: 'First', baseline: 90 }, jan(5))
+  const second = await createStat({ title: 'Second', baseline: 90 }, jan(6))
+  const low = await createStat({ title: 'Sleep', baseline: 30 })
+  const high = await createStat({ title: 'Nutrition', baseline: 70 })
+  await mutate('effect', await addStatMember(health, low, 1), { position: 1 })
+  await mutate('effect', await addStatMember(health, high, 1), { position: 2 })
+
+  const roots = '[data-stats-list] > [data-stat-row]'
+  const members = `[data-stat-row="${health}"] > ul > [data-stat-row]`
+  const rows = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].map((el) => el.dataset.statRow)
+  const toggle = async (checked: boolean) => {
+    await click(q('button[aria-label="More actions"]')!)
+    const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((el) => el.textContent?.includes('Sort by score'))
+    expect(item?.getAttribute('aria-checked')).toBe(String(checked))
+    await click(item!)
+  }
+  const page = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => rows(roots).length === 6, 'all stats')
+  const original = [empty, health, missing, zero, first, second]
+  expect(rows(roots)).toEqual(original)
+  expect(rows(members)).toEqual([low, high])
+  await click(q(`[data-stat-tick="${low}"]`)!)
+  await toggle(false)
+  const ranked = [health, empty, first, second, zero, missing]
+  expect(rows(roots)).toEqual(ranked)
+  expect(rows(members)).toEqual([high, low])
+  await click(q(`[data-fold-stat="${health}"]`)!)
+  await page.unmount()
+
+  const reopened = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => rows(roots).length === 6, 'all stats after reopening')
+  expect(rows(roots)).toEqual(ranked)
+  await toggle(true)
+  expect(rows(roots)).toEqual(original)
+  expect(rows(members)).toEqual([])
+  expect(q(`[data-stat-line="${low}"]`)).not.toBeNull()
+  await click(q(`[data-fold-stat="${health}"]`)!)
+  expect(rows(members)).toEqual([low, high])
+  await reopened.unmount()
+})
+
 it('shows four shares on Health and caps Strength at 100', async () => {
   const id = await createStat({ title: 'Health', kind: 'composite' })
   for (const [title, baseline, weight] of [['Nutrition',60,35],['Fitness',70,25],['Sleep',50,20]] as const) {

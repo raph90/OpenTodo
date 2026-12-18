@@ -39,6 +39,8 @@ Choose **7-day average** to smooth out readings. If the week has no readings, th
 
 Core stats sit at the top. Use the arrow beside a composite to fold or reveal its members.
 
+Choose **More actions → Sort by score** to see the highest scores first. Composites stay above other stats, and each composite sorts its own members. Stats without a reading come last in their group. Turn sorting off to return to the original order.
+
 Use **Made of** to combine stats. Give Nutrition a weight of 3 and Fitness 2 to make them 60% and 40% of Health. Each member contributes at most 100. Members without a score sit out until they have one.
 
 Tick stats to compare their lines **Over time**. Your device remembers your choices. Use the menu to switch between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. Drift shows the effect of fading. Open the stat for details by day.
