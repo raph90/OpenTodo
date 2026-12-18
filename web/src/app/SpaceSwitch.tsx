@@ -42,5 +42,5 @@ export function SpaceSwitch({ space, collapsed }: { space: Space; collapsed: boo
     )
   }
   // The row's width in every space (sidebar-edge-toggle D1); the selected space's name beside its icon (habits-space D1).
-  return <SegmentedControl options={options} value={space} onChange={(s) => chooseSpace(s, space)} label={t('Space')} labels="selected" className="mb-2 w-full" data-space-switch />
+  return <SegmentedControl options={options} value={space} onChange={(s) => chooseSpace(s, space)} label={t('Space')} labels="selected" wrap className="mb-2 w-full" data-space-switch />
 }
