@@ -1,1 +1,1 @@
-- **Stat effects open in a dialog.** Choose **Effects** on an effort stat to add, edit or remove effects without leaving the page.
+- **Stat effects open in a dialog.** Choose **Effects** on an effort stat to add, edit or remove effects without leaving the page. Closing saves valid edits to existing points but discards unfinished additions.

@@ -65,6 +65,13 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
   const chart = statChart(levels.map((l) => ({ date: l.date, value: l.level })), today, weeks * 7, bandBounds(stat))
   const change = changeText(s.change)
 
+  function closeEffects() {
+    // Escape can unmount the input before its blur handler saves the edit.
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement && field.hasAttribute('data-effect-amount')) field.blur()
+    setEffectsTrigger(null)
+  }
+
   return (
     <PageBody width="wide" data-stat-page={id}>
       <PageHeader title={stat.title} back={back} help="goals/stats" leading={<StatMark stat={stat} />}
@@ -96,7 +103,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
         <div className="mb-6">
           <Button variant="secondary" aria-haspopup="dialog" onClick={(e) => setEffectsTrigger(e.currentTarget)}>{t('Effects')}</Button>
           {effectsTrigger && (
-            <Dialog title={t('Effects')} size="lg" placement="sheet" trigger={effectsTrigger} onClose={() => setEffectsTrigger(null)}>
+            <Dialog title={t('Effects')} size="lg" placement="sheet" trigger={effectsTrigger} onClose={closeEffects}>
               <StatEffectsEditor statId={id} effects={effects} sources={sources} />
             </Dialog>
           )}

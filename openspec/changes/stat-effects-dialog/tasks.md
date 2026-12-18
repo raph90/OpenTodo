@@ -2,6 +2,7 @@
 
 - [x] 1.1 Add modal and focus checks to `stats.test.tsx`. Watch `npm test -- src/app/goals/stats.test.tsx` fail against the inline editor in `web/`.
 - [x] 1.2 Open the editor from “Effects” in `StatDetail`. Run the same tests for nested Escape, add, edit, remove and unchanged measured holds.
+- [x] 1.3 Reproduce lost Points on Escape in `stats.test.tsx`, then save valid edits on dismissal. Verify that Add drafts are discarded and Escape closes only the top layer.
 
 ## 2. Documentation and checks
 

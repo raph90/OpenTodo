@@ -67,6 +67,28 @@ const searchSource = async (text: string) => {
   return field!
 }
 
+it('saves focused Points on Escape without adding a draft effect', async () => {
+  const stat = await createStat({ title: 'Nutrition' })
+  const salad = await createActivity({ title: 'Salad', unit: '', serving: 1 })
+  const effect = await addStatEffect(stat, { kind: 'activity', id: salad }, { trigger: '', amount: 2 })
+  const r = await render(<GoalsScreen tab="stats" stat={stat} />)
+  const button = await openEffects()
+  await searchSource('Salad')
+  await click(q('[role="option"]')!)
+  await type(q<HTMLInputElement>('[data-effect-new-amount]')!, '3')
+  const points = q<HTMLInputElement>(`[data-effect-amount="${effect}"]`)!
+  points.focus()
+  await type(points, '5')
+  expect(document.activeElement).toBe(points)
+  await key(points, 'Escape')
+  await waitFor(() => document.activeElement === button, 'focus on Effects')
+  await waitFor(async () => (await db.effects.get(effect))?.amount === 5, 'saved points')
+  await openEffects()
+  expect(q<HTMLInputElement>('[data-effect-new-amount]')!.value).toBe('')
+  expect(await db.effects.count()).toBe(1)
+  await r.unmount()
+})
+
 it('names the kind of each source when a project and task share a title', async () => {
   const stat = await createStat({ title: 'Focus' })
   await mutate('project', 'project-renewal', { name: 'Renewal', created_at: jan(1) })

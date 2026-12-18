@@ -43,3 +43,8 @@ The tab and the page SHALL work offline and SHALL stay within the interface budg
 - **WHEN** the owner presses Escape in the open source picker
 - **THEN** the picker closes and the effect editor stays open
 - **AND** pressing Escape again closes the modal and returns focus to “Effects” without adding a draft
+
+#### Scenario: Dismiss while editing existing points
+- **WHEN** the owner dismisses “Effects”, including by pressing Escape while an existing effect’s Points field has focus
+- **THEN** the editor SHALL save a valid change to those points, even offline, and converge under the existing effect rules after sync
+- **AND** it SHALL discard any unfinished Add draft
