@@ -4,6 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
+import { linkedChanges } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -21,6 +22,7 @@ export const UNDO_KEEP = 20
 const norm = (v: unknown) => (v === undefined ? null : v)
 
 export interface BatchOptions {
+  linksPlanned?: boolean
   source: 'assistant' | 'bulk' | 'action'
   /** What the undo toast says ("3 tasks completed"). */
   label?: string
@@ -44,6 +46,7 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
   // Its base (an occurrence record's state before the action) is unfolded the same way, so each value's undo is its own.
   changes = unfoldFieldPatches(changes as Change[]).map((u, i) => ({ ...changes[i], patch: u.patch, ...(changes[i].base ? { base: unfoldBase(changes[i].base!) } : {}) }))
   // Dating a sectored task clears its sector here, so one Undo restores it (time-sectors D2).
+  if (!opts.linksPlanned) changes = await linkedChanges(changes)
   changes = await withSectorClears(changes)
   const inverse: AssistantUndo['inverse'] = []
   // A field this device cannot decrypt (OpenSpec e2ee): the change is written, but no step is kept.
@@ -93,7 +96,7 @@ export async function applyBatch(changes: ProposedChange[], opts: BatchOptions):
   }
   // Scheduled while the Inbox is on screen: held before the write, so the row never leaves (inbox-scheduled-held D2).
   const held = inboxShown() ? await holdScheduled(changes, await deviceFor()) : null
-  await mutateMany(batch, opts.origin ? { origin: opts.origin } : undefined)
+  await mutateMany(batch, { origin: opts.origin, linksPlanned: true })
   await refreshHabitReminders(batch)
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []

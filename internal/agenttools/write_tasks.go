@@ -404,6 +404,11 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 		out = append(out, item)
 		n++
 	}
+	extra, err := r.LinkedCompletions(ctx, c.UserID, cs, today)
+	if err != nil {
+		return Plan{}, err
+	}
+	cs = append(cs, extra...)
 	return Plan{Result: result("complete_tasks", out, n), Changes: cs, Count: n}, nil
 }
 

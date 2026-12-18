@@ -1,0 +1,75 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, expect, it } from 'vitest'
+import { createActivity, logActivity } from './activityActions'
+import { dayTotals } from './activities'
+import { db, useDatabase } from './db'
+import { changeAmount } from './habitActions'
+import { checkInInstance } from './habitInstanceActions'
+import { occurrenceId } from './ids'
+import { applyOps, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { undoBatch } from './undo'
+
+const today = '2026-10-12'
+let n = 0
+let activity: string, habit: string
+const total = async (id: string) => dayTotals(id, await db.habitTallies.toArray()).get(today) ?? 0
+const link = (reverse: boolean) => mutateMany([{ entity: 'effect', entityId: 'link', patch: {
+  source_kind: 'habit', source_id: habit, target_kind: 'activity', target_id: activity, trigger: reverse ? 'check_in' : '', created_at: 1,
+} }])
+beforeEach(async () => {
+  useDatabase(`links-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  activity = await createActivity({ title: 'Gym', serving: 3, unit: 'sets' })
+  habit = await createTask({ title: 'Lift', recurrence: 'every day', due: { date: today } })
+  await updateTask(habit, { habit: true, habit_amount: 2 })
+  await link(false)
+})
+
+it('logs once at the full daily goal and leaves independent entries on correction', async () => {
+  await logActivity(activity, { add: 5 }, { today })
+  expect(await total(habit)).toBe(0)
+  await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(activity)).toBe(5)
+  await changeAmount(habit, { add: 1 }, { today })
+  await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(activity)).toBe(8)
+  await changeAmount(habit, { exact: 1 }, { today })
+  expect(await total(activity)).toBe(5)
+})
+
+it('completes the remaining amount without echoing the log and undoes the batch', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  await link(true)
+  const log = await logActivity(activity, { add: 4 }, { today })
+  expect(await total(activity)).toBe(4)
+  expect(await total(habit)).toBe(2)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBeTruthy()
+  await undoBatch(log!.entry.id)
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(0)
+})
+
+it('reconciles an amount goal split across devices once on replay', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops)
+  await applyOps(ops)
+  expect(await total(activity)).toBe(3)
+})
+
+it('counts only the last required instance and can fill both times from one log', async () => {
+  await updateTask(habit, { habit_amount: 0, habit_times: ['08:00', '20:00'] })
+  await checkInInstance(habit, '08:00', false, { today })
+  expect(await total(activity)).toBe(0)
+  const last = await checkInInstance(habit, '20:00', false, { today })
+  expect(await total(activity)).toBe(3)
+  await undoBatch(last!.entry!.id)
+  expect(await total(activity)).toBe(0)
+  await link(true)
+  await logActivity(activity, undefined, { today })
+  expect((await db.habitInstances.toArray()).filter((r) => !r.deleted_at && r.outcome === 'done')).toHaveLength(2)
+  expect(await total(activity)).toBe(3)
+})

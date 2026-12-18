@@ -1,5 +1,6 @@
 // Every local mutation becomes field-level ops that are applied to IndexedDB
 // immediately (optimistic, offline-safe) and queued for the server.
+import { linkedChanges, mergedHabitDays } from './activityLinks'
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { db, entityTables, getMeta, localEpoch, setMeta, tableOf, type EntityRow, type OutboxOp } from './db'
 import { dueToInstant, hhmmOf, logicalToday, todayISO } from './dates'
@@ -273,6 +274,10 @@ export async function applyOps(
   if (!opts.local) await db.transaction('rw', db.meta, () => raiseHlcMeta(hlcLast()))
   // Merge-and-republish (design D1): only when the merge grew the winning value.
   if (republish.length) await republishNotes(republish)
+  if (!opts.local) {
+    const merged = await mergedHabitDays(ops)
+    if (merged.length) await mutateMany(merged)
+  }
 }
 
 /**
@@ -378,6 +383,7 @@ export interface MutateOptions {
    * Trash): it adds no default reminder (default-reminders D6).
    */
   restore?: boolean
+  linksPlanned?: boolean
   /** When to push the batch: 'deferred' only for the note editor's timed save (default 'now'). */
   push?: PushTiming
   /** The batch is an encrypted import's content: its ops leave the device only sealed (encrypted-reimport D4). */
@@ -503,6 +509,7 @@ export function mutationTables() {
  * `db.transaction('rw', mutationTables(), …)` after awaiting getDeviceId() once.
  */
 export async function mutateMany(changes: Change[], opts: MutateOptions = {}): Promise<void> {
+  if (!opts.restore && !opts.linksPlanned && !opts.stampAt && !opts.seal) changes = await linkedChanges(changes)
   changes = unfoldFieldPatches(changes)
   checkEncryptedSize(changes)
   const device = await deviceFor(opts)

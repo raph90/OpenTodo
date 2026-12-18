@@ -3,6 +3,7 @@
 // creating or turning a task into a habit. The planners are pure functions of the
 // local rows; the actions apply them as one batch with one Undo, locally first, so
 // everything works offline and converges as ordinary field operations.
+import { activityEdits, type ActivityEdit } from './activityLinks'
 import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
@@ -94,6 +95,7 @@ export function planResume(series: Task, tasks: readonly Task[], now: number, to
 
 /** What the New habit form fills in (D9: title, how often, tiny version, anchor, part of the day). */
 export interface HabitInput {
+  activityLinks?: ActivityEdit[]
   measureLinks?: MeasureLinkEdit[]
   title: string
   /** A calendar rule in any spelling the grammar accepts. */
@@ -314,14 +316,14 @@ export function proposedRule(task: Pick<Task, 'recurrence'> | null | undefined):
 
 // ---- the actions (one batch, one Undo) ----
 
-async function apply(changes: Change[], label: string) {
+async function apply(changes: Change[], label: string, linksPlanned = false) {
   await getDeviceId()
   const proposed: ProposedChange[] = []
   for (const c of changes) {
     const local = await tableOf(c.entity).get(c.entityId)
     proposed.push({ entity: c.entity, entityId: c.entityId, patch: c.patch, ...(local ? {} : { create: true }) })
   }
-  const entry = await applyBatch(proposed, { source: 'action', label })
+  const entry = await applyBatch(proposed, { source: 'action', label, linksPlanned })
   return entry ? { entry, label } : null
 }
 
@@ -526,7 +528,7 @@ export async function createHabit(input: HabitInput) {
     patch.due = remind.due
     extra.push(...remind.changes, ...planRemindAlso(planned.id, remind.due ?? due, input.remindAlso ?? [], [], Date.now()))
   }
-  const r = await apply([{ entity: 'task', entityId: planned.id, patch }, ...extra, ...linkChanges(planned.id, input.measureLinks ?? [], Date.now())], t('Habit created'))
+  const r = await apply([{ entity: 'task', entityId: planned.id, patch }, ...extra, ...activityEdits(planned.id, input.activityLinks), ...linkChanges(planned.id, input.measureLinks ?? [], Date.now())], t('Habit created'))
   return r ? { ...r, id: planned.id } : null
 }
 
@@ -537,7 +539,7 @@ export async function makeHabit(taskId: string, input: HabitInput, today = logic
   // Today's instance records, whose moved one-off reminders the Times follow (habit-times D5).
   const records = input.times !== undefined ? await db.habitInstances.where('series_id').equals(taskId).toArray() : []
   const changes = task ? planMakeHabit(task, input, today, reminders, Date.now(), records) : null
-  return changes ? apply([...changes, ...linkChanges(taskId, input.measureLinks ?? [], Date.now())], task?.habit ? t('Habit saved') : t('Habit created')) : null
+  return changes ? apply([...changes, ...activityEdits(taskId, input.activityLinks), ...linkChanges(taskId, input.measureLinks ?? [], Date.now())], task?.habit ? t('Habit saved') : t('Habit created')) : null
 }
 
 /** Take back today's check-in (habits-complete D4) with an Undo offer. */

@@ -581,6 +581,20 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 				extra = append(extra, fieldOps("task", kid, map[string]json.RawMessage{"completed_at": json.RawMessage("null")}, ts)...)
 			}
 		}
+		if ok || body["completed_at"] != nil {
+			changes := agenttools.ChangeSet{{Entity: "task", EntityID: r.PathValue("id"), Patch: body}}
+			if ok {
+				changes = append(changes, agenttools.Change{Entity: "task", EntityID: recordID, Patch: record, Create: true})
+			}
+			linked, err := s.agentTools.LinkedCompletions(r.Context(), userFrom(r.Context()).ID, changes, localToday(s.now()))
+			if err != nil {
+				s.internal(w, err)
+				return
+			}
+			for _, ch := range linked {
+				extra = append(extra, fieldOps(ch.Entity, ch.EntityID, ch.Patch, ts)...)
+			}
+		}
 		rops, err := s.patchReminderOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), existing, body, ts, withDefault)
 		if err != nil {
 			s.internal(w, err)

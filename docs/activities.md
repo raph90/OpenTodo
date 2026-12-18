@@ -21,6 +21,12 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 - **Doomscrolling**, 30, min
 - **Takeaway**, 1, no unit
 
+## Link a habit
+
+In the habit editor, open **Activities at check-in** and choose **Add activity**. Reaching the full daily goal logs one usual serving. Taking back the check-in removes only that serving.
+
+Turn on **Also check in this habit** to complete the whole day when you log the activity. This switch starts off.
+
 ## Log one
 
 Turn on **Group by stat** to find an activity under every stat it moves or holds. Activities without a stat appear under **No stat**. Logging from any group updates the same activity. Today’s and yesterday’s totals still list it just once. The device remembers your choice.

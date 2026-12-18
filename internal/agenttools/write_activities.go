@@ -264,6 +264,13 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, _ Chan
 		}
 		cs = append(cs, ch)
 	}
+	if !hasTotal {
+		extra, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, device)
+		if err != nil {
+			return Plan{}, err
+		}
+		cs = append(cs, extra...)
+	}
 	item := map[string]any{"id": aid, "untrusted_text": map[string]any{"title": habitText(t, "title"), "unit": habitText(t, "habit_unit")},
 		"serving": habits.Serving(t), "date": date, "total": sum, "status": "logged"}
 	return Plan{Result: result("log_activity", []map[string]any{item}, 1), Changes: cs, Count: 1}, nil

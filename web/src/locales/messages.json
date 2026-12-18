@@ -1050,6 +1050,9 @@
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
+  "Activities at check-in": [
+    "web/src/app/habits/ActivityFields.tsx"
+  ],
   "Activity": [
     "web/src/app/FeedView.tsx",
     "web/src/app/ProjectActivity.tsx",
@@ -1274,6 +1277,9 @@
   ],
   "Add a webhook to use this": [
     "web/src/lib/rules/catalogue.ts"
+  ],
+  "Add activity": [
+    "web/src/app/habits/ActivityFields.tsx"
   ],
   "Add aisle sections?": [
     "web/src/app/menus/ListModeStep.tsx"
@@ -1909,6 +1915,9 @@
   ],
   "Already on the list": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Also check in this habit": [
+    "web/src/app/habits/ActivityFields.tsx"
   ],
   "Also here: {names}": [
     "web/src/app/notePresenceView.tsx"
@@ -16352,6 +16361,7 @@
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatParts.tsx",
+    "web/src/app/habits/ActivityFields.tsx",
     "web/src/app/habits/HabitMeasureFields.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
