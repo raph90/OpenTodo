@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
+import { useFeature } from '../../../lib/features'
 import { useLabels } from '../../../lib/localData'
+import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, isIconName, ListGroupHeader } from '../../../ui'
+import { Button, EmptyState, Icon, IconButton, isIconName, ListGroupHeader } from '../../../ui'
 import { categoryOptions } from '../../CategoryMenu'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
@@ -28,7 +30,7 @@ export function useActivityActions(activity: Task, today: string, ask: () => voi
   }
 }
 
-function ActivityRow({ activity, model, ask }: { activity: Task; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
+function ActivityRow({ activity, model, ask, tracking }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
@@ -46,6 +48,11 @@ function ActivityRow({ activity, model, ask }: { activity: Task; model: Activiti
         </span>
         <span className="shrink-0 text-body tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
       </button>
+      {tracking !== null && (
+        <IconButton icon={tracking ? 'square' : 'timer'}
+          label={tracking ? t('Stop tracking {title}', { title: activity.title }) : t('Start tracking {title}', { title: activity.title })}
+          onClick={() => act(toggleTracking(activity.id))} className="self-center" />
+      )}
       <button type="button" {...log} data-activity-log
         className="flex w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-surface hover:text-default">
         <Icon name="plus" size="sm" />
@@ -87,7 +94,9 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const labels = useLabels()
   const grouped = categoryOptions.activities.group.use()
   const order = categoryOptions.activities.order.use()
-  const rows = (items: Task[]) => <ul className="mb-6">{sortByName(items, order).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} />)}</ul>
+  const tracking = useFeature('time-tracking')
+  const running = useRunningEntry()
+  const rows = (items: Task[]) => <ul className="mb-6">{sortByName(items, order).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
   if (model.activities.length === 0) {
     return (
       <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}

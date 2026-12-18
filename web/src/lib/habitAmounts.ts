@@ -47,10 +47,21 @@ export function planAmount(series: Task, tasks: readonly Task[], tallies: readon
   const sum = amountsOf(ids, tallies).get(date) ?? 0
   const others = sum - Math.max(own, 0)
   const next = 'add' in how ? Math.max(0, own + how.add) : ownForExact(others, how.exact)
-  const amount = others + next
+  let amount = others + next
   const changes: Change[] = [mine
     ? { entity: 'habit_tally', entityId: id, patch: { count: next } }
     : { entity: 'habit_tally', entityId: id, patch: { series_id: piece.id, date, device, count: next, created_at: now, deleted_at: null } }]
+  // A correction can also spend task progress, but never another device's manual tally.
+  const target = Math.max(0, 'add' in how ? sum + how.add : how.exact)
+  if (amount > target && !device.startsWith('check-in:')) {
+    for (const row of tallies) {
+      if (row.deleted_at || row.date !== date || row.series_id !== piece.id || !row.device.startsWith('check-in:') || !(row.count > 0)) continue
+      const take = Math.min(amount - target, row.count)
+      changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count: row.count - take } })
+      amount -= take
+      if (amount <= target) break
+    }
+  }
   const record = tasks.find((x) => x.id === occurrenceId(piece.id, date) && !x.deleted_at && x.completed_at && !x.skipped)
   if (amount >= goal && !record) {
     const log = planLog(series, tasks, date, 'done', '', now, today)

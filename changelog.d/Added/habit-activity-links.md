@@ -1,0 +1,1 @@
+- **Link a habit to an activity.** Log its usual serving when you meet the daily goal. Optionally, logging the activity checks in the habit too.

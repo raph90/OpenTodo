@@ -21,9 +21,19 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 - **Doomscrolling**, 30, min
 - **Takeaway**, 1, no unit
 
+## Link a habit
+
+Edit a habit. Choose **Activities at check-in → Add activity**. Reaching the full daily goal logs one usual serving. Taking back the check-in removes only that serving.
+
+Enable **Also check in this habit** to complete the day from an activity log.
+
+## Link a task
+
+Choose **Task actions → Link activity…**. Completion logs one serving per occurrence and checks in opted-in habits. Reopening removes only that task’s serving. Logging the activity never completes a task.
+
 ## Log one
 
-Add labels when creating or editing an activity. In **More actions**, sort by name or group by category (each label) or stat (each stat it moves or holds). **Uncategorised** or **No stat** comes last. Daily totals count each log once. This device remembers your choices.
+Add labels when creating or editing activities. **More actions** sorts by name or groups by label (category) or each stat the activity moves or holds. **Uncategorised** or **No stat** comes last. Logs count once. This device remembers your choices.
 
 - Tap an activity to open its page without logging.
 - Tap **+** beside its name to log the usual amount. **Undo** in the message takes it back.
@@ -33,9 +43,13 @@ Add labels when creating or editing an activity. In **More actions**, sort by na
 
 Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the day's total.
 
-Read your notes in **History**. Each new app log has its own entry. Older logs stay grouped by day. Logs made offline add up when they sync. Tap a day's total under **Today** or **Yesterday**, or a day in an activity's history, to correct it. Reducing the total adjusts the newest entries from this device first.
+**History** shows each new log with its note. Offline logs add up on sync. Tap a day in **History** or a total under **Today** or **Yesterday** to correct it. Reductions affect this device's newest entries first.
 
-Tap a **History** entry beside the pencil to change the amount, day or note. Choose **Delete** to remove just that entry. **Undo** restores the previous log. Earlier logs can be corrected as a group for each device and day.
+Tap an entry beside the pencil to edit its amount, day or note. **Delete** removes that entry. **Undo** restores it. Correct older logs by device and day.
+
+## Track time
+
+Use the timer beside an activity. Add past time under **Time entries** on its page. [Tracking time](time-tracking.md) never logs an amount or checks in a habit.
 
 ## What an activity moves
 
