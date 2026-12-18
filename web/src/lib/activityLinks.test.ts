@@ -10,7 +10,9 @@ import { checkInInstance } from './habitInstanceActions'
 import { instanceId } from './habitInstances'
 import { occurrenceId } from './ids'
 import { applyOps, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { splitFromOccurrence } from './seriesSplitActions'
 import { undoBatch } from './undo'
+import { completeUndoable } from './undoActions'
 
 const today = '2026-10-12'
 let n = 0
@@ -27,6 +29,22 @@ beforeEach(async () => {
   habit = await createTask({ title: 'Lift', recurrence: 'every day', due: { date: today } })
   await updateTask(habit, { habit: true, habit_amount: 2 })
   await link(false)
+})
+
+it('keeps one serving per occurrence after a task split and undoes both actions independently', async () => {
+  await db.meta.put({ key: 'userId', value: 'me' })
+  const task = await createTask({ title: 'Walk', recurrence: 'every day', due: { date: today } })
+  const link = activityLinks.taskActivityEdit(task, activity, 'me')
+  await mutateMany([link])
+  const split = await splitFromOccurrence(task, '2026-10-13', { title: 'Run' }, { today })
+  expect(await total(activity)).toBe(0)
+  const result = await completeUndoable(split!.id, true, { today, now: new Date(2026, 9, 12, 14).getTime() })
+  expect(await total(activity)).toBe(3)
+  await undoBatch(result.entry!.id)
+  expect(await total(activity)).toBe(0)
+  await undoBatch(split!.entry!.id)
+  expect((await db.effects.get(link.entityId))?.deleted_at).toBeNull()
+  expect((await db.effects.where('source_id').equals(split!.id).first())?.deleted_at).toBeTruthy()
 })
 
 it('logs once at the full daily goal and leaves independent entries on correction', async () => {
