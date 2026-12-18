@@ -20,6 +20,7 @@ export interface ActivityInput {
   serving: number
   icon?: string
   color?: string
+  labels?: string[]
 }
 
 function activityPatch(input: Partial<ActivityInput>): Record<string, unknown> {
@@ -29,6 +30,7 @@ function activityPatch(input: Partial<ActivityInput>): Record<string, unknown> {
   if (input.serving !== undefined) patch.habit_step = input.serving > 0 ? input.serving : 1
   if (input.icon !== undefined) patch.habit_icon = input.icon
   if (input.color !== undefined) patch.habit_color = input.color
+  if (input.labels !== undefined) patch.labels = input.labels
   return patch
 }
 

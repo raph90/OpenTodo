@@ -18,6 +18,7 @@ import { MAX_INDENT } from '../TaskRow'
 import { MeasureForm } from './MeasureForm'
 import { MeasurePage } from './MeasurePage'
 import { MEASURE_PERIODS, MeasuresTab, periodName, storedPeriod } from './MeasuresTab'
+import { CategoryMenu } from '../CategoryMenu'
 import { StatForm } from './StatForm'
 import { StatPage } from './StatPage'
 import { StatsTab } from './StatsTab'
@@ -130,7 +131,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
               <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingMeasure(true)} data-new-measure>{t('New measure')}</Button>
             </div>
           )}
-          overflow={periods}
+          overflow={<>{periods}<CategoryMenu tab="measures" /></>}
         />
         <MeasuresTab measures={model.measures} goals={model.goals} entries={model.rawEntries} tasks={model.ctx.allTasks ?? model.ctx.tasks}
           habitOpts={model.ctx.habitOpts ?? {}} today={today} weeks={weeks} onNew={() => setCreatingMeasure(true)} />
