@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
+import * as activityLinks from './activityLinks'
 import { createActivity, logActivity } from './activityActions'
 import { dayTotals } from './activities'
 import { applyChanges } from './assistant'
@@ -85,6 +86,30 @@ it.each(['count', 'deleted_at'])('reconciles a split goal on replay and after co
   await applyOps(ops)
   expect(await total(habit)).toBe(1)
   expect(await total(activity)).toBe(5)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+})
+
+it('keeps a correction queued as sync finishes planning a split goal', async () => {
+  await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops, { hasMore: true })
+  const plan = activityLinks.mergedHabitDays
+  let correction: ReturnType<typeof changeAmount> | undefined
+  const spy = vi.spyOn(activityLinks, 'mergedHabitDays').mockImplementationOnce(async (touched) => {
+    const changes = await plan(touched)
+    correction = changeAmount(habit, { add: -1 }, { today })
+    return changes
+  })
+  try {
+    await applyOps([], { hasMore: false })
+    await correction
+  } finally {
+    spy.mockRestore()
+  }
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(0)
   expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
 })
 

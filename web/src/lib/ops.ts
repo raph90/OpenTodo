@@ -289,8 +289,11 @@ async function reconcileLinks(ops: Op[], hasMore?: boolean) {
   const touched = [...pending, ...linkTouches(ops)]
   if (!touched.length) return
   if (hasMore) return setMeta(key, touched)
-  const merged = await mergedHabitDays(touched)
-  if (merged.length) await mutateMany(merged)
+  // A correction must not slip between reading a split goal and writing its serving.
+  await withTallyLock(async () => {
+    const merged = await mergedHabitDays(touched)
+    if (merged.length) await mutateMany(await linkedChanges(merged), { linksPlanned: true })
+  })
   if (pending.length) await db.meta.delete(key)
 }
 
