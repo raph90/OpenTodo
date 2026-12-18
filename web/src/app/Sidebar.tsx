@@ -27,6 +27,7 @@ import { SidebarSchedule } from './calendar/SidebarSchedule'
 import { useShownSpace } from '../lib/sidebarSpace'
 import { shell } from '../lib/shell'
 import { SpaceSwitch } from './SpaceSwitch'
+import { GoalsSidebar } from './goals/GoalsSidebar'
 import { useFeatures } from '../lib/features'
 import { MoreMenu, useDestinations } from './sidebarDestinations'
 import { ProjectsGroup, useProjectEdits, useRevealProject } from './SidebarProjects'
@@ -41,7 +42,6 @@ const ResurfaceDot = lazy(() => import('./notes/ResurfaceDot').then((m) => ({ de
 const NotesSidebar = lazy(() => import('./notes/NotesSidebar').then((m) => ({ default: m.NotesSidebar })))
 /** The Habits space's groups (habits-space D5), loaded when the space is first shown. */
 const HabitsSidebar = lazy(() => import('./habits/HabitsSidebar').then((m) => ({ default: m.HabitsSidebar })))
-const GoalsSidebar = lazy(() => import('./goals/GoalsSidebar').then((m) => ({ default: m.GoalsSidebar })))
 /** Back and Forward (installed-app-history D1): their own chunk, loaded in the installed app only. */
 const HistoryButtons = lazy(() => import('./HistoryButtons').then((m) => ({ default: m.HistoryButtons })))
 /** Keeps the two buttons' room while their chunk loads, so the header row does not shift. */
@@ -165,7 +165,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
       </div>
       {all ? null : space === 'notes' ? <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>
         : space === 'habits' ? <Suspense fallback={null}><HabitsSidebar route={route} collapsed={collapsed} /></Suspense>
-        : space === 'goals' ? <Suspense fallback={null}><GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} /></Suspense> : <>
+        : space === 'goals' ? <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} /> : <>
       {finding && !collapsed && (
         <div className="pt-3" data-sidebar-find>
           <input ref={findInput} className="ui-input py-1.5 text-body" type="search" placeholder={t('Find a project, label or view…')} aria-label={t('Find in the sidebar')}
