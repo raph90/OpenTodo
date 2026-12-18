@@ -54,7 +54,7 @@ const HISTORY_SLOT = <><span aria-hidden="true" className="ui-btn ui-btn--icon u
  */
 export const MORE_MENU_QUERY = '(min-width: 48rem) and (pointer: fine)'
 
-export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedback, onAssistant, onSignOut, collapsed = false }: {
+export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedback, onAssistant, onSignOut, onCloseDrawer, collapsed = false }: {
   route: Route
   user: User
   /** Add task (add-task-button D1): what `q` does here. */
@@ -64,6 +64,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   /** Opens the keyboard cheat sheet (`?`). */
   onShortcuts?: () => void
   onFeedback?: () => void
+  onCloseDrawer?: () => void
   /** Opens the assistant panel (Shift+I); absent when the assistant is not available. */
   onAssistant?: () => void
   /** Signs out of this device (the account menu, after its confirmation). */
@@ -154,11 +155,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           <nav className="space-y-0.5" aria-label={t('Habits')} data-sidebar-primary>
             {item({ view: 'habits' }, t('Habits'), 'leaf')}
           </nav>
-        ) : space === 'goals' ? (
-          <nav className="space-y-0.5" aria-label={t('Goals')} data-sidebar-primary>
-            {item({ view: 'goals' }, t('Goals'), 'flag')}
-          </nav>
-        ) : <nav className="space-y-0.5" aria-label={t('Primary')} data-sidebar-primary>
+        ) : space === 'goals' ? null : <nav className="space-y-0.5" aria-label={t('Primary')} data-sidebar-primary>
           {primary.map((d) => <Fragment key={d.id}>{d.node}</Fragment>)}
           {moreAsMenu && rest.length > 0 && (
             <MoreMenu entries={rest} collapsed={collapsed} hints={hints}
@@ -168,7 +165,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
       </div>
       {all ? null : space === 'notes' ? <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>
         : space === 'habits' ? <Suspense fallback={null}><HabitsSidebar route={route} collapsed={collapsed} /></Suspense>
-        : space === 'goals' ? <Suspense fallback={null}><GoalsSidebar route={route} collapsed={collapsed} /></Suspense> : <>
+        : space === 'goals' ? <Suspense fallback={null}><GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} /></Suspense> : <>
       {finding && !collapsed && (
         <div className="pt-3" data-sidebar-find>
           <input ref={findInput} className="ui-input py-1.5 text-body" type="search" placeholder={t('Find a project, label or view…')} aria-label={t('Find in the sidebar')}
