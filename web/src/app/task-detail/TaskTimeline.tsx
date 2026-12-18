@@ -20,6 +20,7 @@ import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { useShortcutScope } from '../shortcuts'
 import { RunItem, useActivityRuns } from './ActivityTab'
 import { CommentsTab } from './CommentsTab'
+import { TaskActivityPicker } from './TaskActivityPicker'
 import { onTaskDialog, takeTaskDialog, type TaskDialog } from './taskDialogs'
 
 const HistoryTab = lazy(() => import('./HistoryTab').then((m) => ({ default: m.HistoryTab })))
@@ -245,6 +246,11 @@ export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, pag
       <div ref={list} className="pt-3" style={minHeight ? { minHeight, overflowAnchor: 'none' } : { overflowAnchor: 'none' }}>
         <CommentsTab ref={composerRef} task={task} userId={userId} focusComment={focusComment} composerHost={composerHost} expand={focusComposer} layout={layout} />
       </div>
+      {dialog?.which === 'activity' && !readOnly && (
+        <Dialog title={t('Link activity')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="activity">
+          <TaskActivityPicker taskId={task.id} userId={userId ?? ''} close={() => setDialog(null)} />
+        </Dialog>
+      )}
       {dialog?.which === 'history' && (
         <Dialog title={t('Version history')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="lg" data-task-dialog="history">
           <Suspense fallback={<Skeleton shape="line" count={4} label={t('Loading history')} />}>
