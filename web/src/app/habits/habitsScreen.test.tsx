@@ -231,6 +231,18 @@ describe('the Today strip', () => {
     expect(stripColumns(stripGrid(358, 16, 4), 0)).toBe('repeat(4, minmax(0, 1fr))')
   })
 
+  it('A wide card lets the weekly change wrap below the count when space runs out', async () => {
+    const read = await habit('Read', 'every day', '2026-11-02')
+    for (const d of ['02', '03', '04']) await completeTask(read, { today: `2026-11-${d}` })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const card = `[data-strip-chip="${read}"]`
+    await waitFor(() => !!document.querySelector(`${card} [data-trend="down"]`), 'the weekly drop')
+    const line = document.querySelector(`${card} [data-strip-measure]`)!.parentElement!
+    expect(line.querySelector('[data-trend]')!.textContent).toContain('100%')
+    expect(line.classList.contains('flex-wrap')).toBe(true)
+    await r.unmount()
+  })
+
   it('A card shows the measure and keeps the mark of the day: tinted when kept, an amount filled by its share (today-habits-cards D1)', async () => {
     const read = await habit('Read', 'every day', '2026-11-08')
     for (const d of ['08', '09', '10']) await completeTask(read, { today: `2026-11-${d}` })
