@@ -1,0 +1,283 @@
+import Dexie from 'dexie'
+import { isOpenActivity, servingOf } from './activities'
+import type { ProposedChange } from './assistantTypes'
+import { logicalDay, logicalToday } from './dates'
+import { db, tableOf } from './db'
+import { planAmount, tallyId } from './habitAmounts'
+import { dayInstances, planInstance } from './habitInstances'
+import { planLog, planPastDay } from './habitLog'
+import { habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
+import { habitTimesOf, hasInstances } from './habitTimes'
+import { wins } from './hlc'
+import { nameId, occurrenceId } from './ids'
+import { lineageRows } from './lineageRows'
+import type { Change } from './ops'
+import { canEditTask, membershipMap } from './sharing'
+import { withTallyLock } from './tallyLock'
+import type { Effect, Op, Task } from './types'
+
+export type ActivityEdit = { id: string; reverse: boolean | null }
+
+// tallyId already includes the habit and date. All tasks fill the same remaining amount.
+export const TASK_CHECK_IN = 'check-in:day'
+
+export function activityEdits(source: string, edits: ActivityEdit[] = []): Change[] {
+  const now = Date.now()
+  return edits.map(({ id, reverse }) => ({ entity: 'effect', entityId: nameId('habit-activity', `${source}:${id}`),
+    patch: reverse === null ? { deleted_at: now } : {
+      source_kind: 'habit', source_id: source, target_kind: 'activity', target_id: id,
+      trigger: reverse ? 'check_in' : '', created_at: now, deleted_at: null,
+    },
+  }))
+}
+
+function active(e: Effect) {
+  return !e.deleted_at && e.target_kind === 'activity' && e.source_kind === 'habit'
+}
+
+/** Undo must leave the shared day in place while another linked task still supplies it. */
+export async function sharedCheckIns(activity: string, date: string, reversing: ReadonlySet<string>) {
+  const links = await db.effects.where('target_id').equals(activity).toArray()
+  const shared: string[] = []
+  for (const e of links) {
+    if (active(e) && e.trigger === 'check_in' && await hasOtherTaskServing(e.source_id, date, reversing)) shared.push(e.source_id)
+  }
+  return shared
+}
+
+async function hasOtherTaskServing(habit: string, date: string, reversing: ReadonlySet<string>) {
+  const links = await db.effects.where('source_id').equals(habit).toArray()
+  for (const e of links) {
+    if (!active(e) || e.trigger !== 'check_in') continue
+    const other = await db.habitTallies.where('series_id').equals(e.target_id).filter((row) =>
+      row.date === date && !row.deleted_at && row.device.startsWith('task:') && !reversing.has(row.id)
+      && row._clock.created_at?.ts >= e.created_at).first()
+    if (other) return true
+  }
+  return false
+}
+
+const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
+
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: Map<string, string[]>) {
+  const changes: Change[] = []
+  const links = await db.effects.where('target_id').equals(activity).toArray()
+  for (const id of new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))) {
+    if (seen.has(id)) continue
+    seen.add(id)
+    const series = await db.tasks.get(id)
+    if (!series || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
+    if (!isOpenHabit(series)) {
+      // On its final day the series itself holds the completion clock.
+      if (done(series) && series.due?.date === date) checkIns?.set(id, [])
+      continue
+    }
+    const rows = await lineageRows(id)
+    const piece = pieceFor(series, rows, date)
+    const day = occurrenceId(piece.id, date)
+    if (done(rows.find((r) => r.id === day))) {
+      checkIns?.set(day, [])
+      continue
+    }
+    const start = changes.length
+    const goal = habitGoal(series)
+    if (goal) {
+      const tallies = await db.habitTallies.where('series_id').anyOf(rows.filter((r) => !r.series_id).map((r) => r.id)).toArray()
+      const plan = planAmount(series, rows, tallies, date, { exact: goal }, device, now, today)
+      if (plan) changes.push(...plan.changes)
+    } else {
+      const log = planLog(series, rows, date, 'done', '', now, today)
+      changes.push(...(Array.isArray(log) ? log : planPastDay(series, rows, date, 'done', now, today) ?? []))
+      const times = habitTimesOf(series, [])
+      if (hasInstances(series, times)) {
+        const records = await db.habitInstances.where('series_id').equals(id).toArray()
+        for (const i of dayInstances(id, date, times, records)) {
+          if (i.state !== 'done' && i.state !== 'tiny') changes.push(planInstance(i, id, date, { outcome: 'done', completed_at: now }, now))
+        }
+      }
+    }
+    if (checkIns) {
+      const generated = changes.slice(start)
+      const completion = generated.find((c) => c.entity === 'task' && c.patch.completed_at)
+      if (completion) checkIns.set(completion.entityId, generated.map((c) => c.entityId))
+    }
+  }
+  return changes
+}
+
+export function taskActivityEdit(taskId: string, activityId: string | null, userId: string, existing?: string): Change {
+  const now = Date.now()
+  return { entity: 'effect', entityId: existing ?? nameId('task-activity', `${userId}:${taskId}`), patch: activityId ? {
+    source_kind: 'task', source_id: taskId, target_kind: 'activity', target_id: activityId, created_at: now, deleted_at: null,
+  } : { deleted_at: now } }
+}
+
+async function serving(link: Effect, date: string, complete: boolean, now: number, device: string): Promise<Change[]> {
+  const entityId = tallyId(link.target_id, date, device)
+  const row = await db.habitTallies.get(entityId)
+  if (!complete) return row && !row.deleted_at ? [{ entity: 'habit_tally', entityId, patch: { deleted_at: now } }] : []
+  if (row && !row.deleted_at) return []
+  const activity = await db.tasks.get(link.target_id)
+  if (!activity || activity.project_id || !isOpenActivity(activity)) return []
+  return [{ entity: 'habit_tally', entityId, patch: { series_id: activity.id, date, device,
+    count: servingOf(activity), created_at: now, deleted_at: null } }]
+}
+
+// Reverse check-ins read the current tally. Keep the lock through the write, not
+// just the read. An outer IndexedDB write transaction already serializes access.
+export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T>) {
+  return !Dexie.currentTransaction && changes.some((c) => c.entity === 'task' && c.patch.completed_at)
+    ? withTallyLock(commit) : commit()
+}
+
+// Expand once, before computing the inverse. Never treat a generated check-in as a new action.
+export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: Map<string, string[]>) {
+  const extra: Change[] = []
+  const checked = new Set<string>()
+  for (const { entity, entityId, patch } of changes) {
+    if (entity !== 'task' || !('completed_at' in patch || 'deleted_at' in patch || 'skipped' in patch)) continue
+    const before = await db.tasks.get(entityId)
+    const after = { ...before, ...patch, id: entityId } as Task
+    if (done(before) === done(after)) continue
+    const source = after.series_id ?? entityId
+    const links = targets ? targets.filter((e) => e.source_id === source) : await db.effects.where('source_id').equals(source).toArray()
+    const now = Date.now()
+    const date = after.occurrence_date ?? after.due?.date
+    for (const e of links) {
+      if (e.source_kind === 'habit' && e.target_kind === 'activity' && date && (!e.deleted_at || !done(after))) {
+        extra.push(...await serving(e, date, done(after), now, `habit:${source}`))
+      }
+      if (e.source_kind !== 'task' || e.target_kind !== 'activity' || after.habit || !('completed_at' in patch)) continue
+      const key = `task:${entityId}`
+      if (!done(after)) {
+        // The link may now point to a different activity than the original completion.
+        const entries = await db.habitTallies.filter((row) => row.device === key && !row.deleted_at).toArray()
+        for (const row of entries) {
+          extra.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: now } })
+        }
+      } else if (!e.deleted_at) {
+        const day = logicalDay(after.completed_at!)
+        const log = await serving(e, day, true, after.completed_at!, key)
+        if (!log.length) continue
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, checkIns))
+      }
+    }
+  }
+  if (!extra.length) return changes
+  const result = [...changes]
+  for (const c of extra) result.push(await tableOf(c.entity).get(c.entityId) ? c : { ...c, create: true })
+  return result
+}
+
+// Tally dates are immutable. A newer serving can arrive before its source completion.
+async function staleTaskEntries(ids: Set<string>, activities: Set<string>): Promise<Change[]> {
+  if (!ids.size) return []
+  const tasks = new Map<string, Task>()
+  for (const task of await db.tasks.bulkGet([...ids])) {
+    if (task?._clock.completed_at) tasks.set(`task:${task.id}`, task)
+  }
+  const sources = [...tasks.values()].map((t) => t.series_id ?? t.id)
+  for (const link of await db.effects.where('source_id').anyOf(sources).toArray()) {
+    if (link.source_kind === 'task' && link.target_kind === 'activity') activities.add(link.target_id)
+  }
+  const changes: Change[] = []
+  const rows = (await db.habitTallies.where('series_id').anyOf([...activities]).toArray())
+    .filter((t) => tasks.has(t.device) && !t.deleted_at && t.date && t.id === tallyId(t.series_id, t.date, t.device))
+  const winners = new Set(rows.filter((t) => t.created_at === tasks.get(t.device)?.completed_at).map((t) => t.device))
+  for (const row of rows) {
+    const task = tasks.get(row.device)
+    const created = row._clock.created_at
+    if (!task || !created) continue
+    if (task.completed_at && !winners.has(row.device)) continue
+    if (wins(created.ts, created.device, task._clock.completed_at) || row.created_at === task.completed_at) continue
+    changes.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: Date.now() } })
+  }
+  return changes
+}
+
+export type LinkTouch = Pick<Op, 'entity' | 'entityId'>
+
+export function linkTouches(ops: Op[]): LinkTouch[] {
+  const touched = new Map<string, LinkTouch>()
+  for (const { entity, entityId, field } of ops) {
+    if (entity === 'habit_tally' || entity === 'habit_instance' || (entity === 'task' && field === 'completed_at')) {
+      touched.set(`${entity}:${entityId}`, { entity, entityId })
+    }
+  }
+  return [...touched.values()]
+}
+
+// Two offline devices can each finish part of a day without either writing its occurrence.
+export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
+  const ids = (kind: LinkTouch['entity']) => ops.filter((o) => o.entity === kind).map((o) => o.entityId)
+  const tasks = new Set(ids('task'))
+  const activities = new Set<string>()
+  const days = new Map<string, { id: string; date: string; ts: number }>()
+  const today = logicalToday()
+  const tallies = await db.habitTallies.bulkGet(ids('habit_tally'))
+  const instances = await db.habitInstances.bulkGet(ids('habit_instance'))
+  for (const row of [...tallies, ...instances]) {
+    if (!row?.date || !row.series_id) continue
+    if ('device' in row && row.device.startsWith('task:')) {
+      tasks.add(row.device.slice('task:'.length))
+      activities.add(row.series_id)
+      continue
+    }
+    if (row.date > today) continue
+    const id = 'device' in row && row.device.startsWith('habit:') ? row.device.slice('habit:'.length) : row.series_id
+    const clock = 'device' in row ? row._clock.count : row._clock.outcome
+    if (!clock) continue
+    const key = `${id}:${row.date}`
+    if ((days.get(key)?.ts ?? 0) < clock.ts) days.set(key, { id, date: row.date, ts: clock.ts })
+  }
+  const changes = await staleTaskEntries(tasks, activities)
+  const sources = new Set([...days.values()].map((day) => day.id))
+  const links = (await db.effects.where('source_id').anyOf([...sources]).toArray()).filter(active)
+  for (const { id, date, ts } of days.values()) {
+    let targets = links.filter((e) => e.source_id === id && e.created_at <= ts)
+    if (!targets.length) continue
+    const series = await db.tasks.get(id)
+    if (!series || !isOpenHabit(series) || series.project_id || isGraduated(series)) continue
+    const record = await db.tasks.get(occurrenceId(id, date))
+    const times = habitTimesOf(series, [])
+    let full: boolean
+    let restore = false
+    if (habitGoal(series)) {
+      const rows = (await db.habitTallies.where('series_id').equals(id).toArray()).filter((t) => t.date === date)
+      if (rows.length < 2) continue
+      const live = rows.filter((t) => !t.deleted_at && t.count > 0)
+      full = live.reduce((sum, t) => sum + t.count, 0) >= habitGoal(series)
+      // One device may now hold the full amount after another withdrew its step.
+      restore = full && live.length === 1
+    } else if (hasInstances(series, times)) {
+      const rows = await db.habitInstances.where('series_id').equals(id).toArray()
+      full = dayInstances(id, date, times, rows).every((i) => i.state === 'done' || i.state === 'tiny')
+    } else continue
+    if (full === done(record) || (record?.skipped && !record.deleted_at)) continue
+    if (!full || restore) {
+      // Match the writes that completed or cleared the day. A reverse check-in
+      // has no serving to restore, and a link added later must not backfill.
+      if (restore && (!record?.deleted_at || !record.completed_at)) continue
+      const clock = restore ? record?._clock.deleted_at : record?._clock.completed_at
+      const entries = await db.habitTallies.bulkGet(targets.map((e) => tallyId(e.target_id, date, `habit:${id}`)))
+      targets = targets.filter((_, i) => {
+        const t = entries[i]
+        if (!t || !!t.deleted_at !== restore) return false
+        const written = restore ? t._clock.deleted_at : t._clock.created_at
+        return clock && written?.ts === clock.ts && written.device === clock.device
+      })
+    }
+    if (!full) {
+      if (!targets.length) continue
+      const clear = planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), today)
+      if (clear) changes.push(...await linkedChanges(clear))
+      continue
+    }
+    const rows = await lineageRows(id)
+    // A regular check-in rolls an overdue occurrence to today, not the day that synced.
+    const log = date === today && planLog(series, rows, date, 'done', '', Date.now(), today)
+    const checkIn = Array.isArray(log) ? log : planPastDay(series, rows, date, 'done', Date.now(), today)
+    if (checkIn) changes.push(...await linkedChanges(checkIn, targets))
+  }
+  return changes
+}

@@ -1,0 +1,1 @@
+- **Link a task to an activity.** Choose **Link activity…** under **Task actions** to log one usual serving per completion.

@@ -15,7 +15,8 @@ A task can carry an [estimate](time-blocking.md); time tracking records what it 
 
 - In any task list, select a task and press <kbd>y</kbd> to start tracking it; press <kbd>y</kbd> again to stop. With the task panel open, <kbd>y</kbd> acts on the open task.
 - The row's actions menu (<kbd>.</kbd>) and the panel's **⋯** menu offer **Start tracking** or **Stop tracking**.
-- Only one entry runs at a time: starting another task ends the running entry at that moment.
+- Use the timer beside an [activity](activities.md) to track time without logging an amount. Open the running indicator to return to its page.
+- Only one entry runs at a time: starting another task or activity ends the running entry at that moment.
 - Completing the task you are tracking stops the entry in the same step.
 
 Completed and deleted tasks offer no start, and viewers of a shared project cannot track.
