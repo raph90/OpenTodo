@@ -1,0 +1,1 @@
+- **Open Stats, Goals or Measures without waiting for Active goals.** The sidebar and phone drawer show the links right away. The selected space name wraps instead of getting cut off.
