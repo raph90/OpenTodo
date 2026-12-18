@@ -34,7 +34,7 @@ Every list shows the same tasks, groups and order as on a computer.
 - What the task has is a list of rows: its date, project, priority, labels and so on. Tap a row to change it.
 - What the task does not have yet is a row of small buttons under them: **Deadline**, **Reminder**, **Repeat**, the rest, and **Attach**.
 - Subtasks, custom fields, attachments, comments, activity, time and history follow.
-- The bar has **Back** to the list you came from and the task's menu: the next and previous task, or **Arrows in the bar**.
+- **Back** returns to the list. **⋯ Task actions** offers **Open project**, **Open parent task**, **Next task**, **Previous task** and **Arrows in the bar**.
 
 ### Choosing a date
 
