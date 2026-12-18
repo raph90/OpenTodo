@@ -16,6 +16,8 @@ import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
+import { FeaturesSettings } from '../FeaturesSettings'
+import { SpaceSwitch } from '../SpaceSwitch'
 import GoalsScreen from './GoalsScreen'
 import { storedPeriod } from './MeasuresTab'
 import { StatForm } from './StatForm'
@@ -98,10 +100,32 @@ it('filters a long source list and adds only the task chosen with the keyboard',
   await r.unmount()
 })
 
-it('switches to Stats, remembers it, and shares the period with Measures (3.1)', async () => {
-  storedPeriod.set(1)
+it('names both the space and its setting Goals and stats', async () => {
+  const r = await render(<><SpaceSwitch space="goals" collapsed={false} /><FeaturesSettings /></>)
+  await waitFor(() => !!q('[data-segment="goals"]'), 'goals space')
+  expect(q('[data-segment="goals"]')?.textContent).toBe('Goals and stats')
+  expect(q('[data-goals-switch]')?.textContent).toContain('Goals and stats')
+  await r.unmount()
+})
+
+it('opens Stats first and remembers an explicit Goals selection', async () => {
   const r = await render(<GoalsScreen />)
   await waitFor(() => !!q('[data-segment="stats"]'), 'the switch')
+  expect([...document.querySelectorAll('[data-segment]')].slice(0, 3).map((el) => el.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
+  expect(q('[data-stats-page]')).not.toBeNull()
+  await click(q('[data-segment="goals"]')!)
+  await r.unmount()
+  const again = await render(<GoalsScreen />)
+  await waitFor(() => !!q('[data-goals-page]'), 'Goals after a reload')
+  await again.unmount()
+})
+
+it('switches to Stats, remembers it, and shares the period with Measures (3.1)', async () => {
+  storedPeriod.set(1)
+  localStorage.setItem('ot.goals.tab', 'measures')
+  const r = await render(<GoalsScreen />)
+  await waitFor(() => !!q('[data-segment="stats"]'), 'the switch')
+  expect(q('[data-measures-page]')).not.toBeNull()
   await click(q('[data-segment="stats"]')!)
   await waitFor(() => !!q('[data-stats-page]'), 'the Stats tab')
   await r.unmount()

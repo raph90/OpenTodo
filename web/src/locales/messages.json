@@ -8448,15 +8448,15 @@
   "Goals": [
     "web/src/app/DashboardView.tsx",
     "web/src/app/Sidebar.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
+    "web/src/app/goals/GoalsScreen.tsx"
+  ],
+  "Goals and stats": [
+    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/lib/settingsCopy.ts"
   ],
   "Goals is off": [
-    "web/src/app/goals/GoalsScreen.tsx"
-  ],
-  "Goals space": [
     "web/src/app/goals/GoalsScreen.tsx"
   ],
   "Good": [

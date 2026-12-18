@@ -11,7 +11,7 @@ order: 53
 
 <picture><source srcset="images/measures-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/measures-light.webp" alt="The Measures tab: Body weight, Savings, Squat 1RM, Sleep and Overdue tasks, each with its change over four weeks, a small chart and its value."></picture>
 
-A measure is a number you track over time: your body weight, your savings, the tasks in your Inbox. Open **Goals → Measures**. A [goal](goals.md) can read a measure, so one number can serve several goals.
+A measure is a number you track over time: your body weight, your savings, the tasks in your Inbox. Open **Goals and stats → Measures**. A [goal](goals.md) can read a measure, so one number can serve several goals.
 
 ## Kinds
 

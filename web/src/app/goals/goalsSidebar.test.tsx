@@ -101,6 +101,7 @@ describe('goals tree on the Goals screen', () => {
     const a = await createGoal({ title: 'Health', start_date: null, target_date: null }, 1)
     const c = await createGoal({ title: 'Solo', start_date: null, target_date: null }, 2)
     const b = await createGoal({ title: 'Run', start_date: null, target_date: null, parent_id: a }, 3)
+    localStorage.setItem('ot.goals.tab', 'goals')
     const r = await render(<GoalsScreen />)
     await waitFor(() => document.querySelectorAll('[data-goal-row]').length === 3, 'three goals')
     const order = [...document.querySelectorAll<HTMLElement>('[data-goal-row]')].map((x) => x.dataset.goalRow)

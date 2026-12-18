@@ -24,7 +24,7 @@ import { StatsTab } from './StatsTab'
 
 type GoalsTab = 'goals' | 'measures' | 'stats'
 // The tab and the space's period (Measures and Stats) are remembered on the device (measures D6, stats D4).
-const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', { parse: (raw) => (raw === 'measures' || raw === 'stats' ? raw : 'goals'), serialize: (v) => v })
+const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', { parse: (raw) => (raw === 'measures' || raw === 'goals' ? raw : 'stats'), serialize: (v) => v })
 const scoreOrder = createPersistedStore('statScoreOrder', 'ot.stats-score-order', {
   parse: (raw) => raw === 'score', serialize: (on) => on ? 'score' : null,
 })
@@ -32,7 +32,7 @@ const scoreOrder = createPersistedStore('statScoreOrder', 'ot.stats-score-order'
 export function GoalsOff() {
   return (
     <PageBody width="form" data-goals-off>
-      <PageHeader title={t('Goals')} />
+      <PageHeader title={t('Goals and stats')} />
       <EmptyState title={t('Goals is off')}
         control={<Button size="sm" variant="secondary" onClick={() => navigate({ view: 'settings', section: 'features', anchor: 'goals' })}>{t('Manage features')}</Button>} />
     </PageBody>
@@ -89,7 +89,7 @@ export default function GoalsScreen({ id, tab: routeTab, measure, stat }: { id?:
     navigate(next === 'goals' ? { view: 'goals' } : { view: 'goals', tab: next })
   }
   // The tab switch stands in the header's actions, so the chrome keeps its two rows (measures D6).
-  const tabs = <SegmentedControl label={t('Goals space')} value={tab} onChange={switchTab} options={[{ id: 'goals', label: t('Goals') }, { id: 'measures', label: t('Measures') }, { id: 'stats', label: t('Stats') }]} />
+  const tabs = <SegmentedControl label={t('Goals and stats')} value={tab} onChange={switchTab} options={[{ id: 'stats', label: t('Stats') }, { id: 'goals', label: t('Goals') }, { id: 'measures', label: t('Measures') }]} />
   // Measures and Stats share the period (stats D4).
   const periods = MEASURE_PERIODS.map((w) => (
     <MenuItem key={w} label={t('Change over {period}', { period: periodName(w) })} checked={w === weeks} radio onSelect={() => storedPeriod.set(w)} />

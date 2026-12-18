@@ -10,7 +10,7 @@ order: 51
 
 <picture><source srcset="images/goal-stats-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/goal-stats-light.webp" alt="The Goals space with its three tabs, Goals, Measures and Stats, open on Stats."></picture>
 
-The Goals space has three tabs, for three different things you might want:
+**Goals and stats** opens on **Stats** the first time. After that, each device remembers the last tab you chose.
 
 | You want to… | Use | For example |
 |---|---|---|
