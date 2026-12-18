@@ -1,0 +1,1 @@
+- **Changing a skipped habit day to Failed now ends the streak** even when the habit is still due on that day. Your best streak stays intact.

@@ -40,9 +40,11 @@ Choose **Task actions → Link activity…**. Completion logs one serving per oc
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
 - On the Habits screen, the row of activities under the days logs the same way, on a phone too.
 
-Open the activity to read your notes in **History**. Each new app log has its own entry. Older logs stay grouped by day. Logs made offline add up when they sync. Tap a day's total under **Today** or **Yesterday**, or a day in an activity's history, to correct it. Reducing the total adjusts the newest entries from this device first.
+Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the day's total.
 
-Tap a **History** entry beside the pencil to change the amount, day or note. Choose **Delete** to remove just that entry. **Undo** restores the previous log. Earlier logs can be corrected as a group for each device and day.
+**History** shows each new log with its note. Offline logs add up on sync. Tap a day in **History** or a total under **Today** or **Yesterday** to correct it. Reductions affect this device's newest entries first.
+
+Tap an entry beside the pencil to edit its amount, day or note. **Delete** removes that entry. **Undo** restores it. Correct older logs by device and day.
 
 ## Track time
 

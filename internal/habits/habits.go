@@ -370,7 +370,9 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 		}
 	}
 	own := m.records[due]
-	if kept(own) {
+	if own == Failed {
+		current = 0
+	} else if kept(own) {
 		current++
 	}
 	best = max(best, current)
