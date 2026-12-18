@@ -8,6 +8,7 @@ import { db } from '../../lib/db'
 import { occurrenceId } from '../../lib/ids'
 import { addDaysISO, setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
+import { createGoal, setGoalLink } from '../../lib/goalActions'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
@@ -16,9 +17,11 @@ import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
+import { navigate } from '../router'
 import { FeaturesSettings } from '../FeaturesSettings'
 import { SpaceSwitch } from '../SpaceSwitch'
 import GoalsScreen from './GoalsScreen'
+import { GoalTrackerStrip } from './GoalTrackers'
 import { storedPeriod } from './MeasuresTab'
 import { StatForm } from './StatForm'
 
@@ -118,6 +121,24 @@ it('opens Stats first and remembers an explicit Goals selection', async () => {
   const again = await render(<GoalsScreen />)
   await waitFor(() => !!q('[data-goals-page]'), 'Goals after a reload')
   await again.unmount()
+})
+
+it.each(['today', 'habits', 'missing'] as const)('opens the Goals list from the %s Goals link', async (source) => {
+  const id = await createGoal({ title: 'Read', start_date: null, target_date: null, pinned_to_today: true })
+  if (source === 'habits') {
+    localStorage.setItem('ot.goals.tab', 'measures')
+    await setGoalLink(id, 'habit', 'reading')
+  }
+  navigate(source === 'missing' ? { view: 'goals', id: 'missing' } : { view: source })
+  const r = await render(source === 'missing' ? <GoalsScreen id="missing" /> : <GoalTrackerStrip today="2026-02-01" scope={source} />)
+  const link = await within(r.container).findByRole('button', { name: source === 'missing' ? 'Back to Goals' : 'Goals' })
+  await click(link)
+  expect(location.pathname).toBe('/goals')
+  await r.unmount()
+  const page = await render(<GoalsScreen />)
+  await waitFor(() => !!q('[data-segment="goals"]'), 'tab switch')
+  expect(q('[data-goals-page]')).not.toBeNull()
+  await page.unmount()
 })
 
 it('switches to Stats, remembers it, and shares the period with Measures (3.1)', async () => {
