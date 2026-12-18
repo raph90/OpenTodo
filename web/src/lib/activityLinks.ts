@@ -36,7 +36,16 @@ function active(e: Effect) {
 }
 
 /** Undo must leave the shared day in place while another linked task still supplies it. */
-export async function hasOtherTaskServing(habit: string, date: string, reversing: ReadonlySet<string>) {
+export async function sharedCheckIns(activity: string, date: string, reversing: ReadonlySet<string>) {
+  const links = await db.effects.where('target_id').equals(activity).toArray()
+  const shared: string[] = []
+  for (const e of links) {
+    if (active(e) && e.trigger === 'check_in' && await hasOtherTaskServing(e.source_id, date, reversing)) shared.push(e.source_id)
+  }
+  return shared
+}
+
+async function hasOtherTaskServing(habit: string, date: string, reversing: ReadonlySet<string>) {
   const links = await db.effects.where('source_id').equals(habit).toArray()
   for (const e of links) {
     if (!active(e) || e.trigger !== 'check_in') continue

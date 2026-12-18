@@ -164,6 +164,36 @@ it.each([false, true])('fills one habit day for different offline tasks and keep
   expect(await total(habit)).toBe(2)
 })
 
+it.each([
+  { timed: false, shared: true },
+  { timed: true, shared: true },
+  { timed: false, shared: false },
+  { timed: true, shared: false },
+])('undoes a task without losing a shared habit day (timed: $timed, shared: $shared)', async ({ timed, shared }) => {
+  await updateTask(habit, { habit_amount: 0, habit_times: timed ? ['08:00', '20:00'] : [] })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const { entry } = await completeUndoable(task, true, { today, now })
+  if (shared) {
+    const other = await createTask({ title: 'Walk home' })
+    await attach(other)
+    await completeTask(other, { today, now: now + 1 })
+  }
+  const check = async (done: boolean) => {
+    const record = await db.tasks.get(occurrenceId(habit, today))
+    expect(!!record?.completed_at && !record.deleted_at).toBe(done)
+    expect((await db.tasks.get(habit))?.due?.date).toBe(done ? '2026-10-13' : today)
+    const instances = await db.habitInstances.where('series_id').equals(habit).toArray()
+    expect(instances.filter((i) => !i.deleted_at && i.outcome === 'done')).toHaveLength(done && timed ? 2 : 0)
+  }
+  await check(true)
+  await undoBatch(entry!.id)
+  expect(await total(activity)).toBe(shared ? 3 : 0)
+  await check(shared)
+  await redoBatch(entry!.id)
+  expect(await total(activity)).toBe(shared ? 6 : 3)
+  await check(true)
+})
+
 it('can subtract, set and undo progress filled by a linked task', async () => {
   await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
   const { entry } = await completeUndoable(task, true, { today, now })

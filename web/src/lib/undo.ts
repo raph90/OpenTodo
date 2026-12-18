@@ -4,7 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { hasOtherTaskServing, linkedChanges, TASK_CHECK_IN, withCompletionLock } from './activityLinks'
+import { linkedChanges, sharedCheckIns, TASK_CHECK_IN, withCompletionLock } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -290,15 +290,21 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
   const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
   const reversing = new Set(tallies.flatMap((t) => t?.device.startsWith('task:') ? [t.id] : []))
+  // Binary and timed habits have no progress tally. Start from the task's serving instead.
+  for (const t of tallies) {
+    if (!t?.date || !reversing.has(t.id)) continue
+    for (const habit of await sharedCheckIns(t.series_id, t.date, reversing)) {
+      sharedDays.add(habit)
+      sharedDays.add(occurrenceId(habit, t.date))
+    }
+  }
   // A log that created its day's tally, which no longer holds the count it wrote, sits under
   // a later log of the day (still standing, or redone): the whole log is kept, its check-in
   // and series changes with the tally, and named as skipped (PR #80 review).
   for (const [i, inv] of logs.entries()) {
     const tally = tallies[i]
-    if (reversing.size && tally?.device === TASK_CHECK_IN && tally.date && await hasOtherTaskServing(tally.series_id, tally.date, reversing)) {
+    if (tally?.device === TASK_CHECK_IN && tally.date && sharedDays.has(occurrenceId(tally.series_id, tally.date))) {
       sharedDays.add(tally.id)
-      sharedDays.add(tally.series_id)
-      sharedDays.add(occurrenceId(tally.series_id, tally.date))
       continue
     }
     if (typeof inv.createdCount === 'number' && tally && !tally.deleted_at && tally.count !== inv.createdCount) {
@@ -310,6 +316,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   for (const inv of src.inverse) {
     if (sharedDays.has(inv.entityId)) continue
     const row = (await tableOf(inv.entity as Entity).get(inv.entityId)) as (Record<string, unknown> & { _clock?: Record<string, { ts: number; device: string }> }) | undefined
+    if (inv.entity === 'habit_instance' && row && sharedDays.has(occurrenceId(String(row.series_id), String(row.date)))) continue
     // Two devices can create the same occurrence, serving and check-in.
     // Never trash or revive any of them over another completion.
     let source: string | undefined
