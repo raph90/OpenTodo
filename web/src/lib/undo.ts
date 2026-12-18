@@ -52,7 +52,8 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   // Its base (an occurrence record's state before the action) is unfolded the same way, so each value's undo is its own.
   changes = unfoldFieldPatches(changes as Change[]).map((u, i) => ({ ...changes[i], patch: u.patch, ...(changes[i].base ? { base: unfoldBase(changes[i].base!) } : {}) }))
   // Dating a sectored task clears its sector here, so one Undo restores it (time-sectors D2).
-  if (!opts.linksPlanned) changes = await linkedChanges(changes)
+  const checkIns = new Map<string, string[]>()
+  if (!opts.linksPlanned) changes = await linkedChanges(changes, undefined, checkIns)
   changes = await withSectorClears(changes)
   const inverse: AssistantUndo['inverse'] = []
   // A field this device cannot decrypt (OpenSpec e2ee): the change is written, but no step is kept.
@@ -115,6 +116,7 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
     }
   }
   const entry: AssistantUndo = { id: uuid(), created_at: Date.now(), count: changes.length, inverse, clocks, source: opts.source, ...(opts.label ? { label: opts.label } : {}) }
+  if (checkIns.size) await rememberCheckIns(entry, checkIns)
   // A new recorded action clears the redo stack (undo-redo-history D3): the undone
   // batches ahead are dropped, so history stays linear — you cannot redo past a new edit.
   const redone = await db.assistantUndo.filter((e) => !!e.undone_at).primaryKeys()
@@ -144,6 +146,52 @@ type FieldClock = { ts: number; device: string }
 const clockKey = (entity: string, entityId: string, field: string) => `${entity}\u0000${entityId}\u0000${field}`
 const stamp = (ck: FieldClock) => `${ck.ts}\u0000${ck.device}`
 
+// A later task skips an already checked day. Keep the original inverse on each contributor
+// so the last one can restore it even if the first batch falls out of the history.
+async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]>) {
+  const checkIns: NonNullable<AssistantUndo['checkIns']> = []
+  for (const [day, ids] of days) {
+    if (ids.length) {
+      checkIns.push({ day, ids, origin: entry.id })
+      continue
+    }
+    const current = (await db.tasks.get(day))?._clock.completed_at
+    if (!current) continue
+    const peer = await db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((c) => c.day === day)
+      && e.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(current))).first()
+    const group = peer?.checkIns?.find((c) => c.day === day)
+    if (!peer || !group) continue
+    checkIns.push(group)
+    entry.inverse.push(...peer.inverse.filter((i) => group.ids.includes(i.entityId)))
+    entry.clocks.push(...peer.clocks.filter((c) => group.ids.includes(c.entityId)))
+  }
+  if (checkIns.length) entry.checkIns = checkIns
+}
+
+// Any contributor can be redone first. The last Undo supplies the day's Redo to
+// its peers; the first Redo consumes it for all of them and refreshes their Undo.
+function shareCheckInReversal(acting: AssistantUndo, peer: AssistantUndo, back: Reversal) {
+  if (!peer.undone_at || !peer.redo || !peer.checkIns) return false
+  let changed = false
+  for (const group of acting.checkIns ?? []) {
+    if (!peer.checkIns.some((c) => c.day === group.day && c.origin === group.origin)) continue
+    const belongs = (c: { entityId: string }) => group.ids.includes(c.entityId)
+    const inverse = back.inverse.filter(belongs)
+    if (!inverse.length) continue
+    const clocks = back.clocks.filter(belongs)
+    changed = true
+    if (acting.undone_at) {
+      peer.clocks = mergeClocks(peer.clocks, clocks)
+      peer.redo.inverse = peer.redo.inverse.filter((i) => !belongs(i))
+      peer.redo.clocks = peer.redo.clocks.filter((c) => !belongs(c))
+    } else {
+      peer.redo.inverse.push(...inverse)
+      peer.redo.clocks.push(...clocks)
+    }
+  }
+  return changed
+}
+
 /**
  * After a reversal rewrote `batch`'s fields with new clocks, point every other batch that
  * sat directly on top of what this reversal overwrote at the new clock, so the next reversal
@@ -156,7 +204,7 @@ const stamp = (ck: FieldClock) => `${ck.ts}\u0000${ck.device}`
  * recorded clock matches neither (a foreign edit broke its chain, or it predates this fix)
  * is never refreshed and is left to skip.
  */
-async function refreshUndoClocks(actingId: string, batch: Change[], canMatch: Map<string, Set<string>>): Promise<void> {
+async function refreshUndoClocks(acting: AssistantUndo, batch: Change[], canMatch: Map<string, Set<string>>, back: Reversal): Promise<void> {
   const fresh = new Map<string, FieldClock>()
   for (const c of batch) {
     const row = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
@@ -166,10 +214,10 @@ async function refreshUndoClocks(actingId: string, batch: Change[], canMatch: Ma
     }
   }
   if (fresh.size === 0) return
-  for (const e of await db.assistantUndo.filter((x) => x.id !== actingId).toArray()) {
+  for (const e of await db.assistantUndo.filter((x) => x.id !== acting.id).toArray()) {
+    let changed = shareCheckInReversal(acting, e, back)
     const list = e.undone_at ? e.redo?.clocks : e.clocks
     if (!list) continue
-    let changed = false
     for (const clk of list) {
       const key = clockKey(clk.entity, clk.entityId, clk.field)
       const nk = fresh.get(key)
@@ -179,7 +227,7 @@ async function refreshUndoClocks(actingId: string, batch: Change[], canMatch: Ma
         changed = true
       }
     }
-    if (changed) await db.assistantUndo.update(e.id, e.undone_at ? { redo: e.redo } : { clocks: e.clocks })
+    if (changed) await db.assistantUndo.update(e.id, e.undone_at ? { redo: e.redo, clocks: e.clocks } : { clocks: e.clocks })
   }
 }
 
@@ -401,7 +449,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     // batch that sat directly on top of what it overwrote (its recorded clock equals this
     // reversal's pre-batch clock), so undoing our earlier change is still recognised as ours;
     // a hand edit or another device's change in between broke the chain and is left to skip.
-    await refreshUndoClocks(entry.id, batch, canMatch)
+    await refreshUndoClocks(entry, batch, canMatch, { inverse: back, clocks })
   }
   // The review row in a Close/Reopen the day batch is bookkeeping, not an item the person changed.
   return { restored: batch.filter((c) => c.entity !== 'review').length - followUps, skipped, back: { inverse: back, clocks } }

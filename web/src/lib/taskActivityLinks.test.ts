@@ -4,7 +4,8 @@ import { dayTotals } from './activities'
 import { createActivity, logActivity } from './activityActions'
 import { activityEdits } from './activityLinks'
 import { db, useDatabase } from './db'
-import { changeAmount } from './habitActions'
+import { changeAmount, checkIn } from './habitActions'
+import { checkInInstance } from './habitInstanceActions'
 import { occurrenceId } from './ids'
 import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { applyBatch, redoBatch, undoBatch } from './undo'
@@ -192,6 +193,76 @@ it.each([
   await redoBatch(entry!.id)
   expect(await total(activity)).toBe(shared ? 6 : 3)
   await check(true)
+})
+
+it.each(['binary', 'timed', 'amount', 'terminal'])('reverses a shared %s day only with its last task, in either order', async (kind) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await updateTask(habit, { habit_amount: kind === 'amount' ? 3 : 0, habit_times: kind === 'timed' ? ['08:00', '20:00'] : [] })
+  if (kind === 'amount') await changeAmount(habit, { add: 1 }, { today })
+  if (kind === 'timed') await checkInInstance(habit, '08:00', false, { today })
+  if (kind === 'terminal') await updateTask(habit, { recurrence: `every day until ${today}` })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = (await completeUndoable(task, true, { today, now })).entry!.id
+  const b = (await completeUndoable(other, true, { today, now: now + 1 })).entry!.id
+  const check = async (count: number) => {
+    expect(await total(activity)).toBe(count * 3)
+    if (kind === 'terminal') {
+      expect(!!(await db.tasks.get(habit))?.completed_at).toBe(count > 0)
+      return
+    }
+    const record = await db.tasks.get(occurrenceId(habit, today))
+    expect(!!record?.completed_at && !record.deleted_at).toBe(count > 0)
+    expect((await db.tasks.get(habit))?.due?.date).toBe(count ? '2026-10-13' : today)
+    const instances = await db.habitInstances.where('series_id').equals(habit).toArray()
+    if (kind === 'timed') expect(instances.filter((i) => !i.deleted_at && i.outcome === 'done').map((i) => i.time).sort())
+      .toEqual(count ? ['08:00', '20:00'] : ['08:00'])
+    if (kind === 'amount') expect(await total(habit)).toBe(count ? 3 : 1)
+  }
+  await check(2)
+  for (const [first, last, redoFirst, redoLast] of [[a, b, b, a], [b, a, b, a], [a, b, a, b]]) {
+    await undoBatch(first)
+    await check(1)
+    await undoBatch(last)
+    await check(0)
+    await redoBatch(redoFirst)
+    await check(1)
+    await redoBatch(redoLast)
+    await check(2)
+  }
+})
+
+it('does not adopt a manual check-in when two tasks share the day', async () => {
+  await updateTask(habit, { habit_amount: 0 })
+  await checkIn(habit, false, { today, now })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const a = await completeUndoable(task, true, { today, now })
+  const b = await completeUndoable(other, true, { today, now: now + 1 })
+  await undoBatch(a.entry!.id)
+  await undoBatch(b.entry!.id)
+  expect(await total(activity)).toBe(0)
+  expect(await db.tasks.get(occurrenceId(habit, today))).toMatchObject({ completed_at: now, deleted_at: null })
+})
+
+it('keeps the shared reversal after a third contributor clears the first task’s Redo', async () => {
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const complete = async (title: string) => {
+    const id = await createTask({ title })
+    await attach(id)
+    return (await completeUndoable(id, true, { today, now })).entry!.id
+  }
+  const a = (await completeUndoable(task, true, { today, now })).entry!.id
+  const b = await complete('Walk home')
+  await undoBatch(a)
+  const c = await complete('Walk to the park')
+  await undoBatch(b)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(c)
+  expect(await total(habit)).toBe(0)
+  await redoBatch(b)
+  expect(await total(habit)).toBe(3)
 })
 
 it('can subtract, set and undo progress filled by a linked task', async () => {

@@ -59,17 +59,27 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
 
 const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
 
-export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>()) {
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: Map<string, string[]>) {
   const changes: Change[] = []
   const links = await db.effects.where('target_id').equals(activity).toArray()
   for (const id of new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))) {
     if (seen.has(id)) continue
     seen.add(id)
     const series = await db.tasks.get(id)
-    if (!series || !isOpenHabit(series) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
+    if (!series || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
+    if (!isOpenHabit(series)) {
+      // On its final day the series itself holds the completion clock.
+      if (done(series) && series.due?.date === date) checkIns?.set(id, [])
+      continue
+    }
     const rows = await lineageRows(id)
     const piece = pieceFor(series, rows, date)
-    if (done(rows.find((r) => r.id === occurrenceId(piece.id, date)))) continue
+    const day = occurrenceId(piece.id, date)
+    if (done(rows.find((r) => r.id === day))) {
+      checkIns?.set(day, [])
+      continue
+    }
+    const start = changes.length
     const goal = habitGoal(series)
     if (goal) {
       const tallies = await db.habitTallies.where('series_id').anyOf(rows.filter((r) => !r.series_id).map((r) => r.id)).toArray()
@@ -85,6 +95,11 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
           if (i.state !== 'done' && i.state !== 'tiny') changes.push(planInstance(i, id, date, { outcome: 'done', completed_at: now }, now))
         }
       }
+    }
+    if (checkIns) {
+      const generated = changes.slice(start)
+      const completion = generated.find((c) => c.entity === 'task' && c.patch.completed_at)
+      if (completion) checkIns.set(completion.entityId, generated.map((c) => c.entityId))
     }
   }
   return changes
@@ -116,7 +131,7 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[], targets?: Effect[]): Promise<ProposedChange[]> {
+export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: Map<string, string[]>) {
   const extra: Change[] = []
   const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {
@@ -144,7 +159,7 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)
         if (!log.length) continue
-        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked))
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, checkIns))
       }
     }
   }
