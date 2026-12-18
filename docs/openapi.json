@@ -1624,7 +1624,7 @@
         "type": "object"
       },
       "View": {
-        "description": "view: a saved filter query with presentation options (OpenSpec `custom-views`). kind, group_by, sort_by and sort_dir are enumerations carried as plain strings so a future option value stays additive: clients map unknown values to defaults at read time and only the REST API rejects them. panels holds view ids (dashboards).",
+        "description": "view: a saved filter query with presentation options (OpenSpec `custom-views`). kind, group_by, sort_by and sort_dir are enumerations carried as plain strings so a future option value stays additive: clients map unknown values to defaults at read time and only the REST API rejects them. Dashboard panels hold list view ids or kind:id references (stat, goal, measure, project, activity).",
         "properties": {
           "card_notes": {
             "description": "The Board layout's notes preview (OpenSpec change board-polish, design D4): each card shows two lines of its notes as plain text. A setting, not user text, so not content; missing reads as off.",

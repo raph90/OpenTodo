@@ -23,6 +23,35 @@ func errMessage(out map[string]any) string {
 	return ""
 }
 
+func TestDashboardItemReferences(t *testing.T) {
+	e := newEnv(t, true)
+	resp, owner := e.do("POST", "/api/v1/auth/register", map[string]string{"email": "owner@example.com", "password": "correct horse battery"})
+	e.mustStatus(resp, 201, owner)
+	resp, project := e.do("POST", "/api/v1/projects", map[string]string{"name": "Garden"})
+	e.mustStatus(resp, 201, project)
+	ref := "project:" + project["id"].(string)
+	resp, dashboard := e.do("POST", "/api/v1/views", map[string]any{"name": "Review", "kind": "dashboard", "panels": []string{ref}})
+	e.mustStatus(resp, 201, dashboard)
+	if dashboard["panels"].([]any)[0] != ref {
+		t.Fatalf("lost reference: %v", dashboard["panels"])
+	}
+	resp, exported := e.do("GET", "/api/v1/export", nil)
+	e.mustStatus(resp, 200, exported)
+	if exported["views"].([]any)[0].(map[string]any)["panels"].([]any)[0] != ref {
+		t.Fatal("export lost the dashboard's item reference")
+	}
+	resp, out := e.do("PATCH", "/api/v1/views/"+dashboard["id"].(string), map[string]any{"panels": []string{"activity:" + project["id"].(string)}})
+	e.mustStatus(resp, 400, out)
+	other := newClientFor(e)
+	resp, out = other.do("POST", "/api/v1/auth/register", map[string]string{"email": "other@example.com", "password": "correct horse battery"})
+	other.mustStatus(resp, 201, out)
+	resp, out = other.do("POST", "/api/v1/views", map[string]any{"name": "Review", "kind": "dashboard", "panels": []string{ref}})
+	other.mustStatus(resp, 400, out)
+	if msg := errMessage(out); !strings.Contains(msg, "unavailable") || strings.Contains(msg, "Garden") {
+		t.Fatalf("unexpected error for an inaccessible card: %s", msg)
+	}
+}
+
 func TestViewsRequireAuth(t *testing.T) {
 	e := newEnv(t, false)
 	for _, c := range []struct {

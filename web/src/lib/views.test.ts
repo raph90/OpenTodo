@@ -166,6 +166,31 @@ describe('on-drop rules (rule-boards)', () => {
 })
 
 describe('dashboards', () => {
+  it('orders item cards beside list panels and removes a card after its item is deleted', async () => {
+    const list = await createView({ name: 'Work', query: 'p1' })
+    const dash = await createView({ name: 'Summary', kind: 'dashboard' })
+    const id = await createProject({ name: 'Garden' })
+    const ref = `project:${id}`
+    await setPanels(dash, [list, ref, ref])
+    await movePanel(dash, ref, -1)
+    expect((await db.views.get(dash))!.panels).toEqual([ref, list])
+    await deleteProject(id)
+    await removePanel(dash, ref)
+    expect((await db.views.get(dash))!.panels).toEqual([list])
+    await expect(addPanel(dash, ref)).rejects.toThrow()
+  })
+
+  it('refuses a child project belonging to another workspace', async () => {
+    const dash = await createView({ name: 'Personal', kind: 'dashboard' })
+    await db.workspaces.put({ id: 'work', name: 'Work', icon: '', color: '', ownerId: 'me', role: 'owner', default: false })
+    await db.projects.bulkPut([
+      project({ id: 'work-root', name: 'Work', workspace_id: 'work' }),
+      project({ id: 'client', name: 'Client', parent_id: 'work-root' }),
+    ])
+    await expect(addPanel(dash, 'project:client')).rejects.toThrow('Item unavailable')
+    expect((await db.views.get(dash))!.panels).toEqual([])
+  })
+
   it('sets, adds, moves and removes panels; a dashboard cannot nest a dashboard', async () => {
     const today = await createView({ name: 'Today p1', query: 'today & p1' })
     const waiting = await createView({ name: 'Waiting', query: '@waiting' })

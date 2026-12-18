@@ -52,7 +52,7 @@ Describe what you want on the **New view** page, press <kbd>s</kbd> and name it.
 
 ## Build a dashboard
 
-A dashboard puts up to six saved views side by side, for a morning review on one screen. See [Build a dashboard](saved-views.md#build-a-dashboard).
+A dashboard shows up to six task views or item cards together, for a morning review on one screen. See [Build a dashboard](saved-views.md#build-a-dashboard).
 
 ## Display mode
 

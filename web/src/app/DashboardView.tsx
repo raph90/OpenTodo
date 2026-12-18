@@ -1,6 +1,6 @@
 // A dashboard (OpenSpec `custom-views`): a saved view of kind `dashboard` whose
-// `panels` are other saved list views. Each panel shows the view's open-task count and
-// first tasks; all panels are evaluated in one pass. Tab / Shift+Tab move between
+// `panels` are saved list views or item cards. List panels show the view's open-task count and
+// first tasks; all list panels are evaluated in one pass. Tab / Shift+Tab move between
 // panels, j / k move inside one. A panel whose view has an on-drop rule (rule-boards)
 // is a drop target: dragging a card onto it, or Shift+← / Shift+→, applies the rule.
 import { blockedMap } from '../lib/dependencies'
@@ -28,8 +28,16 @@ import { t } from '../lib/i18n'
 import { act } from './actionError'
 import { messageOf } from '../lib/errorText'
 import { useAction } from '../lib/useAction'
+import { dashboardKinds, dashboardRef } from '../lib/dashboardItems'
+import { DashboardItems, type DashboardItem } from './DashboardItems'
 
 export function DashboardView({ dashboard, data }: { dashboard: View; data: ViewData }) {
+  return <DashboardItems dashboard={dashboard} data={data}>
+    {(items) => <DashboardBoard dashboard={dashboard} data={data} items={items} />}
+  </DashboardItems>
+}
+
+function DashboardBoard({ dashboard, data, items }: { dashboard: View; data: ViewData; items: DashboardItem[] }) {
   const { views, projects, labels, ctx } = data
   const panelViews = useMemo(() => views.filter((v) => dashboard.panels.includes(v.id)), [views, dashboard.panels])
   const summaries = useMemo(() => evaluateViews(panelViews, ctx), [panelViews, ctx])
@@ -38,7 +46,10 @@ export function DashboardView({ dashboard, data }: { dashboard: View; data: View
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   const labelMap = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels])
   const blocked = useMemo(() => blockedMap(ctx.tasks), [ctx.tasks])
-  const nameOf = (id: string) => views.find((v) => v.id === id)?.name ?? t('View removed')
+  const byRef = new Map(items.map((item) => [`${item.kind}:${item.id}`, item]))
+  const availableItems = items.filter((item) => !dashboard.panels.includes(`${item.kind}:${item.id}`))
+  const kindNames = { stat: t('Stats'), goal: t('Goals'), measure: t('Measures'), activity: t('Activities'), project: t('Projects') }
+  const nameOf = (id: string) => dashboardRef(id) ? byRef.get(id)?.name ?? t('Item unavailable') : views.find((v) => v.id === id)?.name ?? t('View removed')
   const sections = useLiveSections()
   const names = useMemo<RuleNames>(() => ({ labels, projects, sections }), [labels, projects, sections])
   const { held, drop } = useBoardDrop(panels, ctx, sections)
@@ -115,6 +126,7 @@ export function DashboardView({ dashboard, data }: { dashboard: View; data: View
       if (!f || isActivationTarget(e.target)) return false
       if (f.cur >= 0 && f.tasks[f.cur]) setOpenId(f.tasks[f.cur].id)
       else if (f.panel?.kind === 'view') navigate({ view: 'view', id: f.panel.id })
+      else if (f.panel?.kind === 'item') { const item = byRef.get(f.panel.id); if (item) navigate(item.route) }
     },
     'dashboard.open-view': () => { const f = focused(); if (f?.panel?.kind !== 'view') return false; navigate({ view: 'view', id: f.panel.id }) },
     'dashboard.complete': () => { const f = focused(); if (!f || f.cur < 0 || !f.tasks[f.cur]) return false; act(completeWithUndo(f.tasks[f.cur].id, !f.tasks[f.cur].completed_at)) },
@@ -139,11 +151,17 @@ export function DashboardView({ dashboard, data }: { dashboard: View; data: View
         {/* No bare count; the add select only while a panel can be added; Arrange is an item of the menu (header-diet). */}
         <PageHeader title={dashboard.name}
           leading={dashboard.icon ? <span className="flex h-5 w-5 shrink-0 items-center justify-center text-muted" aria-hidden="true"><ViewMark view={dashboard} /></span> : undefined} help="dashboard"
-          actions={panels.length < MAX_PANELS && candidates.length > 0 ? <>
+          actions={panels.length < MAX_PANELS && (candidates.length > 0 || availableItems.length > 0) ? <>
             <select className="ui-input w-auto py-1 text-meta" aria-label={t('Add panel')} value=""
               onChange={(e) => { const id = e.target.value; if (id) run(() => addPanel(dashboard.id, id)) }}>
               <option value="">{t('+ Add panel…')}</option>
-              {candidates.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              {candidates.length > 0 && <optgroup label={t('Views')}>{candidates.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</optgroup>}
+              {dashboardKinds.map((kind) => {
+                const choices = availableItems.filter((i) => i.kind === kind)
+                return choices.length > 0 && <optgroup key={kind} label={kindNames[kind]}>
+                  {choices.map((i) => <option key={i.id} value={`${kind}:${i.id}`}>{i.name}</option>)}
+                </optgroup>
+              })}
             </select>
           </> : undefined}
           menu={<ViewMenu view={dashboard} first={[{ kind: 'check', id: 'arrange', label: t('Arrange'), icon: 'chevrons-up-down', checked: editing, onSelect: () => setEditing((x) => !x) }]} />} />
@@ -166,12 +184,12 @@ export function DashboardView({ dashboard, data }: { dashboard: View; data: View
         {ruleFor && <RuleEditor view={ruleFor} labels={labels} projects={projects} sections={sections} onClose={() => setRuleFor(null)} />}
         {panels.length === 0 ? (
           <p className="rounded-control border border-dashed border-input p-6 text-center text-body text-muted">
-            {t('Add up to six views with “Add panel”.')}
+            {items.length > 0 ? t('Add up to six items with “Add panel”.') : t('Add up to six views with “Add panel”.')}
           </p>
         ) : (
           <div ref={gridRef} className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {panels.map((p, i) => (
-              <Panel key={p.id} index={i} panel={p} blocked={blocked} folded={isFolded(p)} onFold={(on) => fold(p, on)} selectedId={selected?.panel === i ? selected.id : null}
+              <Panel key={p.id} index={i} panel={p} item={byRef.get(p.id)} blocked={blocked} folded={isFolded(p)} onFold={(on) => fold(p, on)} selectedId={selected?.panel === i ? selected.id : null}
                 tasks={lists[i]} held={held.get(p.id) ?? null} names={names} projectMap={projectMap} labelMap={labelMap}
                 onDragTask={(task, e) => beginDrag(e, {
                   label: task.title,
@@ -201,7 +219,8 @@ function ArrangeRule({ view, names, onEdit }: { view: View | undefined; names: R
   )
 }
 
-function Panel({ index, panel, selectedId, tasks, held, names, projectMap, labelMap, blocked, onFocus, onBlur, onOpenTask, onRemove, onDragTask, folded = false, onFold }: {
+function Panel({ index, panel, item, selectedId, tasks, held, names, projectMap, labelMap, blocked, onFocus, onBlur, onOpenTask, onRemove, onDragTask, folded = false, onFold }: {
+  item?: DashboardItem
   blocked: Map<string, number>
   /** Folded on this device (board-polish): only the header shows, and it unfolds the panel. */
   folded?: boolean
@@ -222,11 +241,19 @@ function Panel({ index, panel, selectedId, tasks, held, names, projectMap, label
 }) {
   const ruleId = useId()
   const ring = 'rounded-card border border-default p-3 outline-none focus-within:ring-2 focus-within:ring-focus/60'
-  if (panel.kind === 'removed') {
+  if (panel.kind === 'item' && item) {
+    return <section data-panel-index={index} tabIndex={0} aria-label={item.name} onFocus={onFocus} onBlur={onBlur} className={ring}>
+      <button type="button" className="block w-full text-start" onClick={() => navigate(item.route)}>
+        <span className="block truncate text-body font-semibold">{item.name}</span>
+        <span className="mt-2 flex items-center justify-between gap-2 text-body tabular-nums text-muted">{item.reading()}</span>
+      </button>
+    </section>
+  }
+  if (panel.kind !== 'view') {
     return (
-      <section data-panel-index={index} tabIndex={0} onFocus={onFocus} onBlur={onBlur} aria-label={t('Removed view')} className={`${ring} border-dashed`}>
-        <p className="text-body font-medium text-muted">{t('View removed')}</p>
-        <p className="mt-1 text-meta text-faint">{t('The saved view shown here was deleted.')}</p>
+      <section data-panel-index={index} tabIndex={0} onFocus={onFocus} onBlur={onBlur} aria-label={panel.kind === 'item' ? t('Item unavailable') : t('Removed view')} className={`${ring} border-dashed`}>
+        <p className="text-body font-medium text-muted">{panel.kind === 'item' ? t('Item unavailable') : t('View removed')}</p>
+        {panel.kind === 'removed' && <p className="mt-1 text-meta text-faint">{t('The saved view shown here was deleted.')}</p>}
         <Button variant="ghost" size="sm" className="mt-2 border border-input text-meta" tabIndex={-1} onClick={onRemove}>{t('Remove panel')}</Button>
       </section>
     )

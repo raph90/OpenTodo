@@ -6,10 +6,16 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { createTask, resetDeviceId } from '../lib/ops'
+import { createProject, createTask, resetDeviceId } from '../lib/ops'
+import { createActivity, logActivity } from '../lib/activityActions'
+import { createGoal } from '../lib/goalActions'
+import { setGoalsOn } from '../lib/goalPrefs'
+import { setHabitsOn } from '../lib/habitPrefs'
+import { createMeasure, recordReading } from '../lib/measureActions'
+import { createStat } from '../lib/statActions'
 import type { OnDropRule } from '../lib/types'
 import { createView, setOnDrop, setPanels } from '../lib/views'
-import { flush, key, render, waitFor } from '../ui/test-utils'
+import { click, flush, key, render, waitFor } from '../ui/test-utils'
 import { bulkToast, hideBulkToast } from './bulk/toastStore'
 import { DashboardView } from './DashboardView'
 import { resetPanel } from './panel'
@@ -65,6 +71,51 @@ async function drag(el: Element, target: Element) {
 }
 
 const URGENT = { name: 'Urgent and important', query: '(p1 | p2) & (due <= tomorrow | deadline <= tomorrow)', rule: { priority: 1, due: 'today' } as OnDropRule }
+
+describe('item cards', () => {
+  it('shows local values beside a task view, follows new readings and honours feature switches', async () => {
+    await setGoalsOn(true)
+    await setHabitsOn(true)
+    const goal = await createGoal({ title: 'Run a race', start_date: null, target_date: null })
+    const measure = await createMeasure({ title: 'Weight', unit: 'kg', format: 'number', kind: 'read', places: 0, direction: 'down' })
+    const stat = await createStat({ title: 'Fitness', baseline: 42 })
+    const activity = await createActivity({ title: 'Walking', unit: 'km', serving: 2 })
+    await logActivity(activity)
+    const project = await createProject({ name: 'Garden' })
+    await createTask({ title: 'Plant bulbs', project_id: project })
+    const { dash, ids } = await board([{ name: 'Next', query: 'p1' }])
+    await setPanels(dash, [...ids, `stat:${stat}`, `goal:${goal}`, `measure:${measure}`, `project:${project}`])
+    await render(<Board id={dash} />)
+    const ref = `activity:${activity}`
+    await waitFor(() => !!document.querySelector(`option[value="${ref}"]`))
+    await act(async () => {
+      const picker = document.querySelector<HTMLSelectElement>('select[aria-label="Add panel"]')!
+      picker.value = ref
+      picker.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await waitFor(() => !!panel('Walking')?.textContent?.includes('2 km'))
+    expect(panel('Fitness').textContent).toContain('42')
+    expect(panel('Run a race').textContent).toContain('0%')
+    expect(panel('Garden').textContent).toContain('1 open task')
+    expect(panel('Weight').textContent).toContain('No reading')
+    expect(panel('Walking').hasAttribute('data-drop-target')).toBe(false)
+    expect(document.querySelector('select[aria-label="Add panel"]')).toBeNull()
+    await click(document.querySelector('button[aria-label="Menu for view Board"]')!)
+    await waitFor(() => !!document.querySelector('[data-action="arrange"]'))
+    await click(document.querySelector('[data-action="arrange"]')!)
+    await click(document.querySelector('button[aria-label="Move Fitness earlier"]')!)
+    await waitFor(() => document.querySelector('[data-panel-index="0"]') === panel('Fitness'))
+    await act(async () => { await recordReading(measure, '2026-10-14', 0) })
+    await waitFor(() => !!panel('Weight')?.textContent?.includes('0 kg'))
+    await act(async () => panel('Garden').focus())
+    await key(panel('Garden'), 'Enter')
+    expect(window.location.pathname).toBe(`/project/${project}`)
+    await act(async () => { await setGoalsOn(false) })
+    await waitFor(() => !panel('Fitness'))
+    expect(panel('Walking')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('Weight')
+  })
+})
 
 describe('drop targets and drops', () => {
   it('a panel without a rule is not a target, and a drop there changes nothing (spec "Panel without a rule is not a target")', async () => {
@@ -147,7 +198,9 @@ describe('keyboard moves', () => {
   })
 
   it('Shift+→ skips a panel without a rule (spec "Keyboard move skips panels without a rule")', async () => {
-    const { dash } = await board([{ name: 'Backlog', query: 'p3' }, { name: 'Middle', query: 'p4' }, { name: 'Last', query: 'p1', rule: { priority: 1 } }])
+    const { dash, ids } = await board([{ name: 'Backlog', query: 'p3' }, { name: 'Middle', query: 'p4' }, { name: 'Last', query: 'p1', rule: { priority: 1 } }])
+    const project = await createProject({ name: 'Reading' })
+    await setPanels(dash, [ids[0], `project:${project}`, ...ids.slice(1)])
     const id = await createTask({ title: 'Report', priority: 3 })
     await render(<Board id={dash} />)
     await waitFor(() => !!card(id, panel('Backlog')))
@@ -156,6 +209,7 @@ describe('keyboard moves', () => {
     await waitFor(async () => (await db.tasks.get(id))!.priority === 1)
     await waitFor(() => card(id, panel('Last'))?.getAttribute('aria-current') === 'true')
     expect(card(id, panel('Middle'))).toBeNull()
+    expect(panel('Reading').hasAttribute('data-drop-target')).toBe(false)
   })
 })
 

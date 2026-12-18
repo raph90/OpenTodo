@@ -6,6 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { addDaysISO, compareDue, formatDateHeading, localDate, localDueOf } from './dates'
 import type { RowLayout } from './rowLayout'
 import { db, getMeta, setMeta } from './db'
+import { dashboardRef, itemAvailable } from './dashboardItems'
 import { compile, filterScope, mentionsState, namesWorkspace, parse, withCompletedTasks, type FilterContext, type Node } from './filter'
 import type { BoardTemplate } from './boardTemplates'
 import { activeLabels } from './labels'
@@ -316,14 +317,19 @@ export async function reorderView(id: string, delta: -1 | 1): Promise<void> {
  */
 export async function setPanels(dashboardId: string, panels: string[]): Promise<void> {
   await getDeviceId()
-  await db.transaction('rw', mutationTables(), async () => {
+  await db.transaction('rw', [...mutationTables(), db.workspaces], async () => {
     const dash = await db.views.get(dashboardId)
     if (!dash || dash.deleted_at) throw new Error('Dashboard not found')
     if (!isDashboard(dash)) throw new Error('Only dashboards have panels')
     const unique = [...new Set(panels)]
-    if (unique.length > MAX_PANELS) throw new Error(`A dashboard shows at most ${MAX_PANELS} views`)
+    if (unique.length > MAX_PANELS) throw new Error(t('A dashboard shows at most {n} panels', { n: MAX_PANELS }))
     const added = unique.filter((id) => !dash.panels.includes(id))
     for (const id of added) {
+      const item = dashboardRef(id)
+      if (item) {
+        if (!await itemAvailable(item.kind, item.id, dash)) throw new Error(t('Item unavailable'))
+        continue
+      }
       if (id === dashboardId) throw new Error('A dashboard cannot contain itself')
       const v = await db.views.get(id)
       if (!v || v.deleted_at) throw new Error('View not found')
@@ -769,6 +775,7 @@ export function evaluateViews(views: View[], ctx: ViewContext, limit = PANEL_TAS
 }
 
 export type PanelState =
+  | { kind: 'item'; id: string }
   | { kind: 'removed'; id: string }
   | { kind: 'view'; id: string; view: View; summary: ViewSummary }
 
@@ -776,6 +783,7 @@ export type PanelState =
 export function dashboardPanels(dashboard: View, views: View[], summaries: Map<string, ViewSummary>): PanelState[] {
   const byId = new Map(views.map((v) => [v.id, v]))
   return dashboard.panels.slice(0, MAX_PANELS).map((id) => {
+    if (dashboardRef(id)) return { kind: 'item', id }
     const view = byId.get(id)
     const summary = summaries.get(id)
     if (!view || view.deleted_at || isDashboard(view) || !summary) return { kind: 'removed', id }

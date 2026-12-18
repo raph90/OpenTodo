@@ -65,7 +65,11 @@ func (s *Server) loadFieldTree(ctx context.Context, uid string) (fieldTree, erro
 	if err != nil {
 		return fieldTree{}, err
 	}
-	// The placement reads projects and workspaces only, never the tasks.
+	part := projectPartition(projects, workspaces)
+	return fieldTree{projects: opsync.ProjectsByID(projects), defs: defs, place: opsync.NewFieldPlace(part, workspaces, shared, uid), workspaces: workspaces}, nil
+}
+
+func projectPartition(projects []opsync.Entity, workspaces []opsync.Workspace) *opsync.Partition {
 	part := &opsync.Partition{Known: map[string]bool{}, Projects: map[string]opsync.PartitionProject{}}
 	for _, w := range workspaces {
 		part.Known[w.ID] = true
@@ -76,7 +80,7 @@ func (s *Server) loadFieldTree(ctx context.Context, uid string) (fieldTree, erro
 	for _, p := range projects {
 		part.Projects[idOf(p["id"])] = opsync.PartitionProject{WorkspaceID: idOf(p["workspace_id"]), ParentID: idOf(p["parent_id"])}
 	}
-	return fieldTree{projects: opsync.ProjectsByID(projects), defs: defs, place: opsync.NewFieldPlace(part, workspaces, shared, uid), workspaces: workspaces}, nil
+	return part
 }
 
 // applicable lists the fields that apply to a project: its workspace's
