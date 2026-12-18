@@ -1,0 +1,1 @@
+- **Screen readers no longer announce the wrong page in “Goals and stats”.** When you open a stat or measure, the sidebar and phone drawer no longer mark its list as the current page.

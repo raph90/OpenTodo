@@ -41,6 +41,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
 | Goals and stats | Rename the space and feature setting. Show Stats first unless this device remembers another tab. | Make Stats easier to find without losing a saved choice | Fork proposal `goals-and-stats` |
 | Sidebar links for Stats and Measures | Show all three tabs above Active goals in the sidebar and phone drawer | Open a tab directly from a detail page | Fork proposal `goals-and-stats` |
+| Current page in Goals and stats | Mark a list link as current in the sidebar and phone drawer only while its list is open | Screen readers announced the list as current on stat and measure detail pages | Fork proposal `goals-and-stats` |
 | Weekly change on Today’s habit cards | The weekly change wraps below the count when the two do not fit side by side | Keep the arrow and percentage inside narrow desktop cards | Fork proposal `habit-goal-trends` |
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
 | Categories for measures and activities | Assign several labels, group by category and sort by name on either tab | Find items under more than one heading without duplicating their totals | Fork proposal `activity-categories` |
