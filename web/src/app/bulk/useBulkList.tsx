@@ -16,6 +16,7 @@ import { coarsePrimary } from '../task-list/rowHold'
 
 export interface BulkList {
   selection: SelectionApi
+  readOnly: (id: string) => boolean
   /** Ticked ids in list order. */
   ticked: string[]
   /** Task ids in list order (each once). */
@@ -51,7 +52,7 @@ export function useBulkList(tasks: readonly Task[]): BulkList {
   // The row's menu at the pointer, owned once with the task lists (task-row-context-menu).
   const rowMenu = useRowMenu(selection.ticked, ticked)
   return {
-    selection, ticked, order,
+    selection, ticked, order, readOnly,
     openActions: (p = null, el = null) => { from.current = el; actions.open(p) },
     render: (cursor) => (
       <>
