@@ -2,7 +2,7 @@ import Dexie from 'dexie'
 import { isOpenActivity, servingOf } from './activities'
 import type { ProposedChange } from './assistantTypes'
 import { logicalDay, logicalToday } from './dates'
-import { db, tableOf } from './db'
+import { db, tableOf, type AssistantUndo } from './db'
 import { planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
 import { planLog, planPastDay } from './habitLog'
@@ -286,20 +286,31 @@ type Clock = { ts: number; device: string }
 const sameWrite = (a?: Clock, b?: Clock) => !!a && a.ts === b?.ts && a.device === b.device
 
 /** A remote owner or a sync repair may have supplied the completion. Never clear a later hand edit. */
-export async function withdrawActivityDay(id: string, date: string, record: Task, contributions: HabitTally[]) {
+export async function withdrawActivityDay(id: string, record: Task, contributions: HabitTally[], inverse?: AssistantUndo['inverse']) {
   const clock = record._clock.completed_at
   if (!done(record) || !contributions.some((t) => sameWrite(clock, t._clock.created_at) || sameWrite(clock, t._clock.deleted_at))) return []
   const series = await db.tasks.get(id)
   if (!series || !isOpenHabit(series) || !habitGoal(series)) return []
-  const clear = planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), date) ?? []
-  // Rolling back the advance must not shift a start or deadline edited since that write.
-  for (const change of clear) {
-    if (change.entityId !== id) continue
-    for (const field of Object.keys(change.patch)) {
-      if (!sameWrite(clock, series._clock[field])) delete change.patch[field]
-    }
+  // Both devices may have undone independently. The local batch still has the
+  // original dates and knows whether the occurrence was already open.
+  if (!inverse) {
+    const ids = new Set(contributions.map((t) => t.id))
+    const entry = await db.assistantUndo.orderBy('created_at').reverse().filter((e) =>
+      !!e.checkIns?.some((g) => g.day === record.id) && e.inverse.some((i) => i.created && ids.has(i.entityId))).first()
+    inverse = entry?.inverse
   }
-  return clear.filter((change) => Object.keys(change.patch).length)
+  const changes: Change[] = []
+  for (const row of [record, series]) {
+    const original = inverse?.find((i) => i.entity === 'task' && i.entityId === row.id && !i.direct)
+    if (!original) continue
+    const fields = row === series ? ['due', 'start', 'deadline'] : ['completed_at', 'skipped', 'tiny', 'failed', 'deleted_at']
+    const patch: Record<string, unknown> = {}
+    for (const field of fields) {
+      if (field in original.patch && sameWrite(clock, row._clock[field])) patch[field] = original.patch[field]
+    }
+    if (Object.keys(patch).length) changes.push({ entity: 'task', entityId: row.id, patch })
+  }
+  return changes
 }
 
 // Two offline devices can each finish part of a day without either writing its occurrence.
@@ -346,13 +357,17 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
       const contributions = rows.filter((t) => t.device.startsWith(ACTIVITY_CHECK_IN))
       const survivor = contributions.find((t) => !t.deleted_at && t.count > 0)
       if (!full && record && contributions.length && contributions.every((t) => t.deleted_at)) {
-        const clear = await withdrawActivityDay(id, date, record, contributions)
+        const clear = await withdrawActivityDay(id, record, contributions)
         if (clear.length) { changes.push(...clear); continue }
       }
-      // A pre-sync Undo can win the occurrence's clock, but not the other log's contribution.
-      if (full && survivor && record?.deleted_at && contributions.some((t) => t.deleted_at && sameWrite(t._clock.deleted_at, record._clock.deleted_at))) {
-        const lineage = await lineageRows(id)
-        const log = planLog(series, lineage, date, 'done', '', survivor.created_at, date)
+      // A direct fill is not an independent habit check-in. Respect the same
+      // schedule as the original action and never echo a serving on repair.
+      const needsFill = full && survivor && !done(record) &&
+        live.filter((t) => !t.device.startsWith(ACTIVITY_CHECK_IN)).reduce((sum, t) => sum + t.count, 0) < habitGoal(series)
+      if (needsFill) {
+        const undone = record && contributions.some((t) => t.deleted_at && sameWrite(t._clock.deleted_at, record._clock.completed_at))
+        if (record && !undone) continue
+        const log = planLog(series, await lineageRows(id), date, 'done', '', survivor.created_at, undone ? date : today)
         // Stamp the surviving contribution with its restored day for a later Undo.
         if (Array.isArray(log)) changes.push(...log, { entity: 'habit_tally', entityId: survivor.id, patch: { created_at: survivor.created_at } })
         continue

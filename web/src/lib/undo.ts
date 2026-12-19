@@ -481,8 +481,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const record = await db.tasks.get(day)
       if (!record?._clock.completed_at || src.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(record._clock.completed_at))) continue
       // The last support can outlive the original writer, including after a sync repair.
-      const clear = await withdrawActivityDay(t.series_id, t.date, record, contributions)
-      if (!clear.length) continue
+      const clear = await withdrawActivityDay(t.series_id, record, contributions, src.inverse)
+      // A later completion owns the advance too, even if its dates did not change.
       src = checkInPart(src, new Set([day, t.series_id]), false)
       for (const change of clear) {
         const row = await db.tasks.get(change.entityId)

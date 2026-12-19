@@ -9,6 +9,7 @@ import { changeAmount } from './habitActions'
 import { checkInInstance } from './habitInstanceActions'
 import { instanceId } from './habitInstances'
 import { occurrenceId } from './ids'
+import { actOnOccurrence } from './occurrenceActions'
 import { applyOps, createProject, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { splitFromOccurrence } from './seriesSplitActions'
 import { undoBatch } from './undo'
@@ -191,8 +192,37 @@ it('retains the other offline addition when Undo happens before sync', async () 
   expect((await db.tasks.get(habit))?.due?.date).toBe(today)
 })
 
-it('clears the retained completion after the winning device undoes first, preserving later edits', async () => {
+it('does not echo backdated offline fills on an unscheduled day', async () => {
   await link(true)
+  await updateTask(habit, { recurrence: 'every mon', due: { date: '2026-10-19' } })
+  const original = db.name
+  const base = await db.outbox.toArray()
+  const opts = { date: '2026-10-11', today }
+  await logActivity(activity, { add: 4 }, opts)
+  const left = await db.outbox.toArray()
+  useDatabase(`off-schedule-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  await logActivity(activity, { add: 5 }, opts)
+  const right = await db.outbox.toArray()
+  for (const ops of [left, right]) {
+    if (ops === right) { useDatabase(original); resetDeviceId() }
+    await applyOps(ops)
+    await applyOps(ops)
+    const tallies = await db.habitTallies.toArray()
+    expect(dayTotals(habit, tallies).get(opts.date)).toBe(2)
+    expect(dayTotals(activity, tallies).get(opts.date)).toBe(9)
+    expect(await db.tasks.get(occurrenceId(habit, opts.date))).toBeUndefined()
+  }
+})
+
+it.each(['edited deadline', 'moved', 'overdue'])('restores the original habit after the winning device undoes first: %s', async (state) => {
+  await link(true)
+  const dates = { due: { date: '2026-10-08' }, start: '2026-10-07', deadline: '2026-10-10' }
+  const moved = { date: '2026-10-15' }
+  if (state === 'overdue') await updateTask(habit, dates)
+  if (state === 'moved') await actOnOccurrence(habit, today, { kind: 'move', due: moved }, { today })
   const original = db.name
   const base = await db.outbox.toArray()
   const first = await logActivity(activity, { add: 4 }, { today })
@@ -206,7 +236,7 @@ it('clears the retained completion after the winning device undoes first, preser
   await applyOps(left)
   expect((await db.tasks.get(day))?._clock.completed_at.device).toBe(owner)
   await undoBatch(second!.entry.id)
-  await updateTask(habit, { deadline: '2026-10-20' })
+  if (state === 'edited deadline') await updateTask(habit, { deadline: '2026-10-20' })
   await changeAmount(habit, { add: 1 }, { today })
   const right = await db.outbox.toArray()
   useDatabase(original)
@@ -218,8 +248,24 @@ it('clears the retained completion after the winning device undoes first, preser
   await undoBatch(first!.entry.id)
   expect(await total(activity)).toBe(0)
   expect(await total(habit)).toBe(1)
-  expect((await db.tasks.get(day))?.deleted_at).toBeTruthy()
-  expect(await db.tasks.get(habit)).toMatchObject({ due: { date: today }, deadline: '2026-10-20' })
+  if (state === 'moved') {
+    expect(await db.tasks.get(day)).toMatchObject({ due: moved, completed_at: null, deleted_at: null, skipped: false })
+  } else {
+    expect((await db.tasks.get(day))?.deleted_at).toBeTruthy()
+    expect(await db.tasks.get(habit)).toMatchObject(state === 'overdue' ? dates : { due: { date: today }, deadline: '2026-10-20' })
+  }
+})
+
+it('leaves the advance in place when an independent check-in supersedes the activity completion', async () => {
+  await link(true)
+  const log = await logActivity(activity, { add: 4 }, { today })
+  const day = occurrenceId(habit, today)
+  const later = Date.now() + 60000
+  await updateTask(day, { completed_at: later })
+  await undoBatch(log!.entry.id)
+  expect(await total(activity)).toBe(0)
+  expect(await db.tasks.get(day)).toMatchObject({ completed_at: later, deleted_at: null })
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-13')
 })
 
 it('withdraws the last support after both devices undo their additions independently', async () => {
