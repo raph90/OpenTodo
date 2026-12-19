@@ -278,7 +278,12 @@ async function describeLog(c: ProposedChange, local: Record<string, unknown> | u
   const name = series?.title ?? t('a task')
   const lines = [dueWords({ date: row.date, time: row.time })]
   if (c.entity === 'habit_instance') return { title: t('Check in {title}', { title: name }), lines }
-  const amount = amountText(Number(row.count), series?.habit_unit ?? '')
+  const unit = series?.habit_unit ?? ''
+  const amount = amountText(Number(row.count), unit)
+  if (local && !local.deleted_at && !row.deleted_at && 'count' in c.patch) {
+    const before = amountText(Number(local.count), unit)
+    return { title: t('{title}: {before} → {after}', { title: name, before, after: amount }), lines }
+  }
   const title = row.deleted_at ? t('Remove log: {amount} {title}', { amount, title: name }) : t('Log {amount} {title}', { amount, title: name })
   return { title, lines }
 }

@@ -29400,6 +29400,9 @@
   "{title}: {amount}": [
     "web/src/lib/activityActions.ts"
   ],
+  "{title}: {before} → {after}": [
+    "web/src/lib/assistant.ts"
+  ],
   "{today} today": [
     "web/src/app/WorkspaceControl.tsx"
   ],

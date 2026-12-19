@@ -3,10 +3,10 @@ import { beforeEach, expect, it } from 'vitest'
 import { dayTotals } from './activities'
 import { createActivity, logActivity } from './activityActions'
 import { activityEdits, linkedChanges } from './activityLinks'
-import { applyChanges } from './assistant'
+import { applyChanges, reviewChangeSet } from './assistant'
 import { db, useDatabase } from './db'
 import { changeAmount, checkIn } from './habitActions'
-import { checkInInstance } from './habitInstanceActions'
+import { checkInInstance, moveInstance } from './habitInstanceActions'
 import { occurrenceId } from './ids'
 import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { applyBatch, redoBatch, undoBatch } from './undo'
@@ -29,6 +29,13 @@ beforeEach(async () => {
   habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: today } })
   await updateTask(habit, { habit: true, habit_amount: 3 })
   await attach(task)
+})
+
+it.each([[2, 5], [5, 2]])('reviews a tally replacement from %i to %i', async (before, after) => {
+  await logActivity(activity, { add: before }, { today })
+  const [row] = await db.habitTallies.toArray()
+  const review = await reviewChangeSet([{ entity: 'habit_tally', entityId: row.id, patch: { count: after } }])
+  expect(review.items[0].title).toContain(`${before} km → ${after} km`)
 })
 
 it('applies only the reviewed server serving even if the link has changed', async () => {
@@ -242,11 +249,16 @@ it.each(['binary', 'timed', 'amount', 'terminal'])('reverses a shared %s day onl
   }
 })
 
-it.each(['binary', 'amount', 'timed', 'terminal'])('shares a %s check-in across reviewed assistant batches', async (kind) => {
+it.each(['binary', 'amount', 'timed', 'rescheduled', 'terminal'])('shares a %s check-in across reviewed assistant batches', async (kind) => {
   const other = await createTask({ title: 'Walk home' })
   await attach(other)
   await updateTask(habit, { habit_amount: kind === 'amount' ? 3 : 0, habit_times: kind === 'timed' ? ['08:00', '20:00'] : [] })
   if (kind === 'amount') await changeAmount(habit, { add: 1 }, { today })
+  if (kind === 'rescheduled') {
+    await updateTask(habit, { habit_times: ['08:00', '20:00'] })
+    await moveInstance(habit, '08:00', '08:30', { today, now })
+    await updateTask(habit, { habit_times: ['09:00', '20:00'] })
+  }
   if (kind === 'terminal') await updateTask(habit, { recurrence: `every day until ${today}` })
   await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
   const complete = async (entityId: string) => {
@@ -261,6 +273,10 @@ it.each(['binary', 'amount', 'timed', 'terminal'])('shares a %s check-in across 
     expect(!!day?.completed_at && !day.deleted_at).toBe(count > 0)
     if (kind === 'amount') expect(await total(habit)).toBe(count ? 3 : 1)
     if (kind === 'timed') expect(await db.habitInstances.filter((i) => !i.deleted_at).count()).toBe(count ? 2 : 0)
+    if (kind === 'rescheduled') {
+      const moved = await db.habitInstances.filter((i) => i.time === '08:00').first()
+      expect(moved).toMatchObject({ moved_to: '08:30', outcome: count ? 'done' : 'open', deleted_at: null })
+    }
   }
   await check(2)
   for (const [first, last] of [[a, b], [b, a]]) {

@@ -4,7 +4,7 @@ import type { ProposedChange } from './assistantTypes'
 import { logicalDay, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { planAmount, tallyId } from './habitAmounts'
-import { dayInstances, instanceId, planInstance } from './habitInstances'
+import { dayInstances, planInstance } from './habitInstances'
 import { planLog, planPastDay } from './habitLog'
 import { habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
@@ -67,6 +67,14 @@ async function checkInTargets(activity: string) {
 // day's inverse; an empty group lets rememberCheckIns inherit a prior batch.
 export async function reviewedCheckIns(changes: ProposedChange[], days: Map<string, string[]>) {
   const seen = new Set<string>()
+  const instances = new Map<string, string[]>()
+  for (const c of changes) {
+    if (c.entity !== 'habit_instance') continue
+    // A moved instance can stand in for a new time without changing its ID.
+    const row = { ...await db.habitInstances.get(c.entityId), ...c.patch }
+    const key = `${row.date}:${row.series_id}`
+    instances.set(key, [...(instances.get(key) ?? []), c.entityId])
+  }
   for (const { entity, patch } of changes) {
     const { device, series_id: activity, date } = patch
     if (entity !== 'habit_tally' || typeof device !== 'string' || !device.startsWith('task:')
@@ -84,8 +92,7 @@ export async function reviewedCheckIns(changes: ProposedChange[], days: Map<stri
         days.set(done(series) && series.due?.date === date ? id : record, [])
         continue
       }
-      const ids = new Set([id, record, tallyId(piece.id, date, TASK_CHECK_IN),
-        ...habitTimesOf(series, []).map((time) => instanceId(id, date, time))])
+      const ids = new Set([id, record, tallyId(piece.id, date, TASK_CHECK_IN), ...(instances.get(key) ?? [])])
       days.set(completion.entityId, changes.filter((c) => ids.has(c.entityId)).map((c) => c.entityId))
     }
   }

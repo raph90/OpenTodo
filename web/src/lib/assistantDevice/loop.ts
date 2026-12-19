@@ -210,8 +210,12 @@ export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) =>
       out.push({ entity: c.entity, entityId: c.entityId, ...(c.create ? { create: true } : {}), patch: {} })
     }
     const p = out[i]
+    if (c.linked && !p.linked) {
+      // preview appends generated rows after the direct draft.
+      if (Object.keys(p.patch).length) p.direct = { patch: { ...p.patch }, base: p.base, create: p.create }
+      p.linked = true
+    }
     if (c.create) p.create = true
-    if (c.linked) p.linked = true
     for (const [f, v] of Object.entries(c.patch)) {
       if (!(f in p.patch) && !p.create && c.base && f in c.base) p.base = { ...(p.base ?? {}), [f]: c.base[f] }
       p.patch[f] = v
@@ -233,7 +237,11 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
   const snap0 = await loadSnapshot()
   // The open proposal, checked, seeds the draft and brings drop_from_proposal (assistant-proposal-editing D3).
   // Memory items are checked apart from the registry's entities (assistant-memory D2).
-  const openMemory = await checkOpenMemory(req.open_proposal?.filter(direct))
+  const requested = req.open_proposal?.flatMap((c) => {
+    if (!c.linked) return [c]
+    return c.direct ? [{ entity: c.entity, entityId: c.entityId, ...c.direct }] : []
+  })
+  const openMemory = await checkOpenMemory(requested)
   const open = [...(await checkOpen(openMemory.rest, snap0)), ...openMemory.memory]
   // remember is offered in turns without a skill, with the live items in the instructions (D2, D3).
   // A turn without a skill or an open proposal starts without the write tools; propose_changes

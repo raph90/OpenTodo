@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from '../db'
 import { setCurrentUserId } from '../sharing'
 import { createActivity, logActivity } from '../activityActions'
 import { activityEdits, taskActivityEdit } from '../activityLinks'
 import { applyChanges, reviewChangeSet } from '../assistant'
+import { amendReview } from '../assistantAmend'
 import { createTask, mutateMany, updateTask } from '../ops'
 import type { ProposedChange, TurnEvent } from '../assistantTypes'
 import promptVectors from './prompt.vectors.json'
@@ -105,6 +106,51 @@ it('keeps a proposed check-in from generating an extra serving on the next turn'
   const amended = next.events.find((e) => e.type === 'changeset')!.items
   expect(amended.filter((c) => c.entity === 'habit_tally')).toHaveLength(1)
   expect(next.seen.req!.system).not.toContain(habit)
+})
+
+it('keeps a declined removal when only its timestamp changes', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  const complete = await run([{ stop: 'end_turn' }], { open_proposal: [
+    { entity: 'task', entityId: 'a', patch: { completed_at: NOW } },
+  ] })
+  await applyChanges(complete.events.find((e) => e.type === 'changeset')!.items)
+  const reopen = await run([{ stop: 'end_turn' }], { open_proposal: [
+    { entity: 'task', entityId: 'a', patch: { completed_at: null } },
+  ] })
+  const items = reopen.events.find((e) => e.type === 'changeset')!.items
+  const prior = await reviewChangeSet(items)
+  const removal = prior.items.find((i) => i.change.entity === 'habit_tally')!
+  removal.checked = false
+  const next = await reviewChangeSet(items.map((c) => c === removal.change ? { ...c, patch: { deleted_at: NOW + 5000 } } : c))
+  const amended = amendReview(prior, next)
+  expect(amended.items.find((i) => i.change.entity === 'habit_tally')).toMatchObject({ state: 'ok', checked: false })
+})
+
+it('keeps a declined check-in and a direct habit rename through a follow-up', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
+  try {
+    const first = await run([{ stop: 'end_turn' }], { open_proposal: [
+      { entity: 'task', entityId: habit, patch: { title: 'Stretch' }, base: { title: 'Move' } },
+      { entity: 'task', entityId: 'a', patch: { completed_at: NOW } },
+    ] })
+    const items = first.events.find((e) => e.type === 'changeset')!.items
+    const prior = await reviewChangeSet(items)
+    prior.items.find((i) => i.change.patch.series_id === habit)!.checked = false
+    clock.mockReturnValue(NOW + 5000)
+    const next = await run([{ stop: 'end_turn' }], { open_proposal: items })
+    const amended = amendReview(prior, await reviewChangeSet(next.events.find((e) => e.type === 'changeset')!.items))
+    expect.soft(amended.items.find((i) => i.change.patch.series_id === habit)?.checked).toBe(false)
+    expect(amended.items.find((i) => i.change.entityId === habit)?.change).toMatchObject({
+      patch: { title: 'Stretch' }, base: { title: 'Move' },
+    })
+  } finally {
+    clock.mockRestore()
+  }
 })
 
 it('counts the linked serving against the proposal limit', async () => {

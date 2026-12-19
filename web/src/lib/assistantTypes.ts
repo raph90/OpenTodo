@@ -137,6 +137,8 @@ export interface ProposedChange {
   create?: boolean
   /** Derived on this device for review, not an input to the next model turn. */
   linked?: boolean
+  /** Original edit when a linked effect also changes this entity. */
+  direct?: Pick<ProposedChange, 'patch' | 'base' | 'create'>
   patch: Record<string, unknown>
   base?: Record<string, unknown>
   shared?: boolean
