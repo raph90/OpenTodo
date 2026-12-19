@@ -77,7 +77,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
                   transition-[flex-grow,background-color,color,box-shadow] duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed
                   ${on ? 'min-w-0 grow px-2.5 bg-surface text-strong shadow-1 forced-colors:border forced-colors:border-[Highlight]' : 'shrink-0 grow-0 px-0 text-muted pointer-fine:hover:text-default'}`}>
                 {o.icon && <Icon name={o.icon} />}
-                {on && <span className="min-w-0 truncate" aria-hidden data-segment-label>{o.label}</span>}
+                {on && <span className={`min-w-0 ${wrap ? 'whitespace-normal leading-tight wrap-anywhere' : 'truncate'}`} aria-hidden data-segment-label>{o.label}</span>}
               </button>
             </Tooltip>
           )

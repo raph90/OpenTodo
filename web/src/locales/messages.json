@@ -14294,7 +14294,8 @@
     "web/src/app/assistant/blocks/BoardBlock.tsx",
     "web/src/app/assistant/blocks/ProjectBlock.tsx",
     "web/src/app/assistant/blocks/TimelineBlock.tsx",
-    "web/src/app/method/placeRows.tsx"
+    "web/src/app/method/placeRows.tsx",
+    "web/src/app/task-detail/TaskActionsMenu.tsx"
   ],
   "Open questions": [
     "web/src/app/notes/WeekInNotes.tsx"
@@ -23381,6 +23382,7 @@
     "web/src/app/task-detail/Facets.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx",
     "web/src/app/task-detail/Subtasks.tsx",
+    "web/src/app/task-detail/TaskActionsMenu.tsx",
     "web/src/app/task-detail/TaskDetail.tsx",
     "web/src/app/task-detail/TaskHead.tsx",
     "web/src/app/task-detail/TaskPageView.tsx",

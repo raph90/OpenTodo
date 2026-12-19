@@ -15,7 +15,9 @@ On desktop, click to select. Click the selected title, press <kbd>F2</kbd> or ch
 
 ## Moving around
 
-The top of the page names the list you came from (click it to go back), the task's project and every parent, and its place in that list. Extra parents are under **…**. Press <kbd>u</kbd> for the parent, <kbd>j</kbd> or <kbd>k</kbd> for the next or previous task of that list, and <kbd>Esc</kbd> or **×** (on a phone, **Back**) to go back to the list, with the task selected where it was. Opened from a reminder or the search bar, it goes back to the task's own list. A subtask opened from its parent's page steps through its siblings and goes back to the parent. From 1024 px wide, the Inbox and **Process the Inbox** keep the task beside the list or the card instead.
+Choose **Open project** or **Open parent task** in **⋯ Task actions**. The desktop breadcrumb also links to the original list, project and parents (extra parents under **…**).
+
+Press <kbd>u</kbd> for the parent, <kbd>j</kbd> or <kbd>k</kbd> for the next or previous task, and <kbd>Esc</kbd> or **×** (on a phone, **Back**) to return to the list with the task selected. From a reminder or search, you return to the task's own list. A subtask opened from its parent steps through its siblings and returns to the parent. From 1024 px wide, the Inbox and **Process the Inbox** keep the task beside the list or card instead.
 
 ## The top of the page
 

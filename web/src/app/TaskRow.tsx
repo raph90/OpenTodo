@@ -93,7 +93,7 @@ function ProjectCell({ name, workspace, named }: { name: string; workspace: Work
 }
 
 /** The task's workspace, its mark and name (row-workspace-chip D3): a view's opt-in Show on rows property. */
-function WorkspaceChip({ workspace, rowItem = false }: { workspace: Workspace; rowItem?: boolean }) {
+export function WorkspaceChip({ workspace, rowItem = false }: { workspace: Workspace; rowItem?: boolean }) {
   const name = workspaceLabel(workspace.name, workspace.default)
   return (
     <span data-row-workspace={workspace.id} data-row-item={rowItem ? '' : undefined} className="inline-flex max-w-48 min-w-0 items-center gap-1 text-meta text-muted">
