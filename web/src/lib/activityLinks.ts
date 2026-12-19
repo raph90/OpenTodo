@@ -14,12 +14,22 @@ import { lineageRows } from './lineageRows'
 import type { Change } from './ops'
 import { canEditTask, membershipMap } from './sharing'
 import { withTallyLock } from './tallyLock'
-import type { Effect, Op, Task } from './types'
+import type { Effect, HabitTally, Op, Task } from './types'
 
 export type ActivityEdit = { id: string; reverse: boolean | null }
 
 // tallyId already includes the habit and date. All tasks fill the same remaining amount.
 export const TASK_CHECK_IN = 'check-in:day'
+
+function servingSource(row: Pick<HabitTally, 'device' | 'date'>) {
+  const moved = /^moved:(\d{4}-\d\d-\d\d):((?:task|habit):.+)$/.exec(row.device)
+  return moved ? { date: moved[1], device: moved[2] } : { date: row.date, device: row.device }
+}
+
+export function movedServings(activity: string, date: string, device: string) {
+  return db.habitTallies.where('series_id').equals(activity)
+    .filter((t) => t.device === `moved:${date}:${device}` && !t.deleted_at).toArray()
+}
 
 export function activityEdits(source: string, edits: ActivityEdit[] = []): Change[] {
   const now = Date.now()
@@ -48,9 +58,11 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
   const links = await db.effects.where('source_id').equals(habit).toArray()
   for (const e of links) {
     if (!active(e) || e.trigger !== 'check_in') continue
-    const other = await db.habitTallies.where('series_id').equals(e.target_id).filter((row) =>
-      row.date === date && !row.deleted_at && row.device.startsWith('task:') && !reversing.has(row.id)
-      && row._clock.created_at?.ts >= e.created_at).first()
+    const other = await db.habitTallies.where('series_id').equals(e.target_id).filter((row) => {
+      const source = servingSource(row)
+      return source.date === date && !row.deleted_at && source.device.startsWith('task:')
+        && !reversing.has(tallyId(row.series_id, date, source.device)) && row._clock.created_at?.ts >= e.created_at
+    }).first()
     if (other) return true
   }
   return false
@@ -189,7 +201,11 @@ export function taskActivityEdit(taskId: string, activityId: string | null, user
 async function serving(link: Effect, date: string, complete: boolean, now: number, device: string): Promise<Change[]> {
   const entityId = tallyId(link.target_id, date, device)
   const row = await db.habitTallies.get(entityId)
-  if (!complete) return row && !row.deleted_at ? [{ entity: 'habit_tally', entityId, patch: { deleted_at: now } }] : []
+  if (!complete) {
+    const moved = await movedServings(link.target_id, date, device)
+    if (row && !row.deleted_at) moved.push(row)
+    return moved.map((t) => ({ entity: 'habit_tally', entityId: t.id, patch: { deleted_at: now } }))
+  }
   if (row && !row.deleted_at) return []
   const activity = await db.tasks.get(link.target_id)
   if (!activity || activity.project_id || !isOpenActivity(activity)) return []
@@ -225,7 +241,7 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
       const key = `task:${entityId}`
       if (!done(after)) {
         // The link may now point to a different activity than the original completion.
-        const entries = await db.habitTallies.filter((row) => row.device === key && !row.deleted_at).toArray()
+        const entries = await db.habitTallies.filter((row) => servingSource(row).device === key && !row.deleted_at).toArray()
         for (const row of entries) {
           extra.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: now } })
         }
@@ -256,7 +272,8 @@ async function staleTaskEntries(ids: Set<string>, activities: Set<string>): Prom
   }
   const changes: Change[] = []
   const rows = (await db.habitTallies.where('series_id').anyOf([...activities]).toArray())
-    .filter((t) => tasks.has(t.device) && !t.deleted_at && t.date && t.id === tallyId(t.series_id, t.date, t.device))
+    .filter((t) => !t.deleted_at && t.date && t.id === tallyId(t.series_id, t.date, t.device))
+    .map((t) => ({ ...t, device: servingSource(t).device })).filter((t) => tasks.has(t.device))
   const winners = new Set(rows.filter((t) => t.created_at === tasks.get(t.device)?.completed_at).map((t) => t.device))
   for (const row of rows) {
     const task = tasks.get(row.device)
@@ -294,18 +311,20 @@ export async function mergedHabitDays(ops: LinkTouch[], reversal?: Change[]): Pr
   const instances = await db.habitInstances.bulkGet(ids('habit_instance'))
   for (const row of [...tallies, ...instances]) {
     if (!row?.date || !row.series_id) continue
-    if (reversal && 'device' in row && /^(task|habit|check-in):/.test(row.device)) continue
-    if ('device' in row && row.device.startsWith('task:')) {
-      tasks.add(row.device.slice('task:'.length))
+    if (reversal && 'device' in row && /^(moved|task|habit|check-in):/.test(row.device)) continue
+    const source = 'device' in row ? servingSource(row) : null
+    if (source?.device.startsWith('task:')) {
+      tasks.add(source.device.slice('task:'.length))
       activities.add(row.series_id)
       continue
     }
-    if (row.date > today) continue
-    const id = 'device' in row && row.device.startsWith('habit:') ? row.device.slice('habit:'.length) : row.series_id
+    const date = source?.date ?? row.date
+    if (date > today) continue
+    const id = source?.device.startsWith('habit:') ? source.device.slice('habit:'.length) : row.series_id
     const clock = 'device' in row ? row._clock.count : row._clock.outcome
     if (!clock) continue
-    const key = `${id}:${row.date}`
-    if ((days.get(key)?.ts ?? 0) < clock.ts) days.set(key, { id, date: row.date, ts: clock.ts })
+    const key = `${id}:${date}`
+    if ((days.get(key)?.ts ?? 0) < clock.ts) days.set(key, { id, date, ts: clock.ts })
   }
   const changes = await staleTaskEntries(tasks, activities)
   const sources = new Set([...days.values()].map((day) => day.id))

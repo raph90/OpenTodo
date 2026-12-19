@@ -4,7 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { captureCheckIns, checkInPeers, linkedChanges, mergedHabitDays, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
+import { captureCheckIns, checkInPeers, linkedChanges, mergedHabitDays, movedServings, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -551,6 +551,14 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         const current = inv.entity === 'task' ? row?._clock?.completed_at : (await db.tasks.get(source))?._clock.completed_at
         if (!current || stamp(current) !== stamp(applied)) {
           if (inv.entity === 'task') skipped.push(String(row?.title ?? 'a task'))
+          continue
+        }
+        if (inv.entity === 'habit_tally' && row?.deleted_at && typeof row.date === 'string' &&
+          typeof row.device === 'string' && /^(task|habit):/.test(row.device) && (inv.created || inv.patch.deleted_at)) {
+          for (const moved of await movedServings(String(row.series_id), row.date, row.device)) {
+            batch.push({ entity: 'habit_tally', entityId: moved.id, patch: { deleted_at: Date.now() } })
+            back.push({ entity: 'habit_tally', entityId: moved.id, patch: { deleted_at: null } })
+          }
           continue
         }
       }

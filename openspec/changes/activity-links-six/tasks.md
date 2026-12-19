@@ -22,7 +22,7 @@
 
 ## 5. Moved logs (a3db3bc2)
 
-- [ ] 5.1 Test task and habit retractions after moving a log, preserving manual entries through Undo. Keep source identity and verify `npx vitest run src/lib/activityActions.test.ts src/lib/taskActivityLinks.test.ts`. Update the changelog and fork table.
+- [x] 5.1 Test task and habit retractions after moving a log, preserving manual entries through Undo. Keep source identity and verify `npx vitest run src/lib/activityActions.test.ts src/lib/taskActivityLinks.test.ts`. Update the changelog and fork table.
 
 ## 6. Distinct items (c0f0db40)
 

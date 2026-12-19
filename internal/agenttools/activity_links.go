@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
@@ -130,7 +131,11 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 					}
 					retracted[device] = true
 					for _, x := range d.tallies {
-						if x.String("device") == device {
+						key := x.String("device")
+						if rest, moved := strings.CutPrefix(key, "moved:"); moved {
+							_, key, _ = strings.Cut(rest, ":")
+						}
+						if key == device {
 							patch := opsync.Entity{"deleted_at": raw(stamp())}
 							extra = append(extra, Change{Entity: "habit_tally", EntityID: x.String("id"), Patch: patch, Base: base(x, patch)})
 						}
@@ -141,8 +146,9 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 			id := habits.TallyID(aid, date, device)
 			var row opsync.Entity
 			for _, x := range d.tallies {
-				if x.String("id") == id {
+				if x.String("id") == id || (x.String("series_id") == aid && x.String("device") == "moved:"+date+":"+device) {
 					row = x
+					id = x.String("id")
 					break
 				}
 			}

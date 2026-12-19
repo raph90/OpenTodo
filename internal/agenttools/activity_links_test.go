@@ -128,6 +128,21 @@ func TestLinkedHabitExclusions(t *testing.T) {
 	}
 }
 
+func TestActivityLinkMovedServing(t *testing.T) {
+	for _, kind := range []string{"task", "habit"} {
+		f := activityFixture(t)
+		f.task("u1", "walk", "Walk", map[string]any{"completed_at": 1000, "habit": kind == "habit", "due": map[string]string{"date": "2026-10-12"}})
+		f.put("u1", "effect", "link", map[string]any{"source_kind": kind, "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+		device := "moved:2026-10-12:" + kind + ":walk"
+		id := habits.TallyID("choc", "2026-10-11", device)
+		f.put("u1", "habit_tally", id, map[string]any{"series_id": "choc", "date": "2026-10-11", "device": device, "count": 3})
+		plan, err := f.reg.LinkedCompletions(t.Context(), agent("u1"), ChangeSet{{Entity: "task", EntityID: "walk", Patch: opsync.Entity{"completed_at": nullRaw}}})
+		if err != nil || len(plan) != 1 || plan[0].EntityID != id || !opsync.Entity(plan[0].Patch).Deleted() {
+			t.Errorf("%s: want only the moved entry removed, got %+v, %v", kind, plan, err)
+		}
+	}
+}
+
 func TestActivityLinkDraft(t *testing.T) {
 	f := activityFixture(t)
 	c := agent("u1")

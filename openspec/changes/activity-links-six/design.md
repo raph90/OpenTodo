@@ -16,7 +16,7 @@
 2. Plan reverse check-ins against the explicit activity day for both `PlanLog` and `PlanAmount`. Do not change the default resolution of an overdue manual check-in.
 3. Overlay draft tasks, tallies and instances before each transition rather than rereading the database alone. Carry `LinkedDates` through `changesOf`, `proposedOf` and `Registry.OpenProposal`, validating allowed date fields and values like other proposed dates. Never trust arbitrary patch keys from a follow-up.
 4. Keep accepted and declined day sets with active local contributors beyond Undo trimming. Recover missing legacy dates from recorded servings, not mutable due dates. Reconcile corrections within Undo and Redo under the tally lock. Consider historical links only for removal. Check the terminal series when no occurrence row exists.
-5. Retain the original generated tally identity when moving a log instead of allocating a manual entry. Resolve retractions from source identity rather than display date. Keep the complete edit in one Undo entry.
+5. A tally's date is immutable. Keep the original source key on the replacement tally as `moved:<original date>:<original device>` rather than allocating a manual entry. Resolve retractions from source identity rather than display date. Keep the complete edit in one Undo entry.
 6. Both `remember` and the ordinary proposal path already call `countEntities`. Exercise the limit through both callers instead of adding another counter.
 
 ## Risks / Trade-offs

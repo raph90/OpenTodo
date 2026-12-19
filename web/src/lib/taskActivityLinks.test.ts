@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 import { dayTotals } from './activities'
-import { createActivity, logActivity } from './activityActions'
+import { createActivity, editActivityLog, logActivity } from './activityActions'
 import { activityEdits, linkedChanges } from './activityLinks'
 import { applyChanges, refreshReview, reviewChangeSet } from './assistant'
 import { db, useDatabase } from './db'
@@ -36,6 +36,43 @@ it.each([[2, 5], [5, 2]])('reviews a tally replacement from %i to %i', async (be
   const [row] = await db.habitTallies.toArray()
   const review = await reviewChangeSet([{ entity: 'habit_tally', entityId: row.id, patch: { count: after } }])
   expect(review.items[0].title).toContain(`${before} km → ${after} km`)
+})
+
+it.each(['task', 'habit'])('retracts a moved %s serving without disturbing manual logs', async (kind) => {
+  const yesterday = '2026-10-11'
+  await logActivity(activity, { add: 5 }, { today, date: yesterday })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  if (kind === 'task') await completeUndoable(task, true, { today, now })
+  else await changeAmount(habit, { add: 3 }, { today, now })
+  const original = (await db.habitTallies.where('series_id').equals(activity).toArray()).find((t) => t.date === today)!
+  const move = await editActivityLog(original, { date: yesterday, amount: 4, note: 'Moved' }, today)
+  const movedTotal = async () => dayTotals(activity, await db.habitTallies.toArray()).get(yesterday)
+  expect(await movedTotal()).toBe(9)
+  const correction = kind === 'task' ? await completeUndoable(task, false, { today, now })
+    : await changeAmount(habit, { exact: 0 }, { today, now })
+  expect(await movedTotal()).toBe(5)
+  await undoBatch(correction!.entry!.id)
+  expect(await movedTotal()).toBe(9)
+  await undoBatch(move!.entry.id)
+  expect(await movedTotal()).toBe(5)
+  expect(await total(activity)).toBe(3)
+})
+
+it.each(['task', 'habit'])('undoes the original %s completion after two log moves', async (kind) => {
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  const completion = kind === 'task' ? await completeUndoable(task, true, { today, now })
+    : await changeAmount(habit, { add: 3 }, { today, now })
+  for (const date of ['2026-10-11', '2026-10-10']) {
+    const live = await db.habitTallies.where('series_id').equals(activity).filter((row) => !row.deleted_at).first()
+    await editActivityLog(live!, { date, amount: 3, note: '' }, today)
+  }
+  const totals = async () => dayTotals(activity, await db.habitTallies.toArray())
+  await undoBatch(completion!.entry!.id)
+  expect(await totals()).toEqual(new Map())
+  await redoBatch(completion!.entry!.id)
+  expect(await totals()).toEqual(new Map([['2026-10-10', 3]]))
+  await undoBatch(completion!.entry!.id)
+  expect(await totals()).toEqual(new Map())
 })
 
 it('leaves a manual check-in made after preview untouched on Apply and Undo', async () => {
