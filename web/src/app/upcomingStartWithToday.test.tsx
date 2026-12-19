@@ -164,6 +164,7 @@ describe('habit rows in Upcoming', () => {
     const r = await open()
     await waitFor(() => !!check(id))
     expect(check(id)?.disabled).toBe(true)
+    expect(row(id)?.hasAttribute('data-draggable')).toBe(false)
     await r.unmount()
   })
 
