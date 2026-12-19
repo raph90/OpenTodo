@@ -3,7 +3,7 @@
 // The Average metric's settings and a window for linked-item goals (goal-average-metric D5).
 import { useRef, useState, type FormEvent } from 'react'
 import { averageSettings, isAverageGoal } from '../../lib/goalAverage'
-import { createGoal, updateGoal } from '../../lib/goalActions'
+import { createGoal, updateGoal, type GoalInput } from '../../lib/goalActions'
 import { DURATION_UNIT } from '../../lib/goals'
 import { habitGoal, isOpenHabit, measureUnit } from '../../lib/habits'
 import { isActivity } from '../../lib/activities'
@@ -13,7 +13,7 @@ import { t } from '../../lib/i18n'
 import { createMeasure } from '../../lib/measureActions'
 import { shownAs, statIdOf } from '../../lib/measures'
 import type { Goal, GoalLink, GoalMetricEntry, Measure, Stat, Task, Effect } from '../../lib/types'
-import { Button, Dialog, DialogFooter, Field, Input, SegmentedControl, Select, Switch } from '../../ui'
+import { Button, CatalogueIcon, Dialog, DialogFooter, Field, IconPicker, Input, Menu, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
 import { habitNumberTitle } from './MeasuresTab'
@@ -28,10 +28,29 @@ export function averageHabits(tasks: readonly Task[]): { task: Task; unit: strin
     .map((task) => ({ task, unit: measureUnit(task) ?? task.habit_unit ?? '' }))
 }
 
-export function GoalForm({ goal, goals, today, links = [], entries = [], habits = [], measures = [], stats = [], effects = [], onClose }: { links?: readonly GoalLink[]; entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; stats?: readonly Stat[]; onClose: () => void }) {
+async function saveGoalChanges(goal: Goal, opened: GoalInput, input: GoalInput) {
+  const before: GoalInput = { ...goal, ...opened }
+  // Only Activities treats a missing fill as zero. Carry that displayed value to the new source.
+  if (opened.metric_source === 'activities' && input.metric_source !== 'activities') before.metric_fill = goal.metric_fill
+  const fields = Object.entries(input)
+  const patch = Object.fromEntries(fields.filter(([key, value]) => value !== before[key as keyof GoalInput]))
+  // Upgrade legacy averages on a metric edit or explicit resave, not on an unrelated edit (D4).
+  const changed = Object.keys(patch)
+  const legacy = isAverageGoal(goal) && (goal.metric_kind !== 'average' || !goal.metric_group)
+  if (legacy && (!changed.length || changed.some((key) => key.startsWith('metric_')))) {
+    for (const [key, value] of fields) {
+      if (key.startsWith('metric_') && value !== goal[key as keyof Goal]) patch[key] = value
+    }
+  }
+  if (Object.keys(patch).length) await updateGoal(goal.id, patch)
+}
+
+export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [], habits = [], measures = [], stats = [], effects = [], onClose }: { links?: readonly GoalLink[]; entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; stats?: readonly Stat[]; onClose: () => void }) {
+  const [goal] = useState(liveGoal)
   const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
+  const [icon, setPickedIcon] = useState(goal?.icon ?? null)
   const [startDate, setStartDate] = useState(goal?.start_date ?? today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
   const [parentId, setParentId] = useState(goal?.parent_id ?? '')
@@ -93,6 +112,38 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
   const pickedAs = statId ? { format: 'number', unit: '' } : chosenMeasure ? shownAs(chosenMeasure) : chosenSeries && chosenHabit ? habitNumberMeasure(chosenSeries, chosenHabit) : null
   const timeFormat = picked ? pickedAs?.format === 'duration' : duration
 
+  function draft(time: FormData | null = null): GoalInput {
+    const weeks = Math.max(0, Math.floor(Number(windowWeeks) || 0))
+    const habitUnit = choices.find((c) => c.task.id === habitId)?.unit ?? ''
+    const value = Number(weight)
+    return {
+      title: title.trim(),
+      icon,
+      success_percent: success === '' ? null : Number(success),
+      start_date: startDate || null,
+      target_date: targetDate || null,
+      parent_id: parentId || null,
+      counts_towards_parent: parentId ? countsTowardsParent : false,
+      ...(parentId && countsTowardsParent && value !== storedWeight && Number.isSafeInteger(value) && value > 0 ? { relationshipWeight: { parentId, weight: value } } : {}),
+      pinned_to_today: pinnedToToday,
+      metric_kind: metricKind,
+      metric_start: time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null,
+      metric_target: time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null,
+      metric_unit: picked && pickedAs ? (pickedAs.format === 'duration' ? DURATION_UNIT : pickedAs.unit)
+        : fromHabit ? habitUnit : metricKind && timeFormat ? DURATION_UNIT : metricKind ? metricUnit : '',
+      ...(measurePicker && measureRef ? { metric_measure_id: measureRef } : statIdOf(goal?.metric_measure_id) ? { metric_measure_id: null } : {}),
+      // A window for a goal measured by linked items, or an Average goal's (D3, D5).
+      metric_window_weeks: !metricKind || average ? weeks : goal?.metric_window_weeks ?? 0,
+      ...(average ? {
+        metric_source: source === 'habit' || source === 'activities' ? source : '', metric_habit_id: fromHabit ? habitId : null,
+        metric_group: statId ? 'day' : group, metric_combine: statId ? 'mean' : combine, metric_fill: statId || fill === '' ? null : Number(fill),
+        metric_direction: direction,
+      } : goal && isAverageGoal(goal) ? { metric_group: '', metric_source: '', metric_habit_id: null } : {}),
+    }
+  }
+  // Compare the form's defaults, not the live row: sync can change it while the dialog is open.
+  const [opened] = useState(draft)
+
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!title.trim()) return
@@ -101,12 +152,9 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
       return
     }
     const time = metricKind && timeFormat && !fromHabit ? new FormData(e.currentTarget) : null
-    const start = time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null
-    const target = time ? durationValue(time, 'target') : metricKind && metricTarget !== '' ? Number(metricTarget) : null
-    if (statId && target === null) {
-      setError(t('Enter a target score.'))
-      return
-    }
+    const payload = draft(time)
+    const { metric_start: start = null, metric_target: target = null } = payload
+    if (statId && target === null) return setError(t('Enter a target score.'))
     if (average && direction === 'below' && (start === null || target === null || start <= target)) {
       setError(t('For Below, set a start above the target.'))
       return
@@ -120,41 +168,15 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
       setError(t('Choose a habit.'))
       return
     }
-    const weeks = Math.max(0, Math.floor(Number(windowWeeks) || 0))
-    const habitUnit = choices.find((c) => c.task.id === habitId)?.unit ?? ''
-    const payload = {
-      title: title.trim(),
-      success_percent: success === '' ? null : Number(success),
-      start_date: startDate || null,
-      target_date: targetDate || null,
-      parent_id: parentId || null,
-      counts_towards_parent: parentId ? countsTowardsParent : false,
-      ...(parentId && countsTowardsParent && Number(weight) !== storedWeight && Number.isSafeInteger(Number(weight)) && Number(weight) > 0 ? { relationshipWeight: Number(weight) } : {}),
-      pinned_to_today: pinnedToToday,
-      metric_kind: metricKind,
-      metric_start: start,
-      metric_target: target,
-      metric_unit: fromHabit ? habitUnit : time ? DURATION_UNIT : metricKind ? metricUnit : '',
-      // A window for a goal measured by linked items, or an Average goal's (D3, D5).
-      metric_window_weeks: !metricKind || average ? weeks : goal?.metric_window_weeks ?? 0,
-      ...(average ? {
-        metric_source: source === 'habit' || source === 'activities' ? source : '', metric_habit_id: fromHabit ? habitId : null,
-        metric_group: statId ? 'day' : group, metric_combine: statId ? 'mean' : combine, metric_fill: statId || fill === '' ? null : Number(fill),
-        metric_direction: direction,
-      } : goal && isAverageGoal(goal) ? { metric_group: '', metric_source: '', metric_habit_id: null } : {}),
-    }
     act((async () => {
-      let measureId: string | null = measureRef || null
-      if (measurePicker && !measureId && (!goal || !!goal.metric_measure_id)) {
+      if (measurePicker && !measureRef && (!goal || !!goal.metric_measure_id)) {
         // A new goal with its own unit gets a measure of that name (measures D3), better
         // in the goal's direction: a target under the start means lower is better.
         const down = average ? direction === 'below' : start !== null && target !== null && target < start
-        measureId = await createMeasure({ title: payload.title, unit: time ? '' : metricUnit, kind: metricKind === 'total' ? 'counted' : 'read', format: time ? 'duration' : 'number', places: 1, direction: down ? 'down' : 'up' })
+        payload.metric_measure_id = await createMeasure({ title: payload.title, unit: time ? '' : metricUnit, kind: metricKind === 'total' ? 'counted' : 'read', format: time ? 'duration' : 'number', places: 1, direction: down ? 'down' : 'up' })
       }
-      const withMeasure = { ...payload, ...(measurePicker && measureId ? { metric_measure_id: measureId }
-          : statIdOf(goal?.metric_measure_id) ? { metric_measure_id: null } : {}),
-        ...(picked && pickedAs ? { metric_unit: pickedAs.format === 'duration' ? DURATION_UNIT : pickedAs.unit } : {}) }
-      const id = goal ? (await updateGoal(goal.id, withMeasure), goal.id) : await createGoal(withMeasure)
+      const id = goal ? goal.id : await createGoal(payload)
+      if (goal) await saveGoalChanges(goal, opened, payload)
       if (fromActivities) await saveGoalEffects(id, effectDraft, effectsBefore)
       onClose()
     })())
@@ -165,7 +187,7 @@ export function GoalForm({ goal, goals, today, links = [], entries = [], habits 
   return (
     <Dialog title={goal ? t('Edit goal') : t('New goal')} onClose={onClose} testId="goal-form">
       <form ref={form} className="space-y-4" onSubmit={submit} data-goal-form>
-        <Field label={t('Title')}><Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} data-goal-title /></Field>
+        <GoalTitleField title={title} setTitle={setTitle} icon={icon} setPickedIcon={setPickedIcon} />
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('Start date')}><Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setError(undefined) }} data-goal-start /></Field>
           <Field label={t('Target date')} error={error}><Input type="date" value={targetDate} onChange={(e) => { setTargetDate(e.target.value); setError(undefined) }} data-goal-target /></Field>
@@ -333,6 +355,22 @@ function SourceField({ goal, measures: liveMeasures, stats, habits, metricKind, 
           </optgroup>
         ))}
       </Select>
+    </Field>
+  )
+}
+
+function GoalTitleField({ title, setTitle, icon, setPickedIcon }: {
+  title: string; setTitle: (title: string) => void; icon: string | null; setPickedIcon: (icon: string | null) => void
+}) {
+  return (
+    <Field label={t('Title')}>
+      <div className="flex items-center gap-2">
+        <Menu kind="dialog" label={t('Choose icon')} align="start" className="p-1 in-data-[overlay=sheet]:px-2" triggerClassName="ui-btn ui-btn--secondary ui-btn--md"
+          trigger={<CatalogueIcon name={icon} fallback={t('Choose icon')} />}>
+          {(close) => <IconPicker value={icon} onClose={close} onPick={(name) => { setPickedIcon(name); close() }} />}
+        </Menu>
+        <Input autoFocus value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} className="min-w-0 flex-1" data-goal-title />
+      </div>
     </Field>
   )
 }

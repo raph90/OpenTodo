@@ -1,0 +1,1 @@
+- **Goal icons.** Choose an icon beside the title when creating or editing a goal. It appears in goal lists, the sidebar, the goal page and trackers.
