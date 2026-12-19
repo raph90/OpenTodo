@@ -37,21 +37,25 @@ const radio = (group: string, label: string) =>
   [...document.querySelectorAll<HTMLElement>(`[aria-label="${group}"] [role="radio"], [aria-label="${group}"] button`)].find((b) => b.textContent === label)!
 
 describe('the Average form', () => {
-  it.each(['Activities', 'Habit', 'Rename'])('preserves the right unit after a measure changes units: %s', async (action) => {
+  it.each([
+    ['Activities', 'pages'], ['Habit', 'pages'],
+    ['Activities', 'books'], ['Habit', 'books'],
+    ['Rename', 'chapters'],
+  ])('preserves the right unit after a measure changes units: %s → %s', async (action, unit) => {
     const measure = await createMeasure({ title: 'Reading', unit: 'pages', kind: 'read', format: 'number', places: 0, direction: 'up' })
     const id = await createGoal({ title: 'Read', start_date: null, target_date: null, metric_kind: 'average', metric_target: 20,
       metric_measure_id: measure, metric_unit: 'books', metric_group: 'day' })
     const habit = await createTask({ title: 'Read', recurrence: 'every day', due: { date: '2026-03-02' } })
-    await updateTask(habit, { habit: true, habit_measure: true, habit_unit: 'pages' })
+    await updateTask(habit, { habit: true, habit_measure: true, habit_unit: unit })
     const close = vi.fn()
     const open = async () => render(<GoalForm goal={await db.goals.get(id)} goals={[]} habits={await db.tasks.toArray()} measures={await db.measures.toArray()} today="2026-03-04" onClose={close} />)
     const form = await open()
+    if (unit !== 'pages') await updateGoal(id, { metric_unit: 'chapters' })
     if (action === 'Rename') {
-      await updateGoal(id, { metric_unit: 'chapters' })
       await type(q<HTMLInputElement>('[data-goal-title]')!, 'Read more')
     } else {
       await click(radio('Values', action))
-      if (action === 'Activities') await type(q<HTMLInputElement>('input[placeholder="kg"]')!, 'pages')
+      if (action === 'Activities') await type(q<HTMLInputElement>('input[placeholder="kg"]')!, unit)
       else await act(() => {
         const select = q<HTMLSelectElement>('[data-goal-habit]')!
         select.value = habit
@@ -61,9 +65,9 @@ describe('the Average form', () => {
     await click(q('[data-goal-save]')!)
     await waitFor(() => close.mock.calls.length > 0, 'save goal')
     await form.unmount()
-    expect((await db.goals.get(id))?.metric_unit).toBe(action === 'Rename' ? 'chapters' : 'pages')
+    expect((await db.goals.get(id))?.metric_unit).toBe(unit)
     const reopened = await open()
-    if (action === 'Activities') expect(q<HTMLInputElement>('input[placeholder="kg"]')?.value).toBe('pages')
+    if (action === 'Activities') expect(q<HTMLInputElement>('input[placeholder="kg"]')?.value).toBe(unit)
     if (action === 'Habit') expect(q<HTMLSelectElement>('[data-goal-habit]')?.value).toBe(habit)
     await reopened.unmount()
   })

@@ -32,12 +32,12 @@ async function saveGoalChanges(goal: Goal, opened: GoalInput, input: GoalInput) 
   const before: GoalInput = { ...goal, ...opened }
   // Only Activities treats a missing fill as zero. Carry that displayed value to the new source.
   if (opened.metric_source === 'activities' && input.metric_source !== 'activities') before.metric_fill = goal.metric_fill
-  // The measure supplied the opening unit, which may differ from the goal's stored unit.
-  if (opened.metric_measure_id && !opened.metric_source && (input.metric_source === 'activities' || input.metric_source === 'habit')) {
-    before.metric_unit = goal.metric_unit
-  }
   const fields = Object.entries(input)
   const patch = Object.fromEntries(fields.filter(([key, value]) => value !== before[key as keyof GoalInput]))
+  // Leaving a measure selects a unit even if it matches the draft or the goal before sync.
+  if (opened.metric_measure_id && !opened.metric_source && (input.metric_source === 'activities' || input.metric_source === 'habit')) {
+    patch.metric_unit = input.metric_unit
+  }
   // Upgrade legacy averages on a metric edit or explicit resave, not on an unrelated edit (D4).
   const changed = Object.keys(patch)
   const legacy = isAverageGoal(goal) && (goal.metric_kind !== 'average' || !goal.metric_group)
