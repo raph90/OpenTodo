@@ -39,16 +39,23 @@ export const allCompleted = (tasks: readonly Task[]): boolean => tasks.length > 
 export function planComplete(tasks: readonly Task[], all: Task[], now: number, today: string, memberships?: Map<string, Membership>, keep = false): Change[] {
   if (allCompleted(tasks)) return planReopen(tasks)
   const out: Change[] = []
+  const checklists: string[] = []
   for (const task of tasks) {
     if (task.completed_at) continue
     const rule = seriesRule(task)
     const members = task.project_id ? memberSet(memberships?.get(task.project_id)) : undefined
     const plan = rule ? planCompletion(task, rule, all, now, today, members) : null
-    // A recurring checklist reopens its subtasks in the same batch (recurring-checklists D1).
-    if (plan && plan.kind === 'roll') out.push(...plan.changes, ...(task.reopen_subtasks ? planReopenSubtasks(task.id, all) : []))
-    else out.push(...planCompletePlain(task.id, all, now, keep))
+    if (plan?.kind === 'roll') {
+      out.push(...plan.changes)
+      if (task.reopen_subtasks) checklists.push(task.id)
+    } else out.push(...planCompletePlain(task.id, all, now, keep))
   }
-  return mergeChanges(out)
+  const completed = mergeChanges(out)
+  if (!checklists.length) return completed
+  // A selected child can finish in this very batch, in either order (offline-actions D5).
+  const patches = new Map(completed.filter((c) => c.entity === 'task').map((c) => [c.entityId, c.patch]))
+  const after = all.map((task) => patches.has(task.id) ? { ...task, ...patches.get(task.id) } : task)
+  return mergeChanges([...completed, ...checklists.flatMap((id) => planReopenSubtasks(id, after))])
 }
 
 export function planReopen(tasks: readonly Task[]): Change[] {

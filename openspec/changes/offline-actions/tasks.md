@@ -28,8 +28,8 @@ Run checks with `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8`. Run Vitest commands from `
 
 ## 5. Checklist selection
 
-- [ ] 5.1 Extend `recurringChecklist.test.ts` through `applyBulk` for both selection orders. Assert the open child, completed sibling and parent date before and after a single Undo. Include disabled reopening, final occurrence, trash and independent recurrence.
-- [ ] 5.2 Plan reopening against merged completion results per D5. Verify `npx vitest run recurringChecklist.test.ts bulk.test.ts` and check the checklist guide describes the same result for a selection.
+- [x] 5.1 Extend `recurringChecklist.test.ts` through `applyBulk` for both selection orders. Assert the open child, completed sibling and parent date before and after a single Undo. Include disabled reopening, final occurrence, trash and independent recurrence.
+- [x] 5.2 Plan reopening against merged completion results per D5. Verify `npx vitest run recurringChecklist.test.ts bulk.test.ts` and check the checklist guide describes the same result for a selection.
 
 ## 6. Integration checks
 
