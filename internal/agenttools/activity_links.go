@@ -228,6 +228,14 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 				}
 			}
 			ch := Change{Entity: entity, EntityID: w.ID, Create: w.Create, Patch: w.Patch}
+			if entity == "task" && w.ID == id && !w.Create {
+				ch.LinkedDates = make(opsync.Entity)
+				for _, field := range []string{"due", "start", "deadline"} {
+					if v, ok := w.Patch[field]; ok {
+						ch.LinkedDates[field] = v
+					}
+				}
+			}
 			if cur != nil && !w.Create {
 				ch.Base = base(cur, w.Patch)
 			}

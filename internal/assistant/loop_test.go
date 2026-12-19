@@ -67,6 +67,35 @@ func (f *fixture) task(uid, id, title string, extra map[string]any) {
 	f.put(uid, "task", id, fields)
 }
 
+func TestProposedLinkedDates(t *testing.T) {
+	f := newFixture(t)
+	f.task("u1", "walk", "Walk", nil)
+	f.task("u1", "movement", "Movement", map[string]any{"habit": true, "habit_activity": true, "habit_step": 1})
+	f.task("u1", "move", "Move", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.put("u1", "effect", "walk-link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "movement"})
+	f.put("u1", "effect", "move-link", map[string]any{"source_kind": "habit", "source_id": "move", "target_kind": "activity", "target_id": "movement", "trigger": "check_in"})
+	draft, err := f.loop.Tools.LinkedCompletions(t.Context(), agenttools.Caller{UserID: "u1"}, agenttools.ChangeSet{
+		{Entity: "task", EntityID: "walk", Patch: opsync.Entity{"completed_at": json.RawMessage(`123`)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft = append(draft, agenttools.Change{Entity: "task", EntityID: "move", Patch: opsync.Entity{
+		"due": json.RawMessage(`{"date":"2026-10-16"}`), "start": json.RawMessage(`"2026-10-14"`),
+	}})
+	items, err := f.loop.finalise(t.Context(), "u1", draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.EntityID == "move" && len(item.LinkedDates) == 1 && string(item.LinkedDates["due"]) == `{"date":"2026-10-13"}` &&
+			string(item.Patch["due"]) == `{"date":"2026-10-16"}` && string(item.Patch["start"]) == `"2026-10-14"` {
+			return
+		}
+	}
+	t.Fatalf("want the original advance separate from direct dates: %+v", items)
+}
+
 // opLog is the whole op log, to prove a turn wrote nothing.
 func (f *fixture) opLog() string {
 	f.t.Helper()

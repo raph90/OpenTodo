@@ -214,7 +214,7 @@ it.each([false, true])('applies a new direct date over the generated habit date 
   expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-17')
 })
 
-async function sharedHabitDates(source: string, secondDate?: string) {
+async function sharedHabitDates(source: string, secondDate?: string, addDates = false) {
   const today = '2026-10-12'
   const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
   const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: today } })
@@ -223,13 +223,20 @@ async function sharedHabitDates(source: string, secondDate?: string) {
     ...activityEdits(habit, [{ id: activity, reverse: true }])])
   const complete = async (entityId: string) => {
     const open: ProposedChange[] = [{ entity: 'task', entityId, patch: { completed_at: NOW } }]
-    if (entityId === 'a' && source === 'direct') open.push({ entity: 'task', entityId: habit,
-      patch: { due: { date: '2026-10-16' } }, base: { due: { date: today } } })
+    const direct = source === 'direct' || source === 'server-direct'
+    if (entityId === 'a' && (direct || addDates)) open.push({ entity: 'task', entityId: habit,
+      patch: { ...(direct && { due: { date: '2026-10-16' } }), ...(addDates && { start: '2026-10-14', deadline: '2026-10-18' }) },
+      base: { ...(direct && { due: { date: today } }), ...(addDates && { start: null, deadline: null }) } })
     if (entityId === 'b' && secondDate) open.push({ entity: 'task', entityId: habit,
       patch: { due: { date: secondDate } }, base: { due: { date: '2026-10-16' } } })
     const turn = await run([{ stop: 'end_turn' }], { open_proposal: open })
-    let review = await reviewChangeSet(turn.events.find((e) => e.type === 'changeset')!.items)
-    if (entityId === 'a' && source === 'review') {
+    const items = turn.events.find((e) => e.type === 'changeset')!.items
+    const server = items.map(({ entity, entityId, patch, base, create, linkedDates }) => ({
+      entity, entityId, patch, base, create, linkedDates: source === 'legacy' ? undefined : linkedDates,
+    }))
+    let review = await reviewChangeSet(source.startsWith('server') || source === 'legacy' ? server : items)
+    if (entityId === 'a' && !direct) {
+      review = await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { due: '2026-10-15' })
       review = await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { due: '2026-10-16' })
     }
     return (await applyChanges(review.items.filter((i) => i.checked).map((i) => i.change)))!.id
@@ -240,8 +247,28 @@ async function sharedHabitDates(source: string, secondDate?: string) {
     expect((await db.tasks.get(habit))?.due?.date).toBe(date)
     expect(!!(await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBe(date !== today)
   }
-  return { a, b, check, today }
+  return { a, b, check, today, habit }
 }
+
+it.each(['direct', 'review', 'server', 'server-direct', 'legacy'])('keeps direct-only start and deadline with their contributor (%s)', async (source) => {
+  const { a, b, check, today, habit } = await sharedHabitDates(source, undefined, true)
+  const expectDates = async (present: boolean) => {
+    const row = await db.tasks.get(habit)
+    expect(row?.start ?? null).toBe(present ? '2026-10-14' : null)
+    expect(row?.deadline ?? null).toBe(present ? '2026-10-18' : null)
+  }
+  await expectDates(true)
+  await undoBatch(a)
+  await expectDates(false)
+  await check('2026-10-13')
+  await undoBatch(b)
+  await check(today)
+  await redoBatch(b)
+  await expectDates(false)
+  await redoBatch(a)
+  await expectDates(true)
+  await check('2026-10-16')
+})
 
 it.each([true, false])('keeps the other contributor’s reschedule across redo (older undone first: %s)', async (olderFirst) => {
   const { a, b, check, today } = await sharedHabitDates('direct', '2026-10-17')
@@ -265,7 +292,7 @@ it.each([true, false])('keeps the other contributor’s reschedule across redo (
   await check(today)
 })
 
-it.each(['direct', 'review'])('undoes the first contributor’s %s date without undoing the shared advance', async (source) => {
+it.each(['direct', 'review', 'server', 'legacy'])('undoes the first contributor’s %s date without undoing the shared advance', async (source) => {
   const { a, b, check, today } = await sharedHabitDates(source)
   await check('2026-10-16')
   for (const [first, last] of [[a, b], [b, a]]) {

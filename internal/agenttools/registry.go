@@ -162,6 +162,8 @@ type Change struct {
 	Create   bool                       `json:"create,omitempty"`
 	Patch    map[string]json.RawMessage `json:"patch"`
 	Base     map[string]json.RawMessage `json:"base,omitempty"`
+	// LinkedDates keeps the generated habit advance separate from later edits in a proposal.
+	LinkedDates map[string]json.RawMessage `json:"-"`
 	// opSeed, when set, derives the op ids deterministically so a retried
 	// create (same client_request_id) de-duplicates in the op log (D4).
 	opSeed string

@@ -105,6 +105,14 @@ export async function editReviewItem(review: Review, index: number, edits: ItemE
     else patch[field] = value
   }
   const change = { ...item.change, patch }
+  // Older servers sent only the merged proposal. Keep the dates before
+  // the first review edit; the check-in group determines whether they apply.
+  if (!change.linked && !change.linkedDates && change.entity === 'task' && !change.create &&
+    review.items.some(({ change: c }) => c.entity === 'habit_tally' && String(c.patch.device).startsWith('task:'))) {
+    change.linkedDates = Object.fromEntries(['due', 'start', 'deadline']
+      .filter((key) => key in item.change.patch && (key === 'due' || change.base?.[key] != null))
+      .map((key) => [key, item.change.patch[key]]))
+  }
   if (change.linked) {
     for (const field of fields) {
       const key = field === 'time' ? 'due' : field
