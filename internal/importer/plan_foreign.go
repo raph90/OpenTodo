@@ -282,7 +282,7 @@ func (fp *foreignPlan) resolve(i int) {
 		res.Warnings = append(res.Warnings, "possible duplicate of an existing task")
 	}
 	labelNames, sectionName := fp.taskLabels(row, projectID, res)
-	due := habitDue(row, fp.taskDue(row))
+	due := pl.habitDue(row, fp.taskDue(row))
 	id := pl.newID()
 	comments := pl.taskComments(id, row.Comments)
 	row.Description = foldComments(row.Description, comments.folded)
@@ -376,13 +376,17 @@ func (fp *foreignPlan) taskLabels(row Row, projectID string, res *RowResult) ([]
 	return dedupeNames(labelNames), sectionName
 }
 
+func (pl *planner) today() string {
+	return time.UnixMilli(pl.now).In(pl.opts.Location()).Format(time.DateOnly)
+}
+
 // taskDue is the row's due date. Like the app, a rule on a task without a due
 // date gives it the rule's first date from today (docs/recurrence.md).
 func (fp *foreignPlan) taskDue(row Row) *Due {
 	due := row.Due
 	if row.Recurrence != "" && due == nil {
 		if r, err := recurrence.Parse(row.Recurrence); err == nil {
-			if first, err := r.First(time.UnixMilli(fp.pl.now).In(fp.pl.opts.Location()).Format("2006-01-02")); err == nil {
+			if first, err := r.First(fp.pl.today()); err == nil {
 				due = &Due{Date: first}
 			}
 		}

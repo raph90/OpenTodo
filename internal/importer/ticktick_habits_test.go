@@ -188,6 +188,30 @@ func TestTickTickHabitsParse(t *testing.T) {
 	}
 }
 
+func TestTickTickHabitsIgnoreFutureCheckIns(t *testing.T) {
+	h := newHarness(t)
+	// Still December 6 in New York. Walk has check-ins on both days.
+	h.fixedNow(time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC))
+	data, err := os.ReadFile(habitsFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.run(string(data), Options{TimeZone: "America/New_York"})
+	tasks := h.list("task", false)
+	for _, e := range tasks {
+		if habits.IsHabit(e) && e.String("title") == "Walk" {
+			if d := habitDueOf(e); d != "2026-12-07" {
+				t.Errorf("Walk due %s, want the first day not imported", d)
+			}
+			if findEntity(tasks, opsync.OccurrenceID(e.String("id"), "2026-12-07")) != nil {
+				t.Error("imported a future check-in")
+			}
+			return
+		}
+	}
+	t.Fatal("missing Walk habit")
+}
+
 func TestTickTickHabitsImport(t *testing.T) {
 	h := newHarness(t)
 	h.fixedNow(time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC))

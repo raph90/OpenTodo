@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
-	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/recurrence"
@@ -22,7 +21,7 @@ const KindHabitTally = "habit_tally"
 
 // habitDue moves a habit's first open date past the days its log already
 // holds, so today's check-in is not offered again.
-func habitDue(row Row, due *Due) *Due {
+func (pl *planner) habitDue(row Row, due *Due) *Due {
 	if row.Habit == nil || due == nil {
 		return due
 	}
@@ -30,9 +29,10 @@ func habitDue(row Row, due *Due) *Due {
 	if err != nil {
 		return due
 	}
+	today := pl.today()
 	logged := map[string]bool{}
 	for _, c := range row.Habit.CheckIns {
-		if c.Done || c.Skipped {
+		if c.Date <= today && (c.Done || c.Skipped) {
 			logged[c.Date] = true
 		}
 	}
@@ -90,7 +90,7 @@ func (pl *planner) habitRecords(id string, series []field, h *Habit, res *RowRes
 	for _, f := range series {
 		row[f.name] = f.value
 	}
-	today := time.UnixMilli(pl.now).In(pl.opts.Location()).Format(time.DateOnly)
+	today := pl.today()
 	var out []change
 	future := 0
 	for _, c := range h.CheckIns {
