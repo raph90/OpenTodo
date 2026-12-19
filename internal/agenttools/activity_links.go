@@ -106,6 +106,9 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 				continue
 			}
 			date := after.String("occurrence_date")
+			if due := taskDue(after); !isTask && date == "" && due != nil {
+				date = due.Date
+			}
 			if date == "" {
 				date = today
 			}
@@ -116,6 +119,9 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 				}
 				device = "task:" + ch.EntityID
 				date = today
+				if ch.CompletionDay != "" {
+					date = ch.CompletionDay
+				}
 				if !done(after) {
 					// The link may now point elsewhere. The occurrence owns its servings.
 					if retracted[device] {

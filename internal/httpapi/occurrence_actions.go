@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/OpenTodoApp/opentodo/internal/agenttools"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
@@ -41,6 +42,9 @@ func (s *Server) occurrenceAction(kind string) http.HandlerFunc {
 				badBody(w, err)
 				return
 			}
+		}
+		if kind == "complete" {
+			defer s.agentTools.LockTallies()()
 		}
 		series, err := s.sync.Get(ctx, uid, "task", id)
 		if err != nil {
@@ -103,25 +107,31 @@ func (s *Server) occurrenceAction(kind string) http.HandlerFunc {
 			s.internal(w, err)
 			return
 		}
-		s.writeOccurrencePlan(w, r, id, plan, now)
+		s.writeOccurrencePlan(w, r, id, plan, now, kind == "complete")
 	}
 }
 
 // writeOccurrencePlan applies the plan's writes in one strict batch and answers
 // the record (the series when no record is written: a plain series' skip, or the
 // end of the series).
-func (s *Server) writeOccurrencePlan(w http.ResponseWriter, r *http.Request, id string, plan opsync.ActPlan, now int64) {
+func (s *Server) writeOccurrencePlan(w http.ResponseWriter, r *http.Request, id string, plan opsync.ActPlan, now int64, complete bool) {
 	ctx := r.Context()
 	uid := userFrom(ctx).ID
 	ts := s.opTS()
 	var ops []opsync.Op
+	var changes agenttools.ChangeSet
 	answer := plan.RecordID
 	if plan.EndSeries {
-		ops = fieldOps("task", id, map[string]json.RawMessage{"completed_at": mustJSON(now)}, ts)
+		patch := opsync.Entity{"completed_at": mustJSON(now)}
+		ops = fieldOps("task", id, patch, ts)
+		changes = append(changes, agenttools.Change{Entity: "task", EntityID: id, Patch: patch})
 		answer = id
 	}
 	if plan.Record != nil {
 		ops = append(ops, fieldOps("task", plan.RecordID, plan.Record, ts)...)
+		if plan.Record["completed_at"] != nil {
+			changes = append(changes, agenttools.Change{Entity: "task", EntityID: plan.RecordID, Patch: plan.Record, Create: !plan.Existed})
+		}
 	}
 	if plan.Series != nil {
 		ops = append(ops, fieldOps("task", id, plan.Series, ts)...)
@@ -150,6 +160,14 @@ func (s *Server) writeOccurrencePlan(w http.ResponseWriter, r *http.Request, id 
 	}
 	if answer == "" {
 		answer = id
+	}
+	if complete && len(changes) > 0 {
+		var err error
+		ops, err = s.appendLinkedOps(ctx, uid, changes, ops, ts)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
 	}
 	s.writeOps(w, r, "task", answer, ops, http.StatusOK, nil)
 }

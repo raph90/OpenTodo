@@ -164,6 +164,8 @@ type Change struct {
 	Base     map[string]json.RawMessage `json:"base,omitempty"`
 	// LinkedDates keeps the generated habit advance separate from later edits in a proposal.
 	LinkedDates map[string]json.RawMessage `json:"-"`
+	// CompletionDay is the logical day of an explicit REST completion timestamp.
+	CompletionDay string `json:"-"`
 	// opSeed, when set, derives the op ids deterministically so a retried
 	// create (same client_request_id) de-duplicates in the op log (D4).
 	opSeed string

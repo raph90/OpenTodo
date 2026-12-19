@@ -1,0 +1,1 @@
+- **Activity history follows REST completions.** Recurring tasks now log on the day you completed them. Removing a habit occurrence or resetting a checklist removes only its generated servings.
