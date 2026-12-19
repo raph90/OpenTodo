@@ -14,7 +14,7 @@
 ## 3. Calendar
 
 - [x] 3.1 Filter panel selection. Test slot selection, keyboard movement to events and habit series in Day and Week.
-- [ ] 3.2 Apply the tablet default. Test all four views at 1180 px with and without an explicit page preference.
+- [x] 3.2 Apply the tablet default. Test all four views at 1180 px with and without an explicit page preference.
 
 ## 4. Integration
 

@@ -18,6 +18,7 @@ import { setTaskOpen } from '../lib/userPrefs'
 import { click, key, minWidthPx, mockFetch, noPublicLinks, render, waitFor } from '../ui/test-utils'
 import { CalendarView } from './CalendarView'
 import { MonthView } from './MonthView'
+import { PlanView } from './PlanView'
 import { PLAN_OPEN_KEY } from './calendar/PlanPanel'
 import { panelOccupant, panelTaskId, resetPanel } from './panel'
 import { PanelHost } from './PanelHost'
@@ -25,9 +26,9 @@ import { TaskListView } from './TaskListView'
 
 const original = window.matchMedia
 const maxWidthPx = (q: string) => { const m = /max-width:\s*([\d.]+)(px|rem)/.exec(q)!; return Number(m[1]) * (m[2] === 'rem' ? 16 : 1) }
-function viewport(px: number) {
+function viewport(px: number, touch = false) {
   window.matchMedia = ((q: string) => ({
-    matches: /pointer:\s*fine/.test(q) ? true : /pointer:\s*coarse/.test(q) ? false
+    matches: /pointer:\s*fine/.test(q) ? !touch : /pointer:\s*coarse/.test(q) ? touch : /min-height/.test(q) ? true
       : /max-width/.test(q) ? px <= maxWidthPx(q) : minWidthPx(q) <= px,
     media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
   })) as typeof window.matchMedia
@@ -152,6 +153,29 @@ describe('the calendar with the side panel (calendar-side-panel)', () => {
     await waitFor(() => docked() === id, 'the task in the side panel')
     expect(location.pathname).toBe(`/project/${home}`)
     await r.unmount()
+  })
+
+  describe.each(['day', 'week', 'month', 'plan'] as const)('%s on a touch tablet', (mode) => {
+    it.each(['default', 'page'])('respects the %s opening choice', async (choice) => {
+      viewport(1180, true)
+      if (choice === 'page') await setTaskOpen('page')
+      const date = '2026-10-14'
+      history.replaceState(null, '', `/${mode}/${date}`)
+      const id = await createTask({ title: 'Call', due: { date, time: '11:00' }, estimate_minutes: 30 })
+      const view = mode === 'plan' ? <PlanView /> : mode === 'month' ? <MonthView /> : <CalendarView mode={mode} />
+      const r = await render(<>{view}<PanelHost user={{ id: 'me' }} /></>)
+      const attr = mode === 'plan' || mode === 'month' ? `${mode}-task` : 'block'
+      const task = () => r.container.querySelector(`[data-${attr}="${id}"]`)
+      await waitFor(() => !!task(), 'calendar task')
+      await mouseClick(task()!)
+      await waitFor(() => panelTaskId() === id || location.pathname === `/task/${id}`, 'open task')
+      if (choice === 'page') expect(location.pathname).toBe(`/task/${id}`)
+      else {
+        expect(panelTaskId()).toBe(id)
+        await waitFor(() => !!document.querySelector(`[data-detail-for="${id}"][data-floating]`), 'floating panel')
+      }
+      await r.unmount()
+    })
   })
 
   it('a phone still opens the task page', async () => {

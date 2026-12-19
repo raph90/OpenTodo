@@ -8,8 +8,7 @@ import type { ProjectRef } from '../../lib/nlp'
 import { deadlineMarkers } from '../../lib/calendar'
 import type { Project, Task } from '../../lib/types'
 import { MenuItem, MenuSeparator, PageHeader, useMediaQuery } from '../../ui'
-import { useUserPrefsRow } from '../../lib/localData'
-import { readTaskOpen } from '../../lib/userPrefs'
+import { useSidePanelChosen } from '../sidePanel'
 import { followTask, panelTaskId, setTaskSplit, SPLIT_QUERY } from '../panel'
 import { saveTray } from './planSource'
 import { useAddHere, type AddHere } from './addHere'
@@ -105,7 +104,7 @@ export function useCalendarChrome(all: readonly Task[], projects: readonly Proje
  * selection alone. Narrower screens and the other preferences keep opening as before.
  */
 export function useCalendarSidePanel(selectedId: string | null): void {
-  const chosen = readTaskOpen(useUserPrefsRow()) === 'panel'
+  const chosen = useSidePanelChosen()
   const wide = useMediaQuery(SPLIT_QUERY)
   const on = chosen && wide
   useEffect(() => { if (on) return setTaskSplit(true, undefined, 'panel') }, [on])
