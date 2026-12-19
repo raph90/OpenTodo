@@ -8,6 +8,32 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 )
 
+func TestSplitTaskActivityLink(t *testing.T) {
+	e := registeredEnv(t)
+	e.now.Freeze(time.Date(2026, 10, 12, 12, 0, 0, 0, time.UTC))
+	uid := e.userID()
+	seedOps(t, e, uid, "task", "activity", map[string]any{"title": "Exercise", "habit": true, "habit_activity": true, "habit_step": 3})
+	seedOps(t, e, uid, "task", "walk", map[string]any{"title": "Walk", "recurrence": "every day", "due": map[string]string{"date": "2026-10-12"}})
+	seedOps(t, e, uid, "effect", "link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "activity"})
+	resp, out := e.do("POST", "/api/v1/tasks/walk/split", map[string]any{"from": "2026-10-13", "changes": map[string]any{"title": "Run"}})
+	e.mustStatus(resp, 200, out)
+	piece := out["id"].(string)
+	check := func(want float64) {
+		t.Helper()
+		rows, err := e.sync.List(t.Context(), uid, "habit_tally", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := habits.ActivityTotals("activity", rows)["2026-10-12"]; got != want {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	check(0)
+	resp, out = e.do("PATCH", "/api/v1/tasks/"+piece, map[string]any{"completed_at": e.now.Now().UnixMilli()})
+	e.mustStatus(resp, 200, out)
+	check(3)
+}
+
 func TestConcurrentTaskCompletionsFillLinkedGoalOnce(t *testing.T) {
 	e, _, agent, c := agentReady(t)
 	_, second := e.namedToken("Second assistant", "agent")
