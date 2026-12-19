@@ -29,7 +29,7 @@ import { lazy } from '../../lib/lazy'
 import { TaskPath } from './TaskPath'
 import { useFooterKeepsScroll } from './pinnedFooterScroll'
 import { useTaskDetail } from './useTaskDetail'
-import { taskProjectLink, type TaskPageViewProps } from './taskPageProps'
+import { useTaskProjectLink, type TaskPageViewProps } from './taskPageProps'
 
 // Publishing a task page is rare: its dialog is not on the first load.
 const TaskPageDialog = lazy(() => import('./TaskPageDialog').then((m) => ({ default: m.TaskPageDialog })))
@@ -74,8 +74,8 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
   }, { view: 'task' })
 
   const { task } = m
+  const projectLink = useTaskProjectLink(task?.project_id, nav)
   if (!task) return null
-  const projectLink = taskProjectLink(projects, task.project_id, nav)
 
   const stepper = (
     <>

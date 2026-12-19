@@ -64,6 +64,18 @@ describe('priority part', () => {
     await click(valueButton('priority'))
     await waitFor(() => !!editor()?.querySelector('[role="group"] button'), 'the priority editor')
     expect([...editor()!.querySelectorAll('[role="group"] button')].map((b) => b.textContent)).toEqual(['P1', 'P2', 'P3', 'Whenever'])
+    expect(editor()!.querySelector('[data-facet-clear]')).toBeNull()
+    await unmount()
+  })
+
+  it.each([1, 2, 3] as const)('can clear level %i even when level 4 has a name', async (priority) => {
+    setPriorityNames(['', '', '', 'Whenever'])
+    const id = await createTask({ title: 'Plan', priority })
+    const { valueButton, editor, unmount } = await open(id)
+    await click(valueButton('priority'))
+    await waitFor(() => !!editor()?.querySelector('[data-facet-clear]'), 'Clear')
+    await click(editor()!.querySelector('[data-facet-clear]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.priority === 4, 'priority reset')
     await unmount()
   })
 
