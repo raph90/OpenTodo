@@ -12,7 +12,7 @@ import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
 import { useAllTaskRows, useProjects, useProjectsLoaded } from '../../lib/localData'
 import { createProject } from '../../lib/ops'
-import { summarizeProjects } from '../../lib/projectHealth'
+import { summarizeProjects, type ProjectSummary } from '../../lib/projectHealth'
 import { buildProjectTree } from '../../lib/projects'
 import { useMinuteNow } from '../../lib/timeEntries'
 import type { Project, Task } from '../../lib/types'
@@ -29,7 +29,7 @@ const SEGMENTS = 10
 export interface ProjectCardModel { project: Project; done: number; total: number; open: number; area: boolean; next: string | null }
 
 /** Each top-level project with its counts (sub-projects included) and its next open task: the earliest due, then the first listed. */
-export function projectCards(projects: readonly Project[], tasks: readonly Task[], summaries: ReadonlyMap<string, { open: number; done: number; area?: boolean }>): ProjectCardModel[] {
+export function projectCards(projects: readonly Project[], tasks: readonly Task[], summaries: ReadonlyMap<string, ProjectSummary>): ProjectCardModel[] {
   const tree = buildProjectTree(projects)
   const rootOf = new Map<string, string>()
   const walk = (id: string, root: string) => { rootOf.set(id, root); for (const c of tree.nodes.get(id)?.children ?? []) walk(c.id, root) }
@@ -43,8 +43,8 @@ export function projectCards(projects: readonly Project[], tasks: readonly Task[
     if (!was || dueKey(task) < dueKey(was)) next.set(root, task)
   }
   return tree.roots.map((n) => {
-    const s = summaries.get(n.id) ?? { open: 0, done: 0 }
-    return { project: n.item, done: s.done, total: s.done + s.open, open: s.open, area: !!s.area, next: next.get(n.id)?.title || null }
+    const { done, total, open, area } = summaries.get(n.id) ?? { open: 0, done: 0, total: 0, area: false }
+    return { project: n.item, done, total, open, area, next: next.get(n.id)?.title || null }
   })
 }
 

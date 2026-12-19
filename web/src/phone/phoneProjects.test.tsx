@@ -71,6 +71,17 @@ describe('Projects on a phone', () => {
     await r.unmount()
   })
 
+  it.each(['2099-01-01', 'someday'])('counts a child task starting %s toward project progress', async (start) => {
+    const home = await createProject({ name: 'Home' })
+    const garden = await createProject({ name: 'Garden', parent_id: home })
+    await setTaskCompleted(await createTask({ title: 'Buy paint', project_id: home }), true)
+    await createTask({ title: 'Prune', project_id: garden, start })
+    const r = await open()
+    await waitFor(() => !!card(home)?.querySelector('[data-project-next]'))
+    expect(card(home)?.querySelector('[data-project-count]')?.textContent).toBe('1 of 2')
+    await r.unmount()
+  })
+
   it('shows an area\'s open tasks, sub-projects included, and no progress bar (#3181)', async () => {
     const home = await createProject({ name: 'Home' })
     await updateProject(home, { flow_mode: 'area' })

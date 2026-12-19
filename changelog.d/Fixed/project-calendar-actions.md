@@ -1,0 +1,1 @@
+- **Project progress on phones.** Cards count deferred and Someday tasks, including those in subprojects. Areas still show only active tasks.
