@@ -8,8 +8,8 @@ import type { ProjectRef } from '../../lib/nlp'
 import { deadlineMarkers } from '../../lib/calendar'
 import type { Project, Task } from '../../lib/types'
 import { MenuItem, MenuSeparator, PageHeader, useMediaQuery } from '../../ui'
-import { useUserPrefsRow } from '../../lib/localData'
-import { readTaskOpen } from '../../lib/userPrefs'
+import { useSidePanelChosen } from '../sidePanel'
+import { useTabletUi } from '../tablet'
 import { followTask, panelTaskId, setTaskSplit, SPLIT_QUERY } from '../panel'
 import { saveTray } from './planSource'
 import { useAddHere, type AddHere } from './addHere'
@@ -102,14 +102,15 @@ export function useCalendarChrome(all: readonly Task[], projects: readonly Proje
  * side panel's width the page keeps a split of the kind `panel` with no empty pane, so a
  * task opened here docks in the slot, in place of the planning list. While a task shows
  * there it follows the selection, as in a list; the planning list is never replaced by a
- * selection alone. Narrower screens and the other preferences keep opening as before.
+ * selection alone. Touch tablets also need the split for the floating task below dock width.
  */
 export function useCalendarSidePanel(selectedId: string | null): void {
-  const chosen = readTaskOpen(useUserPrefsRow()) === 'panel'
+  const chosen = useSidePanelChosen()
   const wide = useMediaQuery(SPLIT_QUERY)
-  const on = chosen && wide
+  const tablet = useTabletUi()
+  const on = chosen && (wide || tablet)
   useEffect(() => { if (on) return setTaskSplit(true, undefined, 'panel') }, [on])
   useEffect(() => {
-    if (on && selectedId && panelTaskId()) followTask(selectedId)
-  }, [on, selectedId])
+    if (on && wide && selectedId && panelTaskId()) followTask(selectedId)
+  }, [on, wide, selectedId])
 }

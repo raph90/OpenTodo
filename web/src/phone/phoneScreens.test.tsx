@@ -11,6 +11,7 @@ import { addDaysISO, distinctChoices, logicalToday, quickChoices } from '../lib/
 import { readString, writeString } from '../lib/deviceStorage'
 import { createProject, createSubtask, createTask, resetDeviceId } from '../lib/ops'
 import type { User } from '../lib/types'
+import { storeWorkspaces } from '../lib/workspaces'
 import { click, minWidthPx, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from '../app/panel'
 import { navigate } from '../app/router'
@@ -275,6 +276,65 @@ describe('the phone task page', () => {
     await click(item('Open project'))
     await waitFor(() => location.pathname === `/project/${work}` && !screen('task'), 'the project')
     expect((await stored(late))?.project_id).toBe(work)
+    await r.unmount()
+  })
+
+  it('returns through the touch menu to the source project without leaving a task in history', async () => {
+    const media = window.matchMedia
+    window.matchMedia = (query) => query === '(pointer: coarse)' ? Object.assign(media(query), { matches: true }) : media(query)
+    const { work, late } = await seed()
+    const before = location.pathname
+    navigate({ view: 'project', id: work })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(late))
+    await click(row(late).querySelector('[data-phone-open]')!)
+    await waitFor(() => !!screen('task'))
+    await click(screen('task')!.querySelector('button[aria-label="Task actions"]')!)
+    await waitFor(() => !!item('Open project') && !!history.state?.overlay)
+    await click(item('Open project'))
+    await waitFor(() => location.pathname === `/project/${work}` && !screen('task'))
+    history.back()
+    await waitFor(() => location.pathname !== `/project/${work}`)
+    expect(location.pathname).toBe(before)
+    await r.unmount()
+  })
+
+  it.each(['missing', 'deleted'])('hides the parent action when the referenced parent is %s', async (state) => {
+    const parent_id = await createTask({ title: 'Pack' })
+    const id = await createTask({ title: 'Charger', parent_id })
+    if (state === 'missing') await db.tasks.delete(parent_id)
+    navigate({ view: 'task', id })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!screen('task'))
+    await click(screen('task')!.querySelector('button[aria-label="Task actions"]')!)
+    await waitFor(() => !!item('Copy link'))
+    if (state === 'deleted') {
+      await waitFor(() => !!item('Open parent task'))
+      await db.tasks.update(parent_id, { deleted_at: Date.now() })
+      await waitFor(() => !item('Open parent task'))
+    }
+    expect(item('Copy link')).toBeDefined()
+    expect(item('Open parent task')).toBeUndefined()
+    await r.unmount()
+  })
+
+  it.each([390, 1280])('follows a synced project move across workspaces at %i px', async (px) => {
+    width = px
+    await storeWorkspaces(['personal', 'other'].map((id) => ({
+      id, name: id, icon: '', color: '', default: id === 'personal', role: 'owner', ownerId: user.id, members: [], groups: [],
+    })))
+    const home = await createProject({ name: 'Home' })
+    const work = await createProject({ name: 'Work' })
+    await db.projects.update(work, { workspace_id: 'other' })
+    const id = await createTask({ title: 'Call', project_id: home })
+    navigate({ view: 'task', id })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await click(await found(() => document.querySelector<HTMLButtonElement>('button[aria-label="Task actions"]'), 'Task actions'))
+    await waitFor(() => !!item('Open project')?.textContent?.includes('Home'))
+    await db.tasks.update(id, { workspace_id: 'other', project_id: work })
+    await waitFor(() => !!item('Open project')?.textContent?.includes('Work'), 'new project')
+    await click(item('Open project'))
+    await waitFor(() => location.pathname === `/project/${work}`)
     await r.unmount()
   })
 
