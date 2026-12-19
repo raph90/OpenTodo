@@ -1458,7 +1458,7 @@ export function planReopenSubtasks(id: string, all: Task[]): Change[] {
   const changes: Change[] = []
   for (const d of descendants(id, all)) {
     const task = all.find((x) => x.id === d)
-    if (task && task.completed_at && !task.deleted_at && !task.recurrence) changes.push({ entity: 'task', entityId: d, patch: { completed_at: null } })
+    if (task && task.completed_at && !task.deleted_at && !task.recurrence && !task.series_id) changes.push({ entity: 'task', entityId: d, patch: { completed_at: null } })
   }
   return changes
 }

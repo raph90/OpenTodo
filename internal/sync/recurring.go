@@ -159,7 +159,7 @@ func ReopenedSubtasks(seriesID string, tasks []Entity) []string {
 				}
 				seen[cid] = true
 				next = append(next, cid)
-				if !IsNull(c["completed_at"]) && c.String("recurrence") == "" {
+				if !IsNull(c["completed_at"]) && c.String("recurrence") == "" && c.String("series_id") == "" {
 					out = append(out, cid)
 				}
 			}

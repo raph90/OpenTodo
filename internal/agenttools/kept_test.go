@@ -123,6 +123,7 @@ func TestCompleteTasksRecurringChecklist(t *testing.T) {
 	f.task("u1", "review", "Weekly review", map[string]any{"recurrence": "every week", "due": map[string]any{"date": "2026-11-02"}})
 	f.task("u1", "inbox", "Empty the inbox", map[string]any{"parent_id": "review", "completed_at": 5})
 	f.task("u1", "water", "Water plants", map[string]any{"parent_id": "review", "completed_at": 5, "recurrence": "every 3 days", "due": map[string]any{"date": "2026-11-02"}})
+	f.task("u1", "water-record", "Water plants", map[string]any{"parent_id": "review", "completed_at": 4, "series_id": "water", "occurrence_date": "2026-10-30"})
 	f.mustCall(c, "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "review", "reopen_subtasks": true}}})
 	f.mustCall(c, "complete_tasks", map[string]any{"ids": []string{"review"}})
 	if f.entity("u1", "task", "inbox").Number("completed_at") != 0 {
@@ -130,6 +131,9 @@ func TestCompleteTasksRecurringChecklist(t *testing.T) {
 	}
 	if f.entity("u1", "task", "water").Number("completed_at") != 5 {
 		t.Fatal("a subtask with its own rule was reopened")
+	}
+	if f.entity("u1", "task", "water-record").Number("completed_at") != 4 {
+		t.Fatal("the repeating subtask lost its completion history")
 	}
 	f.mustCall(c, "complete_tasks", map[string]any{"ids": []string{"inbox"}})
 	f.mustCall(c, "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "review", "reopen_subtasks": false}}})

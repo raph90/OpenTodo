@@ -31,6 +31,18 @@ async function checklist(reopen: boolean) {
 }
 
 describe('a recurring checklist', () => {
+  it.each(['task', 'occurrence'])('keeps a repeating child’s history when completing the parent %s', async (path) => {
+    const { id, water, inbox } = await checklist(true)
+    await updateTask(water, { completed_at: null })
+    const opts = { now: at('2026-11-02'), today: '2026-11-02' }
+    const record = await completeTask(water, opts)
+    expect(record).toBeTruthy()
+    if (path === 'task') await completeTask(id, opts)
+    else await actOnOccurrenceUndoable(id, null, { kind: 'complete' }, opts)
+    expect(await open(inbox)).toBe(true)
+    expect((await db.tasks.get(record!))?.completed_at).toBe(opts.now)
+  })
+
   it('reopens the completed subtasks as the series moves on, except a trashed one and one with its own rule', async () => {
     const { id, inbox, plan, water, gone } = await checklist(true)
     await completeTask(id, { now: at('2026-11-02'), today: '2026-11-02' })

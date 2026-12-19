@@ -1,0 +1,1 @@
+- Completing a recurring checklist now preserves the completion history of subtasks that repeat on their own schedule.
