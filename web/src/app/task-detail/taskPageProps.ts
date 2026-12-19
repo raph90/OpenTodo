@@ -2,6 +2,7 @@
 // reads and the way back. In a file of its own since phone-ui-trial (design D4): the
 // desktop page (TaskPageView) and the phone page (PhoneTaskPage) take the same props,
 // so TaskPage can hand them to either.
+import { useProjectsOfEveryWorkspace } from '../../lib/localData'
 import type { Label, Project } from '../../lib/types'
 import { navigate } from '../router'
 
@@ -28,8 +29,10 @@ export interface TaskPageViewProps {
   onOpen: (id: string) => void
 }
 
-export function taskProjectLink(projects: Project[], id: string | null, nav: TaskPageNav) {
-  const project = id && projects.find((p) => p.id === id && !p.deleted_at)
+export function useTaskProjectLink(id: string | null | undefined, nav: TaskPageNav) {
+  // Sync can move the open task outside the editor's current workspace.
+  const projects = useProjectsOfEveryWorkspace()
+  const project = id && projects.find((p) => p.id === id)
   if (!project) return
   return {
     project,
