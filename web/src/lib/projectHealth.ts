@@ -42,6 +42,8 @@ export interface ProjectSummary {
   open: number
   /** Completed tasks; a recurring series counts once, through its open task. */
   done: number
+  /** Completed and pending tasks, including deferred work. */
+  total: number
   /** done / (done + every open task, deferred ones included), or null when the project holds no task. */
   progress: number | null
   /** An area (project-flow-modes): no progress, never Quiet. */
@@ -140,6 +142,7 @@ export function summarizeProjects(input: HealthInput): Map<string, ProjectSummar
     out.set(p.id, {
       open: f.open,
       done: f.done,
+      total,
       // An area never finishes, a reusable list is restocked: neither shows progress (the table reads "Area" for an area).
       progress: total && showsProgress(p) ? f.done / total : null,
       area,

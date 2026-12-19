@@ -1,0 +1,7 @@
+- **Project progress on phones.** Cards count deferred and Someday tasks, including those in subprojects. Areas still show only active tasks.
+- **Next task on project cards.** Cards compare due times across time zones and follow list order when dates tie or are missing.
+- **Open project on phones.** After returning to the original project, Back no longer reopens the task.
+- **Project moves.** Open project stays available when sync moves an open task to another workspace.
+- **Priority.** The editor hides Clear when the task already has level 4, even if that level has a custom name.
+- **Calendar selection.** Selecting a slot or event in Day or Week leaves the current task open.
+- **Calendar on tablets.** Tasks open in the floating panel by default, just as they do in lists.
