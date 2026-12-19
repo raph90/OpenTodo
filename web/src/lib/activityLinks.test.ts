@@ -11,7 +11,7 @@ import { instanceId } from './habitInstances'
 import { occurrenceId } from './ids'
 import { applyOps, createProject, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { splitFromOccurrence } from './seriesSplitActions'
-import { undoBatch } from './undo'
+import { redoBatch, undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
 
 const today = '2026-10-12'
@@ -169,6 +169,63 @@ it.each(['count', 'deleted_at'])('reconciles a split goal on replay and after co
   expect(await total(habit)).toBe(1)
   expect(await total(activity)).toBe(5)
   expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+})
+
+it.each(['amount', 'timed', 'unlinked'])('reconciles a split %s day in the same Undo and Redo', async (kind) => {
+  const timed = kind === 'timed'
+  if (timed) await updateTask(habit, { habit_amount: 0, habit_times: ['08:00', '20:00'] })
+  await logActivity(activity, { add: 5 }, { today })
+  const original = db.name
+  const base = await db.outbox.toArray()
+  const first = timed ? await checkInInstance(habit, '08:00', false, { today }) : await changeAmount(habit, { add: 1 }, { today })
+  if (!first?.entry) throw new Error('Missing Undo entry for the first contribution')
+  const left = await db.outbox.toArray()
+  const second = `split-links-${n++}`
+  useDatabase(second)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  if (timed) await checkInInstance(habit, '20:00', false, { today })
+  else await changeAmount(habit, { add: 1 }, { today })
+  const right = await db.outbox.toArray()
+  await applyOps(left)
+  expect(await total(activity)).toBe(8)
+  useDatabase(original)
+  resetDeviceId()
+  await applyOps(right)
+  expect(await total(activity)).toBe(8)
+  if (kind === 'unlinked') await mutateMany([{ entity: 'effect', entityId: 'link', patch: { deleted_at: Date.now() } }])
+  const history = await db.assistantUndo.count()
+  await undoBatch(first.entry.id)
+  expect(await db.assistantUndo.count()).toBe(history)
+  expect(await total(activity)).toBe(5)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+  const undone = await db.outbox.toArray()
+  await redoBatch(first.entry.id)
+  expect(await total(activity)).toBe(kind === 'unlinked' ? 5 : 8)
+  const redone = await db.outbox.toArray()
+  useDatabase(second)
+  resetDeviceId()
+  await applyOps(undone)
+  expect(await total(activity)).toBe(5)
+  await applyOps(redone)
+  expect(await total(activity)).toBe(kind === 'unlinked' ? 5 : 8)
+})
+
+it.each([true, false])('retracts a corrected final day after sync (unlinked: %s)', async (unlink) => {
+  await updateTask(habit, { recurrence: `every day until ${today}` })
+  await logActivity(activity, { add: 5 }, { today })
+  const other = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(other)
+  await changeAmount(habit, { add: 1 }, { today })
+  expect((await db.tasks.get(habit))?.completed_at).toBeTruthy()
+  expect(await total(activity)).toBe(8)
+  if (unlink) await mutateMany([{ entity: 'effect', entityId: 'link', patch: { deleted_at: Date.now() } }])
+  await applyOps([{ ...other[3], id: 'correction', value: 0, ts: other[3].ts + 1 }])
+  expect(await total(activity)).toBe(5)
+  expect((await db.tasks.get(habit))?.completed_at).toBeNull()
 })
 
 it('keeps a correction queued as sync finishes planning a split goal', async () => {

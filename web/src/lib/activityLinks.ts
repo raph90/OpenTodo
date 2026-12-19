@@ -65,10 +65,19 @@ export type CheckInDays = Map<string, { date: string; ids: string[] }>
 export async function checkInPeers(row: Task, date: string) {
   const current = row._clock.completed_at
   if (!done(row) || !current) return []
-  return db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((g) =>
-    g.day === row.id && (g.date === date || (!g.date && row.occurrence_date === date)))
+  const candidates = await db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((g) => g.day === row.id)
     && e.clocks.some((c) => c.entity === 'task' && c.entityId === row.id && c.field === 'completed_at'
       && c.ts === current.ts && c.device === current.device)).toArray()
+  const peers = []
+  for (const entry of candidates) {
+    const group = entry.checkIns!.find((g) => g.day === row.id)!
+    if (!group.date) {
+      const serving = entry.servings?.find((s) => s.days.includes(row.id))
+      group.date = row.occurrence_date ?? (serving && (await db.habitTallies.get(serving.id))?.date) ?? undefined
+    }
+    if (group.date === date) peers.push(entry)
+  }
+  return peers
 }
 
 async function checkInTargets(activity: string) {
@@ -273,7 +282,9 @@ export function linkTouches(ops: Op[]): LinkTouch[] {
 }
 
 // Two offline devices can each finish part of a day without either writing its occurrence.
-export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
+export async function mergedHabitDays(ops: LinkTouch[], reversal?: Change[]): Promise<Change[]> {
+  // Undo and Redo plan against the pending values so corrections join the same write.
+  const pending = new Map(reversal?.map((c) => [`${c.entity}:${c.entityId}`, c.patch]))
   const ids = (kind: LinkTouch['entity']) => ops.filter((o) => o.entity === kind).map((o) => o.entityId)
   const tasks = new Set(ids('task'))
   const activities = new Set<string>()
@@ -283,6 +294,7 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
   const instances = await db.habitInstances.bulkGet(ids('habit_instance'))
   for (const row of [...tallies, ...instances]) {
     if (!row?.date || !row.series_id) continue
+    if (reversal && 'device' in row && /^(task|habit|check-in):/.test(row.device)) continue
     if ('device' in row && row.device.startsWith('task:')) {
       tasks.add(row.device.slice('task:'.length))
       activities.add(row.series_id)
@@ -297,29 +309,39 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
   }
   const changes = await staleTaskEntries(tasks, activities)
   const sources = new Set([...days.values()].map((day) => day.id))
-  const links = (await db.effects.where('source_id').anyOf([...sources]).toArray()).filter(active)
+  const links = (await db.effects.where('source_id').anyOf([...sources]).toArray())
+    .filter((e) => e.source_kind === 'habit' && e.target_kind === 'activity')
   for (const { id, date, ts } of days.values()) {
-    let targets = links.filter((e) => e.source_id === id && e.created_at <= ts)
+    let targets = links.filter((e) => e.source_id === id)
     if (!targets.length) continue
     const series = await db.tasks.get(id)
-    if (!series || !isOpenHabit(series) || isGraduated(series)) continue
+    if (!series || isGraduated(series)) continue
+    const final = done(series) && series.due?.date === date && isOpenHabit({ ...series, completed_at: null })
+    if (!final && !isOpenHabit(series)) continue
     if (series.project_id && await db.memberships.get(series.project_id)) continue
-    const record = await db.tasks.get(occurrenceId(id, date))
+    const day = occurrenceId(id, date)
+    if (pending.has(`task:${day}`) || pending.has(`task:${id}`)) continue
+    const record = final ? series : await db.tasks.get(day)
     const times = habitTimesOf(series, [])
     let full: boolean
     let restore = false
     if (habitGoal(series)) {
       const rows = (await db.habitTallies.where('series_id').equals(id).toArray()).filter((t) => t.date === date)
       if (rows.length < 2) continue
-      const live = rows.filter((t) => !t.deleted_at && t.count > 0)
+      const live = rows.map((t) => ({ ...t, ...pending.get(`habit_tally:${t.id}`) })).filter((t) => !t.deleted_at && t.count > 0)
       full = live.reduce((sum, t) => sum + t.count, 0) >= habitGoal(series)
       // One device may now hold the full amount after another withdrew its step.
       restore = full && live.length === 1
     } else if (hasInstances(series, times)) {
       const rows = await db.habitInstances.where('series_id').equals(id).toArray()
-      full = dayInstances(id, date, times, rows).every((i) => i.state === 'done' || i.state === 'tiny')
+      const projected = rows.map((r) => ({ ...r, ...pending.get(`habit_instance:${r.id}`) }))
+      full = dayInstances(id, date, times, projected).every((i) => i.state === 'done' || i.state === 'tiny')
     } else continue
     if (full === done(record) || (record?.skipped && !record.deleted_at)) continue
+    if (full) {
+      targets = targets.filter((e) => active(e) && e.created_at <= ts)
+      if (!targets.length) continue
+    }
     if (!full || restore) {
       // Match the writes that completed or cleared the day. A reverse check-in
       // has no serving to restore, and a link added later must not backfill.
@@ -335,8 +357,9 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
     }
     if (!full) {
       if (!targets.length) continue
-      const clear = planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), today)
-      if (clear) changes.push(...await linkedChanges(clear))
+      const clear: Change[] | null = final ? [{ entity: 'task', entityId: id, patch: { completed_at: null } }]
+        : planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), today)
+      if (clear) changes.push(...await linkedChanges(clear, targets))
       continue
     }
     const rows = await lineageRows(id)

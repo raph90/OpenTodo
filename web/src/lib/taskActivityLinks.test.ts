@@ -434,6 +434,39 @@ it.each([true, false])('does not count a declined check-in as a contributor (dec
   }
 })
 
+it.each([true, false])('remembers participation after the first contributor leaves Undo (accepted: %s)', async (accepted) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task, !accepted)
+  const b = await reviewedContribution(other)
+  if (accepted) await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  const unrelated = await createTask({ title: 'Notes' })
+  for (let i = 0; i < 19; i++) {
+    await applyChanges([{ entity: 'task', entityId: unrelated, patch: { title: `Notes ${i}` } }])
+  }
+  expect(await db.assistantUndo.get(a)).toBeUndefined()
+  expect(await db.assistantUndo.get(b)).toBeDefined()
+  await undoBatch(b)
+  expect(await total(activity)).toBe(3)
+  expect(await total(habit)).toBe(accepted ? 3 : 0)
+})
+
+it('keeps a shared check-in through disabling and restoring the link', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const link = (reverse: boolean) => mutateMany(activityEdits(habit, [{ id: activity, reverse }]))
+  await link(true)
+  const a = await reviewedContribution(task)
+  const b = await reviewedContribution(other)
+  await link(false)
+  await link(true)
+  await undoBatch(a)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(b)
+  expect(await total(habit)).toBe(0)
+})
+
 it('does not count a recorded contributor whose serving was removed', async () => {
   const other = await createTask({ title: 'Walk home' })
   await attach(other)
@@ -636,6 +669,18 @@ it.each(['review', 'action'])('shares a rescheduled final day with a later %s in
     await redoBatch(first)
     await check(true, true)
   }
+})
+
+it('recovers a legacy final-day check-in from its serving, not the changed due date', async () => {
+  const { a, other, reviewed } = await rescheduledFinalDay()
+  const entry = (await db.assistantUndo.get(a))!
+  for (const group of entry.checkIns!) delete group.date
+  await db.assistantUndo.put(entry)
+  const b = await reviewed(other)
+  await undoBatch(a)
+  expect((await db.tasks.get(habit))?.completed_at).toBeTruthy()
+  await undoBatch(b)
+  expect((await db.tasks.get(habit))?.completed_at).toBeFalsy()
 })
 
 it('does not adopt the terminal completion when another task contributes on the new due date', async () => {

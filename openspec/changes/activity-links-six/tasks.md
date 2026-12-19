@@ -17,8 +17,8 @@
 
 ## 4. Split days (0346b475)
 
-- [ ] 4.1 Test both devices correcting a split goal, including final days and inactive links. Reconcile Undo and Redo under the tally lock. Verify `npx vitest run src/lib/activityLinks.test.ts`.
-- [ ] 4.2 Test legacy dates and both participation choices after 19 unrelated changes. Preserve active contributions past history expiry. Verify `npx vitest run src/lib/taskActivityLinks.test.ts` and update the changelog and fork table.
+- [x] 4.1 Test both devices correcting a split goal, including final days and inactive links. Reconcile Undo and Redo under the tally lock. Verify `npx vitest run src/lib/activityLinks.test.ts`.
+- [x] 4.2 Test legacy dates and both participation choices after 19 unrelated changes. Preserve active contributions past history expiry. Verify `npx vitest run src/lib/taskActivityLinks.test.ts` and update the changelog and fork table.
 
 ## 5. Moved logs (a3db3bc2)
 
