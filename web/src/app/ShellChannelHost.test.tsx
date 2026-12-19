@@ -8,7 +8,7 @@ import { applyAppearance, readAppearance } from '../lib/appearance'
 import { db, setMeta } from '../lib/db'
 import { publishEncryption } from '../lib/e2ee'
 import { applyOps, completeTask, createTask, resetDeviceId } from '../lib/ops'
-import { navigate } from './router'
+import { currentRoute, navigate } from './router'
 import { frameState, isFramed, reportChrome, requestFrameSetting, setFrameActions } from './nativeFrame'
 import { render, waitFor } from '../ui/test-utils'
 import { pushOverlay } from '../ui'
@@ -50,9 +50,33 @@ afterEach(() => {
 })
 
 describe('the channel host', () => {
+  it('gives the iPhone stack distinct lists for Stats and Goals at the same address', async () => {
+    asShell(['surfaces', 'frame'])
+    window.opentodoShell!.platform = 'ios'
+    navigate({ view: 'today' })
+    navigate({ view: 'goals', entryTab: 'stats' }, { replace: true })
+    const r = await render(<ShellChannelGate />)
+    const painted = () => sent.filter((m) => m.name === 'navigated')
+      .map((m) => m.data as { route: string; step: string; painted: boolean }).filter((n) => n.painted)
+    await waitFor(() => !!painted().length, 'Stats painted')
+    expect(location.pathname).toBe('/goals')
+    expect(painted().at(-1)).toMatchObject({ route: '/goals/stats', step: 'replace' })
+    await act(async () => navigate({ view: 'goals', entryTab: 'goals' }))
+    await waitFor(() => painted().at(-1)?.route === '/goals', 'Goals painted')
+    expect(location.pathname).toBe('/goals')
+    expect(painted().at(-1)?.step).toBe('push')
+    fromShell({ id: 'swipe', kind: 'intent', name: 'back' })
+    await waitFor(() => painted().at(-1)?.step === 'pop', 'Stats restored')
+    expect(painted().at(-1)?.route).toBe('/goals/stats')
+    expect(currentRoute()).toEqual({ view: 'goals', entryTab: 'stats' })
+    await r.unmount()
+  })
+
   it('replaces the shared Goals address with an explicit Measures link even when Measures is visible', async () => {
     asShell(['surfaces', 'frame'])
+    navigate({ view: 'today' })
     navigate({ view: 'goals', entryTab: 'measures' })
+    expect(currentRoute()).toEqual({ view: 'goals', entryTab: 'measures' })
     const r = await render(<ShellChannelGate />)
     await waitFor(() => events().includes('ready'), 'ready')
     const length = history.length

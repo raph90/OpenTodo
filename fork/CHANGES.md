@@ -53,6 +53,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Undated goals | Default only new goals to today | Choosing today now sets the date on an existing goal | #103, `goals-edit-and-history` |
 | Goals links | Honour explicit routes and ignore late deletion redirects | Keep the user's latest destination | #109, `goals-edit-and-history` |
 | Goals history | Keep each visit's tab through overlays and Focus | Back restores the list while fresh visits use the latest choice | #109, `goals-edit-and-history` |
+| iPhone Goals gesture | Tell the native frame which list is open | Swiping back between lists no longer opens the drawer | #109, `goals-edit-and-history` |
 | Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
 | Activity logs in assistant proposals | Review linked logs and removals before applying task changes. Undo keeps a shared check-in until the last task is undone. | Show what the assistant will change and restore prior habit progress | Fork proposal `assistant-activity-preview` |
 | Task page destinations | “Task actions” names and opens the project and parent on desktop and phone | Go to either destination without editing the task, even without a breadcrumb | Fork proposal `task-destinations` |

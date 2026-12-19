@@ -346,6 +346,20 @@ final class FrameControllerTests: XCTestCase {
         XCTAssertFalse(frame.canGoBack)
     }
 
+    func testEdgeSwipeBetweenGoalsListsGoesBackInsteadOfOpeningTheDrawer() {
+        settings.nativeScreens = true
+        page("ready")
+        page("navigated", #"{"route":"/goals/stats","canGoBack":false,"depth":0,"step":"replace"}"#)
+        page("navigated", #"{"route":"/goals","canGoBack":true,"depth":0,"step":"push"}"#)
+        XCTAssertTrue(frame.canGoBack)
+        frame.edgeStarted()
+        XCTAssertNotEqual(lastIntent?["name"] as? String, "open-drawer")
+        frame.back()
+        XCTAssertEqual(lastIntent?["name"] as? String, "back")
+        page("navigated", #"{"route":"/goals/stats","canGoBack":false,"depth":0,"step":"pop"}"#)
+        XCTAssertFalse(frame.canGoBack)
+    }
+
     /// Back without a picture to drag (here, Reduce Motion) goes to the web app at once.
     func testBackIsAnIntent() {
         settings.nativeScreens = true

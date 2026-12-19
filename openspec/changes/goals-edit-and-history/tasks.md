@@ -30,7 +30,7 @@ fragment and fork ledger entry in the same commit. Check the staged diff.
 
 ## 6. iPhone Back (93a8fa8f)
 
-- [ ] 6.1 Distinguish same-address lists in shell events. Test Stats to Goals and native Back to Stats without opening the drawer.
+- [x] 6.1 Distinguish same-address lists in shell events. Test Stats to Goals and native Back to Stats without opening the drawer.
 
 ## 7. Drawer focus (fe2b6fc2)
 
