@@ -7,7 +7,7 @@ import { eventEntries, habitEntries, placeDayEntries, type DayEntry } from '../.
 import { dayInstances, movedTimes } from '../../lib/habitInstances'
 import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
 import { amountsOf, habitGoal, habitStep } from '../../lib/habits'
-import { useHabitInstances, useHabitTallies, useRemindersOf } from '../../lib/localData'
+import { useHabitInstances, useRemindersOf } from '../../lib/localData'
 import { localDueOf } from '../../lib/dates'
 import { followsClock } from '../../lib/slotRows'
 import type { ListDisplay } from '../../lib/listDisplay'
@@ -15,7 +15,7 @@ import type { ListGroup } from '../../lib/listGroups'
 import { useSlotStart } from '../../lib/slots'
 import type { Task } from '../../lib/types'
 import type { TodayCalendar } from '../calendar/TodayAgenda'
-import { stripHabits } from '../habits/TodayStrip'
+import { stripHabits, useHabitOptions } from '../habits/TodayStrip'
 
 export interface TodayTimeline {
   /** The list's groups, with the entries placed in Today's day groups when the layout follows the clock. */
@@ -43,8 +43,9 @@ export function useTodayTimeline(o: {
 }): TodayTimeline {
   const { active, groups, display, today, parts, habits, allTasks, agenda } = o
   const slotStart = useSlotStart()
-  const tallies = useHabitTallies()
-  const strip = useMemo(() => (active && habits ? stripHabits(allTasks, today, { tallies }) : []), [active, habits, allTasks, today, tallies])
+  const opts = useHabitOptions()
+  const { tallies } = opts
+  const strip = useMemo(() => (active && habits ? stripHabits(allTasks, today, opts) : []), [active, habits, allTasks, today, opts])
   // A habit with several reminder times is a row at each, less those done today (fork: habit-reminder-instances).
   const reminders = useRemindersOf(useMemo(() => strip.map((h) => h.task.id), [strip]))
   // A plain habit with two or more times is made of instances: a row per pending one (habit-times D6).
