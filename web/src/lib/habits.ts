@@ -335,9 +335,13 @@ type Schedule = (date: string) => boolean
  * end counts its last occurrence as done (completing it wrote no record). Null when
  * the series has no calendar rule.
  */
-function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): Measure | null {
+function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions, includeUnscheduled = false): Measure | null {
   const rows = [...tasks]
-  const m = scheduleOf(series, rows)
+  // Completion-relative habits still need occurrence keys, but have no calendar statistics.
+  const m: Measure | null = scheduleOf(series, rows) ?? (includeUnscheduled && isZoned(series.due) ? {
+    sched: (date) => date === series.due?.date, records: recordsByDate(series.id, rows),
+    pieceOf: () => series, ids: new Set([series.id]),
+  } : null)
   if (!m) return null
   if (!opts?.storedDates && !habitGoal(series) && (isZoned(series.due) ||
     rows.some((r) => !r.deleted_at && m.ids.has(r.series_id ?? r.id) && isZoned(r.due)))) {
@@ -352,7 +356,8 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): Me
     const stored = m.records
     for (const [key, mark] of m.records) {
       const piece = m.pieceOf(key)
-      const date = habitViewDate(piece, key, opts, dues.get(key))
+      // A moved open entry is cleared alongside the check-in, not its replacement.
+      const date = habitViewDate(piece, key, opts, mark === 'open' ? piece.due : dues.get(key))
       // Two occurrences can land on one local day when clocks fall back.
       if (kept(records.get(date)) && (!kept(mark) || keys.get(date)! <= key)) continue
       records.set(date, mark)
@@ -678,7 +683,7 @@ export function monthGrid(series: Task, tasks: Iterable<Task>, year: number, mon
 
 /** The days from `from` to `to` (inclusive) with their state, as in monthGrid: the thread's seven days (habits-home D8). */
 export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to: string, today: string, opts?: HabitOptions): DayCell[] {
-  const m = measureOf(series, tasks, opts)
+  const m = measureOf(series, tasks, opts, true)
   const dueDate = series.due && habitViewDate(series, series.due.date, opts)
   const records = m?.records ?? recordsByDate(series.id, tasks)
   const first = dueDate ? firstDay(dueDate, records) : null
