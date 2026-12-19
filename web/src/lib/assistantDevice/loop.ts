@@ -5,10 +5,12 @@
 // turn stream, so the panel's review, apply (mutateMany with device
 // assistant:<device-id>) and undo are unchanged. It never writes.
 import { sourceOfResult } from '../assistantSources'
+import { captureCheckIns, linkedChanges, type TaskScope } from '../activityLinks'
+import { tableOf } from '../db'
 import type { ProposedChange, TurnEvent } from '../assistantTypes'
 import type { TurnRequest } from '../assistant'
 import { ArgError, ToolError, type Args } from './args'
-import { loadSnapshot } from './data'
+import { loadSnapshot, type Snapshot } from './data'
 import { manifest, manifestSkill, type ManifestSkill, type ManifestTool } from './manifest'
 import { PLANNERS } from './plan'
 import { systemPrompt } from './prompt'
@@ -92,7 +94,27 @@ export function statusFor(name: string, args: string): string {
 }
 
 const entityKey = (c: ProposedChange) => `${c.entity}\u0000${c.entityId}`
-const countEntities = (cs: ProposedChange[]) => new Set(cs.map(entityKey)).size
+const direct = (c: ProposedChange) => !c.linked
+const taskScope = (snap: Snapshot): TaskScope => (task) =>
+  (!task.project_id || snap.projects.has(task.project_id)) && (!!task.deleted_at || snap.byId.has(task.id))
+
+// Keep generated check-ins out of the model's draft. Only the net task changes
+// drive the preview, even if the model reopens a task it just completed.
+async function preview(draft: ProposedChange[], snap: Snapshot) {
+  const merged = finalise(draft, () => false)
+  const changes = await linkedChanges(merged, undefined, taskScope(snap))
+  for (const c of changes.slice(merged.length)) {
+    c.linked = true
+    if (c.create) continue
+    const row = await tableOf(c.entity).get(c.entityId) as Record<string, unknown> | undefined
+    // Re-completing a task revives its deterministic serving rather than adding a new one.
+    if (row?.deleted_at && c.patch.deleted_at === null) {
+      c.create = true
+      c.base = { deleted_at: row.deleted_at }
+    } else if (row) c.base = Object.fromEntries(Object.keys(c.patch).map((field) => [field, row[field] ?? null]))
+  }
+  return changes
+}
 
 /** One call: reads return their result with the notice; writes plan into the draft. */
 async function runTool(call: ToolCall, tools: ManifestTool[], draft: ProposedChange[], now: number): Promise<{ content: string; isError: boolean; draft: ProposedChange[] }> {
@@ -108,18 +130,19 @@ async function runTool(call: ToolCall, tools: ManifestTool[], draft: ProposedCha
     return fail({ error: 'invalid_arguments', message: 'arguments: must be an object' })
   }
   try {
-    const snap = await loadSnapshot(draft)
+    const overlay = draft.filter(direct)
+    const snap = await loadSnapshot(overlay)
     const max = manifest.limits.max_items
     if (def.kind === 'read') {
       const out = (await READERS[def.name](snap, args, now, max)) as Record<string, unknown>
       return { content: JSON.stringify({ ...out, _notice: manifest.notice }), isError: false, draft }
     }
-    const plan = PLANNERS[def.name]({ snap, now, overlay: draft }, args)
-    const next = [...draft, ...plan.changes]
-    const n = countEntities(next)
+    const plan = PLANNERS[def.name]({ snap, now, overlay }, args)
+    const next = await preview([...overlay, ...plan.changes], snap)
+    const n = next.length
     const limit = manifest.limits.max_entities
     if (n > limit) {
-      return fail({ error: 'proposal_full', message: `one proposal holds at most ${limit} changed items; with this call it would hold ${n}. Nothing from this call was added. Propose at most ${limit} in total now, and tell the user you can continue with the rest after they have reviewed this proposal.`, limit, in_proposal: countEntities(draft) })
+      return fail({ error: 'proposal_full', message: `one proposal holds at most ${limit} changed items; with this call it would hold ${n}. Nothing from this call was added. Propose at most ${limit} in total now, and tell the user you can continue with the rest after they have reviewed this proposal.`, limit, in_proposal: draft.length })
     }
     return { content: JSON.stringify({ ...plan.result, _notice: manifest.notice, proposed: true, status_note: 'Proposed, not applied: the user reviews the proposal and confirms it in the app.' }), isError: false, draft: next }
   } catch (err) {
@@ -180,7 +203,7 @@ export function answerText(emit: (t: string) => void, turn: DisplayTurn) {
 }
 
 /** One change per entity: later values win, the first base of each field is kept (finalise). */
-export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) => boolean): ProposedChange[] {
+export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) => boolean, prior?: ProposedChange[]): ProposedChange[] {
   const out: ProposedChange[] = []
   const index = new Map<string, number>()
   for (const c of draft) {
@@ -191,10 +214,28 @@ export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) =>
       out.push({ entity: c.entity, entityId: c.entityId, ...(c.create ? { create: true } : {}), patch: {} })
     }
     const p = out[i]
-    if (c.create) p.create = true
+    if (c.linked && !p.linked) {
+      // preview appends generated rows after the direct draft.
+      if (Object.keys(p.patch).length) p.direct = { patch: { ...p.patch }, base: p.base, create: p.create }
+      p.linked = true
+    }
+    if (c.create) {
+      p.create = true
+      if (c.base?.deleted_at) p.base = { deleted_at: c.base.deleted_at }
+    }
+    // Apply review edits only to fields still generated, never to the draft
+    // that drives link expansion.
+    const edits = c.linked && prior?.find((old) => entityKey(old) === entityKey(c))?.linkedEdits
     for (const [f, v] of Object.entries(c.patch)) {
+      if (c.linked && !c.create && c.entity === 'task' && ['due', 'start', 'deadline'].includes(f)) {
+        p.linkedDates = { ...p.linkedDates, [f]: v }
+      }
+      if (c.linked && p.direct && Object.hasOwn(p.direct.patch, f)) continue
       if (!(f in p.patch) && !p.create && c.base && f in c.base) p.base = { ...(p.base ?? {}), [f]: c.base[f] }
-      p.patch[f] = v
+      if (edits && Object.hasOwn(edits, f)) {
+        p.linkedEdits = { ...p.linkedEdits, [f]: edits[f] }
+        p.patch[f] = edits[f]
+      } else p.patch[f] = v
     }
   }
   for (const p of out) if (shared(p)) p.shared = true
@@ -213,7 +254,11 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
   const snap0 = await loadSnapshot()
   // The open proposal, checked, seeds the draft and brings drop_from_proposal (assistant-proposal-editing D3).
   // Memory items are checked apart from the registry's entities (assistant-memory D2).
-  const openMemory = await checkOpenMemory(req.open_proposal)
+  const requested = req.open_proposal?.flatMap((c) => {
+    if (!c.linked) return [c]
+    return c.direct ? [{ entity: c.entity, entityId: c.entityId, ...c.direct }] : []
+  })
+  const openMemory = await checkOpenMemory(requested)
   const open = [...(await checkOpen(openMemory.rest, snap0)), ...openMemory.memory]
   // remember is offered in turns without a skill, with the live items in the instructions (D2, D3).
   // A turn without a skill or an open proposal starts without the write tools; propose_changes
@@ -229,7 +274,7 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
   const system = systemPrompt({ userName: opts.userName, zone: req.timezone, view: req.view, selected, skill, workday: req.workday ?? null, open, memory }, now()) + '\n' + manifest.device_note + '\n'
   const provider = opts.provider ?? providerFor(opts.setup, opts.fetch)
   const conv = provider.start({ system, messages: foldUntrusted(req.messages), tools, maxTokens: manifest.limits.max_output_tokens })
-  let draft: ProposedChange[] = [...open]
+  let draft = await preview(open, snap0)
   const display: DisplayTurn = { shown: 0, chat: true }
   const text = answerText((t) => onEvent({ type: 'text', text: t }), display)
   let input = 0
@@ -265,9 +310,9 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
         const changes = finalise(draft, (c) => {
           const pid = c.entity === 'project' ? c.entityId : String(c.patch.project_id ?? c.base?.project_id ?? snap0.byId.get(c.entity === 'comment' ? String(c.patch.task_id) : c.entityId)?.project_id ?? '')
           return !!pid && snap0.memberships.has(pid)
-        })
+        }, req.open_proposal)
         usage()
-        if (changes.length) onEvent({ type: 'changeset', items: changes, limit: manifest.limits.max_entities })
+        if (changes.length) onEvent({ type: 'changeset', items: await captureCheckIns(changes, taskScope(snap0)), limit: manifest.limits.max_entities })
         onEvent({ type: 'done', stop_reason: 'end_turn' })
         return
       }
@@ -312,8 +357,8 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
             try { args = JSON.parse(call.args || '{}') } catch { /* invalid arguments below */ }
             const plan = def ? planRemember(await memoryTexts(), draft, args, uuid(), now()) : { result: { error: 'unavailable', message: manifest.memory.messages.unavailable } }
             const next = plan.change ? [...draft, plan.change] : draft
-            if (plan.change && countEntities(next) > manifest.limits.max_entities) {
-              results.push({ id: call.id, content: JSON.stringify({ error: 'proposal_full', message: `one proposal holds at most ${manifest.limits.max_entities} changed items; nothing from this call was added.`, limit: manifest.limits.max_entities, in_proposal: countEntities(draft) }), isError: true })
+            if (plan.change && next.length > manifest.limits.max_entities) {
+              results.push({ id: call.id, content: JSON.stringify({ error: 'proposal_full', message: `one proposal holds at most ${manifest.limits.max_entities} changed items; nothing from this call was added.`, limit: manifest.limits.max_entities, in_proposal: draft.length }), isError: true })
               continue
             }
             draft = next
@@ -323,8 +368,8 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
           if (def?.kind === 'proposal') {
             let args: Record<string, unknown> = {}
             try { args = JSON.parse(call.args || '{}') as Record<string, unknown> } catch { /* invalid arguments below */ }
-            const res = dropFromDraft(draft, args && typeof args === 'object' ? args : {})
-            draft = res.draft
+            const res = dropFromDraft(draft.filter(direct), args && typeof args === 'object' ? args : {})
+            draft = await preview(res.draft, snap0)
             results.push({ id: call.id, content: res.content, isError: res.isError })
             continue
           }

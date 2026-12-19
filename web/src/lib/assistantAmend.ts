@@ -8,6 +8,17 @@ import { t } from './i18n'
 
 const itemKey = (c: { entity: string; entityId: string }) => `${c.entity}\u0000${c.entityId}`
 
+// Replanning a linked effect stamps it again. Setting and clearing a stamp
+// are still distinct, as are changes to the actual day, amount or outcome.
+function reviewPatch(c: ReviewItem['change']) {
+  if (!c.linked) return c.patch
+  const patch = { ...c.patch }
+  for (const field of ['created_at', 'completed_at', 'deleted_at']) {
+    if (typeof patch[field] === 'number') patch[field] = true
+  }
+  return patch
+}
+
 /**
  * The proposal a turn sent back, as the amended open one (assistant-proposal-editing
  * D3): an item the open proposal did not have is marked added, one whose values
@@ -19,7 +30,7 @@ export function amendReview(prior: Review, next: Review): Review {
   const items = next.items.map((i): ReviewItem => {
     const old = before.get(itemKey(i.change))
     if (!old) return { ...i, turn: 'added' }
-    if (!!old.change.create !== !!i.change.create || !sameValue(old.change.patch, i.change.patch)) return { ...i, turn: 'changed' }
+    if (!!old.change.create !== !!i.change.create || !sameValue(reviewPatch(old.change), reviewPatch(i.change))) return { ...i, turn: 'changed' }
     return { ...i, checked: i.state === 'ok' ? old.checked : false, ...(old.edited ? { edited: true } : {}) }
   })
   const kept = new Set(next.items.map((i) => itemKey(i.change)))

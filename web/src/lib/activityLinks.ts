@@ -37,10 +37,9 @@ function active(e: Effect) {
 
 /** Undo must leave the shared day in place while another linked task still supplies it. */
 export async function sharedCheckIns(activity: string, date: string, reversing: ReadonlySet<string>) {
-  const links = await db.effects.where('target_id').equals(activity).toArray()
   const shared: string[] = []
-  for (const e of links) {
-    if (active(e) && e.trigger === 'check_in' && await hasOtherTaskServing(e.source_id, date, reversing)) shared.push(e.source_id)
+  for (const id of await checkInTargets(activity)) {
+    if (await hasOtherTaskServing(id, date, reversing)) shared.push(id)
   }
   return shared
 }
@@ -59,27 +58,98 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
 
 const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
 
-export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: Map<string, string[]>) {
-  const changes: Change[] = []
+export type CheckInDays = Map<string, { date: string; ids: string[] }>
+
+// The final check-in lives on the series itself. Its due date can move, but
+// the original serving date and completion clock still identify its owners.
+export async function checkInPeers(row: Task, date: string) {
+  const current = row._clock.completed_at
+  if (!done(row) || !current) return []
+  return db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((g) =>
+    g.day === row.id && (g.date === date || (!g.date && row.occurrence_date === date)))
+    && e.clocks.some((c) => c.entity === 'task' && c.entityId === row.id && c.field === 'completed_at'
+      && c.ts === current.ts && c.device === current.device)).toArray()
+}
+
+async function checkInTargets(activity: string) {
   const links = await db.effects.where('target_id').equals(activity).toArray()
-  for (const id of new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))) {
+  return new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))
+}
+
+// Capture links once. Confirmation and refresh must not reinterpret reviewed
+// writes using a link that was disabled or redirected after the preview.
+export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskScope) {
+  if (!changes.some((c) => c.entity === 'habit_tally' && !c.reviewedDays)) return changes
+  const result = [...changes]
+  const instances = new Map<string, string[]>()
+  for (const c of changes) {
+    if (c.entity !== 'habit_instance') continue
+    // A moved instance can stand in for a new time without changing its ID.
+    const row = { ...await db.habitInstances.get(c.entityId), ...c.patch }
+    const key = `${row.date}:${row.series_id}`
+    instances.set(key, [...(instances.get(key) ?? []), c.entityId])
+  }
+  for (const [index, change] of changes.entries()) {
+    const { entity, patch } = change
+    const { device, series_id: activity, date } = patch
+    if (change.reviewedDays || entity !== 'habit_tally' || typeof device !== 'string' || !device.startsWith('task:')
+      || typeof activity !== 'string' || typeof date !== 'string' || patch.deleted_at) continue
+    const reviewedDays: NonNullable<ProposedChange['reviewedDays']> = []
+    result[index] = { ...change, reviewedDays }
+    for (const id of await checkInTargets(activity)) {
+      const key = `${date}:${id}`
+      const series = await db.tasks.get(id)
+      if (!series || (allowed && !allowed(series))) continue
+      const lineage = await lineageRows(id)
+      const piece = pieceFor(series, allowed ? lineage.filter(allowed) : lineage, date)
+      const record = occurrenceId(piece.id, date)
+      const completion = changes.find((c) => c.entity === 'task' && (c.entityId === record || c.entityId === id) && c.patch.completed_at)
+      if (!completion) {
+        const day = (await checkInPeers(series, date)).length ? series : await db.tasks.get(record)
+        if (day && done(day) && (!allowed || allowed(day))) reviewedDays.push({ day: day.id, ids: [] })
+        continue
+      }
+      const ids = new Set([id, record, tallyId(piece.id, date, TASK_CHECK_IN), ...(instances.get(key) ?? [])])
+      reviewedDays.push({ day: completion.entityId, ids: changes.filter((c) => ids.has(c.entityId)).map((c) => c.entityId) })
+    }
+  }
+  return result
+}
+
+export function reviewedCheckIns(changes: ProposedChange[]): CheckInDays {
+  const days: CheckInDays = new Map()
+  const accepted = new Set(changes.map((c) => c.entityId))
+  for (const change of changes) {
+    const date = change.patch.date
+    if (typeof date !== 'string') continue
+    for (const { day, ids } of change.reviewedDays ?? []) {
+      // A proposed completion left unchecked is not an already completed day.
+      if (ids.length && !accepted.has(day)) continue
+      days.set(day, { date, ids: ids.filter((id) => accepted.has(id)) })
+    }
+  }
+  return days
+}
+
+export type TaskScope = (task: Task) => boolean
+
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), allowed?: TaskScope) {
+  const changes: Change[] = []
+  for (const id of await checkInTargets(activity)) {
     if (seen.has(id)) continue
     seen.add(id)
     const series = await db.tasks.get(id)
-    if (!series || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
-    if (!isOpenHabit(series)) {
-      // On its final day the series itself holds the completion clock.
-      if (done(series) && series.due?.date === date) checkIns?.set(id, [])
-      continue
-    }
-    const rows = await lineageRows(id)
+    if (!series || (allowed && !allowed(series)) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
+    if (!isOpenHabit(series)) continue
+    const lineage = await lineageRows(id)
+    const rows = allowed ? lineage.filter(allowed) : lineage
     const piece = pieceFor(series, rows, date)
     const day = occurrenceId(piece.id, date)
-    if (done(rows.find((r) => r.id === day))) {
-      checkIns?.set(day, [])
-      continue
+    if (allowed) {
+      const existing = await db.tasks.get(day)
+      if (existing && !allowed(existing)) continue
     }
-    const start = changes.length
+    if (done(rows.find((r) => r.id === day))) continue
     const goal = habitGoal(series)
     if (goal) {
       const tallies = await db.habitTallies.where('series_id').anyOf(rows.filter((r) => !r.series_id).map((r) => r.id)).toArray()
@@ -95,11 +165,6 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
           if (i.state !== 'done' && i.state !== 'tiny') changes.push(planInstance(i, id, date, { outcome: 'done', completed_at: now }, now))
         }
       }
-    }
-    if (checkIns) {
-      const generated = changes.slice(start)
-      const completion = generated.find((c) => c.entity === 'task' && c.patch.completed_at)
-      if (completion) checkIns.set(completion.entityId, generated.map((c) => c.entityId))
     }
   }
   return changes
@@ -131,7 +196,7 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: Map<string, string[]>) {
+export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], allowed?: TaskScope) {
   const extra: Change[] = []
   const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {
@@ -159,7 +224,7 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)
         if (!log.length) continue
-        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, checkIns))
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, allowed))
       }
     }
   }
