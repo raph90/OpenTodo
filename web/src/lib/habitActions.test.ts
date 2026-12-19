@@ -1,10 +1,14 @@
 // Habits on the data layer (OpenSpec change habits-home): the Habits switch, the
 // tiny version, editing past days, graduation and making a habit, each as the ops
 // the device writes and how two devices converge.
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDaysISO, localDate, refreshViewerZone } from './dates'
+import { platform } from './platform'
+import { habitTodayMark } from './projectHabits'
+import { checkInInstance } from './habitInstanceActions'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
-import { checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, type HabitInput } from './habitActions'
+import { checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput } from './habitActions'
 import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
@@ -329,6 +333,51 @@ describe('a target habit whose series stands past today (#2648)', () => {
     await undoBatch(result!.entry!.id)
     expect((await db.tasks.get(occurrenceId(id, '2026-10-15')))?.deleted_at).toBeTruthy()
     expect((await db.habitTallies.toArray()).filter((row) => !row.deleted_at && row.count)).toHaveLength(0)
+  })
+})
+
+describe('a daily habit across midnight in the viewer’s zone', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    refreshViewerZone()
+  })
+
+  it('does not count yesterday’s occurrence as already kept when finishing today’s instances', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const id = await habit('Read', 'every day', '2026-10-15')
+    await updateTask(id, { due: { date: '2026-10-15', time: '01:00', tz: 'UTC' }, habit_times: ['19:00', '21:00'] })
+    for (const today of ['2026-10-14', '2026-10-15']) {
+      await checkInInstance(id, '19:00', false, { today })
+      await checkInInstance(id, '21:00', false, { today })
+    }
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-17')
+  })
+
+  it.each([
+    { zone: 'Asia/Tokyo', date: '2026-12-08', time: '23:00', today: '2026-12-09' },
+    { zone: 'America/New_York', date: '2026-10-15', time: '01:00', today: '2026-10-14' },
+  ])('checks in the stored occurrence once and shows it kept in $zone', async ({ zone, date, time, today }) => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue(zone)
+    refreshViewerZone()
+    const id = await habit('Read', 'every day', date)
+    const due = { date, time, tz: 'UTC' }
+    await updateTask(id, { due })
+    const series = (await db.tasks.get(id))!
+    expect(localDate(series.due)).toBe(today)
+    expect.soft(checkStateOf(series, await lineageRows(id), today)).toBe('due')
+    const result = await checkIn(id, false, { today })
+    expect(result?.recordId).toBe(occurrenceId(id, date))
+    expect(await db.tasks.get(occurrenceId(id, date))).toMatchObject({ occurrence_date: date, due, completed_at: expect.any(Number) })
+    const next = (await db.tasks.get(id))!
+    expect(next.due).toEqual({ ...due, date: addDaysISO(date, 1) })
+    const rows = await lineageRows(id)
+    expect(checkStateOf(next, rows, today)).toBe('kept')
+    expect(habitTodayMark(next, rows, today)).toBe('kept')
+    expect(checkStateOf(next, rows, addDaysISO(today, 1))).toBe('due')
+    await uncheckToday(id, Date.now(), today)
+    expect((await db.tasks.get(id))!.due).toEqual(due)
+    expect(habitTodayMark(series, await lineageRows(id), today)).toBeNull()
   })
 })
 
