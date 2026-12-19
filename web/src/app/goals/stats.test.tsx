@@ -15,9 +15,10 @@ import { useHelpRequest } from '../../lib/helpRequest'
 import { mutate, mutateMany, resetDeviceId } from '../../lib/ops'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
+import * as stats from '../../lib/statViews'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
-import { navigate } from '../router'
+import { navigate, parseRoute } from '../router'
 import { FeaturesSettings } from '../FeaturesSettings'
 import { SpaceSwitch } from '../SpaceSwitch'
 import GoalsScreen from './GoalsScreen'
@@ -39,6 +40,7 @@ beforeEach(async () => {
   await setHabitsOn(true)
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -66,6 +68,18 @@ const searchSource = async (text: string) => {
   await type(field!, text)
   return field!
 }
+
+it.each(['goal', 'measure', 'disabled list', 'disabled stat'])('skips stat history on %s even when Stats is the default', async (page) => {
+  const stat = await createStat({ title: 'Focus' })
+  if (page.startsWith('disabled')) await setGoalsOn(false)
+  const id = page === 'goal' ? await createGoal({ title: 'Read', start_date: null, target_date: null }) : undefined
+  const measure = page === 'measure' ? await createMeasure({ title: 'Pages', kind: 'read', unit: '', format: 'number', places: 0, direction: 'up' }) : undefined
+  const views = vi.spyOn(stats, 'statViews')
+  const r = await render(<GoalsScreen id={id} measure={measure} stat={page === 'disabled stat' ? stat : undefined} />)
+  await waitFor(() => !!q(id ? '[data-goal-page]' : measure ? '[data-measure-page]' : '[data-goals-off]'), page)
+  await r.unmount()
+  expect(views).not.toHaveBeenCalled()
+})
 
 it('saves focused Points on Escape without adding a draft effect', async () => {
   const stat = await createStat({ title: 'Nutrition' })
@@ -137,6 +151,7 @@ it('names both the space and its setting Goals and stats', async () => {
   const r = await render(<><SpaceSwitch space="goals" collapsed={false} /><FeaturesSettings /></>)
   await waitFor(() => !!q('[data-segment="goals"]'), 'goals space')
   expect(q('[data-segment="goals"]')?.textContent).toBe('Goals and stats')
+  expect(q('[data-segment="goals"] [data-segment-label]')?.classList.contains('truncate')).toBe(false)
   expect(q('[data-goals-switch]')?.textContent).toContain('Goals and stats')
   await r.unmount()
 })
@@ -187,6 +202,19 @@ it('switches to Stats, remembers it, and shares the period with Measures (3.1)',
   await waitFor(() => !!q('[data-measures-page]'), 'Measures')
   expect(storedPeriod.get()).toBe(1)
   await measures.unmount()
+})
+
+it('opens a direct Measures link without replacing the saved Goals tab', async () => {
+  localStorage.setItem('ot.goals.tab', 'goals')
+  const route = parseRoute('/goals/measures')
+  if (route.view !== 'goals') throw new Error('Expected a Goals route')
+  const direct = await render(<GoalsScreen tab={route.tab} />)
+  await waitFor(() => !!q('[data-measures-page]'), 'linked Measures')
+  expect(localStorage.getItem('ot.goals.tab')).toBe('goals')
+  await direct.unmount()
+  const again = await render(<GoalsScreen />)
+  await waitFor(() => !!q('[data-goals-page]'), 'saved Goals tab')
+  await again.unmount()
 })
 
 it('lists Nutrition Good +4 and Focus Bad (3.2)', async () => {

@@ -1,0 +1,1 @@
+- **Habit rows in filters respect your display options.** They follow your choices for Estimate, Project and Workspace. When you drag a task onto a habit in a saved list, you can preview the move before dropping it.

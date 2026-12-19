@@ -13,7 +13,7 @@ import { act, reportActionError } from '../actionError'
 import type { DropTarget } from '../calendarDrag'
 import { isActivationTarget, isTypingTarget, useShortcutScope } from '../shortcuts'
 import { estimateFocus } from '../signals'
-import { navigate } from '../router'
+import { openTaskPage } from '../taskTrail'
 import { addTaskToSlot, isSlotKey, moveSlot, resizeSlot, slotAt, type SlotView } from '../../lib/slots'
 import { runSlot } from './slotActions'
 import { extendToSpanPatch, moveSpanPatch, resizeSpanPatch, spanOf } from '../../lib/span'
@@ -250,7 +250,7 @@ export function useCalendarKeys(c: CalendarKeyContext) {
       if (!actionTask?.due || !editable(actionTask)) return false
       estimateFocus.request(actionTask.id)
       // The habit page has no estimate field.
-      if (placement) navigate({ view: 'task', id: actionTask.id, asTask: true })
+      if (placement) openTaskPage(actionTask.id, { asTask: true })
       else c.setOpenId(actionTask.id)
     }),
     'calendar.quick-add': unlessPlacing(() => {
