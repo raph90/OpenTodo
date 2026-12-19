@@ -28,7 +28,7 @@ import { logTime } from '../lib/timeEntries'
 import { createProject, createTask, setTaskCompleted, updateProject, updateTask } from '../lib/ops'
 import { createSection } from '../lib/sections'
 import type { CalendarEvent, CalendarSubscription, RoutineInboxRun, User } from '../lib/types'
-import { setBriefingShown, setTodayEventsShown, setUpcomingEventsShown } from '../lib/userPrefs'
+import { setBriefingShown, setTodayEventsShown, setUpcomingEventsShown, setUpcomingStartsWithToday } from '../lib/userPrefs'
 import { click, minWidthPx, mockFetch, render, type, waitFor } from '../ui/test-utils'
 import { setUpcomingProjections } from '../app/calendar/projectionSwitches'
 import { hideBulkToast } from '../app/bulk/toastStore'
@@ -188,6 +188,19 @@ describe('the Inbox, Upcoming and Completed in the phone list', () => {
     await waitFor(() => list()?.getAttribute('data-phone-list') === 'inbox' && rowIds().length === 1, 'the Inbox without it')
     expect(rowIds()).not.toContain(idea)
     hideBulkToast()
+    await r.unmount()
+  })
+
+  it('Upcoming on a phone offers the habit check only for today', async () => {
+    await setUpcomingStartsWithToday(true)
+    const id = await createTask({ title: 'Stretch', due: { date: today }, recurrence: 'every day' })
+    const next = await createTask({ title: 'Run', due: { date: addDaysISO(today, 1) }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    await updateTask(next, { habit: true })
+    const r = await open({ view: 'upcoming' })
+    await waitFor(() => !!inList(`[data-task-id="${id}"] [data-entry-check]`))
+    expect(rowIds()).toContain(next)
+    expect(allInList('[data-day-entry="habit"]')).toHaveLength(1)
     await r.unmount()
   })
 

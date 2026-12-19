@@ -3,11 +3,15 @@
 // default; the menu item turns it on for the account with one synced op, and Upcoming
 // then opens with Today's own groups before Tomorrow. Today itself is unchanged.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from '../lib/db'
 import { setDateTime } from '../lib/dates'
-import { createTask, resetDeviceId } from '../lib/ops'
-import { USER_PREFS_ID } from '../lib/userPrefs'
+import { saveQueryFilter, UPCOMING_FILTER_KEY } from '../lib/deviceFilters'
+import { setHabitsOn } from '../lib/habitPrefs'
+import { occurrenceId } from '../lib/ids'
+import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { setUpcomingStartsWithToday, USER_PREFS_ID } from '../lib/userPrefs'
 import { click, render, waitFor } from '../ui/test-utils'
 import { TaskListView } from './TaskListView'
 
@@ -52,5 +56,104 @@ describe('Start with Today in Upcoming', () => {
     expect(today.container.textContent).not.toContain('Dentist')
     expect(groupKeys(today.container)).toEqual(['earlier', 'today'])
     await today.unmount()
+  })
+})
+
+describe('habit rows in Upcoming', () => {
+  const today = '2026-10-14'
+  const tomorrow = '2026-10-15'
+  const row = (id: string) => document.querySelector<HTMLElement>(`li[data-task-id="${id}"]`)
+  const check = (id: string) => row(id)?.querySelector<HTMLButtonElement>('[data-entry-check]')
+  const open = () => render(<TaskListView route={{ view: 'upcoming' }} />)
+
+  async function habit(date = today) {
+    const id = await createTask({ title: 'Stretch', due: { date }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    return id
+  }
+
+  async function movedEntry(id: string, date: string) {
+    const moved = occurrenceId(id, '2026-10-13')
+    await db.tasks.put({ ...(await db.tasks.get(id))!, id: moved, series_id: id, occurrence_date: '2026-10-13', due: { date }, priority: 1, habit: false, recurrence: null })
+    return moved
+  }
+
+  it('checks in today and leaves future rows with their task controls', async () => {
+    await setUpcomingStartsWithToday(true)
+    const id = await habit()
+    const moved = await movedEntry(id, tomorrow)
+    const early = await habit(tomorrow)
+    await updateTask(early, { deadline: '2026-10-13' })
+    const r = await open()
+    await waitFor(() => !!row(id) && !!row(moved) && !!row(early))
+    expect(check(early)).toBeNull()
+    expect(check(moved)).toBeNull()
+    await waitFor(() => !!check(id), 'check in today')
+    await click(check(id)!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(id, today)))?.completed_at)
+    await waitFor(() => !!row(id)?.closest(`[data-group="${tomorrow}"]`), 'series advanced')
+    expect(check(id)).toBeNull()
+    expect(row(moved)).not.toBeNull()
+    expect((await db.tasks.get(moved))?.completed_at).toBeNull()
+    await r.unmount()
+  })
+
+  it('selects the series without also selecting its entry moved to today', async () => {
+    await setUpcomingStartsWithToday(true)
+    const id = await habit()
+    const moved = await movedEntry(id, today)
+    const r = await open()
+    await waitFor(() => !!row(id))
+    expect(row(moved)).toBeNull()
+    await waitFor(() => !!check(id))
+    await act(async () => { row(id)!.querySelector('[data-entry-open]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })) })
+    await waitFor(() => !!row(id)?.hasAttribute('data-ticked'))
+    expect(row(moved)).toBeNull()
+    expect(await db.tasks.get(occurrenceId(id, today))).toBeUndefined()
+    await r.unmount()
+  })
+
+  it('shows a moved entry when the filter omits its series', async () => {
+    await setUpcomingStartsWithToday(true)
+    await saveQueryFilter(UPCOMING_FILTER_KEY, 'p1')
+    const id = await habit()
+    const moved = await movedEntry(id, today)
+    const r = await open()
+    await waitFor(() => !!row(moved) && !row(id))
+    expect(check(moved)).toBeNull()
+    await r.unmount()
+  })
+
+  it('keeps shared habits read-only for viewers', async () => {
+    await setUpcomingStartsWithToday(true)
+    const project = await createProject({ name: 'Health' })
+    const id = await createTask({ title: 'Read', project_id: project, due: { date: today }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
+    const r = await open()
+    await waitFor(() => !!check(id))
+    expect(check(id)?.disabled).toBe(true)
+    await r.unmount()
+  })
+
+  it('shows only the future entry when Start with Today is off', async () => {
+    const id = await habit()
+    const moved = await movedEntry(id, tomorrow)
+    const r = await open()
+    await waitFor(() => !!row(moved))
+    expect(row(id)).toBeNull()
+    expect(check(moved)).toBeNull()
+    await r.unmount()
+  })
+
+  it('leaves both tasks when Habits is off', async () => {
+    await setUpcomingStartsWithToday(true)
+    await setHabitsOn(false)
+    const id = await habit()
+    const moved = await movedEntry(id, today)
+    const r = await open()
+    await waitFor(() => !!row(id) && !!row(moved))
+    expect(check(id)).toBeNull()
+    await r.unmount()
   })
 })

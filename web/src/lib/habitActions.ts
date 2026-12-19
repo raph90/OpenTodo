@@ -4,10 +4,11 @@
 // local rows; the actions apply them as one batch with one Undo, locally first, so
 // everything works offline and converges as ordinary field operations.
 import { activityEdits, type ActivityEdit } from './activityLinks'
-import { addDaysISO, logicalToday } from './dates'
+import { addDaysISO, localDate, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
+import { habitCheckDay } from './habitDay'
 import { lineageOf } from './lineage'
 import { occurrenceId, pieceId } from './ids'
 import { lineageRows } from './lineageRows'
@@ -346,7 +347,8 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const r = await changeAmount(seriesId, { add: habitStep(series) }, opts)
     return r ? { ...r, recordId: null } : null
   }
-  const today = opts.today ?? logicalToday()
+  const localToday = opts.today ?? logicalToday()
+  const today = series ? habitCheckDay(series, localToday) : localToday
   const now = opts.now ?? Date.now()
   // Changes that go with the check-in, in its batch (habit-times D3: the instance that keeps the day).
   const extra = opts.extra ?? []
@@ -356,7 +358,7 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
     if (!changes) return null
     const recordId = changes[0].entityId
-    const r = await apply([...changes, ...scheduledToday(rows, today, recordId, now), ...extra], t('Checked in'))
+    const r = await apply([...changes, ...scheduledToday(rows, localToday, recordId, now), ...extra], t('Checked in'))
     return r ? { ...r, recordId } : null
   }
   // A series left on a missed day: record today, not the missed day, and move past today (fork: habit-overdue-today).
@@ -364,11 +366,11 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     const rows = await lineageRows(seriesId)
     const log = planLog(series, rows, today, tiny ? 'tiny' : 'done', '', now, today)
     const recordId = occurrenceId(series.id, today)
-    const r = Array.isArray(log) && await apply([...log, ...scheduledToday(rows, today, recordId, now), ...extra], t('Checked in'))
+    const r = Array.isArray(log) && await apply([...log, ...scheduledToday(rows, localToday, recordId, now), ...extra], t('Checked in'))
     if (r) return { ...r, recordId }
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) },
-    { ...opts, also: async (recordId) => [...scheduledToday(await lineageRows(seriesId), today, recordId, now), ...extra] })
+    { ...opts, today, also: async (recordId) => [...scheduledToday(await lineageRows(seriesId), localToday, recordId, now), ...extra] })
 }
 
 /**
@@ -378,7 +380,7 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
  */
 function scheduledToday(rows: readonly Task[], today: string, recordId: string, now: number): Change[] {
   return rows
-    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && x.due?.date === today)
+    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && localDate(x.due) === today)
     .map((x) => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } }))
 }
 
@@ -546,7 +548,7 @@ export async function makeHabit(taskId: string, input: HabitInput, today = logic
 export async function uncheckToday(seriesId: string, now = Date.now(), today = logicalToday()) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
-  const changes = planUncheck(series, await lineageRows(seriesId), today, now)
+  const changes = planUncheck(series, await lineageRows(seriesId), habitCheckDay(series, today), now)
   return changes ? apply([...changes, ...(await reopenLastInstance(series, today, now))], t('Check-in taken back')) : null
 }
 

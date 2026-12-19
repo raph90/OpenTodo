@@ -7,6 +7,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { habitGoal, habitStep, habitTarget, measureUnit, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { targetThread } from '../../lib/habitTargets'
+import { dayStateOf, habitCheckDay } from '../../lib/habitDay'
 import { withShares } from '../../lib/habitInstances'
 import { hasInstances } from '../../lib/habitTimes'
 import { noteDatesOf } from '../../lib/habitNotes'
@@ -32,11 +33,12 @@ import { HabitTile, tileTitle } from './HabitTile'
 export type CheckState = 'kept' | 'due' | 'later'
 
 export function checkStateOf(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): CheckState {
-  const day = threadDays(series, rows, today, opts).at(-1)
-  if (day && (day.state === 'done' || day.state === 'tiny')) return 'kept'
+  const date = habitCheckDay(series, today)
+  const state = dayStateOf(series, rows, date, date, opts)
+  if (state === 'done' || state === 'tiny') return 'kept'
   // A habit without a due date (made before habits-polish) checks in today, as completing it does;
   // an amount habit's button always adds to today (habit-targets D2).
-  return !series.due || series.due.date <= today || habitGoal(series) > 0 || habitTarget(series) ? 'due' : 'later'
+  return !series.due || series.due.date <= date || habitGoal(series) > 0 || habitTarget(series) ? 'due' : 'later'
 }
 
 const LONG_PRESS_MS = 500
