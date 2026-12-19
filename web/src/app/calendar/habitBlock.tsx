@@ -60,18 +60,20 @@ if (typeof window !== 'undefined') {
   }, { capture: true, passive: true })
   window.addEventListener('pointercancel', (e) => { if (down && e.pointerId === down.id) down = null }, { capture: true, passive: true })
   // Another finger makes the gesture a pinch: no hold.
-  window.addEventListener('pointerdown', (e) => { if (down && e.pointerId !== down.id) down = null }, { capture: true, passive: true })
+  window.addEventListener('pointerdown', (e) => { if (down && e.pointerType === 'touch' && e.pointerId !== down.id) down = null }, { capture: true, passive: true })
 }
 
 /** Notes a pointer down on a habit block, for stillHold. */
 export function noteHold(e: React.PointerEvent): void {
-  down = e.pointerType === 'touch' && e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false } : null
+  if (e.pointerType !== 'touch') return
+  down = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false } : null
 }
 
 /** Whether a pointer up ends a finger's long press that did not move: a still hold, read as "show the menu". */
 export function stillHold(e: React.PointerEvent): boolean {
   const d = down
+  if (!d || e.pointerType !== 'touch' || d.id !== e.pointerId) return false
   down = null
-  return !!d && !d.moved && e.pointerType === 'touch' && d.id === e.pointerId && e.timeStamp - d.at >= STILL_HOLD_MS
+  return !d.moved && e.timeStamp - d.at >= STILL_HOLD_MS
     && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= STILL_SLOP_PX
 }

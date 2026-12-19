@@ -14,7 +14,7 @@ Two ways to plan faster in [Day, Week, Month and Plan](calendar-views.md): add a
 
 ## Zoom the time grid
 
-In Day or Week, pinch the grid or hold **Ctrl** or **⌘** while scrolling. The time under the pointer stays in place. The menu also offers **Larger time slots**, **Smaller time slots** and **Default size**. The two views share the last size on this device.
+In Day or Week, pinch the grid or hold **Ctrl** or **⌘** while scrolling. The time under the pointer or halfway between your fingers when you start stays in place. The menu also offers **Larger time slots**, **Smaller time slots** and **Default size**. The two views share the last size on this device.
 
 ## Add a task at a time
 
@@ -37,4 +37,4 @@ Calendar events and frames keep their own look.
 
 ## Zoom the hours
 
-To make hours taller or shorter in Day and Week, hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and scroll over the grid, or pinch it on a trackpad or with two fingers on a phone. The time under the pointer stays in place. **Zoom in** and **Zoom out** in **More actions** do the same from the keyboard. Each device keeps its own zoom.
+To make hours taller or shorter in Day and Week, hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and scroll over the grid, or pinch it on a trackpad or with two fingers on a phone. The time under the pointer stays in place. On a phone, place your fingers on either side of the time you want to keep still. **Zoom in** and **Zoom out** in **More actions** do the same from the keyboard. Each device keeps its own zoom.
