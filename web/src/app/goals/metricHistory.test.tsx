@@ -4,9 +4,10 @@ import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
-import { createGoal, editGoalMetric, logGoalMetric, setGoalLink } from '../../lib/goalActions'
+import { createGoal, editGoalMetric, logGoalMetric, setGoalLink, updateGoal } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
+import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
 
 beforeEach(async () => {
@@ -155,6 +156,27 @@ it('deletes an automatic reading at its source with Undo, not from its goal', as
   await undoBatch(bulkToast()!.undoId!)
   expect(await db.goalMetricEntries.get(id)).toMatchObject({ value: 7, deleted_at: null })
   await page.unmount()
+})
+
+it('edits the displayed relationship even when sync reparents the child before save', async () => {
+  const goal = (title: string, parent_id?: string) => createGoal({ title, parent_id, counts_towards_parent: !!parent_id, start_date: null, target_date: null })
+  const a = await goal('Parent A'), b = await goal('Parent B'), child = await goal('Child', a)
+  const first = await setGoalLink(a, 'subgoal', child, 4)
+  const second = await setGoalLink(b, 'subgoal', child, 7)
+  const close = vi.fn()
+  const form = async () => <GoalForm goal={await db.goals.get(child)} goals={await db.goals.toArray()} links={await db.goalLinks.toArray()} today="2026-02-01" onClose={close} />
+  const r = await render(await form())
+  await updateGoal(child, { parent_id: b })
+  await r.rerender(await form())
+  const weight = document.querySelector<HTMLInputElement>('[data-goal-weight]')!
+  expect(weight.value).toBe('4')
+  await type(weight, '2')
+  await click(document.querySelector('[data-goal-save]')!)
+  await waitFor(() => close.mock.calls.length > 0, 'save weight')
+  expect((await db.goals.get(child))?.parent_id).toBe(b)
+  expect((await db.goalLinks.get(second))?.weight).toBe(7)
+  expect((await db.goalLinks.get(first))?.weight).toBe(2)
+  await r.unmount()
 })
 
 it('edits the selected relationship without carrying its weight to a new parent', async () => {

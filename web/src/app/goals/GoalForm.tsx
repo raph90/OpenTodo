@@ -115,6 +115,7 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
   function draft(time: FormData | null = null): GoalInput {
     const weeks = Math.max(0, Math.floor(Number(windowWeeks) || 0))
     const habitUnit = choices.find((c) => c.task.id === habitId)?.unit ?? ''
+    const value = Number(weight)
     return {
       title: title.trim(),
       icon,
@@ -123,7 +124,7 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
       target_date: targetDate || null,
       parent_id: parentId || null,
       counts_towards_parent: parentId ? countsTowardsParent : false,
-      ...(parentId && countsTowardsParent && Number(weight) !== storedWeight && Number.isSafeInteger(Number(weight)) && Number(weight) > 0 ? { relationshipWeight: Number(weight) } : {}),
+      ...(parentId && countsTowardsParent && value !== storedWeight && Number.isSafeInteger(value) && value > 0 ? { relationshipWeight: { parentId, weight: value } } : {}),
       pinned_to_today: pinnedToToday,
       metric_kind: metricKind,
       metric_start: time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null,
