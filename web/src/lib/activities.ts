@@ -1,6 +1,7 @@
 // Activities (OpenSpec change activities): habits logged whenever they happen,
 // with no schedule, streak or reminders, and what logging one moves.
 import { tallyId, type AmountChange } from './habitAmounts'
+import { amountsOf } from './habits'
 import { formatMeasure } from './measures'
 import type { Change } from './ops'
 import type { Effect, GoalMetricEntry, HabitTally, Measure, Task } from './types'
@@ -42,12 +43,7 @@ export function servingOf(activity: Pick<Task, 'habit_step'>): number {
 
 /** Each day's total of an activity: the sum of its tallies on every device. */
 export function dayTotals(activityId: string, tallies: readonly HabitTally[]): Map<string, number> {
-  const out = new Map<string, number>()
-  for (const t of tallies) {
-    if (t.deleted_at || !t.date || t.series_id !== activityId || !(t.count > 0)) continue
-    out.set(t.date, (out.get(t.date) ?? 0) + t.count)
-  }
-  return out
+  return amountsOf(new Set([activityId]), tallies)
 }
 
 export interface ActivityLogPlan {

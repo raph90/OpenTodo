@@ -157,6 +157,45 @@ func TestDirectActivityLinksShareDailyProgress(t *testing.T) {
 	}
 }
 
+func TestDirectActivityFillSurvivesEitherWithdrawal(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.put("u1", "effect", "lift-link", map[string]any{"source_kind": "habit", "source_id": "lift", "target_kind": "activity", "target_id": "choc", "trigger": "check_in"})
+	c := agent("u1")
+	for range 2 {
+		f.mustCall(c, "log_activity", map[string]any{"id": "choc"})
+	}
+	f.mustCall(c, "log_activity", map[string]any{"id": "choc", "set_total": 70})
+	rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fills []opsync.Entity
+	for _, row := range rows {
+		if row.String("series_id") == "lift" {
+			fills = append(fills, row)
+		}
+	}
+	if len(fills) != 2 {
+		t.Fatalf("want two independent contributions, got %d", len(fills))
+	}
+	for i := range fills {
+		fills[i]["deleted_at"] = raw(123)
+		if got := habits.AmountsOf(map[string]bool{"lift": true}, fills)["2026-10-12"]; got != 2 {
+			t.Fatalf("withdrawing contribution %d left %v", i, got)
+		}
+		fills[i]["deleted_at"] = nullRaw
+	}
+	f.mustCall(c, "log_habit", map[string]any{"id": "lift", "set_amount": 1})
+	rows, err = f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := habits.AmountsOf(map[string]bool{"lift": true}, rows)["2026-10-12"]; got != 1 {
+		t.Fatalf("correction left %v", got)
+	}
+}
+
 func TestTaskActivityLinksShareDailyProgress(t *testing.T) {
 	f := activityFixture(t)
 	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})

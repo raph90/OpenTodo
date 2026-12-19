@@ -3,7 +3,7 @@
 // tally of the day, so two offline devices never lose an addition; reaching the
 // day's goal checks the day in as any check-in does, falling below it clears that
 // check-in. Pure functions of the local rows, like habitLog.ts.
-import { amountsOf, habitGoal, pieceFor } from './habits'
+import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, pieceFor } from './habits'
 import { planLog, planPastDay } from './habitLog'
 import { nameId, occurrenceId } from './ids'
 import { lineageOf } from './lineage'
@@ -44,25 +44,38 @@ export function planAmount(series: Task, tasks: readonly Task[], tallies: readon
   const id = tallyId(piece.id, date, device)
   const mine = tallies.find((x) => x.id === id && !x.deleted_at)
   const own = mine?.count ?? 0
+  const fills = tallies.filter((x) => !x.deleted_at && x.series_id === piece.id && x.date === date && x.device.startsWith(ACTIVITY_CHECK_IN))
+  const fill = fills.reduce((n, x) => Math.max(n, x.count), 0)
   const sum = amountsOf(ids, tallies).get(date) ?? 0
   const others = sum - Math.max(own, 0)
-  const next = 'add' in how ? Math.max(0, own + how.add) : ownForExact(others, how.exact)
+  const record = tasks.find((x) => x.id === occurrenceId(piece.id, date) && !x.deleted_at && x.completed_at && !x.skipped)
+  let next = 'add' in how ? Math.max(0, own + how.add) : ownForExact(others, how.exact)
   let amount = others + next
+  if (device.startsWith(ACTIVITY_CHECK_IN)) {
+    if (record && !fill) return null
+    // Copy the existing fill without adding it to the total again.
+    next += fill
+  }
   const changes: Change[] = [mine
     ? { entity: 'habit_tally', entityId: id, patch: { count: next } }
     : { entity: 'habit_tally', entityId: id, patch: { series_id: piece.id, date, device, count: next, created_at: now, deleted_at: null } }]
   // A correction can also spend task progress, but never another device's manual tally.
   const target = Math.max(0, 'add' in how ? sum + how.add : how.exact)
   if (amount > target && !device.startsWith('check-in:')) {
+    // Lower every copy to the corrected fill. Spending one copy alone would expose the next.
+    const takeFill = Math.min(amount - target, fill)
+    for (const row of fills) {
+      if (row.count > fill - takeFill) changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count: fill - takeFill } })
+    }
+    amount -= takeFill
     for (const row of tallies) {
-      if (row.deleted_at || row.date !== date || row.series_id !== piece.id || !row.device.startsWith('check-in:') || !(row.count > 0)) continue
+      if (amount <= target) break
+      if (row.deleted_at || row.date !== date || row.series_id !== piece.id || !row.device.startsWith('check-in:') || row.device.startsWith(ACTIVITY_CHECK_IN) || !(row.count > 0)) continue
       const take = Math.min(amount - target, row.count)
       changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count: row.count - take } })
       amount -= take
-      if (amount <= target) break
     }
   }
-  const record = tasks.find((x) => x.id === occurrenceId(piece.id, date) && !x.deleted_at && x.completed_at && !x.skipped)
   if (amount >= goal && !record) {
     const log = planLog(series, tasks, date, 'done', '', now, today)
     if (Array.isArray(log)) changes.push(...log)

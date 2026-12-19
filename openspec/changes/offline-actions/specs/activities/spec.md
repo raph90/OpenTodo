@@ -16,3 +16,15 @@ With “Also check in this habit” enabled, direct additions offline SHALL each
 #### Scenario: Independent progress is not capped
 - **WHEN** a direct addition fills the two remaining steps, the owner manually adds another step and then undoes the direct addition
 - **THEN** the total reaches four before Undo and both manual steps remain afterwards
+
+#### Scenario: Undo before the other device syncs
+- **WHEN** two devices log offline and one undoes its addition before sync
+- **THEN** the surviving log keeps the habit filled once without an extra activity entry
+
+#### Scenario: Undo in either order
+- **WHEN** two consecutive additions support a fill and the owner undoes both in either order
+- **THEN** only the last Undo removes the fill, even if Set total raised the activity total
+
+#### Scenario: Manual correction
+- **WHEN** the owner subtracts from a linked fill
+- **THEN** undoing the subtraction restores the amount and completion, while undoing the original log instead leaves the correction intact and removes the log

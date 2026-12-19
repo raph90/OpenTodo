@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
@@ -185,7 +186,8 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 		if record != nil && !d.snap.visible(record, true) {
 			continue
 		}
-		if !record.Deleted() && record.Number("completed_at") > 0 && !record.Bool("skipped") {
+		kept := !record.Deleted() && record.Number("completed_at") > 0 && !record.Bool("skipped")
+		if kept && (habits.Goal(t) == 0 || !strings.HasPrefix(device, habits.ActivityCheckIn)) {
 			continue
 		}
 		now := stamp()

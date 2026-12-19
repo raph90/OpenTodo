@@ -20,9 +20,9 @@ Raising a toast above the overlay would still leave it outside the focus trap. R
 
 `logActivityNow` and Go's `write_activities.go` pass the writer's device key into `checkLinkedHabits`. `planAmount` then mixes an automatic fill into that device's manual amount. Instead:
 
-- Keep each activity addition's own entry. Only for the reverse amount check-in, use a reserved `check-in:activity` tally key in both writers. `tallyId` already includes the owning series piece and date. Two offline fills then edit one row under the existing field clocks. Preserve eligibility, permissions, date, exact-total handling and suppression of echo logs.
-- Calculate the remaining amount with the existing exact planner. Keep manual rows independent and retain correction support for the `check-in:` prefix. Capping the displayed total would hide real increments and leave incorrect data for other readers. Do not repurpose `TASK_CHECK_IN` or modify task completion planning.
-- Group the direct entry with its reverse changes for Undo. Extend the shared-day guard in `activityLinks.ts` and `undo.ts` for direct additions. Check for surviving direct entries on eligible reverse links for the same date, excluding the entries being undone, deleted entries, pre-link history and generated servings. Keep the shared fill and occurrence while supported. Otherwise reverse only the owned changes, respecting newer field clocks and independent progress. Test both winning and losing writers after replay; do not rely on a remote Undo stack.
+- Give each direct addition its own synced `check-in:activity:<id>` tally for each amount habit it fills or continues to support. An Undo before sync cannot delete a different contribution. Set total never creates one. Keep eligibility, permissions, dates and suppression of echo logs.
+- Count only the largest surviving fill per habit day in both writers and readers. Add all manual increments independently. A correction reduces every contribution above the new fill, so a second copy cannot hide it. Do not repurpose `TASK_CHECK_IN` or change task completion planning.
+- Reuse shared Undo groups for the occurrence and advance, not the individual contributions. Only undoing an addition checks surviving contributions. A correction that changed the fill protects that change without blocking Undo of the untouched log. Use the existing merged-day repair to restore a lost completion without an echo.
 
 ### D3. Resolve the occurrence before projecting its day
 

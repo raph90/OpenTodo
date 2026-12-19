@@ -300,13 +300,18 @@ export function habitStep(task: Pick<Task, 'habit_step'>): number {
   return s > 0 ? s : 1
 }
 
-/** The summed amount of each day over the series ids (a habit's lineage), from the live tallies. */
+export const ACTIVITY_CHECK_IN = 'check-in:activity:'
+
+/** Manual tallies add up. Each direct activity contribution backs the same fill (offline-actions D2). */
 export function amountsOf(seriesIds: ReadonlySet<string>, tallies: Iterable<HabitTally> | undefined): Map<string, number> {
   const out = new Map<string, number>()
+  const fills = new Map<string, number>()
   for (const x of tallies ?? []) {
     if (x.deleted_at || !x.date || !seriesIds.has(x.series_id) || !(x.count > 0)) continue
-    out.set(x.date, (out.get(x.date) ?? 0) + x.count)
+    if (x.device.startsWith(ACTIVITY_CHECK_IN)) fills.set(x.date, Math.max(fills.get(x.date) ?? 0, x.count))
+    else out.set(x.date, (out.get(x.date) ?? 0) + x.count)
   }
+  for (const [date, fill] of fills) out.set(date, (out.get(date) ?? 0) + fill)
   return out
 }
 

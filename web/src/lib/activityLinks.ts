@@ -6,7 +6,7 @@ import { db, tableOf } from './db'
 import { planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
 import { planLog, planPastDay } from './habitLog'
-import { habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
+import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
 import { wins } from './hlc'
 import { nameId, occurrenceId } from './ids'
@@ -14,13 +14,12 @@ import { lineageRows } from './lineageRows'
 import type { Change } from './ops'
 import { canEditTask, membershipMap } from './sharing'
 import { withTallyLock } from './tallyLock'
-import type { Effect, Op, Task } from './types'
+import type { Effect, HabitTally, Op, Task } from './types'
 
 export type ActivityEdit = { id: string; reverse: boolean | null }
 
 // tallyId already includes the habit and date. All tasks fill the same remaining amount.
 export const TASK_CHECK_IN = 'check-in:day'
-export const ACTIVITY_CHECK_IN = 'check-in:activity'
 
 export function activityEdits(source: string, edits: ActivityEdit[] = []): Change[] {
   const now = Date.now()
@@ -40,18 +39,17 @@ function active(e: Effect) {
 export async function sharedCheckIns(activity: string, date: string, reversing: ReadonlySet<string>) {
   const shared: string[] = []
   for (const id of await checkInTargets(activity)) {
-    if (await hasOtherServing(id, date, reversing, 'task')) shared.push(id)
+    if (await hasOtherTaskServing(id, date, reversing)) shared.push(id)
   }
   return shared
 }
 
-export async function hasOtherServing(habit: string, date: string, reversing: ReadonlySet<string>, source: 'task' | 'activity') {
+async function hasOtherTaskServing(habit: string, date: string, reversing: ReadonlySet<string>) {
   const links = await db.effects.where('source_id').equals(habit).toArray()
   for (const e of links) {
     if (!active(e) || e.trigger !== 'check_in') continue
     const other = await db.habitTallies.where('series_id').equals(e.target_id).filter((row) =>
-      row.date === date && !row.deleted_at && !reversing.has(row.id)
-      && (source === 'task' ? row.device.startsWith('task:') : row.count > 0 && !/^(task|habit):/.test(row.device))
+      row.date === date && !row.deleted_at && row.device.startsWith('task:') && !reversing.has(row.id)
       && row._clock.created_at?.ts >= e.created_at).first()
     if (other) return true
   }
@@ -94,8 +92,17 @@ export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskS
   for (const [index, change] of changes.entries()) {
     const { entity, patch } = change
     const { device, series_id: activity, date } = patch
-    if (change.reviewedDays || entity !== 'habit_tally' || typeof device !== 'string' || !device.startsWith('task:')
+    if (change.reviewedDays || entity !== 'habit_tally' || typeof device !== 'string'
       || typeof activity !== 'string' || typeof date !== 'string' || patch.deleted_at) continue
+    // A direct contribution names the habit piece, even when another log already advanced it.
+    if (device.startsWith(ACTIVITY_CHECK_IN)) {
+      const record = occurrenceId(activity, date)
+      const ids = changes.filter((c) => c.entity === 'task' && (c.entityId === record || c.entityId === activity))
+      const day = ids.find((c) => c.patch.completed_at)?.entityId ?? record
+      result[index] = { ...change, reviewedDays: [{ day, ids: ids.map((c) => c.entityId) }] }
+      continue
+    }
+    if (!device.startsWith('task:')) continue
     const reviewedDays: NonNullable<ProposedChange['reviewedDays']> = []
     result[index] = { ...change, reviewedDays }
     for (const id of await checkInTargets(activity)) {
@@ -151,8 +158,9 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
       const existing = await db.tasks.get(day)
       if (existing && !allowed(existing)) continue
     }
-    if (done(rows.find((r) => r.id === day))) continue
+    const kept = done(rows.find((r) => r.id === day))
     const goal = habitGoal(series)
+    if (kept && (!goal || !device.startsWith(ACTIVITY_CHECK_IN))) continue
     if (goal) {
       const tallies = await db.habitTallies.where('series_id').anyOf(rows.filter((r) => !r.series_id).map((r) => r.id)).toArray()
       const plan = planAmount(series, rows, tallies, date, { exact: goal }, device, now, today)
@@ -274,6 +282,18 @@ export function linkTouches(ops: Op[]): LinkTouch[] {
   return [...touched.values()]
 }
 
+type Clock = { ts: number; device: string }
+const sameWrite = (a?: Clock, b?: Clock) => !!a && a.ts === b?.ts && a.device === b.device
+
+/** A remote owner or a sync repair may have supplied the completion. Never clear a later hand edit. */
+export async function withdrawActivityDay(id: string, date: string, record: Task, contributions: HabitTally[]) {
+  const clock = record._clock.completed_at
+  if (!done(record) || !contributions.some((t) => sameWrite(clock, t._clock.created_at) || sameWrite(clock, t._clock.deleted_at))) return []
+  const series = await db.tasks.get(id)
+  if (!series || !isOpenHabit(series) || !habitGoal(series)) return []
+  return planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), date) ?? []
+}
+
 // Two offline devices can each finish part of a day without either writing its occurrence.
 export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
   const ids = (kind: LinkTouch['entity']) => ops.filter((o) => o.entity === kind).map((o) => o.entityId)
@@ -314,7 +334,21 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
       const rows = (await db.habitTallies.where('series_id').equals(id).toArray()).filter((t) => t.date === date)
       if (rows.length < 2) continue
       const live = rows.filter((t) => !t.deleted_at && t.count > 0)
-      full = live.reduce((sum, t) => sum + t.count, 0) >= habitGoal(series)
+      full = (amountsOf(new Set([id]), live).get(date) ?? 0) >= habitGoal(series)
+      const contributions = rows.filter((t) => t.device.startsWith(ACTIVITY_CHECK_IN))
+      const survivor = contributions.find((t) => !t.deleted_at && t.count > 0)
+      if (!full && record && contributions.length && contributions.every((t) => t.deleted_at)) {
+        const clear = await withdrawActivityDay(id, date, record, contributions)
+        if (clear.length) { changes.push(...clear); continue }
+      }
+      // A pre-sync Undo can win the occurrence's clock, but not the other log's contribution.
+      if (full && survivor && record?.deleted_at && contributions.some((t) => t.deleted_at && sameWrite(t._clock.deleted_at, record._clock.deleted_at))) {
+        const lineage = await lineageRows(id)
+        const log = planLog(series, lineage, date, 'done', '', survivor.created_at, date)
+        // Stamp the surviving contribution with its restored day for a later Undo.
+        if (Array.isArray(log)) changes.push(...log, { entity: 'habit_tally', entityId: survivor.id, patch: { created_at: survivor.created_at } })
+        continue
+      }
       // One device may now hold the full amount after another withdrew its step.
       restore = full && live.length === 1
     } else if (hasInstances(series, times)) {

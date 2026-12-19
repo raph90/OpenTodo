@@ -4,7 +4,8 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { ACTIVITY_CHECK_IN, captureCheckIns, checkInPeers, hasOtherServing, linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
+import { captureCheckIns, checkInPeers, linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withdrawActivityDay, withCompletionLock, type CheckInDays } from './activityLinks'
+import { ACTIVITY_CHECK_IN } from './habits'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -463,16 +464,38 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   const sharedDays = new Set<string>()
   const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
   const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
-  // Another offline log may rely on this fill even if our clock won (offline-actions D2).
-  const direct = tallies.filter((t) => t?.device === ACTIVITY_CHECK_IN)
-  if (direct.length) {
-    const removed = new Set(logs.map((i) => i.entityId))
-    for (const t of direct) {
-      if (!t?.date || !await hasOtherServing(t.series_id, t.date, removed, 'activity')) continue
+  // Only additions own a contribution. A correction changes its count and undoes normally.
+  const removed = new Set(logs.filter((i) => i.created).map((i) => i.entityId))
+  for (const [i, inv] of logs.entries()) {
+    const t = tallies[i]
+    if (!inv.created || !t?.date || !t.device.startsWith(ACTIVITY_CHECK_IN)) continue
+    const corrected = t.count !== inv.createdCount
+    if (corrected) {
       sharedDays.add(t.id)
-      sharedDays.add(t.series_id)
-      sharedDays.add(occurrenceId(t.series_id, t.date))
+      skipped.push((await db.tasks.get(t.series_id))?.title ?? 'a log')
     }
+    const contributions = await db.habitTallies.where('series_id').equals(t.series_id).filter((p) =>
+      p.date === t.date && p.device.startsWith(ACTIVITY_CHECK_IN)).toArray()
+    const day = occurrenceId(t.series_id, t.date)
+    if (!corrected && !contributions.some((p) => !p.deleted_at && p.count > 0 && !removed.has(p.id))) {
+      const record = await db.tasks.get(day)
+      if (!record?._clock.completed_at || src.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(record._clock.completed_at))) continue
+      // The last support can outlive the original writer, including after a sync repair.
+      const clear = await withdrawActivityDay(t.series_id, t.date, record, contributions)
+      if (!clear.length) continue
+      src = checkInPart(src, new Set([day, t.series_id]), false)
+      for (const change of clear) {
+        const row = await db.tasks.get(change.entityId)
+        src.inverse.push(change)
+        for (const field of Object.keys(change.patch)) {
+          const ck = row?._clock[field]
+          if (ck) src.clocks.push({ entity: 'task', entityId: change.entityId, field, ...ck })
+        }
+      }
+      continue
+    }
+    sharedDays.add(t.series_id)
+    sharedDays.add(day)
   }
   const reversing = new Set(tallies.flatMap((t) => t?.device.startsWith('task:') ? [t.id] : []))
   const tracked = new Set(reversing)
@@ -510,7 +533,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     let source: string | undefined
     if (inv.entity === 'habit_tally' && typeof row?.device === 'string') {
       source = /^(?:task|check-in):(.+)$/.exec(row.device)?.[1]
-      const fill = row.device === TASK_CHECK_IN || row.device === ACTIVITY_CHECK_IN
+      const fill = row.device === TASK_CHECK_IN
       if ((row.device.startsWith('habit:') || fill) && typeof row.date === 'string') {
         const series = fill ? String(row.series_id) : row.device.slice('habit:'.length)
         const day = occurrenceId(series, row.date)
