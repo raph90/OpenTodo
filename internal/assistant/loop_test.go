@@ -75,7 +75,7 @@ func TestProposalLimitMixedHabit(t *testing.T) {
 				{Entity: "task", EntityID: "habit", Patch: opsync.Entity{"priority": raw(2)}},
 				{Entity: "task", EntityID: "habit", Patch: opsync.Entity{"due": raw(map[string]string{"date": "2026-10-13"})}},
 			}
-			for i := 0; i < MaxEntities-2; i++ {
+			for i := range MaxEntities - 2 {
 				draft = append(draft, agenttools.Change{Entity: "task", EntityID: fmt.Sprintf("item%d", i), Create: true, Patch: opsync.Entity{"title": raw("Task")}})
 			}
 			add := func(id string) (string, bool) {
