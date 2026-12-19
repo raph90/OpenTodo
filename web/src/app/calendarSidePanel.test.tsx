@@ -7,17 +7,19 @@
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from '../lib/db'
-import { createProject, createTask, resetDeviceId } from '../lib/ops'
+import { db, setMeta } from '../lib/db'
+import { placeHabit } from '../lib/habitInstanceActions'
+import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { createSlot } from '../lib/slots'
 import { saveViewMode } from '../lib/sections'
 import { setServerRowClick } from '../lib/rowClickPref'
 import { setCurrentUserId } from '../lib/sharing'
 import { setTaskOpen } from '../lib/userPrefs'
-import { click, minWidthPx, mockFetch, noPublicLinks, render, waitFor } from '../ui/test-utils'
+import { click, key, minWidthPx, mockFetch, noPublicLinks, render, waitFor } from '../ui/test-utils'
 import { CalendarView } from './CalendarView'
 import { MonthView } from './MonthView'
 import { PLAN_OPEN_KEY } from './calendar/PlanPanel'
-import { panelOccupant, resetPanel } from './panel'
+import { panelOccupant, panelTaskId, resetPanel } from './panel'
 import { PanelHost } from './PanelHost'
 import { TaskListView } from './TaskListView'
 
@@ -59,6 +61,48 @@ const docked = () => document.querySelector<HTMLElement>('[data-detail-variant="
 const planShown = () => { const o = panelOccupant(); return o?.kind === 'custom' && o.key === 'calendar-plan' }
 
 describe('the calendar with the side panel (calendar-side-panel)', () => {
+  it.each(['day', 'week'] as const)('keeps the task open on a slot and an event in %s', async (mode) => {
+    await setTaskOpen('panel')
+    const date = '2026-10-14'
+    history.replaceState(null, '', `/${mode}/${date}`)
+    const id = await createTask({ title: 'Call', due: { date, time: '09:00' }, estimate_minutes: 30 })
+    const slot = await createSlot({ date, start: '11:00', minutes: 60, title: 'Admin' })
+    await db.calendarSubscriptions.put({ id: 's', name: 'Work', color: '#2563eb', enabled: true, lastSuccessAt: Date.now() })
+    await db.calendarEvents.put({
+      id: 'meeting', uid: 'meeting', subscriptionId: 's', summary: 'Meeting', location: '', allDay: false, free: false,
+      start: { date, time: '13:00' }, end: { date, time: '14:00' }, access: { update: true, delete: true },
+    })
+    await setMeta('calendar.events.window', { from: '2026-01-01', to: '2026-12-31', fetchedAt: Date.now() })
+    const r = await render(<><CalendarView mode={mode} /><PanelHost user={{ id: 'me' }} /></>)
+    await waitFor(() => !!r.container.querySelector('[data-event="meeting"]') && !!r.container.querySelector(`[data-slot="${slot.id}"]`))
+    await mouseClick(r.container.querySelector(`[data-block="${id}"]`)!)
+    await waitFor(() => docked() === id)
+    await key(document.body, 'j')
+    expect(r.container.querySelector('[data-event="meeting"]')?.classList.contains('ring-accent')).toBe(true)
+    expect(panelTaskId()).toBe(id)
+    await click(r.container.querySelector(`[data-slot="${slot.id}"]`)!)
+    expect(r.container.querySelector(`[data-slot="${slot.id}"]`)?.classList.contains('ring-accent')).toBe(true)
+    expect(panelTaskId()).toBe(id)
+    await r.unmount()
+  })
+
+  it('follows a habit placement to its series', async () => {
+    await setTaskOpen('panel')
+    const date = '2026-10-14'
+    history.replaceState(null, '', `/day/${date}`)
+    const id = await createTask({ title: 'Call', due: { date, time: '09:00' }, estimate_minutes: 30 })
+    const habit = await createTask({ title: 'Journal', due: { date: '2026-10-13' }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    await placeHabit(habit, '10:00', { today: date })
+    const r = await render(<><CalendarView mode="day" /><PanelHost user={{ id: 'me' }} /></>)
+    await waitFor(() => !!r.container.querySelector(`[data-block="${habit}"]`))
+    await mouseClick(r.container.querySelector(`[data-block="${id}"]`)!)
+    await waitFor(() => docked() === id)
+    await key(document.body, 'j')
+    await waitFor(() => location.pathname === `/habits/${habit}`, 'the habit series')
+    await r.unmount()
+  })
+
   it('a task opened in Day replaces the planning list, and closing it brings the list back', async () => {
     await setTaskOpen('panel')
     localStorage.setItem(PLAN_OPEN_KEY, '1')

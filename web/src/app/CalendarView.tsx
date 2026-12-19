@@ -169,7 +169,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const placements = useMemo(() => new Map(own.drawn.flatMap(({ placement }) => placement ? [[placement.id, placement] as const] : [])), [own.drawn])
   const selectedPlacement = selectedId ? placements.get(selectedId) : undefined
-  useCalendarSidePanel(selectedPlacement?.seriesId ?? selectedId) // Open tasks: In a side panel (calendar-side-panel)
+  const selectedTaskId = selectedId && taskMap.has(selectedId) ? selectedId : null
+  useCalendarSidePanel(selectedPlacement?.seriesId ?? selectedTaskId)
   // Changeable events of connected calendars join the selection order (calendar-event-edits D7).
   const { events, order, eventCommands, commitEvent } = useCalendarEvents(days, taskOrder, zone, setSelectedId)
   const openId = usePanelTaskId()
