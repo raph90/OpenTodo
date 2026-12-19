@@ -14,11 +14,12 @@ import { formatMeasure, goalHistory, isHabitNumber, statIdOf } from '../../lib/m
 import { goalTasks, metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
-import { Button, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
+import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select, TruncatedText } from '../../ui'
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
 import { GoalCalculation } from './GoalCalculation'
+import { GoalTitle } from './GoalTitle'
 import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
@@ -84,7 +85,7 @@ export function GoalPage({ id }: { id: string }) {
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
       <PageHeader
-        title={goal.title}
+        title={goal.icon ? <><CatalogueIcon name={goal.icon} className="me-2" /><TruncatedText text={goal.title} className="min-w-0" /></> : goal.title}
         meta={goalDates(goal)}
         actions={(
           <div className="flex items-center gap-2">
@@ -217,7 +218,7 @@ export function GoalPage({ id }: { id: string }) {
               return (
                 <li key={sg.id}>
                   <button type="button" onClick={() => navigate({ view: 'goals', id: sg.id })} className="surface-card flex w-full items-center justify-between px-3 py-2 text-start hover:bg-hover">
-                    <span className="truncate text-body text-default">{sg.title}</span>
+                    <span className="truncate text-body text-default"><GoalTitle goal={sg} /></span>
                     <span className="text-meta tabular-nums text-muted">{Math.round(sev.progress * 100)}%</span>
                   </button>
                 </li>
