@@ -354,11 +354,12 @@ interface Reversal {
   clocks: AssistantUndo['clocks']
 }
 
-/** Updates `base`'s clocks from `fresh` where they name the same field; others stay. */
+/** A shared advance must not give a skipped direct edit ownership of the same field. */
 function mergeClocks(base: AssistantUndo['clocks'], fresh: AssistantUndo['clocks']): AssistantUndo['clocks'] {
-  const by = new Map(fresh.map((c) => [clockKey(c.entity, c.entityId, c.field), c]))
+  const key = (c: AssistantUndo['clocks'][number]) => `${!!c.direct}:${clockKey(c.entity, c.entityId, c.field)}`
+  const by = new Map(fresh.map((c) => [key(c), c]))
   return base.map((c) => {
-    const n = by.get(clockKey(c.entity, c.entityId, c.field))
+    const n = by.get(key(c))
     return n ? { ...c, ts: n.ts, device: n.device } : c
   })
 }
@@ -578,7 +579,15 @@ export function redoBatch(id: string, opts: StepOptions = {}): Promise<UndoResul
     }
     if (!entry || !entry.undone_at || !entry.redo) return { restored: 0, skipped: [] }
     const r = await reverse(entry, entry.redo)
-    await db.assistantUndo.update(entry.id, { undone_at: undefined, clocks: mergeClocks(entry.clocks, r.back.clocks) })
+    // Only direct edits actually replayed still belong to this batch. A skipped
+    // reschedule must neither claim nor block the shared advance on the next Undo.
+    const clocks = mergeClocks(entry.clocks, r.back.clocks)
+    const update: Partial<AssistantUndo> = { undone_at: undefined, clocks }
+    if (entry.inverse.some((i) => i.direct)) {
+      update.inverse = entry.inverse.filter((i) => !i.direct).concat(r.back.inverse.filter((i) => i.direct))
+      update.clocks = clocks.filter((c) => !c.direct).concat(r.back.clocks.filter((c) => c.direct))
+    }
+    await db.assistantUndo.update(entry.id, update)
     return { restored: r.restored, skipped: r.skipped, ...named(entry) }
   })
 }
