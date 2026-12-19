@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Subgoals nest under their goal in the sidebar and goals fold (fork: goals-sidebar-tree).
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, getMeta } from '../../lib/db'
 import { createGoal, updateGoal } from '../../lib/goalActions'
@@ -9,6 +10,7 @@ import { click, key, render, waitFor } from '../../ui/test-utils'
 import type { Goal } from '../../lib/types'
 import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
 import { GoalsSidebar } from './GoalsSidebar'
+import { navigate, setLeaveGuard } from '../router'
 
 beforeEach(async () => {
   await db.delete()
@@ -33,6 +35,23 @@ async function seed() {
 const mount = () => render(<GoalsSidebar route={{ view: 'goals' }} collapsed={false} />)
 
 describe('goals tree in the sidebar', () => {
+  it('only saves a tab once Settings allows navigation', async () => {
+    navigate({ view: 'settings' })
+    const r = await render(<GoalsSidebar route={{ view: 'settings' }} collapsed={false} />)
+    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')[2]
+    let proceed!: () => void
+    setLeaveGuard((go) => { proceed = go; return true })
+    try {
+      await click(measures)
+      expect(location.pathname).toBe('/settings')
+      expect(localStorage.getItem('ot.goals.tab')).toBeNull()
+      await click(measures)
+      await act(async () => proceed())
+      expect(location.pathname).toBe('/goals/measures')
+      expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+    } finally { setLeaveGuard(null); await r.unmount() }
+  })
+
   it.each([
     { tab: 'stats', label: 'Stats', detail: { stat: 'fitness' } },
     { tab: 'measures', label: 'Measures', detail: { measure: 'weight' } },

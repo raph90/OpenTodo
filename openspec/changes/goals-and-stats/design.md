@@ -13,7 +13,7 @@ The space switch and Goals tab both use `/goals`. Only Stats and Measures have e
 ## Decisions
 
 - D1. Resolve the explicit route before the stored tab. Fall back to Stats for missing or invalid values. Keep `ot.goals.tab` and its three values. Resetting it would discard prior choices.
-- D2. Use the same selection action for a tab and its sidebar link. Save the choice before navigating, including Goals when already on `/goals`. Switching spaces alone must not change it. Keep the shared state separate from the lazy screen so the sidebar need not load the screen.
+- D2. Use the same selection action for a tab and its sidebar link. Save the choice only once navigation succeeds, including Goals when already on `/goals`. Keep the choice in memory if storage refuses it. Each `/goals` history entry keeps its own tab so Back and direct links do not change the choice for a new visit.
 - D3. The maintainer chose the existing `SegmentedControl` and sidebar destinations (see “Where an item goes in the sidebar” in `docs/design-patterns.md`). Three primary links fit the limit of six. Keep the existing two header rows, task properties and scroll regions (at most seven properties and three regions). Add no shortcuts. Keep the separate Statistics page intact.
 
 ## Risks / Trade-offs

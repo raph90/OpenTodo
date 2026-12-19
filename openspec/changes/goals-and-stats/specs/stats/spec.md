@@ -17,3 +17,15 @@ The space SHALL present Stats, Goals and Measures in that order on desktop and p
 #### Scenario: Explicit destination
 - **WHEN** the owner opens a direct Measures link with Stats saved
 - **THEN** Measures opens
+
+#### Scenario: Return to an earlier tab
+- **WHEN** the owner chooses Measures from Goals and goes Back
+- **THEN** Goals opens, but a new visit opens Measures
+
+#### Scenario: Open the list without selecting a tab
+- **WHEN** the owner follows a tracker link, returns from a missing goal or deletes a goal
+- **THEN** the remaining goals appear without changing the saved tab
+
+#### Scenario: Storage unavailable
+- **WHEN** the owner selects Goals while device storage refuses writes
+- **THEN** Goals opens and remains the choice for this session
