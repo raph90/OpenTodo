@@ -340,7 +340,7 @@ it.each(['keyboard', 'touch'])('undoes removal inside Effects by %s without clos
   if (input === 'keyboard') await act(async () => userEvent.keyboard('{Enter}'))
   else await act(async () => userEvent.pointer({ keys: '[TouchA]', target: undo }))
   await waitFor(() => !!q(`[data-effect="${effect}"]`), 'restored same effect')
-  expect(dialog.queryByRole('button', { name: 'Undo' })).toBeNull()
+  await waitFor(() => !dialog.queryByRole('button', { name: 'Undo' }), 'Undo dismissed')
   await page.unmount()
 })
 
