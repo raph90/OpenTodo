@@ -22,3 +22,12 @@ The feature setting and space switch SHALL name the space “Goals and stats”.
 #### Scenario: Feature off
 - **WHEN** the owner turns off “Goals and stats” in Features
 - **THEN** the space is absent from navigation
+
+#### Scenario: Switch tabs without changing the address
+- **WHEN** the owner changes tabs from the sidebar or drawer on `/goals`
+- **THEN** the content starts at the top and the new heading receives focus
+- **AND** choosing the active tab again does neither
+
+#### Scenario: Cancel a tab selection
+- **WHEN** the owner cancels the prompt to discard Settings edits after choosing a tab
+- **THEN** Settings stays open and the saved tab does not change

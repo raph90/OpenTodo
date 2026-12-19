@@ -3,6 +3,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { readCalendarMode } from '../lib/calendarMode'
 import { readString } from '../lib/deviceStorage'
+import { preferredGoalsTab, type GoalsTab } from '../lib/goalsTab'
 import { resettable } from '../lib/moduleState'
 import { displayTargetPath, parseDisplayOptions, parseDisplayTarget, serializeDisplayOptions, type DisplayOptions, type DisplayTarget } from './display/displayOptions'
 import { afterOverlayPops } from '../ui'
@@ -80,7 +81,7 @@ export type Route =
   // Habits (habits-home D9): the habits screen, while Habits is on.
   | { view: 'habits'; id?: string; tab?: 'activities'; activity?: string }
   // Goals (OpenSpec change goals): the goals screen and per-goal page, while Goals is on.
-  | { view: 'goals'; id?: string; tab?: 'measures' | 'stats'; measure?: string; stat?: string }
+  | { view: 'goals'; id?: string; tab?: 'measures' | 'stats'; entryTab?: GoalsTab; measure?: string; stat?: string }
   // Waiting (method-views): a built-in view, listed on the Views page (fewer-destinations D2).
   | { view: 'waiting' }
   // Focus (focus-mode D7): one task and a timer; /focus takes the first task of today's focus.
@@ -531,6 +532,17 @@ resettable('leaveGuard', () => { leaveGuard = null })
 
 const listeners = new Set<() => void>()
 let current = typeof location !== 'undefined' ? addressOf(location) : '/'
+// /goals is both a space and a list. Freeze its tab per visit, not per device.
+function goalsEntry() {
+  if (current !== '/goals') return null
+  const tab = (history.state as { goalsTab?: unknown } | null)?.goalsTab
+  if (tab === 'goals' || tab === 'stats' || tab === 'measures') return { view: 'goals', entryTab: tab } as const
+  const entryTab = preferredGoalsTab()
+  history.replaceState({ ...history.state, goalsTab: entryTab }, '')
+  return { view: 'goals', entryTab } as const
+}
+let currentGoals = goalsEntry()
+resettable('goalsEntry', () => { currentGoals = null })
 const emit = () => listeners.forEach((fn) => fn())
 
 /**
@@ -558,6 +570,8 @@ function track(next: string): void {
   if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = current
   if (!isHabitPage(current) && isHabitPage(next)) beforeHabit = current
   current = next
+  const nextEntry = goalsEntry()
+  if (nextEntry?.entryTab !== currentGoals?.entryTab) currentGoals = nextEntry
 }
 
 /** The Calendar or Today a habit's page was opened from, else null (its Back opens Habits). */
@@ -592,8 +606,9 @@ if (typeof window !== 'undefined') {
       return
     }
     const from = current
+    const fromGoals = currentGoals
     track(addressOf(location))
-    if (from !== current) step = 'pop'
+    if (from !== current || fromGoals !== currentGoals) step = 'pop'
     // An overlay's marker entry shares the page's address: stepping over it changes no page.
     if (from === current) emit()
     else show(emit, from, current, true)
@@ -601,21 +616,29 @@ if (typeof window !== 'undefined') {
 }
 
 /** Go to a route; `replace` swaps the current history entry (the start view on launch, leaving the capture screen). */
-export function navigate(r: Route, opts: { replace?: boolean; resetScroll?: boolean } = {}): void {
+export function navigate(r: Route, opts: { replace?: boolean; resetScroll?: boolean; onNavigate?: () => void } = {}): void {
   // A closed overlay's history.go() is still on its way: it would step back over the new entry.
   if (afterOverlayPops(() => navigate(r, opts))) return
   const path = routePath(r)
-  if (path === current) return
+  const tab = r.view === 'goals' && !r.measure && !r.stat && !r.id ? r.entryTab ?? r.tab : undefined
+  // On the shared address, a selection can change the page without changing the path
+  // or reselect the same page despite having its own explicit path.
+  if (currentGoals && tab ? tab === currentGoals.entryTab : path === current) {
+    opts.onNavigate?.()
+    return
+  }
   if (leaveGuard && leaveGuard(() => { leaveGuard = null; navigate(r, opts) })) return
   // An open overlay owns the top history entry (useBackToClose): the new route takes its place,
   // so Back returns to the page the overlay was opened from, not to a stale marker. (A marker
   // kept across a reload sits over the page's own entry: replacing it leaves Back on that page.)
   const onMarker = ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0
-  if (opts.replace || onMarker) history.replaceState(null, '', path)
-  else history.pushState(null, '', path)
+  const state = path === '/goals' ? { goalsTab: tab ?? preferredGoalsTab() } : null
+  if (opts.replace || onMarker) history.replaceState(state, '', path)
+  else history.pushState(state, '', path)
   step = opts.replace ? 'replace' : 'push'
   const from = current
   track(path)
+  opts.onNavigate?.()
   show(opts.resetScroll ? () => {
     const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')
     if (scroller) scroller.scrollTop = 0
@@ -624,8 +647,8 @@ export function navigate(r: Route, opts: { replace?: boolean; resetScroll?: bool
 }
 
 /** A different sidebar destination starts at the top of the shared content scroller. */
-export function navigateFromSidebar(route: Route): void {
-  navigate(route, { resetScroll: true })
+export function navigateFromSidebar(route: Route, opts?: { onNavigate?: () => void }): void {
+  navigate(route, { ...opts, resetScroll: true })
 }
 
 export function useRoute(): Route {
@@ -634,9 +657,9 @@ export function useRoute(): Route {
       listeners.add(fn)
       return () => listeners.delete(fn)
     },
-    () => current,
+    () => currentGoals ?? current,
     () => '/',
   )
   // Memoized so effects that depend on the route only re-run on real navigation.
-  return useMemo(() => parseRoute(path), [path])
+  return useMemo(() => typeof path === 'string' ? parseRoute(path) : path, [path])
 }

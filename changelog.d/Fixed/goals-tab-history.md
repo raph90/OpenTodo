@@ -1,0 +1,1 @@
+- **Back restores the right tab in Goals and stats.** Direct links and canceled navigation leave your last choice alone. You can still switch tabs when the browser blocks storage.
