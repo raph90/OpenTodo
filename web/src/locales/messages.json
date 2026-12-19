@@ -3862,6 +3862,7 @@
   ],
   "Choose icon": [
     "web/src/app/WorkspaceGeneral.tsx",
+    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/habits/HabitForm.tsx"
   ],
   "Choose logo": [
