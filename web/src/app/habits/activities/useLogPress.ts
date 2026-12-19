@@ -1,5 +1,3 @@
-// A tap logs the usual serving; a long press, right-click or the context-menu
-// key (or Shift+F10) asks for an amount (OpenSpec change activities, D6).
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 
 const HOLD_MS = 500
@@ -21,8 +19,16 @@ export function useLogPress(onTap: () => void, onAsk: () => void) {
     onPointerMove: (e: PointerEvent) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) clear() },
     onClick: () => { if (held.current) { held.current = false; return } onTap() },
     // A touch hold may also fire contextmenu: the hold has asked already.
-    onContextMenu: (e: MouseEvent) => { e.preventDefault(); if (held.current) return; clear(); onAsk() },
+    onContextMenu: (e: MouseEvent) => {
+      e.preventDefault()
+      if (held.current) return
+      // Some phones send contextmenu before the hold timer and a click on release.
+      held.current = true
+      clear()
+      onAsk()
+    },
     onKeyDown: (e: KeyboardEvent) => {
+      held.current = false
       if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); onAsk() }
     },
   }
