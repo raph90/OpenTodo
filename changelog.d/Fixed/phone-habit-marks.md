@@ -1,0 +1,1 @@
+- **Today's habit summary on phones.** A dash marks a skipped habit and a cross marks a failed one. The count includes amount goals reached on another device, even beyond the three visible marks.
