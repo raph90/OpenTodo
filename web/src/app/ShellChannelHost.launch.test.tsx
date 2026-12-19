@@ -50,5 +50,6 @@ it('sends the route again when the start view answers after the page drew, and o
   answers.at(-1)!('/today')
   await waitFor(() => navs().length > before, 'sent again')
   expect(navs().slice(before)).toEqual([expect.objectContaining({ route: '/today', painted: true, launch: true })])
+  expect(navs().at(-1)).not.toHaveProperty('step')
   await r.unmount()
 })

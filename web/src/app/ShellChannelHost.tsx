@@ -322,7 +322,8 @@ export default function ShellChannelHost() {
     const send = (painted: boolean) => {
       const opens = launchOpens(path, launch.current)
       resend.current = painted ? { launch: opens, send: () => send(true) } : null
-      channel.event('navigated', { route: framePath, ...(document.title && !secret.current ? { title: document.title } : {}), canGoBack: history.length > 1, depth: routeDepth(parseRoute(path)), step, painted, ...withLaunch(opens), ...(isList ? { list: true } : {}) })
+      // Paint and launch updates describe the same entry. Replaying a pop can skip earlier visits.
+      channel.event('navigated', { route: framePath, ...(document.title && !secret.current ? { title: document.title } : {}), canGoBack: history.length > 1, depth: routeDepth(parseRoute(path)), ...(painted ? {} : { step }), painted, ...withLaunch(opens), ...(isList ? { list: true } : {}) })
     }
     let live = true
     const go = () => {

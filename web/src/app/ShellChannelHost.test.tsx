@@ -56,33 +56,45 @@ describe('the channel host', () => {
     navigate({ view: 'today' })
     navigate({ view: 'goals', entryTab: 'stats' }, { replace: true })
     const r = await render(<ShellChannelGate />)
-    const painted = () => sent.filter((m) => m.name === 'navigated')
-      .map((m) => m.data as { route: string; step: string; painted: boolean }).filter((n) => n.painted)
-    await waitFor(() => !!painted().length, 'Stats painted')
-    expect(location.pathname).toBe('/goals')
-    expect(painted().at(-1)).toMatchObject({ route: '/goals/stats', step: 'replace' })
-    await act(async () => navigate({ view: 'goals', entryTab: 'goals' }))
-    await waitFor(() => painted().at(-1)?.route === '/goals', 'Goals painted')
-    expect(location.pathname).toBe('/goals')
-    expect(painted().at(-1)?.step).toBe('push')
-    fromShell({ id: 'swipe', kind: 'intent', name: 'back' })
-    await waitFor(() => painted().at(-1)?.step === 'pop', 'Stats restored')
-    expect(painted().at(-1)?.route).toBe('/goals/stats')
+    const reports = () => sent.filter((m) => m.name === 'navigated')
+      .map((m) => m.data as { route: string; step?: string; painted: boolean })
+    const painted = async (route: string) => {
+      await waitFor(() => reports().at(-1)?.route === route && !!reports().at(-1)?.painted, `${route} painted`)
+      expect(location.pathname).toBe('/goals')
+    }
+    await painted('/goals/stats')
+    for (const entryTab of ['goals', 'stats', 'goals'] as const) {
+      await act(async () => navigate({ view: 'goals', entryTab }))
+      await painted(entryTab === 'stats' ? '/goals/stats' : '/goals')
+    }
+    for (const [id, route] of ['/goals/stats', '/goals', '/goals/stats'].entries()) {
+      fromShell({ id: `swipe${id}`, kind: 'intent', name: 'back' })
+      await painted(route)
+    }
+    expect(reports().map(({ step, painted }) => [step, painted])).toEqual(
+      ['replace', 'push', 'push', 'push', 'pop', 'pop', 'pop'].flatMap((step) => [[step, false], [undefined, true]]),
+    )
     expect(currentRoute()).toEqual({ view: 'goals', entryTab: 'stats' })
     await r.unmount()
   })
 
-  it('replaces the shared Goals address with an explicit Measures link even when Measures is visible', async () => {
+  it.each([
+    { tab: 'stats', options: {} },
+    { tab: 'measures', options: { replace: true } },
+  ] as const)('replaces the shared Goals address with the explicit $tab address for the same list', async ({ tab, options }) => {
     asShell(['surfaces', 'frame'])
     navigate({ view: 'today' })
-    navigate({ view: 'goals', entryTab: 'measures' })
-    expect(currentRoute()).toEqual({ view: 'goals', entryTab: 'measures' })
+    navigate({ view: 'goals', entryTab: tab })
+    expect(currentRoute()).toEqual({ view: 'goals', entryTab: tab })
     const r = await render(<ShellChannelGate />)
     await waitFor(() => events().includes('ready'), 'ready')
     const length = history.length
-    await act(async () => fromShell({ id: 'measures', kind: 'intent', name: 'navigate', args: { route: '/goals/measures', replace: true } }))
-    await waitFor(() => location.pathname === '/goals/measures', 'explicit shell address')
+    const route = `/goals/${tab}`
+    await act(async () => fromShell({ id: tab, kind: 'intent', name: 'navigate', args: { route, ...options } }))
+    await waitFor(() => location.pathname === route, 'explicit shell address')
     expect(history.length).toBe(length)
+    await act(async () => history.back())
+    await waitFor(() => location.pathname === '/today', 'one Back leaves the list')
     await r.unmount()
   })
 

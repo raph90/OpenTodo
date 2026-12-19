@@ -637,9 +637,12 @@ export function navigate(r: Route, opts: { replace?: boolean; resetScroll?: bool
   // kept across a reload sits over the page's own entry: replacing it leaves Back on that page.)
   const onMarker = ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0
   const state = path === '/goals' ? { goalsTab: tab ?? preferredGoalsTab() } : null
-  if (opts.replace || onMarker) history.replaceState(state, '', path)
+  // An explicit address for the visible Goals list is still the same native screen.
+  const nextList = state?.goalsTab ?? tab
+  const replace = opts.replace || (nextList !== undefined && nextList === goalsListTab(currentRoute()))
+  if (replace || onMarker) history.replaceState(state, '', path)
   else history.pushState(state, '', path)
-  step = opts.replace ? 'replace' : 'push'
+  step = replace ? 'replace' : 'push'
   const from = current
   track(path)
   opts.onNavigate?.()
