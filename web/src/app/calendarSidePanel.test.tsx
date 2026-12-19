@@ -3,7 +3,7 @@
 // GitHub issue #3161): from the side panel's width a task opened in Day, Week, Month or
 // Plan, and in a project's Calendar layout, shows in the shell's panel slot in place of
 // the planning list; closing it brings the planning list back if it was open. Narrower
-// screens and the other preferences keep opening the page.
+// screens keep opening the page unless they use the touch tablet layout.
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -156,8 +156,8 @@ describe('the calendar with the side panel (calendar-side-panel)', () => {
   })
 
   describe.each(['day', 'week', 'month', 'plan'] as const)('%s on a touch tablet', (mode) => {
-    it.each(['default', 'page'])('respects the %s opening choice', async (choice) => {
-      viewport(1180, true)
+    it.each([[800, 'default'], [800, 'page'], [1180, 'default'], [1180, 'page']] as const)('at %i px respects the %s opening choice', async (width, choice) => {
+      viewport(width, true)
       if (choice === 'page') await setTaskOpen('page')
       const date = '2026-10-14'
       history.replaceState(null, '', `/${mode}/${date}`)
