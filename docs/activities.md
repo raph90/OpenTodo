@@ -36,10 +36,10 @@ Choose **Task actions → Link activity…**. Completion logs one serving per oc
 Add labels when creating or editing activities. **More actions** sorts by name or groups by label (category) or each stat the activity moves or holds. **Uncategorised** or **No stat** comes last. Logs count once. This device remembers your choices.
 
 - Tap an activity to open its page without logging.
-- Tap **+** beside its name to log the usual amount. **Undo** in the message takes it back.
+- Tap **+** to log the usual amount. Tap **Undo** to remove it.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
-- On the Habits screen, the activities under the days work the same way, including on phones.
+- Activities under the days on **Habits** work the same way, even on phones.
 
 Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the day's total.
 
