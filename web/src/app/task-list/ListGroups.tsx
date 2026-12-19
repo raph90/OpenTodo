@@ -231,6 +231,7 @@ export function rowRenderer(c: RowContext): RenderRow {
     // The habit keeps the task's place, drags and drops; only its drawing changes (fork: project-habit-rows).
     // While the list selects, the habit is a task row, so its circle and title tick it as any row's do.
     const selecting = c.selectMode || c.showCheckbox
+    const personalOrder = (c.view === 'label' && c.ownOrder) || !!c.dayOrderIds?.has(r.task.id)
     // A habit with subtasks keeps the task row and its fold, so its children stay reachable.
     if (c.asHabitRow && !selecting && !r.hasChildren && !c.board && !c.fieldColumns && !ghost && !editing && r.depth === 0 && !r.contextual && c.asHabitRow(r.task)) {
       const readOnly = c.isReadOnly(r.task)
@@ -239,8 +240,8 @@ export function rowRenderer(c: RowContext): RenderRow {
           <ProjectHabitRow task={r.task} project={r.task.project_id ? c.projectMap.get(r.task.project_id) : undefined} stats={c.habits.get(r.task.id)}
             separator={!!groupSeparator} slotsOff={c.slotsOff} timeColumn={c.timeColumn}
             bind={{
-              // A label's own order is personal: a habit you may only view still reorders there, as a task row does (review of #67).
-              onPointerDown: readOnly && !(c.view === 'label' && c.ownOrder) ? undefined : (e) => c.actions.drag(e, r.task),
+              selected: r.task.id === c.selectedId,
+              onPointerDown: readOnly && !personalOrder ? undefined : (e) => c.actions.drag(e, r.task),
               onContextMenu: (e) => c.actions.context(e, r.task),
               onRowMenu: (x, y, row) => c.actions.contextAt(r.task, x, y, row),
               dropKey: c.manual ? `task:${r.task.id}` : undefined,
@@ -284,7 +285,7 @@ export function rowRenderer(c: RowContext): RenderRow {
           slotsOff={c.slotsOff}
           layout={c.rowLayout}
           hidden={c.hidden}
-          draggable={!ghost && !editing && (!r.contextual || !!c.ownOrder) && ((c.view === 'label' && c.ownOrder) || !!c.dayOrderIds?.has(r.task.id) || !c.isReadOnly(r.task))}
+          draggable={!ghost && !editing && (!r.contextual || !!c.ownOrder) && (personalOrder || !c.isReadOnly(r.task))}
           reorderable={!r.contextual && !ghost && c.manual && ((c.view !== 'today' && c.view !== 'upcoming') || !!c.dayOrderIds?.has(r.task.id) || (!!r.implied?.project && !c.isReadOnly(r.task)))}
           collapsible={tree}
           expandable={!c.board && !ghost}

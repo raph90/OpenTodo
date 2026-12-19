@@ -167,7 +167,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
       // [data-phone-row] carries no task id, so selection and drags never meet it.
       <li data-drag-id="habit-instance-row" data-day-entry="habit" data-entry-key={entryKey} data-kept={kept || undefined} data-skipped={skipped || undefined} data-hue={hue} data-phone-row={entryKey}
         data-in-slot={inSlot ? '' : undefined} style={inSlot ? { paddingInlineStart: PHONE_INDENT } : undefined} onPointerDown={drag} {...menuHandlers} {...plain} {...row}
-        className={`relative flex min-w-0 items-start bg-surface ${lift}`}>
+        className={`relative flex min-w-0 items-start ${bind?.selected ? 'row-selected' : 'bg-surface'} ${lift}`}>
         <DropLine zone={bind?.dropIndicator} />
         {skipped ? <span className="flex h-(--phone-row) w-12 shrink-0 items-center justify-center" data-entry-skipped><DayMark state={mark} later={false} size="md" /><span className="sr-only">{t('Skipped')}</span></span> : (
         <button type="button" aria-label={checkName} aria-pressed={amount ? undefined : kept} data-entry-check onClick={check} disabled={bind?.readOnly}

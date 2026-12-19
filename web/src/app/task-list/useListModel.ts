@@ -469,7 +469,8 @@ export function useListModel(route: ListRoute, userId?: string) {
   // Upcoming's Start with Today fills them from the same Today tasks (upcoming-start-with-today D3);
   // a task assigned to someone else never takes a slot (others-tasks-toggle D2).
   const todayTasks = useMemo(() => (upcomingToday || othersShown
-    ? viewTasks.filter((x) => (!upcomingToday || inToday(x, today)) && !assignedToSomeoneElse(x, userId)) : viewTasks), [upcomingToday, othersShown, viewTasks, today, userId])
+    ? (upcomingHabits?.visible(viewTasks) ?? viewTasks).filter((x) => (!upcomingToday || inToday(x, today)) && !assignedToSomeoneElse(x, userId))
+    : viewTasks), [upcomingToday, upcomingHabits, othersShown, viewTasks, today, userId])
   const closed = useClosedList(route.view === 'today' || upcomingToday, todayTasks, allTasks, today, flow, blocked)
   // The waiting tasks' times are read against the minute (today-waiting-time-passed D3).
   const waitingNow = useWaitingNow(closed.fill.waiting.length > 0)
