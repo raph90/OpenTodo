@@ -11,6 +11,7 @@ import { habitReminderId, habitExtraReminderId, minutesOf } from './habitReminde
 import { relativeFireAt } from './reminderTime'
 import { logicalDay, logicalToday } from './dates'
 import { pieceFor } from './habits'
+import { habitCheckDay } from './habitDay'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 
@@ -36,7 +37,8 @@ const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
 /** Only a day record proves a check-in; a later due date may simply be the upcoming schedule. */
 async function dayKept(series: Task, today: string): Promise<boolean> {
   const rows = await lineageRows(series.id)
-  const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, today).id, today))
+  const date = habitCheckDay(series, today)
+  const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, date).id, date))
   return !!record && !record.deleted_at && !!record.completed_at
 }
 
