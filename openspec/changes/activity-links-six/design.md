@@ -17,7 +17,7 @@
 3. Overlay draft tasks, tallies and instances before each transition rather than rereading the database alone. Carry `LinkedDates` through `changesOf`, `proposedOf` and `Registry.OpenProposal`, validating allowed date fields and values like other proposed dates. Never trust arbitrary patch keys from a follow-up.
 4. Keep accepted and declined day sets with active local contributors beyond Undo trimming. Recover missing legacy dates from recorded servings, not mutable due dates. Reconcile corrections within Undo and Redo under the tally lock. Consider historical links only for removal. Check the terminal series when no occurrence row exists.
 5. A tally's date is immutable. Keep the original source key on the replacement tally as `moved:<original date>:<original device>` rather than allocating a manual entry. Resolve retractions from source identity rather than display date. Keep the complete edit in one Undo entry.
-6. Both `remember` and the ordinary proposal path already call `countEntities`. Exercise the limit through both callers instead of adding another counter.
+6. The server already uses `countEntities` for both `remember` and other writes. On the device, count distinct keys using `entityKey` from `finalise`, rather than merging the draft early and losing the distinction between generated and direct edits.
 
 ## Risks / Trade-offs
 

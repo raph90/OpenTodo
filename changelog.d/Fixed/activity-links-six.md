@@ -3,3 +3,4 @@
 - **Assistant proposals remember earlier edits.** Reopening a task in the same proposal cancels its serving. Undoing a reschedule restores the habit date when another task still counts.
 - **Habit corrections work across devices.** Undoing part of a shared goal also removes its generated serving when the total drops below the goal. Manual logs stay put.
 - **Moved logs stay linked.** Reopening a task or taking back a habit check-in removes its log even after you change the log date in Activity History.
+- **Assistant proposals count each item once.** Editing a habit and checking it in through a task use one slot for the habit, not two.

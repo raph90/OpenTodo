@@ -26,7 +26,7 @@
 
 ## 6. Distinct items (c0f0db40)
 
-- [ ] 6.1 Test both proposal paths at the limit with repeated habit edits, then reject one extra item and check `in_proposal`. Run `go test ./internal/assistant -run ProposalLimit`. Record coverage without claiming a new limit.
+- [x] 6.1 Test both proposal paths at the limit with repeated habit edits, then reject one extra item and check `in_proposal`. Run `go test ./internal/assistant -run ProposalLimit`. Record coverage without claiming a new limit.
 
 ## 7. Integration
 

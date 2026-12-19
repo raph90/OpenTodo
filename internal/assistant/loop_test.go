@@ -67,6 +67,43 @@ func (f *fixture) task(uid, id, title string, extra map[string]any) {
 	f.put(uid, "task", id, fields)
 }
 
+func TestProposalLimitMixedHabit(t *testing.T) {
+	for _, name := range []string{"create_tasks", "remember"} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			draft := agenttools.ChangeSet{
+				{Entity: "task", EntityID: "habit", Patch: opsync.Entity{"priority": raw(2)}},
+				{Entity: "task", EntityID: "habit", Patch: opsync.Entity{"due": raw(map[string]string{"date": "2026-10-13"})}},
+			}
+			for i := 0; i < MaxEntities-2; i++ {
+				draft = append(draft, agenttools.Change{Entity: "task", EntityID: fmt.Sprintf("item%d", i), Create: true, Patch: opsync.Entity{"title": raw("Task")}})
+			}
+			add := func(id string) (string, bool) {
+				if name == "remember" {
+					out, failed, err := f.loop.runRemember(t.Context(), TurnInput{UserID: "u1"}, call(id, name, map[string]any{"text": id}), &draft, 1)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return out, failed
+				}
+				return f.loop.runTool(t.Context(), Caller("u1"), nil, call(id, name, map[string]any{"items": []map[string]string{{"title": id}}}), &draft, slog.Default())
+			}
+			if out, failed := add("accepted"); failed {
+				t.Fatalf("refused the last slot: %s", out)
+			}
+			out, failed := add("refused")
+			var response map[string]any
+			if !failed || json.Unmarshal([]byte(out), &response) != nil || response["error"] != "proposal_full" || response["in_proposal"] != float64(MaxEntities) {
+				t.Fatalf("extra item: %s", out)
+			}
+			items, err := f.loop.finalise(t.Context(), "u1", draft)
+			if err != nil || len(items) != MaxEntities {
+				t.Fatalf("kept %d items, err=%v", len(items), err)
+			}
+		})
+	}
+}
+
 func TestProposedLinkedDates(t *testing.T) {
 	f := newFixture(t)
 	f.task("u1", "walk", "Walk", nil)
