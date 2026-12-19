@@ -9,6 +9,7 @@ import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { createGoal } from '../../lib/goalActions'
 import { occurrenceId } from '../../lib/ids'
+import { createMeasure } from '../../lib/measureActions'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { createStat } from '../../lib/statActions'
 import { click, render, type, waitFor } from '../../ui/test-utils'
@@ -82,6 +83,31 @@ describe('the Average form', () => {
     const g = (await db.goals.toArray())[0]
     expect(g).toMatchObject({ metric_kind: 'average', metric_group: 'day', metric_combine: 'mean', metric_fill: 6.5, metric_window_weeks: 4, metric_target: 7.5, metric_start: 6.5, metric_direction: 'above' })
     await r.unmount()
+  })
+
+  it.each(['Habit', 'Measure or stat'])('keeps the displayed zero when switching from Activities to %s', async (source) => {
+    const id = await createGoal({ title: 'Pages', start_date: '2026-03-02', target_date: null, metric_kind: 'average', metric_target: 20, metric_source: 'activities', metric_group: 'day', metric_fill: null })
+    const habit = await createTask({ title: 'Read', recurrence: 'every day', due: { date: '2026-03-02' } })
+    await updateTask(habit, { habit: true, habit_measure: true, habit_unit: 'pages' })
+    const measure = await createMeasure({ title: 'Pages', unit: 'pages', kind: 'read', format: 'number', places: 0, direction: 'up' })
+    const close = vi.fn()
+    const open = async () => render(<GoalForm goal={await db.goals.get(id)} goals={[]} habits={await db.tasks.toArray()} measures={await db.measures.toArray()} today="2026-03-04" onClose={close} />)
+    const r = await open()
+    await click(radio('Values', source))
+    const isHabit = source === 'Habit'
+    await act(() => {
+      const select = q<HTMLSelectElement>(isHabit ? '[data-goal-habit]' : '[data-goal-measure]')!
+      select.value = isHabit ? habit : measure
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(q<HTMLInputElement>('[data-goal-fill]')!.value).toBe('0')
+    await click(q('[data-goal-save]')!)
+    await waitFor(() => close.mock.calls.length > 0, 'save new source')
+    await r.unmount()
+    expect(await db.goals.get(id)).toMatchObject(isHabit ? { metric_source: 'habit', metric_habit_id: habit } : { metric_source: '', metric_measure_id: measure })
+    const reopened = await open()
+    expect(q<HTMLInputElement>('[data-goal-fill]')!.value).toBe('0')
+    await reopened.unmount()
   })
 
   it('opens a Running average as Average and saves it as one', async () => {

@@ -16,6 +16,8 @@ To reach 80 in Strength by June 30, select Strength under **Stats**. A score of 
 
 For **Linked items**, open the goal and choose **Task** or **Project** under **Breakdown**. Select the item, give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed. You can also link habits and labels.
 
+Select **Choose icon** beside the title when you create or edit a goal. To replace or remove it, select the icon and choose another one or **No icon**. Save the goal to keep your choice.
+
 ## Describe a goal
 
 Write why the goal matters, what done looks like or the plan behind it in the goal's description. Choose **Add description** on the goal's page, or press <kbd>Shift</kbd>+<kbd>P</kbd>, and write in the same editor as project notes. Press <kbd>Esc</kbd> to save and close it.
