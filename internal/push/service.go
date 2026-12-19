@@ -104,6 +104,7 @@ type Service struct {
 type DueReminder struct {
 	UserID, ID, TaskID string
 	FireAt             int64
+	Urgent             bool
 	Title              string
 	Due                json.RawMessage
 }
@@ -177,14 +178,15 @@ type Payload struct {
 	ReminderID string          `json:"reminderId"`
 	TaskID     string          `json:"taskId"`
 	FireAt     int64           `json:"fireAt"`
+	Urgent     bool            `json:"urgent,omitempty"`
 	Title      string          `json:"title,omitempty"`
 	Due        json.RawMessage `json:"due,omitempty"`
 }
 
 // BuildPayload encodes the push message for one subscription. due is the
 // task's due field, or nil to send none.
-func BuildPayload(reminderID, taskID string, fireAt int64, title string, due json.RawMessage, includeContent bool) []byte {
-	p := Payload{Type: "reminder", ReminderID: reminderID, TaskID: taskID, FireAt: fireAt}
+func BuildPayload(reminderID, taskID string, fireAt int64, urgent bool, title string, due json.RawMessage, includeContent bool) []byte {
+	p := Payload{Type: "reminder", ReminderID: reminderID, TaskID: taskID, FireAt: fireAt, Urgent: urgent}
 	if includeContent {
 		p.Title = textutil.TruncateEllipsis(title, 200)
 		p.Due = due
@@ -347,12 +349,11 @@ func topicFor(reminderID string) string {
 }
 
 // dueReminder is one row of the scheduler's scan.
-type dueReminder struct {
-	UserID, ID, TaskID string
-	FireAt             int64
-	Title              string
-	Due                json.RawMessage
-}
+type dueReminder DueReminder
+
+const firingColumns = `
+SELECT f.scope_id, f.entity_id, CAST(f.value AS REAL), COALESCE(json_extract(tid.value, '$'), ''),
+  EXISTS (SELECT 1 FROM scope_fields x WHERE x.scope_id = f.scope_id AND x.entity = 'reminder' AND x.entity_id = f.entity_id AND x.field = 'urgent' AND x.value = 'true')`
 
 // dueQuery selects reminders whose firing time has passed and that are not
 // deleted and not delivered or dismissed for the current firing (a delivery or
@@ -370,8 +371,7 @@ type dueReminder struct {
 // dismisses or counts it. A deactivated account's reminders wait: it has no
 // device to notify, and sync refuses writes in its name until it is
 // reactivated.
-const dueQuery = `
-SELECT f.scope_id, f.entity_id, CAST(f.value AS REAL), COALESCE(json_extract(tid.value, '$'), '')
+const dueQuery = firingColumns + `
 FROM scope_fields f
 JOIN scope_fields tid ON tid.scope_id = f.scope_id AND tid.entity = 'reminder' AND tid.entity_id = f.entity_id AND tid.field = 'task_id'
 WHERE f.entity = 'reminder' AND f.field = 'fire_at' AND f.scope_id LIKE 'user:%' AND f.value <> 'null' AND CAST(f.value AS REAL) <= ?
@@ -496,7 +496,7 @@ func (s *Service) candidates(ctx context.Context, maxFireMs int64, limit int, af
 	cands, err := store.AppendRows(ctx, s.db, nil, func(row store.Scanner) (d dueReminder, err error) {
 		var scope string
 		var fire float64
-		err = row.Scan(&scope, &d.ID, &fire, &d.TaskID)
+		err = row.Scan(&scope, &d.ID, &fire, &d.TaskID, &d.Urgent)
 		d.UserID = strings.TrimPrefix(scope, "user:")
 		d.FireAt = int64(fire)
 		return d, err
@@ -874,7 +874,7 @@ func (s *Service) tickUser(ctx context.Context, now time.Time, userID string, du
 				break
 			}
 			attempted++
-			res, err := s.Send(ctx, sub, BuildPayload(d.ID, d.TaskID, d.FireAt, d.Title, d.Due, sub.IncludeContent), topicFor(d.ID))
+			res, err := s.Send(ctx, sub, BuildPayload(d.ID, d.TaskID, d.FireAt, d.Urgent, d.Title, d.Due, sub.IncludeContent), topicFor(d.ID))
 			if res == Failed {
 				transient++
 				s.log.Warn("push send failed", "subscription", sub.ID, "err", err)

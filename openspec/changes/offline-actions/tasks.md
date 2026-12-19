@@ -23,8 +23,8 @@ Run checks with `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8`. Run Vitest commands from `
 
 ## 4. Web Push
 
-- [ ] 4.1 Add scheduler and payload tests for urgent and ordinary initial and repeat pushes with content off and on. Carry urgency per D4. Verify `go test ./internal/push` and confirm that default pushes omit title, due and description.
-- [ ] 4.2 Test a missing reminder with sound off in `pushWorker.test.ts` before adding the fallback to `push-sw.js`. Verify `npx vitest run pushWorker.test.ts reminderSound.test.tsx` covers urgent, ordinary and older payloads. Check `docs/default-reminders.md` and the push privacy documentation match the payload.
+- [x] 4.1 Add scheduler and payload tests for urgent and ordinary initial and repeat pushes with content off and on. Carry urgency per D4. Verify `go test ./internal/push` and confirm that default pushes omit title, due and description.
+- [x] 4.2 Test a missing reminder with sound off in `pushWorker.test.ts` before adding the fallback to `push-sw.js`. Verify `npx vitest run pushWorker.test.ts reminderSound.test.tsx` covers urgent, ordinary and older payloads. Check `docs/default-reminders.md` and the push privacy documentation match the payload.
 
 ## 5. Checklist selection
 
