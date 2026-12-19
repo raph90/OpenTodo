@@ -1,0 +1,1 @@
+- **Pinching the calendar keeps the time in place.** Day and Week now zoom around the time where your fingers started. Using a mouse or pen no longer interrupts a long press on a habit block.
