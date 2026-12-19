@@ -1,8 +1,6 @@
-import { createStoredValue } from '../../lib/deviceStorage'
+import { rememberGoalsTab, usePreferredGoalsTab, type GoalsTab } from '../../lib/goalsTab'
 import { t } from '../../lib/i18n'
-import { navigate, type Route } from '../router'
-
-type GoalsTab = 'stats' | 'goals' | 'measures'
+import { navigate } from '../router'
 
 export const goalsTabs = () => [
   { id: 'stats', label: t('Stats') },
@@ -10,18 +8,12 @@ export const goalsTabs = () => [
   { id: 'measures', label: t('Measures') },
 ] as const
 
-const storedTab = createStoredValue<GoalsTab>('ot.goals.tab', {
-  parse: (raw) => raw === 'measures' || raw === 'goals' ? raw : 'stats',
-  serialize: (v) => v,
-})
-
 export function useGoalsTab(routeTab?: GoalsTab): GoalsTab {
-  const stored = storedTab.use()
+  const stored = usePreferredGoalsTab()
   return routeTab ?? stored
 }
 
-export function selectGoalsTab(next: GoalsTab, go: (route: Route) => void = navigate) {
-  // The space and the Goals tab share /goals, so save the choice even if the URL stays put.
-  storedTab.set(next)
-  go(next === 'goals' ? { view: 'goals' } : { view: 'goals', tab: next })
+export function selectGoalsTab(next: GoalsTab, go: typeof navigate = navigate) {
+  go(next === 'goals' ? { view: 'goals', entryTab: next } : { view: 'goals', tab: next },
+    { onNavigate: () => rememberGoalsTab(next) })
 }

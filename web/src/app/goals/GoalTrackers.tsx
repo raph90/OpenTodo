@@ -3,7 +3,6 @@
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
 import { navigate } from '../router'
-import { selectGoalsTab } from './goalsTabs'
 import { useGoalsModel } from './useGoalsModel'
 import { GoalTitle } from './GoalTitle'
 import { goalTrends } from '../../lib/trends'
@@ -22,7 +21,7 @@ function GoalTrackerList({ today, scope }: { today: string; scope: 'today' | 'ha
 
   return (
     <section aria-label={t('Goals')} className="mb-4 px-2 max-md:px-0" data-goal-trackers={scope}>
-      <button type="button" onClick={() => selectGoalsTab('goals')} className="mb-1.5 rounded-control text-meta font-medium text-muted hover:text-default">
+      <button type="button" onClick={() => navigate({ view: 'goals', entryTab: 'goals' })} className="mb-1.5 rounded-control text-meta font-medium text-muted hover:text-default">
         {t('Goals')}
       </button>
       <ul className="flex flex-wrap gap-2">
