@@ -3,16 +3,18 @@
 // tasks at that time, with its check-in mark, and leaves the strip; a habit without a time or
 // part stays a card. Checking in from the row records the day.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setDateTime } from '../lib/dates'
 import { occurrenceId } from '../lib/ids'
-import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { createProject, createTask, mutate, resetDeviceId, updateTask } from '../lib/ops'
 import { click, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
 import { navigate } from './router'
 import { TaskListView } from './TaskListView'
-import { skipToday } from '../lib/habitActions'
+import { setPastDay, skipToday } from '../lib/habitActions'
+import { DateTimePrefsProvider } from './DateTimePrefsProvider'
 import { habitExtraReminderId, habitReminderId } from '../lib/habitReminders'
 import { GroupBarContext } from '../ui'
 import { bulkToast } from './bulk/toastStore'
@@ -45,6 +47,23 @@ async function habit(title: string, due: { date: string; time?: string }): Promi
 }
 
 describe('timed habits in Today', () => {
+  it('uses the chosen week start when a Sunday check-in meets a weekly target', async () => {
+    const id = await habit('Walk', { date: '2026-11-11', time: '09:00' })
+    await updateTask(id, { habit_target: 1, habit_period: 'week' })
+    await setPastDay(id, '2026-11-08', 'done')
+    await mutate('user_prefs', 'me', { week_start: 'mon' })
+    navigate({ view: 'today' })
+    const r = await render(<DateTimePrefsProvider><TaskListView route={{ view: 'today' }} /></DateTimePrefsProvider>)
+    const entry = () => document.querySelector(`[data-entry-key="habit:${id}"]`)
+    const card = () => document.querySelector(`[data-strip-chip="${id}"]`)
+    try {
+      await waitFor(() => !!entry() && !!card())
+      await act(async () => { await mutate('user_prefs', 'me', { week_start: 'sun' }) })
+      await waitFor(() => !card(), 'weekly target met in the strip')
+      expect(entry()).toBeNull()
+    } finally { await r.unmount() }
+  })
+
   it('a habit at 09:00 is a row between the 08:00 and 10:00 tasks, out of the strip, and its mark checks in', async () => {
     const early = await createTask({ title: 'Early call', due: { date: '2026-11-11', time: '08:00' } })
     const late = await createTask({ title: 'Late review', due: { date: '2026-11-11', time: '10:00' } })

@@ -1,0 +1,1 @@
+- **Upcoming keeps Today slots for visible tasks.** A moved entry already shown by its habit no longer pushes a task into Waiting.

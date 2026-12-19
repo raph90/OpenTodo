@@ -5,7 +5,7 @@ import { logicalDay, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
-import { planLog, planPastDay } from './habitLog'
+import { movedEntries, planLog, planPastDay } from './habitLog'
 import { habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
 import { wins } from './hlc'
@@ -127,7 +127,8 @@ export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskS
       const series = await db.tasks.get(id)
       if (!series || (allowed && !allowed(series))) continue
       const lineage = await lineageRows(id)
-      const piece = pieceFor(series, allowed ? lineage.filter(allowed) : lineage, date)
+      const rows = allowed ? lineage.filter(allowed) : lineage
+      const piece = pieceFor(series, rows, date)
       const record = occurrenceId(piece.id, date)
       const completion = changes.find((c) => c.entity === 'task' && (c.entityId === record || c.entityId === id) && c.patch.completed_at)
       if (!completion) {
@@ -136,7 +137,10 @@ export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskS
         continue
       }
       const ids = new Set([id, record, tallyId(piece.id, date, TASK_CHECK_IN), ...(instances.get(key) ?? [])])
-      reviewedDays.push({ day: completion.entityId, ids: changes.filter((c) => ids.has(c.entityId)).map((c) => c.entityId) })
+      // Undo the moved entries with the shared day, not with its first contributor.
+      const moved = new Set(movedEntries(rows, date, record).map((x) => x.id))
+      const group = changes.filter((c) => ids.has(c.entityId) || (c.entity === 'task' && c.patch.deleted_at && moved.has(c.entityId)))
+      reviewedDays.push({ day: completion.entityId, ids: group.map((c) => c.entityId) })
     }
   }
   return result

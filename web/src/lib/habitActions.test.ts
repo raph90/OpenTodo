@@ -8,7 +8,7 @@ import { habitTodayMark } from './projectHabits'
 import { checkInInstance } from './habitInstanceActions'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
-import { checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput } from './habitActions'
+import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput } from './habitActions'
 import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
@@ -379,6 +379,34 @@ describe('a daily habit across midnight in the viewer’s zone', () => {
     expect((await db.tasks.get(id))!.due).toEqual(due)
     expect(habitTodayMark(series, await lineageRows(id), today)).toBeNull()
   })
+})
+
+it('clears moved entries only when today’s amount reaches its goal and restores them with Undo', async () => {
+  const today = '2026-10-14', tomorrow = '2026-10-15'
+  const id = await habit('Water', 'every day', today)
+  await updateTask(id, { habit_amount: 2, habit_step: 1 })
+  const series = (await db.tasks.get(id))!
+  const moved = async (from: string, date: string) => {
+    const record = occurrenceId(id, from)
+    await db.tasks.put({ ...series, id: record, series_id: id, occurrence_date: from, due: { date }, habit: false, recurrence: null })
+    return record
+  }
+  const due = await moved('2026-10-10', today)
+  const future = await moved('2026-10-11', tomorrow)
+  await changeAmount(id, { exact: 2 }, { today, date: '2026-10-13' })
+  expect((await db.tasks.get(due))?.deleted_at).toBeNull()
+  await checkIn(id, false, { today })
+  expect((await db.tasks.get(due))?.deleted_at).toBeNull()
+  const result = await checkIn(id, false, { today })
+  expect((await db.tasks.get(due))?.deleted_at).toBeTruthy()
+  expect((await db.tasks.get(future))?.deleted_at).toBeNull()
+  expect((await db.tasks.get(id))?.due?.date).toBe(tomorrow)
+  expect(await db.tasks.get(occurrenceId(id, today))).toMatchObject({ completed_at: expect.any(Number), deleted_at: null })
+
+  await undoBatch(result!.entry!.id)
+  expect(await db.tasks.get(due)).toMatchObject({ deleted_at: null, completed_at: null, due: { date: today } })
+  expect((await db.tasks.get(id))?.due?.date).toBe(today)
+  expect((await db.habitTallies.toArray()).find((x) => x.date === today)?.count).toBe(1)
 })
 
 describe('checking in an overdue habit (#2798)', () => {

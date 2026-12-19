@@ -296,7 +296,11 @@ it.each(['binary', 'timed', 'amount', 'terminal'])('reverses a shared %s day onl
   const other = await createTask({ title: 'Walk home' })
   await attach(other)
   await updateTask(habit, { habit_amount: kind === 'amount' ? 3 : 0, habit_times: kind === 'timed' ? ['08:00', '20:00'] : [] })
-  if (kind === 'amount') await changeAmount(habit, { add: 1 }, { today })
+  const moved = occurrenceId(habit, '2026-10-11')
+  if (kind === 'amount') {
+    await changeAmount(habit, { add: 1 }, { today })
+    await db.tasks.put({ ...(await db.tasks.get(habit))!, id: moved, series_id: habit, occurrence_date: '2026-10-11', habit: false, recurrence: null })
+  }
   if (kind === 'timed') await checkInInstance(habit, '08:00', false, { today })
   if (kind === 'terminal') await updateTask(habit, { recurrence: `every day until ${today}` })
   await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
@@ -314,7 +318,10 @@ it.each(['binary', 'timed', 'amount', 'terminal'])('reverses a shared %s day onl
     const instances = await db.habitInstances.where('series_id').equals(habit).toArray()
     if (kind === 'timed') expect(instances.filter((i) => !i.deleted_at && i.outcome === 'done').map((i) => i.time).sort())
       .toEqual(count ? ['08:00', '20:00'] : ['08:00'])
-    if (kind === 'amount') expect(await total(habit)).toBe(count ? 3 : 1)
+    if (kind === 'amount') {
+      expect(await total(habit)).toBe(count ? 3 : 1)
+      expect(!!(await db.tasks.get(moved))?.deleted_at).toBe(count > 0)
+    }
   }
   await check(2)
   for (const [first, last, redoFirst, redoLast] of [[a, b, b, a], [b, a, b, a], [a, b, a, b]]) {

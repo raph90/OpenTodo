@@ -1,0 +1,1 @@
+- **Weekly habits in Today.** The timeline now uses your chosen start of the week to decide whether you’ve met a habit’s target.

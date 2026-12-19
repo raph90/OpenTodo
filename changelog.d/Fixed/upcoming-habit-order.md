@@ -1,0 +1,1 @@
+- **Shared habits respect personal ordering.** Where Upcoming allows day ordering, viewers can drag a habit without changing the shared project or date.
