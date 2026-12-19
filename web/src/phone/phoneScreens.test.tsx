@@ -278,6 +278,45 @@ describe('the phone task page', () => {
     await r.unmount()
   })
 
+  it('returns through the touch menu to the source project without leaving a task in history', async () => {
+    const media = window.matchMedia
+    window.matchMedia = (query) => query === '(pointer: coarse)' ? Object.assign(media(query), { matches: true }) : media(query)
+    const { work, late } = await seed()
+    const before = location.pathname
+    navigate({ view: 'project', id: work })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(late))
+    await click(row(late).querySelector('[data-phone-open]')!)
+    await waitFor(() => !!screen('task'))
+    await click(screen('task')!.querySelector('button[aria-label="Task actions"]')!)
+    await waitFor(() => !!item('Open project') && !!history.state?.overlay)
+    await click(item('Open project'))
+    await waitFor(() => location.pathname === `/project/${work}` && !screen('task'))
+    history.back()
+    await waitFor(() => location.pathname !== `/project/${work}`)
+    expect(location.pathname).toBe(before)
+    await r.unmount()
+  })
+
+  it.each(['missing', 'deleted'])('hides the parent action when the referenced parent is %s', async (state) => {
+    const parent_id = await createTask({ title: 'Pack' })
+    const id = await createTask({ title: 'Charger', parent_id })
+    if (state === 'missing') await db.tasks.delete(parent_id)
+    navigate({ view: 'task', id })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!screen('task'))
+    await click(screen('task')!.querySelector('button[aria-label="Task actions"]')!)
+    await waitFor(() => !!item('Copy link'))
+    if (state === 'deleted') {
+      await waitFor(() => !!item('Open parent task'))
+      await db.tasks.update(parent_id, { deleted_at: Date.now() })
+      await waitFor(() => !item('Open parent task'))
+    }
+    expect(item('Copy link')).toBeDefined()
+    expect(item('Open parent task')).toBeUndefined()
+    await r.unmount()
+  })
+
   it('omits destinations without a project or parent', async () => {
     const { r } = await open({ title: 'Call home' })
     await click(screen('task')!.querySelector('button[aria-label="Task actions"]')!)
