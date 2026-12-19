@@ -1,0 +1,1 @@
+- **Open an activity without logging it.** On the Activities and Habits tabs, select the activity to see its page or **+** beside it to log the usual amount.
