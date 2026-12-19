@@ -10,7 +10,7 @@ import { db, getMeta, setMeta, tableOf, type AssistantMessage, type AssistantThr
 import { syncNow } from './sync'
 import type { FieldDef, FieldValue, Label, Project, Section } from './types'
 import { formatValue } from './fields'
-import { fieldValueId, readField } from './ops'
+import { canCreate, fieldValueId, readField } from './ops'
 import type { ProposedChange, TurnEvent } from './assistantTypes'
 import { applyBatch, undoBatch, type UndoResult } from './undo'
 import { t } from './i18n'
@@ -403,7 +403,12 @@ export async function reviewChangeSet(changes: ProposedChange[]): Promise<Review
       review.dropped.push(t('{what} is no longer on this device, so its change was left out.', { what }))
       continue
     }
-    let stale = false
+    // Server proposals don't carry a deletion for a new occurrence or log.
+    // Remember the first local observation, not a later refresh.
+    const deterministic = c.entity === 'habit_tally' || c.entity === 'habit_instance' || (c.entity === 'task' && c.patch.series_id)
+    const change = c.create && deterministic && !c.linked && c.base?.deleted_at === undefined
+      ? { ...c, base: { ...c.base, deleted_at: local?.deleted_at ?? null } } : c
+    let stale = !!c.create && !canCreate(change, local)
     if (!c.create) {
       for (const [f, b] of Object.entries(c.base ?? {})) {
         if (!sameValue(local ? readField(local, f) : undefined, b)) stale = true
@@ -411,7 +416,7 @@ export async function reviewChangeSet(changes: ProposedChange[]): Promise<Review
     }
     const { title, lines } = c.entity === 'habit_tally' || c.entity === 'habit_instance'
       ? await describeLog(c, local) : describe(c, local, names)
-    review.items.push({ change: c, state: stale ? 'stale' : 'ok', checked: !stale, title, lines, shared: !!c.shared })
+    review.items.push({ change, state: stale ? 'stale' : 'ok', checked: !stale, title, lines, shared: !!c.shared })
   }
   return review
 }

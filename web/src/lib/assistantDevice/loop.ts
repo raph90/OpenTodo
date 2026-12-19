@@ -106,8 +106,10 @@ async function preview(draft: ProposedChange[]) {
     if (c.create) continue
     const row = await tableOf(c.entity).get(c.entityId) as Record<string, unknown> | undefined
     // Re-completing a task revives its deterministic serving rather than adding a new one.
-    if (row?.deleted_at && c.patch.deleted_at === null) c.create = true
-    else if (row) c.base = Object.fromEntries(Object.keys(c.patch).map((field) => [field, row[field] ?? null]))
+    if (row?.deleted_at && c.patch.deleted_at === null) {
+      c.create = true
+      c.base = { deleted_at: row.deleted_at }
+    } else if (row) c.base = Object.fromEntries(Object.keys(c.patch).map((field) => [field, row[field] ?? null]))
   }
   return changes
 }
@@ -215,7 +217,10 @@ export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) =>
       if (Object.keys(p.patch).length) p.direct = { patch: { ...p.patch }, base: p.base, create: p.create }
       p.linked = true
     }
-    if (c.create) p.create = true
+    if (c.create) {
+      p.create = true
+      if (c.base?.deleted_at) p.base = { deleted_at: c.base.deleted_at }
+    }
     // Apply review edits only to fields still generated, never to the draft
     // that drives link expansion.
     const edits = c.linked && prior?.find((old) => entityKey(old) === entityKey(c))?.linkedEdits

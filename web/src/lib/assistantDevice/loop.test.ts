@@ -4,7 +4,7 @@ import { db, useDatabase } from '../db'
 import { setCurrentUserId } from '../sharing'
 import { createActivity, logActivity } from '../activityActions'
 import { activityEdits, taskActivityEdit } from '../activityLinks'
-import { applyChanges, reviewChangeSet } from '../assistant'
+import { applyChanges, refreshReview, reviewChangeSet } from '../assistant'
 import { amendReview } from '../assistantAmend'
 import { editReviewItem } from '../assistantShape'
 import { createTask, mutateMany, updateTask } from '../ops'
@@ -93,6 +93,26 @@ it('reviews the linked serving and its retraction before writing either', async 
   const again = await propose('complete_tasks')
   await applyChanges(again.map((i) => i.change))
   expect(await live()).toHaveLength(2)
+})
+
+it('revives only the serving deletion seen when the device planned the proposal', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  const propose = async (completed_at: number | null) => {
+    const result = await run([{ stop: 'end_turn' }], { open_proposal: [{ entity: 'task', entityId: 'a', patch: { completed_at } }] })
+    return result.events.find((e) => e.type === 'changeset')!.items
+  }
+  await applyChanges(await propose(NOW))
+  await applyChanges(await propose(null))
+  const revival = await propose(NOW)
+  const review = await reviewChangeSet(revival)
+  const tally = review.items.find((i) => i.change.entity === 'habit_tally')!
+  expect(tally).toMatchObject({ state: 'ok', checked: true })
+  const deleted = await db.habitTallies.get(tally.change.entityId)
+  await mutateMany([{ entity: 'habit_tally', entityId: tally.change.entityId, patch: { deleted_at: deleted!.deleted_at! + 1000 } }])
+  for (const fresh of [await refreshReview(review), await reviewChangeSet(revival)]) {
+    expect(fresh.items.find((i) => i.change.entity === 'habit_tally')).toMatchObject({ state: 'stale', checked: false })
+  }
 })
 
 it('keeps a proposed check-in from generating an extra serving on the next turn', async () => {

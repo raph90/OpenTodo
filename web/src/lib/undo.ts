@@ -104,7 +104,8 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   }
   // Scheduled while the Inbox is on screen: held before the write, so the row never leaves (inbox-scheduled-held D2).
   const held = inboxShown() ? await holdScheduled(changes, await deviceFor()) : null
-  await mutateMany(batch, { origin: opts.origin, linksPlanned: true })
+  const creates = opts.source === 'assistant' ? changes.filter((c) => c.create) : undefined
+  await mutateMany(batch, { origin: opts.origin, linksPlanned: true, creates })
   await refreshHabitReminders(batch)
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []

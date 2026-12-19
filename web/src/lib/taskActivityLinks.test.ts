@@ -3,12 +3,12 @@ import { beforeEach, expect, it } from 'vitest'
 import { dayTotals } from './activities'
 import { createActivity, logActivity } from './activityActions'
 import { activityEdits, linkedChanges } from './activityLinks'
-import { applyChanges, reviewChangeSet } from './assistant'
+import { applyChanges, refreshReview, reviewChangeSet } from './assistant'
 import { db, useDatabase } from './db'
 import { changeAmount, checkIn } from './habitActions'
 import { checkInInstance, moveInstance } from './habitInstanceActions'
 import { occurrenceId } from './ids'
-import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { applyOps, completeTask, CreateConflictError, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { applyBatch, redoBatch, undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
 
@@ -36,6 +36,49 @@ it.each([[2, 5], [5, 2]])('reviews a tally replacement from %i to %i', async (be
   const [row] = await db.habitTallies.toArray()
   const review = await reviewChangeSet([{ entity: 'habit_tally', entityId: row.id, patch: { count: after } }])
   expect(review.items[0].title).toContain(`${before} km → ${after} km`)
+})
+
+it('leaves a manual check-in made after preview untouched on Apply and Undo', async () => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const review = await reviewChangeSet(proposal)
+  const id = occurrenceId(habit, today)
+  expect(review.items.find((i) => i.change.entityId === id)).toMatchObject({ state: 'ok', checked: true })
+  await checkIn(habit, true, { today, now: now + 1000 })
+  const fresh = await refreshReview(review)
+  expect.soft(fresh.items.find((i) => i.change.entityId === id)).toMatchObject({ state: 'stale', checked: false })
+  const batch = await applyChanges(fresh.items.filter((i) => i.checked).map((i) => i.change))
+  await undoBatch(batch!.id)
+  expect(await db.tasks.get(id)).toMatchObject({ deleted_at: null, completed_at: now + 1000, tiny: true })
+})
+
+it('unchecks a server revival when a synced write restores the serving first', async () => {
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const serving = proposal.find((c) => c.entity === 'habit_tally')!
+  const batch = await applyChanges(proposal)
+  await undoBatch(batch!.id)
+  const review = await reviewChangeSet([serving])
+  expect(review.items[0]).toMatchObject({ state: 'ok', checked: true })
+  const row = await db.habitTallies.get(serving.entityId)
+  await applyOps([{ id: crypto.randomUUID(), entity: 'habit_tally', entityId: serving.entityId,
+    field: 'deleted_at', value: null, ts: row!._clock.deleted_at.ts + 1, device: 'phone' }])
+  expect((await refreshReview(review)).items[0]).toMatchObject({ state: 'stale', checked: false })
+})
+
+it('rejects the entire batch if a linked creation collides after the last refresh', async () => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const fresh = await refreshReview(await reviewChangeSet(proposal))
+  await checkIn(habit, true, { today, now: now + 1000 })
+  const outbox = await db.outbox.count()
+  const history = await db.assistantUndo.count()
+  await expect(applyChanges(fresh.items.map((i) => i.change))).rejects.toBeInstanceOf(CreateConflictError)
+  expect(await db.outbox.count()).toBe(outbox)
+  expect(await db.assistantUndo.count()).toBe(history)
+  expect((await db.tasks.get(task))?.completed_at).toBeFalsy()
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.tiny).toBe(true)
 })
 
 it('applies only the reviewed server serving even if the link has changed', async () => {
