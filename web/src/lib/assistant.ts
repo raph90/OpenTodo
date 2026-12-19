@@ -276,7 +276,7 @@ async function describeLog(c: ProposedChange, local: Record<string, unknown> | u
   const row = { ...local, ...c.patch }
   const series = await db.tasks.get(String(row.series_id))
   const name = series?.title ?? t('a task')
-  const lines = [dueWords({ date: row.date, time: row.time })]
+  const lines = [dueWords({ date: row.date, time: row.moved_to ?? row.time })]
   if (c.entity === 'habit_instance') return { title: t('Check in {title}', { title: name }), lines }
   const unit = series?.habit_unit ?? ''
   const amount = amountText(Number(row.count), unit)

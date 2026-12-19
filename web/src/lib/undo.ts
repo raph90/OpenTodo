@@ -147,6 +147,24 @@ type FieldClock = { ts: number; device: string }
 const clockKey = (entity: string, entityId: string, field: string) => `${entity}\u0000${entityId}\u0000${field}`
 const stamp = (ck: FieldClock) => `${ck.ts}\u0000${ck.device}`
 
+// A proposal can merge the series move or completion with an unrelated edit.
+// Only the dates and check-in state belong to the other contributors.
+const checkInFields = new Set(['due', 'start', 'deadline', 'completed_at', 'skipped', 'tiny', 'failed', 'deleted_at'])
+
+function checkInPart(src: Reversal, ids: ReadonlySet<string>, include: boolean): Reversal {
+  const keep = (id: string, entity: string, field: string) =>
+    (ids.has(id) && (entity !== 'task' || checkInFields.has(field))) === include
+  const inverse = src.inverse.flatMap((i) => {
+    if (!ids.has(i.entityId) || i.entity !== 'task') return ids.has(i.entityId) === include ? [i] : []
+    const fields = Object.keys(i.patch).filter((f) => keep(i.entityId, i.entity, f))
+    if (!fields.length) return []
+    const patch = Object.fromEntries(fields.map((f) => [f, i.patch[f]]))
+    const prev = Object.fromEntries(Object.entries(i.prev ?? {}).filter(([f]) => fields.includes(f)))
+    return [{ ...i, patch, prev }]
+  })
+  return { inverse, clocks: src.clocks.filter((c) => keep(c.entityId, c.entity, c.field)) }
+}
+
 // A later task skips an already checked day. Keep the original inverse on each contributor
 // so the last one can restore it even if the first batch falls out of the history.
 async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]>) {
@@ -163,8 +181,9 @@ async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]
     const group = peer?.checkIns?.find((c) => c.day === day)
     if (!peer || !group) continue
     checkIns.push(group)
-    entry.inverse.push(...peer.inverse.filter((i) => group.ids.includes(i.entityId)))
-    entry.clocks.push(...peer.clocks.filter((c) => group.ids.includes(c.entityId)))
+    const shared = checkInPart(peer, new Set(group.ids), true)
+    entry.inverse.push(...shared.inverse)
+    entry.clocks.push(...shared.clocks)
   }
   if (checkIns.length) entry.checkIns = checkIns
 }
@@ -176,15 +195,13 @@ function shareCheckInReversal(acting: AssistantUndo, peer: AssistantUndo, back: 
   let changed = false
   for (const group of acting.checkIns ?? []) {
     if (!peer.checkIns.some((c) => c.day === group.day && c.origin === group.origin)) continue
-    const belongs = (c: { entityId: string }) => group.ids.includes(c.entityId)
-    const inverse = back.inverse.filter(belongs)
+    const ids = new Set(group.ids)
+    const { inverse, clocks } = checkInPart(back, ids, true)
     if (!inverse.length) continue
-    const clocks = back.clocks.filter(belongs)
     changed = true
     if (acting.undone_at) {
       peer.clocks = mergeClocks(peer.clocks, clocks)
-      peer.redo.inverse = peer.redo.inverse.filter((i) => !belongs(i))
-      peer.redo.clocks = peer.redo.clocks.filter((c) => !belongs(c))
+      peer.redo = checkInPart(peer.redo, ids, false)
     } else {
       peer.redo.inverse.push(...inverse)
       peer.redo.clocks.push(...clocks)
@@ -362,8 +379,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   }
   for (const inv of src.inverse) if (inv.prev) for (const [f, ck] of Object.entries(inv.prev)) allow(inv.entity, inv.entityId, f, ck)
   for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
-  for (const inv of src.inverse) {
-    if (sharedDays.has(inv.entityId)) continue
+  const remaining = sharedDays.size ? checkInPart(src, sharedDays, false) : src
+  for (const inv of remaining.inverse) {
     const row = (await tableOf(inv.entity as Entity).get(inv.entityId)) as (Record<string, unknown> & { _clock?: Record<string, { ts: number; device: string }> }) | undefined
     if (inv.entity === 'habit_instance' && row && sharedDays.has(occurrenceId(String(row.series_id), String(row.date)))) continue
     // Two devices can create the same occurrence, serving and check-in.

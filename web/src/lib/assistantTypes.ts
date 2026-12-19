@@ -139,6 +139,8 @@ export interface ProposedChange {
   linked?: boolean
   /** Original edit when a linked effect also changes this entity. */
   direct?: Pick<ProposedChange, 'patch' | 'base' | 'create'>
+  /** Fields the person edited after this device generated the linked row. */
+  linkedEdits?: Record<string, unknown>
   patch: Record<string, unknown>
   base?: Record<string, unknown>
   shared?: boolean

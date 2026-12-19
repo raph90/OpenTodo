@@ -6,6 +6,7 @@ import { createActivity, logActivity } from '../activityActions'
 import { activityEdits, taskActivityEdit } from '../activityLinks'
 import { applyChanges, reviewChangeSet } from '../assistant'
 import { amendReview } from '../assistantAmend'
+import { editReviewItem } from '../assistantShape'
 import { createTask, mutateMany, updateTask } from '../ops'
 import type { ProposedChange, TurnEvent } from '../assistantTypes'
 import promptVectors from './prompt.vectors.json'
@@ -151,6 +152,25 @@ it('keeps a declined check-in and a direct habit rename through a follow-up', as
   } finally {
     clock.mockRestore()
   }
+})
+
+it('keeps review edits on a generated occurrence and its mixed series without expanding them again', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const first = await run([{ stop: 'end_turn' }], { open_proposal: [
+    { entity: 'task', entityId: habit, patch: { priority: 2 }, base: { priority: 4 } },
+    { entity: 'task', entityId: 'a', patch: { completed_at: NOW } },
+  ] })
+  const review = await reviewChangeSet(first.events.find((e) => e.type === 'changeset')!.items)
+  const moved = await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { priority: '1', due: '2026-10-16' })
+  const edited = await editReviewItem(moved, moved.items.findIndex((i) => i.change.patch.series_id === habit), { title: 'Morning walk' })
+  const next = await run([{ stop: 'end_turn' }], { open_proposal: edited.items.map((i) => i.change) })
+  const changes = next.events.find((e) => e.type === 'changeset')!.items
+  expect(changes.filter((c) => c.entity === 'habit_tally')).toHaveLength(1)
+  expect.soft(changes.find((c) => c.entityId === habit)?.patch).toMatchObject({ priority: 1, due: { date: '2026-10-16' } })
+  expect(changes.find((c) => c.patch.series_id === habit)?.patch.title).toBe('Morning walk')
 })
 
 it('counts the linked serving against the proposal limit', async () => {

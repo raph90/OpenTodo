@@ -199,7 +199,7 @@ export function answerText(emit: (t: string) => void, turn: DisplayTurn) {
 }
 
 /** One change per entity: later values win, the first base of each field is kept (finalise). */
-export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) => boolean): ProposedChange[] {
+export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) => boolean, prior?: ProposedChange[]): ProposedChange[] {
   const out: ProposedChange[] = []
   const index = new Map<string, number>()
   for (const c of draft) {
@@ -216,9 +216,15 @@ export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) =>
       p.linked = true
     }
     if (c.create) p.create = true
+    // Apply review edits only to fields still generated, never to the draft
+    // that drives link expansion.
+    const edits = c.linked && prior?.find((old) => entityKey(old) === entityKey(c))?.linkedEdits
     for (const [f, v] of Object.entries(c.patch)) {
       if (!(f in p.patch) && !p.create && c.base && f in c.base) p.base = { ...(p.base ?? {}), [f]: c.base[f] }
-      p.patch[f] = v
+      if (edits && Object.hasOwn(edits, f)) {
+        p.linkedEdits = { ...p.linkedEdits, [f]: edits[f] }
+        p.patch[f] = edits[f]
+      } else p.patch[f] = v
     }
   }
   for (const p of out) if (shared(p)) p.shared = true
@@ -293,7 +299,7 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
         const changes = finalise(draft, (c) => {
           const pid = c.entity === 'project' ? c.entityId : String(c.patch.project_id ?? c.base?.project_id ?? snap0.byId.get(c.entity === 'comment' ? String(c.patch.task_id) : c.entityId)?.project_id ?? '')
           return !!pid && snap0.memberships.has(pid)
-        })
+        }, req.open_proposal)
         usage()
         if (changes.length) onEvent({ type: 'changeset', items: changes, limit: manifest.limits.max_entities })
         onEvent({ type: 'done', stop_reason: 'end_turn' })

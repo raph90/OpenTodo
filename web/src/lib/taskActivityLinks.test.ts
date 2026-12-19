@@ -249,6 +249,46 @@ it.each(['binary', 'timed', 'amount', 'terminal'])('reverses a shared %s day onl
   }
 })
 
+it('previews the moved time of a linked check-in rather than its original key', async () => {
+  await updateTask(habit, { habit_amount: 0, habit_times: ['08:00', '20:00'] })
+  await moveInstance(habit, '08:00', '08:30', { today, now })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const review = await reviewChangeSet(await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }]))
+  const times = review.items.filter((i) => i.change.entity === 'habit_instance').flatMap((i) => i.lines)
+  expect(times).toEqual([expect.stringContaining('08:30'), expect.stringContaining('20:00')])
+})
+
+it.each([true, false])('undoes a rename only with its own contributor (rename first: %s)', async (renameFirst) => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const complete = async (entityId: string, rename: boolean) => {
+    const proposal = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+    if (rename) {
+      const series = proposal.find((c) => c.entityId === habit)
+      if (series) series.patch.title = 'Stretch'
+      else proposal.push({ entity: 'task', entityId: habit, patch: { title: 'Stretch' } })
+    }
+    return (await applyChanges(proposal))!.id
+  }
+  const a = await complete(task, renameFirst)
+  const b = await complete(other, !renameFirst)
+  const renamed = renameFirst ? a : b
+  const plain = renameFirst ? b : a
+  const check = async (title: string, date: string) => expect(await db.tasks.get(habit)).toMatchObject({ title, due: { date } })
+  for (const [first, last] of [[renamed, plain], [plain, renamed]]) {
+    await undoBatch(first)
+    await check(first === renamed ? 'Move' : 'Stretch', '2026-10-13')
+    await undoBatch(last)
+    await check('Move', today)
+    await redoBatch(first)
+    await check(first === renamed ? 'Stretch' : 'Move', '2026-10-13')
+    await redoBatch(last)
+    await check('Stretch', '2026-10-13')
+  }
+})
+
 it.each(['binary', 'amount', 'timed', 'rescheduled', 'terminal'])('shares a %s check-in across reviewed assistant batches', async (kind) => {
   const other = await createTask({ title: 'Walk home' })
   await attach(other)
