@@ -120,6 +120,8 @@ export function usePageFocus(routeKey: unknown, frame: RefObject<HTMLElement | n
       const active = document.activeElement as HTMLElement | null
       if (active && active !== document.body) {
         if (active.closest(OWNERS) || isTypingTarget(active)) return true
+        // Arrow navigation focuses the new radio before the route's layout effect.
+        if (active.matches('[data-page-tabs] [role="radio"][aria-checked="true"]')) return true
         // The page moved focus into itself (a requested row, the list cursor): keep it.
         if (active !== was && content.current?.contains(active)) return true
       }

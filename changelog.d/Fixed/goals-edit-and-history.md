@@ -2,3 +2,4 @@
 - **Average goals keep the chosen unit.** Switching from a measure to activities or a habit no longer brings back an old unit.
 - **Undated goals open with a blank start date.** You can now set the start date to today.
 - **Goals links open the requested tab.** Finishing a deletion no longer takes you away from another page.
+- **Back and Focus restore your Goals tab.** Fresh visits use your latest choice, even if you made it in another window. Forward no longer reopens an empty form.

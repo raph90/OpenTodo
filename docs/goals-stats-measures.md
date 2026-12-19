@@ -12,7 +12,7 @@ order: 51
 
 **Goals and stats** opens on **Stats** the first time. After that, each device remembers the last tab you chose.
 
-**Back** restores the tab you were viewing. Opening the list from a tracker or deleting a goal does not change the tab for your next visit.
+**Back** and leaving **Focus** restore the tab you were viewing. A fresh visit uses the last tab you chose, even in another window on this device. Opening the list from a tracker or deleting a goal does not change that choice.
 
 Choose **Stats**, **Goals** or **Measures** above **Active goals** in the sidebar or phone drawer to open that tab directly. You can use these links while your goals load.
 

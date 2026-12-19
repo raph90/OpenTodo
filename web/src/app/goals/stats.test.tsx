@@ -177,6 +177,39 @@ function RoutedGoals() {
   return route.view === 'goals' ? <GoalsScreen {...route} /> : null
 }
 
+it.each([
+  ['goals', 'goal', 'stats'],
+  ['measures', 'measure', 'stats'],
+  ['stats', 'stat', 'goals'],
+] as const)('does not reopen an empty form on Forward to %s', async (tab, kind, initial) => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals', entryTab: initial })
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q(`[data-segment="${tab}"]`), 'tab control')
+  await click(q(`[data-segment="${tab}"]`)!)
+  await click(q(`[data-new-${kind}]`)!)
+  expect(q(`[data-${kind}-form]`)).not.toBeNull()
+  await act(async () => history.back())
+  await waitFor(() => !!q(`[data-${initial}-page]`), 'Back to list')
+  await act(async () => history.forward())
+  await waitFor(() => !!q(`[data-${tab}-page]`), 'Forward to list')
+  expect(q(`[data-${kind}-form]`)).toBeNull()
+  await r.unmount()
+})
+
+it('keeps the initial Stats tab on Back to /goals/', async () => {
+  history.replaceState(null, '', '/goals/')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q('[data-stats-page]'), 'initial Stats')
+  await click(q('[data-segment="measures"]')!)
+  await act(async () => history.back())
+  await waitFor(() => location.pathname === '/goals/', 'Back')
+  expect(q('[data-stats-page]')).not.toBeNull()
+  expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+  await r.unmount()
+})
+
 it('restores the initial Stats tab on Back without replacing the last choice', async () => {
   navigate({ view: 'today' })
   navigate({ view: 'goals' })
@@ -188,6 +221,22 @@ it('restores the initial Stats tab on Back without replacing the last choice', a
   await waitFor(() => location.pathname === '/goals', 'Back')
   expect(q('[data-stats-page]')).not.toBeNull()
   expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+  await r.unmount()
+})
+
+it('reads another window’s saved tab on a fresh visit but not on Back', async () => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals' })
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q('[data-stats-page]'), 'initial Stats')
+  await click(q('[data-segment="goals"]')!)
+  await act(async () => navigate({ view: 'today' }))
+  localStorage.setItem('ot.goals.tab', 'measures')
+  await act(async () => history.back())
+  await waitFor(() => !!q('[data-goals-page]'), 'previous Goals entry')
+  await act(async () => navigate({ view: 'today' }))
+  await act(async () => navigate({ view: 'goals' }))
+  await waitFor(() => !!q('[data-measures-page]'), 'another window’s choice')
   await r.unmount()
 })
 

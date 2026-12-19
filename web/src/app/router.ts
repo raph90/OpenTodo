@@ -534,7 +534,7 @@ const listeners = new Set<() => void>()
 let current = typeof location !== 'undefined' ? addressOf(location) : '/'
 // /goals is both a space and a list. Freeze its tab per visit, not per device.
 function goalsEntry() {
-  if (current !== '/goals') return null
+  if (current !== '/goals' && current !== '/goals/') return null
   const tab = (history.state as { goalsTab?: unknown } | null)?.goalsTab
   if (tab === 'goals' || tab === 'stats' || tab === 'measures') return { view: 'goals', entryTab: tab } as const
   const entryTab = preferredGoalsTab()
@@ -563,8 +563,8 @@ export function setRouteShow(fn: ShowRouteChange | null): void {
   show = fn ?? swap
 }
 resettable('routeShow', () => { show = swap })
-// The last address outside the Focus screen, where its Esc returns (focus-mode D7).
-let beforeFocus = current.startsWith('/focus') ? '/' : current
+// The last resolved route outside Focus, including a shared Goals address (focus-mode D7).
+let beforeFocus: Route = current.startsWith('/focus') ? { view: 'inbox' } : currentRoute()
 const isFocusPath = (p: string) => p === '/focus' || p.startsWith('/focus/')
 // The last address outside a habit's page, where its Back returns (calendar-open-fixes).
 let beforeHabit = ''
@@ -573,7 +573,7 @@ resettable('routeBeforeHabit', () => { beforeHabit = '' })
 const isHabitPage = (p: string) => p.startsWith('/habits/') || p.startsWith('/task/')
 const CALENDAR_VIEWS = new Set<string>(['day', 'week', 'month', 'quarter', 'plan'])
 function track(next: string): void {
-  if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = current
+  if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = currentRoute()
   if (!isHabitPage(current) && isHabitPage(next)) beforeHabit = current
   current = next
   const nextEntry = goalsEntry()
@@ -589,7 +589,7 @@ export function routeBeforeHabit(): Route | null {
 
 /** The view to go back to from the Focus screen: the last one shown before it, else the Inbox. */
 export function routeBeforeFocus(): Route {
-  return parseRoute(beforeFocus)
+  return beforeFocus
 }
 
 // How the current route was reached (native-chrome-android D3): the native frame mirrors history with it.
@@ -616,7 +616,7 @@ if (typeof window !== 'undefined') {
     track(addressOf(location))
     if (from !== current || fromGoals !== currentGoals) step = 'pop'
     // An overlay's marker entry shares the page's address: stepping over it changes no page.
-    if (from === current) emit()
+    if (from === current && fromGoals === currentGoals) emit()
     else show(emit, from, current, true)
   })
 }

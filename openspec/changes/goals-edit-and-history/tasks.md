@@ -22,11 +22,11 @@ fragment and fork ledger entry in the same commit. Check the staged diff.
 
 ## 5. History and preferences (499fc19d)
 
-- [ ] 5.1 Test direct visits, trailing slashes, overlays and task query removal. Keep each entry's tab through Back and Focus.
-- [ ] 5.2 Read fresh preferences across windows. Test failed writes and the real Settings leave guard with Cancel and Discard.
-- [ ] 5.3 Verify rapid Back twice cancels stale Settings transitions. Test drawer Back and two Right presses across frames.
-- [ ] 5.4 Clear each list's creation state on departure; test Back and Forward for all three desktop forms.
-- [ ] 5.5 Clarify history versus saved choices in `docs/goals-stats-measures.md` and run `make docs` and `make docs-check`.
+- [x] 5.1 Test direct visits, trailing slashes, overlays and task query removal. Keep each entry's tab through Back and Focus.
+- [x] 5.2 Read fresh preferences across windows. Test failed writes and the real Settings leave guard with Cancel and Discard.
+- [x] 5.3 Verify rapid Back twice cancels stale Settings transitions. Test drawer Back and two Right presses across frames.
+- [x] 5.4 Clear each list's creation state on departure; test Back and Forward for all three desktop forms.
+- [x] 5.5 Clarify history versus saved choices in `docs/goals-stats-measures.md` and run `make docs` and `make docs-check`.
 
 ## 6. iPhone Back (93a8fa8f)
 
