@@ -5,9 +5,11 @@ import { useMemo } from 'react'
 import type { HabitOptions } from '../../lib/habits'
 import { useHabitTallies } from '../../lib/localData'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
+import { useViewerZone } from '../useViews'
 
 export function useHabitOptions(): HabitOptions {
   const tallies = useHabitTallies()
-  const weekStart = useDateTimeFormat().resolved.weekStart
-  return useMemo(() => ({ tallies, weekStart }), [tallies, weekStart])
+  const { resolved: { weekStart }, dayStart } = useDateTimeFormat()
+  const zone = useViewerZone()
+  return useMemo(() => ({ tallies, weekStart, dayStart, zone }), [tallies, weekStart, dayStart, zone])
 }

@@ -1,6 +1,8 @@
 // A recurring checklist (OpenSpec change recurring-checklists): a repeating task that
 // reopens its completed subtasks when it moves to its next occurrence.
 import { beforeEach, describe, expect, it } from 'vitest'
+import { applyBulk } from './bulk'
+import { undoBatch } from './undo'
 import { db, useDatabase } from './db'
 import { completeTask, createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
 import { completeUndoable } from './undoActions'
@@ -31,6 +33,30 @@ async function checklist(reopen: boolean) {
 }
 
 describe('a recurring checklist', () => {
+  it.each([false, true])('reopens a child completed in the same selection (child first: %s)', async (first) => {
+    const { id, inbox, plan, water, gone } = await checklist(true)
+    await updateTask(inbox, { completed_at: null })
+    const opts = { now: at('2026-11-02'), today: '2026-11-02' }
+    const result = await applyBulk(first ? [inbox, id] : [id, inbox], { kind: 'complete' }, opts)
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-11-09')
+    expect(await open(inbox)).toBe(true)
+    expect(await open(plan)).toBe(true)
+    expect(await open(water)).toBe(false)
+    expect((await db.tasks.get(gone))?.deleted_at).toBeTruthy()
+    await undoBatch(result.undoId!)
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-11-02')
+    expect(await open(inbox)).toBe(true)
+    expect((await db.tasks.get(plan))?.completed_at).toBe(opts.now)
+  })
+
+  it.each(['disabled', 'last occurrence'])('keeps a selected child completed: %s', async (reason) => {
+    const { id, inbox } = await checklist(reason !== 'disabled')
+    if (reason === 'last occurrence') await updateTask(id, { recurrence: 'every week until 2026-11-02' })
+    await updateTask(inbox, { completed_at: null })
+    await applyBulk([id, inbox], { kind: 'complete' }, { now: at('2026-11-02'), today: '2026-11-02' })
+    expect(await open(inbox)).toBe(false)
+  })
+
   it.each(['task', 'occurrence'])('keeps a repeating child’s history when completing the parent %s', async (path) => {
     const { id, water, inbox } = await checklist(true)
     await updateTask(water, { completed_at: null })

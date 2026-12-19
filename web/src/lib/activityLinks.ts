@@ -3,10 +3,10 @@ import { isOpenActivity, servingOf } from './activities'
 import type { ProposedChange } from './assistantTypes'
 import { logicalDay, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { planAmount, tallyId } from './habitAmounts'
+import { activityRestore, planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
 import { movedEntries, planLog, planPastDay } from './habitLog'
-import { habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
+import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
 import { wins } from './hlc'
 import { nameId, occurrenceId } from './ids'
@@ -14,7 +14,7 @@ import { lineageRows } from './lineageRows'
 import type { Change } from './ops'
 import { canEditTask, membershipMap } from './sharing'
 import { withTallyLock } from './tallyLock'
-import type { Effect, Op, Task } from './types'
+import type { Effect, HabitTally, Op, Task } from './types'
 
 export type ActivityEdit = { id: string; reverse: boolean | null }
 
@@ -92,8 +92,17 @@ export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskS
   for (const [index, change] of changes.entries()) {
     const { entity, patch } = change
     const { device, series_id: activity, date } = patch
-    if (change.reviewedDays || entity !== 'habit_tally' || typeof device !== 'string' || !device.startsWith('task:')
+    if (change.reviewedDays || entity !== 'habit_tally' || typeof device !== 'string'
       || typeof activity !== 'string' || typeof date !== 'string' || patch.deleted_at) continue
+    // A direct contribution names the habit piece, even when another log already advanced it.
+    if (device.startsWith(ACTIVITY_CHECK_IN)) {
+      const record = occurrenceId(activity, date)
+      const ids = changes.filter((c) => c.entity === 'task' && (c.entityId === record || c.entityId === activity))
+      const day = ids.find((c) => c.patch.completed_at)?.entityId ?? record
+      result[index] = { ...change, reviewedDays: [{ day, ids: ids.map((c) => c.entityId) }] }
+      continue
+    }
+    if (!device.startsWith('task:')) continue
     const reviewedDays: NonNullable<ProposedChange['reviewedDays']> = []
     result[index] = { ...change, reviewedDays }
     for (const id of await checkInTargets(activity)) {
@@ -153,8 +162,9 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
       const existing = await db.tasks.get(day)
       if (existing && !allowed(existing)) continue
     }
-    if (done(rows.find((r) => r.id === day))) continue
+    const kept = done(rows.find((r) => r.id === day))
     const goal = habitGoal(series)
+    if (kept && (!goal || !device.startsWith(ACTIVITY_CHECK_IN))) continue
     if (goal) {
       const tallies = await db.habitTallies.where('series_id').anyOf(rows.filter((r) => !r.series_id).map((r) => r.id)).toArray()
       const plan = planAmount(series, rows, tallies, date, { exact: goal }, device, now, today)
@@ -276,6 +286,51 @@ export function linkTouches(ops: Op[]): LinkTouch[] {
   return [...touched.values()]
 }
 
+type Clock = { ts: number; device: string }
+const sameWrite = (a?: Clock, b?: Clock) => !!a && a.ts === b?.ts && a.device === b.device
+
+/** A remote owner or a sync repair may have supplied the completion. Never clear a later hand edit. */
+export async function withdrawActivityDay(id: string, record: Task, contributions: HabitTally[]) {
+  const clock = record._clock.completed_at
+  if (!done(record)) return []
+  // A local inverse may belong to the losing writer, or have expired altogether.
+  const before = contributions.find((t) => sameWrite(clock, t._clock.activity_restore))?.activity_restore
+  if (!before) return []
+  const series = await db.tasks.get(id)
+  if (!series || !isOpenHabit(series) || !habitGoal(series)) return []
+  const changes: Change[] = []
+  const restore = (row: Task, original: Record<string, unknown>, fields: string[]) => {
+    const patch: Record<string, unknown> = {}
+    for (const field of fields) {
+      if (field in original && sameWrite(clock, row._clock[field])) patch[field] = original[field]
+    }
+    if (Object.keys(patch).length) changes.push({ entity: 'task', entityId: row.id, patch })
+  }
+  restore(record, before.record ?? { completed_at: null, skipped: true, deleted_at: Date.now() },
+    ['due', 'completed_at', 'skipped', 'tiny', 'failed', 'deleted_at'])
+  if (before.advanced) restore(series, { due: before.due, start: before.start, deadline: before.deadline }, ['due', 'start', 'deadline'])
+  return changes
+}
+
+async function replayActivityDay(series: Task, record: Task | undefined, survivor: HabitTally, date: string, today: string): Promise<Change[]> {
+  const lineage = await lineageRows(series.id)
+  const before = survivor.activity_restore
+  const undo = record?._clock.completed_at
+  // Treating a backfill as "today" would advance an overdue series. Replay
+  // only the move that Undo reversed, leaving later reschedules alone.
+  const advance = before?.advanced && sameWrite(series._clock.due, undo) && series.due?.date === before.due?.date
+  const log = record && before && !advance
+    ? planPastDay(series, lineage, date, 'done', survivor.created_at, today)
+    : planLog(series, lineage, date, 'done', '', survivor.created_at, advance ? date : today)
+  if (!Array.isArray(log)) return []
+  const move = log.find((c) => c.entity === 'task' && c.entityId === series.id)
+  if (advance && move) {
+    for (const field of ['start', 'deadline']) if (!sameWrite(series._clock[field], undo)) delete move.patch[field]
+  }
+  return [...log, { entity: 'habit_tally', entityId: survivor.id,
+    patch: { created_at: survivor.created_at, activity_restore: activityRestore(series, record, log) } }]
+}
+
 // Two offline devices can each finish part of a day without either writing its occurrence.
 export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
   const ids = (kind: LinkTouch['entity']) => ops.filter((o) => o.entity === kind).map((o) => o.entityId)
@@ -316,7 +371,24 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
       const rows = (await db.habitTallies.where('series_id').equals(id).toArray()).filter((t) => t.date === date)
       if (rows.length < 2) continue
       const live = rows.filter((t) => !t.deleted_at && t.count > 0)
-      full = live.reduce((sum, t) => sum + t.count, 0) >= habitGoal(series)
+      full = (amountsOf(new Set([id]), live).get(date) ?? 0) >= habitGoal(series)
+      const contributions = rows.filter((t) => t.device.startsWith(ACTIVITY_CHECK_IN))
+      const surviving = contributions.filter((t) => !t.deleted_at && t.count > 0)
+      const survivor = surviving.find((t) => t.activity_restore) ?? surviving[0]
+      if (!full && record && contributions.length && contributions.every((t) => t.deleted_at)) {
+        const clear = await withdrawActivityDay(id, record, contributions)
+        if (clear.length) { changes.push(...clear); continue }
+      }
+      // A direct fill is not an independent habit check-in. Respect the same
+      // schedule as the original action and never echo a serving on repair.
+      const needsFill = full && survivor && !done(record) &&
+        live.filter((t) => !t.device.startsWith(ACTIVITY_CHECK_IN)).reduce((sum, t) => sum + t.count, 0) < habitGoal(series)
+      if (needsFill) {
+        const undone = record && contributions.some((t) => t.deleted_at && sameWrite(t._clock.deleted_at, record._clock.completed_at))
+        if (record && !undone) continue
+        changes.push(...await replayActivityDay(series, record, survivor, date, today))
+        continue
+      }
       // One device may now hold the full amount after another withdrew its step.
       restore = full && live.length === 1
     } else if (hasInstances(series, times)) {

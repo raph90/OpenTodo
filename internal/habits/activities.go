@@ -27,16 +27,7 @@ func Serving(t opsync.Entity) float64 {
 
 // ActivityTotals sums an activity's tallies per day across devices.
 func ActivityTotals(id string, tallies []opsync.Entity) map[string]float64 {
-	out := map[string]float64{}
-	for _, x := range tallies {
-		if x.Deleted() || x.String("series_id") != id || x.String("date") == "" {
-			continue
-		}
-		if c := x.Number("count"); c > 0 {
-			out[x.String("date")] += c
-		}
-	}
-	return out
+	return AmountsOf(map[string]bool{id: true}, tallies)
 }
 
 // PlanActivityLog is the twin of web planActivityLog (activities D2): the

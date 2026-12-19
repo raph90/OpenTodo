@@ -28,7 +28,7 @@ The thread draws each scheduled day of the last seven: filled for done, half fil
 - **Streaks**, on the habit's page: the current and best run of scheduled days kept; a skip keeps the chain, a failure ends it.
 - **Back on track** shows after a kept day that follows two or more misses.
 
-The numbers are worked out on each device from the habit and its days, so every device shows the same, offline too. The rules are in [Repeat rules: Habits](recurrence.md#habits).
+Offline too, [habits with a time zone](recurrence.md#habits) count toward your local day and targets, using your chosen day start. Notes stay with the original check-in.
 
 ## The year
 

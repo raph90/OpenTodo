@@ -54,6 +54,19 @@ async function open() {
 }
 
 describe('Habits on a phone', () => {
+  it('clears yesterday’s local mark on its original occurrence', async () => {
+    const date = '2026-11-11'
+    const id = await habit('Read', 'every day', date, { due: { date, time: '05:00', tz: 'Asia/Tokyo' } })
+    await completeTask(id, { today: date })
+    const r = await open()
+    await click(document.querySelector<HTMLElement>('[data-strip-day="2026-11-10"]')!)
+    await waitFor(() => ring(id)?.getAttribute('aria-pressed') === 'true', 'yesterday checked')
+    await click(ring(id)!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(id, date)))?.deleted_at, 'original occurrence cleared')
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-11-12')
+    await r.unmount()
+  })
+
   it('Check in with a thumb, and take it back with a second tap', async () => {
     const read = await habit('Read', 'every day', '2026-11-11', { evening: true })
     await habit('Run', 'every mon, wed, fri', '2026-11-11')

@@ -186,6 +186,7 @@ const (
 	kFormBrand
 	kFormIntro
 	kFormAccent
+	kActivityRestore
 )
 
 // MaxObjectiveTitle is the longest objective title in characters (plan-objectives D2).
@@ -247,6 +248,7 @@ var kindChecks = map[kind]func(raw json.RawMessage) error{
 	kFormBrand:       checkFormBrand,
 	kFormIntro:       checkFormIntro,
 	kFormAccent:      orNull(checkFormAccent),
+	kActivityRestore: orNull(checkActivityRestore),
 }
 
 // MinReminderRepeat and MaxReminderRepeat bound a repeating reminder's interval

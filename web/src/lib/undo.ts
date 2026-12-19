@@ -4,7 +4,9 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { captureCheckIns, checkInPeers, linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
+import { captureCheckIns, checkInPeers, linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withdrawActivityDay, withCompletionLock, type CheckInDays } from './activityLinks'
+import { ACTIVITY_CHECK_IN } from './habits'
+import { activityRestore } from './habitAmounts'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -463,6 +465,39 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   const sharedDays = new Set<string>()
   const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
   const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
+  // Only additions own a contribution. A correction changes its count and undoes normally.
+  const removed = new Set(logs.filter((i) => i.created).map((i) => i.entityId))
+  for (const [i, inv] of logs.entries()) {
+    const t = tallies[i]
+    if (!inv.created || !t?.date || !t.device.startsWith(ACTIVITY_CHECK_IN)) continue
+    const corrected = t.count !== inv.createdCount
+    if (corrected) {
+      sharedDays.add(t.id)
+      skipped.push((await db.tasks.get(t.series_id))?.title ?? 'a log')
+    }
+    const contributions = await db.habitTallies.where('series_id').equals(t.series_id).filter((p) =>
+      p.date === t.date && p.device.startsWith(ACTIVITY_CHECK_IN)).toArray()
+    const day = occurrenceId(t.series_id, t.date)
+    if (!corrected && !contributions.some((p) => !p.deleted_at && p.count > 0 && !removed.has(p.id))) {
+      const record = await db.tasks.get(day)
+      if (!record?._clock.completed_at || src.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(record._clock.completed_at))) continue
+      // The last support can outlive the original writer, including after a sync repair.
+      const clear = await withdrawActivityDay(t.series_id, record, contributions)
+      // A later completion owns the advance too, even if its dates did not change.
+      src = checkInPart(src, new Set([day, t.series_id]), false)
+      for (const change of clear) {
+        const row = await db.tasks.get(change.entityId)
+        src.inverse.push(change)
+        for (const field of Object.keys(change.patch)) {
+          const ck = row?._clock[field]
+          if (ck) src.clocks.push({ entity: 'task', entityId: change.entityId, field, ...ck })
+        }
+      }
+      continue
+    }
+    sharedDays.add(t.series_id)
+    sharedDays.add(day)
+  }
   const reversing = new Set(tallies.flatMap((t) => t?.device.startsWith('task:') ? [t.id] : []))
   const tracked = new Set(reversing)
   if (reversing.size) await recordedShares(entry, sharedDays, tracked)
@@ -479,6 +514,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   // and series changes with the tally, and named as skipped (PR #80 review).
   for (const [i, inv] of logs.entries()) {
     const tally = tallies[i]
+    if (sharedDays.has(inv.entityId)) continue
     if (tally?.device === TASK_CHECK_IN && tally.date && sharedDays.has(occurrenceId(tally.series_id, tally.date))) {
       sharedDays.add(tally.id)
       continue
@@ -498,8 +534,9 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     let source: string | undefined
     if (inv.entity === 'habit_tally' && typeof row?.device === 'string') {
       source = /^(?:task|check-in):(.+)$/.exec(row.device)?.[1]
-      if ((row.device.startsWith('habit:') || row.device === TASK_CHECK_IN) && typeof row.date === 'string') {
-        const series = row.device === TASK_CHECK_IN ? String(row.series_id) : row.device.slice('habit:'.length)
+      const fill = row.device === TASK_CHECK_IN
+      if ((row.device.startsWith('habit:') || fill) && typeof row.date === 'string') {
+        const series = fill ? String(row.series_id) : row.device.slice('habit:'.length)
         const day = occurrenceId(series, row.date)
         // The final day completes the series itself instead of creating an occurrence.
         source = src.clocks.some((c) => c.entity === 'task' && c.entityId === day && c.field === 'completed_at') ? day : series
@@ -565,6 +602,15 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   const clocks: AssistantUndo['clocks'] = []
   // A reversal puts back earlier values: no default reminder (default-reminders D6).
   if (batch.length) {
+    // Redo writes a new completion clock, even when it only revives the tally.
+    if (entry.undone_at) for (const t of tallies) {
+      if (!t?.date || !t.device.startsWith(ACTIVITY_CHECK_IN)) continue
+      const day = occurrenceId(t.series_id, t.date)
+      const revive = batch.find((c) => c.entity === 'habit_tally' && c.entityId === t.id && c.patch.deleted_at === null)
+      if (!revive || !batch.some((c) => c.entity === 'task' && c.entityId === day && c.patch.completed_at)) continue
+      const [series, record] = await db.tasks.bulkGet([t.series_id, day])
+      if (series) revive.patch.activity_restore = activityRestore(series, record, batch)
+    }
     await mutateMany(batch, assistant ? { origin: 'assistant', restore: true } : { restore: true })
     await refreshHabitReminders(batch)
     const fresh = new Map<string, FieldClock>()

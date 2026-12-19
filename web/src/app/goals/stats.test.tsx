@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The Stats tab, a stat's page and stats in the activity effects editor (OpenSpec change stats, 3.1-3.4).
 import 'fake-indexeddb/auto'
-import { within } from 'storybook/test'
+import { userEvent, within } from 'storybook/test'
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActivity, logActivity } from '../../lib/activityActions'
@@ -21,6 +21,7 @@ import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
 import * as stats from '../../lib/statViews'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
+import { ACTION_TOAST_MS, bulkToast } from '../bulk/toastStore'
 import { navigate, parseRoute, useRoute } from '../router'
 import { FeaturesSettings } from '../FeaturesSettings'
 import { SpaceSwitch } from '../SpaceSwitch'
@@ -429,6 +430,25 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5"
   await r.unmount()
 })
 
+it.each(['keyboard', 'touch'])('undoes removal inside Effects by %s without closing the dialog', async (input) => {
+  const stat = await createStat({ title: 'Nutrition' })
+  const id = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
+  const effect = await addStatEffect(stat, { kind: 'activity', id }, { trigger: '', amount: -3 })
+  const page = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await openEffects()
+  const dialog = within(within(document.body).getByRole('dialog', { name: 'Effects' }))
+  await click(dialog.getByRole('button', { name: 'Remove Pizza' }))
+  await waitFor(() => !q('[data-effect-remove]'), 'removed')
+  vi.setSystemTime(Date.now() + ACTION_TOAST_MS + 1)
+  const undo = await dialog.findByRole('button', { name: 'Undo' })
+  expect(document.activeElement).toBe(undo)
+  if (input === 'keyboard') await act(async () => userEvent.keyboard('{Enter}'))
+  else await act(async () => userEvent.pointer({ keys: '[TouchA]', target: undo }))
+  await waitFor(() => !!q(`[data-effect="${effect}"]`), 'restored same effect')
+  await waitFor(() => !dialog.queryByRole('button', { name: 'Undo' }), 'Undo dismissed')
+  await page.unmount()
+})
+
 it('an activity moves a stat: −3 Nutrition on Pizza, then one logged (3.4)', async () => {
   const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
   const nutrition = await createStat({ title: 'Nutrition' }, jan(20))
@@ -524,6 +544,9 @@ it('fills the measured range from a goal and shows three weeks of fading', async
   await waitFor(() => q('[data-effect-text]')?.textContent === 'Gym', 'Gym holds Strength')
   await logActivity(gym)
   await waitFor(() => !!q('[data-stat-moved]')?.textContent?.includes('Regained'), 'a workout regains strength')
+  const previous = bulkToast()?.undoId
+  await click(q('[data-effect-remove]')!)
+  await waitFor(() => !!bulkToast()?.undoId && bulkToast()?.undoId !== previous, 'global undo for a measured stat')
   await page.unmount()
 })
 

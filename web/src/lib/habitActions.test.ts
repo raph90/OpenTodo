@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDaysISO, localDate, refreshViewerZone } from './dates'
 import { platform } from './platform'
 import { habitTodayMark } from './projectHabits'
-import { checkInInstance } from './habitInstanceActions'
+import { dayProgress } from './habitDay'
+import { stripHabits } from '../app/habits/TodayStrip'
+import { checkInInstance, moveInstance } from './habitInstanceActions'
+import { instanceId } from './habitInstances'
+import { instanceReminderId, planTimesReminders } from './habitTimes'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
 import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput } from './habitActions'
@@ -16,7 +20,7 @@ import { habitsChoice, habitsEnabled, habitStats, isGraduated, keptDays, monthGr
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { occurrencesInRange } from './occurrences'
-import { applyOps, completeTask, createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
+import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { planCompletion } from './recurring'
 import { parseRule } from './recurrence'
 import { withoutArchived, todayList } from './dayLists'
@@ -337,6 +341,152 @@ describe('a target habit whose series stands past today (#2648)', () => {
 })
 
 describe('a daily habit across midnight in the viewer’s zone', () => {
+  it('checks in the due occurrence after switching to completion-relative recurrence', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+    const id = await habit('Read', 'every day', due.date)
+    await updateTask(id, { due, recurrence: 'every 3 days after completion' })
+    const result = await checkIn(id, false, { today: '2026-10-14', now: Date.UTC(2026, 9, 15, 1) })
+    expect(result?.recordId).toBe(occurrenceId(id, due.date))
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-14'))).toBeUndefined()
+    expect((await db.tasks.get(id))?.due?.date).not.toBe(due.date)
+  })
+
+  it('does not overwrite the previous target check-in on a day skipped by the spring clock change', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const due = { date: '2026-03-08', time: '04:30', tz: 'UTC' }
+    const id = await habit('Read', 'every day', due.date)
+    await updateTask(id, { due, habit_target: 3, habit_period: 'week' })
+    await checkIn(id, true, { today: '2026-03-07', now: 100 })
+    const record = occurrenceId(id, due.date)
+    expect(await db.tasks.get(record)).toMatchObject({ tiny: true, completed_at: 100 })
+    await checkIn(id, false, { today: '2026-03-08', now: 200 })
+    await uncheckToday(id, 300, '2026-03-08')
+    expect(await db.tasks.get(record)).toMatchObject({ tiny: true, completed_at: 100, deleted_at: null })
+    await setPastDay(id, due.date, 'clear', 400, '2026-03-08')
+    expect((await db.tasks.get(record))?.deleted_at).toBe(400)
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-03-09')
+  })
+
+  it('chooses Monday over an unscheduled Sunday when both land on Sunday in New York', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const due = { date: '2026-11-02', time: '04:30', tz: 'UTC' }
+    const id = await habit('Run', 'every mon', due.date)
+    await updateTask(id, { due })
+    const result = await checkIn(id, false, { today: '2026-11-01' })
+    expect(result?.recordId).toBe(occurrenceId(id, due.date))
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-11-09')
+    expect(await db.tasks.get(occurrenceId(id, '2026-11-01'))).toBeUndefined()
+  })
+
+  it('keeps a zoned record on its original viewer day after the series becomes floating', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const today = '2026-10-14'
+    const date = '2026-10-15'
+    const id = await habit('Run', 'every day', date)
+    await updateTask(id, { due: { date, time: '01:00', tz: 'UTC' } })
+    await checkIn(id, false, { today })
+    await updateTask(id, { due: { date: '2026-10-16' } })
+    const series = (await db.tasks.get(id))!
+    const rows = await lineageRows(id)
+    expect(habitTodayMark(series, rows, today)).toBe('kept')
+    expect(habitTodayMark(series, rows, date)).toBeNull()
+    expect(await checkIn(id, true, { today: date })).toBeNull()
+    expect((await db.tasks.get(occurrenceId(id, date)))?.tiny).toBe(false)
+    await uncheckToday(id, Date.now(), today)
+    expect((await db.tasks.get(occurrenceId(id, date)))?.deleted_at).toBeTruthy()
+  })
+
+  it('keeps Done and its reminders on the displayed day when an open entry moved across midnight', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const now = Date.UTC(2026, 9, 14, 12)
+    const day = '2026-10-14'
+    const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+    const times = ['19:00', '21:00']
+    const id = await habit('Read', 'every day', due.date)
+    await updateTask(id, { due, habit_times: times })
+    await mutateMany(planTimesReminders(id, due, times, 0, [], now))
+    const series = (await db.tasks.get(id))!
+    const record = occurrenceId(id, due.date)
+    const moved = { ...due, time: '12:00' }
+    await db.tasks.put({ ...series, id: record, series_id: id, occurrence_date: due.date, due: moved, habit: false, recurrence: null })
+    for (const today of [day, due.date]) await moveInstance(id, '21:00', '22:00', { today, now })
+    const result = await setPastDay(id, due.date, 'done', now + 1, due.date)
+    const reminder = (date: string) => db.reminders.get(instanceReminderId(instanceId(id, date, '21:00')))
+    expect((await reminder(day))?.deleted_at).toBeTruthy()
+    expect((await reminder(due.date))?.deleted_at).toBeNull()
+    expect((await db.habitInstances.toArray()).filter((r) => r.outcome === 'done').map((r) => r.date)).toEqual([day, day])
+    expect(habitTodayMark(series, await lineageRows(id), day)).toBe('kept')
+    await undoBatch(result!.entry!.id)
+    expect(await db.tasks.get(record)).toMatchObject({ due: moved, completed_at: null })
+  })
+
+  it('clears the displayed day’s instances and moved reminder, not the stored date’s', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const now = Date.UTC(2026, 9, 14, 12)
+    const day = '2026-10-14'
+    const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+    const times = ['19:00', '21:00']
+    const id = await habit('Read', 'every day', due.date)
+    await updateTask(id, { due, habit_times: times })
+    await mutateMany(planTimesReminders(id, due, times, 0, [], now))
+    const reminder = (date: string) => db.reminders.get(instanceReminderId(instanceId(id, date, '21:00')))
+    for (const today of [day, due.date]) {
+      await checkInInstance(id, '19:00', false, { today, now })
+      await moveInstance(id, '21:00', '22:00', { today, now })
+      expect((await reminder(today))?.fire_at).toBeGreaterThan(now)
+    }
+    await checkIn(id, false, { today: day, now })
+    await setPastDay(id, due.date, 'clear', now + 1, due.date)
+    expect((await db.tasks.get(occurrenceId(id, due.date)))?.deleted_at).toBeTruthy()
+    expect((await db.habitInstances.toArray()).filter((r) => !r.deleted_at).map((r) => r.date)).toEqual([due.date, due.date])
+    expect((await reminder(day))?.deleted_at).toBeTruthy()
+    expect((await reminder(due.date))?.deleted_at).toBeNull()
+  })
+
+  it('keeps the original occurrence across the New York spring clock change', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const today = '2026-03-07'
+    const due = { date: '2026-03-08', time: '04:30', tz: 'UTC' }
+    const id = await habit('Read', 'every day', due.date)
+    await updateTask(id, { due })
+    await checkIn(id, false, { today })
+    const series = (await db.tasks.get(id))!
+    const rows = await lineageRows(id)
+    expect(series.due?.date).toBe('2026-03-09')
+    expect(checkStateOf(series, rows, today)).toBe('kept')
+    expect(habitTodayMark(series, rows, '2026-03-08')).toBeNull()
+    await uncheckToday(id, Date.now(), today)
+    expect((await db.tasks.get(id))?.due).toEqual(due)
+    expect((await db.tasks.get(occurrenceId(id, due.date)))?.deleted_at).toBeTruthy()
+  })
+
+  it.each([
+    { period: 'week', today: '2026-10-18' },
+    { period: 'month', today: '2026-10-31' },
+  ] as const)('counts a late New York check-in in this $period only', async ({ period, today }) => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const date = addDaysISO(today, 1)
+    const id = await habit('Run', 'every day', date)
+    await updateTask(id, { due: { date, time: '01:00', tz: 'UTC' }, habit_target: 2, habit_period: period })
+    await checkIn(id, false, { today })
+    const series = (await db.tasks.get(id))!
+    const rows = await lineageRows(id)
+    expect(habitStats(series, rows, today)?.kept).toBe(1)
+    expect(targetThread(series, rows, today)?.count).toBe(1)
+    expect(targetThread(series, rows, date)?.count).toBe(0)
+    expect(dayProgress([series], () => rows, today, today)).toEqual({ kept: 1, due: 1 })
+    expect(stripHabits(await db.tasks.toArray(), today)[0]?.kept).toBe(true)
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
     refreshViewerZone()
