@@ -7,7 +7,7 @@
 
 ## 2. Overdue habits (9847db84)
 
-- [ ] 2.1 Reproduce mismatched dates for plain and amount goals in Go tests. Use the activity date in reverse planning. Check `go test ./internal/habits ./internal/agenttools -run 'Overdue|ActivityLink'` and update the changelog and fork table.
+- [x] 2.1 Reproduce mismatched dates for plain and amount goals in Go tests. Use the activity date in reverse planning. Check `go test ./internal/habits ./internal/agenttools -run 'Overdue|ActivityLink'` and update the changelog and fork table.
 
 ## 3. Draft state (7ce33f4b)
 

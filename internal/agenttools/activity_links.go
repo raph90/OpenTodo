@@ -195,11 +195,8 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 			continue
 		}
 		now := stamp()
-		var writes []habits.Write
-		if goal := habits.Goal(t); goal > 0 {
-			writes, _, err = habits.PlanAmount(id, t, d.snap.tasks, d.tallies, date, 0, &goal, device, now, today)
-		} else {
-			writes, err = habits.PlanLog(id, t, d.snap.tasks, date, habits.LogDone, "", now, today)
+		writes, err := habits.PlanActivityCheckIn(id, t, d.snap.tasks, d.tallies, date, device, now, today)
+		if habits.Goal(t) <= 0 {
 			if errors.Is(err, habits.ErrNotADay) {
 				patch := opsync.HabitRecordFields(t, piece, date, now)
 				patch["completed_at"] = raw(now)

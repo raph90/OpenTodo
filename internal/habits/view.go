@@ -278,6 +278,10 @@ type Write struct {
 // record. note "" leaves a record's note as it is. Nothing to write returns no
 // writes and no error.
 func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64, today string) ([]Write, error) {
+	return planLog(id, row, tasks, date, state, note, now, today, false)
+}
+
+func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64, today string, linked bool) ([]Write, error) {
 	if !IsOpen(row) {
 		return nil, ErrNotAHabit
 	}
@@ -288,10 +292,10 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		return nil, ErrFuture
 	}
 	due := dueDate(row)
-	if due != "" && (date == due || (date == today && due < today)) && state != LogClear {
+	if due != "" && (date == due || (!linked && date == today && due < today)) && state != LogClear {
 		return planCurrent(id, row, tasks, state, note, now, today)
 	}
-	extra := date == today && date < due && (state == LogDone || state == LogTiny)
+	extra := date == today && (date < due || linked) && (state == LogDone || state == LogTiny)
 	if !extra {
 		days := Days(id, row, tasks, date, date, today)
 		if len(days) != 1 || !Editable(days[0], today) {

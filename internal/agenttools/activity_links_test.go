@@ -128,6 +128,31 @@ func TestLinkedHabitExclusions(t *testing.T) {
 	}
 }
 
+func TestOverdueActivityLink(t *testing.T) {
+	f := activityFixture(t)
+	for _, id := range []string{"plain", "amount"} {
+		fields := map[string]any{"habit": true, "recurrence": "every day", "due": map[string]string{"date": "2026-10-11"}}
+		if id == "amount" {
+			fields["habit_amount"] = 2
+		}
+		f.task("u1", id, id, fields)
+		f.put("u1", "effect", id+"-link", map[string]any{"source_kind": "habit", "source_id": id, "target_kind": "activity", "target_id": "choc", "trigger": "check_in"})
+	}
+	f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "choc"})
+	for _, id := range []string{"plain", "amount"} {
+		for _, date := range []string{"2026-10-11", "2026-10-12"} {
+			row, err := f.sync.Get(t.Context(), "u1", "task", opsync.OccurrenceID(id, date))
+			if err != nil || (row.Number("completed_at") > 0) != (date == "2026-10-12") {
+				t.Errorf("%s on %s: completed_at=%v, err=%v", id, date, row.Number("completed_at"), err)
+			}
+		}
+	}
+	rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil || habits.ActivityTotals("amount", rows)["2026-10-12"] != 2 {
+		t.Fatalf("amount totals: %v, err=%v", habits.ActivityTotals("amount", rows), err)
+	}
+}
+
 func TestTaskActivityLinksShareDailyProgress(t *testing.T) {
 	f := activityFixture(t)
 	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
