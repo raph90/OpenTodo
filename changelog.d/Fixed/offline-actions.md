@@ -1,0 +1,1 @@
+- **Undo in Effects.** Restore a removed effect by keyboard or touch without closing the dialog.
