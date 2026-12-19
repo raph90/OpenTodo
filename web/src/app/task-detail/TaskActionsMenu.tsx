@@ -8,7 +8,7 @@ import { keysOf } from '../../lib/shortcuts'
 import { openHelp } from '../../lib/helpRequest'
 import { originRemovedUndoable } from '../../lib/undoActions'
 import { t } from '../../lib/i18n'
-import { Icon, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
+import { afterOverlayPops, Icon, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { requestAttach } from './attachRequest'
@@ -49,7 +49,12 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }
       {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => navigate({ view: 'task', id: task.id })} />}
       {/* What links with the task (notes-graph D3), offered while something does. */}
       {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id)} data-show-connections />}
-      {projectLink && <MenuItem label={t('Open project')} icon="folder" description={projectLink.label} onSelect={projectLink.onClick} />}
+      {projectLink && <MenuItem label={t('Open project')} icon="folder" description={projectLink.label} onSelect={() => {
+        // Let the menu release its history marker before Back reads the task's entry.
+        requestAnimationFrame(() => {
+          if (!afterOverlayPops(projectLink.onClick)) projectLink.onClick()
+        })
+      }} />}
       {parent && !parent.deleted_at && <MenuItem label={t('Open parent task')} icon="corner-down-right"
         description={page ? parent.title || t('Untitled') : undefined} onSelect={() => onOpen?.(parent.id)} />}
       {series && <MenuItem label={t('Open recurring task')} icon="repeat" onSelect={() => onOpen?.(series.id)} />}
