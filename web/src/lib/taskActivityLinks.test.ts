@@ -289,6 +289,53 @@ it.each([true, false])('undoes a rename only with its own contributor (rename fi
   }
 })
 
+async function sharedReschedule(interveningDate?: string) {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const complete = (entityId: string) => linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+  const a = (await applyChanges(await complete(task)))!.id
+  if (interveningDate) await updateTask(habit, { due: { date: interveningDate } })
+  const second = await complete(other)
+  second.push({ entity: 'task', entityId: habit, patch: { due: { date: '2026-10-16' } } })
+  return [a, (await applyChanges(second))!.id]
+}
+
+it.each([true, false])('keeps an explicit reschedule separate from the shared advance (undo reschedule first: %s)', async (rescheduleFirst) => {
+  const [a, b] = await sharedReschedule()
+  const check = async (date: string) => {
+    expect((await db.tasks.get(habit))?.due?.date).toBe(date)
+    expect(!!(await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBe(date !== today)
+  }
+  const [first, last] = rescheduleFirst ? [b, a] : [a, b]
+  for (const [redoFirst, redoLast] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(rescheduleFirst ? '2026-10-13' : '2026-10-16')
+    await undoBatch(last)
+    await check(today)
+    await redoBatch(redoFirst)
+    await check(redoFirst === a ? '2026-10-13' : '2026-10-16')
+    await redoBatch(redoLast)
+    await check('2026-10-16')
+  }
+  await undoBatch(b)
+  await check('2026-10-13')
+  await undoBatch(a)
+  await check(today)
+})
+
+it('keeps a hand edit between a generated advance and another contributor’s reschedule', async () => {
+  const [a, b] = await sharedReschedule('2026-10-15')
+  await undoBatch(a)
+  await undoBatch(b)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-15')
+  await redoBatch(a)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-15')
+  await redoBatch(b)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-16')
+})
+
 it.each(['binary', 'amount', 'timed', 'rescheduled', 'terminal'])('shares a %s check-in across reviewed assistant batches', async (kind) => {
   const other = await createTask({ title: 'Walk home' })
   await attach(other)

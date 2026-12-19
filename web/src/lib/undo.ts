@@ -155,14 +155,15 @@ function checkInPart(src: Reversal, ids: ReadonlySet<string>, include: boolean):
   const keep = (id: string, entity: string, field: string) =>
     (ids.has(id) && (entity !== 'task' || checkInFields.has(field))) === include
   const inverse = src.inverse.flatMap((i) => {
-    if (!ids.has(i.entityId) || i.entity !== 'task') return ids.has(i.entityId) === include ? [i] : []
+    if (i.direct || !ids.has(i.entityId)) return include ? [] : [i]
+    if (i.entity !== 'task') return include ? [i] : []
     const fields = Object.keys(i.patch).filter((f) => keep(i.entityId, i.entity, f))
     if (!fields.length) return []
     const patch = Object.fromEntries(fields.map((f) => [f, i.patch[f]]))
     const prev = Object.fromEntries(Object.entries(i.prev ?? {}).filter(([f]) => fields.includes(f)))
     return [{ ...i, patch, prev }]
   })
-  return { inverse, clocks: src.clocks.filter((c) => keep(c.entityId, c.entity, c.field)) }
+  return { inverse, clocks: src.clocks.filter((c) => c.direct ? !include : keep(c.entityId, c.entity, c.field)) }
 }
 
 // A later task skips an already checked day. Keep the original inverse on each contributor
@@ -181,8 +182,28 @@ async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]
     const group = peer?.checkIns?.find((c) => c.day === day)
     if (!peer || !group) continue
     checkIns.push(group)
-    const shared = checkInPart(peer, new Set(group.ids), true)
-    entry.inverse.push(...shared.inverse)
+    const members = new Set(group.ids)
+    const shared = checkInPart(peer, members, true)
+    // This batch did not generate the check-in. Its own edits must be
+    // reversible even if another contributor still needs the same field.
+    for (const i of entry.inverse) if (i.entity === 'task' && members.has(i.entityId)) i.direct = true
+    for (const c of entry.clocks) if (c.entity === 'task' && members.has(c.entityId)) c.direct = true
+    for (const i of shared.inverse) {
+      if (i.entity !== 'task') continue
+      const own = entry.inverse.find((d) => d.direct && d.entityId === i.entityId)
+      if (!own) continue
+      for (const f of Object.keys(i.patch)) {
+        if (!(f in own.patch)) continue
+        const generated = shared.clocks.find((c) => c.entityId === i.entityId && c.field === f)
+        // An intervening edit broke the chain: only restore that edit.
+        if (!generated || !own.prev?.[f] || stamp(own.prev[f]) !== stamp(generated)) {
+          delete i.patch[f]
+          delete i.prev?.[f]
+          shared.clocks = shared.clocks.filter((c) => c !== generated)
+        }
+      }
+    }
+    entry.inverse.push(...shared.inverse.filter((i) => Object.keys(i.patch).length))
     entry.clocks.push(...shared.clocks)
   }
   if (checkIns.length) entry.checkIns = checkIns
@@ -377,9 +398,9 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       return { restored: 0, skipped: [(await db.tasks.get(tally.series_id))?.title ?? 'a log'], back: { inverse: [], clocks: [] } }
     }
   }
-  for (const inv of src.inverse) if (inv.prev) for (const [f, ck] of Object.entries(inv.prev)) allow(inv.entity, inv.entityId, f, ck)
-  for (const c of src.clocks) allow(c.entity, c.entityId, c.field, c)
   const remaining = sharedDays.size ? checkInPart(src, sharedDays, false) : src
+  for (const inv of remaining.inverse) if (inv.prev) for (const [f, ck] of Object.entries(inv.prev)) allow(inv.entity, inv.entityId, f, ck)
+  for (const c of remaining.clocks) allow(c.entity, c.entityId, c.field, c)
   for (const inv of remaining.inverse) {
     const row = (await tableOf(inv.entity as Entity).get(inv.entityId)) as (Record<string, unknown> & { _clock?: Record<string, { ts: number; device: string }> }) | undefined
     if (inv.entity === 'habit_instance' && row && sharedDays.has(occurrenceId(String(row.series_id), String(row.date)))) continue
@@ -425,20 +446,29 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const keepStopped = inv.entity === 'time_entry' && inv.patch.ended_at === null && !!row && await runsAnother(row)
       for (const [f, v] of Object.entries(inv.patch)) {
         if (keepStopped && f === 'ended_at') continue
-        const applied = src.clocks.find((c) => c.entityId === inv.entityId && c.entity === inv.entity && c.field === f)
+        const other = inv.entity === 'task' && entry.checkIns && remaining.inverse.find((i) =>
+          i.entityId === inv.entityId && i.entity === inv.entity && !!i.direct !== !!inv.direct && f in i.patch)
+        const applied = remaining.clocks.find((c) => c.entityId === inv.entityId && c.entity === inv.entity && c.field === f && (!other || c.direct))
         const ck = row?._clock?.[f]
         if (!row || !applied || !ck || ck.ts !== applied.ts || ck.device !== applied.device) {
           skippedHere = true
           continue
         }
-        now[f] = norm(readField(row, f))
-        patch[f] = v
+        // Undo the direct edit before the advance; Redo in reverse order.
+        // Keep both steps for peers, but write only the final value.
+        if (other && !!inv.direct === !!entry.undone_at) {
+          now[f] = other.patch[f]
+          patch[f] = v
+        } else {
+          now[f] = norm(readField(row, f))
+          if (!other) patch[f] = v
+        }
       }
     }
     if (skippedHere && inv.entity !== 'review' && !inv.followUp) skipped.push(String(row?.title ?? row?.name ?? `a ${inv.entity}`))
-    if (Object.keys(patch).length) {
-      batch.push({ entity: inv.entity as Entity, entityId: inv.entityId, patch })
-      back.push({ entity: inv.entity, entityId: inv.entityId, patch: now, ...(inv.followUp ? { followUp: true } : {}), ...(inv.open ? { open: true } : {}) })
+    if (Object.keys(patch).length) batch.push({ entity: inv.entity as Entity, entityId: inv.entityId, patch })
+    if (Object.keys(now).length) {
+      back.push({ entity: inv.entity, entityId: inv.entityId, patch: now, ...(inv.direct ? { direct: true } : {}), ...(inv.followUp ? { followUp: true } : {}), ...(inv.open ? { open: true } : {}) })
     }
     if (inv.followUp && Object.keys(patch).length) followUps++
   }
@@ -449,11 +479,13 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     await mutateMany(batch, assistant ? { origin: 'assistant', restore: true } : { restore: true })
     await refreshHabitReminders(batch)
     const fresh = new Map<string, FieldClock>()
-    for (const c of batch) {
-      const r = (await tableOf(c.entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
+    for (const c of back) {
+      const r = (await tableOf(c.entity as Entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
       for (const f of Object.keys(c.patch)) {
         const ck = r?._clock?.[f]
-        if (ck) { clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device }); fresh.set(clockKey(c.entity, c.entityId, f), ck) }
+        if (!ck) continue
+        clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device, ...(c.direct ? { direct: true } : {}) })
+        fresh.set(clockKey(c.entity, c.entityId, f), ck)
       }
     }
     // The opposite direction, stored for the next reversal, expects each field at the clock

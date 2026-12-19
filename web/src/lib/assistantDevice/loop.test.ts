@@ -173,6 +173,25 @@ it('keeps review edits on a generated occurrence and its mixed series without ex
   expect(changes.find((c) => c.patch.series_id === habit)?.patch.title).toBe('Morning walk')
 })
 
+it.each([false, true])('applies a new direct date over the generated habit date (review edit: %s)', async (edit) => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const first = await run([{ stop: 'end_turn' }], { open_proposal: [{ entity: 'task', entityId: 'a', patch: { completed_at: NOW } }] })
+  const review = await reviewChangeSet(first.events.find((e) => e.type === 'changeset')!.items)
+  const prior = edit ? await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { due: '2026-10-16' }) : review
+  const args = JSON.stringify({ ids: [habit], due: { date: '2026-10-17' } })
+  const next = await run([{ stop: 'tool_use', toolCalls: [{ id: 'c', name: 'schedule_tasks', args }] }, { stop: 'end_turn' }],
+    { open_proposal: prior.items.map((i) => i.change) })
+  expect(next.seen.results[0][0].isError).toBe(false)
+  const changes = next.events.find((e) => e.type === 'changeset')!.items
+  expect(changes.find((c) => c.entityId === habit)?.patch.due).toEqual({ date: '2026-10-17' })
+  const later = await run([{ stop: 'end_turn' }], { open_proposal: changes })
+  await applyChanges(later.events.find((e) => e.type === 'changeset')!.items)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-17')
+})
+
 it('counts the linked serving against the proposal limit', async () => {
   const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
   await mutateMany([taskActivityEdit('a', activity, 'u1')])
