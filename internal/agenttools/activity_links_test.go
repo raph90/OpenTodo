@@ -4,8 +4,32 @@ import (
 	"testing"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
+	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
+
+func TestSplitTaskActivityLink(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "walk", "Walk", map[string]any{"recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.put("u1", "effect", "link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+	from := opsync.SplitFrom{Series: "walk", Date: "2026-10-13"}
+	piece := opsync.PieceID(from.Series, from.Date)
+	cs := ChangeSet{{Entity: "task", EntityID: piece, Create: true, Patch: opsync.Entity{"split_from": raw(from), "recurrence": raw("every day"), "created_at": raw(1000)}}}
+	plan, err := f.reg.LinkedCompletions(t.Context(), agent("u1"), cs)
+	if err != nil || len(plan) != 1 {
+		t.Fatalf("split: %v, %v", plan, err)
+	}
+	link := plan[0]
+	fields := opsync.Entity(link.Patch)
+	if link.Entity != "effect" || !link.Create || link.EntityID != ids.NameID("task-activity", "u1:"+piece) ||
+		fields.String("source_id") != piece || fields.String("target_id") != "choc" {
+		t.Fatalf("wrong copy: %v", link)
+	}
+	f.put("u1", "effect", "link", map[string]any{"deleted_at": 1})
+	if plan, err := f.reg.LinkedCompletions(t.Context(), agent("u1"), cs); err != nil || len(plan) != 0 {
+		t.Fatalf("removed link copied: %v, %v", plan, err)
+	}
+}
 
 func TestDeletedHabitActivityLink(t *testing.T) {
 	f := activityFixture(t)
