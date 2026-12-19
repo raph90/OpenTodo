@@ -1,6 +1,6 @@
 import { rememberGoalsTab, usePreferredGoalsTab, type GoalsTab } from '../../lib/goalsTab'
 import { t } from '../../lib/i18n'
-import { navigate } from '../router'
+import { currentRoute, goalsListTab, navigate } from '../router'
 
 export const goalsTabs = () => [
   { id: 'stats', label: t('Stats') },
@@ -14,6 +14,7 @@ export function useGoalsTab(routeTab?: GoalsTab): GoalsTab {
 }
 
 export function selectGoalsTab(next: GoalsTab, go: typeof navigate = navigate) {
+  if (goalsListTab(currentRoute()) === next) return
   go(next === 'goals' ? { view: 'goals', entryTab: next } : { view: 'goals', tab: next },
     { onNavigate: () => rememberGoalsTab(next) })
 }

@@ -8,7 +8,7 @@ import { applyAppearance, readAppearance } from '../lib/appearance'
 import { db, setMeta } from '../lib/db'
 import { publishEncryption } from '../lib/e2ee'
 import { applyOps, completeTask, createTask, resetDeviceId } from '../lib/ops'
-import { navigate } from './router'
+import { currentRoute, navigate } from './router'
 import { frameState, isFramed, reportChrome, requestFrameSetting, setFrameActions } from './nativeFrame'
 import { render, waitFor } from '../ui/test-utils'
 import { pushOverlay } from '../ui'
@@ -50,6 +50,54 @@ afterEach(() => {
 })
 
 describe('the channel host', () => {
+  it('gives the iPhone stack distinct lists for Stats and Goals at the same address', async () => {
+    asShell(['surfaces', 'frame'])
+    window.opentodoShell!.platform = 'ios'
+    navigate({ view: 'today' })
+    navigate({ view: 'goals', entryTab: 'stats' }, { replace: true })
+    const r = await render(<ShellChannelGate />)
+    const reports = () => sent.filter((m) => m.name === 'navigated')
+      .map((m) => m.data as { route: string; step?: string; painted: boolean })
+    const painted = async (route: string) => {
+      await waitFor(() => reports().at(-1)?.route === route && !!reports().at(-1)?.painted, `${route} painted`)
+      expect(location.pathname).toBe('/goals')
+    }
+    await painted('/goals/stats')
+    for (const entryTab of ['goals', 'stats', 'goals'] as const) {
+      await act(async () => navigate({ view: 'goals', entryTab }))
+      await painted(entryTab === 'stats' ? '/goals/stats' : '/goals')
+    }
+    for (const [id, route] of ['/goals/stats', '/goals', '/goals/stats'].entries()) {
+      fromShell({ id: `swipe${id}`, kind: 'intent', name: 'back' })
+      await painted(route)
+    }
+    expect(reports().map(({ step, painted }) => [step, painted])).toEqual(
+      ['replace', 'push', 'push', 'push', 'pop', 'pop', 'pop'].flatMap((step) => [[step, false], [undefined, true]]),
+    )
+    expect(currentRoute()).toEqual({ view: 'goals', entryTab: 'stats' })
+    await r.unmount()
+  })
+
+  it.each([
+    { tab: 'stats', options: {} },
+    { tab: 'measures', options: { replace: true } },
+  ] as const)('replaces the shared Goals address with the explicit $tab address for the same list', async ({ tab, options }) => {
+    asShell(['surfaces', 'frame'])
+    navigate({ view: 'today' })
+    navigate({ view: 'goals', entryTab: tab })
+    expect(currentRoute()).toEqual({ view: 'goals', entryTab: tab })
+    const r = await render(<ShellChannelGate />)
+    await waitFor(() => events().includes('ready'), 'ready')
+    const length = history.length
+    const route = `/goals/${tab}`
+    await act(async () => fromShell({ id: tab, kind: 'intent', name: 'navigate', args: { route, ...options } }))
+    await waitFor(() => location.pathname === route, 'explicit shell address')
+    expect(history.length).toBe(length)
+    await act(async () => history.back())
+    await waitFor(() => location.pathname === '/today', 'one Back leaves the list')
+    await r.unmount()
+  })
+
   it('loads nothing outside a shell with surfaces and a schema', async () => {
     for (const [caps, schema] of [[['widgets'], 1], [['surfaces'], null]] as const) {
       asShell([...caps], schema)

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import css from '../index.css?raw'
 import { canTransitionPage, installPageTransitions, navDirection, routeDepth, showRouteChange } from './pageTransition'
 import { setFrameState } from './nativeFrame'
-import { navigate, setRouteShow, type Route } from './router'
+import { currentRoute, navigate, setRouteShow, type Route } from './router'
 import { installShortcutDispatcher } from './shortcuts/dispatch'
 
 const r = (x: Route) => x
@@ -54,6 +54,19 @@ describe('showing a route change', () => {
     document.body.innerHTML = ''
     vi.unstubAllGlobals()
     setRouteShow(null)
+  })
+
+  it('skips the transition out of Settings on a second Back between Goals entries', async () => {
+    navigate({ view: 'today' })
+    navigate({ view: 'goals', entryTab: 'stats' })
+    navigate({ view: 'goals', entryTab: 'goals' })
+    navigate({ view: 'settings' })
+    setRouteShow(showRouteChange)
+    history.back()
+    await vi.waitFor(() => expect(calls).toEqual(['back']))
+    history.back()
+    await vi.waitFor(() => expect(currentRoute()).toEqual({ view: 'goals', entryTab: 'stats' }))
+    await vi.waitFor(() => expect(document.documentElement.dataset.nav).toBeUndefined())
   })
 
   it('runs in a view transition with its direction, and clears it once the transition ends', async () => {

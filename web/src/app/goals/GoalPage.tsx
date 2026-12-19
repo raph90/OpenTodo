@@ -14,9 +14,9 @@ import { formatMeasure, goalHistory, isHabitNumber, statIdOf } from '../../lib/m
 import { goalTasks, metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
-import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select, TruncatedText } from '../../ui'
+import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
 import { act } from '../actionError'
-import { navigate } from '../router'
+import { currentRoute, navigate } from '../router'
 import { useToday } from '../useViews'
 import { GoalCalculation } from './GoalCalculation'
 import { GoalTitle } from './GoalTitle'
@@ -84,7 +84,8 @@ export function GoalPage({ id }: { id: string }) {
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
       <PageHeader
-        title={goal.icon ? <><CatalogueIcon name={goal.icon} className="me-2" /><TruncatedText text={goal.title} className="min-w-0" /></> : goal.title}
+        title={goal.title}
+        leading={goal.icon && <CatalogueIcon name={goal.icon} />}
         meta={goalDates(goal)}
         actions={(
           <div className="flex items-center gap-2">
@@ -95,7 +96,10 @@ export function GoalPage({ id }: { id: string }) {
             <Button size="sm" variant="ghost" onClick={() => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() }))}>
               {goal.done_at ? t('Reopen') : t('Mark done')}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => act(deleteGoal(goal.id).then(() => navigate({ view: 'goals', entryTab: 'goals' })))}>{t('Delete')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => act(deleteGoal(goal.id).then(() => {
+              const route = currentRoute()
+              if (route.view === 'goals' && route.id === goal.id) navigate({ view: 'goals', entryTab: 'goals' })
+            }))}>{t('Delete')}</Button>
           </div>
         )}
       />

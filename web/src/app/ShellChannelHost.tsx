@@ -34,7 +34,7 @@ import { shellTitlesEnabled } from '../lib/shellPublish'
 import { nativeTheme, probeRoles } from '../lib/theme/nativeRoles'
 import { frameActions, setFrameOut, setFrameState } from './nativeFrame'
 import { routeDepth } from './pageTransition'
-import { navigate, parseRoute, routePath, routeStep, useRoute } from './router'
+import { goalsListTab, navigate, parseRoute, routePath, routeStep, useRoute } from './router'
 import { shellCounts, useTabCounts } from './tabCounts'
 import { useToday } from './useViews'
 import { launchOpens, launchPending, launchRoute } from './startView'
@@ -291,6 +291,9 @@ export default function ShellChannelHost() {
   const secret = useRef(enc.enabled)
   useLayoutEffect(() => { secret.current = enc.enabled })
   const path = routePath(route)
+  // Native stacks identify screens by route. The browser can keep /goals for all three lists.
+  const tab = goalsListTab(route)
+  const framePath = tab && tab !== 'goals' ? routePath({ view: 'goals', tab }) : path
   // The route is a list the `list` view draws (native-lists-android D5): a project only in its List layout.
   // A project's `navigated` waits for its layout, so a board never says it is a list for a moment.
   const projectId = route.view === 'project' ? route.id : null
@@ -319,7 +322,8 @@ export default function ShellChannelHost() {
     const send = (painted: boolean) => {
       const opens = launchOpens(path, launch.current)
       resend.current = painted ? { launch: opens, send: () => send(true) } : null
-      channel.event('navigated', { route: path, ...(document.title && !secret.current ? { title: document.title } : {}), canGoBack: history.length > 1, depth: routeDepth(parseRoute(path)), step, painted, ...withLaunch(opens), ...(isList ? { list: true } : {}) })
+      // Paint and launch updates describe the same entry. Replaying a pop can skip earlier visits.
+      channel.event('navigated', { route: framePath, ...(document.title && !secret.current ? { title: document.title } : {}), canGoBack: history.length > 1, depth: routeDepth(parseRoute(path)), ...(painted ? {} : { step }), painted, ...withLaunch(opens), ...(isList ? { list: true } : {}) })
     }
     let live = true
     const go = () => {
@@ -335,7 +339,7 @@ export default function ShellChannelHost() {
       else go()
     }, 0)
     return () => { live = false; clearTimeout(id); cancelAnimationFrame(frame); resend.current = null }
-  }, [channel, path, isList, layoutKnown])
+  }, [channel, path, framePath, isList, layoutKnown])
 
   useEffect(() => {
     if (channel && upgrade === 'release') channel.event('server-upgraded')

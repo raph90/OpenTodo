@@ -10,6 +10,7 @@ import { occurrenceId } from '../../lib/ids'
 import { addDaysISO, setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { createGoal, setGoalLink } from '../../lib/goalActions'
+import * as goalActions from '../../lib/goalActions'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
@@ -24,6 +25,7 @@ import { navigate, parseRoute, useRoute } from '../router'
 import { FeaturesSettings } from '../FeaturesSettings'
 import { SpaceSwitch } from '../SpaceSwitch'
 import GoalsScreen from './GoalsScreen'
+import { selectGoalsTab } from './goalsTabs'
 import { GoalTrackerStrip } from './GoalTrackers'
 import { storedPeriod } from './MeasuresTab'
 import { StatForm } from './StatForm'
@@ -175,6 +177,61 @@ function RoutedGoals() {
   return route.view === 'goals' ? <GoalsScreen {...route} /> : null
 }
 
+it.each([
+  ['goals', 'goal', 'stats'],
+  ['measures', 'measure', 'stats'],
+  ['stats', 'stat', 'goals'],
+] as const)('does not reopen an empty form on Forward to %s', async (tab, kind, initial) => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals', entryTab: initial })
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q(`[data-segment="${tab}"]`), 'tab control')
+  await click(q(`[data-segment="${tab}"]`)!)
+  await click(q(`[data-new-${kind}]`)!)
+  expect(q(`[data-${kind}-form]`)).not.toBeNull()
+  await act(async () => history.back())
+  await waitFor(() => !!q(`[data-${initial}-page]`), 'Back to list')
+  await act(async () => history.forward())
+  await waitFor(() => !!q(`[data-${tab}-page]`), 'Forward to list')
+  expect(q(`[data-${kind}-form]`)).toBeNull()
+  await r.unmount()
+})
+
+it('keeps a new stat draft when an earlier goal save finishes', async () => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals', entryTab: 'stats' })
+  const r = await render(<RoutedGoals />)
+  let finish!: (id: string) => void
+  const pending = new Promise<string>((resolve) => { finish = resolve })
+  const save = vi.spyOn(goalActions, 'createGoal').mockReturnValueOnce(pending)
+  await waitFor(() => !!q('[data-segment="goals"]'), 'Goals tab')
+  await click(q('[data-segment="goals"]')!)
+  await click(q('[data-new-goal]')!)
+  await type(q<HTMLInputElement>('[data-goal-title]')!, 'Read')
+  await click(q('[data-goal-save]')!)
+  expect(save).toHaveBeenCalledOnce()
+  await act(async () => history.back())
+  await waitFor(() => !!q('[data-new-stat]'), 'Back to Stats')
+  await click(q('[data-new-stat]')!)
+  await type(q<HTMLInputElement>('[data-stat-title]')!, 'Energy')
+  await act(async () => { finish('goal'); await pending })
+  expect(q<HTMLInputElement>('[data-stat-title]')?.value).toBe('Energy')
+  await r.unmount()
+})
+
+it('keeps the initial Stats tab on Back to /goals/', async () => {
+  history.replaceState(null, '', '/goals/')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q('[data-stats-page]'), 'initial Stats')
+  await click(q('[data-segment="measures"]')!)
+  await act(async () => history.back())
+  await waitFor(() => location.pathname === '/goals/', 'Back')
+  expect(q('[data-stats-page]')).not.toBeNull()
+  expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+  await r.unmount()
+})
+
 it('restores the initial Stats tab on Back without replacing the last choice', async () => {
   navigate({ view: 'today' })
   navigate({ view: 'goals' })
@@ -186,6 +243,22 @@ it('restores the initial Stats tab on Back without replacing the last choice', a
   await waitFor(() => location.pathname === '/goals', 'Back')
   expect(q('[data-stats-page]')).not.toBeNull()
   expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+  await r.unmount()
+})
+
+it('reads another window’s saved tab on a fresh visit but not on Back', async () => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals' })
+  const r = await render(<RoutedGoals />)
+  await waitFor(() => !!q('[data-stats-page]'), 'initial Stats')
+  await click(q('[data-segment="goals"]')!)
+  await act(async () => navigate({ view: 'today' }))
+  localStorage.setItem('ot.goals.tab', 'measures')
+  await act(async () => history.back())
+  await waitFor(() => !!q('[data-goals-page]'), 'previous Goals entry')
+  await act(async () => navigate({ view: 'today' }))
+  await act(async () => navigate({ view: 'goals' }))
+  await waitFor(() => !!q('[data-measures-page]'), 'another window’s choice')
   await r.unmount()
 })
 
@@ -205,6 +278,32 @@ it('keeps a Goals selection in memory when storage refuses writes', async () => 
     await waitFor(() => !!q('[data-goals-page]'), 'Goals on a fresh visit')
     await again.unmount()
   } finally { write.mockRestore() }
+})
+
+it('honours an explicit Measures tab on a copied Goals entry', () => {
+  const entry = { view: 'goals', entryTab: 'goals' } as const
+  navigate(entry)
+  navigate({ ...entry, tab: 'measures' })
+  expect(location.pathname).toBe('/goals/measures')
+})
+
+it('does not leave Stats if deletion finishes after Back', async () => {
+  const id = await createGoal({ title: 'Read', start_date: null, target_date: null })
+  navigate({ view: 'goals', tab: 'stats' })
+  navigate({ view: 'goals', id })
+  const r = await render(<RoutedGoals />)
+  let finish!: () => void
+  const pending = new Promise<void>((resolve) => { finish = resolve })
+  const deletion = vi.spyOn(goalActions, 'deleteGoal').mockReturnValueOnce(pending)
+  await click(await within(r.container).findByRole('button', { name: 'Delete' }))
+  expect(deletion).toHaveBeenCalledWith(id)
+  await act(async () => history.back())
+  await waitFor(() => !!q('[data-stats-page]'), 'Stats')
+  const pushes = vi.spyOn(history, 'pushState')
+  await act(async () => { finish(); await pending })
+  expect(location.pathname).toBe('/goals/stats')
+  expect(pushes).not.toHaveBeenCalled()
+  await r.unmount()
 })
 
 it('returns to the remaining goals after deletion', async () => {
@@ -235,6 +334,12 @@ it.each(['today', 'habits', 'missing'] as const)('opens the Goals list from the 
   await waitFor(() => !!q('[data-segment="goals"]'), 'tab switch')
   expect(q('[data-goals-page]')).not.toBeNull()
   expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+  const pushes = vi.spyOn(history, 'pushState')
+  await act(async () => selectGoalsTab('goals'))
+  expect(pushes).not.toHaveBeenCalled()
+  await act(async () => navigate({ view: 'today' }))
+  await act(async () => navigate({ view: 'goals' }))
+  await waitFor(() => !!q('[data-measures-page]'), 'fresh visit still opens Measures')
   await page.unmount()
 })
 
