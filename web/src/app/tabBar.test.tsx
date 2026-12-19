@@ -19,7 +19,7 @@ import { openTaskPanel, resetPanel } from './panel'
 import { frameActions, setFrameOut, setFrameState } from './nativeFrame'
 import { navigate, NOTES_VIEW_KEY } from './router'
 import { Shell } from './Shell'
-import { RESTORE_AFTER_MS } from './useScrollDirection'
+import { TabletRail } from './TabBar'
 
 
 const user = { id: 'u1', email: 'a@example.com', name: 'Ada', role: 'owner', created_at: 0 } as unknown as User
@@ -44,13 +44,16 @@ const bar = () => document.querySelector('[data-tab-bar]')
 const tab = (id: string) => document.querySelector<HTMLButtonElement>(`[data-tab="${id}"]`)!
 
 describe('the tab bar', () => {
-  it('offers Inbox, Today and Upcoming, marks the current view in the strong tone and is at least 44 px tall', async () => {
+  it('offers three icons, marks the current view in the accent on a pill and is at least 44 px tall', async () => {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => document.querySelectorAll('[data-tab]').length === 3, 'the tab bar')
     expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Inbox', 'Today', 'Upcoming'])
+    // The names are for assistive technology only (calm-mobile D2).
+    for (const l of document.querySelectorAll('[data-tab-label]')) expect(l.className).toContain('sr-only')
     expect(tab('inbox').getAttribute('aria-current')).toBe('page')
-    expect(tab('inbox').className).toContain('text-strong')
-    expect(tab('inbox').className).not.toContain('text-accent')
+    expect(tab('inbox').className).toContain('text-accent')
+    expect(tab('inbox').className).toContain('bg-raised')
+    expect(tab('today').className).not.toContain('text-accent')
     expect(tab('today').getAttribute('aria-current')).toBeNull()
     // 56 px, important: the touch rule that makes a button at least 44 px would replace it.
     for (const t of document.querySelectorAll('[data-tab]')) expect(t.className).toContain('min-h-14!')
@@ -71,6 +74,18 @@ describe('the tab bar', () => {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => [...document.querySelectorAll('[data-tab]')].map((t) => t.getAttribute('data-tab')).join() === 'upcoming,today,inbox', 'the reordered tabs')
     expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Upcoming', 'Today', 'Inbox'])
+    await r.unmount()
+  })
+
+  it('keeps Projects last on the tablet rail and marks it current in a project', async () => {
+    await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'upcoming,today,inbox,calendar', ts: Date.now(), device: 'laptop' }] as never)
+    const r = await render(<TabletRail route={{ view: 'project', id: 'work' }} onMenu={() => {}} onSearch={() => {}} onAdd={() => {}} />)
+    const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[data-rail-tab]')]
+    await waitFor(() => tabs().map((t) => t.dataset.railTab).join() === 'upcoming,today,inbox,projects', 'the reordered tabs')
+    expect(tabs().map((t) => t.textContent)).toEqual(['Upcoming', 'Today', 'Inbox', 'Projects'])
+    expect(tabs()[3].getAttribute('aria-current')).toBe('page')
+    await click(tabs()[3])
+    await waitFor(() => location.pathname === '/projects', 'Projects open')
     await r.unmount()
   })
 
@@ -105,7 +120,7 @@ describe('the tab bar', () => {
     await click(document.querySelector<HTMLElement>('.bg-scrim')!)
     await waitFor(() => document.querySelector('aside[data-sidebar]')!.className.includes('-translate-x-full'), 'the drawer closed')
     expect(tab('search')).toBeNull()
-    const search = () => document.querySelector<HTMLButtonElement>('[data-phone-header] button[data-phone-search]')
+    const search = () => document.querySelector<HTMLButtonElement>('[data-phone-header] button[data-phone-search][data-bar-search]')
     await waitFor(() => !!search(), 'the top bar\'s Search')
     expect(search()!.getAttribute('aria-label')).toBe('Search')
     expect(search()!.getAttribute('aria-haspopup')).toBe('dialog')
@@ -174,7 +189,7 @@ describe('the tab bar', () => {
   })
 })
 
-// Minimising while scrolling down (phone-v2 D6).
+// The bar and the add button while the list scrolls (calm-steady-bar).
 describe('the tab bar while the list scrolls', () => {
   let reduce = false
   beforeEach(() => {
@@ -186,11 +201,8 @@ describe('the tab bar while the list scrolls', () => {
   })
   afterEach(() => { vi.restoreAllMocks() })
   const content = () => document.querySelector<HTMLElement>('#content')!
-  // The bar comes back on a 600 ms timer (RESTORE_AFTER_MS). On real timers it raced
-  // every assertion after a scroll: a loaded worker that took 600 ms from the scroll
-  // to the assertion saw the bar restored already. So once the shell is up, setTimeout
-  // is faked and the test moves the clock itself (the teardown puts real timers back;
-  // IndexedDB settles on setImmediate, which stays real).
+  // Once the shell is up, setTimeout is faked so the test moves the clock itself (the
+  // teardown puts real timers back; IndexedDB settles on setImmediate, which stays real).
   async function renderScrolling() {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!bar() && !!document.querySelector('#content'), 'the tab bar')
@@ -209,43 +221,20 @@ describe('the tab bar while the list scrolls', () => {
   }
   const add = () => document.querySelector('[data-add-button]')!
 
-  it('scrolling down more than 24 px drops the labels and slides the add button out; scrolling up restores both', async () => {
+  it('keeps the bar and the add button in place while the list scrolls (calm-steady-bar)', async () => {
     const r = await renderScrolling()
-    await scrollTo(10)
-    expect(bar()!.hasAttribute('data-minimised')).toBe(false)
     await scrollTo(60)
-    expect(bar()!.getAttribute('data-minimised')).toBe('true')
-    expect(tab('today').className).toContain('min-h-10')
-    expect(tab('today').querySelector('[data-tab-label]')!.className).toContain('sr-only')
-    expect(tab('today').textContent).toBe('Today')
-    expect(add().getAttribute('data-away')).toBe('true')
-    expect(add().getAttribute('tabindex')).toBe('-1')
-    await scrollTo(40)
+    await scrollTo(300)
+    await elapse(1000)
     expect(bar()!.hasAttribute('data-minimised')).toBe(false)
     expect(tab('today').className).toContain('min-h-14')
     expect(add().hasAttribute('data-away')).toBe(false)
+    expect(add().className).not.toContain('translate-y')
     await r.unmount()
   })
 
-  it('comes back 600 ms after the scroll stops, and at the end of the list', async () => {
-    const r = await renderScrolling()
-    await scrollTo(100)
-    expect(bar()!.getAttribute('data-minimised')).toBe('true')
-    // Restored by the quiet timer (600 ms), with no further scroll; not a moment before.
-    expect(RESTORE_AFTER_MS).toBe(600)
-    await elapse(RESTORE_AFTER_MS - 1)
-    expect(bar()!.getAttribute('data-minimised')).toBe('true')
-    await elapse(1)
-    expect(bar()!.hasAttribute('data-minimised')).toBe(false)
-    await scrollTo(200)
-    expect(bar()!.getAttribute('data-minimised')).toBe('true')
-    await scrollTo(2400)
-    expect(bar()!.hasAttribute('data-minimised')).toBe(false)
-    await r.unmount()
-  })
-
-  it('the room under the content follows the bar as it minimises and returns (#1908)', async () => {
-    // The bar's box as the browser lays it out: 56 px tabs, 44 px minimised on a touch screen, 34 px of safe area.
+  it('the room under the content follows the bar (#1908)', async () => {
+    // The bar's box as the browser lays it out: 56 px tabs on a touch screen, 34 px of safe area.
     // Only the observers watching the bar are called back, as a browser would.
     const observers: { cb: () => void; targets: Element[] }[] = []
     vi.stubGlobal('ResizeObserver', class {
@@ -257,7 +246,7 @@ describe('the tab bar while the list scrolls', () => {
     })
     // Restored by the describe's afterEach, also when an assertion fails half-way.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const h = this.hasAttribute('data-tab-bar') ? (this.hasAttribute('data-minimised') ? 44 : 56) + 1 + 34 : 0
+      const h = this.hasAttribute('data-tab-bar') ? 56 + 1 + 34 : 0
       // The bar floats: the room is measured from its top to the bottom of the screen.
       const top = h ? innerHeight - h : 0
       return { height: h, width: 0, top, left: 0, right: 0, bottom: top + h, x: 0, y: 0, toJSON() {} } as DOMRect
@@ -268,9 +257,6 @@ describe('the tab bar while the list scrolls', () => {
     expect(document.querySelector<HTMLElement>('#content')!.style.paddingBottom).toContain('var(--tab-bar-h')
     expect(room()).toBe('91px')
     await scrollTo(60)
-    await resized()
-    expect(room()).toBe('79px')
-    await scrollTo(40)
     await resized()
     expect(room()).toBe('91px')
     await r.unmount()
@@ -283,16 +269,6 @@ describe('the tab bar while the list scrolls', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ height: 0, width: 0, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} }) as DOMRect)
     const r = await renderScrolling()
     expect(document.documentElement.style.getPropertyValue('--tab-bar-h')).toBe('0px')
-    await r.unmount()
-  })
-
-  it('never minimises under reduced motion', async () => {
-    reduce = true
-    const r = await renderScrolling()
-    await scrollTo(100)
-    await scrollTo(300)
-    expect(bar()!.hasAttribute('data-minimised')).toBe(false)
-    expect(add().hasAttribute('data-away')).toBe(false)
     await r.unmount()
   })
 
@@ -431,7 +407,7 @@ describe('hosted in the native frame', () => {
   })
 
   it('leaves out its tab bar and add button, keeps the room the native bar takes, and answers its taps', async () => {
-    const chrome: { shown: boolean; minimised: boolean; add: boolean; addTask?: boolean }[] = []
+    const chrome: { shown: boolean; minimised: boolean; add: boolean; addTask?: boolean; projects?: boolean }[] = []
     const offOut = setFrameOut({ chrome: (c) => void chrome.push(c), setting: () => {} })
     setFrameState({ available: true, setting: true, hosted: true, insetBottom: 64 })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
@@ -441,17 +417,20 @@ describe('hosted in the native frame', () => {
     expect(document.documentElement.style.getPropertyValue('--tab-bar-h')).toBe('64px')
 
 
-    // The page's scroll still decides when the bar minimises; the frame is told.
+    // The page's scroll leaves the frame's bar and add button in place (calm-steady-bar).
     const el = document.querySelector<HTMLElement>('#content')!
     Object.defineProperty(el, 'scrollHeight', { value: 3000, configurable: true })
     Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true })
     el.scrollTop = 80
     await act(async () => { el.dispatchEvent(new Event('scroll')) })
-    // On a list the add button adds a task, so the frame may open its own sheet (native-quick-add D4).
-    expect(chrome[0]).toEqual({ shown: true, minimised: false, add: true, addTask: true })
-    expect(chrome.at(-1)).toEqual({ shown: true, minimised: true, add: true, addTask: true })
+    // On a list the add button adds a task, so the frame may open its own sheet (native-quick-add D4);
+    // Search is in the page's header, so the frame's bar ends with Projects (calm-mobile D2).
+    expect(chrome[0]).toEqual({ shown: true, minimised: false, add: true, addTask: true, projects: true })
+    expect(chrome.at(-1)).toEqual({ shown: true, minimised: false, add: true, addTask: true, projects: true })
     await act(async () => { frameActions()!.tab('today', false) })
     await waitFor(() => location.pathname === '/today', 'Today open')
+    await act(async () => { frameActions()!.tab('projects', false) })
+    await waitFor(() => location.pathname === '/projects', 'Projects open')
     await act(async () => { frameActions()!.openQuickAdd() })
     await waitFor(() => !!document.querySelector('[role="dialog"]'), 'quick add open')
     await key(document.querySelector('[role="dialog"]')!, 'Escape')

@@ -66,8 +66,6 @@ const (
 	KindProjectPrefs = "project_prefs"
 	// KindTimeEntry is a time entry on a task (OpenSpec change time-tracking).
 	KindTimeEntry = "time_entry"
-	// KindHabitTally is one device's count toward a day of an amount habit (habit-targets D2).
-	KindHabitTally = "habit_tally"
 	// KindHabitInstance is one set time of one day of a habit (habit-times D2).
 	KindHabitInstance = "habit_instance"
 	// KindPlace is a saved place (OpenSpec change task-locations), restored
@@ -175,6 +173,10 @@ type Row struct {
 	// Origin is where the task came from (OpenSpec change task-origin): an issue
 	// for Linear, the source id for Todoist, Things and TickTick; nil otherwise.
 	Origin *origin.Origin
+
+	// Habit makes a task row a habit series with its check-ins (OpenSpec
+	// change ticktick-habits-import); only the TickTick habits profile sets it.
+	Habit *Habit
 
 	// Entity carries an own-export record verbatim (its id plus every field), so the
 	// round trip is exact. Only the opentodo profile sets it.
@@ -329,7 +331,7 @@ type Profile interface {
 var Profiles = []Profile{opentodoProfile{}, tududiProfile{}, thingsDBProfile{},
 	vikunjaProfile{}, superProductivityProfile{}, googleTasksProfile{}, trelloProfile{}, msTodoProfile{}, appleRemindersProfile{}, anydoProfile{}, icsProfile{}, enexProfile{},
 	itemsProfile{}, listsProfile{}, genericProfile{},
-	todoistProfile{}, tickTickProfile{}, linearProfile{}, omnifocusProfile{}, asanaProfile{}, csvProfile{}, notionProfile{}, markdownProfile{}}
+	todoistProfile{}, tickTickProfile{}, tickTickHabitsProfile{}, linearProfile{}, omnifocusProfile{}, asanaProfile{}, csvProfile{}, notionProfile{}, markdownProfile{}}
 
 // formatAliases are format names that select a profile for a container: a
 // Todoist backup is a ZIP of todoist-csv files.
@@ -400,6 +402,13 @@ func Parse(data []byte, opts Options) (*Parsed, error) {
 		opts.exportedAt = time.Now()
 	}
 	if isZip(data) {
+		// An Excel workbook is a ZIP read as one file (ticktick-habits-import D1).
+		if isXLSX(data) {
+			if opts.Format != "" && formatProfile(opts.Format) != tickTickHabitsFormat {
+				return nil, &FileError{fmt.Sprintf("format %s does not match the file (an Excel workbook, read as %s)", opts.Format, tickTickHabitsFormat)}
+			}
+			return parseOne(tickTickHabitsProfile{}, data, opts)
+		}
 		return parseArchive(data, opts)
 	}
 	if err := checkShape(data); err != nil {

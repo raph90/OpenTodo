@@ -35,6 +35,8 @@ export interface ListDisplay {
   eventsInline?: boolean
   /** Show on rows (GitHub issue #2263): the row properties the page leaves out, as a saved view's hidden_props. */
   hidden?: readonly RowProperty[]
+  /** A project's List (project-include-subprojects D1): the open tasks of every sub-project too; absent where not offered. */
+  subProjects?: boolean
 }
 
 /** Today's tiles on a phone (phone-today-tiles-option D1): a device meta key, true while they are hidden. */
@@ -77,13 +79,15 @@ interface DisplayKind {
   later?: true
   /** Offers Completed tasks (Today's Done today group). */
   done?: true
+  /** Offers Include sub-projects (a project's List). */
+  subs?: true
   /** Custom-field orders are offered (not in the Inbox, whose tasks have no project). */
   fields: boolean
 }
 
 /** What each page offers and shows by default (list-display-options D2, builtin-view-options D2). */
 export const DISPLAY_KINDS: Record<DisplayScope['kind'], DisplayKind> = {
-  project: { groups: PROJECT_GROUP_OPTIONS, sorts: LIST_SORT_OPTIONS, groupBy: 'section', sortBy: 'position', fields: true },
+  project: { groups: PROJECT_GROUP_OPTIONS, sorts: LIST_SORT_OPTIONS, groupBy: 'section', sortBy: 'position', subs: true, fields: true },
   label: { groups: LABEL_GROUP_OPTIONS, sorts: LIST_SORT_OPTIONS, groupBy: 'project', sortBy: 'position', fields: true },
   today: { groups: ['day', 'project', 'deadline', 'priority', 'label', 'assignee', 'none'], sorts: DAY_SORT_OPTIONS, groupBy: 'day', sortBy: 'due', nest: true, done: true, inline: true, fields: true },
   // Upcoming is its days: no Group by.
@@ -113,13 +117,14 @@ function fieldsOf(kind: DisplayScope['kind']) {
     ...(DISPLAY_KINDS[kind].later ? { laterInFull: `${pre}later` } : {}),
     ...(DISPLAY_KINDS[kind].done ? { showCompleted: `${pre}done` } : {}),
     ...(DISPLAY_KINDS[kind].inline ? { eventsInline: `${pre}events_inline` } : {}),
+    ...(DISPLAY_KINDS[kind].subs ? { subProjects: 'sub_projects' } : {}),
   } as Record<keyof ListDisplay, string>
 }
 
 /** The defaults: what the page showed before it had options. */
 export function defaultListDisplay(kind: DisplayScope['kind'], rowLayout: RowLayout = 'line'): ListDisplay {
   const k = DISPLAY_KINDS[kind]
-  return { groupBy: k.groupBy, sortBy: k.sortBy, sortDir: 'asc', rowLayout, hidden: [], ...(k.nest ? { subtasks: false } : {}), ...(k.later ? { laterInFull: false } : {}), ...(k.done ? { showCompleted: false } : {}), ...(k.inline ? { eventsInline: true } : {}) }
+  return { groupBy: k.groupBy, sortBy: k.sortBy, sortDir: 'asc', rowLayout, hidden: [], ...(k.nest ? { subtasks: false } : {}), ...(k.later ? { laterInFull: false } : {}), ...(k.done ? { showCompleted: false } : {}), ...(k.inline ? { eventsInline: true } : {}), ...(k.subs ? { subProjects: false } : {}) }
 }
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -151,6 +156,8 @@ export function listDisplayOf(kind: DisplayScope['kind'], row: object | null | u
     ...(k.done ? { showCompleted: doneTodayShown(r as Partial<UserPrefs>) } : {}),
     // On unless turned off: "off" is the only stored value that hides events from the list.
     ...(k.inline ? { eventsInline: r[f.eventsInline] !== 'off' } : {}),
+    // A boolean; anything else reads as off.
+    ...(k.subs ? { subProjects: r[f.subProjects] === true } : {}),
   }
 }
 
@@ -166,7 +173,8 @@ export function isDefaultDisplay(kind: DisplayScope['kind'], d: ListDisplay, acc
 }
 
 /** The stored value of an option. */
-function stored(key: keyof ListDisplay, value: ListDisplay[keyof ListDisplay]): string | string[] {
+function stored(key: keyof ListDisplay, value: ListDisplay[keyof ListDisplay]): string | string[] | boolean {
+  if (key === 'subProjects') return value === true
   if (key === 'hidden') return [...(value as readonly RowProperty[])]
   if (key === 'laterInFull') return value ? 'full' : 'summary'
   if (key === 'showCompleted') return value ? 'shown' : 'hidden'
@@ -174,7 +182,7 @@ function stored(key: keyof ListDisplay, value: ListDisplay[keyof ListDisplay]): 
   return key === 'subtasks' ? (value ? 'nested' : '') : String(value)
 }
 
-function write(scope: DisplayScope, out: Record<string, string | string[]>): Promise<void> {
+function write(scope: DisplayScope, out: Record<string, string | string[] | boolean>): Promise<void> {
   if (scope.kind === 'project') return mutate('project_prefs', scope.id, out)
   if (scope.kind === 'label') return mutate('label', scope.id, out)
   return mutate('user_prefs', USER_PREFS_ID, out)
@@ -186,7 +194,7 @@ function write(scope: DisplayScope, out: Record<string, string | string[]>): Pro
  */
 export async function setListDisplay(scope: DisplayScope, patch: Partial<ListDisplay>): Promise<void> {
   const f = fieldsOf(scope.kind)
-  const out: Record<string, string | string[]> = {}
+  const out: Record<string, string | string[] | boolean> = {}
   for (const key of Object.keys(patch) as (keyof ListDisplay)[]) {
     if (patch[key] !== undefined && f[key]) out[f[key]] = stored(key, patch[key])
   }

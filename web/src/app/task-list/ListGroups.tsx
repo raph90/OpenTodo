@@ -5,7 +5,7 @@ import { type CSSProperties, Fragment, isValidElement, Suspense, type ReactEleme
 import type { DayEntry, PlacedEntry } from '../../lib/dayTimeline'
 import { lazy } from '../../lib/lazy'
 import { t, useLanguageVersion } from '../../lib/i18n'
-import { BLOCKED_OPEN_KEY, flatRow, SUB_PROJECTS, type ListGroup, type ListRow as Row } from '../../lib/listGroups'
+import { BLOCKED_OPEN_KEY, flatRow, SUB_PROJECTS, subProjectLead, type ListGroup, type ListRow as Row } from '../../lib/listGroups'
 import type { DropAt } from '../listDrop'
 import { memberName } from '../../lib/sharing'
 import type { Progress } from '../../lib/subtasks'
@@ -22,13 +22,13 @@ const WaitingFoldRow = lazy(() => import('./WaitingFoldRow'))
 // A project's habit is Today's habit row (fork: project-habit-rows): loads with the first one drawn.
 const ProjectHabitRow = lazy(() => import('./ProjectHabitRow'))
 import { logWinRequest } from '../signals'
-import { sectionTarget, type BoardColumn } from '../BoardView'
+import { sectionTarget, type BoardColumn } from '../boardShared'
 import { requestQuickAddSheet } from '../QuickAddSheet'
 import { groupKey } from '../collapsedGroups'
 import { groupFold, summaryOpenKey } from './groupFold'
 import { FieldColumnsRow, FieldColumnsTable } from '../FieldColumns'
 import { SectionHeader, SectionQuickAdd } from '../Sections'
-import { SubProjectsGroup, subProjectLead } from '../SubProjects'
+import { SubProjectsGroup } from '../SubProjects'
 import { taskDrop } from '../taskDrop'
 import { departures$, ghostMemory, isGhost, listCommitted, markGhost, registerList, withGhosts } from '../motion'
 import type { FlowView } from '../../lib/useFlow'
@@ -51,6 +51,8 @@ export interface RowContext {
   view: ListRoute['view']
   /** The open label's id in a label's view: its own chip is left out of Calm rows (calm-rows D3). */
   labelId?: string
+  /** A project's List with Include sub-projects on (project-include-subprojects D2): rows of its sub-projects show their project. */
+  withSubProjectsOf?: string
   userId?: string
   projectMap: Map<string, Project>
   labelMap: Map<string, Label>
@@ -268,7 +270,8 @@ export function rowRenderer(c: RowContext): RenderRow {
           assignee={r.task.assignee_id && r.task.project_id && c.memberMap.has(r.task.project_id)
             ? (r.task.assignee_id === c.userId ? t('You') : memberName(r.task.assignee_id, c.memberMap) ?? t('Former member')) : null}
           assignedToMe={!!c.userId && r.task.assignee_id === c.userId}
-          showProject={c.view !== 'project' && c.view !== 'label' && c.view !== 'inbox' && !r.implied?.project}
+          showProject={(c.view !== 'project' && c.view !== 'label' && c.view !== 'inbox' && !r.implied?.project)
+            || (!!c.withSubProjectsOf && r.task.project_id !== c.withSubProjectsOf)}
           logbook={c.view === 'completed'}
           implied={r.implied}
           omitLabel={c.view === 'label' ? c.labelId : undefined}

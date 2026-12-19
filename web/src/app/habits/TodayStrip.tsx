@@ -32,6 +32,9 @@ import { TrendChange } from '../TrendChange'
 import { useSeenOpen } from './DoneToday'
 import { deckCount, HabitDeck } from './HabitDeck'
 
+// The phone's one Habits row (calm-mobile) draws the same marks; it may import from this file only (phone-ui-trial D1).
+export { DayMark, habitHue, useHabitOptions }
+
 const AmountHost = lazy(() => import('./AmountDialog').then((m) => ({ default: m.AmountHost })))
 
 /** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
