@@ -50,6 +50,18 @@ afterEach(() => {
 })
 
 describe('the channel host', () => {
+  it('replaces the shared Goals address with an explicit Measures link even when Measures is visible', async () => {
+    asShell(['surfaces', 'frame'])
+    navigate({ view: 'goals', entryTab: 'measures' })
+    const r = await render(<ShellChannelGate />)
+    await waitFor(() => events().includes('ready'), 'ready')
+    const length = history.length
+    await act(async () => fromShell({ id: 'measures', kind: 'intent', name: 'navigate', args: { route: '/goals/measures', replace: true } }))
+    await waitFor(() => location.pathname === '/goals/measures', 'explicit shell address')
+    expect(history.length).toBe(length)
+    await r.unmount()
+  })
+
   it('loads nothing outside a shell with surfaces and a schema', async () => {
     for (const [caps, schema] of [[['widgets'], 1], [['surfaces'], null]] as const) {
       asShell([...caps], schema)

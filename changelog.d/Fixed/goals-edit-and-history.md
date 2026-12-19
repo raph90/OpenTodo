@@ -1,3 +1,4 @@
 - **Goal titles with icons wrap on phones.** The title stays in the bar after you scroll past the heading.
 - **Average goals keep the chosen unit.** Switching from a measure to activities or a habit no longer brings back an old unit.
 - **Undated goals open with a blank start date.** You can now set the start date to today.
+- **Goals links open the requested tab.** Finishing a deletion no longer takes you away from another page.

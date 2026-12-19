@@ -10,6 +10,7 @@ import { occurrenceId } from '../../lib/ids'
 import { addDaysISO, setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { createGoal, setGoalLink } from '../../lib/goalActions'
+import * as goalActions from '../../lib/goalActions'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { loadHelp } from '../../lib/help'
 import { useHelpRequest } from '../../lib/helpRequest'
@@ -24,6 +25,7 @@ import { navigate, parseRoute, useRoute } from '../router'
 import { FeaturesSettings } from '../FeaturesSettings'
 import { SpaceSwitch } from '../SpaceSwitch'
 import GoalsScreen from './GoalsScreen'
+import { selectGoalsTab } from './goalsTabs'
 import { GoalTrackerStrip } from './GoalTrackers'
 import { storedPeriod } from './MeasuresTab'
 import { StatForm } from './StatForm'
@@ -207,6 +209,32 @@ it('keeps a Goals selection in memory when storage refuses writes', async () => 
   } finally { write.mockRestore() }
 })
 
+it('honours an explicit Measures tab on a copied Goals entry', () => {
+  const entry = { view: 'goals', entryTab: 'goals' } as const
+  navigate(entry)
+  navigate({ ...entry, tab: 'measures' })
+  expect(location.pathname).toBe('/goals/measures')
+})
+
+it('does not leave Stats if deletion finishes after Back', async () => {
+  const id = await createGoal({ title: 'Read', start_date: null, target_date: null })
+  navigate({ view: 'goals', tab: 'stats' })
+  navigate({ view: 'goals', id })
+  const r = await render(<RoutedGoals />)
+  let finish!: () => void
+  const pending = new Promise<void>((resolve) => { finish = resolve })
+  const deletion = vi.spyOn(goalActions, 'deleteGoal').mockReturnValueOnce(pending)
+  await click(await within(r.container).findByRole('button', { name: 'Delete' }))
+  expect(deletion).toHaveBeenCalledWith(id)
+  await act(async () => history.back())
+  await waitFor(() => !!q('[data-stats-page]'), 'Stats')
+  const pushes = vi.spyOn(history, 'pushState')
+  await act(async () => { finish(); await pending })
+  expect(location.pathname).toBe('/goals/stats')
+  expect(pushes).not.toHaveBeenCalled()
+  await r.unmount()
+})
+
 it('returns to the remaining goals after deletion', async () => {
   const id = await createGoal({ title: 'Read', start_date: null, target_date: null })
   const other = await createGoal({ title: 'Write', start_date: null, target_date: null })
@@ -235,6 +263,12 @@ it.each(['today', 'habits', 'missing'] as const)('opens the Goals list from the 
   await waitFor(() => !!q('[data-segment="goals"]'), 'tab switch')
   expect(q('[data-goals-page]')).not.toBeNull()
   expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+  const pushes = vi.spyOn(history, 'pushState')
+  await act(async () => selectGoalsTab('goals'))
+  expect(pushes).not.toHaveBeenCalled()
+  await act(async () => navigate({ view: 'today' }))
+  await act(async () => navigate({ view: 'goals' }))
+  await waitFor(() => !!q('[data-measures-page]'), 'fresh visit still opens Measures')
   await page.unmount()
 })
 

@@ -543,6 +543,12 @@ function goalsEntry() {
 }
 let currentGoals = goalsEntry()
 resettable('goalsEntry', () => { currentGoals = null })
+export function currentRoute(): Route {
+  return currentGoals ?? parseRoute(current)
+}
+export function goalsListTab(r: Route): GoalsTab | undefined {
+  return r.view === 'goals' && !r.measure && !r.stat && !r.id ? r.tab ?? r.entryTab : undefined
+}
 const emit = () => listeners.forEach((fn) => fn())
 
 /**
@@ -620,10 +626,8 @@ export function navigate(r: Route, opts: { replace?: boolean; resetScroll?: bool
   // A closed overlay's history.go() is still on its way: it would step back over the new entry.
   if (afterOverlayPops(() => navigate(r, opts))) return
   const path = routePath(r)
-  const tab = r.view === 'goals' && !r.measure && !r.stat && !r.id ? r.entryTab ?? r.tab : undefined
-  // On the shared address, a selection can change the page without changing the path
-  // or reselect the same page despite having its own explicit path.
-  if (currentGoals && tab ? tab === currentGoals.entryTab : path === current) {
+  const tab = goalsListTab(r)
+  if (path === current && (!currentGoals || !tab || tab === currentGoals.entryTab)) {
     opts.onNavigate?.()
     return
   }

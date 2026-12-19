@@ -17,8 +17,8 @@ fragment and fork ledger entry in the same commit. Check the staged diff.
 
 ## 4. Explicit navigation (0312d979)
 
-- [ ] 4.1 Prioritize explicit tabs. Test copied routes, shell replacement and reselecting a tracker destination without saving it.
-- [ ] 4.2 Guard deletion completion. In `goalsNavigation.test.tsx` verify both staying on the goal and going Back before completion.
+- [x] 4.1 Prioritize explicit tabs. Test copied routes, shell replacement and reselecting a tracker destination without saving it.
+- [x] 4.2 Guard deletion completion. In `stats.test.tsx` verify both staying on the goal and going Back before completion.
 
 ## 5. History and preferences (499fc19d)
 

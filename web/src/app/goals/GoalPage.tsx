@@ -16,7 +16,7 @@ import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
 import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
 import { act } from '../actionError'
-import { navigate } from '../router'
+import { currentRoute, navigate } from '../router'
 import { useToday } from '../useViews'
 import { GoalCalculation } from './GoalCalculation'
 import { GoalTitle } from './GoalTitle'
@@ -96,7 +96,10 @@ export function GoalPage({ id }: { id: string }) {
             <Button size="sm" variant="ghost" onClick={() => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() }))}>
               {goal.done_at ? t('Reopen') : t('Mark done')}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => act(deleteGoal(goal.id).then(() => navigate({ view: 'goals', entryTab: 'goals' })))}>{t('Delete')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => act(deleteGoal(goal.id).then(() => {
+              const route = currentRoute()
+              if (route.view === 'goals' && route.id === goal.id) navigate({ view: 'goals', entryTab: 'goals' })
+            }))}>{t('Delete')}</Button>
           </div>
         )}
       />
