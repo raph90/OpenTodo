@@ -31,6 +31,55 @@ func TestSplitTaskActivityLink(t *testing.T) {
 	}
 }
 
+func TestActivityLinkOfflineMoves(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.put("u1", "effect", "link", map[string]any{"source_kind": "habit", "source_id": "lift", "target_kind": "activity", "target_id": "choc"})
+	f.task("u1", opsync.OccurrenceID("lift", "2026-10-12"), "Lift", map[string]any{"series_id": "lift", "occurrence_date": "2026-10-12", "completed_at": 1})
+	const device = "moved:2026-10-12:habit:lift"
+	for _, date := range []string{"2026-10-10", "2026-10-11"} {
+		f.put("u1", "habit_tally", habits.TallyID("choc", date, device), map[string]any{"series_id": "choc", "date": date, "device": device, "count": 20})
+	}
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "lift", "state": "clear"})
+	rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	totals := habits.ActivityTotals("choc", rows)
+	if totals["2026-10-10"] != 0 || totals["2026-10-11"] != 0 || totals["2026-10-12"] != 25 {
+		t.Fatalf("expected only manual progress, got %v", totals)
+	}
+}
+
+func TestOpenProposalNewHabitProgress(t *testing.T) {
+	f := activityFixture(t)
+	c := agent("u1")
+	created, err := f.reg.Plan(t.Context(), c, "create_tasks", raw(map[string]any{"items": []any{map[string]any{
+		"title": "Lift", "recurrence": "every day", "habit": true, "habit_amount": 2,
+	}}}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	series := created.Changes[0]
+	log, err := f.reg.Plan(t.Context(), c, "log_habit", raw(map[string]any{"id": series.EntityID, "amount": 1}), created.Changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(log.Changes) != 1 || log.Changes[0].Entity != "habit_tally" {
+		t.Fatalf("expected partial progress: %v", log.Changes)
+	}
+	instance := Change{Entity: "habit_instance", EntityID: "morning", Create: true, Patch: opsync.Entity{"series_id": raw(series.EntityID), "outcome": raw("done")}}
+	draft := ChangeSet{log.Changes[0], instance, series}
+	kept, dropped, err := f.reg.OpenProposal(t.Context(), "u1", draft)
+	if err != nil || dropped != 0 || len(kept) != 3 || kept[0].EntityID != log.Changes[0].EntityID || kept[1].EntityID != instance.EntityID {
+		t.Fatalf("progress lost or reordered: %v, dropped %d, err %v", kept, dropped, err)
+	}
+	series.Patch["invalid"] = raw(true)
+	if _, dropped, err := f.reg.OpenProposal(t.Context(), "u1", draft); err != nil || dropped != 3 {
+		t.Fatalf("accepted progress for invalid series: dropped %d, err %v", dropped, err)
+	}
+}
+
 func TestDeletedHabitActivityLink(t *testing.T) {
 	f := activityFixture(t)
 	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})

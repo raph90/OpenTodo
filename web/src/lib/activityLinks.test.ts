@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, it, vi } from 'vitest'
 import * as activityLinks from './activityLinks'
-import { createActivity, logActivity } from './activityActions'
+import { createActivity, editActivityLog, logActivity } from './activityActions'
 import { dayTotals } from './activities'
 import { applyChanges } from './assistant'
 import { db, useDatabase } from './db'
@@ -168,6 +168,24 @@ it.each(['count', 'deleted_at'])('reconciles a split goal on replay and after co
   await applyOps(ops)
   expect(await total(habit)).toBe(1)
   expect(await total(activity)).toBe(5)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+})
+
+it.each(['undo', 'sync'])('reopens a split day after moving its serving and correcting progress via %s', async (path) => {
+  const first = await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops)
+  const original = await db.habitTallies.where('series_id').equals(activity).first()
+  const date = '2026-10-11'
+  await editActivityLog(original!, { date, amount: 3, note: '' }, today)
+  const moved = async () => dayTotals(activity, await db.habitTallies.toArray()).get(date) ?? 0
+  expect(await moved()).toBe(3)
+  if (path === 'undo') await undoBatch(first!.entry!.id)
+  else await applyOps([{ ...ops[3], id: 'correction', value: 0, ts: ops[3].ts + 1 }])
+  expect(await total(habit)).toBe(1)
+  expect(await moved()).toBe(0)
   expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
 })
 

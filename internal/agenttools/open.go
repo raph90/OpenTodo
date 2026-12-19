@@ -50,11 +50,22 @@ func (r *Registry) OpenProposal(ctx context.Context, userID string, items Change
 	for _, n := range notes {
 		visible["note"][n.String("id")] = true
 	}
+	// A proposed check-in may precede its series in the returned draft.
+	valid := func(c Change) bool {
+		return openEntities[c.Entity] && opsync.ValidEntityID(c.EntityID) && len(c.Patch) > 0 && openFields(c)
+	}
+	created := map[string]bool{}
+	for _, c := range items {
+		if c.Entity == "task" && c.Create && !visible["task"][c.EntityID] && valid(c) &&
+			!opsync.Entity(c.Patch).Deleted() && snap.visible(c.Patch, true) {
+			created[c.EntityID] = true
+		}
+	}
 	var kept ChangeSet
 	seen := map[string]bool{}
 	for _, c := range items {
 		key := c.Entity + "\x00" + c.EntityID
-		if !openEntities[c.Entity] || seen[key] || !opsync.ValidEntityID(c.EntityID) || len(c.Patch) == 0 || !openFields(c) {
+		if seen[key] || !valid(c) {
 			continue
 		}
 		known := visible[c.Entity][c.EntityID]
@@ -65,7 +76,8 @@ func (r *Registry) OpenProposal(ctx context.Context, userID string, items Change
 			}
 			known = row != nil && !row.Deleted()
 			series := merge(row, c.Patch).String("series_id")
-			if !visible["task"][series] || (row != nil && row.String("series_id") != series) {
+			newSeries := row == nil && created[series]
+			if (!visible["task"][series] && !newSeries) || (row != nil && row.String("series_id") != series) {
 				continue
 			}
 		}

@@ -1,6 +1,6 @@
-- **Activity history follows REST completions.** Recurring tasks now log on the day you completed them. Removing a habit occurrence or resetting a checklist removes only its generated servings.
+- **Activity history follows REST completions.** Recurring tasks now log on the day you completed them. Deleting a completed task or occurrence or resetting a checklist removes only its generated servings.
 - **Overdue habits check in on the activity date.** Logging an activity today no longer completes yesterday’s habit.
-- **Assistant proposals remember earlier edits.** Reopening a task in the same proposal cancels its serving. Undoing a reschedule restores the habit date when another task still counts.
+- **Assistant proposals remember earlier edits.** Follow-ups keep progress on newly proposed habits. Reopening a task in the same proposal cancels its serving. Undoing a reschedule restores the habit date when another task still counts.
 - **Habit corrections work across devices.** Undoing part of a shared goal also removes its generated serving when the total drops below the goal. Manual logs stay put.
 - **Moved logs stay linked.** Reopening a task or taking back a habit check-in removes its log even after you change the log date in Activity History.
 - **Assistant proposals count each item once.** Editing a habit and checking it in through a task use one slot for the habit, not two.

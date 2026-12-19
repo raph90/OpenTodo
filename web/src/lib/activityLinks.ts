@@ -31,6 +31,11 @@ export function movedServings(activity: string, date: string, device: string) {
     .filter((t) => t.device === `moved:${date}:${device}` && !t.deleted_at).toArray()
 }
 
+// A move changes the live row, but the original row still owns the completion clock.
+export async function servingIsLive(row: HabitTally) {
+  return !row.deleted_at || (!!row.date && (await movedServings(row.series_id, row.date, row.device)).length > 0)
+}
+
 export function activityEdits(source: string, edits: ActivityEdit[] = []): Change[] {
   const now = Date.now()
   return edits.map(({ id, reverse }) => ({ entity: 'effect', entityId: nameId('habit-activity', `${source}:${id}`),
@@ -367,12 +372,15 @@ export async function mergedHabitDays(ops: LinkTouch[], reversal?: Change[]): Pr
       if (restore && (!record?.deleted_at || !record.completed_at)) continue
       const clock = restore ? record?._clock.deleted_at : record?._clock.completed_at
       const entries = await db.habitTallies.bulkGet(targets.map((e) => tallyId(e.target_id, date, `habit:${id}`)))
-      targets = targets.filter((_, i) => {
+      const owned: Effect[] = []
+      for (const [i, target] of targets.entries()) {
         const t = entries[i]
-        if (!t || !!t.deleted_at !== restore) return false
+        if (!t) continue
         const written = restore ? t._clock.deleted_at : t._clock.created_at
-        return clock && written?.ts === clock.ts && written.device === clock.device
-      })
+        if (!clock || written?.ts !== clock.ts || written.device !== clock.device) continue
+        if (restore ? t.deleted_at : await servingIsLive(t)) owned.push(target)
+      }
+      targets = owned
     }
     if (!full) {
       if (!targets.length) continue

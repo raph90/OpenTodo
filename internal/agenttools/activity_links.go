@@ -116,7 +116,7 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 			}
 			device := "habit:" + source
 			if isTask {
-				if ch.Patch["completed_at"] == nil || after.Bool("habit") {
+				if after.Bool("habit") || (ch.Patch["completed_at"] == nil && !after.Deleted()) {
 					continue
 				}
 				device = "task:" + ch.EntityID
@@ -144,15 +144,19 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 				}
 			}
 			id := habits.TallyID(aid, date, device)
-			var row opsync.Entity
+			found := false
 			for _, x := range d.tallies {
 				if x.String("id") == id || (x.String("series_id") == aid && x.String("device") == "moved:"+date+":"+device) {
-					row = x
-					id = x.String("id")
-					break
+					found = true
+					if done(after) {
+						break
+					}
+					// Offline moves can leave a replacement on more than one date.
+					patch := opsync.Entity{"deleted_at": raw(stamp())}
+					extra = append(extra, Change{Entity: "habit_tally", EntityID: x.String("id"), Patch: patch, Base: base(x, patch)})
 				}
 			}
-			if done(after) && row == nil {
+			if done(after) && !found {
 				extra = append(extra, Change{Entity: "habit_tally", EntityID: id, Create: true, Patch: opsync.Entity{"series_id": raw(aid), "device": raw(device), "date": raw(date), "created_at": after["completed_at"], "count": raw(habits.Serving(activity)), "deleted_at": nullRaw}})
 				if isTask {
 					more, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, "check-in:day", checked)
@@ -161,9 +165,6 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 					}
 					extra = append(extra, more...)
 				}
-			} else if !done(after) && row != nil {
-				patch := opsync.Entity{"deleted_at": raw(stamp())}
-				extra = append(extra, Change{Entity: "habit_tally", EntityID: id, Patch: patch, Base: base(row, patch)})
 			}
 		}
 	}

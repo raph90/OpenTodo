@@ -4,7 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { captureCheckIns, checkInPeers, linkedChanges, mergedHabitDays, movedServings, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
+import { captureCheckIns, checkInPeers, linkedChanges, mergedHabitDays, movedServings, reviewedCheckIns, servingIsLive, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -429,7 +429,7 @@ async function retainParticipation(entry: AssistantUndo) {
   for (const serving of entry.servings ?? []) {
     const row = await db.habitTallies.get(serving.id)
     const clock = row?._clock.created_at
-    if (!row?.date || row.deleted_at || !clock || !entry.clocks.some((c) => c.entity === 'habit_tally' &&
+    if (!row?.date || !clock || !await servingIsLive(row) || !entry.clocks.some((c) => c.entity === 'habit_tally' &&
       c.entityId === serving.id && c.field === 'created_at' && stamp(c) === stamp(clock))) continue
     const days = (entry.checkIns ?? []).filter((g) => serving.days.includes(g.day)).map(({ day, origin }) => ({ day, origin }))
     const value: Participation = { id: serving.id, clock: stamp(clock), days }
@@ -445,7 +445,7 @@ async function recordedShares(entry: AssistantUndo, shared: Set<string>, tracked
     for (const { key, value } of records) {
       const { id, clock, days } = value as Participation
       const row = await db.habitTallies.get(id)
-      if (!row?._clock.created_at || row.deleted_at || stamp(row._clock.created_at) !== clock) {
+      if (!row?._clock.created_at || stamp(row._clock.created_at) !== clock || !await servingIsLive(row)) {
         await db.meta.delete(key)
         continue
       }
@@ -463,7 +463,7 @@ async function recordedShares(entry: AssistantUndo, shared: Set<string>, tracked
   for (const [i, { peer, serving }] of owners.entries()) {
     const row = rows[i]
     const clock = row?._clock.created_at
-    if (!clock || row?.deleted_at || !peer.clocks.some((c) => c.entity === 'habit_tally' && c.entityId === serving.id &&
+    if (!row || !clock || !await servingIsLive(row) || !peer.clocks.some((c) => c.entity === 'habit_tally' && c.entityId === serving.id &&
       c.field === 'created_at' && stamp(c) === stamp(clock))) continue
     tracked.add(serving.id)
     for (const group of entry.checkIns ?? []) {
