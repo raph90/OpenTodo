@@ -1,0 +1,1 @@
+- **Activities have icons and colours.** Pick them when creating or editing an activity. Its colour appears in daily summaries and on both maps. Days without logs stay neutral.

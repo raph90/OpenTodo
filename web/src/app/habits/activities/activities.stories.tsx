@@ -6,13 +6,18 @@ import { tallyId } from '../../../lib/habitAmounts'
 import type { Effect, Goal, HabitTally, Measure, Task } from '../../../lib/types'
 import { ActivitiesTab } from './ActivitiesTab'
 import { ActivityChips } from './ActivityChips'
+import { ActivityForm } from './ActivityForm'
 import { ActivityPage } from './ActivityPage'
 import type { ActivitiesModel } from './useActivitiesModel'
 
 const today = '2026-12-16'
 const activity = (id: string, title: string, unit: string, step: number, position: number): Task =>
   ({ id, title, habit: true, habit_activity: true, habit_unit: unit, habit_step: step, habit_icon: '', position, completed_at: null, deleted_at: null, series_id: null, _clock: {} }) as unknown as Task
-const activities = [activity('choc', 'Chocolate', 'g', 20, 1), activity('takeaway', 'Takeaway', '', 1, 2), activity('coffee', 'Coffee', '', 1, 3)]
+const activities = [
+  { ...activity('choc', 'Chocolate', 'g', 20, 1), habit_color: '#22c55e', habit_icon: 'candy' },
+  { ...activity('takeaway', 'Takeaway', '', 1, 2), habit_color: '#3b82f6', habit_icon: 'pizza' },
+  activity('coffee', 'Coffee', '', 1, 3),
+]
 const tally = (series: string, date: string, count: number): HabitTally => ({ id: tallyId(series, date, 'phone'), series_id: series, date, device: 'phone', count, created_at: 0, deleted_at: null, _clock: {} }) as HabitTally
 const tallies = [tally('choc', today, 45), tally('coffee', today, 2), tally('takeaway', '2026-12-15', 1), tally('choc', '2026-12-15', 20),
   ...[2, 5, 9, 12, 19].map((d) => tally('takeaway', `2026-12-${String(d).padStart(2, '0')}`, 1))]
@@ -37,4 +42,5 @@ export default meta
 export const Tab: StoryObj = { render: () => <ActivitiesTab model={model(activities)} onNew={() => {}} /> }
 export const Empty: StoryObj = { render: () => <ActivitiesTab model={model([])} onNew={() => {}} /> }
 export const Page: StoryObj = { render: () => <ActivityPage id="takeaway" model={model(activities)} /> }
+export const Edit: StoryObj = { render: () => <ActivityForm activity={activities[1]} onClose={() => {}} /> }
 export const Chips: StoryObj = { render: () => <ActivityChips tasks={activities} today={today} /> }

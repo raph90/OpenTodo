@@ -1,5 +1,3 @@
-// Create / edit an activity (OpenSpec change activities, D6): its name, the unit
-// an amount is in, and the usual serving one tap logs.
 import { useState, type FormEvent } from 'react'
 import { createActivity, updateActivity } from '../../../lib/activityActions'
 import { t } from '../../../lib/i18n'
@@ -8,6 +6,7 @@ import { Button, Dialog, DialogFooter, ErrorText, Field, Input } from '../../../
 import { act } from '../../actionError'
 import { navigate } from '../../router'
 import { useCategoryField } from '../../useCategoryField'
+import { HabitAppearance } from '../HabitAppearance'
 
 /** A typed amount: a dot or a comma for decimals; null when it is not a number. */
 export function readAmount(text: string): number | null {
@@ -18,6 +17,9 @@ export function readAmount(text: string): number | null {
 
 export function ActivityForm({ activity, onClose, opensPage = true }: { activity?: Task | null; onClose: () => void; opensPage?: boolean }) {
   const [title, setTitle] = useState(activity?.title ?? '')
+  const [initial] = useState({ icon: activity?.habit_icon ?? '', color: activity?.habit_color ?? '' })
+  const [icon, setIcon] = useState(initial.icon)
+  const [color, setColor] = useState(initial.color)
   const [unit, setUnit] = useState(activity?.habit_unit ?? '')
   const [serving, setServing] = useState(String(activity?.habit_step && activity.habit_step > 0 ? activity.habit_step : 1))
   const [error, setError] = useState<string>()
@@ -28,7 +30,12 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
     if (!title.trim() || categories.busy) return
     if (n === null || n <= 0) return setError(t('Enter an amount greater than zero'))
     act((async () => {
-      const input = { title, unit, serving: n, ...categories.patch }
+      // Compare with the original draft, not a newer value received during sync.
+      const input = {
+        title, unit, serving: n, ...categories.patch,
+        icon: icon === initial.icon ? undefined : icon,
+        color: color === initial.color ? undefined : color,
+      }
       if (activity) await updateActivity(activity.id, input)
       else {
         const id = await createActivity(input)
@@ -48,6 +55,7 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
           <Field label={t('Unit')}><Input value={unit} maxLength={16} onChange={(e) => setUnit(e.target.value)} placeholder={t('g')} data-activity-unit /></Field>
         </div>
         {categories.field}
+        <HabitAppearance title={title} icon={icon} color={color} onIcon={setIcon} onColor={setColor} />
         {error && <ErrorText>{error}</ErrorText>}
         <DialogFooter>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>

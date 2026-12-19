@@ -63,6 +63,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | iPhone Goals gesture | Tell the native frame which list is open | Swiping back between lists no longer opens the drawer | #109, `goals-edit-and-history` |
 | Goals drawer focus | Focus the new heading after navigation | Dismissing the drawer still returns focus to the menu button | #109, `goals-edit-and-history` |
 | Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
+| Activity appearance | Choose an icon and colour for aligned activity rows and use the colour on both maps | Find activities and compare daily totals across stat groups | Fork proposal `activity-appearance` |
 | Activity logs in assistant proposals | Review linked logs and removals before applying task changes. Undo keeps a shared check-in until the last task is undone. | Show what the assistant will change and restore prior habit progress | Fork proposal `assistant-activity-preview` |
 | Task page destinations | “Task actions” names and opens the project and parent on desktop and phone | Go to either destination without editing the task, even without a breadcrumb | Fork proposal `task-destinations` |
 | Goals and stats | Rename the space and feature setting. Show Stats first unless this device remembers another tab. | Make Stats easier to find without losing a saved choice | Fork proposal `goals-and-stats` |

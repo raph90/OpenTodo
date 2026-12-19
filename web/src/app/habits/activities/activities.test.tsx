@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dayTotals } from '../../../lib/activities'
-import { createActivity, deleteActivity, logActivity } from '../../../lib/activityActions'
+import { createActivity, deleteActivity, logActivity, updateActivity } from '../../../lib/activityActions'
 import { db } from '../../../lib/db'
 import { startTracking } from '../../../lib/timeEntries'
 import { storeWorkspaces } from '../../../lib/workspaces'
@@ -21,6 +21,7 @@ import { click, key, render, type, waitFor } from '../../../ui/test-utils'
 import { GoalForm } from '../../goals/GoalForm'
 import { commands, type PaletteContext } from '../../palette/registry'
 import HabitsScreen, { storedHabitsTab } from '../HabitsScreen'
+import { ActivityForm } from './ActivityForm'
 import LogActivityHost from './LogActivityHost'
 
 const today = '2026-12-16'
@@ -79,6 +80,42 @@ it('the plus logs the usual serving; right-click asks for an amount; a total is 
   await r.unmount()
 })
 
+it('creates an activity offline with a colour and icon and cancels an edit', async () => {
+  const close = vi.fn()
+  const r = await render(<ActivityForm opensPage={false} onClose={close} />)
+  await type(q<HTMLInputElement>('[data-activity-title]')!, 'Read')
+  await click(q('[data-habit-colour="#22c55e"]')!)
+  await click(q('[data-habit-icon]')!)
+  await waitFor(() => !!q('[data-icon-option="book-open"]'), 'icon choices')
+  await click(q('[data-icon-option="book-open"]')!)
+  await click(q('[data-activity-save]')!)
+  await waitFor(() => close.mock.calls.length === 1, 'saved')
+  await r.unmount()
+  const [activity] = await db.tasks.toArray()
+  expect(activity).toMatchObject({ habit_icon: 'book-open', habit_color: '#22c55e' })
+  const edit = await render(<ActivityForm activity={activity} onClose={close} />)
+  expect(q('[data-habit-icon]')?.dataset.habitIcon).toBe('book-open')
+  expect(q('[data-habit-colour][aria-checked="true"]')?.dataset.habitColour).toBe('#22c55e')
+  await click(q('[data-habit-colour=""]')!)
+  await click([...document.querySelectorAll('[data-activity-form] button')].find(b => b.textContent === 'Cancel')!)
+  expect(close).toHaveBeenCalledTimes(2)
+  await edit.unmount()
+  expect((await db.tasks.get(activity.id))?.habit_color).toBe('#22c55e')
+})
+
+it('resets just the colour while another device changes the icon', async () => {
+  const id = await createActivity({ title: 'Read', unit: '', serving: 1, color: '#22c55e', icon: 'book-open' })
+  const close = vi.fn()
+  const r = await render(<ActivityForm activity={await db.tasks.get(id)} onClose={close} />)
+  await click(q('[data-habit-colour=""]')!)
+  await updateActivity(id, { icon: 'star' })
+  await r.rerender(<ActivityForm activity={await db.tasks.get(id)} onClose={close} />)
+  await click(q('[data-activity-save]')!)
+  await waitFor(() => close.mock.calls.length === 1, 'saved')
+  expect(await db.tasks.get(id)).toMatchObject({ habit_color: '', habit_icon: 'star' })
+  await r.unmount()
+})
+
 it('an empty tab offers the guide (5.2)', async () => {
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activities-help]'), 'the guide link')
@@ -119,8 +156,8 @@ it('switches from the saved stat view to sorted categories without duplicating a
 })
 
 it('groups by every affected stat, remembers the choice, and logs from either row without duplicating totals', async () => {
-  const gym = await createActivity({ title: 'Gym', serving: 1, unit: '' })
-  const coffee = await createActivity({ title: 'Coffee', serving: 1, unit: '' })
+  const gym = await createActivity({ title: 'Gym', serving: 1, unit: '', icon: 'bike', color: '#22c55e' })
+  const coffee = await createActivity({ title: '☕ Coffee', serving: 1, unit: '' })
   const weight = await createMeasure({ title: 'Weight', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'up' })
   const strength = await createStat({ title: 'Strength', kind: 'measured', measure_id: weight }, 1)
   const fitness = await createStat({ title: 'Fitness' }, 2)
@@ -140,6 +177,12 @@ it('groups by every affected stat, remembers the choice, and logs from either ro
   for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-activity-row="${gym}"] [data-activity-log]`)) await click(button)
   await waitFor(() => q(`[data-activity-total="${gym}"]`)?.textContent === 'Gym2', 'one daily total')
   expect(document.querySelectorAll(`[data-activity-total="${gym}"]`)).toHaveLength(1)
+  const tiles = `:is([data-activity-row="${gym}"], [data-activity-total="${gym}"]) [data-hue="green"] [data-icon="bike"]`
+  await waitFor(() => document.querySelectorAll(tiles).length === 3, 'matching tiles in both groups and Today')
+  expect(q(`[data-activity-row="${coffee}"] [data-habit-tile]`)?.textContent).toBe('☕')
+  await click(q(`[data-activity-row="${coffee}"] [data-activity-log]`)!)
+  await waitFor(() => !!q(`[data-activity-total="${coffee}"]`), 'coffee summary')
+  expect(q(`[data-activity-total="${coffee}"]`)?.getAttribute('aria-label')).toBe('☕ Coffee: 1')
   await r.unmount()
   const again = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => groups().length === 3, 'remembered groups')
@@ -295,7 +338,7 @@ it("? on the Activities tab and an activity's page opens the Activities guide (7
 })
 
 it('shows the same day and amount in both maps and History after a correction', async () => {
-  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5, color: '#22c55e' })
   await logActivity(run)
   await logActivity(run, { add: 3 })
   const r = await render(<HabitsScreen activity={run} />)
@@ -303,6 +346,12 @@ it('shows the same day and amount in both maps and History after a correction', 
   await waitFor(() => !!history()?.includes('8 km'), 'two runs')
   const labels = () => Array.from(document.querySelectorAll(`[role="gridcell"][data-day="${today}"]`), el => el.getAttribute('aria-label'))
   expect(labels()).toEqual([expect.stringMatching(/16 Dec.*8 km/), expect.stringMatching(/16 Dec.*8 km/)])
+  const cells = (date: string) => [...document.querySelectorAll<HTMLElement>(`[role="gridcell"][data-day="${date}"]`)]
+  const hues = () => cells(today).map(cell => cell.closest<HTMLElement>('[data-hue]')?.dataset.hue)
+  expect(hues()).toEqual(['green', 'green'])
+  await updateActivity(run, { color: '#3b82f6' })
+  await waitFor(() => hues().every(h => h === 'blue'), 'recoloured maps')
+  expect(cells('2026-12-15').map(cell => cell.dataset.level)).toEqual(['0', '0'])
   await key(q('[aria-label="Year"] [role="gridcell"][tabindex="0"]')!, 'ArrowLeft')
   expect(document.activeElement?.getAttribute('aria-label')).toMatch(/15 Dec.*0 km/)
   await click(q(`[data-activity-history-day="${today}"]`)!)
@@ -311,6 +360,7 @@ it('shows the same day and amount in both maps and History after a correction', 
   await click(q('[data-activity-log-save]')!)
   await waitFor(() => !!history()?.includes('2 km'), 'corrected total')
   expect(labels()).toEqual([expect.stringContaining('2 km'), expect.stringContaining('2 km')])
+  expect(hues()).toEqual(['blue', 'blue'])
   await r.unmount()
 })
 
@@ -388,6 +438,9 @@ it('hides activity time controls when the workspace disables tracking', async ()
   const list = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activity-log]'))
   expect(q('[aria-label="Start tracking Run"]')).toBeNull()
+  await key(q('[data-activity-log]')!, 'F10', { shiftKey: true })
+  await waitFor(() => !!q('[data-activity-amount]'), 'amount editor without tracking')
+  expect(await total(run)).toBe(0)
   await list.unmount()
   const page = await render(<HabitsScreen activity={run} />)
   await waitFor(() => !!q('[data-activity-page-log]'))
