@@ -1,0 +1,1 @@
+- **Check in from Upcoming.** Turn on “Start with Today” to check in on habits due today. Future occurrences keep their task controls.

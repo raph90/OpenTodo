@@ -1,7 +1,7 @@
 // A habit in a project's list (fork: project-habit-rows): the habit series is drawn once, as
 // Today's habit row, in its own place among the project's tasks; the records that row stands
 // for (entries moved to another day, done or skipped days) are not listed. Pure.
-import { dayStateOf } from './habitDay'
+import { dayStateOf, habitCheckDay } from './habitDay'
 import { habitRowsOf, isGraduated, isOpenHabit } from './habits'
 import type { Task } from './types'
 
@@ -24,6 +24,7 @@ export function consolidateHabitMatches(tasks: Task[], here: ReadonlyMap<string,
 
 /** Today's mark on the habit's row, as Today's strip reads it: kept (done or tiny), skipped, or none. */
 export function habitTodayMark(series: Task, tasks: readonly Task[], today: string): 'kept' | 'skipped' | null {
-  const state = dayStateOf(series, habitRowsOf(tasks)(series), today, today)
+  const date = habitCheckDay(series, today)
+  const state = dayStateOf(series, habitRowsOf(tasks)(series), date, date)
   return state === 'done' || state === 'tiny' ? 'kept' : state === 'skipped' ? 'skipped' : null
 }

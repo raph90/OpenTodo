@@ -10,7 +10,6 @@ import type { DropAt } from '../listDrop'
 import { memberName } from '../../lib/sharing'
 import type { Progress } from '../../lib/subtasks'
 import type { HabitStats } from '../../lib/habits'
-import { drawsAsHabitRow } from '../../lib/projectHabits'
 import type { RowLayout } from '../../lib/rowLayout'
 import type { FieldDef, Label, Membership, Project, RowProperty, Task } from '../../lib/types'
 import { Button, DESKTOP_HEADER_QUERY, GroupBarContext, ListGroupHeader, useMediaQuery, type HueName } from '../../ui'
@@ -61,8 +60,7 @@ export interface RowContext {
   /** Steps waiting in sequence (project-flow-modes). */
   flow?: FlowView
   habits: Map<string, HabitStats>
-  /** A project's list with Habits on: an open habit is drawn as Today's habit row, not a task row (fork: project-habit-rows). */
-  habitRows?: boolean
+  asHabitRow?: (task: Task) => boolean
   isReadOnly: (task: Task) => boolean
   board: boolean
   manual: boolean
@@ -232,7 +230,7 @@ export function rowRenderer(c: RowContext): RenderRow {
     // While the list selects, the habit is a task row, so its circle and title tick it as any row's do.
     const selecting = c.selectMode || c.showCheckbox
     // A habit with subtasks keeps the task row and its fold, so its children stay reachable.
-    if (c.habitRows && !selecting && !r.hasChildren && !c.board && !c.fieldColumns && !ghost && !editing && r.depth === 0 && !r.contextual && drawsAsHabitRow(r.task)) {
+    if (c.asHabitRow && !selecting && !r.hasChildren && !c.board && !c.fieldColumns && !ghost && !editing && r.depth === 0 && !r.contextual && c.asHabitRow(r.task)) {
       const readOnly = c.isReadOnly(r.task)
       return (
         <Suspense key={r.task.id} fallback={null}>

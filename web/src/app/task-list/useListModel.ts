@@ -12,7 +12,8 @@ import { durationPredicate, loadDurationFilter, saveDurationFilter, type Duratio
 import { UPCOMING_FILTER_KEY, useQueryFilter } from '../calendar/queryFilter'
 import { INBOX_FILTER_KEY, projectFilterKey, TODAY_FILTER_KEY } from '../../lib/deviceFilters'
 import { belongsToOpenHabit, habitStatsMap, patchHabitStats, type HabitStats } from '../../lib/habits'
-import { isOpenHabitRecord } from '../../lib/projectHabits'
+import { upcomingHabitRows } from '../../lib/upcomingHabits'
+import { drawsAsHabitRow, isOpenHabitRecord } from '../../lib/projectHabits'
 import { assigneeColumns, boardColumns, boardPeople, requestColumns, type SectionBucket, completedBySection, completedRows, completedNewestFirst, withCompletedInPlace, completedOpenKey, keepGroups, listGroups, patchCompletedBySection, patchTreeParts, patchViewTasks, siblingPositions, tasksForView, treeParts, type ListGroup, type ListScope, type TreeParts } from '../../lib/listGroups'
 import { useAllLabels, useCollapsedSections, useListColumnsPref, useLiveProjects, useMemberships, useProjectPrefsRow, useProjectSectionRows, useProjectViewMode, useShowCompletedPref, useCompletedInPlacePref } from '../../lib/liveData'
 import { listDisplayOf, type DisplayScope, type ListDisplay } from '../../lib/listDisplay'
@@ -78,7 +79,7 @@ type HiddenRecord = ((task: Task) => boolean) | null
  * and its rows (habits-home D3), and a project leaves out the records its habit rows stand for
  * (`hiddenRecord`, fork: project-habit-rows); then the duration and query filters.
  */
-function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, todayHabits: boolean, projectHabits: boolean, taskMap: ReadonlyMap<string, Task>) {
+function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, todayHabits: boolean, projectHabits: boolean, taskMap: ReadonlyMap<string, Task>, upcoming: ReturnType<typeof upcomingHabitRows> | null) {
   // A record is left out only when its habit is listed here as its row: a label may be on one entry alone (review of #67).
   const hiddenRecord = useMemo<HiddenRecord>(() => {
     if (!projectHabits) return null
@@ -87,8 +88,9 @@ function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, tod
   }, [projectHabits, taskMap, listed])
   const tasks = useMemo(() => {
     const own = todayHabits ? listed.filter((x) => !belongsToOpenHabit(x, taskMap)) : shownOf(listed, hiddenRecord)
-    return keep ? own.filter(keep) : own
-  }, [listed, keep, todayHabits, hiddenRecord, taskMap])
+    const matches = keep ? own.filter(keep) : own
+    return upcoming?.visible(matches) ?? matches
+  }, [listed, keep, todayHabits, hiddenRecord, taskMap, upcoming])
   return { tasks, hiddenRecord }
 }
 
@@ -345,9 +347,10 @@ export function useListModel(route: ListRoute, userId?: string) {
   // A task scheduled while the Inbox is on screen keeps its row until the user leaves (inbox-scheduled-held D2).
   const inbox = route.view === 'inbox'
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
-  // Only a project's list layout draws habit rows, so only it leaves out their records; its board, timeline and columns keep them.
+  // Project and label lists omit habit records across dates; Upcoming can only do so within today.
   const layout = useProjectLayout(projectId, sectionHome)
-  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && (route.view === 'project' || route.view === 'label') && !layout.board && !layout.timeline && !layout.fieldColumns, taskMap)
+  const upcomingHabits = useMemo(() => habitsOn && upcomingToday ? upcomingHabitRows(today, zone) : null, [habitsOn, upcomingToday, today, zone])
+  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && (route.view === 'project' || route.view === 'label') && !layout.board && !layout.timeline && !layout.fieldColumns, taskMap, upcomingHabits)
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -507,7 +510,6 @@ export function useListModel(route: ListRoute, userId?: string) {
     queryFilter: queryKey ? queryFilter : null,
     /** Habits is on and this is Today (habits-home D3): the strip lists its habits. */
     todayHabits, tilesShown: listDisplay.tilesShown,
-    /** Habits is on and this is a project: its habits are drawn as habit rows (fork: project-habit-rows). */
-    projectHabits: !!hiddenRecord,
+    asHabitRow: hiddenRecord ? drawsAsHabitRow : upcomingHabits?.asHabitRow,
   }
 }
