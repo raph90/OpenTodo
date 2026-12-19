@@ -22,6 +22,7 @@ function Groups({ inset }: { inset: boolean }) {
   ))
 }
 
-export default { title: 'Proposals/activity-appearance', tags: ['no-visual'] } satisfies Meta
+const meta: Meta = { title: 'Proposals/activity-appearance', tags: ['no-visual'] }
+export default meta
 export const AlignedRows: StoryObj = { render: () => <Groups inset={false} /> }
 export const InsetGroups: StoryObj = { render: () => <Groups inset /> }
