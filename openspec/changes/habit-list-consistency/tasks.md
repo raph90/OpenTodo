@@ -10,7 +10,7 @@ For each fix, run the focused regression with `npm test` in `web/` before and af
 
 - [x] 2.1 Exclude represented entries before Today allocation. Test a one-slot limit and stable allocation under duration and query filters.
 - [x] 2.2 Allow eligible personal ordering. Test viewer reordering and denial of shared date and project edits.
-- [ ] 2.3 Bind keyboard selection. Test the current row and highlight when moving onto and off a habit.
+- [x] 2.3 Bind keyboard selection. Test the current row and highlight when moving onto and off a habit.
 
 ## 3. Phone summary
 

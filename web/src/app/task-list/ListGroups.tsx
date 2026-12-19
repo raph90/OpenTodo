@@ -240,6 +240,7 @@ export function rowRenderer(c: RowContext): RenderRow {
           <ProjectHabitRow task={r.task} project={r.task.project_id ? c.projectMap.get(r.task.project_id) : undefined} stats={c.habits.get(r.task.id)}
             separator={!!groupSeparator} slotsOff={c.slotsOff} timeColumn={c.timeColumn}
             bind={{
+              selected: r.task.id === c.selectedId,
               onPointerDown: readOnly && !personalOrder ? undefined : (e) => c.actions.drag(e, r.task),
               onContextMenu: (e) => c.actions.context(e, r.task),
               onRowMenu: (x, y, row) => c.actions.contextAt(r.task, x, y, row),

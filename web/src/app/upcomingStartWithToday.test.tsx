@@ -14,7 +14,7 @@ import { setHabitsOn } from '../lib/habitPrefs'
 import { occurrenceId } from '../lib/ids'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { setUpcomingStartsWithToday, USER_PREFS_ID } from '../lib/userPrefs'
-import { click, render, waitFor } from '../ui/test-utils'
+import { click, key, render, waitFor } from '../ui/test-utils'
 import { TaskListView } from './TaskListView'
 
 let n = 0
@@ -98,6 +98,23 @@ describe('habit rows in Upcoming', () => {
     expect(row(moved)).not.toBeNull()
     expect((await db.tasks.get(moved))?.completed_at).toBeNull()
     await r.unmount()
+  })
+
+  it('moves the keyboard highlight from the habit to the next task', async () => {
+    await setUpcomingStartsWithToday(true)
+    const id = await habit()
+    const next = await createTask({ title: 'Call', due: { date: tomorrow } })
+    const r = await open()
+    try {
+      await waitFor(() => !!check(id) && !!row(next))
+      await key(document.body, 'j')
+      expect(row(id)?.getAttribute('aria-current')).toBe('true')
+      expect(row(id)?.classList.contains('row-selected')).toBe(true)
+      await key(document.body, 'j')
+      expect(row(id)?.hasAttribute('aria-current')).toBe(false)
+      expect(row(id)?.classList.contains('row-selected')).toBe(false)
+      expect(row(next)?.getAttribute('aria-current')).toBe('true')
+    } finally { await r.unmount() }
   })
 
   it('selects the series without also selecting its entry moved to today', async () => {

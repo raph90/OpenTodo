@@ -1,0 +1,1 @@
+- **Keyboard selection in Upcoming.** A habit now shows the highlight when keyboard actions target it. Screen readers also identify it as the current row.
