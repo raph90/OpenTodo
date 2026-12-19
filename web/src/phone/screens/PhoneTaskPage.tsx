@@ -28,7 +28,7 @@ import { TaskActionsMenu } from '../../app/task-detail/TaskActionsMenu'
 import { ReadOnlyNote, TaskRelations } from '../../app/task-detail/TaskHead'
 import { TaskNotes } from '../../app/task-detail/TaskNotes'
 import { lazy } from '../../lib/lazy'
-import { taskProjectLink, type TaskPageViewProps } from '../../app/task-detail/taskPageProps'
+import { useTaskProjectLink, type TaskPageViewProps } from '../../app/task-detail/taskPageProps'
 import { type TaskDetailModel, useTaskDetail } from '../../app/task-detail/useTaskDetail'
 import { type Fact, useTaskFacts } from '../../app/task-detail/useTaskFacts'
 import { useOwnBar } from '../chrome'
@@ -99,6 +99,7 @@ function Body({ m, task, viewer, readOnly, locked, root, facts: props, nav, onBa
   nav: TaskPageViewProps['nav']; onBack: () => void; onOpen: (id: string) => void; userId?: string
 }) {
   const f = useTaskFacts(props)
+  const projectLink = useTaskProjectLink(task.project_id, nav)
   const [dating, setDating] = useState(false)
   const [arrows, setArrows] = useTaskBarArrows()
   // The pinned end of the page: the comment composer renders here while Comments is shown.
@@ -161,7 +162,7 @@ function Body({ m, task, viewer, readOnly, locked, root, facts: props, nav, onBa
           </div>
         )}
         menu={<TaskActionsMenu m={m} page readOnly={locked} onOpen={onOpen}
-          projectLink={taskProjectLink(props.projects, task.project_id, nav)}
+          projectLink={projectLink}
           step={position ? { position, hasPrev: nav.hasPrev, hasNext: nav.hasNext, onStep: nav.onStep, arrows, onArrows: setArrows } : undefined} />}
         steps={position && arrows ? <>
           <IconButton icon="arrow-up" size="sm" label={t('Previous task')} disabled={!nav.hasPrev} onClick={() => nav.onStep(-1)} className="touch-target" data-task-prev />
