@@ -204,8 +204,9 @@ async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]
     }
     const current = (await db.tasks.get(day))?._clock.completed_at
     if (!current) continue
-    const peer = await db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((c) => c.day === day)
-      && e.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(current))).first()
+    const peers = await db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((c) => c.day === day)
+      && e.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(current))).toArray()
+    const peer = peers[0]
     const group = peer?.checkIns?.find((c) => c.day === day)
     if (!peer || !group) continue
     checkIns.push(group)
@@ -222,8 +223,17 @@ async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]
       for (const f of Object.keys(i.patch)) {
         if (!(f in own.patch)) continue
         const generated = shared.clocks.find((c) => c.entityId === i.entityId && c.field === f)
-        // An intervening edit broke the chain: only restore that edit.
-        if (!generated || !own.prev?.[f] || stamp(own.prev[f]) !== stamp(generated)) {
+        // Follow earlier reschedules back to the advance. An unrecorded
+        // clock breaks the chain: only restore that intervening edit.
+        let previous = own.prev?.[f]
+        const seen = new Set<string>()
+        while (generated && previous && stamp(previous) !== stamp(generated) && !seen.has(stamp(previous))) {
+          const key = stamp(previous)
+          seen.add(key)
+          const owner = peers.find((p) => p.clocks.some((c) => c.direct && c.entityId === i.entityId && c.field === f && stamp(c) === key))
+          previous = owner?.inverse.find((d) => d.direct && d.entityId === i.entityId && f in d.patch)?.prev?.[f]
+        }
+        if (!generated || !previous || stamp(previous) !== stamp(generated)) {
           delete i.patch[f]
           delete i.prev?.[f]
           shared.clocks = shared.clocks.filter((c) => c !== generated)
@@ -234,6 +244,28 @@ async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]
     entry.clocks.push(...shared.clocks)
   }
   if (checkIns.length) entry.checkIns = checkIns
+}
+
+// If a later contributor still owns the field, Undo skips this write. Its
+// successor must now restore the value from before the skipped contributor.
+function bypassSkippedEdits(acting: AssistantUndo, peer: AssistantUndo, back: Reversal) {
+  if (acting.undone_at || peer.undone_at || !acting.checkIns || !peer.checkIns) return false
+  let changed = false
+  for (const edit of acting.inverse) {
+    if (!edit.direct || !acting.checkIns.some((g) => g.ids.includes(edit.entityId) &&
+      peer.checkIns?.some((p) => p.origin === g.origin && p.day === g.day))) continue
+    for (const [field, value] of Object.entries(edit.patch)) {
+      if (back.clocks.some((c) => c.direct && c.entityId === edit.entityId && c.field === field)) continue
+      const clock = acting.clocks.find((c) => c.direct && c.entityId === edit.entityId && c.field === field)
+      const next = peer.inverse.find((i) => i.direct && i.entityId === edit.entityId && field in i.patch)
+      if (!clock || !next?.prev?.[field] || stamp(next.prev[field]) !== stamp(clock)) continue
+      next.patch[field] = value
+      if (edit.prev?.[field]) next.prev[field] = edit.prev[field]
+      else delete next.prev[field]
+      changed = true
+    }
+  }
+  return changed
 }
 
 // Any contributor can be redone first. The last Undo supplies the day's Redo to
@@ -282,6 +314,7 @@ async function refreshUndoClocks(acting: AssistantUndo, batch: Change[], canMatc
   if (fresh.size === 0) return
   for (const e of await db.assistantUndo.filter((x) => x.id !== acting.id).toArray()) {
     let changed = shareCheckInReversal(acting, e, back)
+    const rebased = bypassSkippedEdits(acting, e, back)
     const list = e.undone_at ? e.redo?.clocks : e.clocks
     if (!list) continue
     for (const clk of list) {
@@ -293,7 +326,8 @@ async function refreshUndoClocks(acting: AssistantUndo, batch: Change[], canMatc
         changed = true
       }
     }
-    if (changed) await db.assistantUndo.update(e.id, e.undone_at ? { redo: e.redo, clocks: e.clocks } : { clocks: e.clocks })
+    if (changed || rebased) await db.assistantUndo.update(e.id, e.undone_at ? { redo: e.redo, clocks: e.clocks }
+      : { clocks: e.clocks, ...(rebased ? { inverse: e.inverse } : {}) })
   }
 }
 

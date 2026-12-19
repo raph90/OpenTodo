@@ -6,6 +6,7 @@
 // The server never applies a proposal; this module does, after review.
 import { ApiError } from './api'
 import { amountText } from './activities'
+import { captureCheckIns } from './activityLinks'
 import { db, getMeta, setMeta, tableOf, type AssistantMessage, type AssistantThread, type AssistantUndo } from './db'
 import { syncNow } from './sync'
 import type { FieldDef, FieldValue, Label, Project, Section } from './types'
@@ -79,7 +80,7 @@ export async function streamTurn(req: TurnRequest, onEvent: (e: TurnEvent) => vo
   const res = await fetch('/api/v1/assistant/turn', {
     method: 'POST', credentials: 'same-origin', signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(req),
+    body: JSON.stringify({ ...req, open_proposal: req.open_proposal?.map(({ reviewedDays: _, ...change }) => change) }),
   })
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}))
@@ -369,6 +370,7 @@ export function describe(c: ProposedChange, local: Record<string, unknown> | und
  * ("changed since proposed").
  */
 export async function reviewChangeSet(changes: ProposedChange[]): Promise<Review> {
+  changes = await captureCheckIns(changes)
   const names = await loadNames(changes)
   for (const c of changes) {
     if (c.entity === 'task' && !names.tasks.has(c.entityId)) {

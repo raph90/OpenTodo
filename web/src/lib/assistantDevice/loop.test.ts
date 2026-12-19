@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { db, useDatabase } from '../db'
+import { db, setMeta, useDatabase } from '../db'
+import { AGENT_EXCLUSIONS_KEY } from '../agentAccess'
 import { setCurrentUserId } from '../sharing'
 import { createActivity, logActivity } from '../activityActions'
-import { activityEdits, taskActivityEdit } from '../activityLinks'
+import { activityEdits, linkedChanges, taskActivityEdit } from '../activityLinks'
 import { applyChanges, refreshReview, reviewChangeSet } from '../assistant'
 import { amendReview } from '../assistantAmend'
 import { editReviewItem } from '../assistantShape'
@@ -66,6 +67,26 @@ async function run(rounds: Parameters<typeof fake>[0], req: Partial<Parameters<t
     { setup: SETUP, userName: 'Ada', provider, now: () => NOW })
   return { events, seen }
 }
+
+it.each(['series', 'occurrence'])('keeps an excluded habit %s out of device planning but not ordinary completions', async (hidden) => {
+  await db.projects.put({ id: 'private', name: 'Private' } as never)
+  await setMeta(AGENT_EXCLUSIONS_KEY, ['private'])
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true, project_id: hidden === 'series' ? 'private' : null })
+  if (hidden === 'occurrence') {
+    const row = (await db.tasks.get(habit))!
+    await db.tasks.put({ ...row, id: occurrenceId(habit, '2026-10-12'), series_id: habit, occurrence_date: '2026-10-12', project_id: 'private', recurrence: null })
+  }
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const open: ProposedChange[] = [{ entity: 'task', entityId: 'a', patch: { completed_at: NOW } }]
+  const { events } = await run([{ stop: 'end_turn' }], { open_proposal: open })
+  const items = events.find((e) => e.type === 'changeset')!.items
+  expect(items.map((c) => c.entity)).toEqual(['task', 'habit_tally'])
+  const review = await reviewChangeSet(items)
+  expect(review.items[1].change.reviewedDays).toEqual([])
+  expect((await linkedChanges(open)).some((c) => c.entityId === habit)).toBe(true)
+})
 
 it('reviews the linked serving and its retraction before writing either', async () => {
   const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })

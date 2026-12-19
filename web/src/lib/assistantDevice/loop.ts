@@ -5,12 +5,12 @@
 // turn stream, so the panel's review, apply (mutateMany with device
 // assistant:<device-id>) and undo are unchanged. It never writes.
 import { sourceOfResult } from '../assistantSources'
-import { linkedChanges } from '../activityLinks'
+import { captureCheckIns, linkedChanges, type TaskScope } from '../activityLinks'
 import { tableOf } from '../db'
 import type { ProposedChange, TurnEvent } from '../assistantTypes'
 import type { TurnRequest } from '../assistant'
 import { ArgError, ToolError, type Args } from './args'
-import { loadSnapshot } from './data'
+import { loadSnapshot, type Snapshot } from './data'
 import { manifest, manifestSkill, type ManifestSkill, type ManifestTool } from './manifest'
 import { PLANNERS } from './plan'
 import { systemPrompt } from './prompt'
@@ -95,12 +95,14 @@ export function statusFor(name: string, args: string): string {
 
 const entityKey = (c: ProposedChange) => `${c.entity}\u0000${c.entityId}`
 const direct = (c: ProposedChange) => !c.linked
+const taskScope = (snap: Snapshot): TaskScope => (task) =>
+  (!task.project_id || snap.projects.has(task.project_id)) && (!!task.deleted_at || snap.byId.has(task.id))
 
 // Keep generated check-ins out of the model's draft. Only the net task changes
 // drive the preview, even if the model reopens a task it just completed.
-async function preview(draft: ProposedChange[]) {
+async function preview(draft: ProposedChange[], snap: Snapshot) {
   const merged = finalise(draft, () => false)
-  const changes = await linkedChanges(merged)
+  const changes = await linkedChanges(merged, undefined, undefined, taskScope(snap))
   for (const c of changes.slice(merged.length)) {
     c.linked = true
     if (c.create) continue
@@ -136,7 +138,7 @@ async function runTool(call: ToolCall, tools: ManifestTool[], draft: ProposedCha
       return { content: JSON.stringify({ ...out, _notice: manifest.notice }), isError: false, draft }
     }
     const plan = PLANNERS[def.name]({ snap, now, overlay }, args)
-    const next = await preview([...overlay, ...plan.changes])
+    const next = await preview([...overlay, ...plan.changes], snap)
     const n = next.length
     const limit = manifest.limits.max_entities
     if (n > limit) {
@@ -272,7 +274,7 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
   const system = systemPrompt({ userName: opts.userName, zone: req.timezone, view: req.view, selected, skill, workday: req.workday ?? null, open, memory }, now()) + '\n' + manifest.device_note + '\n'
   const provider = opts.provider ?? providerFor(opts.setup, opts.fetch)
   const conv = provider.start({ system, messages: foldUntrusted(req.messages), tools, maxTokens: manifest.limits.max_output_tokens })
-  let draft = await preview(open)
+  let draft = await preview(open, snap0)
   const display: DisplayTurn = { shown: 0, chat: true }
   const text = answerText((t) => onEvent({ type: 'text', text: t }), display)
   let input = 0
@@ -310,7 +312,7 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
           return !!pid && snap0.memberships.has(pid)
         }, req.open_proposal)
         usage()
-        if (changes.length) onEvent({ type: 'changeset', items: changes, limit: manifest.limits.max_entities })
+        if (changes.length) onEvent({ type: 'changeset', items: await captureCheckIns(changes, taskScope(snap0)), limit: manifest.limits.max_entities })
         onEvent({ type: 'done', stop_reason: 'end_turn' })
         return
       }
@@ -367,7 +369,7 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
             let args: Record<string, unknown> = {}
             try { args = JSON.parse(call.args || '{}') as Record<string, unknown> } catch { /* invalid arguments below */ }
             const res = dropFromDraft(draft.filter(direct), args && typeof args === 'object' ? args : {})
-            draft = await preview(res.draft)
+            draft = await preview(res.draft, snap0)
             results.push({ id: call.id, content: res.content, isError: res.isError })
             continue
           }

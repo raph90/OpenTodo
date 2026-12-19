@@ -172,6 +172,19 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 		piece := habits.PieceFor(id, t, d.snap.tasks, date)
 		rid := opsync.OccurrenceID(piece, date)
 		record := d.snap.task(rid)
+		// A filtered occurrence must not look like an available deterministic ID.
+		if record == nil && len(d.snap.keptAway) > 0 {
+			existing, err := r.sync.Get(ctx, c.UserID, "task", rid)
+			if err != nil {
+				return nil, err
+			}
+			if existing != nil && !d.snap.visible(existing, true) {
+				continue
+			}
+		}
+		if record != nil && !d.snap.visible(record, true) {
+			continue
+		}
 		if !record.Deleted() && record.Number("completed_at") > 0 && !record.Bool("skipped") {
 			continue
 		}

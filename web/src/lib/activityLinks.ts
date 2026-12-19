@@ -63,10 +63,11 @@ async function checkInTargets(activity: string) {
   return new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))
 }
 
-// The proposal already contains its writes. Match only accepted rows to the
-// day's inverse; an empty group lets rememberCheckIns inherit a prior batch.
-export async function reviewedCheckIns(changes: ProposedChange[], days: Map<string, string[]>) {
-  const seen = new Set<string>()
+// Capture links once. Confirmation and refresh must not reinterpret reviewed
+// writes using a link that was disabled or redirected after the preview.
+export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskScope) {
+  if (!changes.some((c) => c.entity === 'habit_tally' && !c.reviewedDays)) return changes
+  const result = [...changes]
   const instances = new Map<string, string[]>()
   for (const c of changes) {
     if (c.entity !== 'habit_instance') continue
@@ -75,44 +76,64 @@ export async function reviewedCheckIns(changes: ProposedChange[], days: Map<stri
     const key = `${row.date}:${row.series_id}`
     instances.set(key, [...(instances.get(key) ?? []), c.entityId])
   }
-  for (const { entity, patch } of changes) {
+  for (const [index, change] of changes.entries()) {
+    const { entity, patch } = change
     const { device, series_id: activity, date } = patch
-    if (entity !== 'habit_tally' || typeof device !== 'string' || !device.startsWith('task:')
+    if (change.reviewedDays || entity !== 'habit_tally' || typeof device !== 'string' || !device.startsWith('task:')
       || typeof activity !== 'string' || typeof date !== 'string' || patch.deleted_at) continue
+    const reviewedDays: NonNullable<ProposedChange['reviewedDays']> = []
+    result[index] = { ...change, reviewedDays }
     for (const id of await checkInTargets(activity)) {
       const key = `${date}:${id}`
-      if (seen.has(key)) continue
-      seen.add(key)
       const series = await db.tasks.get(id)
-      if (!series) continue
-      const piece = pieceFor(series, await lineageRows(id), date)
+      if (!series || (allowed && !allowed(series))) continue
+      const lineage = await lineageRows(id)
+      const piece = pieceFor(series, allowed ? lineage.filter(allowed) : lineage, date)
       const record = occurrenceId(piece.id, date)
       const completion = changes.find((c) => c.entity === 'task' && (c.entityId === record || c.entityId === id) && c.patch.completed_at)
       if (!completion) {
-        days.set(done(series) && series.due?.date === date ? id : record, [])
+        const day = done(series) && series.due?.date === date ? series : await db.tasks.get(record)
+        if (day && done(day) && (!allowed || allowed(day))) reviewedDays.push({ day: day.id, ids: [] })
         continue
       }
       const ids = new Set([id, record, tallyId(piece.id, date, TASK_CHECK_IN), ...(instances.get(key) ?? [])])
-      days.set(completion.entityId, changes.filter((c) => ids.has(c.entityId)).map((c) => c.entityId))
+      reviewedDays.push({ day: completion.entityId, ids: changes.filter((c) => ids.has(c.entityId)).map((c) => c.entityId) })
+    }
+  }
+  return result
+}
+
+export async function reviewedCheckIns(changes: ProposedChange[], days: Map<string, string[]>) {
+  const accepted = new Set(changes.map((c) => c.entityId))
+  for (const change of await captureCheckIns(changes)) {
+    for (const { day, ids } of change.reviewedDays ?? []) {
+      days.set(day, accepted.has(day) ? ids.filter((id) => accepted.has(id)) : [])
     }
   }
 }
 
-export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: Map<string, string[]>) {
+export type TaskScope = (task: Task) => boolean
+
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: Map<string, string[]>, allowed?: TaskScope) {
   const changes: Change[] = []
   for (const id of await checkInTargets(activity)) {
     if (seen.has(id)) continue
     seen.add(id)
     const series = await db.tasks.get(id)
-    if (!series || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
+    if (!series || (allowed && !allowed(series)) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
     if (!isOpenHabit(series)) {
       // On its final day the series itself holds the completion clock.
       if (done(series) && series.due?.date === date) checkIns?.set(id, [])
       continue
     }
-    const rows = await lineageRows(id)
+    const lineage = await lineageRows(id)
+    const rows = allowed ? lineage.filter(allowed) : lineage
     const piece = pieceFor(series, rows, date)
     const day = occurrenceId(piece.id, date)
+    if (allowed) {
+      const existing = await db.tasks.get(day)
+      if (existing && !allowed(existing)) continue
+    }
     if (done(rows.find((r) => r.id === day))) {
       checkIns?.set(day, [])
       continue
@@ -169,7 +190,7 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: Map<string, string[]>) {
+export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: Map<string, string[]>, allowed?: TaskScope) {
   const extra: Change[] = []
   const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {
@@ -197,7 +218,7 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)
         if (!log.length) continue
-        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, checkIns))
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, checkIns, allowed))
       }
     }
   }

@@ -345,6 +345,58 @@ async function sharedReschedule(interveningDate?: string) {
   return [a, (await applyChanges(second))!.id]
 }
 
+it('keeps the reviewed check-in group when its link changes before confirmation', async () => {
+  const link = (reverse: boolean) => mutateMany(activityEdits(habit, [{ id: activity, reverse }]))
+  await link(true)
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const preview = async (entityId: string) => reviewChangeSet(await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }]))
+  const confirm = async (review: Awaited<ReturnType<typeof preview>>) => (await applyChanges(
+    (await refreshReview(review)).items.filter((i) => i.checked).map((i) => i.change)))!.id
+  const review = await preview(task)
+  await link(false)
+  const a = await confirm(review)
+  await link(true)
+  const b = await confirm(await preview(other))
+  await undoBatch(a)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(b)
+  expect(await total(habit)).toBe(0)
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBeFalsy()
+})
+
+async function threeContributors(interveningDate?: string) {
+  const [a, b] = await sharedReschedule(interveningDate)
+  const third = await createTask({ title: 'Walk again' })
+  await attach(third)
+  const proposal = await linkedChanges([{ entity: 'task', entityId: third, patch: { completed_at: now } }])
+  proposal.push({ entity: 'task', entityId: habit, patch: { due: { date: '2026-10-17' } } })
+  const c = (await applyChanges(proposal))!.id
+  return { a, b, c }
+}
+
+it.each(['abc', 'bca', 'cba', 'acb', 'bac', 'cab'])('undoes contributor reschedules in order %s', async (order) => {
+  const actors = await threeContributors()
+  const active = new Map(Object.entries(actors))
+  for (const actor of order) {
+    await undoBatch(active.get(actor)!)
+    active.delete(actor)
+    const expected = active.has('c') ? '2026-10-17' : active.has('b') ? '2026-10-16' : active.has('a') ? '2026-10-13' : today
+    expect((await db.tasks.get(habit))?.due?.date).toBe(expected)
+  }
+  for (const id of [...order].reverse()) await redoBatch(actors[id as keyof typeof actors])
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-17')
+  for (const id of order) await undoBatch(actors[id as keyof typeof actors])
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+})
+
+it('stops a chain of contributor reschedules at a hand edit', async () => {
+  const { a, b, c } = await threeContributors('2026-10-15')
+  for (const id of [a, b, c]) await undoBatch(id)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-15')
+})
+
 it.each([true, false])('keeps an explicit reschedule separate from the shared advance (undo reschedule first: %s)', async (rescheduleFirst) => {
   const [a, b] = await sharedReschedule()
   const check = async (date: string) => {
