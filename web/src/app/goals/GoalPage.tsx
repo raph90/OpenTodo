@@ -24,7 +24,6 @@ import { GoalChart } from './GoalChart'
 import { goalDates } from './goalDates'
 import { GoalForm } from './GoalForm'
 import { GoalNote } from './GoalNote'
-import { selectGoalsTab } from './goalsTabs'
 import { HabitValues } from './HabitValues'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
@@ -52,7 +51,7 @@ export function GoalPage({ id }: { id: string }) {
     return (
       <PageBody width="form" data-goal-missing>
         <PageHeader title={t('Goal')} />
-        <EmptyState title={t('Goal not found')} control={<Button size="sm" variant="secondary" onClick={() => selectGoalsTab('goals')}>{t('Back to Goals')}</Button>} />
+        <EmptyState title={t('Goal not found')} control={<Button size="sm" variant="secondary" onClick={() => navigate({ view: 'goals', entryTab: 'goals' })}>{t('Back to Goals')}</Button>} />
       </PageBody>
     )
   }
@@ -96,7 +95,7 @@ export function GoalPage({ id }: { id: string }) {
             <Button size="sm" variant="ghost" onClick={() => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() }))}>
               {goal.done_at ? t('Reopen') : t('Mark done')}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => act(deleteGoal(goal.id).then(() => navigate({ view: 'goals' })))}>{t('Delete')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => act(deleteGoal(goal.id).then(() => navigate({ view: 'goals', entryTab: 'goals' })))}>{t('Delete')}</Button>
           </div>
         )}
       />
