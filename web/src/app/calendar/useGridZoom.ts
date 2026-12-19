@@ -8,34 +8,40 @@ import { act } from '../actionError'
 import { setPinching } from './hold'
 import { anchoredScrollTop, clampScale, minuteAtPointer, pinchScale, wheelScale } from '../../lib/gridScale'
 
+type Anchor = { minute: number; scale: number; top: number }
+
+function anchorAt(el: HTMLElement, scale: number, clientY?: number): Anchor | undefined {
+  const gutter = el.querySelector<HTMLElement>('[data-hour-gutter]')
+  if (!gutter) return
+  const y = clientY ?? el.getBoundingClientRect().top + el.clientHeight / 2
+  return { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, scale), scale, top: el.scrollTop }
+}
+
 /** `busy` says a calendar drag is under way: its grab offset is in pixels of the scale it began at, so nothing zooms. */
 export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, prefs: GridPrefs, enabled: boolean, mode: string, busy?: RefObject<() => boolean>) {
   const { hourHeight, startHour } = prefs
   const [scale, setScale] = useState(hourHeight / 60)
   const live = useRef(scale)
   live.current = scale
-  const pending = useRef<{ minute: number; old: number; top: number } | null>(null)
+  const pending = useRef<{ anchor: Anchor; rendered: number } | null>(null)
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const saved = useRef(hourHeight)
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  const zoomTo = useCallback((next: number, clientY?: number, persist = true) => {
+  const zoomTo = useCallback((next: number, target?: number | Anchor, persist = true) => {
     const el = scroller.current
     const old = live.current
     const s = clampScale(next)
     if (s === old || busy?.current()) return
-    const gutter = el?.querySelector<HTMLElement>('[data-hour-gutter]')
-    if (el && gutter) {
-      const box = el.getBoundingClientRect()
-      const y = clientY ?? box.top + el.clientHeight / 2
-      // Keep a burst's first anchor: only it was measured against the scale the DOM is really drawn at.
-      // Its scrollTop too: a grid that shrinks near the bottom clamps the live one before the layout effect reads it.
-      if (!pending.current) pending.current = { minute: minuteAtPointer(y, gutter.getBoundingClientRect().top, old), old, top: el.scrollTop }
+    if (el && !pending.current) {
+      // Only the first event in a burst sees the rendered scale and unclamped scroll position.
+      const anchor = typeof target === 'object' ? target : anchorAt(el, old, target)
+      if (anchor) pending.current = { anchor, rendered: old }
     }
     live.current = s // several wheel events can arrive before a render: let them compound
     // Back on the scale the DOM shows: React will not re-render, so no anchor may be left for the next zoom.
-    if (pending.current && s === pending.current.old) pending.current = null
+    if (s === pending.current?.rendered) pending.current = null
     setScale(s)
     if (!persist) return
     clearTimeout(timer.current)
@@ -58,7 +64,8 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, prefs: G
     const el = scroller.current, p = pending.current
     if (!el || !p) return
     pending.current = null
-    el.scrollTop = anchoredScrollTop(p.top, p.minute, p.old, scale)
+    const { top, minute, scale: initial } = p.anchor
+    el.scrollTop = anchoredScrollTop(top, minute, initial, scale)
   }, [scale, scroller])
 
   useEffect(() => {
@@ -72,7 +79,7 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, prefs: G
       zoomTo(wheelScale(live.current, px), e.clientY)
     }
     const touches = new Map<number, { x: number; y: number }>()
-    let start: { dist: number; scale: number } | null = null
+    let start: { dist: number; scale: number; anchor?: Anchor } | null = null
     const dist = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
     // Safari trackpads use gesture events. A touch pinch already has pointer events.
     let from = 0
@@ -89,14 +96,18 @@ export function useGridZoom(scroller: RefObject<HTMLDivElement | null>, prefs: G
       if (e.pointerType !== 'touch') return
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       // A pinch: the first finger's long press must not open "Add here" mid-gesture (Z8).
-      if (touches.size === 2) { start = { dist: dist(), scale: live.current }; setPinching(true) }
+      if (touches.size === 2) {
+        // Fingers move in separate events. Keep their first midpoint across redraws.
+        const [a, b] = [...touches.values()]
+        start = { dist: dist(), scale: live.current, anchor: anchorAt(el, live.current, (a.y + b.y) / 2) }
+        setPinching(true)
+      }
     }
     const move = (e: PointerEvent) => {
       if (!touches.has(e.pointerId)) return
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (start && touches.size === 2) {
-        const [a, b] = [...touches.values()]
-        zoomTo(pinchScale(start.scale, start.dist, dist()), (a.y + b.y) / 2)
+        zoomTo(pinchScale(start.scale, start.dist, dist()), start.anchor)
       }
     }
     const up = (e: PointerEvent) => {

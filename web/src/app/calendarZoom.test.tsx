@@ -98,6 +98,42 @@ describe('calendar zoom (fork: calendar-zoom)', () => {
     await waitFor(() => hourTop() === '96px', 'doubled')
     await r.unmount()
   })
+  it.each(['day', 'week'] as const)('keeps the initial pinch time in %s across redraws and starts fresh on the next pinch', async (mode) => {
+    const r = await render(<CalendarView mode={mode} date={DATE} />)
+    await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
+    const el = scroller()
+    const gutter = el.querySelector<HTMLElement>('[data-hour-gutter]')!
+    vi.spyOn(gutter, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, -el.scrollTop))
+    el.scrollTop = 240
+    const y = (hour: number) => gutter.getBoundingClientRect().top + hour * parseFloat(hourTop())
+    const touch = (type: string, pointerId: number, clientY: number) => {
+      el.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId, clientY, isPrimary: pointerId === 1, bubbles: true }))
+    }
+    // Day redraws between moves; Week receives the same spread in one batch.
+    act(() => { touch('pointerdown', 1, 190); touch('pointerdown', 2, 290) })
+    if (mode === 'day') {
+      act(() => { touch('pointermove', 1, 140) })
+      expect(hourTop()).toBe('72px')
+      expect(y(10)).toBeCloseTo(240)
+    }
+    act(() => {
+      if (mode === 'week') touch('pointermove', 1, 140)
+      touch('pointermove', 2, 340)
+      touch(mode === 'day' ? 'pointerup' : 'pointercancel', 2, 340)
+      touch('pointerup', 1, 140)
+    })
+    expect(hourTop()).toBe('96px')
+    expect(y(10)).toBeCloseTo(240)
+
+    // A new pinch around 11:00, then back to its starting distance.
+    act(() => { touch('pointerdown', 1, 236); touch('pointerdown', 2, 436); touch('pointermove', 1, 336) })
+    expect(hourTop()).toBe('48px')
+    expect(y(11)).toBeCloseTo(336)
+    act(() => { touch('pointermove', 1, 236); touch('pointerup', 1, 236); touch('pointerup', 2, 436) })
+    expect(hourTop()).toBe('96px')
+    expect(y(11)).toBeCloseTo(336)
+    await r.unmount()
+  })
   it('fingers lifted outside the grid are let go: the next pinch still zooms (calendar-zoom follow-ups)', async () => {
     const r = await render(<CalendarView mode="day" date={DATE} />)
     await waitFor(() => !!document.querySelector('[data-hour-gutter]'), 'the grid')
