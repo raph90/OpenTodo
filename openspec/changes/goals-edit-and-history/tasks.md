@@ -9,7 +9,7 @@ fragment and fork ledger entry in the same commit. Check the staged diff.
 
 ## 2. Average unit (db667efe)
 
-- [ ] 2.1 Preserve the submitted unit on leaving Values. In `goalAverage.test.tsx`, reopen both source choices and test a concurrent unit edit.
+- [x] 2.1 Preserve the submitted unit on leaving Values. In `goalAverage.test.tsx`, reopen both source choices and test a concurrent unit edit.
 
 ## 3. Undated goal (3b080f2a)
 

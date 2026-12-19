@@ -1,1 +1,2 @@
 - **Goal titles with icons wrap on phones.** The title stays in the bar after you scroll past the heading.
+- **Average goals keep the chosen unit.** Switching from a measure to activities or a habit no longer brings back an old unit.
