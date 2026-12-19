@@ -3,7 +3,7 @@
 ## 1. Phone project cards
 
 - [x] 1.1 Include pending work in progress. Test a deferred child, Someday and active Area counts. Record the batch in the fork log and changelog.
-- [ ] 1.2 Order by due instant and list position. Test different zones and manual reordering with reversed IDs for dated and undated ties.
+- [x] 1.2 Order by due instant and list position. Test different zones and manual reordering with reversed IDs for dated and undated ties.
 
 ## 2. Task actions
 

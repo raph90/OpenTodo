@@ -1,1 +1,2 @@
 - **Project progress on phones.** Cards count deferred and Someday tasks, including those in subprojects. Areas still show only active tasks.
+- **Next task on project cards.** Cards compare due times across time zones and follow list order when dates tie or are missing.

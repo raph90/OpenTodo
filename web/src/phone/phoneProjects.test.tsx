@@ -5,7 +5,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { createProject, createTask, resetDeviceId, setTaskCompleted, updateProject } from '../lib/ops'
+import { createProject, createTask, resetDeviceId, setTaskCompleted, updateProject, updateTask } from '../lib/ops'
 import type { User, WorkspaceEntry } from '../lib/types'
 import { storeWorkspaces } from '../lib/workspaces'
 import { minWidthPx, render, waitFor } from '../ui/test-utils'
@@ -94,6 +94,28 @@ describe('Projects on a phone', () => {
     const r = await open()
     await waitFor(() => card(home)?.querySelector('[data-project-count]')?.textContent === '2 open tasks', 'the open count')
     expect(card(home)!.querySelector('[data-project-progress]')).toBeNull()
+    await r.unmount()
+  })
+
+  it.each([null, { date: '2030-12-19', time: '12:00' }])('breaks due ties by list order: %j', async (due) => {
+    const project_id = await createProject({ name: 'Home' })
+    const ids = [await createTask({ title: 'A', project_id, due }), await createTask({ title: 'B', project_id, due })].sort()
+    await updateTask(ids[0], { position: 20, title: 'Second' })
+    await updateTask(ids[1], { position: 10, title: 'First' })
+    const r = await open()
+    await waitFor(() => !!card(project_id)?.querySelector('[data-project-next]'))
+    expect(card(project_id)?.querySelector('[data-project-next]')?.textContent).toBe('First')
+    await r.unmount()
+  })
+
+  it('compares due times in the same zone', async () => {
+    const project_id = await createProject({ name: 'Home' })
+    const date = '2030-12-19'
+    await createTask({ title: 'Later', project_id, due: { date, time: '10:00', tz: 'America/New_York' } })
+    await createTask({ title: 'Earlier', project_id, due: { date, time: '12:00', tz: 'UTC' } })
+    const r = await open()
+    await waitFor(() => !!card(project_id)?.querySelector('[data-project-next]'))
+    expect(card(project_id)?.querySelector('[data-project-next]')?.textContent).toBe('Earlier')
     await r.unmount()
   })
 

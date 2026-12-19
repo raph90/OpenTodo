@@ -7,11 +7,13 @@
 // follows sync. The archived projects stay in the desktop page (/projects#archived).
 import { useMemo, useState } from 'react'
 import { readCalendarMode } from '../../lib/calendarMode'
+import { compareDue } from '../../lib/dates'
 import { useFeature, type FeatureId } from '../../lib/features'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
 import { useAllTaskRows, useProjects, useProjectsLoaded } from '../../lib/localData'
 import { createProject } from '../../lib/ops'
+import { compareByPosition } from '../../lib/ordering'
 import { summarizeProjects, type ProjectSummary } from '../../lib/projectHealth'
 import { buildProjectTree } from '../../lib/projects'
 import { useMinuteNow } from '../../lib/timeEntries'
@@ -29,7 +31,7 @@ const SEGMENTS = 10
 export interface ProjectCardModel { project: Project; done: number; total: number; open: number; area: boolean; next: string | null }
 
 /** Each top-level project with its counts (sub-projects included) and its next open task: the earliest due, then the first listed. */
-export function projectCards(projects: readonly Project[], tasks: readonly Task[], summaries: ReadonlyMap<string, ProjectSummary>): ProjectCardModel[] {
+export function projectCards(projects: readonly Project[], tasks: readonly Task[], summaries: ReadonlyMap<string, ProjectSummary>, zone: string): ProjectCardModel[] {
   const tree = buildProjectTree(projects)
   const rootOf = new Map<string, string>()
   const walk = (id: string, root: string) => { rootOf.set(id, root); for (const c of tree.nodes.get(id)?.children ?? []) walk(c.id, root) }
@@ -40,15 +42,13 @@ export function projectCards(projects: readonly Project[], tasks: readonly Task[
     const root = rootOf.get(task.project_id)
     if (!root) continue
     const was = next.get(root)
-    if (!was || dueKey(task) < dueKey(was)) next.set(root, task)
+    if (!was || (compareDue(task.due, was.due, zone) || compareByPosition(task, was)) < 0) next.set(root, task)
   }
   return tree.roots.map((n) => {
     const { done, total, open, area } = summaries.get(n.id) ?? { open: 0, done: 0, total: 0, area: false }
     return { project: n.item, done, total, open, area, next: next.get(n.id)?.title || null }
   })
 }
-
-const dueKey = (x: Task) => `${x.due?.date ?? '9999-99-99'}${x.due?.time ?? '99'}`
 
 export function PhoneProjects() {
   const all = useProjects()
@@ -60,7 +60,7 @@ export function PhoneProjects() {
   const [creating, setCreating] = useState(false)
   // A card is the project with its sub-projects, as a folded row of the desktop table sums them.
   const summaries = useMemo(() => summarizeProjects({ projects: all, tasks, today, now, zone, rollUp: () => true }), [all, tasks, today, now, zone])
-  const cards = useMemo(() => projectCards(all, tasks, summaries), [all, tasks, summaries])
+  const cards = useMemo(() => projectCards(all, tasks, summaries, zone), [all, tasks, summaries, zone])
   const tiles: { id: FeatureId; label: string; icon: IconName; on: boolean; to: Route }[] = [
     { id: 'notes', label: t('Notes'), icon: 'notebook-pen', on: useFeature('notes'), to: { view: 'notes' } },
     { id: 'habits', label: t('Habits'), icon: 'leaf', on: useHabitsEnabled(), to: { view: 'habits' } },
