@@ -835,6 +835,7 @@ function quickAddFixtures(): Record<string, unknown> {
   const line = (text: string, extra: Partial<ShellQuickAddLine> = {}): ShellQuickAddLine => ({ text, caret: text.length, route: '/', ...extra })
   return {
     'quick-add-en.json': preview('an English line with a date, a time, a priority and a project.', line('Call Sam tomorrow 9 p1 #Home'), ['en']),
+    'quick-add-work.json': preview('the same line after choosing Work.', line('Call Sam tomorrow 9 p1 #Work'), ['en']),
     'quick-add-de.json': preview('a German line with a date and a label.', line('Zahnarzt anrufen morgen @errand'), ['de']),
     'quick-add-plain.json': preview('a line with a title alone: the dashed dates offered.', line('Water the plants'), ['en']),
     'quick-add-dismissed.json': preview('the date chip of a line dismissed: its words stay in the title.', line('Read Friday notes', { dismissed: [{ start: 5, end: 11 }] }), ['en']),

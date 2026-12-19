@@ -90,7 +90,10 @@ final class QuickAddSurfaceTests: XCTestCase {
         XCTAssertEqual(tools.prefix(2).map(\.id), [.date, .reminder])
         s.openTool(tools[1])
         s.pick(try XCTUnwrap(tools[1].options.first { $0.id == "offset-60" }))
-        XCTAssertEqual(s.text, "\(text) remind me 1 hour before")
+        XCTAssertEqual(s.text, "Call Sam tomorrow 9 p1 #Work")
+        advance(0.030)
+        try answer(id(queries.last!), data("quick-add-work.json"))
+        XCTAssertEqual(s.text, "Call Sam tomorrow 9 p1 #Work remind me 1 hour before")
         XCTAssertEqual(s.caret, s.text.utf16.count)
 
         s.edit(text: "", caret: 0)
@@ -100,6 +103,22 @@ final class QuickAddSurfaceTests: XCTestCase {
         s.date(try XCTUnwrap(s.preview?.dates.first { $0.id == "tomorrow" }))
         XCTAssertEqual(s.text, "Water the plants tomorrow")
         XCTAssertEqual(s.caret, 25)
+    }
+
+    func testTypingAfterADatePickCancelsThePendingReplacement() throws {
+        s.open(route: "/")
+        type("Water the plants")
+        advance(0.030)
+        try answer(id(queries.last!), data("quick-add-plain.json"))
+        type("Call Sam tomorrow 9 p1 #Work")
+        advance(0.030)
+        s.date(try XCTUnwrap(s.preview?.dates.first { $0.id == "tomorrow" }))
+        XCTAssertEqual(s.text, "Call Sam tomorrow 9 p1 #Work")
+        type("Water the plants")
+        try answer(id(queries.last!), data("quick-add-work.json"))
+        advance(0.030)
+        try answer(id(queries.last!), data("quick-add-plain.json"))
+        XCTAssertEqual(s.text, "Water the plants")
     }
 
     func testADismissKeepsTheWordsAndMovesWithEdits() throws {
