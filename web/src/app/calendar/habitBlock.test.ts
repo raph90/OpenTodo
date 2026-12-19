@@ -19,6 +19,17 @@ describe('stillHold', () => {
     noteHold(ev('mouse', 1000))
     expect(stillHold(ev('mouse', 1600))).toBe(false)
   })
+  it.each(['mouse', 'pen'])('a %s press elsewhere does not cancel a finger hold', (pointerType) => {
+    noteHold(ev('touch', 1000))
+    window.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, pointerType }))
+    expect(stillHold(ev('touch', 1500))).toBe(true)
+  })
+  it.each(['mouse', 'pen'])('a %s on another habit cannot consume a finger hold', (pointerType) => {
+    noteHold(ev('touch', 1000))
+    noteHold(ev(pointerType, 1100, 50, 50, 2))
+    expect(stillHold(ev(pointerType, 1600, 50, 50, 2))).toBe(false)
+    expect(stillHold(ev('touch', 1700))).toBe(true)
+  })
   it('a second finger is a pinch: neither its own hold nor the first finger\'s counts', () => {
     noteHold(ev('touch', 1000, 10, 10, 2, false))
     expect(stillHold(ev('touch', 1600, 10, 10, 2, false))).toBe(false)
