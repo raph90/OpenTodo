@@ -18,6 +18,7 @@ import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
 import { GoalChart } from './GoalChart'
+import { GoalTitle } from './GoalTitle'
 import { MeasureForm, sourceName } from './MeasureForm'
 import { habitNumberTitle, periodName } from './MeasuresTab'
 import { useGoalsModel } from './useGoalsModel'
@@ -208,7 +209,7 @@ export function MeasurePage({ id }: { id: string }) {
           <dt className="text-meta text-muted">{t('Used by')}</dt>
           {usedBy.map((g) => (
             <dd key={g.id}>
-              <button type="button" className="truncate text-body text-default underline-offset-2 hover:underline" onClick={() => navigate({ view: 'goals', id: g.id })}>{g.title}</button>
+              <button type="button" className="truncate text-body text-default underline-offset-2 hover:underline" onClick={() => navigate({ view: 'goals', id: g.id })}><GoalTitle goal={g} /></button>
             </dd>
           ))}
         </div>}

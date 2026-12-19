@@ -44,6 +44,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Member scores on a composite stat | “Made of” shows each member's own score beside its name, or “No reading” | Compare member scores without leaving the composite | Fork proposal `composite-stat-member-scores` |
 | Track time on activities | Use the task timer and time entries without logging an amount or checking in a habit | Time a run without creating a separate task | Fork proposal `activity-time` |
 | Group activities by stat | An activity can appear under every stat it moves or holds; daily totals stay unique | Find what to log for a particular stat | Fork proposal `activity-stat-groups` |
+| Goal icons | Choose or clear an icon beside the goal title | Recognise goals in lists and trackers without reading each title | Fork proposal `goal-icons` |
 | Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
 | Task page destinations | “Task actions” names and opens the project and parent on desktop and phone | Go to either destination without editing the task, even without a breadcrumb | Fork proposal `task-destinations` |
 | Goals and stats | Rename the space and feature setting. Show Stats first unless this device remembers another tab. | Make Stats easier to find without losing a saved choice | Fork proposal `goals-and-stats` |
