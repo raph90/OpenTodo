@@ -6,7 +6,9 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { createTask, resetDeviceId } from '../lib/ops'
+import * as grouping from '../lib/listGroups'
+import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
+import { setUpcomingStartsWithToday } from '../lib/userPrefs'
 import type { Task, User } from '../lib/types'
 import { render, waitFor } from '../ui/test-utils'
 import { hideBulkToast } from './bulk/toastStore'
@@ -118,6 +120,31 @@ describe('a drop where the list keeps its date order', () => {
 
 // OpenSpec change day-manual-order (D2): Today and Upcoming take a drop line in their shared day order.
 describe('a drop line in the day order', () => {
+  it('lets a viewer order a shared habit only when its group allows personal ordering', async () => {
+    await setUpcomingStartsWithToday(true)
+    const due = { date: '2026-10-21' }
+    const other = await createTask({ title: 'Call', due, priority: 1 })
+    const tomorrow = await createTask({ title: 'Read', due: { date: '2026-10-22' } })
+    const project = await createProject({ name: 'Health' })
+    const destination = await createProject({ name: 'Work' })
+    const id = await createTask({ title: 'Stretch', project_id: project, due, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
+    // Start with Today normally has no day slot. Exercise the binding with an eligible group.
+    const groups = grouping.listGroups
+    const eligible = vi.spyOn(grouping, 'listGroups').mockImplementation((p) =>
+      groups(p).map((g) => g.key === 'today' ? { ...g, daySlot: due } : g))
+    const r = await shell()
+    try {
+      await waitFor(() => !!row(id)?.querySelector('[data-entry-check]:disabled') && !!row(other) && !!row(tomorrow))
+      expect((await drag(row(id), row(other))).line).toBe(true)
+      await waitFor(async () => (await db.userPrefs.get('me'))?.today_manual_order?.[0] === id)
+      expect((await drag(row(id), row(tomorrow))).line).toBe(false)
+      await drag(row(id), document.querySelector(`[data-task-drop="project:${destination}"]`)!)
+      expect(await task(id)).toMatchObject({ due, project_id: project })
+    } finally { eligible.mockRestore(); await r.unmount() }
+  })
+
   it('Today: a drop on another row places the task there and switches to Manual order, with Undo', async () => {
     const a = await createTask({ title: 'Call Ada', due: { date: '2026-10-21' } })
     const b = await createTask({ title: 'Pay rent', due: { date: '2026-10-21' } })
