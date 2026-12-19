@@ -244,7 +244,7 @@ func (r *Registry) planHabitDay(ctx context.Context, c Caller, a args, overlay C
 		return Plan{}, err
 	}
 	if amount != nil {
-		return r.planLogAmount(ctx, c, snap, id, t, date, today, *amount)
+		return r.planLogAmount(ctx, c, snap, id, t, date, today, *amount, overlay)
 	}
 	var writes []habits.Write
 	if hasValue {
@@ -266,6 +266,7 @@ func (r *Registry) planHabitDay(ctx context.Context, c Caller, a args, overlay C
 		if tallies, lerr = r.list(ctx, c.UserID, "habit_tally", false); lerr != nil {
 			return Plan{}, lerr
 		}
+		tallies = overlay.habitRows("habit_tally", tallies)
 		if more := habits.PlanClearTallies(id, t, snap.tasks, tallies, date); len(more) > 0 {
 			writes, err = append(writes, more...), nil
 		}
@@ -358,7 +359,7 @@ func (a args) amountArgs() (*amountArg, error) {
 
 // planLogAmount plans an amount for the day (habit-targets D2, D4): the
 // caller's own tally (its token, else "server") and the check-in it brings.
-func (r *Registry) planLogAmount(ctx context.Context, c Caller, snap *snapshot, id string, t opsync.Entity, date, today string, a amountArg) (Plan, error) {
+func (r *Registry) planLogAmount(ctx context.Context, c Caller, snap *snapshot, id string, t opsync.Entity, date, today string, a amountArg, overlay ChangeSet) (Plan, error) {
 	tallies, err := r.list(ctx, c.UserID, "habit_tally", false)
 	if err != nil {
 		return Plan{}, err
@@ -367,6 +368,7 @@ func (r *Registry) planLogAmount(ctx context.Context, c Caller, snap *snapshot, 
 	if c.TokenID != "" {
 		device = "token:" + c.TokenID
 	}
+	tallies = overlay.habitRows("habit_tally", tallies)
 	writes, sum, err := habits.PlanAmount(id, t, snap.tasks, tallies, date, a.add, a.exact, device, stamp(), today)
 	switch {
 	case errors.Is(err, habits.ErrNoAmount):

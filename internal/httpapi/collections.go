@@ -8,8 +8,10 @@ import (
 	"maps"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/agenttools"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
@@ -602,7 +604,18 @@ func (s *Server) taskCompletionOps(ctx context.Context, uid, id string, body, ex
 			return nil, err
 		}
 		for _, kid := range reopen {
-			extra = append(extra, fieldOps("task", kid, map[string]json.RawMessage{"completed_at": json.RawMessage("null")}, ts)...)
+			patch := opsync.Entity{"completed_at": json.RawMessage("null")}
+			extra = append(extra, fieldOps("task", kid, patch, ts)...)
+			changes = append(changes, agenttools.Change{Entity: "task", EntityID: kid, Patch: patch})
+		}
+	}
+	return s.appendLinkedOps(ctx, uid, changes, extra, ts)
+}
+
+func (s *Server) appendLinkedOps(ctx context.Context, uid string, changes agenttools.ChangeSet, extra []opsync.Op, ts int64) ([]opsync.Op, error) {
+	for i, ch := range changes {
+		if at := int64(numberOf(ch.Patch["completed_at"])); at > 0 {
+			changes[i].CompletionDay = habits.LogicalToday(time.UnixMilli(at), s.tzLocation(ctx, uid), s.dayStartOf(ctx, uid))
 		}
 	}
 	linked, err := s.agentTools.LinkedCompletions(ctx, agenttools.Caller{UserID: uid}, changes)
@@ -621,6 +634,9 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "unknown collection")
 		return
 	}
+	if entity == "task" {
+		defer s.agentTools.LockTallies()()
+	}
 	existing, err := s.sync.Get(r.Context(), userFrom(r.Context()).ID, entity, r.PathValue("id"))
 	if err != nil {
 		s.internal(w, err)
@@ -633,6 +649,14 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	body := map[string]json.RawMessage{"deleted_at": json.RawMessage(fmt.Sprint(s.now().UnixMilli()))}
 	ts := s.opTS()
 	var extra []opsync.Op
+	if entity == "task" {
+		changes := agenttools.ChangeSet{{Entity: "task", EntityID: r.PathValue("id"), Patch: body}}
+		extra, err = s.appendLinkedOps(r.Context(), userFrom(r.Context()).ID, changes, nil, ts)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+	}
 	if entity == "section" {
 		// Its open tasks fall back to "No section" in the same batch (board-view).
 		if extra, err = s.sectionDeleteOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), ts); err != nil {

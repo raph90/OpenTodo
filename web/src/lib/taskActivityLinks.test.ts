@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 import { dayTotals } from './activities'
-import { createActivity, logActivity } from './activityActions'
+import { createActivity, editActivityLog, logActivity } from './activityActions'
 import { activityEdits, linkedChanges } from './activityLinks'
 import { applyChanges, refreshReview, reviewChangeSet } from './assistant'
 import { db, useDatabase } from './db'
@@ -36,6 +36,43 @@ it.each([[2, 5], [5, 2]])('reviews a tally replacement from %i to %i', async (be
   const [row] = await db.habitTallies.toArray()
   const review = await reviewChangeSet([{ entity: 'habit_tally', entityId: row.id, patch: { count: after } }])
   expect(review.items[0].title).toContain(`${before} km → ${after} km`)
+})
+
+it.each(['task', 'habit'])('retracts a moved %s serving without disturbing manual logs', async (kind) => {
+  const yesterday = '2026-10-11'
+  await logActivity(activity, { add: 5 }, { today, date: yesterday })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  if (kind === 'task') await completeUndoable(task, true, { today, now })
+  else await changeAmount(habit, { add: 3 }, { today, now })
+  const original = (await db.habitTallies.where('series_id').equals(activity).toArray()).find((t) => t.date === today)!
+  const move = await editActivityLog(original, { date: yesterday, amount: 4, note: 'Moved' }, today)
+  const movedTotal = async () => dayTotals(activity, await db.habitTallies.toArray()).get(yesterday)
+  expect(await movedTotal()).toBe(9)
+  const correction = kind === 'task' ? await completeUndoable(task, false, { today, now })
+    : await changeAmount(habit, { exact: 0 }, { today, now })
+  expect(await movedTotal()).toBe(5)
+  await undoBatch(correction!.entry!.id)
+  expect(await movedTotal()).toBe(9)
+  await undoBatch(move!.entry.id)
+  expect(await movedTotal()).toBe(5)
+  expect(await total(activity)).toBe(3)
+})
+
+it.each(['task', 'habit'])('undoes the original %s completion after two log moves', async (kind) => {
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  const completion = kind === 'task' ? await completeUndoable(task, true, { today, now })
+    : await changeAmount(habit, { add: 3 }, { today, now })
+  for (const date of ['2026-10-11', '2026-10-10']) {
+    const live = await db.habitTallies.where('series_id').equals(activity).filter((row) => !row.deleted_at).first()
+    await editActivityLog(live!, { date, amount: 3, note: '' }, today)
+  }
+  const totals = async () => dayTotals(activity, await db.habitTallies.toArray())
+  await undoBatch(completion!.entry!.id)
+  expect(await totals()).toEqual(new Map())
+  await redoBatch(completion!.entry!.id)
+  expect(await totals()).toEqual(new Map([['2026-10-10', 3]]))
+  await undoBatch(completion!.entry!.id)
+  expect(await totals()).toEqual(new Map())
 })
 
 it('leaves a manual check-in made after preview untouched on Apply and Undo', async () => {
@@ -441,6 +478,63 @@ it.each([true, false])('does not count a declined check-in as a contributor (dec
   }
 })
 
+it.each([[false, false], [true, false], [true, true]])('respects a moved serving’s check-in (expired: %s, accepted: %s)', async (expired, agreed) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const first = await reviewedContribution(task, !agreed)
+  const original = await db.habitTallies.where('series_id').equals(activity).first()
+  const date = '2026-10-11'
+  await editActivityLog(original!, { date, amount: 3, note: '' }, today)
+  const accepted = await reviewedContribution(other)
+  if (agreed) await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  if (expired) {
+    const unrelated = await createTask({ title: 'Notes' })
+    for (let i = 0; i < 18; i++) {
+      await applyChanges([{ entity: 'task', entityId: unrelated, patch: { title: `Notes ${i}` } }])
+    }
+    expect(await db.assistantUndo.get(first)).toBeUndefined()
+    expect(await db.assistantUndo.get(accepted)).toBeDefined()
+  }
+  expect(await total(habit)).toBe(3)
+  await undoBatch(accepted)
+  expect(dayTotals(activity, await db.habitTallies.toArray()).get(date)).toBe(3)
+  expect(await total(habit)).toBe(agreed ? 3 : 0)
+})
+
+it.each([true, false])('remembers participation after the first contributor leaves Undo (accepted: %s)', async (accepted) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task, !accepted)
+  const b = await reviewedContribution(other)
+  if (accepted) await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  const unrelated = await createTask({ title: 'Notes' })
+  for (let i = 0; i < 19; i++) {
+    await applyChanges([{ entity: 'task', entityId: unrelated, patch: { title: `Notes ${i}` } }])
+  }
+  expect(await db.assistantUndo.get(a)).toBeUndefined()
+  expect(await db.assistantUndo.get(b)).toBeDefined()
+  await undoBatch(b)
+  expect(await total(activity)).toBe(3)
+  expect(await total(habit)).toBe(accepted ? 3 : 0)
+})
+
+it('keeps a shared check-in through disabling and restoring the link', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const link = (reverse: boolean) => mutateMany(activityEdits(habit, [{ id: activity, reverse }]))
+  await link(true)
+  const a = await reviewedContribution(task)
+  const b = await reviewedContribution(other)
+  await link(false)
+  await link(true)
+  await undoBatch(a)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(b)
+  expect(await total(habit)).toBe(0)
+})
+
 it('does not count a recorded contributor whose serving was removed', async () => {
   const other = await createTask({ title: 'Walk home' })
   await attach(other)
@@ -502,6 +596,24 @@ it.each(['abc', 'bca', 'cba', 'acb', 'bac', 'cab'])('undoes contributor reschedu
   for (const id of [...order].reverse()) await redoBatch(actors[id as keyof typeof actors])
   expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-17')
   for (const id of order) await undoBatch(actors[id as keyof typeof actors])
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+})
+
+it('restores the generated date when undoing a server follow-up with another contributor', async () => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const series = proposal.find((change) => change.entityId === habit)!
+  series.linkedDates = { due: series.patch.due }
+  series.patch = { ...series.patch, due: { date: '2026-10-16' } }
+  const first = (await applyChanges(proposal))!.id
+  const second = await reviewedContribution(other)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-16')
+  await undoBatch(first)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-13')
+  await undoBatch(second)
   expect((await db.tasks.get(habit))?.due?.date).toBe(today)
 })
 
@@ -625,6 +737,18 @@ it.each(['review', 'action'])('shares a rescheduled final day with a later %s in
     await redoBatch(first)
     await check(true, true)
   }
+})
+
+it('recovers a legacy final-day check-in from its serving, not the changed due date', async () => {
+  const { a, other, reviewed } = await rescheduledFinalDay()
+  const entry = (await db.assistantUndo.get(a))!
+  for (const group of entry.checkIns!) delete group.date
+  await db.assistantUndo.put(entry)
+  const b = await reviewed(other)
+  await undoBatch(a)
+  expect((await db.tasks.get(habit))?.completed_at).toBeTruthy()
+  await undoBatch(b)
+  expect((await db.tasks.get(habit))?.completed_at).toBeFalsy()
 })
 
 it('does not adopt the terminal completion when another task contributes on the new due date', async () => {

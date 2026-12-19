@@ -5,7 +5,7 @@ import { checkLinkedHabits } from './activityLinks'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { applyChanges } from './habitActions'
-import { type AmountChange } from './habitAmounts'
+import { tallyId, type AmountChange } from './habitAmounts'
 import { isOpenActivity, servingOf, amountText, planActivityLog } from './activities'
 import { uuid } from './ids'
 import { getDeviceId, mutateMany, planTask, trackingStops, type Change } from './ops'
@@ -96,6 +96,14 @@ export function editActivityLog(original: HabitTally, edit: EntryEdit | null, to
     const changedAmount = edit.amount !== original.count
     const changedNote = note !== (original.note ?? '')
     if (edit.date !== row.date) {
+      // The server fixes a tally's date and device at creation. Carry the original
+      // occurrence key on its replacement, including through subsequent moves.
+      if (/^(?:moved:|task:|habit:)/.test(row.device)) {
+        const device = row.device.startsWith('moved:') ? row.device : `moved:${row.date}:${row.device}`
+        const patch = { series_id: row.series_id, date: edit.date, device, count: changedAmount ? edit.amount : row.count,
+          note: changedNote ? note : row.note, created_at: row.created_at, deleted_at: null }
+        return applyChanges([remove, { entity: 'habit_tally', entityId: tallyId(activity.id, edit.date, device), patch }], label)
+      }
       const plan = planActivityLog(activity, [], edit.date, { add: changedAmount ? edit.amount : row.count },
         await getDeviceId(), row.created_at || Date.now(), today, uuid(), changedNote ? note : row.note)
       return plan && applyChanges([remove, ...plan.changes], label)

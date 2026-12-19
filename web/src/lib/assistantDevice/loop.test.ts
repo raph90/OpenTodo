@@ -328,6 +328,29 @@ it.each(['direct', 'review', 'server', 'legacy'])('undoes the first contributorâ
   }
 })
 
+it.each(['create_tasks', 'remember'])('counts a mixed habit once at the proposal limit for %s', async (name) => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  // The task, serving, habit and its occurrence leave 46 slots.
+  const items = Array.from({ length: 45 }, (_, i) => ({ title: `T${i}` }))
+  const add = (id: string) => ({ id, name, args: JSON.stringify(name === 'remember' ? { text: id } : { items: [{ title: id }] }) })
+  const { seen, events } = await run([
+    { stop: 'tool_use', toolCalls: [{ id: 'fill', name: 'create_tasks', args: JSON.stringify({ items }) }] },
+    { stop: 'tool_use', toolCalls: [add('accepted'), add('refused')] },
+    { stop: 'end_turn' },
+  ], { open_proposal: [
+    { entity: 'task', entityId: habit, patch: { priority: 2 } },
+    { entity: 'task', entityId: 'a', patch: { completed_at: NOW } },
+  ] })
+  expect(seen.results[1][0].isError).toBe(false)
+  expect(JSON.parse(seen.results[1][1].content)).toMatchObject({ error: 'proposal_full', limit: 50, in_proposal: 50 })
+  const changes = events.find((e) => e.type === 'changeset')!.items
+  expect(changes).toHaveLength(50)
+  expect(changes.find((c) => c.entityId === habit)?.patch).toMatchObject({ priority: 2, due: { date: '2026-10-13' } })
+})
+
 it('counts the linked serving against the proposal limit', async () => {
   const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
   await mutateMany([taskActivityEdit('a', activity, 'u1')])
