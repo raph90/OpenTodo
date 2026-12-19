@@ -94,6 +94,8 @@ export interface AssistantUndo {
   id: string
   /** Task completions sharing a generated habit day carry the same reversal, identified by its first batch. */
   checkIns?: { day: string; date?: string; origin: string; ids: string[] }[]
+  /** A serving can outlive a link. An empty list means it contributed no habit days. */
+  servings?: { id: string; days: string[] }[]
   created_at: number
   /** How many changes were applied, for the summary. */
   count: number

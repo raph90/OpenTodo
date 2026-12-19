@@ -376,6 +376,113 @@ async function threeContributors(interveningDate?: string) {
   return { a, b, c }
 }
 
+async function reviewedContribution(entityId: string, declineHabit = false) {
+  const changes = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+  const review = await reviewChangeSet(changes)
+  if (declineHabit) {
+    for (const item of review.items) {
+      item.checked = item.change.entityId === entityId || item.change.patch.device === `task:${entityId}`
+    }
+  }
+  const fresh = await refreshReview(review)
+  return (await applyChanges(fresh.items.filter((i) => i.checked).map((i) => i.change)))!.id
+}
+
+it.each(['disabled', 'redirected', 'action'])('honours recorded contributors after a link change (%s)', async (kind) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task)
+  const b = kind === 'action' ? (await completeUndoable(other, true, { today, now })).entry!.id : await reviewedContribution(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  if (kind === 'redirected') {
+    const replacement = await createActivity({ title: 'Run', serving: 1, unit: 'km' })
+    await mutateMany(activityEdits(habit, [{ id: replacement, reverse: true }]))
+  }
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    expect(await total(habit)).toBe(3)
+    expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-13')
+    await undoBatch(last)
+    expect(await total(habit)).toBe(0)
+    expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+    await redoBatch(first)
+    await redoBatch(last)
+  }
+})
+
+it.each([true, false])('does not count a declined check-in as a contributor (declined first: %s)', async (declinedFirst) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task, true)
+  expect(await total(activity)).toBe(3)
+  expect(await total(habit)).toBe(0)
+  const b = await reviewedContribution(other)
+  const [first, last] = declinedFirst ? [a, b] : [b, a]
+  for (let round = 0; round < 2; round++) {
+    await undoBatch(first)
+    expect(await total(activity)).toBe(3)
+    expect(await total(habit)).toBe(declinedFirst ? 3 : 0)
+    await undoBatch(last)
+    expect(await total(habit)).toBe(0)
+    expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+    await redoBatch(a)
+    expect(await total(habit)).toBe(0)
+    await redoBatch(b)
+    expect(await total(habit)).toBe(3)
+  }
+})
+
+it('does not count a recorded contributor whose serving was removed', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task)
+  await reviewedContribution(other)
+  await updateTask(other, { completed_at: null })
+  await undoBatch(a)
+  expect(await total(activity)).toBe(0)
+  expect(await total(habit)).toBe(0)
+})
+
+it('still recognises a revived task serving after Redo changes its clock', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await completeTask(other, { today, now })
+  await updateTask(other, { completed_at: null })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task)
+  const b = (await completeUndoable(other, true, { now, today })).entry!.id
+  await undoBatch(b)
+  await redoBatch(b)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  await undoBatch(a)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(b)
+  expect(await total(habit)).toBe(0)
+})
+
+it('tracks participation per habit and keeps a manual date through a link change', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const stretch = await createTask({ title: 'Stretch', recurrence: 'every day', due: { date: today } })
+  await updateTask(stretch, { habit: true })
+  await mutateMany([habit, stretch].flatMap((id) => activityEdits(id, [{ id: activity, reverse: true }])))
+  const preview = await reviewChangeSet(await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }]))
+  const accepted = preview.items.filter(({ change }) => change.entityId !== stretch && change.entityId !== occurrenceId(stretch, today))
+  const a = (await applyChanges(accepted.map((i) => i.change)))!.id
+  const b = await reviewedContribution(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  await updateTask(habit, { due: { date: '2026-10-19' } })
+  await undoBatch(b)
+  expect((await db.tasks.get(stretch))?.due?.date).toBe(today)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(a)
+  expect(await total(habit)).toBe(0)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-19')
+})
+
 it.each(['abc', 'bca', 'cba', 'acb', 'bac', 'cab'])('undoes contributor reschedules in order %s', async (order) => {
   const actors = await threeContributors()
   const active = new Map(Object.entries(actors))

@@ -116,30 +116,31 @@ export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskS
   return result
 }
 
-export async function reviewedCheckIns(changes: ProposedChange[], days: CheckInDays) {
+export function reviewedCheckIns(changes: ProposedChange[]): CheckInDays {
+  const days: CheckInDays = new Map()
   const accepted = new Set(changes.map((c) => c.entityId))
-  for (const change of await captureCheckIns(changes)) {
+  for (const change of changes) {
     const date = change.patch.date
     if (typeof date !== 'string') continue
     for (const { day, ids } of change.reviewedDays ?? []) {
-      days.set(day, { date, ids: accepted.has(day) ? ids.filter((id) => accepted.has(id)) : [] })
+      // A proposed completion left unchecked is not an already completed day.
+      if (ids.length && !accepted.has(day)) continue
+      days.set(day, { date, ids: ids.filter((id) => accepted.has(id)) })
     }
   }
+  return days
 }
 
 export type TaskScope = (task: Task) => boolean
 
-export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: CheckInDays, allowed?: TaskScope) {
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), allowed?: TaskScope) {
   const changes: Change[] = []
   for (const id of await checkInTargets(activity)) {
     if (seen.has(id)) continue
     seen.add(id)
     const series = await db.tasks.get(id)
     if (!series || (allowed && !allowed(series)) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
-    if (!isOpenHabit(series)) {
-      if (checkIns && (await checkInPeers(series, date)).length) checkIns.set(id, { date, ids: [] })
-      continue
-    }
+    if (!isOpenHabit(series)) continue
     const lineage = await lineageRows(id)
     const rows = allowed ? lineage.filter(allowed) : lineage
     const piece = pieceFor(series, rows, date)
@@ -148,11 +149,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
       const existing = await db.tasks.get(day)
       if (existing && !allowed(existing)) continue
     }
-    if (done(rows.find((r) => r.id === day))) {
-      checkIns?.set(day, { date, ids: [] })
-      continue
-    }
-    const start = changes.length
+    if (done(rows.find((r) => r.id === day))) continue
     const goal = habitGoal(series)
     if (goal) {
       const tallies = await db.habitTallies.where('series_id').anyOf(rows.filter((r) => !r.series_id).map((r) => r.id)).toArray()
@@ -168,11 +165,6 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
           if (i.state !== 'done' && i.state !== 'tiny') changes.push(planInstance(i, id, date, { outcome: 'done', completed_at: now }, now))
         }
       }
-    }
-    if (checkIns) {
-      const generated = changes.slice(start)
-      const completion = generated.find((c) => c.entity === 'task' && c.patch.completed_at)
-      if (completion) checkIns.set(completion.entityId, { date, ids: generated.map((c) => c.entityId) })
     }
   }
   return changes
@@ -204,7 +196,7 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: CheckInDays, allowed?: TaskScope) {
+export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], allowed?: TaskScope) {
   const extra: Change[] = []
   const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {
@@ -232,7 +224,7 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)
         if (!log.length) continue
-        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, checkIns, allowed))
+        extra.push(...log, ...await checkLinkedHabits(e.target_id, day, day, now, TASK_CHECK_IN, checked, allowed))
       }
     }
   }

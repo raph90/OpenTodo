@@ -102,7 +102,7 @@ const taskScope = (snap: Snapshot): TaskScope => (task) =>
 // drive the preview, even if the model reopens a task it just completed.
 async function preview(draft: ProposedChange[], snap: Snapshot) {
   const merged = finalise(draft, () => false)
-  const changes = await linkedChanges(merged, undefined, undefined, taskScope(snap))
+  const changes = await linkedChanges(merged, undefined, taskScope(snap))
   for (const c of changes.slice(merged.length)) {
     c.linked = true
     if (c.create) continue
