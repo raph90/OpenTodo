@@ -2,6 +2,7 @@
 // change series-split, design D1, D6): one undoable batch written locally first,
 // so it works offline. The planning is seriesSplit.ts; loaded with the panel's
 // scope control and the projection menu.
+import { taskActivityEdit } from './activityLinks'
 import type { ProposedChange } from './assistantTypes'
 import { db, type AssistantUndo } from './db'
 import { formatDate, logicalToday } from './dates'
@@ -9,6 +10,7 @@ import { t } from './i18n'
 import { lineageRows } from './lineageRows'
 import { getDeviceId, type Change } from './ops'
 import { planEndFrom, planSplit } from './seriesSplit'
+import { currentUserId } from './sharing'
 import type { Task } from './types'
 import { applyBatch } from './undo'
 
@@ -54,6 +56,15 @@ export async function splitFromOccurrence(seriesId: string, date: string, patch:
   const reminders = await db.reminders.where('task_id').equals(seriesId).toArray()
   const plan = planSplit(r.series, date, patch, r.tasks, now, today, reminders)
   if (!plan) return null
+  if (!r.series.habit) {
+    const links = await db.effects.where('source_id').anyOf(seriesId, plan.pieceId)
+      .filter((e) => !e.deleted_at && e.source_kind === 'task' && e.target_kind === 'activity').toArray()
+    const link = links.find((e) => e.source_id === seriesId)
+    if (link && !links.some((e) => e.source_id === plan.pieceId)) {
+      const user = await currentUserId()
+      if (user) plan.changes.push(taskActivityEdit(plan.pieceId, link.target_id, user))
+    }
+  }
   const label = t('Changed from {date} on', { date: formatDate(date, 'full') })
   const entry = await applyBatch(await propose(plan.changes), { source: 'action', label })
   return { id: plan.pieceId, entry, label }

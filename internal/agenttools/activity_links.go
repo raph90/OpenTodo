@@ -20,6 +20,34 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	return p, err
 }
 
+// SplitActivityLink copies only the caller's task link. The piece gets its own
+// private effect, with the same ID the web app derives in taskActivityEdit.
+func SplitActivityLink(uid, piece string, fields opsync.Entity, links []opsync.Entity) *Change {
+	from, ok := opsync.DecodeSplitFrom(fields["split_from"])
+	if !ok || fields.Bool("habit") {
+		return nil
+	}
+	var target string
+	for _, e := range links {
+		if e.Deleted() || e.String("source_kind") != "task" || e.String("target_kind") != "activity" {
+			continue
+		}
+		switch e.String("source_id") {
+		case piece:
+			return nil
+		case from.Series:
+			target = e.String("target_id")
+		}
+	}
+	if target == "" {
+		return nil
+	}
+	return &Change{Entity: "effect", EntityID: ids.NameID("task-activity", uid+":"+piece), Create: true, Patch: opsync.Entity{
+		"source_kind": raw("task"), "source_id": raw(piece), "target_kind": raw("activity"), "target_id": raw(target),
+		"created_at": fields["created_at"], "deleted_at": nullRaw,
+	}}
+}
+
 // LinkedCompletions plans private activity entries alongside the caller's task writes.
 // Never run it on the resulting changes: a reverse check-in must not echo the log.
 func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet) (ChangeSet, error) {
@@ -36,6 +64,14 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 	var today string
 	var d *activityData
 	var extra ChangeSet
+	for _, ch := range cs {
+		if ch.Entity != "task" || !ch.Create {
+			continue
+		}
+		if link := SplitActivityLink(c.UserID, ch.EntityID, ch.Patch, links); link != nil {
+			extra = append(extra, *link)
+		}
+	}
 	for _, e := range links {
 		isTask := e.String("source_kind") == "task"
 		if e.String("target_kind") != "activity" || (!isTask && e.String("source_kind") != "habit") {
