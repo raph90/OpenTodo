@@ -471,26 +471,28 @@ it.each([true, false])('does not count a declined check-in as a contributor (dec
   }
 })
 
-it.each([false, true])('respects a moved serving’s declined check-in (expired: %s)', async (expired) => {
+it.each([[false, false], [true, false], [true, true]])('respects a moved serving’s check-in (expired: %s, accepted: %s)', async (expired, agreed) => {
   const other = await createTask({ title: 'Walk home' })
   await attach(other)
   await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
-  const declined = await reviewedContribution(task, true)
+  const first = await reviewedContribution(task, !agreed)
   const original = await db.habitTallies.where('series_id').equals(activity).first()
   const date = '2026-10-11'
   await editActivityLog(original!, { date, amount: 3, note: '' }, today)
   const accepted = await reviewedContribution(other)
+  if (agreed) await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
   if (expired) {
     const unrelated = await createTask({ title: 'Notes' })
     for (let i = 0; i < 18; i++) {
       await applyChanges([{ entity: 'task', entityId: unrelated, patch: { title: `Notes ${i}` } }])
     }
-    expect(await db.assistantUndo.get(declined)).toBeUndefined()
+    expect(await db.assistantUndo.get(first)).toBeUndefined()
+    expect(await db.assistantUndo.get(accepted)).toBeDefined()
   }
   expect(await total(habit)).toBe(3)
   await undoBatch(accepted)
   expect(dayTotals(activity, await db.habitTallies.toArray()).get(date)).toBe(3)
-  expect(await total(habit)).toBe(0)
+  expect(await total(habit)).toBe(agreed ? 3 : 0)
 })
 
 it.each([true, false])('remembers participation after the first contributor leaves Undo (accepted: %s)', async (accepted) => {

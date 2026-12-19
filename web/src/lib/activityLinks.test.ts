@@ -171,11 +171,77 @@ it.each(['count', 'deleted_at'])('reconciles a split goal on replay and after co
   expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
 })
 
-it.each(['undo', 'sync'])('reopens a split day after moving its serving and correcting progress via %s', async (path) => {
-  const first = await changeAmount(habit, { add: 1 }, { today })
-  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+function remoteCount(count: number) {
+  return Object.entries({ series_id: habit, date: today, device: 'other', count }).map(([field, value]) => ({
     entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
   }))
+}
+
+it('reconciles the split day while undoing and redoing a priority edit', async () => {
+  const priority = (await db.tasks.get(habit))!.priority
+  const entry = await applyChanges([
+    { entity: 'task', entityId: habit, patch: { priority: 1 } },
+    { entity: 'habit_tally', entityId: 'local', create: true, patch: { series_id: habit, date: today, device: 'local', count: 1 } },
+  ])
+  await applyOps(remoteCount(1))
+  expect(await total(activity)).toBe(3)
+  await undoBatch(entry!.id)
+  expect((await db.tasks.get(habit))?.priority).toBe(priority)
+  expect(await total(activity)).toBe(0)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+  await redoBatch(entry!.id)
+  expect((await db.tasks.get(habit))?.priority).toBe(1)
+  expect(await total(activity)).toBe(3)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeNull()
+})
+
+it.each([false, true])('keeps a day another device still fills through Undo and Redo (final: %s)', async (final) => {
+  if (final) await updateTask(habit, { recurrence: `every day until ${today}` })
+  const result = await changeAmount(habit, { add: 2 }, { today })
+  await applyOps(remoteCount(2))
+  const id = final ? habit : occurrenceId(habit, today)
+  const before = await db.tasks.get(id)
+  const due = (await db.tasks.get(habit))?.due
+  for (const action of [undoBatch, redoBatch]) {
+    await action(result!.entry.id)
+    expect(await total(habit)).toBe(action === undoBatch ? 2 : 4)
+    expect(await total(activity)).toBe(3)
+    expect((await db.tasks.get(habit))?.due).toEqual(due)
+    expect(await db.tasks.get(id)).toMatchObject({ completed_at: before!.completed_at, deleted_at: null })
+  }
+})
+
+it('does not revive a day when undoing a correction after the other device withdrew its share', async () => {
+  const remote = remoteCount(1)
+  await applyOps(remote)
+  await changeAmount(habit, { add: 1 }, { today })
+  const result = await changeAmount(habit, { add: -1 }, { today })
+  await applyOps([{ ...remote[3], id: 'withdraw', value: 0, ts: remote[3].ts + 1 }])
+  for (const action of [undoBatch, redoBatch]) {
+    await action(result!.entry.id)
+    expect(await total(habit)).toBe(action === undoBatch ? 1 : 0)
+    expect(await total(activity)).toBe(0)
+    expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+  }
+})
+
+it('rechecks progress on Redo when a device withdraws its share after Undo', async () => {
+  const remote = remoteCount(1)
+  await applyOps(remote)
+  const result = await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(activity)).toBe(3)
+  await undoBatch(result!.entry.id)
+  await applyOps([{ ...remote[3], id: 'withdraw', value: 0, ts: remote[3].ts + 1 }])
+  await redoBatch(result!.entry.id)
+  expect(await total(habit)).toBe(1)
+  expect(await total(activity)).toBe(0)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+})
+
+it.each(['undo', 'sync'])('reopens a split day after moving its serving and correcting progress via %s', async (path) => {
+  const first = await changeAmount(habit, { add: 1 }, { today })
+  const ops = remoteCount(1)
   await applyOps(ops)
   const original = await db.habitTallies.where('series_id').equals(activity).first()
   const date = '2026-10-11'

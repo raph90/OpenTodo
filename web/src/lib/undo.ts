@@ -165,7 +165,7 @@ const stamp = (ck: FieldClock) => `${ck.ts}\u0000${ck.device}`
 // Only the dates and check-in state belong to the other contributors.
 const checkInFields = new Set(['due', 'start', 'deadline', 'completed_at', 'skipped', 'tiny', 'failed', 'deleted_at'])
 
-function checkInPart(src: Reversal, ids: ReadonlySet<string>, include: boolean): Reversal {
+function checkInPart<T extends Reversal['inverse'][number]>(src: { inverse: T[]; clocks: Reversal['clocks'] }, ids: ReadonlySet<string>, include: boolean) {
   const keep = (id: string, entity: string, field: string) =>
     (ids.has(id) && (entity !== 'task' || checkInFields.has(field))) === include
   const inverse = src.inverse.flatMap((i) => {
@@ -482,8 +482,8 @@ async function recordedShares(entry: AssistantUndo, shared: Set<string>, tracked
  * A created entity's undo trashes it; redoing that write restores it, as a plain write.
  */
 async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored: number; skipped: string[]; back: NonNullable<AssistantUndo['redo']> }> {
-  const batch: Change[] = []
-  const back: NonNullable<AssistantUndo['redo']>['inverse'] = []
+  let batch: Change[] = []
+  let back: NonNullable<AssistantUndo['redo']>['inverse'] = []
   const skipped: string[] = []
   let followUps = 0
   // The clocks a field may still hold for another batch to be refreshed (#1488 D4): this
@@ -614,7 +614,15 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     // Recompute the shared day in both directions, not from a stale inverse that
     // could restore an unlinked serving or overwrite another device's progress.
     const progress = batch.filter((c) => c.entity === 'habit_tally' || c.entity === 'habit_instance')
-    if (progress.length) batch.push(...await mergedHabitDays(progress, batch))
+    if (progress.length) {
+      const stale = new Set<string>()
+      const corrections = await mergedHabitDays(progress, { batch, stale })
+      if (stale.size) {
+        batch = checkInPart({ inverse: batch, clocks }, stale, false).inverse
+        back = checkInPart({ inverse: back, clocks }, stale, false).inverse
+      }
+      batch.push(...corrections)
+    }
     await mutateMany(batch, assistant ? { origin: 'assistant', restore: true } : { restore: true })
     await refreshHabitReminders(batch)
     const fresh = new Map<string, FieldClock>()

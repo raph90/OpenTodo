@@ -304,9 +304,13 @@ export function linkTouches(ops: Op[]): LinkTouch[] {
 }
 
 // Two offline devices can each finish part of a day without either writing its occurrence.
-export async function mergedHabitDays(ops: LinkTouch[], reversal?: Change[]): Promise<Change[]> {
+export async function mergedHabitDays(ops: LinkTouch[], reversal?: { batch: Change[]; stale: Set<string> }): Promise<Change[]> {
   // Undo and Redo plan against the pending values so corrections join the same write.
-  const pending = new Map(reversal?.map((c) => [`${c.entity}:${c.entityId}`, c.patch]))
+  const pending = new Map<string, Change['patch']>()
+  for (const c of reversal?.batch ?? []) {
+    const key = `${c.entity}:${c.entityId}`
+    pending.set(key, { ...pending.get(key), ...c.patch })
+  }
   const ids = (kind: LinkTouch['entity']) => ops.filter((o) => o.entity === kind).map((o) => o.entityId)
   const tasks = new Set(ids('task'))
   const activities = new Set<string>()
@@ -340,11 +344,11 @@ export async function mergedHabitDays(ops: LinkTouch[], reversal?: Change[]): Pr
     if (!targets.length) continue
     const series = await db.tasks.get(id)
     if (!series || isGraduated(series)) continue
-    const final = done(series) && series.due?.date === date && isOpenHabit({ ...series, completed_at: null })
+    const nextSeries = { ...series, ...pending.get(`task:${id}`) }
+    const final = (done(series) || done(nextSeries)) && series.due?.date === date && isOpenHabit({ ...series, completed_at: null })
     if (!final && !isOpenHabit(series)) continue
     if (series.project_id && await db.memberships.get(series.project_id)) continue
     const day = occurrenceId(id, date)
-    if (pending.has(`task:${day}`) || pending.has(`task:${id}`)) continue
     const record = final ? series : await db.tasks.get(day)
     const times = habitTimesOf(series, [])
     let full: boolean
@@ -361,7 +365,20 @@ export async function mergedHabitDays(ops: LinkTouch[], reversal?: Change[]): Pr
       const projected = rows.map((r) => ({ ...r, ...pending.get(`habit_instance:${r.id}`) }))
       full = dayInstances(id, date, times, projected).every((i) => i.state === 'done' || i.state === 'tiny')
     } else continue
-    if (full === done(record) || (record?.skipped && !record.deleted_at)) continue
+    const projected = final ? nextSeries : record && { ...record, ...pending.get(`task:${day}`) }
+    if (full === done(projected) || (record?.skipped && !record.deleted_at)) continue
+    if (reversal && full === done(record)) {
+      // Progress now agrees with the stored day, not with the old inverse.
+      // Keep both its schedule and its serving out of this reversal and Redo.
+      reversal.stale.add(id)
+      reversal.stale.add(day)
+      for (const t of tallies) {
+        if (!t) continue
+        const source = servingSource(t)
+        if (source.device === `habit:${id}` && source.date === date) reversal.stale.add(t.id)
+      }
+      continue
+    }
     if (full) {
       targets = targets.filter((e) => active(e) && e.created_at <= ts)
       if (!targets.length) continue
