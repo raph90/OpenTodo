@@ -197,6 +197,28 @@ it.each([
   await r.unmount()
 })
 
+it('keeps a new stat draft when an earlier goal save finishes', async () => {
+  navigate({ view: 'today' })
+  navigate({ view: 'goals', entryTab: 'stats' })
+  const r = await render(<RoutedGoals />)
+  let finish!: (id: string) => void
+  const pending = new Promise<string>((resolve) => { finish = resolve })
+  const save = vi.spyOn(goalActions, 'createGoal').mockReturnValueOnce(pending)
+  await waitFor(() => !!q('[data-segment="goals"]'), 'Goals tab')
+  await click(q('[data-segment="goals"]')!)
+  await click(q('[data-new-goal]')!)
+  await type(q<HTMLInputElement>('[data-goal-title]')!, 'Read')
+  await click(q('[data-goal-save]')!)
+  expect(save).toHaveBeenCalledOnce()
+  await act(async () => history.back())
+  await waitFor(() => !!q('[data-new-stat]'), 'Back to Stats')
+  await click(q('[data-new-stat]')!)
+  await type(q<HTMLInputElement>('[data-stat-title]')!, 'Energy')
+  await act(async () => { finish('goal'); await pending })
+  expect(q<HTMLInputElement>('[data-stat-title]')?.value).toBe('Energy')
+  await r.unmount()
+})
+
 it('keeps the initial Stats tab on Back to /goals/', async () => {
   history.replaceState(null, '', '/goals/')
   window.dispatchEvent(new PopStateEvent('popstate'))

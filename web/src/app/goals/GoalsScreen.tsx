@@ -50,11 +50,12 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const phone = !useMediaQuery('(min-width: 48rem)')
   const showStats = on && !measure && (stat || (!id && tab === 'stats'))
   const model = useGoalsModel(today, showStats ? weeks : undefined)
-  const [creating, setCreating] = useState<typeof tab | null>(null)
+  const [creating, setCreating] = useState<{ tab: typeof tab } | null>(null)
   const [completedOpen, setCompletedOpen] = useState(false)
-  if (creating && (creating !== tab || id || measure || stat || !on)) setCreating(null)
-  const startCreating = () => setCreating(tab)
-  const stopCreating = () => setCreating(null)
+  if (creating && (creating.tab !== tab || id || measure || stat || !on)) setCreating(null)
+  const startCreating = () => setCreating({ tab })
+  // A save can finish after another form opens, even on the same tab.
+  const stopCreating = () => setCreating((current) => current === creating ? null : current)
 
   // A subgoal is listed inside its goal's item, so the nesting is the list's own (fork: goals-nested-list).
   const row = ({ item: g, depth, children }: GoalNode): ReactNode => {
@@ -112,7 +113,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
           overflow={<>{periods}<MenuItem label={t('Sort by score')} checked={sortByScore} onSelect={() => scoreOrder.set(!sortByScore)} /></>}
         />
         <StatsTab sources={sources} stats={model.statViews} weeks={weeks} onNew={startCreating} sortByScore={sortByScore} />
-        {creating === tab && <StatForm sources={sources} onClose={stopCreating} />}
+        {creating?.tab === tab && <StatForm sources={sources} onClose={stopCreating} />}
       </PageBody>
     )
   }
@@ -133,7 +134,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
         />
         <MeasuresTab measures={model.measures} goals={model.goals} entries={model.rawEntries} tasks={model.ctx.allTasks ?? model.ctx.tasks}
           habitOpts={model.ctx.habitOpts ?? {}} today={today} weeks={weeks} onNew={startCreating} />
-        {creating === tab && <MeasureForm habits={model.ctx.allTasks ?? model.ctx.tasks} onClose={stopCreating} />}
+        {creating?.tab === tab && <MeasureForm habits={model.ctx.allTasks ?? model.ctx.tasks} onClose={stopCreating} />}
       </PageBody>
     )
   }
@@ -187,7 +188,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
         </section>
       )}
 
-      {creating === tab && <GoalForm stats={model.stats} measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={stopCreating} />}
+      {creating?.tab === tab && <GoalForm stats={model.stats} measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={stopCreating} />}
     </PageBody>
   )
 }
