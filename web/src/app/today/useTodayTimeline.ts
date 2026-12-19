@@ -43,10 +43,10 @@ export function useTodayTimeline(o: {
 }): TodayTimeline {
   const { active, groups, display, today, parts, habits, allTasks, agenda } = o
   const slotStart = useSlotStart()
-  const strip = useMemo(() => (active && habits ? stripHabits(allTasks, today) : []), [active, habits, allTasks, today])
+  const tallies = useHabitTallies()
+  const strip = useMemo(() => (active && habits ? stripHabits(allTasks, today, { tallies }) : []), [active, habits, allTasks, today, tallies])
   // A habit with several reminder times is a row at each, less those done today (fork: habit-reminder-instances).
   const reminders = useRemindersOf(useMemo(() => strip.map((h) => h.task.id), [strip]))
-  const tallies = useHabitTallies()
   // A plain habit with two or more times is made of instances: a row per pending one (habit-times D6).
   const records = useHabitInstances()
   const moved = useMemo(() => movedTimes(records, today), [records, today])

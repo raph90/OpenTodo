@@ -118,6 +118,24 @@ describe('Today in the phone list', () => {
     await r.unmount()
   })
 
+  it('counts synced amount goals even beyond the three visible marks without completion records', async () => {
+    const project = await createProject({ name: 'Health' })
+    for (const title of ['A', 'B', 'C', 'D']) {
+      const id = await createTask({ title, project_id: project, due: { date: today }, recurrence: 'every day' })
+      await updateTask(id, { habit: true, habit_amount: 2 })
+      if (title !== 'C') await db.habitTallies.put({
+        id: `t-${id}`, series_id: id, date: today, device: 'other', count: title === 'B' ? 1 : 2, created_at: 1, deleted_at: null, _clock: {},
+      })
+    }
+    await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
+    const r = await open({ view: 'today' })
+    try {
+      await waitFor(() => !!inList('[data-habits-row] [data-ring="done"]'))
+      expect(allInList('[data-habits-row] [data-ring]').map((mark) => mark.dataset.ring)).toEqual(['done', 'due', 'due'])
+      expect(inList('[data-habits-count]')?.textContent).toBe('2 of 4')
+    } finally { await r.unmount() }
+  })
+
   it('marks skipped and failed habits separately and counts only the kept habit', async () => {
     for (const title of ['Read', 'Stretch', 'Walk']) {
       const id = await createTask({ title, due: { date: today }, recurrence: 'every day' })
