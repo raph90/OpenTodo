@@ -11,9 +11,9 @@
 
 ## 3. Draft state (7ce33f4b)
 
-- [ ] 3.1 Test completion followed by reopening, proposed tallies and proposed instances. Overlay draft state and run `go test ./internal/agenttools -run ActivityLink`.
-- [ ] 3.2 Test generated dates through follow-ups, including invalid input. Preserve validated dates and run `go test ./internal/assistant ./internal/agenttools -run 'OpenProposal|LinkedDates'`.
-- [ ] 3.3 Verify Apply then Undo with a second contributor in `taskActivityLinks.test.ts`. Update the changelog and fork table.
+- [x] 3.1 Test completion followed by reopening, proposed tallies and proposed instances. Overlay draft state and run `go test ./internal/agenttools -run ActivityLink`.
+- [x] 3.2 Test generated dates through follow-ups, including invalid input. Preserve validated dates and run `go test ./internal/assistant ./internal/agenttools -run 'OpenProposal|LinkedDates'`.
+- [x] 3.3 Verify Apply then Undo with a second contributor in `taskActivityLinks.test.ts`. Update the changelog and fork table.
 
 ## 4. Split days (0346b475)
 

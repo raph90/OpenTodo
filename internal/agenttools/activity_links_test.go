@@ -128,6 +128,51 @@ func TestLinkedHabitExclusions(t *testing.T) {
 	}
 }
 
+func TestActivityLinkDraft(t *testing.T) {
+	f := activityFixture(t)
+	c := agent("u1")
+	const date = "2026-10-12"
+	f.task("u1", "walk", "Walk", nil)
+	f.put("u1", "effect", "walk-link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+	f.task("u1", "goal", "Goal", map[string]any{"habit": true, "recurrence": "every day", "habit_amount": 3, "due": map[string]string{"date": date}})
+	f.task("u1", "timed", "Timed", map[string]any{"habit": true, "recurrence": "every day", "habit_times": []string{"08:00", "20:00"}, "due": map[string]string{"date": date}})
+	for _, id := range []string{"goal", "timed"} {
+		f.put("u1", "effect", id+"-link", map[string]any{"source_kind": "habit", "source_id": id, "target_kind": "activity", "target_id": "choc", "trigger": "check_in"})
+	}
+	morning := ids.NameID("habit-instance", "timed:"+date+":08:00")
+	draft := ChangeSet{
+		{Entity: "habit_instance", EntityID: morning, Create: true, Patch: opsync.Entity{"outcome": raw("tiny")}},
+		{Entity: "habit_tally", EntityID: "step", Create: true, Patch: opsync.Entity{"series_id": raw("goal"), "date": raw(date), "device": raw("phone"), "count": raw(1)}},
+	}
+	args := raw(map[string]any{"ids": []string{"walk"}})
+	p, err := f.reg.Plan(t.Context(), c, "complete_tasks", args, draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var amount float64
+	for _, ch := range p.Changes {
+		if ch.EntityID == morning {
+			t.Error("overwrote the proposed tiny check-in")
+		}
+		if ch.Entity == "habit_tally" && opsync.Entity(ch.Patch).String("series_id") == "goal" {
+			amount = opsync.Entity(ch.Patch).Number("count")
+		}
+	}
+	if amount != 2 {
+		t.Errorf("proposed amount %v, want 2", amount)
+	}
+	p, err = f.reg.Plan(t.Context(), c, "reopen_tasks", args, append(draft, p.Changes...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range p.Changes {
+		if ch.EntityID == habits.TallyID("choc", date, "task:walk") && opsync.Entity(ch.Patch).Deleted() {
+			return
+		}
+	}
+	t.Fatal("the earlier serving was not retracted")
+}
+
 func TestOverdueActivityLink(t *testing.T) {
 	f := activityFixture(t)
 	for _, id := range []string{"plain", "amount"} {

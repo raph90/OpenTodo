@@ -498,6 +498,24 @@ it.each(['abc', 'bca', 'cba', 'acb', 'bac', 'cab'])('undoes contributor reschedu
   expect((await db.tasks.get(habit))?.due?.date).toBe(today)
 })
 
+it('restores the generated date when undoing a server follow-up with another contributor', async () => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const series = proposal.find((change) => change.entityId === habit)!
+  series.linkedDates = { due: series.patch.due }
+  series.patch = { ...series.patch, due: { date: '2026-10-16' } }
+  const first = (await applyChanges(proposal))!.id
+  const second = await reviewedContribution(other)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-16')
+  await undoBatch(first)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-13')
+  await undoBatch(second)
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+})
+
 it('stops a chain of contributor reschedules at a hand edit', async () => {
   const { a, b, c } = await threeContributors('2026-10-15')
   for (const id of [a, b, c]) await undoBatch(id)

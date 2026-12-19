@@ -15,7 +15,7 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	if err != nil || len(p.Changes) == 0 {
 		return p, err
 	}
-	extra, err := r.linkedCompletions(ctx, c, p.Changes, a)
+	extra, err := r.linkedCompletions(ctx, c, p.Changes, a, overlay)
 	p.Changes = append(p.Changes, extra...)
 	return p, err
 }
@@ -51,10 +51,10 @@ func SplitActivityLink(uid, piece string, fields opsync.Entity, links []opsync.E
 // LinkedCompletions plans private activity entries alongside the caller's task writes.
 // Never run it on the resulting changes: a reverse check-in must not echo the log.
 func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet) (ChangeSet, error) {
-	return r.linkedCompletions(ctx, c, cs, nil)
+	return r.linkedCompletions(ctx, c, cs, nil, nil)
 }
 
-func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet, a args) (ChangeSet, error) {
+func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet, a args, overlay ChangeSet) (ChangeSet, error) {
 	links, err := r.list(ctx, c.UserID, "effect", true)
 	if err != nil {
 		return nil, err
@@ -86,6 +86,7 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 			if err != nil {
 				return nil, err
 			}
+			d.apply(overlay)
 		}
 		source, aid := e.String("source_id"), e.String("target_id")
 		activity := d.snap.task(aid)
@@ -209,6 +210,7 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 				if listErr != nil {
 					return nil, listErr
 				}
+				instances = d.overlay.habitRows("habit_instance", instances)
 				for _, at := range times {
 					iid := ids.NameID("habit-instance", id+":"+date+":"+at)
 					var current opsync.Entity

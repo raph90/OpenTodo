@@ -1,2 +1,3 @@
 - **Activity history follows REST completions.** Recurring tasks now log on the day you completed them. Removing a habit occurrence or resetting a checklist removes only its generated servings.
 - **Overdue habits check in on the activity date.** Logging an activity today no longer completes yesterday’s habit.
+- **Assistant proposals remember earlier edits.** Reopening a task in the same proposal cancels its serving. Undoing a reschedule restores the habit date when another task still counts.

@@ -87,13 +87,32 @@ func TestProposedLinkedDates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range items {
+	follow := f.loop.openDraft(t.Context(), "u1", items, slog.Default())
+	if len(follow) != len(items) {
+		t.Errorf("follow-up kept %d of %d changes", len(follow), len(items))
+	}
+	for _, item := range proposedOf(follow) {
 		if item.EntityID == "move" && len(item.LinkedDates) == 1 && string(item.LinkedDates["due"]) == `{"date":"2026-10-13"}` &&
 			string(item.Patch["due"]) == `{"date":"2026-10-16"}` && string(item.Patch["start"]) == `"2026-10-14"` {
 			return
 		}
 	}
 	t.Fatalf("want the original advance separate from direct dates: %+v", items)
+}
+
+func TestOpenProposalRejectsInvalidLinkedDates(t *testing.T) {
+	f := newFixture(t)
+	f.task("u1", "move", "Move", map[string]any{"habit": true})
+	for _, dates := range []opsync.Entity{
+		{"due": json.RawMessage(`42`)},
+		{"title": json.RawMessage(`"not a date"`)},
+		{"start": json.RawMessage(`"2026-10-12"`)},
+	} {
+		item := Proposed{Entity: "task", EntityID: "move", Patch: opsync.Entity{"due": json.RawMessage(`{"date":"2026-10-16"}`)}, LinkedDates: dates}
+		if got := f.loop.openDraft(t.Context(), "u1", []Proposed{item}, slog.Default()); len(got) != 0 {
+			t.Errorf("accepted invalid linked dates %s", dates)
+		}
+	}
 }
 
 // opLog is the whole op log, to prove a turn wrote nothing.

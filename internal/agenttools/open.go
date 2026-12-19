@@ -12,7 +12,7 @@ import (
 const MaxOpenProposal = 50
 
 // openEntities are the entities an open proposal may hold: those the write tools plan.
-var openEntities = map[string]bool{"task": true, "project": true, "section": true, "label": true, "comment": true, "reminder": true, "note": true}
+var openEntities = map[string]bool{"task": true, "project": true, "section": true, "label": true, "comment": true, "reminder": true, "note": true, "habit_tally": true, "habit_instance": true}
 
 // OpenProposal checks an open proposal a turn sends back before the loop plans on
 // top of it (assistant-proposal-editing D3): every item names an entity a write
@@ -58,12 +58,23 @@ func (r *Registry) OpenProposal(ctx context.Context, userID string, items Change
 			continue
 		}
 		known := visible[c.Entity][c.EntityID]
+		if c.Entity == "habit_tally" || c.Entity == "habit_instance" {
+			row, err := r.get(ctx, userID, c.Entity, c.EntityID)
+			if err != nil {
+				return nil, 0, err
+			}
+			known = row != nil && !row.Deleted()
+			series := merge(row, c.Patch).String("series_id")
+			if !visible["task"][series] || (row != nil && row.String("series_id") != series) {
+				continue
+			}
+		}
 		if c.Create == known {
 			// A change to something not visible, or a new entity under a visible id.
 			continue
 		}
 		seen[key] = true
-		kept = append(kept, Change{Entity: c.Entity, EntityID: c.EntityID, Create: c.Create, Patch: c.Patch, Base: c.Base})
+		kept = append(kept, Change{Entity: c.Entity, EntityID: c.EntityID, Create: c.Create, Patch: c.Patch, Base: c.Base, LinkedDates: c.LinkedDates})
 	}
 	return kept, len(items) - len(kept), nil
 }
@@ -81,6 +92,11 @@ func openFields(c Change) bool {
 	}
 	for f, v := range c.Base {
 		if !check(f, v) {
+			return false
+		}
+	}
+	for f, v := range c.LinkedDates {
+		if c.Entity != "task" || c.Create || c.Patch[f] == nil || (f != "due" && f != "start" && f != "deadline") || !check(f, v) {
 			return false
 		}
 	}

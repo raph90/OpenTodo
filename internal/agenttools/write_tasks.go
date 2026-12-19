@@ -404,7 +404,7 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 		out = append(out, item)
 		n++
 	}
-	extra, err := r.linkedCompletions(ctx, c, cs, a)
+	extra, err := r.linkedCompletions(ctx, c, cs, a, overlay)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -422,7 +422,7 @@ func (r *Registry) planReopenTasks(ctx context.Context, c Caller, a args, overla
 	if err != nil || len(p.Changes) == 0 {
 		return p, err
 	}
-	extra, err := r.LinkedCompletions(ctx, c, p.Changes)
+	extra, err := r.linkedCompletions(ctx, c, p.Changes, a, overlay)
 	p.Changes = append(p.Changes, extra...)
 	return p, err
 }
