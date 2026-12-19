@@ -11,6 +11,7 @@ import { switchTo } from '../../lib/workspaces'
 import type { Workspace } from '../../lib/types'
 import { click, render, waitFor } from '../../ui/test-utils'
 import { SavedViewRoute } from '../SavedViewView'
+import { FilterView } from '../FilterView'
 
 let n = 0
 beforeEach(() => {
@@ -25,6 +26,22 @@ const panel = () => document.querySelector('[data-display-panel]') as HTMLElemen
 const chips = (root: ParentNode) => [...root.querySelectorAll('[data-task-id] [data-row-workspace]')].map((x) => x.textContent?.trim())
 
 describe('Workspace on rows', () => {
+  it('shows the current workspace on a local habit when enabled in a draft', async () => {
+    await db.workspaces.bulkPut([ws('w-home', 'Home', true), ws('w-work', 'Work', false)])
+    await switchTo('w-work')
+    const habit = await createTask({ title: 'Stretch', due: { date: '2026-12-09' }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    const r = await render(<FilterView initialQuery="(workspace: Home | workspace: Work) & habit" />)
+    try {
+      await waitFor(() => !!r.container.querySelector(`[data-task-id="${habit}"] [data-entry-check]`))
+      expect(chips(r.container)).toEqual([])
+      await click(r.container.querySelector('[data-display-trigger]')!)
+      await waitFor(() => !!panel()?.querySelector('[data-prop="workspace"]'))
+      await click(panel()!.querySelector('[data-prop="workspace"]')!)
+      await waitFor(() => chips(r.container).includes('Work'))
+    } finally { await r.unmount() }
+  })
+
   it('shows the local habit’s workspace but not its hidden project or estimate', async () => {
     await db.workspaces.bulkPut([ws('w-home', 'Home', true), ws('w-work', 'Work', false)])
     await switchTo('w-work')
