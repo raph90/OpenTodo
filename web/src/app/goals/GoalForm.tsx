@@ -55,7 +55,7 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
   const [icon, setPickedIcon] = useState(goal?.icon ?? null)
-  const [startDate, setStartDate] = useState(goal?.start_date ?? today)
+  const [startDate, setStartDate] = useState(goal ? goal.start_date ?? '' : today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
   const [parentId, setParentId] = useState(goal?.parent_id ?? '')
   const [countsTowardsParent, setCountsTowardsParent] = useState(goal?.counts_towards_parent ?? false)

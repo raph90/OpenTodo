@@ -51,6 +51,21 @@ it('saves, replaces and clears an icon only on submit', async () => {
   expect(await edit('none')).toBeNull()
 })
 
+it('defaults only a new goal to today and saves today for a previously undated goal', async () => {
+  const start = () => document.querySelector<HTMLInputElement>('[data-goal-start]')!
+  const close = vi.fn()
+  const fresh = await render(<GoalForm goals={[]} today={today} onClose={close} />)
+  expect(start().value).toBe(today)
+  await fresh.unmount()
+  const id = await createGoal({ title: 'Work', start_date: null, target_date: null })
+  await render(<GoalForm goal={await db.goals.get(id)} goals={[]} today={today} onClose={close} />)
+  expect(start().value).toBe('')
+  await type(start(), today)
+  await click(q('[data-goal-save]')!)
+  await waitFor(() => close.mock.calls.length > 0, 'save date')
+  expect((await db.goals.get(id))?.start_date).toBe(today)
+})
+
 it.each([
   { metric_kind: '' },
   { metric_kind: 'running_average' },

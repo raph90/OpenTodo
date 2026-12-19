@@ -13,7 +13,7 @@ fragment and fork ledger entry in the same commit. Check the staged diff.
 
 ## 3. Undated goal (3b080f2a)
 
-- [ ] 3.1 Default only new goals to today. Test a blank date, icon-only save and explicit today in `goalIcons.test.tsx`.
+- [x] 3.1 Default only new goals to today. Test a blank date, icon-only save and explicit today in `goalIcons.test.tsx`.
 
 ## 4. Explicit navigation (0312d979)
 
