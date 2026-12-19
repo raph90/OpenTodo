@@ -58,6 +58,19 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
 
 const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
 
+export type CheckInDays = Map<string, { date: string; ids: string[] }>
+
+// The final check-in lives on the series itself. Its due date can move, but
+// the original serving date and completion clock still identify its owners.
+export async function checkInPeers(row: Task, date: string) {
+  const current = row._clock.completed_at
+  if (!done(row) || !current) return []
+  return db.assistantUndo.filter((e) => !e.undone_at && !!e.checkIns?.some((g) =>
+    g.day === row.id && (g.date === date || (!g.date && row.occurrence_date === date)))
+    && e.clocks.some((c) => c.entity === 'task' && c.entityId === row.id && c.field === 'completed_at'
+      && c.ts === current.ts && c.device === current.device)).toArray()
+}
+
 async function checkInTargets(activity: string) {
   const links = await db.effects.where('target_id').equals(activity).toArray()
   return new Set(links.filter((e) => active(e) && e.trigger === 'check_in').map((e) => e.source_id))
@@ -92,7 +105,7 @@ export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskS
       const record = occurrenceId(piece.id, date)
       const completion = changes.find((c) => c.entity === 'task' && (c.entityId === record || c.entityId === id) && c.patch.completed_at)
       if (!completion) {
-        const day = done(series) && series.due?.date === date ? series : await db.tasks.get(record)
+        const day = (await checkInPeers(series, date)).length ? series : await db.tasks.get(record)
         if (day && done(day) && (!allowed || allowed(day))) reviewedDays.push({ day: day.id, ids: [] })
         continue
       }
@@ -103,18 +116,20 @@ export async function captureCheckIns(changes: ProposedChange[], allowed?: TaskS
   return result
 }
 
-export async function reviewedCheckIns(changes: ProposedChange[], days: Map<string, string[]>) {
+export async function reviewedCheckIns(changes: ProposedChange[], days: CheckInDays) {
   const accepted = new Set(changes.map((c) => c.entityId))
   for (const change of await captureCheckIns(changes)) {
+    const date = change.patch.date
+    if (typeof date !== 'string') continue
     for (const { day, ids } of change.reviewedDays ?? []) {
-      days.set(day, accepted.has(day) ? ids.filter((id) => accepted.has(id)) : [])
+      days.set(day, { date, ids: accepted.has(day) ? ids.filter((id) => accepted.has(id)) : [] })
     }
   }
 }
 
 export type TaskScope = (task: Task) => boolean
 
-export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: Map<string, string[]>, allowed?: TaskScope) {
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), checkIns?: CheckInDays, allowed?: TaskScope) {
   const changes: Change[] = []
   for (const id of await checkInTargets(activity)) {
     if (seen.has(id)) continue
@@ -122,8 +137,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
     const series = await db.tasks.get(id)
     if (!series || (allowed && !allowed(series)) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
     if (!isOpenHabit(series)) {
-      // On its final day the series itself holds the completion clock.
-      if (done(series) && series.due?.date === date) checkIns?.set(id, [])
+      if (checkIns && (await checkInPeers(series, date)).length) checkIns.set(id, { date, ids: [] })
       continue
     }
     const lineage = await lineageRows(id)
@@ -135,7 +149,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
       if (existing && !allowed(existing)) continue
     }
     if (done(rows.find((r) => r.id === day))) {
-      checkIns?.set(day, [])
+      checkIns?.set(day, { date, ids: [] })
       continue
     }
     const start = changes.length
@@ -158,7 +172,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
     if (checkIns) {
       const generated = changes.slice(start)
       const completion = generated.find((c) => c.entity === 'task' && c.patch.completed_at)
-      if (completion) checkIns.set(completion.entityId, generated.map((c) => c.entityId))
+      if (completion) checkIns.set(completion.entityId, { date, ids: generated.map((c) => c.entityId) })
     }
   }
   return changes
@@ -190,7 +204,7 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 }
 
 // Expand once, before computing the inverse. Never treat a generated check-in as a new action.
-export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: Map<string, string[]>, allowed?: TaskScope) {
+export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], checkIns?: CheckInDays, allowed?: TaskScope) {
   const extra: Change[] = []
   const checked = new Set<string>()
   for (const { entity, entityId, patch } of changes) {

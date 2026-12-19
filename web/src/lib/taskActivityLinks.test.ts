@@ -473,6 +473,62 @@ it.each(['binary', 'amount', 'timed', 'rescheduled', 'terminal'])('shares a %s c
   }
 })
 
+async function rescheduledFinalDay() {
+  await updateTask(habit, { recurrence: `every day until ${today}`, habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const reviewed = async (entityId: string) => {
+    const changes = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+    const series = changes.find((c) => c.entityId === habit)
+    if (series) {
+      series.linkedDates = {}
+      series.patch.due = { date: '2026-10-16' }
+    }
+    const review = await reviewChangeSet(changes)
+    return (await applyChanges(review.items.filter((i) => i.checked).map((i) => i.change)))!.id
+  }
+  const a = await reviewed(task)
+  return { a, other, reviewed }
+}
+
+it.each(['review', 'action'])('shares a rescheduled final day with a later %s in either Undo order', async (path) => {
+  const { a, other, reviewed } = await rescheduledFinalDay()
+  const b = path === 'review' ? await reviewed(other) : (await completeUndoable(other, true, { now, today })).entry!.id
+  const check = async (complete: boolean, moved: boolean) => {
+    const row = await db.tasks.get(habit)
+    expect(!!row?.completed_at).toBe(complete)
+    expect(row?.due?.date).toBe(moved ? '2026-10-16' : today)
+  }
+  await check(true, true)
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(true, first === b)
+    await undoBatch(last)
+    await check(false, false)
+    await redoBatch(last)
+    await check(true, last === a)
+    await redoBatch(first)
+    await check(true, true)
+  }
+})
+
+it('does not adopt the terminal completion when another task contributes on the new due date', async () => {
+  const { other } = await rescheduledFinalDay()
+  const b = await completeUndoable(other, true, { today: '2026-10-16', now: now + 4 * 86400000 })
+  await undoBatch(b.entry!.id)
+  expect((await db.tasks.get(habit))?.completed_at).toBeTruthy()
+})
+
+it('keeps a manual completion and due date that replaced a terminal check-in', async () => {
+  const { a, other, reviewed } = await rescheduledFinalDay()
+  await updateTask(habit, { completed_at: now + 1, due: { date: '2026-10-15' } })
+  const b = await reviewed(other)
+  await undoBatch(a)
+  await undoBatch(b)
+  expect(await db.tasks.get(habit)).toMatchObject({ completed_at: now + 1, due: { date: '2026-10-15' } })
+})
+
 it('does not adopt a manual check-in when two tasks share the day', async () => {
   await updateTask(habit, { habit_amount: 0 })
   await checkIn(habit, false, { today, now })

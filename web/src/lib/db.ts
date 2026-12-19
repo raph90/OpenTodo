@@ -93,7 +93,7 @@ export type AssistantBlock =
 export interface AssistantUndo {
   id: string
   /** Task completions sharing a generated habit day carry the same reversal, identified by its first batch. */
-  checkIns?: { day: string; origin: string; ids: string[] }[]
+  checkIns?: { day: string; date?: string; origin: string; ids: string[] }[]
   created_at: number
   /** How many changes were applied, for the summary. */
   count: number
