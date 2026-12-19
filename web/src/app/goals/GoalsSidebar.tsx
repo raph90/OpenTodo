@@ -10,7 +10,7 @@ const tabIcons = { stats: 'chart-column', goals: 'flag', measures: 'trending-up'
 
 export function GoalsSidebar({ route, collapsed, onCloseDrawer }: { route: Route; collapsed: boolean; onCloseDrawer?: () => void }) {
   const openId = route.view === 'goals' ? route.id : undefined
-  const tab = useGoalsTab(route.view === 'goals' ? route.tab : undefined)
+  const tab = useGoalsTab(route.view === 'goals' ? route.tab ?? route.entryTab : undefined)
   return (
     <div data-sidebar-goals>
       <nav className="space-y-0.5" aria-label={t('Goals and stats')} data-sidebar-primary>
