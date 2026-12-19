@@ -13,6 +13,10 @@ With “Also check in this habit” enabled, direct additions offline SHALL each
 - **WHEN** the owner undoes one of those additions after sync
 - **THEN** the other entry remains and the habit still shows three steps
 
+#### Scenario: Undo the winning addition first
+- **WHEN** the device whose completion won sync undoes its addition, changes the deadline and syncs before the other device undoes the remaining addition
+- **THEN** the final Undo clears the retained completion and restores the due date without moving the new deadline or losing manual steps
+
 #### Scenario: Independent progress is not capped
 - **WHEN** a direct addition fills the two remaining steps, the owner manually adds another step and then undoes the direct addition
 - **THEN** the total reaches four before Undo and both manual steps remain afterwards

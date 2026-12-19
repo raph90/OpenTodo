@@ -291,7 +291,15 @@ export async function withdrawActivityDay(id: string, date: string, record: Task
   if (!done(record) || !contributions.some((t) => sameWrite(clock, t._clock.created_at) || sameWrite(clock, t._clock.deleted_at))) return []
   const series = await db.tasks.get(id)
   if (!series || !isOpenHabit(series) || !habitGoal(series)) return []
-  return planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), date) ?? []
+  const clear = planPastDay(series, await lineageRows(id), date, 'clear', Date.now(), date) ?? []
+  // Rolling back the advance must not shift a start or deadline edited since that write.
+  for (const change of clear) {
+    if (change.entityId !== id) continue
+    for (const field of Object.keys(change.patch)) {
+      if (!sameWrite(clock, series._clock[field])) delete change.patch[field]
+    }
+  }
+  return clear.filter((change) => Object.keys(change.patch).length)
 }
 
 // Two offline devices can each finish part of a day without either writing its occurrence.
