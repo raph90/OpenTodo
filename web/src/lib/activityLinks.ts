@@ -20,6 +20,7 @@ export type ActivityEdit = { id: string; reverse: boolean | null }
 
 // tallyId already includes the habit and date. All tasks fill the same remaining amount.
 export const TASK_CHECK_IN = 'check-in:day'
+export const ACTIVITY_CHECK_IN = 'check-in:activity'
 
 export function activityEdits(source: string, edits: ActivityEdit[] = []): Change[] {
   const now = Date.now()
@@ -39,17 +40,18 @@ function active(e: Effect) {
 export async function sharedCheckIns(activity: string, date: string, reversing: ReadonlySet<string>) {
   const shared: string[] = []
   for (const id of await checkInTargets(activity)) {
-    if (await hasOtherTaskServing(id, date, reversing)) shared.push(id)
+    if (await hasOtherServing(id, date, reversing, 'task')) shared.push(id)
   }
   return shared
 }
 
-async function hasOtherTaskServing(habit: string, date: string, reversing: ReadonlySet<string>) {
+export async function hasOtherServing(habit: string, date: string, reversing: ReadonlySet<string>, source: 'task' | 'activity') {
   const links = await db.effects.where('source_id').equals(habit).toArray()
   for (const e of links) {
     if (!active(e) || e.trigger !== 'check_in') continue
     const other = await db.habitTallies.where('series_id').equals(e.target_id).filter((row) =>
-      row.date === date && !row.deleted_at && row.device.startsWith('task:') && !reversing.has(row.id)
+      row.date === date && !row.deleted_at && !reversing.has(row.id)
+      && (source === 'task' ? row.device.startsWith('task:') : row.count > 0 && !/^(task|habit):/.test(row.device))
       && row._clock.created_at?.ts >= e.created_at).first()
     if (other) return true
   }

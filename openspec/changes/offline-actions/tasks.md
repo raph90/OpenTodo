@@ -10,9 +10,9 @@ Run checks with `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8`. Run Vitest commands from `
 
 ## 2. Direct activity additions
 
-- [ ] 2.1 Reproduce two independent offline calls to `logActivity` in `activityLinks.test.ts`. Merge in both orders and replay. Assert two entries, one fill above partial manual progress, no echo and no loss of later manual increments. Cover Undo from either writer and a sole log.
-- [ ] 2.2 Apply D2 to the web and Go direct writers. Add Go cases for the same day and distinct days. Verify with `go test ./internal/agenttools ./internal/habits` and `npx vitest run activityLinks.test.ts`. Leave task-generated check-ins and exact activity totals unchanged.
-- [ ] 2.3 Guard shared progress during Undo and verify that surviving logs retain the completion. Rerun `npx vitest run activityLinks.test.ts` including existing task cases. Check the Activities guide explains that both logs survive.
+- [x] 2.1 Reproduce two independent offline calls to `logActivity` in `activityLinks.test.ts`. Merge in both orders and replay. Assert two entries, one fill above partial manual progress, no echo and no loss of later manual increments. Cover Undo from either writer and a sole log.
+- [x] 2.2 Apply D2 to the web and Go direct writers. Add Go cases for the same day and distinct days. Verify with `go test ./internal/agenttools ./internal/habits` and `npx vitest run activityLinks.test.ts`. Leave task-generated check-ins and exact activity totals unchanged.
+- [x] 2.3 Guard shared progress during Undo and verify that surviving logs retain the completion. Rerun `npx vitest run activityLinks.test.ts` including existing task cases. Check the Activities guide explains that both logs survive.
 
 ## 3. Habit dates
 

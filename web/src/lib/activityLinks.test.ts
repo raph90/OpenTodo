@@ -71,6 +71,48 @@ it('completes the remaining amount without echoing the log and undoes the batch'
   expect(await total(activity)).toBe(0)
 })
 
+it.each([false, true])('keeps both direct logs but fills one day once (undo second: %s)', async (undoSecond) => {
+  await updateTask(habit, { habit_amount: 3 })
+  await changeAmount(habit, { add: 1 }, { today })
+  await link(true)
+  const original = db.name
+  const base = await db.outbox.toArray()
+  const first = await logActivity(activity, { add: 4 }, { today })
+  const left = await db.outbox.toArray()
+  useDatabase(`other-log-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  const second = await logActivity(activity, { add: 5 }, { today })
+  const right = await db.outbox.toArray()
+  if (!undoSecond) {
+    useDatabase(original)
+    resetDeviceId()
+  }
+  const remote = undoSecond ? left : right
+  for (let pass = 0; pass < 2; pass++) {
+    await applyOps(remote)
+    expect(await total(activity)).toBe(9)
+    expect(await total(habit)).toBe(3)
+  }
+  await undoBatch((undoSecond ? second : first)!.entry.id)
+  expect(await total(activity)).toBe(undoSecond ? 4 : 5)
+  expect(await total(habit)).toBe(3)
+  expect(await db.tasks.get(occurrenceId(habit, today))).toMatchObject({ deleted_at: null, completed_at: expect.any(Number) })
+})
+
+it('keeps manual increments made before and after a direct log when undoing it', async () => {
+  await updateTask(habit, { habit_amount: 3 })
+  await link(true)
+  await changeAmount(habit, { add: 1 }, { today })
+  const log = await logActivity(activity, { add: 4 }, { today })
+  await changeAmount(habit, { add: 1 }, { today })
+  expect(await total(habit)).toBe(4)
+  await undoBatch(log!.entry.id)
+  expect(await total(habit)).toBe(2)
+  expect(await total(activity)).toBe(0)
+})
+
 it('applies a reviewed assistant check-in without adding a second serving', async () => {
   await link(true)
   await applyChanges([

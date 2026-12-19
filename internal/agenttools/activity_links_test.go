@@ -128,6 +128,35 @@ func TestLinkedHabitExclusions(t *testing.T) {
 	}
 }
 
+func TestDirectActivityLinksShareDailyProgress(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-11"}})
+	f.put("u1", "effect", "lift-link", map[string]any{"source_kind": "habit", "source_id": "lift", "target_kind": "activity", "target_id": "choc", "trigger": "check_in"})
+	rows := map[string]opsync.Entity{}
+	for _, date := range []string{"2026-10-11", "2026-10-12"} {
+		for _, token := range []string{"first", "second"} {
+			plan, err := f.reg.PlanActivityLog(t.Context(), "u1", token, false, "choc", []byte(`{"date":"`+date+`"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, ch := range plan.Changes {
+				if ch.Entity == "habit_tally" {
+					rows[ch.EntityID] = ch.Patch
+				}
+			}
+		}
+		var tallies []opsync.Entity
+		for _, row := range rows {
+			tallies = append(tallies, row)
+		}
+		for id, want := range map[string]float64{"choc": 40, "lift": 2} {
+			if got := habits.ActivityTotals(id, tallies)[date]; got != want {
+				t.Errorf("%s %s: got %v, want %v", date, id, got, want)
+			}
+		}
+	}
+}
+
 func TestTaskActivityLinksShareDailyProgress(t *testing.T) {
 	f := activityFixture(t)
 	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})

@@ -4,7 +4,7 @@
 // the Trash for created entities) and the clock each field got are stored, so it
 // can be undone in one step, skipping fields changed again since. The device keeps
 // the last 20 batches, from the assistant and from bulk actions alike.
-import { captureCheckIns, checkInPeers, linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
+import { ACTIVITY_CHECK_IN, captureCheckIns, checkInPeers, hasOtherServing, linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withCompletionLock, type CheckInDays } from './activityLinks'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -463,6 +463,17 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   const sharedDays = new Set<string>()
   const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
   const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
+  // Another offline log may rely on this fill even if our clock won (offline-actions D2).
+  const direct = tallies.filter((t) => t?.device === ACTIVITY_CHECK_IN)
+  if (direct.length) {
+    const removed = new Set(logs.map((i) => i.entityId))
+    for (const t of direct) {
+      if (!t?.date || !await hasOtherServing(t.series_id, t.date, removed, 'activity')) continue
+      sharedDays.add(t.id)
+      sharedDays.add(t.series_id)
+      sharedDays.add(occurrenceId(t.series_id, t.date))
+    }
+  }
   const reversing = new Set(tallies.flatMap((t) => t?.device.startsWith('task:') ? [t.id] : []))
   const tracked = new Set(reversing)
   if (reversing.size) await recordedShares(entry, sharedDays, tracked)
@@ -479,6 +490,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   // and series changes with the tally, and named as skipped (PR #80 review).
   for (const [i, inv] of logs.entries()) {
     const tally = tallies[i]
+    if (sharedDays.has(inv.entityId)) continue
     if (tally?.device === TASK_CHECK_IN && tally.date && sharedDays.has(occurrenceId(tally.series_id, tally.date))) {
       sharedDays.add(tally.id)
       continue
@@ -498,8 +510,9 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     let source: string | undefined
     if (inv.entity === 'habit_tally' && typeof row?.device === 'string') {
       source = /^(?:task|check-in):(.+)$/.exec(row.device)?.[1]
-      if ((row.device.startsWith('habit:') || row.device === TASK_CHECK_IN) && typeof row.date === 'string') {
-        const series = row.device === TASK_CHECK_IN ? String(row.series_id) : row.device.slice('habit:'.length)
+      const fill = row.device === TASK_CHECK_IN || row.device === ACTIVITY_CHECK_IN
+      if ((row.device.startsWith('habit:') || fill) && typeof row.date === 'string') {
+        const series = fill ? String(row.series_id) : row.device.slice('habit:'.length)
         const day = occurrenceId(series, row.date)
         // The final day completes the series itself instead of creating an occurrence.
         source = src.clocks.some((c) => c.entity === 'task' && c.entityId === day && c.field === 'completed_at') ? day : series
