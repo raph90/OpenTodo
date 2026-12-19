@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDaysISO } from '../../lib/dates'
 import { dayProgress, dayStateOf } from '../../lib/habitDay'
-import { editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayState, type HabitOptions } from '../../lib/habits'
+import { dayKey, editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayCell, type HabitOptions } from '../../lib/habits'
 import { hasInstances } from '../../lib/habitTimes'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { targetThread } from '../../lib/habitTargets'
@@ -24,14 +24,18 @@ import { habitTrends } from '../../lib/trends'
 import { noteDatesOf } from '../../lib/habitNotes'
 
 /** A past day's choices (habits-home D6): its state, Clear and Note, as the thread's day menu offers them. */
-function pastItems(series: Task, date: string, state: DayState): ActionItem[] {
+function pastItems(series: Task, day: DayCell | undefined): ActionItem[] {
+  if (!day) return []
+  const date = dayKey(day)
+  if (!date) return []
+  const { state } = day
   const pick = (c: 'done' | 'tiny' | 'skipped' | 'failed' | 'clear') => act(pickDay(series.id, date, c))
   const check = (id: 'done' | 'tiny' | 'skipped' | 'failed', label: string): ActionItem => ({ kind: 'check', id, label, checked: state === id, onSelect: () => pick(id) })
   return [
     check('done', t('Done')), check('tiny', t('Tiny version')), check('skipped', t('Skipped')), check('failed', t('Failed')),
     ...(state !== 'missed' && state !== 'rest' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear'), icon: 'x' as const, onSelect: () => pick('clear') }] : []),
     ...(habitGoal(series) > 0 ? [{ kind: 'action' as const, id: 'set', label: t('Set amount…'), icon: 'pencil' as const, onSelect: () => openSetAmount(series.id, date) }] : []),
-    { kind: 'action', id: 'note', label: t('Note…'), icon: 'pencil', onSelect: () => openDayNote(series.id, date) },
+    { kind: 'action', id: 'note', label: t('Note…'), icon: 'pencil', onSelect: () => openDayNote(series.id, day) },
   ]
 }
 
@@ -48,7 +52,6 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   const next = check === 'due' && hasInstances(series, instances.timesOf(series))
   const selected = days.find((d) => d.date === day)
   const state = selected?.state ?? 'blank'
-  const key = selected?.occurrenceDate ?? day
   const goal = habitGoal(series)
   const amount = past ? selected?.amount : stats?.amount
   const kept = state === 'done' || state === 'tiny'
@@ -59,10 +62,11 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   const tap = () => {
     if (!past) return act(next ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check))
     if (goal > 0) return openSetAmount(series.id, day)
-    act(pickDay(series.id, key, kept ? 'clear' : 'done'))
+    const key = selected && dayKey(selected)
+    if (key) act(pickDay(series.id, key, kept ? 'clear' : 'done'))
   }
   const items: ActionItem[] = [
-    ...(past ? pastItems(series, key, state) : checkInItems(series, check, today, { instances: next })),
+    ...(past ? pastItems(series, selected) : checkInItems(series, check, today, { instances: next })),
     { kind: 'action', id: 'open', label: t('Open'), icon: 'panel-right', onSelect: () => openHabit(series.id) },
     { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: series.id }) },
   ]

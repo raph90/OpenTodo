@@ -29,12 +29,13 @@ export function DayNoteHost() {
   return target && mine ? <DayNoteDialog {...target} onClose={() => dayNote.set(null)} /> : null
 }
 
-export function DayNoteDialog({ seriesId, date: displayDate, source, onClose }: DayNoteTarget & { onClose: () => void }) {
+export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, source, onClose }: DayNoteTarget & { onClose: () => void }) {
   const tasks = useLiveTasks()
   const today = useToday()
   const series = tasks?.find((x) => x.id === seriesId)
   if (!tasks || !series) return null
-  const date = source === 'today' ? habitCheckDay(series, displayDate, tasks) : displayDate
+  const date = source === 'today' ? habitCheckDay(series, displayDate, tasks) : occurrenceDate ?? displayDate
+  if (!date) return null
   const piece = pieceFor(series, tasks, date)
   const record = tasks.find((x) => x.id === occurrenceId(piece.id, date) && !x.deleted_at && x.completed_at)
   const title = `${series.title || t('Untitled')} · ${formatDate(displayDate, 'full', undefined, today)}`

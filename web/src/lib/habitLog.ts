@@ -32,7 +32,7 @@ function movedWithRecord(series: Task, record: Task): boolean {
  * when there is nothing to write (Clear on a day without a record or tallies).
  * Callers that write the tallies themselves (planAmount) pass none.
  */
-export function planPastDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string, tallies: readonly HabitTally[] = []): Change[] | null {
+export function planPastDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string | null, tallies: readonly HabitTally[] = []): Change[] | null {
   const piece = pieceFor(series, tasks, date)
   const id = occurrenceId(piece.id, date)
   const existing = tasks.find((x) => x.id === id && !x.deleted_at)
@@ -54,7 +54,7 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
   }
   const state = { completed_at: now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny: choice === 'tiny' }
   if (existing) return [{ entity: 'task', entityId: id, patch: state }]
-  return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today), ...state } }]
+  return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today ?? date), ...state } }]
 }
 
 /** Why a log cannot be planned (the server's codes). */

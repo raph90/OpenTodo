@@ -38,6 +38,7 @@ const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
 async function dayKept(series: Task, today: string): Promise<boolean> {
   const rows = await lineageRows(series.id)
   const date = habitCheckDay(series, today, rows)
+  if (!date) return false
   const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, date).id, date))
   return !!record && !record.deleted_at && !!record.completed_at
 }

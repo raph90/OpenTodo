@@ -6,7 +6,7 @@
 import { activityEdits, type ActivityEdit } from './activityLinks'
 import { addDaysISO, localDate, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { habitDays, habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
+import { dayKey, habitDays, habitGoal, habitRule, habitStep, habitTarget, habitViewDate, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { habitCheckDay } from './habitDay'
 import { lineageOf } from './lineage'
@@ -349,15 +349,14 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   }
   const localToday = opts.today ?? logicalToday()
   const rows = await lineageRows(seriesId)
-  const today = series ? habitCheckDay(series, localToday, rows) : localToday
+  const [day] = series ? habitDays(series, rows, localToday, localToday, localToday) : []
+  const today = day ? dayKey(day) : localToday
+  if (!today) return null
   const now = opts.now ?? Date.now()
   // Changes that go with the check-in, in its batch (habit-times D3: the instance that keeps the day).
   const extra = opts.extra ?? []
   // Even off schedule, a check-in answers only today. A second tap must not rewrite it (#3177).
-  if (series && !habitTarget(series)) {
-    const [day] = habitDays(series, rows, localToday, localToday, localToday)
-    if (day?.state === 'done' || day?.state === 'tiny') return null
-  }
+  if (series && !habitTarget(series) && (day?.state === 'done' || day?.state === 'tiny')) return null
   // Extra check-ins leave the next scheduled day alone. Target habits also log today when overdue.
   if (series && isOpenHabit(series) && series.due && (series.due.date > today || (habitTarget(series) && series.due.date < today))) {
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
@@ -429,7 +428,12 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const rows = await lineageRows(seriesId)
-  const instances = await dayInstanceChanges(series, date, choice, now)
+  const piece = pieceFor(series, rows, date)
+  const recordId = occurrenceId(piece.id, date)
+  const record = rows.find((r) => r.id === recordId && !r.deleted_at)
+  // Instance times and moved reminders belong to the day shown, not the occurrence key.
+  const displayDate = habitViewDate(piece, date, undefined, record?.due)
+  const instances = await dayInstanceChanges(series, displayDate, choice, now)
   // An amount habit's Clear also zeroes the day's tallies (they are what the day reads from).
   const ids = lineageOf(series, rows).map((p) => p.task.id)
   const tallies = choice === 'clear' && habitGoal(series) > 0 ? await db.habitTallies.where('series_id').anyOf(ids).toArray() : []
@@ -438,7 +442,7 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   if (!changes) return null
   // Today set done (or tiny) stands for the habit's entries scheduled for today, as a check-in does (fork: habit-scheduled-entry).
   const kept = date === checkDate && (choice === 'done' || choice === 'tiny')
-  const also = kept ? scheduledToday(rows, today, occurrenceId(pieceFor(series, rows, date).id, date), now) : []
+  const also = kept ? scheduledToday(rows, today, recordId, now) : []
   return apply([...changes, ...also, ...instances], choice === 'clear' ? t('Day cleared') : t('Day changed'), { tallyLocked: true })
 }
 
@@ -554,7 +558,9 @@ export async function uncheckToday(seriesId: string, now = Date.now(), today = l
   const series = await db.tasks.get(seriesId)
   if (!series) return null
   const rows = await lineageRows(seriesId)
-  const changes = planUncheck(series, rows, habitCheckDay(series, today, rows), now)
+  const date = habitCheckDay(series, today, rows)
+  if (!date) return null
+  const changes = planUncheck(series, rows, date, now)
   return changes ? apply([...changes, ...(await reopenLastInstance(series, today, now))], t('Check-in taken back')) : null
 }
 
