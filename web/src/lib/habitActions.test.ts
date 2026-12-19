@@ -341,6 +341,18 @@ describe('a target habit whose series stands past today (#2648)', () => {
 })
 
 describe('a daily habit across midnight in the viewer’s zone', () => {
+  it('checks in the due occurrence after switching to completion-relative recurrence', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+    const id = await habit('Read', 'every day', due.date)
+    await updateTask(id, { due, recurrence: 'every 3 days after completion' })
+    const result = await checkIn(id, false, { today: '2026-10-14', now: Date.UTC(2026, 9, 15, 1) })
+    expect(result?.recordId).toBe(occurrenceId(id, due.date))
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-14'))).toBeUndefined()
+    expect((await db.tasks.get(id))?.due?.date).not.toBe(due.date)
+  })
+
   it('does not overwrite the previous target check-in on a day skipped by the spring clock change', async () => {
     vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
     refreshViewerZone()
