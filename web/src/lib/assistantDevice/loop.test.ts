@@ -8,6 +8,8 @@ import { applyChanges, refreshReview, reviewChangeSet } from '../assistant'
 import { amendReview } from '../assistantAmend'
 import { editReviewItem } from '../assistantShape'
 import { createTask, mutateMany, updateTask } from '../ops'
+import { redoBatch, undoBatch } from '../undo'
+import { occurrenceId } from '../ids'
 import type { ProposedChange, TurnEvent } from '../assistantTypes'
 import promptVectors from './prompt.vectors.json'
 import { manifest, manifestSkill } from './manifest'
@@ -210,6 +212,43 @@ it.each([false, true])('applies a new direct date over the generated habit date 
   const later = await run([{ stop: 'end_turn' }], { open_proposal: changes })
   await applyChanges(later.events.find((e) => e.type === 'changeset')!.items)
   expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-17')
+})
+
+it.each(['direct', 'review'])('undoes the first contributor’s %s date without undoing the shared advance', async (source) => {
+  const today = '2026-10-12'
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: today } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), taskActivityEdit('b', activity, 'u1'),
+    ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const complete = async (entityId: string) => {
+    const open: ProposedChange[] = [{ entity: 'task', entityId, patch: { completed_at: NOW } }]
+    if (entityId === 'a' && source === 'direct') open.push({ entity: 'task', entityId: habit,
+      patch: { due: { date: '2026-10-16' } }, base: { due: { date: today } } })
+    const turn = await run([{ stop: 'end_turn' }], { open_proposal: open })
+    let review = await reviewChangeSet(turn.events.find((e) => e.type === 'changeset')!.items)
+    if (entityId === 'a' && source === 'review') {
+      review = await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { due: '2026-10-16' })
+    }
+    return (await applyChanges(review.items.filter((i) => i.checked).map((i) => i.change)))!.id
+  }
+  const a = await complete('a')
+  const b = await complete('b')
+  const check = async (date: string) => {
+    expect((await db.tasks.get(habit))?.due?.date).toBe(date)
+    expect(!!(await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBe(date !== today)
+  }
+  await check('2026-10-16')
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(first === a ? '2026-10-13' : '2026-10-16')
+    await undoBatch(last)
+    await check(today)
+    await redoBatch(first)
+    await check(first === a ? '2026-10-16' : '2026-10-13')
+    await redoBatch(last)
+    await check('2026-10-16')
+  }
 })
 
 it('counts the linked serving against the proposal limit', async () => {

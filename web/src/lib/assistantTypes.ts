@@ -141,6 +141,8 @@ export interface ProposedChange {
   direct?: Pick<ProposedChange, 'patch' | 'base' | 'create'>
   /** Fields the person edited after this device generated the linked row. */
   linkedEdits?: Record<string, unknown>
+  /** The shared habit advance before a direct or review edit overrides it. */
+  linkedDates?: Record<string, unknown>
   patch: Record<string, unknown>
   base?: Record<string, unknown>
   shared?: boolean

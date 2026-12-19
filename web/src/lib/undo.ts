@@ -118,7 +118,7 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
     }
   }
   const entry: AssistantUndo = { id: uuid(), created_at: Date.now(), count: changes.length, inverse, clocks, source: opts.source, ...(opts.label ? { label: opts.label } : {}) }
-  if (checkIns.size) await rememberCheckIns(entry, checkIns)
+  if (checkIns.size) await rememberCheckIns(entry, checkIns, changes)
   // A new recorded action clears the redo stack (undo-redo-history D3): the undone
   // batches ahead are dropped, so history stays linear — you cannot redo past a new edit.
   const redone = await db.assistantUndo.filter((e) => !!e.undone_at).primaryKeys()
@@ -169,11 +169,25 @@ function checkInPart(src: Reversal, ids: ReadonlySet<string>, include: boolean):
 
 // A later task skips an already checked day. Keep the original inverse on each contributor
 // so the last one can restore it even if the first batch falls out of the history.
-async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]>) {
+async function rememberCheckIns(entry: AssistantUndo, days: Map<string, string[]>, changes: ProposedChange[]) {
   const checkIns: NonNullable<AssistantUndo['checkIns']> = []
   for (const [day, ids] of days) {
     if (ids.length) {
       checkIns.push({ day, ids, origin: entry.id })
+      // The first contributor may have advanced and rescheduled the series in
+      // one write. Both reversals then start with the same field clock.
+      for (const c of changes) {
+        if (!c.linkedDates || !ids.includes(c.entityId)) continue
+        const patch: Record<string, unknown> = {}
+        for (const [field, value] of Object.entries(c.linkedDates)) {
+          if (!(field in (c.direct?.patch ?? {})) && !(field in (c.linkedEdits ?? {}))) continue
+          const clock = entry.clocks.find((k) => k.entityId === c.entityId && k.field === field)
+          if (!clock) continue
+          patch[field] = value
+          entry.clocks.push({ ...clock, direct: true })
+        }
+        if (Object.keys(patch).length) entry.inverse.push({ entity: c.entity, entityId: c.entityId, patch, direct: true })
+      }
       continue
     }
     const current = (await db.tasks.get(day))?._clock.completed_at

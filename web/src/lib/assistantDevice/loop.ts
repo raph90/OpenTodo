@@ -225,6 +225,9 @@ export function finalise(draft: ProposedChange[], shared: (c: ProposedChange) =>
     // that drives link expansion.
     const edits = c.linked && prior?.find((old) => entityKey(old) === entityKey(c))?.linkedEdits
     for (const [f, v] of Object.entries(c.patch)) {
+      if (c.linked && !c.create && c.entity === 'task' && ['due', 'start', 'deadline'].includes(f)) {
+        p.linkedDates = { ...p.linkedDates, [f]: v }
+      }
       if (c.linked && p.direct && Object.hasOwn(p.direct.patch, f)) continue
       if (!(f in p.patch) && !p.create && c.base && f in c.base) p.base = { ...(p.base ?? {}), [f]: c.base[f] }
       if (edits && Object.hasOwn(edits, f)) {
