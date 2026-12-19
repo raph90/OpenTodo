@@ -17,7 +17,7 @@ Open **Goals and stats → Stats** to track an area of life over time. Choose **
 
 Choose where your score rests and how long effort lasts. Open **Effects**, search for a source, set points and choose **Add**. Closing saves valid changes to existing points but discards unfinished additions. A salad might add 2 to Nutrition and a pizza subtract 3. A daily cap of +4 counts only the first two salads.
 
-If you remove an effect, choose **Undo** in **Effects** to restore the last removal before you close the dialog.
+In **Effects**, **Undo** restores the last effect you removed.
 
 | From | When | Points are |
 |---|---|---|

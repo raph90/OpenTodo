@@ -16,10 +16,10 @@ Run checks with `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8`. Run Vitest commands from `
 
 ## 3. Habit dates
 
-- [ ] 3.1 Add New York cases to `habitActions.test.ts` and `habits.test.ts` for 7–9 March and 18 October 2026, month end and a custom day start. Check original identity after rollover and uncheck, weekly and monthly counts, and unchanged floating and amount dates.
-- [ ] 3.2 Share the occurrence mapping in D3 across date resolution, marks and target calculations. Verify `npx vitest run habitActions.test.ts habits.test.ts` and check the Habits guide against the logical day rules.
-- [ ] 3.3 Test the board, Today strip and mounted project row before changing their selectors. Switch New York to UTC on 14 October without changing tasks or today's date. Verify each mark and progress count agrees with its control using `npx vitest run projectHabitRows.test.tsx habitBoard.test.tsx habits.test.tsx`.
-- [ ] 3.4 Add today's note and explicit history cases to `habitNotes.test.tsx`. Separate those requests and verify `npx vitest run habitNotes.test.tsx` shows 14 October locally, edits the 15 October 01:00 UTC record once and leaves the explicit date intact.
+- [x] 3.1 Add New York cases to `habitActions.test.ts` and `habits.test.ts` for 7–9 March and 18 October 2026, month end and a custom day start. Check original identity after rollover and uncheck, weekly and monthly counts, and unchanged floating and amount dates.
+- [x] 3.2 Share the occurrence mapping in D3 across date resolution, marks and target calculations. Verify `npx vitest run habitActions.test.ts habits.test.ts` and check the Habits guide against the logical day rules.
+- [x] 3.3 Test the board, Today strip and mounted project row before changing their selectors. Switch New York to UTC on 14 October without changing tasks or today's date. Verify each mark and progress count agrees with its control using `npx vitest run projectHabitRows.test.tsx habitBoard.test.tsx habits.test.tsx`.
+- [x] 3.4 Add today's note and explicit history cases to `habitNotes.test.tsx`. Separate those requests and verify `npx vitest run habitNotes.test.tsx` shows 14 October locally, edits the 15 October 01:00 UTC record once and leaves the explicit date intact.
 
 ## 4. Web Push
 
@@ -33,6 +33,6 @@ Run checks with `TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8`. Run Vitest commands from `
 
 ## 6. Integration checks
 
-- [ ] 6.1 Check README and related guides for contradictions. Add `changelog.d/Fixed/offline-actions.md` and record fork differences in the middle of `fork/CHANGES.md`. Run `make docs` and `make docs-check`.
+- [x] 6.1 Check README and related guides for contradictions. Add `changelog.d/Fixed/offline-actions.md` and record fork differences in the middle of `fork/CHANGES.md`. Run `make docs` and `make docs-check`.
 - [ ] 6.2 Run ESLint on changed web files, `npm test` and `npm run build` in `web/`. Run `make bundle-budget` for changed imports. If strings change, regenerate only the English message list and run `make i18n-check`.
 - [ ] 6.3 Run `make web` before `go test ./...`. Run `openspec validate offline-actions --strict` and `make check` before marking the last task done. Refresh `make docs` after ticking tasks.

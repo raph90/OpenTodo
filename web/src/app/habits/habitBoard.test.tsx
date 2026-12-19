@@ -4,7 +4,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
-import { setDateTime } from '../../lib/dates'
+import { refreshViewerZone, setDateTime } from '../../lib/dates'
+import { platform } from '../../lib/platform'
+import { stripHabits } from './TodayStrip'
 import { occurrenceId } from '../../lib/ids'
 import { instanceId } from '../../lib/habitInstances'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
@@ -33,7 +35,7 @@ beforeEach(async () => {
   })) as typeof window.matchMedia
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
 })
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); window.matchMedia = original; resetPanel() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); refreshViewerZone(); window.matchMedia = original; resetPanel() })
 
 async function habit(title: string, rule: string, due: string, extra: Record<string, unknown> = {}): Promise<string> {
   const id = await createTask({ title, due: { date: due }, recurrence: rule })
@@ -43,6 +45,25 @@ async function habit(title: string, rule: string, due: string, extra: Record<str
 const cell = (id: string, date: string) => document.querySelector<HTMLElement>(`[data-board-row="${id}"] [data-board-cell="${date}"]`)
 
 describe('the week board', () => {
+  it('shows the New York day on the board, Today strip and progress tile', async () => {
+    vi.setSystemTime(new Date(2026, 9, 18, 12))
+    const zone = vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const today = '2026-10-18'
+    const id = await habit('Read', 'every day', today, { due: { date: '2026-10-19', time: '01:00', tz: 'UTC' } })
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!cell(id, today), 'the board')
+    expect(stripHabits(await db.tasks.toArray(), today)[0]?.kept).toBe(false)
+    await click(cell(id, today)!)
+    await waitFor(() => cell(id, today)?.dataset.state === 'done', 'local day checked')
+    expect(document.querySelector('[data-tile="today"] [data-tile-value]')?.textContent).toBe('1 of 1')
+    expect(stripHabits(await db.tasks.toArray(), today)[0]?.kept).toBe(true)
+    zone.mockReturnValue('UTC')
+    await act(async () => { refreshViewerZone() })
+    expect(cell(id, today)?.dataset.state).not.toBe('done')
+    await r.unmount()
+  })
+
   it('shows the tiles and seven days; today checks in and takes back; yesterday is set and cleared without moving the habit', async () => {
     const stretch = await habit('Stretch', 'every day', '2026-11-09')
     await completeTask(stretch, { today: '2026-11-09' })

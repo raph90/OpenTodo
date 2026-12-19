@@ -37,7 +37,7 @@ const kept = (s: InstanceState) => s === 'done' || s === 'tiny'
 /** Only a day record proves a check-in; a later due date may simply be the upcoming schedule. */
 async function dayKept(series: Task, today: string): Promise<boolean> {
   const rows = await lineageRows(series.id)
-  const date = habitCheckDay(series, today)
+  const date = habitCheckDay(series, today, rows)
   const record = await db.tasks.get(occurrenceId(pieceFor(series, rows, date).id, date))
   return !!record && !record.deleted_at && !!record.completed_at
 }

@@ -3,10 +3,10 @@
 // one host per screen; module state, so a row deep in a list can open it.
 import { createStore } from '../../lib/store'
 
-export interface DayNoteTarget { seriesId: string; date: string }
+export interface DayNoteTarget { seriesId: string; date: string; source?: 'today' }
 
 export const dayNote = createStore<DayNoteTarget | null>('dayNote', null)
 
-export function openDayNote(seriesId: string, date: string): void {
-  dayNote.set({ seriesId, date })
+export function openDayNote(seriesId: string, date: string, source?: 'today'): void {
+  dayNote.set({ seriesId, date, source })
 }

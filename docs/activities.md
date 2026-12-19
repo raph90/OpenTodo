@@ -25,7 +25,7 @@ An activity is something you log whenever it happens: a takeaway, a coffee, 20 g
 
 Edit a habit. Choose **Activities at check-in → Add activity**. Reaching the full daily goal logs one usual serving. Taking back the check-in removes only that serving.
 
-Enable **Also check in this habit** to complete the day from an activity log. If you log on two devices offline, both entries stay, but they fill the remaining daily amount only once.
+With **Also check in this habit**, two offline logs stay separate but fill the habit once.
 
 ## Link a task
 

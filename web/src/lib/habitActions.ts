@@ -348,14 +348,14 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
     return r ? { ...r, recordId: null } : null
   }
   const localToday = opts.today ?? logicalToday()
-  const today = series ? habitCheckDay(series, localToday) : localToday
+  const rows = await lineageRows(seriesId)
+  const today = series ? habitCheckDay(series, localToday, rows) : localToday
   const now = opts.now ?? Date.now()
   // Changes that go with the check-in, in its batch (habit-times D3: the instance that keeps the day).
   const extra = opts.extra ?? []
-  const rows = await lineageRows(seriesId)
   // Even off schedule, a check-in answers only today. A second tap must not rewrite it (#3177).
   if (series && !habitTarget(series)) {
-    const [day] = habitDays(series, rows, today, today, today)
+    const [day] = habitDays(series, rows, localToday, localToday, localToday)
     if (day?.state === 'done' || day?.state === 'tiny') return null
   }
   // Extra check-ins leave the next scheduled day alone. Target habits also log today when overdue.
@@ -433,11 +433,12 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   // An amount habit's Clear also zeroes the day's tallies (they are what the day reads from).
   const ids = lineageOf(series, rows).map((p) => p.task.id)
   const tallies = choice === 'clear' && habitGoal(series) > 0 ? await db.habitTallies.where('series_id').anyOf(ids).toArray() : []
-  const changes = planPastDay(series, rows, date, choice, now, today, tallies) ?? (instances.length ? [] : null)
+  const checkDate = habitCheckDay(series, today, rows)
+  const changes = planPastDay(series, rows, date, choice, now, checkDate, tallies) ?? (instances.length ? [] : null)
   if (!changes) return null
   // Today set done (or tiny) stands for the habit's entries scheduled for today, as a check-in does (fork: habit-scheduled-entry).
-  const kept = date === today && (choice === 'done' || choice === 'tiny')
-  const also = kept ? scheduledToday(rows, today, occurrenceId(pieceFor(series, rows, today).id, today), now) : []
+  const kept = date === checkDate && (choice === 'done' || choice === 'tiny')
+  const also = kept ? scheduledToday(rows, today, occurrenceId(pieceFor(series, rows, date).id, date), now) : []
   return apply([...changes, ...also, ...instances], choice === 'clear' ? t('Day cleared') : t('Day changed'), { tallyLocked: true })
 }
 
@@ -552,7 +553,8 @@ export async function makeHabit(taskId: string, input: HabitInput, today = logic
 export async function uncheckToday(seriesId: string, now = Date.now(), today = logicalToday()) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
-  const changes = planUncheck(series, await lineageRows(seriesId), habitCheckDay(series, today), now)
+  const rows = await lineageRows(seriesId)
+  const changes = planUncheck(series, rows, habitCheckDay(series, today, rows), now)
   return changes ? apply([...changes, ...(await reopenLastInstance(series, today, now))], t('Check-in taken back')) : null
 }
 

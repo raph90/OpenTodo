@@ -84,7 +84,7 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
   // The current logical day can be an extra check-in even when it is off schedule.
   const extra = date === today && due && date < due && (state === 'done' || state === 'tiny')
   if (!extra) {
-    const [cell] = habitDays(series, tasks, date, date, today)
+    const [cell] = habitDays(series, tasks, date, date, today, { storedDates: true })
     if (!cell || !editableDay(cell, today, !!habitTarget(series))) return 'invalid_input'
   }
   const cs = planPastDay(series, tasks, date, state, now, today) ?? []

@@ -66,6 +66,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Return to the calendar after editing an estimate | After `e` opens a placed habit’s task, Close, Back and Escape return to the same date in Day or Week. | Keep the calendar open instead of switching to the Inbox or a project. | Fork #95 follow-up |
 | Undo in Effects | Restore a removed effect inside the dialog. | The dialog blocks the global Undo button. | Fork #105 follow-up, `offline-actions` |
 | Direct activity logs | Two offline logs fill a linked habit once per day. | Keep both logs without doubling progress or losing manual steps. | Fork #93 follow-up, `offline-actions` |
+| Habit dates | Count timed habits on the viewer’s day and keep notes with the original check-in. | Keep controls and targets in step across midnight and clock changes. | `offline-actions` D3 |
 | Urgent reminder pushes | Send urgency even without task content. | Keep urgent notifications audible before the browser syncs. | Fork #115 follow-up, `offline-actions` |
 | Checklist selections | Reopen subtasks completed in the same selection as their parent. | Start the next occurrence with an open checklist in either order. | Fork #115 follow-up, `offline-actions` |
 | Late reminders in hidden tabs | A notification uses the day it appears for its date label and keeps the original time of a habit reminder | A reminder shown a day late could say “Today” | Fork fix for now |

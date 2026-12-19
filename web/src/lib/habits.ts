@@ -13,7 +13,7 @@ import { isRecordOf, recordDate } from './recurring'
 import type { HabitTally, Task, UserPrefs } from './types'
 import type { TaskChange } from './taskDelta'
 import { t } from './i18n'
-import { daysInMonth } from './dates'
+import { currentDayStart, daysInMonth, hhmmOfMinutes, isZoned, localDueOf } from './dates'
 
 export type DayState = 'blank' | 'done' | 'tiny' | 'partial' | 'skipped' | 'failed' | 'missed' | 'rest' | 'pending' | 'upcoming'
 
@@ -57,9 +57,15 @@ export type TargetPeriod = 'week' | 'month'
 export interface HabitOptions {
   tallies?: Iterable<HabitTally>
   weekStart?: number
+  zone?: string
+  dayStart?: number
+  /** Explicit history dates and log requests already use occurrence keys. */
+  storedDates?: boolean
 }
 
 export interface DayCell {
+  /** Original key when this day is shown across midnight. */
+  occurrenceDate?: string
   /** Only a saved future record may be cleared from the month view. */
   clearOnly?: boolean
   date: string
@@ -266,6 +272,23 @@ export function habitGoal(task: Pick<Task, 'habit_amount'>): number {
   return a > 0 ? a : 0
 }
 
+/** A zoned occurrence belongs to the viewer's logical day. Amounts already use local dates. */
+export function habitViewDate(series: Task, date: string, opts?: HabitOptions, due = series.due): string {
+  if (opts?.storedDates || !isZoned(due) || habitGoal(series)) return date
+  const local = localDueOf({ ...due, date }, opts?.zone)
+  return local.time && local.time < hhmmOfMinutes(opts?.dayStart ?? currentDayStart()) ? addDays(local.date, -1) : local.date
+}
+
+/** Project each candidate at its own offset, not the next occurrence's offset (offline-actions D3). */
+function occurrenceOn(m: Measure, date: string, opts?: HabitOptions): string | undefined {
+  const saved = m.keys?.get(date)
+  if (saved || !m.keys) return saved ?? date
+  for (const offset of [0, 1, -1, 2, -2]) {
+    const key = addDays(date, offset)
+    if (habitViewDate(m.pieceOf(key), key, opts) === date) return key
+  }
+}
+
 /** A measured habit's unit ("pages"), or null for a habit without a measure (habit-measure D1). An amount habit is never measured. */
 export function measureUnit(task: Pick<Task, 'habit_measure' | 'habit_amount' | 'habit_unit'>): string | null {
   return task.habit_measure && !habitGoal(task) ? (task.habit_unit ?? '') : null
@@ -314,8 +337,34 @@ type Schedule = (date: string) => boolean
  * the series has no calendar rule.
  */
 function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): Measure | null {
-  const m = scheduleOf(series, tasks)
+  const project = !opts?.storedDates && isZoned(series.due) && !habitGoal(series)
+  const rows = project ? [...tasks] : tasks
+  const m = scheduleOf(series, rows)
   if (!m) return null
+  if (project) {
+    const dues = new Map<string, Task['due']>()
+    for (const row of rows) {
+      if (!row.deleted_at && row.series_id && m.ids.has(row.series_id) && isRecordOf(row.series_id, row)) {
+        dues.set(recordDate(row)!, row.due)
+      }
+    }
+    const records = new Map<string, RecordMark>()
+    m.keys = new Map()
+    for (const [key, mark] of m.records) {
+      const piece = m.pieceOf(key)
+      const date = habitViewDate(piece, key, opts, dues.get(key) ?? piece.due)
+      // Two occurrences can land on one local day when clocks fall back.
+      if (kept(records.get(date)) && (!kept(mark) || m.keys.get(date)! <= key)) continue
+      records.set(date, mark)
+      m.keys.set(date, key)
+    }
+    m.records = records
+    const scheduledOn = m.sched
+    m.sched = (date) => {
+      const key = occurrenceOn(m, date, opts)
+      return !!key && scheduledOn(key)
+    }
+  }
   const goal = habitGoal(series)
   if (goal) {
     // A day of an amount habit is done at its goal, partial below it (habit-targets D3).
@@ -363,6 +412,7 @@ function scheduleOf(series: Task, tasks: Iterable<Task>): Measure | null {
 }
 
 interface Measure {
+  keys?: Map<string, string>
   /** Terminal days with no occurrence record to clear. */
   synthetic?: Set<string>
   sched: Schedule
@@ -424,7 +474,7 @@ export function strengthAlpha(f: number): number {
  */
 export function habitStats(series: Task, tasks: Iterable<Task>, today: string, opts?: HabitOptions): HabitStats | null {
   const m = measureOf(series, tasks, opts)
-  const dueDate = series.due?.date
+  const dueDate = series.due && habitViewDate(series, series.due.date, opts)
   if (!m || !dueDate) return null
   const target = habitTarget(series)
   if (target) return targetStats(m, dueDate, today, target.target, target.period, opts?.weekStart ?? 1)
@@ -610,13 +660,13 @@ export function streakLabel(stats: HabitStats): string {
  */
 export function monthGrid(series: Task, tasks: Iterable<Task>, year: number, month: number, today: string, opts?: HabitOptions): DayCell[] {
   const prefix = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-`
-  return habitDays(series, tasks, `${prefix}01`, prefix + String(daysInMonth(year, month)).padStart(2, '0'), today, opts)
+  return habitDays(series, tasks, `${prefix}01`, prefix + String(daysInMonth(year, month)).padStart(2, '0'), today, { ...opts, storedDates: true })
 }
 
 /** The days from `from` to `to` (inclusive) with their state, as in monthGrid: the thread's seven days (habits-home D8). */
 export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to: string, today: string, opts?: HabitOptions): DayCell[] {
   const m = measureOf(series, tasks, opts)
-  const dueDate = series.due?.date ?? null
+  const dueDate = series.due && habitViewDate(series, series.due.date, opts)
   const records = m?.records ?? recordsByDate(series.id, tasks)
   const first = dueDate ? firstDay(dueDate, records) : null
   const target = m && habitTarget(series)
@@ -625,8 +675,9 @@ export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to:
     const date = isoOf(z)
     const state = target ? targetDayState(records, first, date, today, target.target, target.period, opts?.weekStart ?? 1) : dayState(m?.sched ?? null, dueDate, first, records, date, today)
     const amount = m?.amounts?.get(date)
-    const clearOnly = date > today && (amount || (records.has(date) && !m?.synthetic?.has(date)))
-    out.push({ date, state, today: date === today, ...(clearOnly ? { clearOnly: true } : {}), ...(amount ? { amount } : {}) })
+    const key = m && occurrenceOn(m, date, opts)
+    const clearOnly = date > today && (amount || (records.has(date) && !m?.synthetic?.has(key ?? date)))
+    out.push({ date, state, today: date === today, ...(key && key !== date ? { occurrenceDate: key } : {}), ...(clearOnly ? { clearOnly: true } : {}), ...(amount ? { amount } : {}) })
   }
   return out
 }

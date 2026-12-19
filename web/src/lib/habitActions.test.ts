@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDaysISO, localDate, refreshViewerZone } from './dates'
 import { platform } from './platform'
 import { habitTodayMark } from './projectHabits'
+import { dayProgress } from './habitDay'
+import { stripHabits } from '../app/habits/TodayStrip'
 import { checkInInstance } from './habitInstanceActions'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
@@ -337,6 +339,43 @@ describe('a target habit whose series stands past today (#2648)', () => {
 })
 
 describe('a daily habit across midnight in the viewer’s zone', () => {
+  it('keeps the original occurrence across the New York spring clock change', async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const today = '2026-03-07'
+    const due = { date: '2026-03-08', time: '04:30', tz: 'UTC' }
+    const id = await habit('Read', 'every day', due.date)
+    await updateTask(id, { due })
+    await checkIn(id, false, { today })
+    const series = (await db.tasks.get(id))!
+    const rows = await lineageRows(id)
+    expect(series.due?.date).toBe('2026-03-09')
+    expect(checkStateOf(series, rows, today)).toBe('kept')
+    expect(habitTodayMark(series, rows, '2026-03-08')).toBeNull()
+    await uncheckToday(id, Date.now(), today)
+    expect((await db.tasks.get(id))?.due).toEqual(due)
+    expect((await db.tasks.get(occurrenceId(id, due.date)))?.deleted_at).toBeTruthy()
+  })
+
+  it.each([
+    { period: 'week', today: '2026-10-18' },
+    { period: 'month', today: '2026-10-31' },
+  ] as const)('counts a late New York check-in in this $period only', async ({ period, today }) => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const date = addDaysISO(today, 1)
+    const id = await habit('Run', 'every day', date)
+    await updateTask(id, { due: { date, time: '01:00', tz: 'UTC' }, habit_target: 2, habit_period: period })
+    await checkIn(id, false, { today })
+    const series = (await db.tasks.get(id))!
+    const rows = await lineageRows(id)
+    expect(habitStats(series, rows, today)?.kept).toBe(1)
+    expect(targetThread(series, rows, today)?.count).toBe(1)
+    expect(targetThread(series, rows, date)?.count).toBe(0)
+    expect(dayProgress([series], () => rows, today, today)).toEqual({ kept: 1, due: 1 })
+    expect(stripHabits(await db.tasks.toArray(), today)[0]?.kept).toBe(true)
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
     refreshViewerZone()

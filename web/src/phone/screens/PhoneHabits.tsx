@@ -46,21 +46,23 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   const check: CheckState = checkStateOf(series, rows, today, opts)
   // Today's next instance only when the habit is due today; one due later checks in early, as before.
   const next = check === 'due' && hasInstances(series, instances.timesOf(series))
-  const state = past ? dayStateOf(series, rows, day, today, opts) : days.at(-1)?.state ?? 'blank'
+  const selected = days.find((d) => d.date === day)
+  const state = selected?.state ?? 'blank'
+  const key = selected?.occurrenceDate ?? day
   const goal = habitGoal(series)
-  const amount = past ? days.find((d) => d.date === day)?.amount : stats?.amount
+  const amount = past ? selected?.amount : stats?.amount
   const kept = state === 'done' || state === 'tiny'
-  const part = days.find((d) => d.date === day)?.share
+  const part = selected?.share
   const share = goal > 0 ? Math.min(1, (amount ?? 0) / goal) : part && !kept ? part.done / part.total : undefined
   const bar = habitTarget(series) ? targetThread(series, rows, today, opts) : null
   // Today: check in or take back, as the desktop button does (D3). An earlier day: kept is cleared, anything else is done; an amount opens Set amount.
   const tap = () => {
     if (!past) return act(next ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check))
     if (goal > 0) return openSetAmount(series.id, day)
-    act(pickDay(series.id, day, kept ? 'clear' : 'done'))
+    act(pickDay(series.id, key, kept ? 'clear' : 'done'))
   }
   const items: ActionItem[] = [
-    ...(past ? pastItems(series, day, state) : checkInItems(series, check, today, { instances: next })),
+    ...(past ? pastItems(series, key, state) : checkInItems(series, check, today, { instances: next })),
     { kind: 'action', id: 'open', label: t('Open'), icon: 'panel-right', onSelect: () => openHabit(series.id) },
     { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: series.id }) },
   ]

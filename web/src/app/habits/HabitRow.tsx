@@ -5,7 +5,7 @@
 // the focused row checks in and Shift+Space logs the tiny version; a long press on the
 // button logs it too, and the button's menu offers both. The title opens the habit page.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { habitGoal, habitStep, habitTarget, measureUnit, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitGoal, habitStep, habitTarget, habitViewDate, measureUnit, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { targetThread } from '../../lib/habitTargets'
 import { dayStateOf, habitCheckDay } from '../../lib/habitDay'
 import { withShares } from '../../lib/habitInstances'
@@ -33,12 +33,11 @@ import { HabitTile, tileTitle } from './HabitTile'
 export type CheckState = 'kept' | 'due' | 'later'
 
 export function checkStateOf(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): CheckState {
-  const date = habitCheckDay(series, today)
-  const state = dayStateOf(series, rows, date, date, opts)
+  const state = dayStateOf(series, rows, today, today, opts)
   if (state === 'done' || state === 'tiny') return 'kept'
   // A habit without a due date (made before habits-polish) checks in today, as completing it does;
   // an amount habit's button always adds to today (habit-targets D2).
-  return !series.due || series.due.date <= date || habitGoal(series) > 0 || habitTarget(series) ? 'due' : 'later'
+  return !series.due || habitViewDate(series, series.due.date, opts) <= today || habitGoal(series) > 0 || habitTarget(series) ? 'due' : 'later'
 }
 
 const LONG_PRESS_MS = 500
@@ -78,7 +77,7 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
 
 /** Skips today: the current occurrence, or for a target habit the day's record alone (habit-skip-fixes); `failed` marks it failed. */
 function skipToday(series: Task, today: string, failed = false): Promise<unknown> {
-  return habitTarget(series) ? pickDay(series.id, today, failed ? 'failed' : 'skipped') : skipWithUndo(series.id, failed)
+  return habitTarget(series) ? pickDay(series.id, habitCheckDay(series, today), failed ? 'failed' : 'skipped') : skipWithUndo(series.id, failed)
 }
 
 /** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */

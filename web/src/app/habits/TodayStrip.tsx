@@ -11,7 +11,7 @@
 import { useTaskFeature } from '../../lib/allWorkspaces'
 import { lazy } from '../../lib/lazy'
 import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, isGraduated, isOpenHabit, measureUnit, threadDays, type DayState, type HabitStats } from '../../lib/habits'
+import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, habitViewDate, isGraduated, isOpenHabit, measureUnit, threadDays, type DayState, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { HabitInstance, Project, Reminder, Task } from '../../lib/types'
 import { act } from '../actionError'
@@ -46,13 +46,13 @@ const PART_ORDER = (x: Task) => (x.day_part === 'morning' ? 0 : x.day_part === '
 export interface StripHabit { task: Task; kept: boolean; skipped: boolean }
 
 /** The strip's habits (D3): due today or earlier and open, or kept today, a met target habit left out; in part-of-the-day order, then time and title. */
-export function stripHabits(tasks: readonly Task[], today: string): StripHabit[] {
+export function stripHabits(tasks: readonly Task[], today: string, opts?: HabitOptions): StripHabit[] {
   const rowsOf = habitRowsOf(tasks)
   const continued = continuedIds(tasks)
   const out: StripHabit[] = []
   for (const x of tasks) {
     if (!isOpenHabit(x) || isGraduated(x) || continued.has(x.id) || !x.due) continue
-    const last = threadDays(x, rowsOf(x), today).at(-1)
+    const last = threadDays(x, rowsOf(x), today, opts).at(-1)
     const kept = last?.state === 'done' || last?.state === 'tiny'
     // Skipped today, it stays a card showing the skip, as a kept one stays filled, whichever day its series stands on (fork: habit-skip-card).
     // Failed today stays a card too, showing its cross (habit-failed D5).
@@ -60,7 +60,7 @@ export function stripHabits(tasks: readonly Task[], today: string): StripHabit[]
     // A target habit whose period is met rests until the next one (habit-targets D1).
     if (!kept && habitTarget(x) && last?.state === 'rest') continue
     // A target habit is offered every day until its period is met, wherever its series stands (fork: target-habit-log).
-    if (kept || x.due.date <= today || habitTarget(x)) out.push({ task: x, kept, skipped: false })
+    if (kept || habitViewDate(x, x.due.date, opts) <= today || habitTarget(x)) out.push({ task: x, kept, skipped: false })
   }
   return out.sort((a, b) => PART_ORDER(a.task) - PART_ORDER(b.task) || (a.task.due?.time ?? '99').localeCompare(b.task.due?.time ?? '99') || a.task.title.localeCompare(b.task.title))
 }
@@ -110,14 +110,14 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   // Every habit of the day keeps its card, also one drawn as rows in Today's list (fork: today-habit-cards).
   // A habit kept or skipped today leaves the strip, unless that happened while the strip was in view:
   // that card stays, to take back or add a note to, until Today opens again (fork: habits-done-today).
-  const strip = useMemo(() => stripHabits(tasks, today).filter((h) => taskOn(h.task, 'habits')), [tasks, today, taskOn])
+  const opts = useHabitOptions()
+  const strip = useMemo(() => stripHabits(tasks, today, opts).filter((h) => taskOn(h.task, 'habits')), [tasks, today, opts, taskOn])
   const seen = useSeenOpen(useMemo(() => strip.filter((h) => !h.kept && !h.skipped).map((h) => h.task.id), [strip]))
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; rem: number }>({ width: 0, rem: 16 })
   // A narrow list is one deck (today-habit-deck D1): a habit kept, skipped or failed today stays in it, behind the ones due, until the day ends.
   const deck = size.width > 0 && size.width < STACK_BELOW_REM * size.rem
   const habits = useMemo(() => strip.filter((h) => deck || (!h.kept && !h.skipped) || seen.has(h.task.id)), [strip, seen, deck])
-  const opts = useHabitOptions()
   const rowsOf = useMemo(() => habitRowsOf(tasks), [tasks])
   const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
   const any = habits.length > 0

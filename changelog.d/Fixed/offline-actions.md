@@ -1,4 +1,5 @@
 - **Undo in Effects.** Restore a removed effect by keyboard or touch without closing the dialog.
 - **Linked habits.** Logging an activity on two devices offline keeps both logs without filling the habit twice.
+- **Habit dates.** Check-ins now count toward the right local day and target, even when the clocks change. Notes stay with the original check-in.
 - **Urgent reminders.** Browser notifications keep their sound even before the browser syncs a reminder created elsewhere.
 - **Recurring checklists.** Subtasks completed with the parent reopen for the next occurrence in either selection order.
