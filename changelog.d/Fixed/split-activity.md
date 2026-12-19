@@ -1,0 +1,1 @@
+- **Recurring tasks keep your activity link after “This and following”.** Completing an occurrence in the new series logs one usual serving.
