@@ -1,0 +1,1 @@
+- **TickTick habit imports.** Future check-ins no longer make an imported habit skip its next due date.

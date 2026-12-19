@@ -6,7 +6,7 @@
 import { activityEdits, type ActivityEdit } from './activityLinks'
 import { addDaysISO, localDate, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
+import { habitDays, habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { habitCheckDay } from './habitDay'
 import { lineageOf } from './lineage'
@@ -352,9 +352,14 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   const now = opts.now ?? Date.now()
   // Changes that go with the check-in, in its batch (habit-times D3: the instance that keeps the day).
   const extra = opts.extra ?? []
+  const rows = await lineageRows(seriesId)
+  // Even off schedule, a check-in answers only today. A second tap must not rewrite it (#3177).
+  if (series && !habitTarget(series)) {
+    const [day] = habitDays(series, rows, today, today, today)
+    if (day?.state === 'done' || day?.state === 'tiny') return null
+  }
   // Extra check-ins leave the next scheduled day alone. Target habits also log today when overdue.
   if (series && isOpenHabit(series) && series.due && (series.due.date > today || (habitTarget(series) && series.due.date < today))) {
-    const rows = await lineageRows(seriesId)
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
     if (!changes) return null
     const recordId = changes[0].entityId
@@ -363,14 +368,13 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   }
   // A series left on a missed day: record today, not the missed day, and move past today (fork: habit-overdue-today).
   if (series?.due && series.due.date < today) {
-    const rows = await lineageRows(seriesId)
     const log = planLog(series, rows, today, tiny ? 'tiny' : 'done', '', now, today)
     const recordId = occurrenceId(series.id, today)
     const r = Array.isArray(log) && await apply([...log, ...scheduledToday(rows, localToday, recordId, now), ...extra], t('Checked in'))
     if (r) return { ...r, recordId }
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) },
-    { ...opts, today, also: async (recordId) => [...scheduledToday(await lineageRows(seriesId), localToday, recordId, now), ...extra] })
+    { ...opts, today, also: async (recordId) => [...scheduledToday(rows, localToday, recordId, now), ...extra] })
 }
 
 /**

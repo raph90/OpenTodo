@@ -19,6 +19,7 @@ import app.opentodo.contract.ShellQuickAddPreview
 import app.opentodo.contract.ShellQuickAddRange
 import app.opentodo.contract.ShellQuickAddSpan
 import app.opentodo.contract.ShellQuickAddTool
+import app.opentodo.contract.ShellQuickAddToolId
 import app.opentodo.kit.Undo
 import app.opentodo.surfaces.list.ListToast
 
@@ -52,6 +53,8 @@ class QuickAddSurface(
     var preview by mutableStateOf<ShellQuickAddPreview?>(null)
         private set
     private var previewText = ""
+    private data class PendingLine(val tool: ShellQuickAddToolId?, val option: String)
+    private var pendingLine: PendingLine? = null
     /** The preview's tint as the line stands now: the edits since it came move it with the words. */
     var spans by mutableStateOf<List<ShellQuickAddSpan>>(emptyList())
         private set
@@ -81,6 +84,7 @@ class QuickAddSurface(
     fun attach(ch: SurfaceChannel?) {
         if (ch === channel) return
         channel = ch
+        pendingLine = null
         preview = null
         spans = emptyList()
     }
@@ -97,6 +101,7 @@ class QuickAddSurface(
     fun close() {
         if (!shown) return
         shown = false
+        pendingLine = null
         tool = null
         toast = null
         if (!keepDraft) clear()
@@ -119,6 +124,7 @@ class QuickAddSurface(
         val before = value.text
         value = v
         if (v.text == before) return
+        pendingLine = null
         dismissed = remap(dismissed, before, v.text)
         val moved = remapSpans(spans, before, v.text)
         if (moved != spans) spans = moved
@@ -163,6 +169,7 @@ class QuickAddSurface(
                 if (p != preview) preview = p
                 val moved = remapSpans(p.spans, text, value.text)
                 if (moved != spans) spans = moved
+                applyPendingLine()
             }
             // No view on this web app (an older server): the web sheet does it all.
             is SurfaceChannel.Answer.Failed -> if (preview == null) giveWay()
@@ -201,8 +208,23 @@ class QuickAddSurface(
                 set(text.substring(0, start) + insert + text.substring(end), start + insert.length)
             }
         }
-        o.line?.let { set(it, (o.caret ?: it.length.toLong()).toInt()) }
+        if (o.line != null) {
+            pendingLine = PendingLine(tool?.id, o.id)
+            applyPendingLine()
+        }
         tool = null
+    }
+
+    // A menu can outlive its preview. Take the replacement only from the preview for this text.
+    private fun applyPendingLine() {
+        val pick = pendingLine ?: return
+        val p = preview ?: return
+        if (previewText != value.text) return
+        pendingLine = null
+        val options = if (pick.tool == null) p.dates else p.tools.firstOrNull { it.id == pick.tool }?.options
+        val option = options?.firstOrNull { it.id == pick.option } ?: return
+        val line = option.line ?: return
+        set(line, option.caret?.toInt() ?: line.length)
     }
 
     /** A dashed date: the line with its words. */
@@ -214,6 +236,7 @@ class QuickAddSurface(
     }
 
     private fun clear() {
+        pendingLine = null
         value = TextFieldValue("")
         dismissed = emptyList()
         spans = emptyList()

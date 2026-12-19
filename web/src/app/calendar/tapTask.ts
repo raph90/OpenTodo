@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { resettable } from '../../lib/moduleState'
+import { rowClickMode } from '../../lib/rowClickPref'
 
 // WebKit can report a finger's click as a mouse click or omit its pointer type.
 let lastDown = ''
@@ -19,7 +20,13 @@ export function byTouch(e: MouseEvent): boolean {
   return lastDown === 'touch' && e.detail !== 0
 }
 
+/** A finger opens on the first tap. A mouse or pen follows "Click a task to". */
+export function clickOpens(e: MouseEvent, touch = byTouch(e)): boolean {
+  return touch || (e.detail <= 1 && rowClickMode() === 'open')
+}
+
 export function tapTask(e: MouseEvent, id: string, onSelect: (id: string) => void, onOpen: (id: string) => void): void {
-  if (byTouch(e)) onOpen(id)
-  else onSelect(id)
+  const touch = byTouch(e)
+  if (!touch) onSelect(id)
+  if (clickOpens(e, touch)) onOpen(id)
 }

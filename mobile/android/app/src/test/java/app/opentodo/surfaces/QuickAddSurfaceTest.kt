@@ -70,6 +70,17 @@ class QuickAddSurfaceTest {
         assertEquals(text.length, s.value.selection.end)
         assertNull(s.tool)
 
+        // The reminder tool (quick-add-reminder): after the date, each preset the whole line with its words.
+        val tools = s.preview!!.tools
+        assertEquals(listOf(ShellQuickAddToolId.DATE, ShellQuickAddToolId.REMINDER), tools.take(2).map { it.id })
+        s.openTool(tools[1])
+        s.pick(tools[1].options.first { it.id == "offset-60" })
+        assertEquals("Call Sam tomorrow 9 p1 #Work", s.value.text)
+        advance(30)
+        answer(queries().last().getString("id"), data("quick-add-work.json"))
+        assertEquals("Call Sam tomorrow 9 p1 #Work remind me 1 hour before", s.value.text)
+        assertEquals(s.value.text.length, s.value.selection.end)
+
         s.edit(TextFieldValue(""))
         type("Water the plants")
         advance(30)
@@ -77,6 +88,22 @@ class QuickAddSurfaceTest {
         s.date(s.preview!!.dates.first { it.id == "tomorrow" })
         assertEquals("Water the plants tomorrow", s.value.text)
         assertEquals(25, s.value.selection.end)
+    }
+
+    @Test fun typingAfterADatePickCancelsThePendingReplacement() {
+        s.open("/")
+        type("Water the plants")
+        advance(30)
+        answer(queries().last().getString("id"), data("quick-add-plain.json"))
+        type("Call Sam tomorrow 9 p1 #Work")
+        advance(30)
+        s.date(s.preview!!.dates.first { it.id == "tomorrow" })
+        assertEquals("Call Sam tomorrow 9 p1 #Work", s.value.text)
+        type("Water the plants")
+        answer(queries().last().getString("id"), data("quick-add-work.json"))
+        advance(30)
+        answer(queries().last().getString("id"), data("quick-add-plain.json"))
+        assertEquals("Water the plants", s.value.text)
     }
 
     @Test fun aDismissKeepsTheWordsAndMovesWithEdits() {

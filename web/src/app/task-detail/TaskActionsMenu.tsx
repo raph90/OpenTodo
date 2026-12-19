@@ -6,7 +6,6 @@ import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { openHabitForm } from '../habits/habitFormStore'
 import { keysOf } from '../../lib/shortcuts'
 import { openHelp } from '../../lib/helpRequest'
-import { duplicateTask } from '../../lib/templates'
 import { originRemovedUndoable } from '../../lib/undoActions'
 import { t } from '../../lib/i18n'
 import { Icon, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
@@ -21,6 +20,7 @@ import { useFeature } from '../../lib/features'
 import { openConnections, useConnected } from '../signals'
 import type { TaskDetailModel } from './useTaskDetail'
 import type { TaskPathCrumb } from './TaskPath'
+import { duplicateTask } from '../../lib/duplicate'
 
 /**
  * The phone page's stepping (phone-calm D2): the place in the list and the two steps, and whether this

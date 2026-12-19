@@ -27,6 +27,7 @@ final class QuickAddSurface: ObservableObject {
     /// The last preview drawn, and the line it was for.
     @Published private(set) var preview: ShellQuickAddPreview?
     private var previewText = ""
+    private var pendingLine: (tool: ShellQuickAddToolId?, option: String)?
     /// The preview's tint as the line stands now: the edits since it came move it with the words.
     @Published private(set) var spans: [ShellQuickAddSpan] = []
     /// The tool whose options are open over the sheet.
@@ -60,6 +61,7 @@ final class QuickAddSurface: ObservableObject {
     func attach(_ ch: SurfaceChannel?) {
         if ch === channel { return }
         channel = ch
+        pendingLine = nil
         preview = nil
         spans = []
     }
@@ -76,6 +78,7 @@ final class QuickAddSurface: ObservableObject {
     func close() {
         guard shown else { return }
         shown = false
+        pendingLine = nil
         tool = nil
         toast = nil
         if !keepDraft { clear() }
@@ -98,6 +101,7 @@ final class QuickAddSurface: ObservableObject {
         let before = text
         self.caret = caret
         guard new != before else { return }
+        pendingLine = nil
         text = new
         dismissed = Self.remap(dismissed, from: before, to: new)
         let moved = Self.remap(spans, from: before, to: new)
@@ -144,6 +148,7 @@ final class QuickAddSurface: ObservableObject {
             if p != preview { preview = p }
             let moved = Self.remap(p.spans, from: asked, to: text)
             if moved != spans { spans = moved }
+            applyPendingLine()
         case .failed:
             // No view on this web app (an older server): the web sheet does it all.
             if preview == nil { giveWay() }
@@ -180,8 +185,20 @@ final class QuickAddSurface: ObservableObject {
             let ins = Array(insert.utf16)
             set(Self.string(Array(u[..<start]) + ins + Array(u[end...])), caret: start + ins.count)
         }
-        if let l = o.line { set(l, caret: o.caret ?? l.utf16.count) }
+        if o.line != nil {
+            pendingLine = (tool?.id, o.id)
+            applyPendingLine()
+        }
         tool = nil
+    }
+
+    // A menu can outlive its preview. Take the replacement only from the preview for this text.
+    private func applyPendingLine() {
+        guard let pick = pendingLine, let preview, previewText == text else { return }
+        pendingLine = nil
+        let options = pick.tool == nil ? preview.dates : preview.tools.first { $0.id == pick.tool }?.options
+        guard let option = options?.first(where: { $0.id == pick.option }), let line = option.line else { return }
+        set(line, caret: option.caret ?? line.utf16.count)
     }
 
     /// A dashed date: the line with its words.
@@ -193,6 +210,7 @@ final class QuickAddSurface: ObservableObject {
     }
 
     private func clear() {
+        pendingLine = nil
         text = ""
         caret = 0
         dismissed = []

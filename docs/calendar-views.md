@@ -17,22 +17,22 @@ The calendar shows dated tasks by day, week, [month](months-and-year.md), [quart
 
 ## Open the calendar
 
-Choose **Calendar** in the sidebar, then a view in its header (on a phone, tap the view's name), or press <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>w</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>q</kbd> or <kbd>g</kbd> <kbd>Shift+C</kbd>. The sidebar remembers the last one on each device.
+Choose **Calendar** in the sidebar, then a view in its header (on a phone, tap the view's name), or press <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>w</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>q</kbd> or <kbd>g</kbd> <kbd>Shift+C</kbd>. Each device remembers the last view.
 
-- Tasks with a date **and** a time appear as blocks at that time, in their project's colour. The block is as tall as the estimate.
+- Tasks with a date **and** a time are blocks in their project's colour, as tall as the estimate.
 - A timed task without an estimate gets a 30-minute block with a dashed edge.
 - Tasks with a date but no time wait in the **Unscheduled** lane above their day. On a touch screen, more than three fold under a tappable count.
-- The arrow at the top left folds that section to the day names and counts, to see more hours.
-- Past days are dimmed; a red line marks the time.
+- The top-left arrow folds that section to day names and counts.
+- Past days are dimmed; a red line marks now.
 - **+N** shows more all-day events.
 - Tinted bands are [frames](frames.md); checklist blocks are [slots](slots.md).
 - A diamond marks a [deadline](deadlines-and-start-dates.md#deadlines).
 - Bars across days are [multi-day tasks](tasks-that-span-days.md).
-- Double-click a task, or tap it twice, to open it.
+- Tap or double-click a task to open it (one click with **Open details**). **In a side panel** replaces the planning list until you close the task.
 
 **‹** and **›** (<kbd>[</kbd>, <kbd>]</kbd>) go back and forward; **Today** (<kbd>t</kbd>) comes back.
 
-The week's first day and the time format (`9 AM` or `09:00`) follow **Settings → Language and region → Date and time**.
+The week's first day and the time format (`9 AM` or `09:00`) follow **Settings → Account → Language and region → Date and time**.
 
 See also [Add and colour](calendar-add-and-colour.md) and [Filter the calendar](calendar-filter.md).
 

@@ -282,11 +282,14 @@ func (fp *foreignPlan) resolve(i int) {
 		res.Warnings = append(res.Warnings, "possible duplicate of an existing task")
 	}
 	labelNames, sectionName := fp.taskLabels(row, projectID, res)
-	due := fp.taskDue(row)
+	due := pl.habitDue(row, fp.taskDue(row))
 	id := pl.newID()
 	comments := pl.taskComments(id, row.Comments)
 	row.Description = foldComments(row.Description, comments.folded)
 	fields := fp.taskFields(row, projectID, parentID, due)
+	if row.Habit != nil {
+		fields = append(fields, pl.habitFields(row.Habit)...)
+	}
 	// Label ids are only known once implicit labels are allotted; validate names
 	// as a list first so a bad row does not create labels.
 	if err := validateFields(KindTask, id, append(fields, field{"labels", raw(nonNil(labelNames))})); err != nil {
@@ -312,6 +315,9 @@ func (fp *foreignPlan) resolve(i int) {
 	fp.reminderChanges[i] = append(fp.reminderChanges[i], pl.fileAttachments(id, row.Files, res)...)
 	pl.commitComments(comments)
 	fp.reminderChanges[i] = append(fp.reminderChanges[i], comments.changes...)
+	if row.Habit != nil {
+		fp.reminderChanges[i] = append(fp.reminderChanges[i], pl.habitRecords(id, fields, row.Habit, res)...)
+	}
 }
 
 // taskPlace resolves the project and the parent task of task row i (a subtask
@@ -370,13 +376,17 @@ func (fp *foreignPlan) taskLabels(row Row, projectID string, res *RowResult) ([]
 	return dedupeNames(labelNames), sectionName
 }
 
+func (pl *planner) today() string {
+	return time.UnixMilli(pl.now).In(pl.opts.Location()).Format(time.DateOnly)
+}
+
 // taskDue is the row's due date. Like the app, a rule on a task without a due
 // date gives it the rule's first date from today (docs/recurrence.md).
 func (fp *foreignPlan) taskDue(row Row) *Due {
 	due := row.Due
 	if row.Recurrence != "" && due == nil {
 		if r, err := recurrence.Parse(row.Recurrence); err == nil {
-			if first, err := r.First(time.UnixMilli(fp.pl.now).In(fp.pl.opts.Location()).Format("2006-01-02")); err == nil {
+			if first, err := r.First(fp.pl.today()); err == nil {
 				due = &Due{Date: first}
 			}
 		}

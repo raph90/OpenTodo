@@ -1,0 +1,1 @@
+- **Quick Add keeps your latest edits on Android and iPhone.** Choosing a date or reminder just after typing or changing projects could bring back an older version of the task.

@@ -44,7 +44,7 @@ import { useCalendarKeys } from './calendar/useCalendarKeys'
 import { WeekAgenda } from './calendar/WeekAgenda'
 import { useSwipeDays } from './calendar/swipeDays'
 import { requestFrames } from './calendar/framesRequest'
-import { CalendarPageHeader, useCalendarChrome, useDrawn } from './calendar/useCalendarChrome'
+import { CalendarPageHeader, useCalendarChrome, useCalendarSidePanel, useDrawn } from './calendar/useCalendarChrome'
 import { useCalendarGo } from './calendar/scope'
 import type { AddGestures, HueOf } from './calendar/DayColumn'
 import { CalendarCompletedToggle } from './calendar/CalendarCompletedToggle'
@@ -169,6 +169,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const placements = useMemo(() => new Map(own.drawn.flatMap(({ placement }) => placement ? [[placement.id, placement] as const] : [])), [own.drawn])
   const selectedPlacement = selectedId ? placements.get(selectedId) : undefined
+  useCalendarSidePanel(selectedPlacement?.seriesId ?? selectedId) // Open tasks: In a side panel (calendar-side-panel)
   // Changeable events of connected calendars join the selection order (calendar-event-edits D7).
   const { events, order, eventCommands, commitEvent } = useCalendarEvents(days, taskOrder, zone, setSelectedId)
   const openId = usePanelTaskId()
