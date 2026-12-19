@@ -4,7 +4,7 @@
 // day's goal checks the day in as any check-in does, falling below it clears that
 // check-in. Pure functions of the local rows, like habitLog.ts.
 import { amountsOf, habitGoal, pieceFor } from './habits'
-import { planLog, planPastDay } from './habitLog'
+import { planLog, planPastDay, scheduledToday } from './habitLog'
 import { nameId, occurrenceId } from './ids'
 import { lineageOf } from './lineage'
 import type { Change } from './ops'
@@ -62,10 +62,14 @@ export function planAmount(series: Task, tasks: readonly Task[], tallies: readon
       if (amount <= target) break
     }
   }
-  const record = tasks.find((x) => x.id === occurrenceId(piece.id, date) && !x.deleted_at && x.completed_at && !x.skipped)
+  const recordId = occurrenceId(piece.id, date)
+  const record = tasks.find((x) => x.id === recordId && !x.deleted_at && x.completed_at && !x.skipped)
   if (amount >= goal && !record) {
     const log = planLog(series, tasks, date, 'done', '', now, today)
-    if (Array.isArray(log)) changes.push(...log)
+    if (Array.isArray(log) && log.length) {
+      changes.push(...log)
+      if (date === today) changes.push(...scheduledToday(tasks, today, recordId, now))
+    }
   } else if (amount < goal && record) {
     changes.push(...(planPastDay(series, tasks, date, 'clear', now, today) ?? []))
   }
