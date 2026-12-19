@@ -1,0 +1,1 @@
+- **Habit progress in personal projects syncs across devices.** When two devices reach a daily goal together offline, syncing records one check-in and one serving of the linked activity.

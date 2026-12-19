@@ -9,7 +9,7 @@ import { changeAmount } from './habitActions'
 import { checkInInstance } from './habitInstanceActions'
 import { instanceId } from './habitInstances'
 import { occurrenceId } from './ids'
-import { applyOps, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { applyOps, createProject, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { splitFromOccurrence } from './seriesSplitActions'
 import { undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
@@ -131,6 +131,27 @@ it('retracts a serving after unlinking a habit without changing manual logs', as
   await mutateMany([{ entity: 'effect', entityId: 'link', patch: { deleted_at: Date.now() } }])
   await changeAmount(habit, { exact: 1 }, { today })
   expect(await total(activity)).toBe(5)
+})
+
+it.each(['personal', 'shared'])('merges offline habit progress in a %s project', async (scope) => {
+  const projectId = await createProject({ name: 'Fitness' })
+  await updateTask(habit, { project_id: projectId })
+  if (scope === 'shared') await db.memberships.put({ projectId, role: 'owner', ownerId: 'me', members: [] })
+  await changeAmount(habit, { add: 1 }, { today })
+  const ops = Object.entries({ series_id: habit, date: today, device: 'other', count: 1 }).map(([field, value]) => ({
+    entity: 'habit_tally' as const, entityId: 'remote', field, value, device: 'other', id: field, ts: Date.now(),
+  }))
+  await applyOps(ops)
+  await applyOps(ops)
+  expect(await total(habit)).toBe(2)
+  const day = await db.tasks.get(occurrenceId(habit, today))
+  if (scope === 'shared') {
+    expect(day).toBeUndefined()
+    expect(await total(activity)).toBe(0)
+  } else {
+    expect(day?.completed_at).toBeTruthy()
+    expect(await total(activity)).toBe(3)
+  }
 })
 
 it.each(['count', 'deleted_at'])('reconciles a split goal on replay and after correcting %s', async (field) => {
