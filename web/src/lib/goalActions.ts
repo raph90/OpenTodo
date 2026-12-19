@@ -15,7 +15,8 @@ export interface GoalInput {
   parent_id?: string | null
   counts_towards_parent?: boolean
   success_percent?: number | null
-  relationshipWeight?: number
+  /** Sync can move a child while the form still shows its original parent. */
+  relationshipWeight?: { parentId: string; weight: number }
   pinned_to_today?: boolean
   color?: string
   icon?: string | null
@@ -93,7 +94,7 @@ export async function createGoal(input: GoalInput, now = Date.now()): Promise<st
       created_at: now,
       deleted_at: null,
     },
-  }, ...(input.parent_id && input.relationshipWeight ? [await goalLinkChange(input.parent_id, 'subgoal', id, input.relationshipWeight, now)] : [])])
+  }, ...await subgoalWeightChanges(id, input.relationshipWeight, now)])
   return id
 }
 
@@ -104,9 +105,12 @@ export async function updateGoal(id: string, patch: Partial<GoalInput> & { done_
   const nextTarget = patch.target_date !== undefined ? patch.target_date : existing?.target_date ?? null
   const clamps = planSubGoalDateClamps(id, nextStart, nextTarget, all)
   const { relationshipWeight, ...fields } = patch
-  const parent = patch.parent_id === undefined ? existing?.parent_id : patch.parent_id
-  const link = relationshipWeight && parent ? [await goalLinkChange(parent, 'subgoal', id, relationshipWeight, Date.now())] : []
+  const link = await subgoalWeightChanges(id, relationshipWeight)
   await mutateMany([{ entity: 'goal', entityId: id, patch: fields }, ...clamps, ...link])
+}
+
+async function subgoalWeightChanges(id: string, edit: GoalInput['relationshipWeight'], now?: number): Promise<Change[]> {
+  return edit ? [await goalLinkChange(edit.parentId, 'subgoal', id, edit.weight, now)] : []
 }
 
 export async function deleteGoal(id: string, now = Date.now()): Promise<void> {
