@@ -8,11 +8,13 @@ import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, IconButton, isIconName, ListGroupHeader } from '../../../ui'
+import { Button, EmptyState, Icon, IconButton, ListGroupHeader } from '../../../ui'
 import { categoryOptions } from '../../CategoryMenu'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
+import { habitHue } from '../habitText'
+import { HabitTile, tileTitle } from '../HabitTile'
 import { effectsLine } from './effectText'
 import { LogDialog, type LogMode } from './LogDialog'
 import type { ActivitiesModel } from './useActivitiesModel'
@@ -36,17 +38,16 @@ function ActivityRow({ activity, model, ask, tracking }: { activity: Task; track
   const serving = servingOf(activity)
   const total = model.totals(activity.id).get(model.today) ?? 0
   const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals, model.stats)
-  const icon = <ActivityIcon activity={activity} />
   return (
-    <li className="flex items-stretch rounded-control hover:bg-hover" data-activity-row={activity.id}>
+    <li className="flex items-stretch gap-1 rounded-control hover:bg-hover" data-activity-row={activity.id}>
       <button type="button" {...open} data-activity-open
-        className="row-inset flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control py-2 text-start">
-        {icon}
+        className="row-inset flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control py-2.5 text-start">
+        <ActivityIcon activity={activity} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body text-default">{activity.title}{(serving !== 1 || unit) && <span className="text-muted"> · {amountText(serving, unit)}</span>}</span>
+          <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
           {line && <span className="truncate text-meta text-muted" data-activity-effects>{line}</span>}
         </span>
-        <span className="shrink-0 text-body tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
+        <span className="shrink-0 text-body font-medium tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
       </button>
       {tracking !== null && (
         <IconButton icon={tracking ? 'square' : 'timer'}
@@ -54,32 +55,35 @@ function ActivityRow({ activity, model, ask, tracking }: { activity: Task; track
           onClick={() => act(toggleTracking(activity.id))} className="self-center" />
       )}
       <button type="button" {...log} data-activity-log
-        className="flex w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-surface hover:text-default">
+        className="flex w-11 shrink-0 items-center justify-center rounded-control text-default hover:bg-surface hover:text-strong">
         <Icon name="plus" size="sm" />
       </button>
     </li>
   )
 }
 
-/** An activity's icon in the rows' 20 px lead, so group labels start where the names do. */
 function ActivityIcon({ activity }: { activity: Task }) {
-  return <span className="flex w-5 shrink-0 justify-center text-muted"><Icon name={isIconName(activity.habit_icon) ? activity.habit_icon : 'activity'} size="sm" /></span>
+  return <span data-hue={habitHue(activity)}><HabitTile series={activity} size="sm" /></span>
 }
+
+// The tile and its gap take 16 px more than the standard checkbox column.
+const headerAlignment = '[&_[data-group-chevron-slot]]:w-7'
 
 function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const rows = model.activities.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
   if (rows.length === 0) return null
   return (
     <section className="mb-6" aria-label={title} data-activity-day={date}>
-      <ListGroupHeader title={title} bar />
+      <ListGroupHeader title={title} bar className={headerAlignment} />
       <ul>
         {rows.map(({ a, total }) => (
           <li key={a.id}>
             <button type="button" onClick={() => ask(a, { kind: 'total', date, total })} data-activity-total={a.id}
-              className="row-inset flex min-h-9 w-full items-center gap-2 rounded-control py-1.5 text-start text-meta hover:bg-hover">
+              aria-label={t('{title}: {amount}', { title: a.title, amount: amountText(total, a.habit_unit ?? '') })}
+              className="row-inset flex min-h-11 w-full items-center gap-3 rounded-control py-1.5 text-start text-body hover:bg-hover">
               <ActivityIcon activity={a} />
-              <span className="min-w-0 flex-1 truncate text-default">{a.title}</span>
-              <span className="tabular-nums text-strong">{amountText(total, a.habit_unit ?? '')}</span>
+              <span className="min-w-0 flex-1 truncate text-default">{tileTitle(a, '')}</span>
+              <span className="shrink-0 font-medium tabular-nums text-strong">{amountText(total, a.habit_unit ?? '')}</span>
             </button>
           </li>
         ))}
@@ -116,8 +120,8 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   return (
     <div data-activities-list>
       {groups ? groups.map(({ id, title, activities }) => {
-        return <section key={id ?? 'none'} aria-label={title} data-activity-group>
-          <ListGroupHeader title={title} bar />
+        return <section key={id ?? 'none'} aria-label={title} data-activity-group className="mb-8">
+          <ListGroupHeader title={title} bar className={headerAlignment} />
           {rows(activities)}
         </section>
       }) : rows(model.activities)}

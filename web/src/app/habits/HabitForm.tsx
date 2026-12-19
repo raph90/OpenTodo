@@ -8,14 +8,13 @@ import { habitTimesOf, normaliseTimes, remindBeforeOf, type RemindBefore } from 
 import { t } from '../../lib/i18n'
 import { useTask, useLoadedReminderRows } from '../../lib/localData'
 import type { Reminder, Task } from '../../lib/types'
-import { Button, Checkbox, Dialog, Field, HUES, hueFor, Icon, IconPicker, type IconName, Input, Menu, Switch } from '../../ui'
-import { hueName } from '../../lib/colourNames'
+import { Button, Checkbox, Dialog, Field, Icon, type IconName, Input, Switch } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { closeHabitForm, useHabitForm, type HabitFormRequest } from './habitFormStore'
 import { DAY_LABEL, DAYS, oftenOf, partOf, type Often, type Part } from './habitRule'
 import { HabitTimesField } from './HabitTimesField'
-import { HabitTile } from './HabitTile'
+import { HabitAppearance } from './HabitAppearance'
 import { ActivityFields, useActivityFields } from './ActivityFields'
 import { HabitMeasureFields, useHabitMeasureDraft } from './HabitMeasureFields'
 
@@ -262,8 +261,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
         <HabitTimesField times={at} onTimes={setAt} before={before} onBefore={setBefore} error={timesError}
           explain={normaliseTimes(at.filter((x): x is string => !!x)).length >= 2 && (periodic || !(Number(goal) > 0))} />
 
-        <HabitColours value={color} onPick={setColor} />
-        <HabitIcon title={title} icon={icon} color={color} onPick={setIcon} />
+        <HabitAppearance title={title} icon={icon} color={color} onIcon={setIcon} onColor={setColor} />
       </form>
     </Dialog>
   )
@@ -285,29 +283,6 @@ function timesInput(at: readonly (string | null)[], before: RemindBefore, shownT
   return { times, remindBefore: before }
 }
 
-/** Automatic and the 12 palette colours as one radio group (habits-polish D5). */
-function HabitColours({ value, onPick }: { value: string; onPick: (hex: string) => void }) {
-  const current = value ? hueFor(value) : null
-  const ring = 'ring-2 ring-accent ring-offset-2 ring-offset-surface'
-  return (
-    <div className="space-y-1.5">
-      <p className="text-body font-medium text-default" id="habit-colour-label">{t('Colour')}</p>
-      <div role="radiogroup" aria-labelledby="habit-colour-label" className="flex flex-wrap gap-1" data-habit-colours>
-        <button type="button" role="radio" aria-checked={current === null} aria-label={t('Automatic')} data-habit-colour=""
-          className="touch-target inline-flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => onPick('')}>
-          <span className={`block h-5 w-5 rounded-full border border-dashed border-strong ${current === null ? ring : ''}`} />
-        </button>
-        {HUES.map((h) => (
-          <button key={h.name} type="button" role="radio" aria-checked={h.name === current} aria-label={hueName(h.name)} data-habit-colour={h.hex}
-            className="touch-target inline-flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus" onClick={() => onPick(h.hex)}>
-            <span data-hue={h.name} className={`block h-5 w-5 rounded-full bg-hue-solid ${h.name === current ? ring : ''}`} />
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 /** The open form, if any: mounted by the shell, loaded on first use. */
 export default function HabitFormHost() {
   const req = useHabitForm()
@@ -316,17 +291,4 @@ export default function HabitFormHost() {
   const reminders = useLoadedReminderRows(taskId)
   if (!req || (req.taskId && (task === undefined || reminders?.taskId !== taskId))) return null
   return <HabitFormDialog key={req.taskId ?? req.title ?? ''} req={req} task={task ?? null} reminders={reminders?.rows ?? []} />
-}
-
-/** The card's icon (fork: habits-cards): Automatic (the title's emoji or first letter) or one from the catalogue. */
-function HabitIcon({ title, icon, color, onPick }: { title: string; icon: string; color: string; onPick: (name: string) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-3" data-hue={hueFor(color || null)}>
-      <p className="text-body font-medium text-default">{t('Icon')}</p>
-      <Menu kind="dialog" label={t('Choose icon')} align="end" className="p-1 in-data-[overlay=sheet]:px-2" triggerClassName="ui-btn ui-btn--secondary ui-btn--md" triggerProps={{ 'data-habit-icon': icon } as Record<string, string>}
-        trigger={<><HabitTile series={{ title, habit_icon: icon }} size="sm" />{icon ? t('Change') : t('Automatic')}</>}>
-        {(close) => <IconPicker value={icon || null} onClose={close} onPick={(name) => { onPick(name ?? ''); close() }} />}
-      </Menu>
-    </div>
-  )
 }
