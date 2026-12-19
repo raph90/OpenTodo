@@ -61,7 +61,7 @@ func (l *Loop) openDraft(ctx context.Context, userID string, open []Proposed, lo
 func changesOf(open []Proposed) agenttools.ChangeSet {
 	out := make(agenttools.ChangeSet, 0, len(open))
 	for _, p := range open {
-		out = append(out, agenttools.Change{Entity: p.Entity, EntityID: p.EntityID, Create: p.Create, Patch: p.Patch, Base: p.Base})
+		out = append(out, agenttools.Change{Entity: p.Entity, EntityID: p.EntityID, Create: p.Create, Patch: p.Patch, Base: p.Base, LinkedDates: p.LinkedDates})
 	}
 	return out
 }
@@ -69,7 +69,7 @@ func changesOf(open []Proposed) agenttools.ChangeSet {
 func proposedOf(cs agenttools.ChangeSet) []Proposed {
 	out := make([]Proposed, 0, len(cs))
 	for _, c := range cs {
-		out = append(out, Proposed{Entity: c.Entity, EntityID: c.EntityID, Create: c.Create, Patch: c.Patch, Base: c.Base})
+		out = append(out, Proposed{Entity: c.Entity, EntityID: c.EntityID, Create: c.Create, Patch: c.Patch, Base: c.Base, LinkedDates: c.LinkedDates})
 	}
 	return out
 }

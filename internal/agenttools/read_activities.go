@@ -27,11 +27,46 @@ func init() {
 // activityData is what activities are read from.
 type activityData struct {
 	snap     *snapshot
+	overlay  ChangeSet
 	tallies  []opsync.Entity
 	effects  []opsync.Entity
 	measures map[string]opsync.Entity
 	goals    map[string]opsync.Entity
 	stats    map[string]opsync.Entity
+}
+
+func (d *activityData) apply(overlay ChangeSet) {
+	if len(overlay) > 0 {
+		d.overlay = overlay
+		d.snap.apply(overlay)
+		d.tallies = overlay.habitRows("habit_tally", d.tallies)
+	}
+}
+
+func (cs ChangeSet) habitRows(kind string, rows []opsync.Entity) []opsync.Entity {
+	for _, ch := range cs {
+		if ch.Entity != kind {
+			continue
+		}
+		found := false
+		for i, row := range rows {
+			if row.String("id") == ch.EntityID {
+				rows[i] = merge(row, ch.Patch)
+				found = true
+				break
+			}
+		}
+		if !found && ch.Create {
+			rows = append(rows, merge(opsync.Entity{"id": raw(ch.EntityID)}, ch.Patch))
+		}
+	}
+	live := rows[:0]
+	for _, row := range rows {
+		if !row.Deleted() {
+			live = append(live, row)
+		}
+	}
+	return live
 }
 
 func (r *Registry) loadActivities(ctx context.Context, userID string) (*activityData, error) {

@@ -94,6 +94,7 @@ export function statusFor(name: string, args: string): string {
 }
 
 const entityKey = (c: ProposedChange) => `${c.entity}\u0000${c.entityId}`
+const countEntities = (draft: ProposedChange[]) => new Set(draft.map(entityKey)).size
 const direct = (c: ProposedChange) => !c.linked
 const taskScope = (snap: Snapshot): TaskScope => (task) =>
   (!task.project_id || snap.projects.has(task.project_id)) && (!!task.deleted_at || snap.byId.has(task.id))
@@ -139,10 +140,10 @@ async function runTool(call: ToolCall, tools: ManifestTool[], draft: ProposedCha
     }
     const plan = PLANNERS[def.name]({ snap, now, overlay }, args)
     const next = await preview([...overlay, ...plan.changes], snap)
-    const n = next.length
+    const n = countEntities(next)
     const limit = manifest.limits.max_entities
     if (n > limit) {
-      return fail({ error: 'proposal_full', message: `one proposal holds at most ${limit} changed items; with this call it would hold ${n}. Nothing from this call was added. Propose at most ${limit} in total now, and tell the user you can continue with the rest after they have reviewed this proposal.`, limit, in_proposal: draft.length })
+      return fail({ error: 'proposal_full', message: `one proposal holds at most ${limit} changed items; with this call it would hold ${n}. Nothing from this call was added. Propose at most ${limit} in total now, and tell the user you can continue with the rest after they have reviewed this proposal.`, limit, in_proposal: countEntities(draft) })
     }
     return { content: JSON.stringify({ ...plan.result, _notice: manifest.notice, proposed: true, status_note: 'Proposed, not applied: the user reviews the proposal and confirms it in the app.' }), isError: false, draft: next }
   } catch (err) {
@@ -357,8 +358,8 @@ export async function runDeviceTurn(req: TurnRequest, onEvent: (e: TurnEvent) =>
             try { args = JSON.parse(call.args || '{}') } catch { /* invalid arguments below */ }
             const plan = def ? planRemember(await memoryTexts(), draft, args, uuid(), now()) : { result: { error: 'unavailable', message: manifest.memory.messages.unavailable } }
             const next = plan.change ? [...draft, plan.change] : draft
-            if (plan.change && next.length > manifest.limits.max_entities) {
-              results.push({ id: call.id, content: JSON.stringify({ error: 'proposal_full', message: `one proposal holds at most ${manifest.limits.max_entities} changed items; nothing from this call was added.`, limit: manifest.limits.max_entities, in_proposal: draft.length }), isError: true })
+            if (plan.change && countEntities(next) > manifest.limits.max_entities) {
+              results.push({ id: call.id, content: JSON.stringify({ error: 'proposal_full', message: `one proposal holds at most ${manifest.limits.max_entities} changed items; nothing from this call was added.`, limit: manifest.limits.max_entities, in_proposal: countEntities(draft) }), isError: true })
               continue
             }
             draft = next
