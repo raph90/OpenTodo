@@ -9,7 +9,7 @@
 
 - [x] 2.1 Dismiss touch menu history before returning to the project. Test Back outside WebKit and missing or deleted parents.
 - [x] 2.2 Resolve the current project across workspaces. Test a synced move on desktop and phone without widening editor choices.
-- [ ] 2.3 Hide Clear at level 4. Test custom names and levels 1 through 3.
+- [x] 2.3 Hide Clear at level 4. Test custom names and levels 1 through 3.
 
 ## 3. Calendar
 
