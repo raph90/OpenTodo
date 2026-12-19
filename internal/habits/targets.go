@@ -291,9 +291,12 @@ func PlanAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 	}
 	done := false
 	rid := opsync.OccurrenceID(piece, date)
+	var record opsync.Entity
 	for _, t := range tasks {
-		if t.String("id") == rid && !t.Deleted() && !opsync.IsNull(t["completed_at"]) && string(t["skipped"]) != "true" {
-			done = true
+		if t.String("id") == rid && !t.Deleted() {
+			record = t
+			done = !opsync.IsNull(t["completed_at"]) && !t.Bool("skipped")
+			break
 		}
 	}
 	state := ""
@@ -311,7 +314,30 @@ func PlanAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 		if err != nil && !errors.Is(err, ErrNotADay) {
 			return nil, 0, err
 		}
+		if state == LogDone && strings.HasPrefix(device, ActivityCheckIn) {
+			var completed, advanced bool
+			for _, change := range more {
+				if change.ID == rid && !opsync.IsNull(change.Patch["completed_at"]) {
+					completed = true
+				}
+				if change.ID == id && change.Patch["due"] != nil {
+					advanced = true
+				}
+			}
+			if completed {
+				w.Patch["activity_restore"] = activityRestore(row, record, advanced)
+			}
+		}
 		out = append(out, more...)
 	}
 	return out, sum, nil
+}
+
+func activityRestore(row, record opsync.Entity, advanced bool) json.RawMessage {
+	var state map[string]any
+	if record != nil {
+		state = map[string]any{"due": record["due"], "completed_at": record["completed_at"], "skipped": record.Bool("skipped"),
+			"tiny": record.Bool("tiny"), "failed": record.Bool("failed")}
+	}
+	return opsync.JSONOf(map[string]any{"advanced": advanced, "due": row["due"], "start": row["start"], "deadline": row["deadline"], "record": state})
 }

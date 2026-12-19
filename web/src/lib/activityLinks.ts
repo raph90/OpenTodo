@@ -2,8 +2,8 @@ import Dexie from 'dexie'
 import { isOpenActivity, servingOf } from './activities'
 import type { ProposedChange } from './assistantTypes'
 import { logicalDay, logicalToday } from './dates'
-import { db, tableOf, type AssistantUndo } from './db'
-import { planAmount, tallyId } from './habitAmounts'
+import { db, tableOf } from './db'
+import { activityRestore, planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
 import { movedEntries, planLog, planPastDay } from './habitLog'
 import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
@@ -290,31 +290,45 @@ type Clock = { ts: number; device: string }
 const sameWrite = (a?: Clock, b?: Clock) => !!a && a.ts === b?.ts && a.device === b.device
 
 /** A remote owner or a sync repair may have supplied the completion. Never clear a later hand edit. */
-export async function withdrawActivityDay(id: string, record: Task, contributions: HabitTally[], inverse?: AssistantUndo['inverse']) {
+export async function withdrawActivityDay(id: string, record: Task, contributions: HabitTally[]) {
   const clock = record._clock.completed_at
-  if (!done(record) || !contributions.some((t) => sameWrite(clock, t._clock.created_at) || sameWrite(clock, t._clock.deleted_at))) return []
+  if (!done(record)) return []
+  // A local inverse may belong to the losing writer, or have expired altogether.
+  const before = contributions.find((t) => sameWrite(clock, t._clock.activity_restore))?.activity_restore
+  if (!before) return []
   const series = await db.tasks.get(id)
   if (!series || !isOpenHabit(series) || !habitGoal(series)) return []
-  // Both devices may have undone independently. The local batch still has the
-  // original dates and knows whether the occurrence was already open.
-  if (!inverse) {
-    const ids = new Set(contributions.map((t) => t.id))
-    const entry = await db.assistantUndo.orderBy('created_at').reverse().filter((e) =>
-      !!e.checkIns?.some((g) => g.day === record.id) && e.inverse.some((i) => i.created && ids.has(i.entityId))).first()
-    inverse = entry?.inverse
-  }
   const changes: Change[] = []
-  for (const row of [record, series]) {
-    const original = inverse?.find((i) => i.entity === 'task' && i.entityId === row.id && !i.direct)
-    if (!original) continue
-    const fields = row === series ? ['due', 'start', 'deadline'] : ['completed_at', 'skipped', 'tiny', 'failed', 'deleted_at']
+  const restore = (row: Task, original: Record<string, unknown>, fields: string[]) => {
     const patch: Record<string, unknown> = {}
     for (const field of fields) {
-      if (field in original.patch && sameWrite(clock, row._clock[field])) patch[field] = original.patch[field]
+      if (field in original && sameWrite(clock, row._clock[field])) patch[field] = original[field]
     }
     if (Object.keys(patch).length) changes.push({ entity: 'task', entityId: row.id, patch })
   }
+  restore(record, before.record ?? { completed_at: null, skipped: true, deleted_at: Date.now() },
+    ['due', 'completed_at', 'skipped', 'tiny', 'failed', 'deleted_at'])
+  if (before.advanced) restore(series, { due: before.due, start: before.start, deadline: before.deadline }, ['due', 'start', 'deadline'])
   return changes
+}
+
+async function replayActivityDay(series: Task, record: Task | undefined, survivor: HabitTally, date: string, today: string): Promise<Change[]> {
+  const lineage = await lineageRows(series.id)
+  const before = survivor.activity_restore
+  const undo = record?._clock.completed_at
+  // Treating a backfill as "today" would advance an overdue series. Replay
+  // only the move that Undo reversed, leaving later reschedules alone.
+  const advance = before?.advanced && sameWrite(series._clock.due, undo) && series.due?.date === before.due?.date
+  const log = record && before && !advance
+    ? planPastDay(series, lineage, date, 'done', survivor.created_at, today)
+    : planLog(series, lineage, date, 'done', '', survivor.created_at, advance ? date : today)
+  if (!Array.isArray(log)) return []
+  const move = log.find((c) => c.entity === 'task' && c.entityId === series.id)
+  if (advance && move) {
+    for (const field of ['start', 'deadline']) if (!sameWrite(series._clock[field], undo)) delete move.patch[field]
+  }
+  return [...log, { entity: 'habit_tally', entityId: survivor.id,
+    patch: { created_at: survivor.created_at, activity_restore: activityRestore(series, record, log) } }]
 }
 
 // Two offline devices can each finish part of a day without either writing its occurrence.
@@ -359,7 +373,8 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
       const live = rows.filter((t) => !t.deleted_at && t.count > 0)
       full = (amountsOf(new Set([id]), live).get(date) ?? 0) >= habitGoal(series)
       const contributions = rows.filter((t) => t.device.startsWith(ACTIVITY_CHECK_IN))
-      const survivor = contributions.find((t) => !t.deleted_at && t.count > 0)
+      const surviving = contributions.filter((t) => !t.deleted_at && t.count > 0)
+      const survivor = surviving.find((t) => t.activity_restore) ?? surviving[0]
       if (!full && record && contributions.length && contributions.every((t) => t.deleted_at)) {
         const clear = await withdrawActivityDay(id, record, contributions)
         if (clear.length) { changes.push(...clear); continue }
@@ -371,9 +386,7 @@ export async function mergedHabitDays(ops: LinkTouch[]): Promise<Change[]> {
       if (needsFill) {
         const undone = record && contributions.some((t) => t.deleted_at && sameWrite(t._clock.deleted_at, record._clock.completed_at))
         if (record && !undone) continue
-        const log = planLog(series, await lineageRows(id), date, 'done', '', survivor.created_at, undone ? date : today)
-        // Stamp the surviving contribution with its restored day for a later Undo.
-        if (Array.isArray(log)) changes.push(...log, { entity: 'habit_tally', entityId: survivor.id, patch: { created_at: survivor.created_at } })
+        changes.push(...await replayActivityDay(series, record, survivor, date, today))
         continue
       }
       // One device may now hold the full amount after another withdrew its step.

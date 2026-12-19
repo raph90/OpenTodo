@@ -8,7 +8,18 @@ import { planLog, planPastDay, scheduledToday } from './habitLog'
 import { nameId, occurrenceId } from './ids'
 import { lineageOf } from './lineage'
 import type { Change } from './ops'
-import type { HabitTally, Task } from './types'
+import type { ActivityRestore, HabitTally, Task } from './types'
+
+/** The tally and the completion share one write clock (offline-actions D2). */
+export function activityRestore(series: Task, record: Task | undefined, changes: Change[]): ActivityRestore {
+  return {
+    advanced: changes.some((c) => c.entity === 'task' && c.entityId === series.id && 'due' in c.patch),
+    due: series.due, start: series.start ?? null, deadline: series.deadline ?? null,
+    record: record && !record.deleted_at ? {
+      due: record.due, completed_at: record.completed_at, skipped: !!record.skipped, tiny: !!record.tiny, failed: !!record.failed,
+    } : null,
+  }
+}
 
 /** The own tally a device writes for an exact amount: the amount minus the other devices' counts, never below zero (habit-targets D2). */
 export function ownForExact(others: number, exact: number): number {
@@ -49,7 +60,8 @@ export function planAmount(series: Task, tasks: readonly Task[], tallies: readon
   const sum = amountsOf(ids, tallies).get(date) ?? 0
   const others = sum - Math.max(own, 0)
   const recordId = occurrenceId(piece.id, date)
-  const record = tasks.find((x) => x.id === recordId && !x.deleted_at && x.completed_at && !x.skipped)
+  const existing = tasks.find((x) => x.id === recordId && !x.deleted_at)
+  const record = existing?.completed_at && !existing.skipped
   let next = 'add' in how ? Math.max(0, own + how.add) : ownForExact(others, how.exact)
   let amount = others + next
   if (device.startsWith(ACTIVITY_CHECK_IN)) {
@@ -80,6 +92,9 @@ export function planAmount(series: Task, tasks: readonly Task[], tallies: readon
   if (amount >= goal && !record) {
     const log = planLog(series, tasks, date, 'done', '', now, today)
     if (Array.isArray(log) && log.length) {
+      if (device.startsWith(ACTIVITY_CHECK_IN) && log.some((c) => c.entityId === recordId && c.patch.completed_at)) {
+        changes[0].patch.activity_restore = activityRestore(piece, existing, log)
+      }
       changes.push(...log)
       if (date === today) changes.push(...scheduledToday(tasks, today, recordId, now))
     }

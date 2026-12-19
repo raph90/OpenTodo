@@ -23,6 +23,7 @@ Raising a toast above the overlay would still leave it outside the focus trap. R
 - Give each direct addition its own synced `check-in:activity:<id>` tally for each amount habit it fills or continues to support. An Undo before sync cannot delete a different contribution. Set total never creates one. Keep eligibility, permissions, dates and suppression of echo logs.
 - Count only the largest surviving fill per habit day in both writers and readers. Add all manual increments independently. A correction reduces every contribution above the new fill, so a second copy cannot hide it. Do not repurpose `TASK_CHECK_IN` or change task completion planning.
 - Reuse shared Undo groups for the occurrence and advance, not the individual contributions. Only undoing an addition checks surviving contributions. A correction that changed the fill protects that change without blocking Undo of the untouched log. Use the existing merged-day repair to restore a lost completion without an echo.
+- Write `habit_tally.activity_restore` alongside the completion, including repairs and Redo. Its field clock identifies the writer. Store only the prior series dates, occurrence state and whether the series advanced, not a patch or task IDs. Both final Undo and sync restore only fields still owned by that completion. Replay an advance only if the original fill advanced the series and Undo still owns its due date.
 
 ### D3. Resolve the occurrence before projecting its day
 

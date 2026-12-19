@@ -17,6 +17,14 @@ With “Also check in this habit” enabled, direct additions offline SHALL each
 - **WHEN** the device whose completion won sync undoes its addition, changes the deadline and syncs before the other device undoes the remaining addition
 - **THEN** the final Undo clears the retained completion and restores the due date without moving the new deadline or losing manual steps
 
+#### Scenario: The winning device edited the deadline before checking in
+- **WHEN** the other device undoes the last contribution after sync
+- **THEN** the habit returns to the deadline the winning device saw before its check-in
+
+#### Scenario: Independent withdrawals reach a device without Undo history
+- **WHEN** two devices each undo their own addition offline after sharing the fill and a device without either Undo entry syncs both withdrawals
+- **THEN** it restores the occurrence and series dates from the winning check-in, preserving later edits
+
 #### Scenario: Undo a shared check-in on a moved or overdue habit
 - **WHEN** two offline additions complete a moved open occurrence or advance an overdue habit and the owner undoes the winning addition first
 - **THEN** the final Undo reopens the moved occurrence or restores the original due date, start and deadline only where the completion still owns the field
@@ -32,6 +40,14 @@ With “Also check in this habit” enabled, direct additions offline SHALL each
 #### Scenario: Undo before the other device syncs
 - **WHEN** two devices log offline and one undoes its addition before sync
 - **THEN** the surviving log keeps the habit filled once without an extra activity entry
+
+#### Scenario: Replay a backfill on an overdue habit
+- **WHEN** an offline Undo removes the shared record for a backfill that did not move the series
+- **THEN** sync restores the surviving check-in without advancing the series
+
+#### Scenario: Another device adds a log after syncing the check-in
+- **WHEN** the first device undoes its addition and the second device then undoes the remaining log
+- **THEN** the second device restores the original check-in state and series dates without a local copy of the first Undo entry
 
 #### Scenario: Undo in either order
 - **WHEN** two consecutive additions support a fill and the owner undoes both in either order

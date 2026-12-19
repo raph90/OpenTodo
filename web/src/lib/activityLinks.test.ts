@@ -12,7 +12,7 @@ import { occurrenceId } from './ids'
 import { actOnOccurrence } from './occurrenceActions'
 import { applyOps, createProject, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { splitFromOccurrence } from './seriesSplitActions'
-import { undoBatch } from './undo'
+import { redoBatch, undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
 
 const today = '2026-10-12'
@@ -192,6 +192,60 @@ it('retains the other offline addition when Undo happens before sync', async () 
   expect((await db.tasks.get(habit))?.due?.date).toBe(today)
 })
 
+it('withdraws a later contribution on a device that never wrote the completion', async () => {
+  await link(true)
+  const original = db.name
+  const first = await logActivity(activity, { add: 4 }, { today })
+  const left = await db.outbox.toArray()
+  useDatabase(`later-support-${n++}`)
+  const other = db.name
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(left)
+  const second = await logActivity(activity, { add: 5 }, { today })
+  const right = await db.outbox.toArray()
+  useDatabase(original)
+  resetDeviceId()
+  await applyOps(right)
+  await undoBatch(first!.entry.id)
+  const withdrawn = await db.outbox.toArray()
+  useDatabase(other)
+  resetDeviceId()
+  await applyOps(withdrawn)
+  expect(await total(habit)).toBe(2)
+  await undoBatch(second!.entry.id)
+  expect(await total(habit)).toBe(0)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+})
+
+it.each(['backfill', 'overdue', 'rescheduled', 'edited deadline'])('replays only the original series advance after an offline Undo: %s', async (state) => {
+  await link(true)
+  const due = { date: '2026-10-08' }
+  await updateTask(habit, { due: { date: '2026-10-07' } })
+  await changeAmount(habit, { add: 2 }, { today: '2026-10-07' })
+  expect((await db.tasks.get(habit))?.due).toEqual(due)
+  const date = state === 'backfill' ? '2026-10-11' : today
+  const base = await db.outbox.toArray()
+  await logActivity(activity, { add: 4 }, { date, today })
+  expect((await db.tasks.get(occurrenceId(habit, date)))?.completed_at).toBeTruthy()
+  const left = await db.outbox.toArray()
+  useDatabase(`replayed-advance-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+  await applyOps(base)
+  const second = await logActivity(activity, { add: 5 }, { date, today })
+  await undoBatch(second!.entry.id)
+  const moved = { date: '2026-10-09' }
+  if (state === 'rescheduled') await updateTask(habit, { due: moved })
+  if (state === 'edited deadline') await updateTask(habit, { deadline: '2026-10-20' })
+  await applyOps(left)
+  expect(await db.tasks.get(occurrenceId(habit, date))).toMatchObject({ completed_at: expect.any(Number), deleted_at: null })
+  const series = await db.tasks.get(habit)
+  expect(series?.due).toEqual(state === 'backfill' ? due : state === 'rescheduled' ? moved : { date: '2026-10-13' })
+  if (state === 'edited deadline') expect(series?.deadline).toBe('2026-10-20')
+})
+
 it('does not echo backdated offline fills on an unscheduled day', async () => {
   await link(true)
   await updateTask(habit, { recurrence: 'every mon', due: { date: '2026-10-19' } })
@@ -217,7 +271,7 @@ it('does not echo backdated offline fills on an unscheduled day', async () => {
   }
 })
 
-it.each(['edited deadline', 'moved', 'overdue'])('restores the original habit after the winning device undoes first: %s', async (state) => {
+it.each(['edited deadline', 'prior deadline', 'moved', 'overdue'])('restores the original habit after the winning device undoes first: %s', async (state) => {
   await link(true)
   const dates = { due: { date: '2026-10-08' }, start: '2026-10-07', deadline: '2026-10-10' }
   const moved = { date: '2026-10-15' }
@@ -232,6 +286,7 @@ it.each(['edited deadline', 'moved', 'overdue'])('restores the original habit af
   resetDeviceId()
   const owner = await getDeviceId()
   await applyOps(base)
+  if (state === 'prior deadline') await updateTask(habit, { deadline: '2026-10-20' })
   const second = await logActivity(activity, { add: 5 }, { today })
   await applyOps(left)
   expect((await db.tasks.get(day))?._clock.completed_at.device).toBe(owner)
@@ -268,7 +323,7 @@ it('leaves the advance in place when an independent check-in supersedes the acti
   expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-13')
 })
 
-it('withdraws the last support after both devices undo their additions independently', async () => {
+it.each(['original', 'no history', 'redo'])('withdraws the last support after both devices undo independently: %s', async (state) => {
   await link(true)
   const original = db.name
   const base = await db.outbox.toArray()
@@ -278,7 +333,13 @@ it('withdraws the last support after both devices undo their additions independe
   resetDeviceId()
   await getDeviceId()
   await applyOps(base)
+  const dates = { due: { date: '2026-10-08', time: '10:00', tz: 'Europe/Rome' }, start: '2026-10-07', deadline: '2026-10-10' }
+  if (state !== 'original') await updateTask(habit, dates)
   const second = await logActivity(activity, { add: 5 }, { today })
+  if (state === 'redo') {
+    await undoBatch(second!.entry.id)
+    await redoBatch(second!.entry.id)
+  }
   const right = await db.outbox.toArray()
   await applyOps(left)
   await undoBatch(second!.entry.id)
@@ -288,11 +349,13 @@ it('withdraws the last support after both devices undo their additions independe
   await applyOps(right)
   await undoBatch(first!.entry.id)
   expect(await total(habit)).toBe(2)
+  if (state !== 'original') await db.assistantUndo.clear()
+  await applyOps(undone)
   await applyOps(undone)
   expect(await total(activity)).toBe(0)
   expect(await total(habit)).toBe(0)
   expect((await db.tasks.get(occurrenceId(habit, today)))?.deleted_at).toBeTruthy()
-  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+  expect(await db.tasks.get(habit)).toMatchObject(state === 'original' ? { due: { date: today } } : dates)
 })
 
 it('applies a reviewed assistant check-in without adding a second serving', async () => {

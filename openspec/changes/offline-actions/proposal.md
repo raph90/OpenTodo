@@ -30,4 +30,4 @@ None.
 
 ## Impact
 
-The web app changes its editors, day calculations, activity and bulk planners, Undo handling and push worker. Go changes cover direct activity writes and the push scheduler. The push metadata is additive. No new route, dependency, required setting, op field or data migration.
+The web app changes its editors, day calculations, activity and bulk planners, Undo handling and push worker. Go changes cover direct activity writes and the push scheduler. The push metadata and optional `habit_tally.activity_restore` field are additive. No new route, dependency, required setting or data migration.

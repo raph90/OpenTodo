@@ -1119,6 +1119,14 @@ export interface TimeEntry extends TimeEntryFields {
   _clock: Clock
 }
 
+export interface ActivityRestore {
+  advanced: boolean
+  due: Due | null
+  start: string | null
+  deadline: string | null
+  record: { due: Due | null; completed_at: number | null; skipped: boolean; tiny: boolean; failed: boolean } | null
+}
+
 /**
  * One device's count toward one day of an amount habit (OpenSpec
  * `habit-targets`, D2). Its id is `nameId(series_id:date:device)`, so each

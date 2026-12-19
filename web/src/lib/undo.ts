@@ -6,6 +6,7 @@
 // the last 20 batches, from the assistant and from bulk actions alike.
 import { captureCheckIns, checkInPeers, linkedChanges, reviewedCheckIns, sharedCheckIns, TASK_CHECK_IN, withdrawActivityDay, withCompletionLock, type CheckInDays } from './activityLinks'
 import { ACTIVITY_CHECK_IN } from './habits'
+import { activityRestore } from './habitAmounts'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withTallyLock } from './tallyLock'
@@ -481,7 +482,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const record = await db.tasks.get(day)
       if (!record?._clock.completed_at || src.clocks.some((c) => c.entityId === day && c.field === 'completed_at' && stamp(c) === stamp(record._clock.completed_at))) continue
       // The last support can outlive the original writer, including after a sync repair.
-      const clear = await withdrawActivityDay(t.series_id, record, contributions, src.inverse)
+      const clear = await withdrawActivityDay(t.series_id, record, contributions)
       // A later completion owns the advance too, even if its dates did not change.
       src = checkInPart(src, new Set([day, t.series_id]), false)
       for (const change of clear) {
@@ -601,6 +602,15 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
   const clocks: AssistantUndo['clocks'] = []
   // A reversal puts back earlier values: no default reminder (default-reminders D6).
   if (batch.length) {
+    // Redo writes a new completion clock, even when it only revives the tally.
+    if (entry.undone_at) for (const t of tallies) {
+      if (!t?.date || !t.device.startsWith(ACTIVITY_CHECK_IN)) continue
+      const day = occurrenceId(t.series_id, t.date)
+      const revive = batch.find((c) => c.entity === 'habit_tally' && c.entityId === t.id && c.patch.deleted_at === null)
+      if (!revive || !batch.some((c) => c.entity === 'task' && c.entityId === day && c.patch.completed_at)) continue
+      const [series, record] = await db.tasks.bulkGet([t.series_id, day])
+      if (series) revive.patch.activity_restore = activityRestore(series, record, batch)
+    }
     await mutateMany(batch, assistant ? { origin: 'assistant', restore: true } : { restore: true })
     await refreshHabitReminders(batch)
     const fresh = new Map<string, FieldClock>()

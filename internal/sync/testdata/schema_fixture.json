@@ -152,6 +152,7 @@
       "time"
     ],
     "habit_tally": [
+      "activity_restore",
       "count",
       "created_at",
       "date",
