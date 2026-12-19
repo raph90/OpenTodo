@@ -14,7 +14,7 @@ order: 51
 
 **Back** restores the tab you were viewing. Opening the list from a tracker or deleting a goal does not change the tab for your next visit.
 
-Choose **Stats**, **Goals** or **Measures** above **Active goals** in the sidebar or phone drawer to open that tab directly.
+Choose **Stats**, **Goals** or **Measures** above **Active goals** in the sidebar or phone drawer to open that tab directly. You can use these links while your goals load.
 
 | You want to… | Use | For example |
 |---|---|---|
