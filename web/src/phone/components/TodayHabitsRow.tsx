@@ -21,10 +21,10 @@ export function TodayHabitsRow({ tasks, projects, today }: { tasks: readonly Tas
   const marks = useMemo(() => {
     const rowsOf = habitRowsOf(tasks)
     const colours = new Map(projects.map((p) => [p.id, p.color]))
-    return habits.slice(0, MARKS).map(({ task, kept }) => ({
+    return habits.slice(0, MARKS).map(({ task }) => ({
       id: task.id,
       hue: habitHue(task, task.project_id ? colours.get(task.project_id) : null),
-      state: kept ? threadDays(task, rowsOf(task), today, opts).at(-1)?.state ?? 'done' : 'pending' as const,
+      state: threadDays(task, rowsOf(task), today, opts).at(-1)?.state ?? 'pending' as const,
     }))
   }, [habits, tasks, projects, today, opts])
   if (habits.length === 0) return null

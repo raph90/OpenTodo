@@ -14,7 +14,7 @@ For each fix, run the focused regression with `npm test` in `web/` before and af
 
 ## 3. Phone summary
 
-- [ ] 3.1 Resolve each mark for today. Test skipped and failed marks beside a kept habit and verify the count.
+- [x] 3.1 Resolve each mark for today. Test skipped and failed marks beside a kept habit and verify the count.
 
 ## 4. Amount goals
 

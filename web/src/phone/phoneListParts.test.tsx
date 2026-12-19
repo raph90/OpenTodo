@@ -15,6 +15,7 @@ import { addDaysISO, logicalToday } from '../lib/dates'
 import { removeItem } from '../lib/deviceStorage'
 import { projectFilterKey, saveQueryFilter } from '../lib/deviceFilters'
 import { setAway } from '../lib/awayActions'
+import { checkIn, skipToday } from '../lib/habitActions'
 import { createLabel } from '../lib/labels'
 import { createPlace, getPlace, locationFromPlace } from '../lib/locations'
 import { resetLinkIndex } from '../lib/noteLinks'
@@ -115,6 +116,20 @@ describe('Today in the phone list', () => {
     row.click()
     await waitFor(() => location.pathname === routePath({ view: 'habits' }), 'the Habits screen')
     await r.unmount()
+  })
+
+  it('marks skipped and failed habits separately and counts only the kept habit', async () => {
+    for (const title of ['Read', 'Stretch', 'Walk']) {
+      const id = await createTask({ title, due: { date: today }, recurrence: 'every day' })
+      await updateTask(id, { habit: true })
+      if (title === 'Walk') await checkIn(id)
+      else await skipToday(id, { failed: title === 'Stretch' })
+    }
+    const r = await open({ view: 'today' })
+    try {
+      await waitFor(() => inList('[data-habits-count]')?.textContent === '1 of 3')
+      expect(allInList('[data-habits-row] [data-ring]').map((mark) => mark.dataset.ring)).toEqual(['skipped', 'failed', 'done'])
+    } finally { await r.unmount() }
   })
 
   it('groups late tasks under Earlier with its actions, and folds Done today after Today', async () => {
