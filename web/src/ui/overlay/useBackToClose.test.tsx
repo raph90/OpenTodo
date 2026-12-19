@@ -40,6 +40,15 @@ describe('overlays and Back', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('keeps the resolved Goals list on an overlay marker', async () => {
+    history.replaceState({ goalsTab: 'stats' }, '', '/goals')
+    const r = await render(<Single />)
+    await settled(1)
+    expect(history.state.goalsTab).toBe('stats')
+    await r.unmount()
+    await settled(0)
+  })
+
   it('closes on Back and stays on the page', async () => {
     const r = await render(<Single />)
     await waitFor(() => dialogs() === 1, 'the dialog')

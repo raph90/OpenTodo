@@ -34,6 +34,10 @@ async function saveGoalChanges(goal: Goal, opened: GoalInput, input: GoalInput) 
   if (opened.metric_source === 'activities' && input.metric_source !== 'activities') before.metric_fill = goal.metric_fill
   const fields = Object.entries(input)
   const patch = Object.fromEntries(fields.filter(([key, value]) => value !== before[key as keyof GoalInput]))
+  // Leaving a measure selects a unit even if it matches the draft or the goal before sync.
+  if (opened.metric_measure_id && !opened.metric_source && (input.metric_source === 'activities' || input.metric_source === 'habit')) {
+    patch.metric_unit = input.metric_unit
+  }
   // Upgrade legacy averages on a metric edit or explicit resave, not on an unrelated edit (D4).
   const changed = Object.keys(patch)
   const legacy = isAverageGoal(goal) && (goal.metric_kind !== 'average' || !goal.metric_group)
@@ -51,7 +55,7 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
   const [title, setTitle] = useState(goal?.title ?? '')
   const [icon, setPickedIcon] = useState(goal?.icon ?? null)
-  const [startDate, setStartDate] = useState(goal?.start_date ?? today)
+  const [startDate, setStartDate] = useState(goal ? goal.start_date ?? '' : today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
   const [parentId, setParentId] = useState(goal?.parent_id ?? '')
   const [countsTowardsParent, setCountsTowardsParent] = useState(goal?.counts_towards_parent ?? false)

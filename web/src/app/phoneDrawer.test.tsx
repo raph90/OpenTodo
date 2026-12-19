@@ -40,6 +40,27 @@ const menuButton = () => document.querySelector<HTMLButtonElement>('[data-phone-
 const primary = () => [...document.querySelectorAll('nav[data-sidebar-primary] [data-sidebar-item]')].map((b) => b.textContent ?? '')
 
 describe('the phone drawer at 390 px', () => {
+  it('retains the initial Goals entry when opening a task from the query', async () => {
+    await setGoalsOn(true)
+    navigate({ view: 'today' })
+    navigate({ view: 'goals', entryTab: 'stats' })
+    history.replaceState(history.state, '', '/goals?task=read')
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => location.pathname === '/task/read', 'task link')
+    localStorage.setItem('ot.goals.tab', 'measures')
+    await act(async () => history.back())
+    await waitFor(() => location.pathname === '/goals' && !!document.querySelector('[data-stats-page]'), 'original Stats entry')
+    expect(location.search).toBe('')
+    expect(history.state).toMatchObject({ goalsTab: 'stats' })
+    await click(document.querySelector('[data-stats-page] [data-segment="goals"]')!)
+    expect(history.state).toMatchObject({ goalsTab: 'goals' })
+    await waitFor(() => !!document.querySelector('[data-goals-page]'), 'Goals')
+    await act(async () => history.back())
+    await waitFor(() => !!document.querySelector('[data-stats-page]'), 'Back to Stats')
+    expect(localStorage.getItem('ot.goals.tab')).toBe('goals')
+    await r.unmount()
+  })
+
   it.each([
     { tab: 'stats', label: 'Stats', detail: { stat: 'fitness' } },
     { tab: 'measures', label: 'Measures', detail: { measure: 'weight' } },
@@ -56,11 +77,13 @@ describe('the phone drawer at 390 px', () => {
 
   it('opens Goals from Stats on the same path and closes the drawer', async () => {
     await setGoalsOn(true)
+    navigate({ view: 'today' })
     navigate({ view: 'goals' })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!menuButton() && !!document.querySelector('[data-stats-page]'), 'Stats')
+    await act(async () => menuButton()!.focus())
     await click(menuButton()!)
-    await waitFor(() => !!document.querySelector('[data-sidebar-goals]'), 'active goals')
+    await waitFor(() => !!document.querySelector('[data-sidebar-goals]') && !!document.activeElement?.closest('aside[data-sidebar]'), 'focus in drawer')
     expect(primary()).toEqual(['Stats', 'Goals', 'Measures'])
     const links = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')
     const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')!
@@ -69,7 +92,15 @@ describe('the phone drawer at 390 px', () => {
     await waitFor(() => !!document.querySelector('[data-goals-page]') && !!document.querySelector('aside[data-sidebar][inert]'), 'Goals with drawer closed')
     expect(scroller.scrollTop).toBe(0)
     await waitFor(() => document.activeElement?.tagName === 'H1' && document.activeElement.textContent === 'Goals', 'Goals heading')
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+    expect(document.activeElement).toBe(document.querySelector('[data-goals-page] h1'))
     expect(localStorage.getItem('ot.goals.tab')).toBe('goals')
+    await act(async () => history.back())
+    await waitFor(() => !!document.querySelector('[data-stats-page]'), 'Back to Stats after drawer selection')
+    expect(location.pathname).toBe('/goals')
+    expect(localStorage.getItem('ot.goals.tab')).toBe('goals')
+    await act(async () => history.forward())
+    await waitFor(() => !!document.querySelector('[data-goals-page]'), 'Forward to Goals')
     await act(async () => menuButton()!.focus())
     await click(menuButton()!)
     scroller.scrollTop = 300
@@ -276,6 +307,23 @@ describe('the sidebar at 1280 px', () => {
       matches: /pointer:\s*fine/.test(q) ? true : /pointer:\s*coarse/.test(q) ? false : minWidthPx(q) <= 1280,
       media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
     })) as typeof window.matchMedia
+  })
+
+  it('keeps keyboard focus on the selected Goals tab through two Right presses', async () => {
+    await setGoalsOn(true)
+    navigate({ view: 'today' })
+    navigate({ view: 'goals' })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    const segment = (name: string) => document.querySelector<HTMLButtonElement>(`[data-segment="${name}"]`)
+    await waitFor(() => !!segment('stats'), 'Stats tab')
+    segment('stats')!.focus()
+    for (const tab of ['goals', 'measures']) {
+      await key(document.activeElement!, 'ArrowRight')
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+      expect(document.activeElement?.getAttribute('data-segment')).toBe(tab)
+      expect(segment(tab)?.getAttribute('aria-checked')).toBe('true')
+    }
+    await r.unmount()
   })
 
   it('resets scroll and focuses the heading only when switching tabs on /goals', async () => {
