@@ -3,7 +3,7 @@
 // step Log a habit on a device, the same writes as the server's log_habit
 // (internal/habits PlanLog). Pure functions of the local rows.
 import { localDate } from './dates'
-import { habitDays, habitGoal, habitRule, habitTarget, isOpenHabit, pieceFor, editableDay } from './habits'
+import { habitDays, habitGoal, habitRule, habitTarget, habitViewDate, isOpenHabit, pieceFor, editableDay } from './habits'
 import { lineageOf } from './lineage'
 import { occurrenceId } from './ids'
 import type { Change } from './ops'
@@ -64,7 +64,13 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
     return changes.length ? changes : null
   }
   const state = { completed_at: now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny: choice === 'tiny' }
-  if (existing) return [{ entity: 'task', entityId: id, patch: state }]
+  if (existing) {
+    // Open entries use the series time; completed ones use their own time (measureOf).
+    if (!existing.completed_at && habitViewDate(piece, date, undefined, existing.due) !== habitViewDate(piece, date)) {
+      return [{ entity: 'task', entityId: id, patch: { ...state, due: moveDates(piece, date, today ?? date).due } }]
+    }
+    return [{ entity: 'task', entityId: id, patch: state }]
+  }
   return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today ?? date), ...state } }]
 }
 

@@ -421,7 +421,7 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   const recordId = occurrenceId(piece.id, date)
   const record = rows.find((r) => r.id === recordId && !r.deleted_at)
   // Instance times and moved reminders belong to the day shown, not the occurrence key.
-  const displayDate = habitViewDate(piece, date, undefined, record?.due)
+  const displayDate = habitViewDate(piece, date, undefined, record?.completed_at ? record.due : piece.due)
   const instances = await dayInstanceChanges(series, displayDate, choice, now)
   // An amount habit's Clear also zeroes the day's tallies (they are what the day reads from).
   const ids = lineageOf(series, rows).map((p) => p.task.id)
