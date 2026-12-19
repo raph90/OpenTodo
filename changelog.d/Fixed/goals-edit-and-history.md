@@ -1,0 +1,7 @@
+- **Goal titles with icons wrap on phones.** The title stays in the bar after you scroll past the heading.
+- **Average goals keep the chosen unit.** Switching from a measure to activities or a habit no longer brings back an old unit.
+- **Undated goals open with a blank start date.** You can now set the start date to today.
+- **Goals links open the requested tab.** Finishing a deletion no longer takes you away from another page.
+- **Back and Focus restore your Goals tab.** Fresh visits use your latest choice, even if you made it in another window. Forward no longer reopens an empty form.
+- **Swipe back between Goals tabs on iPhone.** The gesture returns to the previous list instead of opening the drawer.
+- **Switching Goals tabs from the phone menu focuses the heading.** Closing the menu without switching tabs returns focus to the menu button.
