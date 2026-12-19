@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { createGoal, updateGoal } from '../../lib/goalActions'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { resetDeviceId } from '../../lib/ops'
+import { PhonePageHeader } from '../../phone/components/PhonePageHeader'
+import { PageHeaderDrawContext } from '../../ui/patterns/PageHeader'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
@@ -76,6 +79,26 @@ it('does not overwrite a synced icon when only the title changes', async () => {
   await click(q('[data-goal-save]')!)
   await waitFor(() => close.mock.calls.length > 0, 'save title')
   expect(await db.goals.get(id)).toMatchObject({ title: 'Walk', icon: 'paw-print' })
+})
+
+it('keeps a long phone heading separate from its icon and shows its text after scrolling', async () => {
+  const title = 'Walk to work every weekday throughout the spring and summer'
+  const id = await createGoal({ title, icon: 'briefcase', start_date: today, target_date: null })
+  let scrollPast: (() => void) | undefined
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private notify: (entries: { isIntersecting: boolean }[]) => void) {}
+    observe(el: Element) {
+      if (el.closest('[data-phone-head]')) scrollPast = () => this.notify([{ isIntersecting: false }])
+    }
+    disconnect() {}
+  })
+  await render(<PageHeaderDrawContext value={(props) => <PhonePageHeader {...props} onMenu={() => {}} />}>
+    <GoalPage id={id} />
+  </PageHeaderDrawContext>)
+  await waitFor(() => !!q('[data-phone-head] [data-icon="briefcase"]') && !!scrollPast, 'phone heading')
+  expect(q('[data-phone-head] h1')?.firstChild?.nodeValue).toBe(title)
+  await act(() => scrollPast!())
+  expect(q('[data-phone-header][data-titled] p')?.textContent).toBe(title)
 })
 
 it('keeps the chosen icon beside the title and leaves progress visible', async () => {

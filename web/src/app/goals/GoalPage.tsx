@@ -14,7 +14,7 @@ import { formatMeasure, goalHistory, isHabitNumber, statIdOf } from '../../lib/m
 import { goalTasks, metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
-import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select, TruncatedText } from '../../ui'
+import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { useToday } from '../useViews'
@@ -84,7 +84,8 @@ export function GoalPage({ id }: { id: string }) {
   return (
     <PageBody width="wide" data-goal-page={goal.id}>
       <PageHeader
-        title={goal.icon ? <><CatalogueIcon name={goal.icon} className="me-2" /><TruncatedText text={goal.title} className="min-w-0" /></> : goal.title}
+        title={goal.title}
+        leading={goal.icon && <CatalogueIcon name={goal.icon} />}
         meta={goalDates(goal)}
         actions={(
           <div className="flex items-center gap-2">

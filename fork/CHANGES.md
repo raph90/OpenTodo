@@ -48,6 +48,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Group activities by stat | An activity can appear under every stat it moves or holds; daily totals stay unique | Find what to log for a particular stat | Fork proposal `activity-stat-groups` |
 | Open an activity without logging | Select its name in the list or on a Habits chip to open its page. Select “+” to log a serving | Read history without adding a log by mistake | Fork proposal `activity-open-plus` |
 | Goal icons | Choose or clear an icon beside the goal title | Recognise goals in lists and trackers without reading each title | Fork proposal `goal-icons` |
+| Phone goal titles | Keep the icon outside the heading | Long titles wrap and stay visible after scrolling | #103, `goals-edit-and-history` |
 | Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
 | Activity logs in assistant proposals | Review linked logs and removals before applying task changes. Undo keeps a shared check-in until the last task is undone. | Show what the assistant will change and restore prior habit progress | Fork proposal `assistant-activity-preview` |
 | Task page destinations | “Task actions” names and opens the project and parent on desktop and phone | Go to either destination without editing the task, even without a breadcrumb | Fork proposal `task-destinations` |

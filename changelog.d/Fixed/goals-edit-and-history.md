@@ -1,0 +1,1 @@
+- **Goal titles with icons wrap on phones.** The title stays in the bar after you scroll past the heading.
