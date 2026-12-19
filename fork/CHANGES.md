@@ -35,6 +35,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Activities at check-in | Log one serving per full habit day. Optionally check in from an activity. | Avoid recording the same event twice | Fork proposal `habit-activity-links` |
 | Habit progress in personal projects | Combine offline progress across devices for personal projects, but not shared ones. | Count one check-in and one linked serving when the devices reach the goal together | Fork proposal `habit-activity-links` |
 | Activities from tasks | A private link records a serving per completion or occurrence. | Count completed tasks without logging twice | Fork proposal `task-activity-links` |
+| Activity links after a split | “This and following” keeps the editor’s private activity link on both series | Completing a later occurrence stopped logging a serving | Fork proposal `split-activity` |
 | Daily count on the habit page | Today’s amount and goal sit beside the log button | The count was under “Last 30 days” | Fork proposal `habit-detail-daily-count` |
 | Goal chart curves | Goal, measure and stat detail charts draw a smooth line through the same values; reference lines stay straight | Make the trend easier to follow without adding peaks or dips | Fork proposal `goal-chart-interpolation` |
 | Weekly stat history | Request the selected period only for the enabled Stats list or a stat page | Skip unused calculations without losing stat levels for goals | Fork proposal `goals-and-stats` |

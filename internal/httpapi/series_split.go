@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/OpenTodoApp/opentodo/internal/agenttools"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -123,6 +124,16 @@ func (s *Server) writeSplitPlan(w http.ResponseWriter, r *http.Request, id strin
 		return
 	}
 	ops = append(ops, rops...)
+	if !opsync.BoolOf(plan.Piece["habit"]) {
+		links, err := s.sync.List(ctx, uid, "effect", false)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+		if link := agenttools.SplitActivityLink(uid, plan.PieceID, plan.Piece, links); link != nil {
+			ops = append(ops, fieldOps(link.Entity, link.EntityID, link.Patch, ts)...)
+		}
+	}
 	ids := make([]string, 0, len(plan.Carries))
 	for rid := range plan.Carries {
 		ids = append(ids, rid)
