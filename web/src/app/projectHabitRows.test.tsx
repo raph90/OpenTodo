@@ -363,6 +363,20 @@ describe('a habit in filter results', () => {
     return { project, habit, moved }
   }
 
+  it('omits the project under its heading and respects the Estimate toggle in New view', async () => {
+    const { habit } = await projectWithHabit({ priority: 1, estimate_minutes: 15 })
+    const r = await render(<FilterView initialQuery="p1" />)
+    try {
+      const estimate = () => anyRow(habit)?.querySelector('[data-estimate], [data-fact="estimate"]')
+      await waitFor(() => !!estimate() && habitRows().length === 1)
+      expect(anyRow(habit)?.querySelector('[data-row-cell="project"], [data-fact="project"]')).toBeNull()
+      await click(r.container.querySelector('[data-display-trigger]')!)
+      await waitFor(() => !!document.querySelector('[data-prop="estimate"]'))
+      await click(document.querySelector('[data-prop="estimate"]')!)
+      await waitFor(() => !estimate() && habitRows().length === 1)
+    } finally { await r.unmount() }
+  })
+
   it('checks in today from New view without listing the moved entry', async () => {
     const { habit, moved } = await matches()
     const r = await render(<FilterView initialQuery="p1" />)

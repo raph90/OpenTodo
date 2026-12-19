@@ -8,11 +8,11 @@ import { habitGoal, habitStep, streakLabel, type HabitStats } from '../../lib/ha
 import { t } from '../../lib/i18n'
 import type { DayEntry } from '../../lib/dayTimeline'
 import { formatMinutes } from '../../lib/duration'
-import type { CalendarSubscription, Project, Task } from '../../lib/types'
+import type { CalendarSubscription, Project, Task, Workspace } from '../../lib/types'
 import { Suspense, use, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { GroupBarContext, Icon, ToneText } from '../../ui'
 import { ProjectMark } from '../ProjectMark'
-import { rowIndent } from '../TaskRow'
+import { rowIndent, WorkspaceChip } from '../TaskRow'
 import { act } from '../actionError'
 import { dragFeedback } from '../listDrop'
 import { prefersReducedMotion } from '../motion'
@@ -66,6 +66,9 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
  * task's menu on a right-click or a touch hold, as the task row it replaces did. Today passes none.
  */
 export interface HabitRowBinding {
+  hideProject?: boolean
+  hideEstimate?: boolean
+  workspace?: Workspace
   selected?: boolean
   onPointerDown?: (e: PointerEvent<HTMLLIElement>) => void
   onContextMenu?: (e: MouseEvent) => void
@@ -138,7 +141,8 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
     : null
   const drag = instanceTime ? (e: React.PointerEvent) => dragInstance(e, entryKey, title, slot ?? null, (x, y) => setMenuAt({ x, y })) : undefined
   const amount = habitGoal(task) > 0
-  const estimate = task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
+  const estimate = !bind?.hideEstimate && task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
+  const workspace = bind?.workspace
   // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
   const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
   // An instance's row checks in that instance, by its set time (habit-times D6); only pending ones are rows.
@@ -156,6 +160,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
     if (time) facts.push({ id: 'time', node: formatWallTime(time) })
     if (project) facts.push({ id: 'project', node: <>{project.color && <ProjectMark project={project} size="xs" />}{project.name}</> })
     if (estimate) facts.push({ id: 'estimate', node: <><Icon name="clock" size="xs" />{estimate}</> })
+    if (workspace) facts.push({ id: 'workspace', node: <WorkspaceChip workspace={workspace} /> })
     if (streakChip) facts.push({ id: 'streak', node: streakChip })
     return (
       // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
@@ -209,7 +214,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>
           <span className={`min-w-0 truncate text-body ${kept ? 'text-muted' : 'text-default'}`}>{title}</span>
         </span>
-        {(project || estimate || streakChip) && (
+        {(project || estimate || workspace || streakChip) && (
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" data-row-meta="row">
             <span className="contents" data-row-props="project" data-slots-off={off.join(' ') || undefined}>
               {project && (
@@ -220,6 +225,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
               )}
               {estimate && <span data-row-cell="estimate" data-row-item="" className="inline-flex min-w-0 items-center"><ToneText icon="clock" data-estimate="" label={t('Estimate {minutes}', { minutes: estimate })}>{estimate}</ToneText></span>}
             </span>
+            {workspace && <WorkspaceChip workspace={workspace} rowItem />}
             {streakChip}
           </span>
         )}

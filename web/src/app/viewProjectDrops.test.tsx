@@ -218,6 +218,23 @@ async function twoProjects() {
 }
 
 describe('a view grouped by Project', () => {
+  it.each([
+    { y: 120, dx: 0, preview: { line: null, note: 'Move to Work' } },
+    { y: 136, dx: 1, preview: { line: 'after', note: 'Move to Work', depth: '1' } },
+  ])('previews nesting on a childless habit at y=$y before moving the task', async ({ y, dx, preview }) => {
+    const s = await twoProjects()
+    await mutate('task', s.report, { habit: true, recurrence: 'every day', due: { date: logicalToday() } })
+    const view = await createView({ name: 'This week', query: 'p1', group_by: 'project' })
+    await mutate('view', view, { subtasks: 'nested' })
+    const r = await render(<SavedViewRoute id={view} />)
+    try {
+      await waitFor(() => !!targetOf(s.work, s.report)?.querySelector('[data-entry-check]') && !!rowOf(s.paint))
+      expect(await drag(s.paint, targetOf(s.work, s.report)!, y, dx * indentStep())).toEqual(preview)
+      await waitFor(async () => (await db.tasks.get(s.paint))?.parent_id === s.report)
+      expect((await db.tasks.get(s.paint))?.project_id).toBe(s.work)
+    } finally { await r.unmount() }
+  })
+
   it('a drop between two rows of another group moves the task there; Undo puts it back', async () => {
     const s = await twoProjects()
     const view = await createView({ name: 'This week', query: 'p1', group_by: 'project' })
