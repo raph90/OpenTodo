@@ -1,0 +1,1 @@
+- **Reaching a habit's amount goal clears entries moved to today.** Partial additions leave them in place. Undo restores them with the previous amount.

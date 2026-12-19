@@ -2,6 +2,7 @@
 // habits-assistant, design D2): Set a past day (habits-home D6) and the routine
 // step Log a habit on a device, the same writes as the server's log_habit
 // (internal/habits PlanLog). Pure functions of the local rows.
+import { localDate } from './dates'
 import { habitDays, habitGoal, habitRule, habitTarget, isOpenHabit, pieceFor, editableDay } from './habits'
 import { lineageOf } from './lineage'
 import { occurrenceId } from './ids'
@@ -13,6 +14,13 @@ import type { HabitTally, Task } from './types'
 /** What a past day can be set to (habits-home D6). */
 /** `failed`: a skip that counts against the habit (habit-failed D1). */
 export type DayChoice = 'done' | 'tiny' | 'skipped' | 'failed' | 'clear'
+
+/** Today's check-in also answers the other open entries moved to today (habit-scheduled-entry). */
+export function scheduledToday(rows: readonly Task[], today: string, recordId: string, now: number): Change[] {
+  return rows
+    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && localDate(x.due) === today)
+    .map((x) => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } }))
+}
 
 // A scheduled check-in moves the series and writes the record in the same op batch.
 // A standalone extra check-in (or a later reschedule) must not pull the series back.

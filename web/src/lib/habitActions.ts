@@ -4,7 +4,7 @@
 // local rows; the actions apply them as one batch with one Undo, locally first, so
 // everything works offline and converges as ordinary field operations.
 import { activityEdits, type ActivityEdit } from './activityLinks'
-import { addDaysISO, localDate, logicalToday } from './dates'
+import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
 import { habitDays, habitGoal, habitRule, habitStep, habitTarget, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
@@ -27,7 +27,7 @@ import { atDue, habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, minutesO
 
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
-import { planLog, planPastDay, planUncheck } from './habitLog'
+import { planLog, planPastDay, planUncheck, scheduledToday } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
@@ -375,17 +375,6 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'complete', ...(tiny ? { tiny: true } : {}) },
     { ...opts, today, also: async (recordId) => [...scheduledToday(rows, localToday, recordId, now), ...extra] })
-}
-
-/**
- * The habit's other entries scheduled for today, still open (an occurrence moved to today, the
- * habit "scheduled as a task"): the check-in stands for them, so they are cleared with it, in its
- * batch (fork: habit-scheduled-entry).
- */
-function scheduledToday(rows: readonly Task[], today: string, recordId: string, now: number): Change[] {
-  return rows
-    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && localDate(x.due) === today)
-    .map((x) => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } }))
 }
 
 interface AmountOptions {

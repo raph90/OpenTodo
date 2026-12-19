@@ -18,8 +18,8 @@ For each fix, run the focused regression with `npm test` in `web/` before and af
 
 ## 4. Amount goals
 
-- [ ] 4.1 Clear today's other open entries with the check-in. Test partial amounts, completion, another date and Undo in `habitActions.test.ts`.
+- [x] 4.1 Clear today's other open entries with the check-in. Test partial amounts, completion, another date and Undo in `habitActions.test.ts`.
 
 ## 5. Integration
 
-- [ ] 5.1 Verify the combined web changes with `npm run build` in `web/`, `make ui-lint`, `make docs` and `make docs-check`.
+- [x] 5.1 Verify the combined web changes with `npm run build` in `web/`, `make ui-lint`, `make docs` and `make docs-check`.
