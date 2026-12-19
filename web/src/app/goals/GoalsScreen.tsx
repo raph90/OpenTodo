@@ -8,6 +8,7 @@ import { Button, EmptyState, IconButton, ListGroupHeader, MenuItem, PageBody, Pa
 import { navigate, type Route } from '../router'
 import { useToday } from '../useViews'
 import { goalDates } from './goalDates'
+import { GoalTitle } from './GoalTitle'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
 import { useGoalsModel } from './useGoalsModel'
@@ -66,7 +67,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
           className="surface-card flex w-full items-center justify-between gap-4 px-4 py-3 text-start transition-colors hover:bg-hover"
         >
           <div className="min-w-0">
-            <span className="block truncate text-body font-medium text-default">{g.title}</span>
+            <span className="block truncate text-body font-medium text-default"><GoalTitle goal={g} /></span>
             <span className="text-meta text-muted">{goalDates(g)}</span>
           </div>
           <div className="flex shrink-0 items-center gap-3">
@@ -175,7 +176,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
               {model.completed.map((g) => (
                 <li key={g.id}>
                   <button type="button" onClick={() => navigate({ view: 'goals', id: g.id })} className="flex w-full items-center justify-between rounded-control px-3 py-2 text-start text-muted hover:bg-hover">
-                    <span className="truncate text-body">{g.title}</span>
+                    <span className="truncate text-body"><GoalTitle goal={g} /></span>
                     <span className="text-meta">100%</span>
                   </button>
                 </li>
