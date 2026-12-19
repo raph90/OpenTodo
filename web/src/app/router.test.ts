@@ -7,6 +7,13 @@ import { addressOf, navigate, NOTES_VIEW_KEY, parseRoute, routeBeforeFocus, rout
 import { PERIOD_KINDS } from '../lib/stats'
 
 describe('focus routes', () => {
+  it('remembers the resolved Goals tab before Focus', () => {
+    navigate({ view: 'today' })
+    navigate({ view: 'goals', entryTab: 'goals' })
+    navigate({ view: 'focus' })
+    expect(routeBeforeFocus()).toEqual({ view: 'goals', entryTab: 'goals' })
+  })
+
   it('parses and prints /focus and /focus/<task id>', () => {
     expect(parseRoute('/focus')).toEqual({ view: 'focus' })
     expect(parseRoute('/focus/t-1')).toEqual({ view: 'focus', id: 't-1' })

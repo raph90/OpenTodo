@@ -11,6 +11,7 @@ import type { Goal } from '../../lib/types'
 import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
 import { GoalsSidebar } from './GoalsSidebar'
 import { navigate, setLeaveGuard } from '../router'
+import { useSettingsLeaveGuard } from '../SettingsSaveBar'
 
 beforeEach(async () => {
   await db.delete()
@@ -35,6 +36,29 @@ async function seed() {
 const mount = () => render(<GoalsSidebar route={{ view: 'goals' }} collapsed={false} />)
 
 describe('goals tree in the sidebar', () => {
+  it('saves a new tab after Discard but not Cancel in the Settings leave dialog', async () => {
+    const discard = vi.fn()
+    function DirtySettings() {
+      return useSettingsLeaveGuard(true, discard)
+    }
+    localStorage.setItem('ot.goals.tab', 'stats')
+    navigate({ view: 'settings' })
+    const r = await render(<><DirtySettings /><GoalsSidebar route={{ view: 'settings' }} collapsed={false} /></>)
+    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')[2]
+    const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === name)!
+    await click(measures)
+    await click(button('Cancel'))
+    expect(location.pathname).toBe('/settings')
+    expect(discard).not.toHaveBeenCalled()
+    expect(localStorage.getItem('ot.goals.tab')).toBe('stats')
+    await click(measures)
+    await click(button('Discard'))
+    expect(discard).toHaveBeenCalledOnce()
+    expect(location.pathname).toBe('/goals/measures')
+    expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
+    await r.unmount()
+  })
+
   it('only saves a tab once Settings allows navigation', async () => {
     navigate({ view: 'settings' })
     const r = await render(<GoalsSidebar route={{ view: 'settings' }} collapsed={false} />)

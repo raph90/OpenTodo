@@ -285,7 +285,7 @@ function openAddressItem(): boolean {
     const id = params.get(kind)
     if (!id) continue
     params.delete(kind)
-    history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : ''))
+    history.replaceState(history.state, '', location.pathname + (params.size ? `?${params}` : ''))
     if (kind === 'task') openTaskPage(id)
     else navigate(kind === 'note' ? { view: 'notes', id } : { view: 'project', id }, { replace: true })
     return true

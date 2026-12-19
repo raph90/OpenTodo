@@ -534,7 +534,7 @@ const listeners = new Set<() => void>()
 let current = typeof location !== 'undefined' ? addressOf(location) : '/'
 // /goals is both a space and a list. Freeze its tab per visit, not per device.
 function goalsEntry() {
-  if (current !== '/goals') return null
+  if (current !== '/goals' && current !== '/goals/') return null
   const tab = (history.state as { goalsTab?: unknown } | null)?.goalsTab
   if (tab === 'goals' || tab === 'stats' || tab === 'measures') return { view: 'goals', entryTab: tab } as const
   const entryTab = preferredGoalsTab()
@@ -543,6 +543,12 @@ function goalsEntry() {
 }
 let currentGoals = goalsEntry()
 resettable('goalsEntry', () => { currentGoals = null })
+export function currentRoute(): Route {
+  return currentGoals ?? parseRoute(current)
+}
+export function goalsListTab(r: Route): GoalsTab | undefined {
+  return r.view === 'goals' && !r.measure && !r.stat && !r.id ? r.tab ?? r.entryTab : undefined
+}
 const emit = () => listeners.forEach((fn) => fn())
 
 /**
@@ -557,8 +563,8 @@ export function setRouteShow(fn: ShowRouteChange | null): void {
   show = fn ?? swap
 }
 resettable('routeShow', () => { show = swap })
-// The last address outside the Focus screen, where its Esc returns (focus-mode D7).
-let beforeFocus = current.startsWith('/focus') ? '/' : current
+// The last resolved route outside Focus, including a shared Goals address (focus-mode D7).
+let beforeFocus: Route = current.startsWith('/focus') ? { view: 'inbox' } : currentRoute()
 const isFocusPath = (p: string) => p === '/focus' || p.startsWith('/focus/')
 // The last address outside a habit's page, where its Back returns (calendar-open-fixes).
 let beforeHabit = ''
@@ -567,7 +573,7 @@ resettable('routeBeforeHabit', () => { beforeHabit = '' })
 const isHabitPage = (p: string) => p.startsWith('/habits/') || p.startsWith('/task/')
 const CALENDAR_VIEWS = new Set<string>(['day', 'week', 'month', 'quarter', 'plan'])
 function track(next: string): void {
-  if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = current
+  if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = currentRoute()
   if (!isHabitPage(current) && isHabitPage(next)) beforeHabit = current
   current = next
   const nextEntry = goalsEntry()
@@ -583,7 +589,7 @@ export function routeBeforeHabit(): Route | null {
 
 /** The view to go back to from the Focus screen: the last one shown before it, else the Inbox. */
 export function routeBeforeFocus(): Route {
-  return parseRoute(beforeFocus)
+  return beforeFocus
 }
 
 // How the current route was reached (native-chrome-android D3): the native frame mirrors history with it.
@@ -610,7 +616,7 @@ if (typeof window !== 'undefined') {
     track(addressOf(location))
     if (from !== current || fromGoals !== currentGoals) step = 'pop'
     // An overlay's marker entry shares the page's address: stepping over it changes no page.
-    if (from === current) emit()
+    if (from === current && fromGoals === currentGoals) emit()
     else show(emit, from, current, true)
   })
 }
@@ -620,10 +626,8 @@ export function navigate(r: Route, opts: { replace?: boolean; resetScroll?: bool
   // A closed overlay's history.go() is still on its way: it would step back over the new entry.
   if (afterOverlayPops(() => navigate(r, opts))) return
   const path = routePath(r)
-  const tab = r.view === 'goals' && !r.measure && !r.stat && !r.id ? r.entryTab ?? r.tab : undefined
-  // On the shared address, a selection can change the page without changing the path
-  // or reselect the same page despite having its own explicit path.
-  if (currentGoals && tab ? tab === currentGoals.entryTab : path === current) {
+  const tab = goalsListTab(r)
+  if (path === current && (!currentGoals || !tab || tab === currentGoals.entryTab)) {
     opts.onNavigate?.()
     return
   }
@@ -633,9 +637,12 @@ export function navigate(r: Route, opts: { replace?: boolean; resetScroll?: bool
   // kept across a reload sits over the page's own entry: replacing it leaves Back on that page.)
   const onMarker = ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0
   const state = path === '/goals' ? { goalsTab: tab ?? preferredGoalsTab() } : null
-  if (opts.replace || onMarker) history.replaceState(state, '', path)
+  // An explicit address for the visible Goals list is still the same native screen.
+  const nextList = state?.goalsTab ?? tab
+  const replace = opts.replace || (nextList !== undefined && nextList === goalsListTab(currentRoute()))
+  if (replace || onMarker) history.replaceState(state, '', path)
   else history.pushState(state, '', path)
-  step = opts.replace ? 'replace' : 'push'
+  step = replace ? 'replace' : 'push'
   const from = current
   track(path)
   opts.onNavigate?.()

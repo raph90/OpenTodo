@@ -96,7 +96,7 @@ export function useBackToClose(isOpen: boolean, onClose: () => void) {
     if (!isOpen || !touch()) return
     const entry: Open = { mark: top() + 1, close: () => close.current() }
     if (entry.mark > depth) {
-      history.pushState({ overlay: entry.mark }, '')
+      history.pushState({ ...history.state, overlay: entry.mark }, '')
       depth = entry.mark
     }
     open.add(entry)
