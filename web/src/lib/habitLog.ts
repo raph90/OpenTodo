@@ -16,9 +16,12 @@ import type { HabitTally, Task } from './types'
 export type DayChoice = 'done' | 'tiny' | 'skipped' | 'failed' | 'clear'
 
 /** Today's check-in also answers the other open entries moved to today (habit-scheduled-entry). */
+export function movedEntries(rows: readonly Task[], today: string, recordId: string): Task[] {
+  return rows.filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && localDate(x.due) === today)
+}
+
 export function scheduledToday(rows: readonly Task[], today: string, recordId: string, now: number): Change[] {
-  return rows
-    .filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && localDate(x.due) === today)
+  return movedEntries(rows, today, recordId)
     .map((x) => ({ entity: 'task', entityId: x.id, patch: { deleted_at: now } }))
 }
 

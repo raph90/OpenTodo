@@ -1,1 +1,1 @@
-- **Reaching a habit's amount goal clears entries moved to today.** Partial additions leave them in place. Undo restores them with the previous amount.
+- **Reaching a habit's amount goal clears entries moved to today.** Partial additions leave them in place. If several linked tasks share the check-in, Undo restores the entries and the previous amount only after you undo the last task.
