@@ -3,12 +3,19 @@ import { amountText } from '../../../lib/activities'
 import { activityMaps } from '../../../lib/activityMaps'
 import { currentDateTime, formatDate, monthName, weekdayName } from '../../../lib/dates'
 import { t } from '../../../lib/i18n'
-import { ListGroupHeader } from '../../../ui'
+import { ListGroupHeader, type HueName } from '../../../ui'
 import { ChartTooltip, Heatmap, useChartGrid, type HeatDay } from '../../review/charts'
 
-const shades = ['bg-sunken', 'bg-chart-seq-2', 'bg-chart-seq-3', 'bg-chart-seq-4', 'bg-chart-seq-5']
+const shades = [
+  'bg-sunken',
+  'bg-[color-mix(in_oklab,var(--hue-solid)_25%,var(--hue-soft))]',
+  'bg-[color-mix(in_oklab,var(--hue-solid)_50%,var(--hue-soft))]',
+  'bg-[color-mix(in_oklab,var(--hue-solid)_75%,var(--hue-soft))]',
+  'bg-hue-solid',
+]
 
-export function ActivityMaps({ today, totals, unit }: {
+export function ActivityMaps({ today, totals, unit, hue }: {
+  hue: HueName
   today: string
   totals: ReadonlyMap<string, number>
   unit: string
@@ -29,7 +36,7 @@ export function ActivityMaps({ today, totals, unit }: {
     return day ? tip(day) : null
   })
   return (
-    <div className="mb-6 space-y-4">
+    <div className="mb-6 space-y-4" data-hue={hue}>
       <section aria-label={t('Month')}>
         <ListGroupHeader title={monthName(today, 'long', true)} />
         <div ref={box} className="relative max-w-64">
@@ -40,7 +47,7 @@ export function ActivityMaps({ today, totals, unit }: {
             {month.map((week, r) => (
               <div key={r} role="row" className="contents">
                 {week.map((day, c) => day
-                  ? <div key={c} {...grid.cellProps(r, c)} data-day={day.date} className={`aspect-square w-full rounded-[3px] focus-visible:outline-2 focus-visible:outline-focus ${shades[day.level]}`} />
+                  ? <div key={c} {...grid.cellProps(r, c)} data-day={day.date} data-level={day.level} className={`aspect-square w-full rounded-[3px] focus-visible:outline-2 focus-visible:outline-focus ${shades[day.level]}`} />
                   : <div key={c} role="gridcell" aria-hidden="true" />)}
               </div>
             ))}

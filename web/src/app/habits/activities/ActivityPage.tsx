@@ -13,6 +13,7 @@ import { Button, EmptyState, Icon, ListGroupHeader, MenuItem, PageBody, PageHead
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
+import { habitHue } from '../habitText'
 import { ActivityForm } from './ActivityForm'
 import { ActivityMaps } from './ActivityMaps'
 import { EffectsEditor } from './EffectsEditor'
@@ -87,7 +88,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
         <ListGroupHeader title={t('Moves')} />
         <EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} stats={model.stats} />
       </section>
-      <ActivityMaps today={model.today} totals={totals} unit={unit} />
+      <ActivityMaps today={model.today} totals={totals} unit={unit} hue={habitHue(activity)} />
       {history.length > 0 && (
         <section aria-label={t('History')}>
           <ListGroupHeader title={t('History')} />
