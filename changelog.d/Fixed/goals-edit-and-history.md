@@ -4,3 +4,4 @@
 - **Goals links open the requested tab.** Finishing a deletion no longer takes you away from another page.
 - **Back and Focus restore your Goals tab.** Fresh visits use your latest choice, even if you made it in another window. Forward no longer reopens an empty form.
 - **Swipe back between Goals tabs on iPhone.** The gesture returns to the previous list instead of opening the drawer.
+- **Switching Goals tabs from the phone menu focuses the heading.** Closing the menu without switching tabs returns focus to the menu button.

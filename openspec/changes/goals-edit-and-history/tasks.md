@@ -34,8 +34,11 @@ fragment and fork ledger entry in the same commit. Check the staged diff.
 
 ## 7. Drawer focus (fe2b6fc2)
 
-- [ ] 7.1 Start from a focused menu button. Verify Goals heading focus after drawer navigation and menu focus on dismissal.
+- [x] 7.1 Start from a focused menu button. Verify Goals heading focus after drawer navigation and menu focus on dismissal.
 
 ## 8. Integration checks
 
-- [ ] 8.1 Run `npm test` and `npm run build` in `web`, then `make ui-lint` and `make bundle-budget`. Record unavailable device checks separately.
+- [x] 8.1 Run `npm test` and `npm run build` in `web`, then `make ui-lint` and `make bundle-budget`. Record unavailable device checks separately.
+
+Focused web tests passed. Browser and iPhone checks remain unverified: no browser
+session was authorised, and this environment lacks Xcode.
