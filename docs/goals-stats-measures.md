@@ -12,7 +12,7 @@ order: 51
 
 **Goals and stats** opens on **Stats** the first time. After that, each device remembers the last tab you chose.
 
-Choose **Stats**, **Goals** or **Measures** above **Active goals** in the sidebar or phone drawer to open that tab directly.
+Choose **Stats**, **Goals** or **Measures** above **Active goals** in the sidebar or phone drawer to open that tab directly. You can use these links while your goals load.
 
 | You want to… | Use | For example |
 |---|---|---|

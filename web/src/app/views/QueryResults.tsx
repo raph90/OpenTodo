@@ -111,13 +111,16 @@ export function QueryResults({ list, facts, groups, display, foldScope, label, l
             const props = rowProps?.(tk, key, shape)
             const selection = bulk.rowProps(tk)
             const project = tk.project_id ? projectMap.get(tk.project_id) : undefined
-            if (facts.habitScope?.has(tk.id) && !selection.showCheckbox && !props?.depth && !props?.hasChildren && expanded !== key && drawsAsHabitRow(tk)) {
+            const showProject = display.groupBy !== 'project'
+            // TaskRow previews the destination, including the nesting ring and the line at the chosen depth.
+            if (facts.habitScope?.has(tk.id) && !selection.showCheckbox && !props?.depth && !props?.hasChildren && !props?.dropIndicator && expanded !== key && drawsAsHabitRow(tk)) {
               return (
                 <Suspense key={key} fallback={null}>
                   <ProjectHabitRow task={tk} project={project} stats={habits.get(tk.id)} separator={!!groupSeparator} timeColumn={timeColumn} slotsOff={slotsOff}
                     bind={{
                       onTick: selection.onTick, onRowMenu: selection.onRowMenu, readOnly: bulk.readOnly(tk.id), selected: selected === key,
-                      onPointerDown: props?.onPointerDown, dropKey: props?.dropKey, dropIndicator: props?.dropIndicator, dragging: props?.dragging,
+                      hideProject: !showProject || display.hidden.includes('project'), hideEstimate: display.hidden.includes('estimate'), workspace: spaceOf?.(tk),
+                      onPointerDown: props?.onPointerDown, dropKey: props?.dropKey, dragging: props?.dragging,
                     }} />
                 </Suspense>
               )
@@ -127,7 +130,7 @@ export function QueryResults({ list, facts, groups, display, foldScope, label, l
               task={tk}
               project={project}
               labels={resolveLabels(tk.labels, labelMap)}
-              showProject={display.groupBy !== 'project'} timeColumn={timeColumn} slotsOff={slotsOff}
+              showProject={showProject} timeColumn={timeColumn} slotsOff={slotsOff}
               hidden={display.hidden} workspace={spaceOf?.(tk)}
               layout={display.rowLayout} notes={shape === 'card' && !!display.cardNotes}
               onMore={(from) => { setSelected(key); bulk.openActions(null, from) }}

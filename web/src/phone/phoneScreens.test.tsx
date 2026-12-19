@@ -261,6 +261,31 @@ describe('the phone task page', () => {
   }
   const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.startsWith(name))!
 
+  it('opens the named project from a task in Today without moving it', async () => {
+    const { late, work } = await seed()
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(late), 'the task in Today')
+    await click(row(late).querySelector('[data-phone-open]')!)
+    await waitFor(() => !!screen('task'), 'the task page')
+    await click(screen('task')!.querySelector('button[aria-label="Task actions"]')!)
+    await waitFor(() => !!item('Copy link'), 'Task actions')
+    expect(item('Open project')?.textContent).toContain('Work')
+    expect(item('Open parent task')).toBeUndefined()
+    await click(item('Open project'))
+    await waitFor(() => location.pathname === `/project/${work}` && !screen('task'), 'the project')
+    expect((await stored(late))?.project_id).toBe(work)
+    await r.unmount()
+  })
+
+  it('omits destinations without a project or parent', async () => {
+    const { r } = await open({ title: 'Call home' })
+    await click(screen('task')!.querySelector('button[aria-label="Task actions"]')!)
+    await waitFor(() => !!item('Copy link'), 'Task actions')
+    expect(item('Open project')).toBeUndefined()
+    expect(item('Open parent task')).toBeUndefined()
+    await r.unmount()
+  })
+
   it('draws what the task has as rows and offers the rest in one Add row, none behind a "more"', async () => {
     const { r } = await open({ title: 'Renew passport', due: { date: addDaysISO(today, 1) }, priority: 2, estimate_minutes: 45 })
     await waitFor(() => !!part('estimate'), 'the facts')
