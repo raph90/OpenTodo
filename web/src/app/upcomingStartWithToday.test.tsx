@@ -6,6 +6,8 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from '../lib/db'
+import { setTodayLimit } from '../lib/closedListPrefs'
+import { saveDurationFilter } from '../lib/filters'
 import { setDateTime } from '../lib/dates'
 import { saveQueryFilter, UPCOMING_FILTER_KEY } from '../lib/deviceFilters'
 import { setHabitsOn } from '../lib/habitPrefs'
@@ -111,6 +113,35 @@ describe('habit rows in Upcoming', () => {
     expect(row(moved)).toBeNull()
     expect(await db.tasks.get(occurrenceId(id, today))).toBeUndefined()
     await r.unmount()
+  })
+
+  it('does not spend the only slot on an entry represented by its habit', async () => {
+    await setUpcomingStartsWithToday(true)
+    await setTodayLimit(1)
+    const id = await habit()
+    const moved = await movedEntry(id, today)
+    const next = await createTask({ title: 'Call', due: { date: today }, priority: 2 })
+    const r = await open()
+    try {
+      await waitFor(() => !!check(id))
+      expect(row(moved)).toBeNull()
+      expect(row(next)?.closest('[data-group="today"]')).toBeTruthy()
+      expect(groupKeys(r.container)).not.toContain('waiting')
+    } finally { await r.unmount() }
+  })
+
+  it.each(['duration', 'query'])('keeps the slot occupied when a %s filter hides its task', async (filter) => {
+    await setUpcomingStartsWithToday(true)
+    await setTodayLimit(1)
+    await createTask({ title: 'Write', due: { date: today }, priority: 1, estimate_minutes: 60 })
+    await createTask({ title: 'Call', due: { date: today }, priority: 2, estimate_minutes: 10 })
+    if (filter === 'duration') saveDurationFilter('upcoming', 'quick')
+    else await saveQueryFilter(UPCOMING_FILTER_KEY, 'p2')
+    const r = await open()
+    try {
+      await waitFor(() => groupKeys(r.container).includes('waiting') && !r.container.textContent?.includes('Write'))
+      expect(r.container.querySelector('[data-group="today"] [data-task-id]')).toBeNull()
+    } finally { await r.unmount() }
   })
 
   it('shows a moved entry when the filter omits its series', async () => {
