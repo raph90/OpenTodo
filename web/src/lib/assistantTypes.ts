@@ -135,6 +135,16 @@ export interface ProposedChange {
   entity: Entity
   entityId: string
   create?: boolean
+  /** Derived on this device for review, not an input to the next model turn. */
+  linked?: boolean
+  /** Original edit when a linked effect also changes this entity. */
+  direct?: Pick<ProposedChange, 'patch' | 'base' | 'create'>
+  /** Fields the person edited after this device generated the linked row. */
+  linkedEdits?: Record<string, unknown>
+  /** The shared habit advance before a direct or review edit overrides it. */
+  linkedDates?: Record<string, unknown>
+  /** Habit days associated with a task serving when its proposal was reviewed. */
+  reviewedDays?: { day: string; ids: string[] }[]
   patch: Record<string, unknown>
   base?: Record<string, unknown>
   shared?: boolean

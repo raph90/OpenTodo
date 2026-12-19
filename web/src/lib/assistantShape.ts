@@ -105,6 +105,23 @@ export async function editReviewItem(review: Review, index: number, edits: ItemE
     else patch[field] = value
   }
   const change = { ...item.change, patch }
+  // Older servers sent only the merged proposal. Keep the dates before
+  // the first review edit; the check-in group determines whether they apply.
+  if (!change.linked && !change.linkedDates && change.entity === 'task' && !change.create &&
+    review.items.some(({ change: c }) => c.entity === 'habit_tally' && String(c.patch.device).startsWith('task:'))) {
+    change.linkedDates = Object.fromEntries(['due', 'start', 'deadline']
+      .filter((key) => key in item.change.patch && (key === 'due' || change.base?.[key] != null))
+      .map((key) => [key, item.change.patch[key]]))
+  }
+  if (change.linked) {
+    for (const field of fields) {
+      const key = field === 'time' ? 'due' : field
+      if (change.direct && key in change.direct.patch) {
+        change.direct = { ...change.direct, patch: { ...change.direct.patch, [key]: patch[key] } }
+      }
+      change.linkedEdits = { ...change.linkedEdits, [key]: patch[key] }
+    }
+  }
   // Described within the whole set, so names from the other items (a new project) still read.
   const key = (c: { entity: string; entityId: string }) => `${c.entity}\u0000${c.entityId}`
   const described = (await reviewChangeSet(review.items.map((it, i) => (i === index ? change : it.change)))).items.find((it) => key(it.change) === key(change))

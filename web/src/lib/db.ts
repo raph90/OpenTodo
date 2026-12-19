@@ -93,26 +93,30 @@ export type AssistantBlock =
 export interface AssistantUndo {
   id: string
   /** Task completions sharing a generated habit day carry the same reversal, identified by its first batch. */
-  checkIns?: { day: string; origin: string; ids: string[] }[]
+  checkIns?: { day: string; date?: string; origin: string; ids: string[] }[]
+  /** A serving can outlive a link. An empty list means it contributed no habit days. */
+  servings?: { id: string; days: string[] }[]
   created_at: number
   /** How many changes were applied, for the summary. */
   count: number
   /** Field values to restore, per entity. */
   inverse: { entity: string; entityId: string; patch: Record<string, unknown>; created?: boolean; /** A tally the batch created: the count it wrote, which its undo expects (PR #80 review). */ createdCount?: number; /** A default reminder the batch added (default-reminders): undone with it, not counted. */ followUp?: boolean;
+    /** The contributor's own edit, distinct from an inherited check-in on the same field. */
+    direct?: boolean
     /** The clock each field held right before this write, so a reversal refreshes only a batch whose write it sat directly on top of (#1488 D4); absent on batches from before the fix. */
     prev?: Record<string, { ts: number; device: string }>
     /** An open occurrence record the batch edited (undo-series-edits): left as it is if it was done or skipped since. */
     open?: boolean }[]
   /** The clock each applied field got, to skip fields changed again since. */
-  clocks: { entity: string; entityId: string; field: string; ts: number; device: string }[]
+  clocks: { entity: string; entityId: string; field: string; ts: number; device: string; direct?: boolean }[]
   /**
    * Redo payload (undo-redo-history, #1488): once this batch is undone, the values to put
    * back on redo (what the fields held before the undo) and the clock each got from the
    * undo, so redo replays only what the undo actually changed and nothing changed since.
    */
   redo?: {
-    inverse: { entity: string; entityId: string; patch: Record<string, unknown>; created?: boolean; followUp?: boolean; prev?: Record<string, { ts: number; device: string }>; open?: boolean }[]
-    clocks: { entity: string; entityId: string; field: string; ts: number; device: string }[]
+    inverse: AssistantUndo['inverse']
+    clocks: AssistantUndo['clocks']
   }
   undone_at?: number
   /** Who applied it (bulk-edit D5; `action` is one task's own action, ux-overhaul); rows without it come from the assistant. */

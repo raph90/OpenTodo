@@ -2,12 +2,13 @@ import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 import { dayTotals } from './activities'
 import { createActivity, logActivity } from './activityActions'
-import { activityEdits } from './activityLinks'
+import { activityEdits, linkedChanges } from './activityLinks'
+import { applyChanges, refreshReview, reviewChangeSet } from './assistant'
 import { db, useDatabase } from './db'
 import { changeAmount, checkIn } from './habitActions'
-import { checkInInstance } from './habitInstanceActions'
+import { checkInInstance, moveInstance } from './habitInstanceActions'
 import { occurrenceId } from './ids'
-import { applyOps, completeTask, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { applyOps, completeTask, CreateConflictError, createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
 import { applyBatch, redoBatch, undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
 
@@ -28,6 +29,65 @@ beforeEach(async () => {
   habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: today } })
   await updateTask(habit, { habit: true, habit_amount: 3 })
   await attach(task)
+})
+
+it.each([[2, 5], [5, 2]])('reviews a tally replacement from %i to %i', async (before, after) => {
+  await logActivity(activity, { add: before }, { today })
+  const [row] = await db.habitTallies.toArray()
+  const review = await reviewChangeSet([{ entity: 'habit_tally', entityId: row.id, patch: { count: after } }])
+  expect(review.items[0].title).toContain(`${before} km → ${after} km`)
+})
+
+it('leaves a manual check-in made after preview untouched on Apply and Undo', async () => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const review = await reviewChangeSet(proposal)
+  const id = occurrenceId(habit, today)
+  expect(review.items.find((i) => i.change.entityId === id)).toMatchObject({ state: 'ok', checked: true })
+  await checkIn(habit, true, { today, now: now + 1000 })
+  const fresh = await refreshReview(review)
+  expect.soft(fresh.items.find((i) => i.change.entityId === id)).toMatchObject({ state: 'stale', checked: false })
+  const batch = await applyChanges(fresh.items.filter((i) => i.checked).map((i) => i.change))
+  await undoBatch(batch!.id)
+  expect(await db.tasks.get(id)).toMatchObject({ deleted_at: null, completed_at: now + 1000, tiny: true })
+})
+
+it('unchecks a server revival when a synced write restores the serving first', async () => {
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const serving = proposal.find((c) => c.entity === 'habit_tally')!
+  const batch = await applyChanges(proposal)
+  await undoBatch(batch!.id)
+  const review = await reviewChangeSet([serving])
+  expect(review.items[0]).toMatchObject({ state: 'ok', checked: true })
+  const row = await db.habitTallies.get(serving.entityId)
+  await applyOps([{ id: crypto.randomUUID(), entity: 'habit_tally', entityId: serving.entityId,
+    field: 'deleted_at', value: null, ts: row!._clock.deleted_at.ts + 1, device: 'phone' }])
+  expect((await refreshReview(review)).items[0]).toMatchObject({ state: 'stale', checked: false })
+})
+
+it('rejects the entire batch if a linked creation collides after the last refresh', async () => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const fresh = await refreshReview(await reviewChangeSet(proposal))
+  await checkIn(habit, true, { today, now: now + 1000 })
+  const outbox = await db.outbox.count()
+  const history = await db.assistantUndo.count()
+  await expect(applyChanges(fresh.items.map((i) => i.change))).rejects.toBeInstanceOf(CreateConflictError)
+  expect(await db.outbox.count()).toBe(outbox)
+  expect(await db.assistantUndo.count()).toBe(history)
+  expect((await db.tasks.get(task))?.completed_at).toBeFalsy()
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.tiny).toBe(true)
+})
+
+it('applies only the reviewed server serving even if the link has changed', async () => {
+  const proposal = await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }])
+  const replacement = await createActivity({ title: 'Run', serving: 1, unit: 'km' })
+  await mutateMany([{ entity: 'effect', entityId: `link-${task}`, patch: { target_id: replacement } }])
+  await applyChanges(proposal)
+  expect(await total(activity)).toBe(3)
+  expect(await total(replacement)).toBe(0)
 })
 
 it.each([false, true])('records one serving and respects reverse opt-in %s through Undo', async (reverse) => {
@@ -230,6 +290,350 @@ it.each(['binary', 'timed', 'amount', 'terminal'])('reverses a shared %s day onl
     await redoBatch(redoLast)
     await check(2)
   }
+})
+
+it('previews the moved time of a linked check-in rather than its original key', async () => {
+  await updateTask(habit, { habit_amount: 0, habit_times: ['08:00', '20:00'] })
+  await moveInstance(habit, '08:00', '08:30', { today, now })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const review = await reviewChangeSet(await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }]))
+  const times = review.items.filter((i) => i.change.entity === 'habit_instance').flatMap((i) => i.lines)
+  expect(times).toEqual([expect.stringContaining('08:30'), expect.stringContaining('20:00')])
+})
+
+it.each([true, false])('undoes a rename only with its own contributor (rename first: %s)', async (renameFirst) => {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const complete = async (entityId: string, rename: boolean) => {
+    const proposal = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+    if (rename) {
+      const series = proposal.find((c) => c.entityId === habit)
+      if (series) series.patch.title = 'Stretch'
+      else proposal.push({ entity: 'task', entityId: habit, patch: { title: 'Stretch' } })
+    }
+    return (await applyChanges(proposal))!.id
+  }
+  const a = await complete(task, renameFirst)
+  const b = await complete(other, !renameFirst)
+  const renamed = renameFirst ? a : b
+  const plain = renameFirst ? b : a
+  const check = async (title: string, date: string) => expect(await db.tasks.get(habit)).toMatchObject({ title, due: { date } })
+  for (const [first, last] of [[renamed, plain], [plain, renamed]]) {
+    await undoBatch(first)
+    await check(first === renamed ? 'Move' : 'Stretch', '2026-10-13')
+    await undoBatch(last)
+    await check('Move', today)
+    await redoBatch(first)
+    await check(first === renamed ? 'Stretch' : 'Move', '2026-10-13')
+    await redoBatch(last)
+    await check('Stretch', '2026-10-13')
+  }
+})
+
+async function sharedReschedule(interveningDate?: string) {
+  await updateTask(habit, { habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const complete = (entityId: string) => linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+  const a = (await applyChanges(await complete(task)))!.id
+  if (interveningDate) await updateTask(habit, { due: { date: interveningDate } })
+  const second = await complete(other)
+  second.push({ entity: 'task', entityId: habit, patch: { due: { date: '2026-10-16' } } })
+  return [a, (await applyChanges(second))!.id]
+}
+
+it('keeps the reviewed check-in group when its link changes before confirmation', async () => {
+  const link = (reverse: boolean) => mutateMany(activityEdits(habit, [{ id: activity, reverse }]))
+  await link(true)
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const preview = async (entityId: string) => reviewChangeSet(await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }]))
+  const confirm = async (review: Awaited<ReturnType<typeof preview>>) => (await applyChanges(
+    (await refreshReview(review)).items.filter((i) => i.checked).map((i) => i.change)))!.id
+  const review = await preview(task)
+  await link(false)
+  const a = await confirm(review)
+  await link(true)
+  const b = await confirm(await preview(other))
+  await undoBatch(a)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(b)
+  expect(await total(habit)).toBe(0)
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+  expect((await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBeFalsy()
+})
+
+async function threeContributors(interveningDate?: string) {
+  const [a, b] = await sharedReschedule(interveningDate)
+  const third = await createTask({ title: 'Walk again' })
+  await attach(third)
+  const proposal = await linkedChanges([{ entity: 'task', entityId: third, patch: { completed_at: now } }])
+  proposal.push({ entity: 'task', entityId: habit, patch: { due: { date: '2026-10-17' } } })
+  const c = (await applyChanges(proposal))!.id
+  return { a, b, c }
+}
+
+async function reviewedContribution(entityId: string, declineHabit = false) {
+  const changes = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+  const review = await reviewChangeSet(changes)
+  if (declineHabit) {
+    for (const item of review.items) {
+      item.checked = item.change.entityId === entityId || item.change.patch.device === `task:${entityId}`
+    }
+  }
+  const fresh = await refreshReview(review)
+  return (await applyChanges(fresh.items.filter((i) => i.checked).map((i) => i.change)))!.id
+}
+
+it.each(['disabled', 'redirected', 'action'])('honours recorded contributors after a link change (%s)', async (kind) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task)
+  const b = kind === 'action' ? (await completeUndoable(other, true, { today, now })).entry!.id : await reviewedContribution(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  if (kind === 'redirected') {
+    const replacement = await createActivity({ title: 'Run', serving: 1, unit: 'km' })
+    await mutateMany(activityEdits(habit, [{ id: replacement, reverse: true }]))
+  }
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    expect(await total(habit)).toBe(3)
+    expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-13')
+    await undoBatch(last)
+    expect(await total(habit)).toBe(0)
+    expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+    await redoBatch(first)
+    await redoBatch(last)
+  }
+})
+
+it.each([true, false])('does not count a declined check-in as a contributor (declined first: %s)', async (declinedFirst) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task, true)
+  expect(await total(activity)).toBe(3)
+  expect(await total(habit)).toBe(0)
+  const b = await reviewedContribution(other)
+  const [first, last] = declinedFirst ? [a, b] : [b, a]
+  for (let round = 0; round < 2; round++) {
+    await undoBatch(first)
+    expect(await total(activity)).toBe(3)
+    expect(await total(habit)).toBe(declinedFirst ? 3 : 0)
+    await undoBatch(last)
+    expect(await total(habit)).toBe(0)
+    expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+    await redoBatch(a)
+    expect(await total(habit)).toBe(0)
+    await redoBatch(b)
+    expect(await total(habit)).toBe(3)
+  }
+})
+
+it('does not count a recorded contributor whose serving was removed', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task)
+  await reviewedContribution(other)
+  await updateTask(other, { completed_at: null })
+  await undoBatch(a)
+  expect(await total(activity)).toBe(0)
+  expect(await total(habit)).toBe(0)
+})
+
+it('still recognises a revived task serving after Redo changes its clock', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await completeTask(other, { today, now })
+  await updateTask(other, { completed_at: null })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const a = await reviewedContribution(task)
+  const b = (await completeUndoable(other, true, { now, today })).entry!.id
+  await undoBatch(b)
+  await redoBatch(b)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  await undoBatch(a)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(b)
+  expect(await total(habit)).toBe(0)
+})
+
+it('tracks participation per habit and keeps a manual date through a link change', async () => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const stretch = await createTask({ title: 'Stretch', recurrence: 'every day', due: { date: today } })
+  await updateTask(stretch, { habit: true })
+  await mutateMany([habit, stretch].flatMap((id) => activityEdits(id, [{ id: activity, reverse: true }])))
+  const preview = await reviewChangeSet(await linkedChanges([{ entity: 'task', entityId: task, patch: { completed_at: now } }]))
+  const accepted = preview.items.filter(({ change }) => change.entityId !== stretch && change.entityId !== occurrenceId(stretch, today))
+  const a = (await applyChanges(accepted.map((i) => i.change)))!.id
+  const b = await reviewedContribution(other)
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  await updateTask(habit, { due: { date: '2026-10-19' } })
+  await undoBatch(b)
+  expect((await db.tasks.get(stretch))?.due?.date).toBe(today)
+  expect(await total(habit)).toBe(3)
+  await undoBatch(a)
+  expect(await total(habit)).toBe(0)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-19')
+})
+
+it.each(['abc', 'bca', 'cba', 'acb', 'bac', 'cab'])('undoes contributor reschedules in order %s', async (order) => {
+  const actors = await threeContributors()
+  const active = new Map(Object.entries(actors))
+  for (const actor of order) {
+    await undoBatch(active.get(actor)!)
+    active.delete(actor)
+    const expected = active.has('c') ? '2026-10-17' : active.has('b') ? '2026-10-16' : active.has('a') ? '2026-10-13' : today
+    expect((await db.tasks.get(habit))?.due?.date).toBe(expected)
+  }
+  for (const id of [...order].reverse()) await redoBatch(actors[id as keyof typeof actors])
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-17')
+  for (const id of order) await undoBatch(actors[id as keyof typeof actors])
+  expect((await db.tasks.get(habit))?.due?.date).toBe(today)
+})
+
+it('stops a chain of contributor reschedules at a hand edit', async () => {
+  const { a, b, c } = await threeContributors('2026-10-15')
+  for (const id of [a, b, c]) await undoBatch(id)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-15')
+})
+
+it.each([true, false])('keeps an explicit reschedule separate from the shared advance (undo reschedule first: %s)', async (rescheduleFirst) => {
+  const [a, b] = await sharedReschedule()
+  const check = async (date: string) => {
+    expect((await db.tasks.get(habit))?.due?.date).toBe(date)
+    expect(!!(await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBe(date !== today)
+  }
+  const [first, last] = rescheduleFirst ? [b, a] : [a, b]
+  for (const [redoFirst, redoLast] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(rescheduleFirst ? '2026-10-13' : '2026-10-16')
+    await undoBatch(last)
+    await check(today)
+    await redoBatch(redoFirst)
+    await check(redoFirst === a ? '2026-10-13' : '2026-10-16')
+    await redoBatch(redoLast)
+    await check('2026-10-16')
+  }
+  await undoBatch(b)
+  await check('2026-10-13')
+  await undoBatch(a)
+  await check(today)
+})
+
+it('keeps a hand edit between a generated advance and another contributor’s reschedule', async () => {
+  const [a, b] = await sharedReschedule('2026-10-15')
+  await undoBatch(a)
+  await undoBatch(b)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-15')
+  await redoBatch(a)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-15')
+  await redoBatch(b)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-16')
+})
+
+it.each(['binary', 'amount', 'timed', 'rescheduled', 'terminal'])('shares a %s check-in across reviewed assistant batches', async (kind) => {
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  await updateTask(habit, { habit_amount: kind === 'amount' ? 3 : 0, habit_times: kind === 'timed' ? ['08:00', '20:00'] : [] })
+  if (kind === 'amount') await changeAmount(habit, { add: 1 }, { today })
+  if (kind === 'rescheduled') {
+    await updateTask(habit, { habit_times: ['08:00', '20:00'] })
+    await moveInstance(habit, '08:00', '08:30', { today, now })
+    await updateTask(habit, { habit_times: ['09:00', '20:00'] })
+  }
+  if (kind === 'terminal') await updateTask(habit, { recurrence: `every day until ${today}` })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const complete = async (entityId: string) => {
+    const proposed = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+    return (await applyChanges(proposed))!.id
+  }
+  const a = await complete(task)
+  const b = await complete(other)
+  const check = async (count: number) => {
+    expect(await total(activity)).toBe(count * 3)
+    const day = await db.tasks.get(kind === 'terminal' ? habit : occurrenceId(habit, today))
+    expect(!!day?.completed_at && !day.deleted_at).toBe(count > 0)
+    if (kind === 'amount') expect(await total(habit)).toBe(count ? 3 : 1)
+    if (kind === 'timed') expect(await db.habitInstances.filter((i) => !i.deleted_at).count()).toBe(count ? 2 : 0)
+    if (kind === 'rescheduled') {
+      const moved = await db.habitInstances.filter((i) => i.time === '08:00').first()
+      expect(moved).toMatchObject({ moved_to: '08:30', outcome: count ? 'done' : 'open', deleted_at: null })
+    }
+  }
+  await check(2)
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(1)
+    await undoBatch(last)
+    await check(0)
+    await redoBatch(first)
+    await check(1)
+    await redoBatch(last)
+    await check(2)
+  }
+})
+
+async function rescheduledFinalDay() {
+  await updateTask(habit, { recurrence: `every day until ${today}`, habit_amount: 0 })
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: true }]))
+  const other = await createTask({ title: 'Walk home' })
+  await attach(other)
+  const reviewed = async (entityId: string) => {
+    const changes = await linkedChanges([{ entity: 'task', entityId, patch: { completed_at: now } }])
+    const series = changes.find((c) => c.entityId === habit)
+    if (series) {
+      series.linkedDates = {}
+      series.patch.due = { date: '2026-10-16' }
+    }
+    const review = await reviewChangeSet(changes)
+    return (await applyChanges(review.items.filter((i) => i.checked).map((i) => i.change)))!.id
+  }
+  const a = await reviewed(task)
+  return { a, other, reviewed }
+}
+
+it.each(['review', 'action'])('shares a rescheduled final day with a later %s in either Undo order', async (path) => {
+  const { a, other, reviewed } = await rescheduledFinalDay()
+  const b = path === 'review' ? await reviewed(other) : (await completeUndoable(other, true, { now, today })).entry!.id
+  const check = async (complete: boolean, moved: boolean) => {
+    const row = await db.tasks.get(habit)
+    expect(!!row?.completed_at).toBe(complete)
+    expect(row?.due?.date).toBe(moved ? '2026-10-16' : today)
+  }
+  await check(true, true)
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(true, first === b)
+    await undoBatch(last)
+    await check(false, false)
+    await redoBatch(last)
+    await check(true, last === a)
+    await redoBatch(first)
+    await check(true, true)
+  }
+})
+
+it('does not adopt the terminal completion when another task contributes on the new due date', async () => {
+  const { other } = await rescheduledFinalDay()
+  const b = await completeUndoable(other, true, { today: '2026-10-16', now: now + 4 * 86400000 })
+  await undoBatch(b.entry!.id)
+  expect((await db.tasks.get(habit))?.completed_at).toBeTruthy()
+})
+
+it('keeps a manual completion and due date that replaced a terminal check-in', async () => {
+  const { a, other, reviewed } = await rescheduledFinalDay()
+  await updateTask(habit, { completed_at: now + 1, due: { date: '2026-10-15' } })
+  const b = await reviewed(other)
+  await undoBatch(a)
+  await undoBatch(b)
+  expect(await db.tasks.get(habit)).toMatchObject({ completed_at: now + 1, due: { date: '2026-10-15' } })
 })
 
 it('does not adopt a manual check-in when two tasks share the day', async () => {
