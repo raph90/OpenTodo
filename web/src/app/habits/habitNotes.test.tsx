@@ -123,6 +123,28 @@ describe('the "How did it go?" line', () => {
 })
 
 describe('Note on a past day', () => {
+  it('opens the thread’s 14 October note on the stored 15 October record', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 12))
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const date = '2026-10-15'
+    const id = await habit('Run', 'every day', date, { due: { date, time: '01:00', tz: 'UTC' } })
+    await checkIn(id)
+    await setDayNote(occurrenceId(id, date), 'Evening run')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector('[data-habit-group="done"] button'))
+    await click(document.querySelector<HTMLElement>('[data-habit-group="done"] button')!)
+    await waitFor(() => !!row(id)?.querySelector('[data-day="2026-10-14"]'))
+    await click(row(id)!.querySelector<HTMLElement>('[data-day="2026-10-14"]')!)
+    const note = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((x) => x.textContent?.includes('Note'))
+    await waitFor(() => !!note())
+    await click(note()!)
+    const dialog = () => document.querySelector('[data-testid="day-note"]')?.textContent
+    await waitFor(() => !!dialog()?.includes('Evening run'))
+    expect(dialog()).toContain('14 October')
+    await r.unmount()
+  })
+
   it('keeps an explicit history date separate from today’s New York note', async () => {
     vi.setSystemTime(new Date(2026, 9, 14, 12))
     vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')

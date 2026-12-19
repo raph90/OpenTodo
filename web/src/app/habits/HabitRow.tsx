@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEven
 import { habitGoal, habitStep, habitTarget, habitViewDate, measureUnit, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { targetThread } from '../../lib/habitTargets'
 import { dayStateOf, habitCheckDay } from '../../lib/habitDay'
+import { lineageRows } from '../../lib/lineageRows'
 import { withShares } from '../../lib/habitInstances'
 import { hasInstances } from '../../lib/habitTimes'
 import { noteDatesOf } from '../../lib/habitNotes'
@@ -76,8 +77,10 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
 }
 
 /** Skips today: the current occurrence, or for a target habit the day's record alone (habit-skip-fixes); `failed` marks it failed. */
-function skipToday(series: Task, today: string, failed = false): Promise<unknown> {
-  return habitTarget(series) ? pickDay(series.id, habitCheckDay(series, today), failed ? 'failed' : 'skipped') : skipWithUndo(series.id, failed)
+export async function skipToday(series: Task, today: string, failed = false): Promise<unknown> {
+  if (!habitTarget(series)) return skipWithUndo(series.id, failed)
+  const date = habitCheckDay(series, today, await lineageRows(series.id))
+  if (date) return pickDay(series.id, date, failed ? 'failed' : 'skipped')
 }
 
 /** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */
@@ -161,7 +164,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
   const multi = state === 'due' && !!instances && hasInstances(series, instances.timesOf(series))
   const thread = bar ? <TargetBar thread={bar} /> : <Thread days={threadDaysOf(series, rows, today, opts, instances)} today={today} notes={noteDatesOf(series, rows)}
     goal={habitGoal(series) || undefined} unit={series.habit_unit}
-    onPick={(date, c) => act(pickDay(series.id, date, c))} onNote={(date) => openDayNote(series.id, date)} />
+    onPick={(date, c) => act(pickDay(series.id, date, c))} onNote={(day) => openDayNote(series.id, day)} />
   const onKey = (e: KeyboardEvent<HTMLLIElement>) => {
     if (e.target !== e.currentTarget) return
     if (e.key === 'Enter') { e.preventDefault(); openHabit(series.id); return }
