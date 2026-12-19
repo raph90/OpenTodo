@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { currentDateTime } from './dates'
 import { listGroups, tasksForView, type GroupInput, type ListGroup } from './listGroups'
 import type { Task } from './types'
+import { upcomingHabitRows } from './upcomingHabits'
 import { upcomingStartsWithToday } from './userPrefs'
 import { withProjectedDays } from '../app/task-list/upcomingCompute'
 
@@ -103,4 +104,17 @@ describe('Start with Today', () => {
     const out = withProjectedDays(groups, [projection], (d) => d, '2026-10-28')
     expect(out.map((g) => g.key)).toEqual(['earlier', 'today', TOMORROW, '2026-10-20'])
   })
+})
+
+it('uses the local due date for both the habit and its records, not the deadline or the stored date', () => {
+  const due = { date: TOMORROW, time: '01:00', tz: 'UTC' }
+  const habit = task({ habit: true, due, recurrence: 'every day' })
+  const moved = task({ series_id: habit.id, due })
+  const future = task({ series_id: habit.id, due: { date: TOMORROW } })
+  const other = task({ habit: true, due: { date: TOMORROW }, deadline: TODAY })
+  const input = [habit, moved, future, other]
+  const local = upcomingHabitRows(TODAY, 'America/New_York')
+  expect(local.visible(input)).toEqual([habit, future, other])
+  expect(input.filter(local.asHabitRow)).toEqual([habit])
+  expect(upcomingHabitRows(TODAY, 'UTC').visible(input)).toEqual(input)
 })

@@ -18,6 +18,8 @@ Upcoming then opens with Today's own groups, picked and grouped exactly as Today
 
 Each task is listed once. A task due tomorrow whose deadline has passed is under Earlier, as in Today, and not again under Tomorrow. Without filters, the Today part holds the same tasks as Today, so the numbers agree with Today and the sidebar. Upcoming's filters apply to the whole list.
 
+With [Habits](habits.md) on, you can check in from a habit due today. If its entry also falls today, you see one row. An entry that matches a filter on its own stays visible. Earlier and future dates keep their task controls, even when a deadline brings a future habit into today's groups.
+
 Earlier works as in Today: **Move all to today** and **Reschedule…** in its header, and the group remembers on this device whether you folded it.
 
 The Today part follows Today's own [Display options](arrange-built-in-views.md), grouped by project for example, so it looks as Today does. Upcoming's own order and Nest subtasks apply from Tomorrow on.
