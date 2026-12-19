@@ -13,6 +13,8 @@ order: 78
 
 When the assistant proposes changes, nothing changes until you apply them. Until then, the proposal is yours to shape.
 
+When a task links to an activity, review shows what completing the task will log and what reopening it will remove. It also shows any habit check-in the log adds. If two tasks share that check-in, undoing the first completion leaves it in place. Undoing the last restores your earlier progress.
+
 ## Its own shape
 
 A proposal that moves tasks within one week shows as a **calendar**: the days, the tasks already on them and the proposed ones marked. One that creates a project shows as an **outline**, and one that sets places as a **map**. **List** switches to the lines, with the same checkboxes. <kbd>Enter</kbd> applies and <kbd>Esc</kbd> discards in every shape.

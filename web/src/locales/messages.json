@@ -10965,7 +10965,8 @@
   ],
   "Log {amount} {title}": [
     "web/src/app/habits/activities/ActivitiesTab.tsx",
-    "web/src/app/habits/activities/ActivityChips.tsx"
+    "web/src/app/habits/activities/ActivityChips.tsx",
+    "web/src/lib/assistant.ts"
   ],
   "Log {habit} as {state} on {date}": [
     "web/src/lib/rules/sentence.ts"
@@ -16430,6 +16431,9 @@
   ],
   "Remove link": [
     "web/src/app/LinkDialog.tsx"
+  ],
+  "Remove log: {amount} {title}": [
+    "web/src/lib/assistant.ts"
   ],
   "Remove logo": [
     "web/src/app/BrandingPanel.tsx"
@@ -29594,6 +29598,9 @@
   ],
   "{title}: {amount}": [
     "web/src/lib/activityActions.ts"
+  ],
+  "{title}: {before} → {after}": [
+    "web/src/lib/assistant.ts"
   ],
   "{today} today": [
     "web/src/app/WorkspaceControl.tsx"

@@ -5,11 +5,13 @@
 // rule, sentence chunks for the live region, and the device-local threads.
 // The server never applies a proposal; this module does, after review.
 import { ApiError } from './api'
+import { amountText } from './activities'
+import { captureCheckIns } from './activityLinks'
 import { db, getMeta, setMeta, tableOf, type AssistantMessage, type AssistantThread, type AssistantUndo } from './db'
 import { syncNow } from './sync'
 import type { FieldDef, FieldValue, Label, Project, Section } from './types'
 import { formatValue } from './fields'
-import { fieldValueId, readField } from './ops'
+import { canCreate, fieldValueId, readField } from './ops'
 import type { ProposedChange, TurnEvent } from './assistantTypes'
 import { applyBatch, undoBatch, type UndoResult } from './undo'
 import { t } from './i18n'
@@ -78,7 +80,7 @@ export async function streamTurn(req: TurnRequest, onEvent: (e: TurnEvent) => vo
   const res = await fetch('/api/v1/assistant/turn', {
     method: 'POST', credentials: 'same-origin', signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(req),
+    body: JSON.stringify({ ...req, open_proposal: req.open_proposal?.map(({ reviewedDays: _, ...change }) => change) }),
   })
   if (!res.ok || !res.body) {
     const data = await res.json().catch(() => ({}))
@@ -271,6 +273,22 @@ function checkIn(p: Record<string, unknown>, names: Names): { title: string; lin
   return { title: t('Check in {title}', { title: clip(habit, 50) }), lines }
 }
 
+async function describeLog(c: ProposedChange, local: Record<string, unknown> | undefined) {
+  const row = { ...local, ...c.patch }
+  const series = await db.tasks.get(String(row.series_id))
+  const name = series?.title ?? t('a task')
+  const lines = [dueWords({ date: row.date, time: row.moved_to ?? row.time })]
+  if (c.entity === 'habit_instance') return { title: t('Check in {title}', { title: name }), lines }
+  const unit = series?.habit_unit ?? ''
+  const amount = amountText(Number(row.count), unit)
+  if (local && !local.deleted_at && !row.deleted_at && 'count' in c.patch) {
+    const before = amountText(Number(local.count), unit)
+    return { title: t('{title}: {before} → {after}', { title: name, before, after: amount }), lines }
+  }
+  const title = row.deleted_at ? t('Remove log: {amount} {title}', { amount, title: name }) : t('Log {amount} {title}', { amount, title: name })
+  return { title, lines }
+}
+
 export function describe(c: ProposedChange, local: Record<string, unknown> | undefined, names: Names): { title: string; lines: string[] } {
   const p = c.patch
   const base = { ...(local ?? {}), ...(c.base ?? {}) } as Record<string, unknown>
@@ -352,6 +370,7 @@ export function describe(c: ProposedChange, local: Record<string, unknown> | und
  * ("changed since proposed").
  */
 export async function reviewChangeSet(changes: ProposedChange[]): Promise<Review> {
+  changes = await captureCheckIns(changes)
   const names = await loadNames(changes)
   for (const c of changes) {
     if (c.entity === 'task' && !names.tasks.has(c.entityId)) {
@@ -386,14 +405,20 @@ export async function reviewChangeSet(changes: ProposedChange[]): Promise<Review
       review.dropped.push(t('{what} is no longer on this device, so its change was left out.', { what }))
       continue
     }
-    let stale = false
+    // Server proposals don't carry a deletion for a new occurrence or log.
+    // Remember the first local observation, not a later refresh.
+    const deterministic = c.entity === 'habit_tally' || c.entity === 'habit_instance' || (c.entity === 'task' && c.patch.series_id)
+    const change = c.create && deterministic && !c.linked && c.base?.deleted_at === undefined
+      ? { ...c, base: { ...c.base, deleted_at: local?.deleted_at ?? null } } : c
+    let stale = !!c.create && !canCreate(change, local)
     if (!c.create) {
       for (const [f, b] of Object.entries(c.base ?? {})) {
         if (!sameValue(local ? readField(local, f) : undefined, b)) stale = true
       }
     }
-    const { title, lines } = describe(c, local, names)
-    review.items.push({ change: c, state: stale ? 'stale' : 'ok', checked: !stale, title, lines, shared: !!c.shared })
+    const { title, lines } = c.entity === 'habit_tally' || c.entity === 'habit_instance'
+      ? await describeLog(c, local) : describe(c, local, names)
+    review.items.push({ change, state: stale ? 'stale' : 'ok', checked: !stale, title, lines, shared: !!c.shared })
   }
   return review
 }

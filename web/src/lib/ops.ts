@@ -391,8 +391,20 @@ export interface Change {
   patch: Record<string, unknown>
 }
 
+type PlannedCreate = Change & { base?: Record<string, unknown> }
+
+export class CreateConflictError extends Error {}
+
+/** A deterministic ID may be reused only for the deletion that was reviewed. */
+export function canCreate(c: PlannedCreate, row: Record<string, unknown> | undefined): boolean {
+  if (!row) return c.base?.deleted_at == null
+  return !!row.deleted_at && c.patch.deleted_at === null && row.deleted_at === c.base?.deleted_at
+}
+
 /** Where a batch comes from: the user's own edit, or an in-app assistant proposal they confirmed. */
 export interface MutateOptions {
+  /** Recheck these planned creations inside the write transaction. */
+  creates?: PlannedCreate[]
   /** 'assistant' stamps device assistant:<device-id> (in-app-assistant D1): history labels it "Assistant". */
   origin?: 'assistant'
   /**
@@ -545,6 +557,9 @@ async function commitMany(changes: Change[], opts: MutateOptions) {
   const rt = await richTextFor(changes)
   const ts = opts.stampAt && opts.stampAt > 0 ? opts.stampAt : hlcNow()
   await db.transaction('rw', mutationTables(), async () => {
+    for (const c of opts.creates ?? []) {
+      if (!canCreate(c, await tableOf(c.entity).get(c.entityId))) throw new CreateConflictError('Create conflict')
+    }
     if (rt) {
       changes = await withNotePairs(rt, changes, ts, device, opts.docAlone === true)
       // The pair adds a projection and a merged document: check them too (e2ee).

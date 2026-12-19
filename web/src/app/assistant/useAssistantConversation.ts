@@ -4,6 +4,7 @@
 // of proposed changes. The panel component only renders what this returns.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../../lib/api'
+import { CreateConflictError } from '../../lib/ops'
 import {
   applyChanges, autoApplicable, clearThreads, describeStreamError, describeTurnError, getAutoApply, listThreads, newThread,
   refreshReview, reviewChangeSet, saveThread, streamTurn, turnMessages, undoChanges, type AssistantMessage, type AssistantThread, type Review, type TurnRequest,
@@ -231,6 +232,10 @@ function useReview(thread: AssistantThread | null, note: (x: AssistantThread, te
       await note(thread, summary)
       announce(`${summary} ${t('Undo is available.')}`)
       if (undo) onApplied({ text: t('Assistant: {summary}', { summary }), undoId: undo.id })
+    } catch (err) {
+      if (!(err instanceof CreateConflictError)) throw err
+      setReview(await refreshReview(review))
+      announce(t('Some items changed since they were proposed and were unchecked. Review and apply again.'))
     } finally {
       setReviewBusy(false)
     }

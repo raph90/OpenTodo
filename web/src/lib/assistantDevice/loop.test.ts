@@ -1,7 +1,16 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { db, useDatabase } from '../db'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { db, setMeta, useDatabase } from '../db'
+import { AGENT_EXCLUSIONS_KEY } from '../agentAccess'
 import { setCurrentUserId } from '../sharing'
+import { createActivity, logActivity } from '../activityActions'
+import { activityEdits, linkedChanges, taskActivityEdit } from '../activityLinks'
+import { applyChanges, refreshReview, reviewChangeSet } from '../assistant'
+import { amendReview } from '../assistantAmend'
+import { editReviewItem } from '../assistantShape'
+import { createTask, mutateMany, updateTask } from '../ops'
+import { redoBatch, undoBatch } from '../undo'
+import { occurrenceId } from '../ids'
 import type { ProposedChange, TurnEvent } from '../assistantTypes'
 import promptVectors from './prompt.vectors.json'
 import { manifest, manifestSkill } from './manifest'
@@ -58,6 +67,278 @@ async function run(rounds: Parameters<typeof fake>[0], req: Partial<Parameters<t
     { setup: SETUP, userName: 'Ada', provider, now: () => NOW })
   return { events, seen }
 }
+
+it.each(['series', 'occurrence'])('keeps an excluded habit %s out of device planning but not ordinary completions', async (hidden) => {
+  await db.projects.put({ id: 'private', name: 'Private' } as never)
+  await setMeta(AGENT_EXCLUSIONS_KEY, ['private'])
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true, project_id: hidden === 'series' ? 'private' : null })
+  if (hidden === 'occurrence') {
+    const row = (await db.tasks.get(habit))!
+    await db.tasks.put({ ...row, id: occurrenceId(habit, '2026-10-12'), series_id: habit, occurrence_date: '2026-10-12', project_id: 'private', recurrence: null })
+  }
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const open: ProposedChange[] = [{ entity: 'task', entityId: 'a', patch: { completed_at: NOW } }]
+  const { events } = await run([{ stop: 'end_turn' }], { open_proposal: open })
+  const items = events.find((e) => e.type === 'changeset')!.items
+  expect(items.map((c) => c.entity)).toEqual(['task', 'habit_tally'])
+  const review = await reviewChangeSet(items)
+  expect(review.items[1].change.reviewedDays).toEqual([])
+  expect((await linkedChanges(open)).some((c) => c.entityId === habit)).toBe(true)
+})
+
+it('reviews the linked serving and its retraction before writing either', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  async function propose(name: string) {
+    const { events } = await run([PROPOSE, { stop: 'tool_use', toolCalls: [{ id: 'c', name, args: '{"ids":["a"]}' }] }, { stop: 'end_turn' }])
+    const changes = events.find((e) => e.type === 'changeset')!.items
+    const review = await reviewChangeSet(changes)
+    expect(review.items.filter((i) => i.checked)).toHaveLength(2)
+    return review.items
+  }
+  const complete = await propose('complete_tasks')
+  expect(complete[1].title).toContain('Walk')
+  expect(complete[1].title).toContain('3')
+  expect(await db.habitTallies.count()).toBe(0)
+  await applyChanges(complete.map((i) => i.change))
+  expect(await db.habitTallies.toArray()).toMatchObject([{ id: complete[1].change.entityId, count: 3 }])
+  await logActivity(activity, { add: 2 }, { today: '2026-10-12' })
+  const reopen = await propose('reopen_tasks')
+  expect(reopen[1].title).toContain('Remove')
+  expect(reopen[1].title).toContain('Walk')
+  expect(reopen[1].change.entityId).toBe(complete[1].change.entityId)
+  const live = () => db.habitTallies.filter((row) => !row.deleted_at).toArray()
+  expect(await live()).toHaveLength(2)
+  await applyChanges(reopen.map((i) => i.change))
+  expect(await live()).toMatchObject([{ count: 2 }])
+  const again = await propose('complete_tasks')
+  await applyChanges(again.map((i) => i.change))
+  expect(await live()).toHaveLength(2)
+})
+
+it('revives only the serving deletion seen when the device planned the proposal', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  const propose = async (completed_at: number | null) => {
+    const result = await run([{ stop: 'end_turn' }], { open_proposal: [{ entity: 'task', entityId: 'a', patch: { completed_at } }] })
+    return result.events.find((e) => e.type === 'changeset')!.items
+  }
+  await applyChanges(await propose(NOW))
+  await applyChanges(await propose(null))
+  const revival = await propose(NOW)
+  const review = await reviewChangeSet(revival)
+  const tally = review.items.find((i) => i.change.entity === 'habit_tally')!
+  expect(tally).toMatchObject({ state: 'ok', checked: true })
+  const deleted = await db.habitTallies.get(tally.change.entityId)
+  await mutateMany([{ entity: 'habit_tally', entityId: tally.change.entityId, patch: { deleted_at: deleted!.deleted_at! + 1000 } }])
+  for (const fresh of [await refreshReview(review), await reviewChangeSet(revival)]) {
+    expect(fresh.items.find((i) => i.change.entity === 'habit_tally')).toMatchObject({ state: 'stale', checked: false })
+  }
+})
+
+it('keeps a proposed check-in from generating an extra serving on the next turn', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const first = await run([PROPOSE, { stop: 'tool_use', toolCalls: [{ id: 'c', name: 'complete_tasks', args: '{"ids":["a"]}' }] }, { stop: 'end_turn' }])
+  const items = first.events.find((e) => e.type === 'changeset')!.items
+  expect(items.some((c) => c.patch.series_id === habit && c.patch.completed_at)).toBe(true)
+  const next = await run([{ stop: 'end_turn' }], { open_proposal: items })
+  const amended = next.events.find((e) => e.type === 'changeset')!.items
+  expect(amended.filter((c) => c.entity === 'habit_tally')).toHaveLength(1)
+  expect(next.seen.req!.system).not.toContain(habit)
+})
+
+it('keeps a declined removal when only its timestamp changes', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  const complete = await run([{ stop: 'end_turn' }], { open_proposal: [
+    { entity: 'task', entityId: 'a', patch: { completed_at: NOW } },
+  ] })
+  await applyChanges(complete.events.find((e) => e.type === 'changeset')!.items)
+  const reopen = await run([{ stop: 'end_turn' }], { open_proposal: [
+    { entity: 'task', entityId: 'a', patch: { completed_at: null } },
+  ] })
+  const items = reopen.events.find((e) => e.type === 'changeset')!.items
+  const prior = await reviewChangeSet(items)
+  const removal = prior.items.find((i) => i.change.entity === 'habit_tally')!
+  removal.checked = false
+  const next = await reviewChangeSet(items.map((c) => c === removal.change ? { ...c, patch: { deleted_at: NOW + 5000 } } : c))
+  const amended = amendReview(prior, next)
+  expect(amended.items.find((i) => i.change.entity === 'habit_tally')).toMatchObject({ state: 'ok', checked: false })
+})
+
+it('keeps a declined check-in and a direct habit rename through a follow-up', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
+  try {
+    const first = await run([{ stop: 'end_turn' }], { open_proposal: [
+      { entity: 'task', entityId: habit, patch: { title: 'Stretch' }, base: { title: 'Move' } },
+      { entity: 'task', entityId: 'a', patch: { completed_at: NOW } },
+    ] })
+    const items = first.events.find((e) => e.type === 'changeset')!.items
+    const prior = await reviewChangeSet(items)
+    prior.items.find((i) => i.change.patch.series_id === habit)!.checked = false
+    clock.mockReturnValue(NOW + 5000)
+    const next = await run([{ stop: 'end_turn' }], { open_proposal: items })
+    const amended = amendReview(prior, await reviewChangeSet(next.events.find((e) => e.type === 'changeset')!.items))
+    expect.soft(amended.items.find((i) => i.change.patch.series_id === habit)?.checked).toBe(false)
+    expect(amended.items.find((i) => i.change.entityId === habit)?.change).toMatchObject({
+      patch: { title: 'Stretch' }, base: { title: 'Move' },
+    })
+  } finally {
+    clock.mockRestore()
+  }
+})
+
+it('keeps review edits on a generated occurrence and its mixed series without expanding them again', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const first = await run([{ stop: 'end_turn' }], { open_proposal: [
+    { entity: 'task', entityId: habit, patch: { priority: 2 }, base: { priority: 4 } },
+    { entity: 'task', entityId: 'a', patch: { completed_at: NOW } },
+  ] })
+  const review = await reviewChangeSet(first.events.find((e) => e.type === 'changeset')!.items)
+  const moved = await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { priority: '1', due: '2026-10-16' })
+  const edited = await editReviewItem(moved, moved.items.findIndex((i) => i.change.patch.series_id === habit), { title: 'Morning walk' })
+  const next = await run([{ stop: 'end_turn' }], { open_proposal: edited.items.map((i) => i.change) })
+  const changes = next.events.find((e) => e.type === 'changeset')!.items
+  expect(changes.filter((c) => c.entity === 'habit_tally')).toHaveLength(1)
+  expect.soft(changes.find((c) => c.entityId === habit)?.patch).toMatchObject({ priority: 1, due: { date: '2026-10-16' } })
+  expect(changes.find((c) => c.patch.series_id === habit)?.patch.title).toBe('Morning walk')
+})
+
+it.each([false, true])('applies a new direct date over the generated habit date (review edit: %s)', async (edit) => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: '2026-10-12' } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const first = await run([{ stop: 'end_turn' }], { open_proposal: [{ entity: 'task', entityId: 'a', patch: { completed_at: NOW } }] })
+  const review = await reviewChangeSet(first.events.find((e) => e.type === 'changeset')!.items)
+  const prior = edit ? await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { due: '2026-10-16' }) : review
+  const args = JSON.stringify({ ids: [habit], due: { date: '2026-10-17' } })
+  const next = await run([{ stop: 'tool_use', toolCalls: [{ id: 'c', name: 'schedule_tasks', args }] }, { stop: 'end_turn' }],
+    { open_proposal: prior.items.map((i) => i.change) })
+  expect(next.seen.results[0][0].isError).toBe(false)
+  const changes = next.events.find((e) => e.type === 'changeset')!.items
+  expect(changes.find((c) => c.entityId === habit)?.patch.due).toEqual({ date: '2026-10-17' })
+  const later = await run([{ stop: 'end_turn' }], { open_proposal: changes })
+  await applyChanges(later.events.find((e) => e.type === 'changeset')!.items)
+  expect((await db.tasks.get(habit))?.due?.date).toBe('2026-10-17')
+})
+
+async function sharedHabitDates(source: string, secondDate?: string, addDates = false) {
+  const today = '2026-10-12'
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  const habit = await createTask({ title: 'Move', recurrence: 'every day', due: { date: today } })
+  await updateTask(habit, { habit: true })
+  await mutateMany([taskActivityEdit('a', activity, 'u1'), taskActivityEdit('b', activity, 'u1'),
+    ...activityEdits(habit, [{ id: activity, reverse: true }])])
+  const complete = async (entityId: string) => {
+    const open: ProposedChange[] = [{ entity: 'task', entityId, patch: { completed_at: NOW } }]
+    const direct = source === 'direct' || source === 'server-direct'
+    if (entityId === 'a' && (direct || addDates)) open.push({ entity: 'task', entityId: habit,
+      patch: { ...(direct && { due: { date: '2026-10-16' } }), ...(addDates && { start: '2026-10-14', deadline: '2026-10-18' }) },
+      base: { ...(direct && { due: { date: today } }), ...(addDates && { start: null, deadline: null }) } })
+    if (entityId === 'b' && secondDate) open.push({ entity: 'task', entityId: habit,
+      patch: { due: { date: secondDate } }, base: { due: { date: '2026-10-16' } } })
+    const turn = await run([{ stop: 'end_turn' }], { open_proposal: open })
+    const items = turn.events.find((e) => e.type === 'changeset')!.items
+    const server = items.map(({ entity, entityId, patch, base, create, linkedDates }) => ({
+      entity, entityId, patch, base, create, linkedDates: source === 'legacy' ? undefined : linkedDates,
+    }))
+    let review = await reviewChangeSet(source.startsWith('server') || source === 'legacy' ? server : items)
+    if (entityId === 'a' && !direct) {
+      review = await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { due: '2026-10-15' })
+      review = await editReviewItem(review, review.items.findIndex((i) => i.change.entityId === habit), { due: '2026-10-16' })
+    }
+    return (await applyChanges(review.items.filter((i) => i.checked).map((i) => i.change)))!.id
+  }
+  const a = await complete('a')
+  const b = await complete('b')
+  const check = async (date: string) => {
+    expect((await db.tasks.get(habit))?.due?.date).toBe(date)
+    expect(!!(await db.tasks.get(occurrenceId(habit, today)))?.completed_at).toBe(date !== today)
+  }
+  return { a, b, check, today, habit }
+}
+
+it.each(['direct', 'review', 'server', 'server-direct', 'legacy'])('keeps direct-only start and deadline with their contributor (%s)', async (source) => {
+  const { a, b, check, today, habit } = await sharedHabitDates(source, undefined, true)
+  const expectDates = async (present: boolean) => {
+    const row = await db.tasks.get(habit)
+    expect(row?.start ?? null).toBe(present ? '2026-10-14' : null)
+    expect(row?.deadline ?? null).toBe(present ? '2026-10-18' : null)
+  }
+  await expectDates(true)
+  await undoBatch(a)
+  await expectDates(false)
+  await check('2026-10-13')
+  await undoBatch(b)
+  await check(today)
+  await redoBatch(b)
+  await expectDates(false)
+  await redoBatch(a)
+  await expectDates(true)
+  await check('2026-10-16')
+})
+
+it.each([true, false])('keeps the other contributor’s reschedule across redo (older undone first: %s)', async (olderFirst) => {
+  const { a, b, check, today } = await sharedHabitDates('direct', '2026-10-17')
+  const [first, last] = olderFirst ? [a, b] : [b, a]
+  const remaining = olderFirst ? '2026-10-17' : '2026-10-16'
+  await check('2026-10-17')
+  for (let i = 0; i < 2; i++) {
+    await undoBatch(first)
+    await check(remaining)
+    await undoBatch(last)
+    await check(today)
+    await redoBatch(last)
+    await check(remaining)
+    await redoBatch(first)
+    await check('2026-10-17')
+  }
+  await undoBatch(a)
+  await undoBatch(b)
+  await redoBatch(a)
+  await undoBatch(a)
+  await check(today)
+})
+
+it.each(['direct', 'review', 'server', 'legacy'])('undoes the first contributor’s %s date without undoing the shared advance', async (source) => {
+  const { a, b, check, today } = await sharedHabitDates(source)
+  await check('2026-10-16')
+  for (const [first, last] of [[a, b], [b, a]]) {
+    await undoBatch(first)
+    await check(first === a ? '2026-10-13' : '2026-10-16')
+    await undoBatch(last)
+    await check(today)
+    await redoBatch(first)
+    await check(first === a ? '2026-10-16' : '2026-10-13')
+    await redoBatch(last)
+    await check('2026-10-16')
+  }
+})
+
+it('counts the linked serving against the proposal limit', async () => {
+  const activity = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
+  await mutateMany([taskActivityEdit('a', activity, 'u1')])
+  const items = Array.from({ length: 49 }, (_, i) => ({ title: `T${i}` }))
+  const { seen } = await run([PROPOSE,
+    { stop: 'tool_use', toolCalls: [{ id: 'c1', name: 'create_tasks', args: JSON.stringify({ items }) }] },
+    { stop: 'tool_use', toolCalls: [{ id: 'c2', name: 'complete_tasks', args: '{"ids":["a"]}' }] },
+    { stop: 'end_turn' },
+  ])
+  expect(JSON.parse(seen.results[2][0].content)).toMatchObject({ error: 'proposal_full', in_proposal: 49 })
+})
 
 describe('prompt vectors', () => {
   for (const v of promptVectors) {

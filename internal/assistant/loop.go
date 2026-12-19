@@ -136,6 +136,8 @@ type Proposed struct {
 	Patch    map[string]json.RawMessage `json:"patch"`
 	Base     map[string]json.RawMessage `json:"base,omitempty"`
 	Shared   bool                       `json:"shared,omitempty"`
+	// Empty means the check-in did not move any dates.
+	LinkedDates map[string]json.RawMessage `json:"linkedDates,omitzero"`
 }
 
 // Events receive the stream of a turn.
@@ -610,6 +612,9 @@ func (l *Loop) finalise(ctx context.Context, userID string, draft agenttools.Cha
 		}
 		p := &out[i]
 		p.Create = p.Create || c.Create
+		if c.LinkedDates != nil {
+			p.LinkedDates = c.LinkedDates
+		}
 		for f, v := range c.Patch {
 			if _, had := p.Patch[f]; !had && !p.Create {
 				if b, ok := c.Base[f]; ok {

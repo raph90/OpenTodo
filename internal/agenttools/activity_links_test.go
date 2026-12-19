@@ -102,6 +102,32 @@ func TestHabitActivityLinks(t *testing.T) {
 	}
 }
 
+func TestLinkedHabitExclusions(t *testing.T) {
+	for _, hidden := range []string{"series", "occurrence"} {
+		f := activityFixture(t)
+		f.reg.exclusions = NewExclusions(f.sync.DB())
+		f.put("u1", "project", "private", map[string]any{"name": "Private", "created_at": 1})
+		if err := f.reg.exclusions.Set(t.Context(), "u1", "private", true, nil); err != nil {
+			t.Fatal(err)
+		}
+		f.task("u1", "walk", "Walk", nil)
+		fields := map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}}
+		if hidden == "series" {
+			fields["project_id"] = "private"
+		}
+		f.task("u1", "move", "Move", fields)
+		if hidden == "occurrence" {
+			f.task("u1", opsync.OccurrenceID("move", "2026-10-12"), "Private exception", map[string]any{"project_id": "private", "series_id": "move", "occurrence_date": "2026-10-12"})
+		}
+		f.put("u1", "effect", "walk-link", map[string]any{"source_kind": "task", "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+		f.put("u1", "effect", "move-link", map[string]any{"source_kind": "habit", "source_id": "move", "target_kind": "activity", "target_id": "choc", "trigger": "check_in"})
+		plan, err := f.reg.LinkedCompletions(t.Context(), agent("u1"), ChangeSet{{Entity: "task", EntityID: "walk", Patch: opsync.Entity{"completed_at": raw(stamp())}}})
+		if err != nil || len(plan) != 1 || plan[0].Entity != "habit_tally" {
+			t.Fatalf("excluded %s: want only the task serving, got %+v, %v", hidden, plan, err)
+		}
+	}
+}
+
 func TestTaskActivityLinksShareDailyProgress(t *testing.T) {
 	f := activityFixture(t)
 	f.task("u1", "lift", "Lift", map[string]any{"habit": true, "habit_amount": 2, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
