@@ -429,6 +429,33 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5"
   await r.unmount()
 })
 
+it('breaks a stat down by calendar week, day and month, stepping between them', async () => {
+  const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(20))
+  await addStatEffect(nutrition, { kind: 'activity', id: pizza }, { trigger: '', amount: -3 })
+  await logActivity(pizza, { add: 2 }, { date: '2026-01-30' })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-part]'), 'the breakdown')
+  const name = () => q('[data-period-name]')!.textContent
+  const part = () => q('[data-period-part]')?.textContent
+  expect(name()).toBe('This week')
+  expect(part()).toBe('Pizza ×2−6')
+  expect(q('[data-period-change]')).not.toBeNull()
+  expect(q<HTMLButtonElement>('[data-period-next]')!.disabled).toBe(true)
+  await click(within(document.body).getByRole('radio', { name: 'Day' }))
+  expect(name()).toBe('Today')
+  expect(part()).toBeUndefined()
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  expect(name()).toBe('This month')
+  await click(q('[data-period-prev]')!)
+  expect(name()).toBe('January')
+  expect(part()).toBe('Pizza ×2−6')
+  expect(q<HTMLButtonElement>('[data-period-prev]')!.disabled).toBe(true)
+  await click(q('[data-period-next]')!)
+  expect(name()).toBe('This month')
+  await r.unmount()
+})
+
 it('an activity moves a stat: −3 Nutrition on Pizza, then one logged (3.4)', async () => {
   const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
   const nutrition = await createStat({ title: 'Nutrition' }, jan(20))

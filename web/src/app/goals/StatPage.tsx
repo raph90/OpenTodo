@@ -14,7 +14,8 @@ import { navigate } from '../router'
 import { GoalChart } from './GoalChart'
 import { periodName } from './MeasuresTab'
 import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffectsEditor'
-import { BreakdownLine, Members, Reading, ReadingHistory, scoreText } from './StatParts'
+import { StatBreakdown } from './StatBreakdown'
+import { Members, Reading, ReadingHistory, scoreText } from './StatParts'
 import { StatForm } from './StatForm'
 import { bandName, changeText, StatMark } from './StatsTab'
 import type { useGoalsModel } from './useGoalsModel'
@@ -93,7 +94,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
         )} />
 
       <Reading view={view} sources={sources} today={today} />
-      <BreakdownLine view={view} sources={sources} />
+      <StatBreakdown view={view} stats={stats} effects={allEffects} sources={sources} today={today} />
       {levels.length > 0 && <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
         <GoalChart chart={chart} />
       </section>}
