@@ -326,9 +326,10 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
       className="relative min-w-0 flex-1 border-s border-default"
       style={{
         height: gridHeight(pxm),
-        // Hour lines, fainter 15-minute lines, in the theme's border colour.
-        backgroundImage: 'linear-gradient(to bottom, var(--ot-border) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--ot-border) 45%, transparent) 1px, transparent 1px)',
-        backgroundSize: `100% ${60 * pxm}px, 100% ${SLOT_MINUTES * pxm}px`,
+        // Hour lines, fainter 15-minute lines, in the theme's border colour: one repeating
+        // gradient over the whole grid, not a tiled one, whose tile height a browser rounds
+        // to device pixels at a pinched scale, so the lines drifted off the hours.
+        backgroundImage: gridLines(pxm),
       }}
     >
       {/* Outside the configured hours: shaded but still usable. */}
@@ -599,3 +600,10 @@ function AllDayStrip({ day, deadlines, today, subMap, zone, onOpen, spanRows = 0
 }
 
 const NO_TASKS: readonly Task[] = []
+
+/** The grid's hour lines and fainter 15-minute lines at `pxm` pixels a minute, positioned from the top of the day. */
+export function gridLines(pxm: number): string {
+  const hour = 60 * pxm, slot = SLOT_MINUTES * pxm
+  return `repeating-linear-gradient(to bottom, var(--ot-border) 0 1px, transparent 1px ${hour}px), `
+    + `repeating-linear-gradient(to bottom, color-mix(in srgb, var(--ot-border) 45%, transparent) 0 1px, transparent 1px ${slot}px)`
+}

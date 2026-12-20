@@ -46,3 +46,13 @@ describe('the add gestures follow the live scale', () => {
     await r.unmount()
   })
 })
+
+describe('grid lines at a pinched scale', () => {
+  it('are one repeating gradient from the top of the day, with no tile to round', async () => {
+    const { gridLines } = await import('./DayColumn')
+    const lines = gridLines(0.85)
+    expect(lines).toContain('transparent 1px 51px')
+    expect(lines).toContain('transparent 1px 12.75px')
+    expect(lines.match(/repeating-linear-gradient/g)).toHaveLength(2)
+  })
+})
