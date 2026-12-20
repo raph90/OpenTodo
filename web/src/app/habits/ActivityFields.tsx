@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isOpenActivity } from '../../lib/activities'
+import { isListedActivity } from '../../lib/activities'
 import type { ActivityEdit } from '../../lib/activityLinks'
 import { t } from '../../lib/i18n'
 import { useAllTaskRows, useEffectRows } from '../../lib/localData'
@@ -7,7 +7,7 @@ import { Combobox, IconButton, Switch } from '../../ui'
 
 export function useActivityFields(source: string) {
   const [draft, setDraft] = useState<Record<string, boolean | null>>({})
-  const activities = useAllTaskRows().filter((a) => isOpenActivity(a) && !a.project_id)
+  const activities = useAllTaskRows().filter((a) => isListedActivity(a) && !a.project_id)
   const links = useEffectRows().filter((e) => !e.deleted_at && e.source_kind === 'habit' && e.source_id === source && e.target_kind === 'activity')
   const edits: ActivityEdit[] = []
   const fields = activities.map((a) => {

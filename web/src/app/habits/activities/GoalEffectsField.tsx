@@ -3,7 +3,7 @@
 // saved with the goal by saveGoalEffects.
 import { useState } from 'react'
 import { addEffect, removeEffect, updateEffect } from '../../../lib/activityActions'
-import { isOpenActivity } from '../../../lib/activities'
+import { isListedActivity } from '../../../lib/activities'
 import { t } from '../../../lib/i18n'
 import type { Effect, Task } from '../../../lib/types'
 import { Button, SignedInput, Select } from '../../../ui'
@@ -30,7 +30,7 @@ export async function saveGoalEffects(goalId: string, draft: readonly DraftEffec
 }
 
 export function GoalEffectsField({ tasks, value, onChange }: { tasks: readonly Task[]; value: readonly DraftEffect[]; onChange: (next: DraftEffect[]) => void }) {
-  const activities = tasks.filter(isOpenActivity)
+  const activities = tasks.filter(isListedActivity)
   const [pick, setPick] = useState('')
   const [amount, setAmount] = useState('')
   const n = readSigned(amount)

@@ -1,7 +1,7 @@
 // What moves a stat, edited in place on its page (OpenSpec change stats, D2, D4):
 // each effect's source, trigger and points, a measure's threshold and a daily cap.
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { isOpenActivity } from '../../lib/activities'
+import { isListedActivity } from '../../lib/activities'
 import { removeEffect } from '../../lib/activityActions'
 import { composing } from '../../lib/composeKey'
 import { isOpenHabit } from '../../lib/habits'
@@ -159,7 +159,7 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
   const { tasks, projects, labels, measures } = sources
   const options = useMemo(() => {
     const groups: { label: string; kind: Kind; rows: { id: string; title: string }[] }[] = [
-      { label: t('Activities'), kind: 'activity', rows: tasks.filter(isOpenActivity) },
+      { label: t('Activities'), kind: 'activity', rows: tasks.filter(isListedActivity) },
       { label: t('Habits'), kind: 'habit', rows: tasks.filter(isOpenHabit) },
       { label: t('Projects'), kind: 'project', rows: projects.filter((p) => !p.deleted_at).map((p) => ({ id: p.id, title: p.name })) },
       { label: t('Labels'), kind: 'label', rows: labels.filter((l) => !l.deleted_at).map((l) => ({ id: l.id, title: `#${l.name}` })) },

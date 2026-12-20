@@ -72,7 +72,7 @@ function ActivityIcon({ activity }: { activity: Task }) {
 const headerAlignment = '[&_[data-group-chevron-slot]]:hidden'
 
 function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
-  const rows = model.activities.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
+  const rows = model.logged.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
   if (rows.length === 0) return null
   return (
     <section className="mb-6" aria-label={title} data-activity-day={date}>

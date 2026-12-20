@@ -219,7 +219,10 @@ var Schema = map[string]map[string]Field{
 		// no recurrence, streak or reminders; habit_step is its usual serving.
 		// It never shows in a habit view. Not content.
 		"habit_activity": {Kind: kBool, Default: `false`},
-		"habit_value":    {Kind: kNullableNumber, Default: `null`},
+		// fork change activity-one-off: an activity logged once, with its own
+		// effects, that no list, picker or search offers again. Not content.
+		"habit_one_off": {Kind: kBool, Default: `false`},
+		"habit_value":   {Kind: kNullableNumber, Default: `null`},
 		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
 		"habit_times": {Kind: kStringList, Default: `[]`},
 		// habit-ask-amount D1: the check button asks how much instead of

@@ -77,7 +77,7 @@ func MatchActivity(name string, tasks []opsync.Entity) (match opsync.Entity, amb
 	}
 	var exact, found []opsync.Entity
 	for _, t := range tasks {
-		if !IsOpenActivity(t) {
+		if !IsListedActivity(t) {
 			continue
 		}
 		title := strings.ToLower(strings.TrimSpace(t.String("title")))

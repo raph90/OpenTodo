@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isOpenActivity } from '../../../lib/activities'
+import { isListedActivity } from '../../../lib/activities'
 import { t } from '../../../lib/i18n'
 import { useLiveTasks } from '../../../lib/liveTasks'
 import type { Task } from '../../../lib/types'
@@ -27,7 +27,7 @@ export function ActivityChips({ tasks: given, today }: { tasks?: readonly Task[]
   const [asking, setAsking] = useState<Task | null>(null)
   const live = useLiveTasks()
   const tasks = given ?? live ?? []
-  const activities = tasks.filter(isOpenActivity).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
+  const activities = tasks.filter(isListedActivity).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
   if (activities.length === 0) return null
   return (
     <section aria-label={t('Activities')} className="mb-4" data-activity-chips>

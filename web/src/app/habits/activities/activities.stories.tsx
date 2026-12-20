@@ -29,7 +29,7 @@ const effects = [effect('e1', 'takeaway', 'measure', 'spend', 14), effect('e2', 
 
 function model(list: Task[]): ActivitiesModel {
   return {
-    activities: list, tasks: list, tallies, today, yesterday: '2026-12-15', measures, goals, stats: [],
+    activities: list, logged: list, tasks: list, tallies, today, yesterday: '2026-12-15', measures, goals, stats: [],
     statGroups: () => [{ stat: null, activities: list }],
     effectsOf: (id) => effects.filter((e) => e.source_id === id),
     effectsOn: (kind, id) => effects.filter((e) => e.target_kind === kind && e.target_id === id),

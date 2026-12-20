@@ -63,7 +63,9 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
   const [setting, setSetting] = useState<{ trigger: HTMLElement | null } | null>(null)
   const { stat, summary: s, levels } = view
   const id = stat.id
-  const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id)
+  // A one-off's effect happened once: the breakdown shows it, the rules that move the stat do not (fork change activity-one-off).
+  const oneOff = new Set(sources.tasks.filter((x) => x.habit_one_off).map((x) => x.id))
+  const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id && !(e.source_kind === 'activity' && oneOff.has(e.source_id)))
   const byId = new Map(allEffects.map((e) => [e.id, e]))
   const chart = statChart(levels.map((l) => ({ date: l.date, value: l.level })), today, weeks * 7, bandBounds(stat))
   const change = changeText(s.change)

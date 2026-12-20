@@ -22,6 +22,14 @@ export function isOpenActivity(task: ActivityLike & Pick<Task, 'completed_at' | 
 }
 
 /**
+ * A live activity a list, picker or search offers: not a one-off (fork change
+ * activity-one-off), which still counts in day totals, effects and breakdowns.
+ */
+export function isListedActivity(task: ActivityLike & Pick<Task, 'completed_at' | 'deleted_at' | 'series_id' | 'habit_one_off'>): boolean {
+  return isOpenActivity(task) && !task.habit_one_off
+}
+
+/**
  * The effects that count (D3): not deleted, from a live activity. An effect of
  * a trashed activity is hidden, and comes back when the activity is restored.
  */
@@ -107,7 +115,7 @@ export type ActivityMatch = { activity: Task } | { error: 'none' } | { error: 'a
 export function matchActivity(name: string, activities: readonly Task[]): ActivityMatch {
   const q = name.trim().toLocaleLowerCase()
   if (!q) return { error: 'none' }
-  const live = activities.filter(isOpenActivity)
+  const live = activities.filter(isListedActivity)
   const exact = live.filter((a) => a.title.trim().toLocaleLowerCase() === q)
   if (exact.length === 1) return { activity: exact[0] }
   const found = exact.length > 1 ? exact : live.filter((a) => {
