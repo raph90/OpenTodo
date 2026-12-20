@@ -107,3 +107,24 @@ describe('rangeBreakdown on a composite\'s first day', () => {
   })
 })
 
+describe('rangeBreakdown of a nested composite in an earlier period', () => {
+  it('leaves out a member whose first level comes after the period', () => {
+    const gym = { id: 'g', source_kind: 'task', source_id: 'gym' } as Effect
+    const effort = (id: string, baseline: number, levels: [string, number][], parts: [string, number][] = []) => ({
+      stat: { id, kind: 'effort', baseline } as Stat, levels: levels.map(([date, level]) => ({ date, level })),
+      parts: new Map(parts.map(([date, points]) => [date, [{ effectId: 'g', points, count: 1 }]])), effects: [], summary: { level: levels.at(-1)?.[1] ?? null },
+    }) as unknown as StatView
+    const link = (source: string) => ({ id: source, source_kind: 'stat', source_id: source, target_kind: 'stat', weight: 1 }) as Effect
+    const composite = (id: string, links: Effect[], levels: [string, number][]) => ({ stat: { id, kind: 'composite', baseline: 0 } as Stat,
+      levels: levels.map(([date, level]) => ({ date, level })), parts: new Map(), effects: links, summary: { level: levels.at(-1)?.[1] ?? null } }) as unknown as StatView
+    const fit = effort('fit', 50, [['2026-12-14', 60]], [['2026-12-14', 10]])
+    const late = effort('late', 0, [['2026-12-25', 0]])
+    const inner = composite('inner', [link('fit'), link('late')], [['2026-12-14', 60], ['2026-12-25', 30]])
+    const outer = composite('outer', [link('inner')], [['2026-12-14', 60], ['2026-12-25', 30]])
+    const views = new Map([['fit', fit], ['late', late], ['inner', inner], ['outer', outer]])
+    const out = rangeBreakdown(outer, views, new Map([['g', gym]]), { start: '2026-12-14', end: '2026-12-20' }, '2026-12-26')
+    expect(out.change).toBe(10)
+    expect(out.other).toBe(0)
+  })
+})
+
