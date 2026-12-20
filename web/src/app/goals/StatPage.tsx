@@ -94,10 +94,10 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
         )} />
 
       <Reading view={view} sources={sources} today={today} />
-      <StatBreakdown view={view} stats={stats} effects={allEffects} sources={sources} today={today} />
       {levels.length > 0 && <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
         <GoalChart chart={chart} />
       </section>}
+      <StatBreakdown view={view} stats={stats} effects={allEffects} sources={sources} today={today} />
 
       {stat.kind === 'composite' && <Members view={view} stats={stats} sources={sources} effects={allEffects} />}
       {stat.kind === 'effort' && (

@@ -30,7 +30,12 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
   today: string
 }) {
   const [unit, setUnit] = useState<PeriodUnit>('week')
-  const [range, setRange] = useState(() => periodOf('week', today))
+  // An empty current week opens on the week of the latest points instead.
+  const [range, setRange] = useState(() => {
+    const now = periodOf('week', today)
+    const latest = [...view.parts.keys()].filter((d) => d <= today).sort().at(-1)
+    return latest && latest < now.start && !view.parts.get(today) ? periodOf('week', latest) : now
+  })
   const views = useMemo(() => new Map(stats.map((v) => [v.stat.id, v])), [stats])
   const byEffect = useMemo(() => new Map(effects.map((e) => [e.id, e])), [effects])
   const b = rangeBreakdown(view, views, byEffect, range, today)
@@ -40,6 +45,8 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
     const member = p.stat !== view.stat.id ? sources.stats?.find((s) => s.id === p.stat)?.title : undefined
     return { key: `${p.kind}:${p.source}:${p.stat}`, name, count: p.count, member, points: p.points }
   })
+  // A total that repeats the one line above it says nothing.
+  const lines = rows.length + (b.other ? 1 : 0) + (Math.round(b.drift) !== 0 ? 1 : 0)
   if (b.other) rows.push({ key: 'other', name: t('Other'), count: 1, member: undefined, points: b.other })
 
   return (
@@ -50,10 +57,10 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
           options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }, { id: 'month', label: t('Month') }]} />
       </div>
       <div className="surface-card p-2 sm:p-3">
-        <div className="mb-1 flex items-center gap-1">
+        <div className="mb-1 flex items-center gap-1" data-period-step>
           <Button size="sm" variant="ghost" icon="chevron-left" aria-label={t('Previous')} disabled={range.start <= first}
             onClick={() => setRange(stepPeriod(unit, range, -1))} data-period-prev />
-          <span className="flex-1 text-center text-body font-medium text-default" data-period-name>{periodName(unit, range, today)}</span>
+          <span className="min-w-24 text-center text-body font-medium text-default" data-period-name>{periodName(unit, range, today)}</span>
           <Button size="sm" variant="ghost" icon="chevron-right" aria-label={t('Next')} disabled={range.end >= today}
             onClick={() => setRange(stepPeriod(unit, range, 1))} data-period-next />
         </div>
@@ -73,10 +80,12 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
               <span className="shrink-0 tabular-nums">{signed(b.drift)}</span>
             </li>
           )}
-          <li className="flex min-h-10 items-center gap-3 px-2 font-medium" data-period-change>
-            <span className="min-w-0 flex-1 text-default">{rows.length || Math.round(b.drift) ? t('Change') : t('No change')}</span>
-            {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
-          </li>
+          {lines !== 1 && (
+            <li className="flex min-h-10 items-center gap-3 px-2 font-medium" data-period-change>
+              <span className="min-w-0 flex-1 text-default">{lines ? t('Change') : t('No change')}</span>
+              {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
+            </li>
+          )}
         </ul>
       </div>
     </section>

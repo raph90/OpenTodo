@@ -133,9 +133,10 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
     act(logActivity(found[0].id, undefined, { today: model.today }).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
     setQuery('')
   }
+  // Inset to the rows' edge, so the field and the tiles start on one line.
   const search = (
-    <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey}
-      placeholder={t('Search activities')} aria-label={t('Search activities')} enterKeyHint="done" autoComplete="off" className="mb-4" data-activity-search />
+    <div className="mb-4 px-2"><Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey}
+      placeholder={t('Search activities')} aria-label={t('Search activities')} enterKeyHint="done" autoComplete="off" data-activity-search /></div>
   )
   if (found) {
     return (

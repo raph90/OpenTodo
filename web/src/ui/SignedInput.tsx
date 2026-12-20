@@ -22,12 +22,12 @@ export const SignedInput = forwardRef<HTMLInputElement, SignedInputProps>(functi
   const negative = /^\s*[-−–]/.test(value)
   return (
     <span className={`relative inline-flex${className ? ` ${className}` : ''}`} data-signed-input>
-      <Input ref={ref} {...props} inputMode={inputMode} value={value} onChange={(e) => onValueChange(e.target.value)} className="pe-9" />
+      <Input ref={ref} {...props} inputMode={inputMode} value={value} onChange={(e) => onValueChange(e.target.value)} className="pe-9 pointer-coarse:pe-11" />
       <button type="button" tabIndex={-1} aria-label={negative ? t('Make positive') : t('Make negative')} aria-pressed={negative}
         disabled={props.disabled}
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => onValueChange(flipSign(value))}
-        className="absolute inset-y-0 inset-e-0 flex w-9 items-center justify-center rounded-e-control text-muted hover:text-default disabled:opacity-50"
+        className="absolute inset-y-0 inset-e-0 flex w-9 items-center justify-center rounded-e-control text-body font-medium text-default hover:bg-hover pointer-coarse:w-11 disabled:opacity-50"
         data-signed-toggle>±</button>
     </span>
   )
