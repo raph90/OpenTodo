@@ -172,6 +172,10 @@ describe('the page period (stat-page-periods)', () => {
     // Baseline 50, −2 on its first day: the period shows −2, not nothing.
     expect(periodChange(of('effort', [{ date: '2026-12-15', level: 48 }]), none, { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBe(-2)
   })
+  it('a period on its first day keeps its own start', () => {
+    const c = statChart([{ date: '2026-12-01', value: 50 }], '2026-12-01', 28, [], { start: '2026-12-01', end: '2026-12-31' })
+    expect([c.start, c.end, c.today]).toEqual(['2026-12-01', '2026-12-02', '2026-12-01'])
+  })
   it('an earlier period has no today on the chart', () => {
     const c = statChart(levels.map((l) => ({ date: l.date, value: l.level })), '2026-12-17', 28, [], { start: '2026-12-07', end: '2026-12-13' })
     expect([c.end, c.today]).toEqual(['2026-12-13', null])

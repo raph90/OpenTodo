@@ -328,7 +328,8 @@ export function statChart(levels: readonly GoalChartPoint[], today: string, days
   const yMax = actual.reduce((max, p) => Math.max(max, Math.ceil(p.value / 10) * 10), 100)
   return {
     // An earlier period has no today on its axis (no marker, no "Today" in its summary).
-    start: start < last ? start : addDaysISO(last, -1), end: last, today: last === today ? today : null, percent: false, milestone: false, mean: null, unit: '',
+    // A chosen period keeps its own start; on its first day the axis runs a day past it, never into the period before.
+    start: start < last ? start : window ? start : addDaysISO(last, -1), end: window && start >= last ? addDaysISO(start, 1) : last, today: last === today ? today : null, percent: false, milestone: false, mean: null, unit: '',
     yMin: 0, yMax, ticks: [...new Set([0, ...bands, yMax])], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
     status: { now: actual.at(-1)?.value ?? null, pace: null, delta: null, state: 'empty' },
   }

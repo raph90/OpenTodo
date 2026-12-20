@@ -921,3 +921,26 @@ it('allows folding and chart selection when storage refuses writes', async () =>
     await r.unmount()
   }
 })
+
+it('a composite\'s members show their own change over the chosen period, whatever their weights (stat-page-periods)', async () => {
+  const choc = await createActivity({ title: 'Eat chocolate', unit: 'g', serving: 15 })
+  const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition', baseline: 50 }, jan(20))
+  const fitness = await createStat({ title: 'Fitness', baseline: 50 }, jan(20))
+  await addStatEffect(nutrition, { kind: 'activity', id: choc }, { trigger: '', amount: -1 })
+  await addStatEffect(fitness, { kind: 'activity', id: gym }, { trigger: '', amount: 1 })
+  const health = await createStat({ title: 'Health', kind: 'composite' }, jan(20))
+  await addStatMember(health, nutrition, 35)
+  await addStatMember(health, fitness, 25)
+  // Two 15 g logs and three gym sessions today, Sunday 1 February.
+  await logActivity(choc)
+  await logActivity(choc)
+  for (let i = 0; i < 3; i++) await logActivity(gym)
+  const r = await render(<GoalsScreen tab="stats" stat={health} />)
+  const change = (id: string) => q(`[data-member="${id}"] [data-member-change]`)
+  await waitFor(() => change(nutrition)?.textContent === '−2' && change(fitness)?.textContent === '+3', 'this week\'s changes')
+  // The week before moved neither.
+  await click(q('[data-period-prev]')!)
+  await waitFor(() => change(nutrition)?.textContent === '–' && change(fitness)?.textContent === '–', 'last week\'s changes')
+  await r.unmount()
+})
