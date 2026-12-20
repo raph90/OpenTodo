@@ -57,7 +57,7 @@ export function GoalPlanPanel({ goalId }: { goalId: string }) {
       const group = chosen.key === HABITS ? t('Habits') : t('Activities')
       return planSources(tasks, goalId).filter((s) => s.group === group)
     }
-    return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }).filter((x) => plannableTask(x, goalId)).map(taskRow)
+    return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId)).map(taskRow)
   }, [chosen, tasks, goalId, projects, labels, views, today, ctx])
   const shown = query.trim() ? rows.filter((s) => match(s.title, query)) : rows
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
