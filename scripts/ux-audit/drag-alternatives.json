@@ -146,6 +146,7 @@
   ] }
  ],
  "notDrags": [
+  { "file": "web/src/ui/SignedInput.tsx", "contains": "{(e) => e.preventDefault()}", "reason": "A press on the ± button keeps the focus (and the phone keypad) in the number field while it flips the sign; nothing is dragged." },
   { "file": "web/src/app/goals/GoalChart.tsx", "contains": "{nearest}", "reason": "Moving or pressing over the goal chart only shows the tooltip of the nearest point; nothing is dragged, and each point is a button (arrow keys, Home, End, or a tap) that shows the same tooltip." },
   { "file": "web/src/app/task-list/InlineEditor.tsx", "contains": "{(e) => e.preventDefault()}", "reason": "A press on the phone editor's Save or Cancel keeps the focus (and the keyboard) in the title field until the click runs; nothing is dragged." },
   { "file": "web/src/app/shortcuts/Spotlight.tsx", "contains": "if (e.target === e.currentTarget) { e.preventDefault(); cancel() }", "reason": "A press on the spotlight's backdrop closes it; nothing is dragged." },
