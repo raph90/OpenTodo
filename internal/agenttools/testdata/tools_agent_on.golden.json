@@ -1235,6 +1235,13 @@
                   "description": "Parent task id to create a subtask; without project_id the subtask goes in the parent's project.",
                   "type": "string"
                 },
+                "plan_goal_id": {
+                  "description": "Id of the goal whose plan this task is on (its day is the due date: send due too to plan or move it); null takes it off the plan and keeps its due date.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "priority": {
                   "description": "1 is the highest, 4 the default.",
                   "maximum": 4,
@@ -1539,6 +1546,13 @@
                 "origin_url": {
                   "description": "Optional http(s) URL of the page or issue the task comes from. The server recognises GitHub, GitLab, Jira and Linear issue links (provider and id) and never opens the URL. null removes the task's origin.",
                   "maxLength": 2048,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plan_goal_id": {
+                  "description": "Id of the goal whose plan this task is on (its day is the due date: send due too to plan or move it); null takes it off the plan and keeps its due date.",
                   "type": [
                     "string",
                     "null"

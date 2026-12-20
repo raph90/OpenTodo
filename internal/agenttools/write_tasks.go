@@ -41,7 +41,7 @@ func (r *Registry) planCreateTasks(ctx context.Context, c Caller, a args, overla
 	for i, it := range list {
 		p := fmt.Sprintf("items[%d].", i)
 		if err := it.only(p, "title", "description", "project_id", "section_id", "parent_id", "priority", "due", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin", "id",
-			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "blocked_by", "location", "workspace_id", "new", "assignee", "billable", "billing_text",
+			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "plan_goal_id", "blocked_by", "location", "workspace_id", "new", "assignee", "billable", "billing_text",
 			"habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
 			return Plan{}, err
 		}
@@ -187,7 +187,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 	for i, it := range list {
 		p := fmt.Sprintf("updates[%d].", i)
 		if err := it.only(p, "id", "title", "description", "priority", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin",
-			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "blocked_by", "location", "rotation", "assignee", "billable", "billing_text",
+			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "plan_goal_id", "blocked_by", "location", "rotation", "assignee", "billable", "billing_text",
 			"request_status", "habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
 			return Plan{}, err
 		}

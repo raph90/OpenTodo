@@ -547,10 +547,13 @@ type taskOut struct {
 	BillableByProject bool `json:"billable_by_project,omitempty"`
 	// Sector is the time sector as stored (2026-W45, 2026-11, 2026-Q4) or null
 	// (OpenSpec change time-sectors); plaintext for encrypted accounts too.
-	Sector    *string      `json:"sector"`
-	BlockedBy []string     `json:"blocked_by"`
-	Blocked   bool         `json:"blocked"`
-	Location  *locationOut `json:"location"`
+	Sector *string `json:"sector"`
+	// PlanGoalID is the goal whose plan the task is on, its day the due date
+	// (fork change goal-plans D1); left out when none.
+	PlanGoalID *string      `json:"plan_goal_id,omitempty"`
+	BlockedBy  []string     `json:"blocked_by"`
+	Blocked    bool         `json:"blocked"`
+	Location   *locationOut `json:"location"`
 	// WaitingForSlot is set by today_summary only (OpenSpec change
 	// today-closed-list): true when the user's Today limit keeps the task
 	// waiting for a slot.
@@ -647,6 +650,9 @@ func (snap *snapshot) render(t opsync.Entity, loc *time.Location, today string, 
 	}
 	if sec := str(t, "sector"); sec != "" {
 		out.Sector = &sec
+	}
+	if g := str(t, "plan_goal_id"); g != "" {
+		out.PlanGoalID = &g
 	}
 	if p, ok := snap.projects[str(t, "project_id")]; ok && p.Bool("billable") {
 		out.Billable, out.BillableByProject = true, true
