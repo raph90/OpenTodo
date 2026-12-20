@@ -46,7 +46,7 @@ export function GoalPlanPanel({ goalId, endDate }: { goalId: string; endDate: st
         {groups.length === 0 && <EmptyState compact title={t('Nothing matches.')} />}
         {groups.map(({ g, rows }) => (
           <div key={g}>
-            <ListGroupHeader title={g} level={3} />
+            <ListGroupHeader title={g} level={3} className="[&_[data-group-chevron-slot]]:hidden ps-2!" />
             <ul className="space-y-0.5">{rows.map((s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />)}</ul>
           </div>
         ))}
