@@ -134,3 +134,5 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Activities in the Habits sidebar | The Habits space lists Activities under Habits | Reach Activities without the tab control | Fork proposal `stat-set-one-offs` |
 | No habit cards under Today's Habits row on a phone | The phone's Today shows only the Habits row | The cards repeated the Habits page | Fork proposal `stat-set-one-offs` |
 | Activity map shades | Each palette hue has a contrast-checked heat ramp (`--hue-heat-*`) | The least shade read as an empty day in light yellow | Fork proposal `stat-set-one-offs` |
+| Today, Calendar and Upcoming in the phone drawer | The drawer always lists them, even while the tab bar holds them | They vanished from the drawer when they were tabs | Fork proposal `drawer-nav` |
+| Pinned space switch | Tasks, Notes, Goals and Habits stay under the workspace control however far the sidebar scrolls | Changing space meant scrolling back up | Fork proposal `drawer-nav` |
