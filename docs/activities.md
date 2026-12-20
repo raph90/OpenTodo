@@ -23,7 +23,7 @@ Pick an icon and colour now or in **Edit**. **Automatic** uses the name’s firs
 
 Edit a habit. Choose **Activities at check-in → Add activity**. Reaching the full daily goal logs one usual serving. Taking back the check-in removes only that serving.
 
-Enable **Also check in this habit** to complete the day from an activity log.
+With **Also check in this habit**, two logs fill the habit once until you undo both.
 
 ## Link a task
 

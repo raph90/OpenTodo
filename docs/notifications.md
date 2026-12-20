@@ -49,7 +49,7 @@ Push needs iOS or iPadOS 16.4 or later and only works in the installed app, open
 
 ### Privacy
 
-A push message contains only an id and a time, encrypted so the push service can't read it; the title travels with it only when you turn on **Include task titles**. See [Privacy](push-notifications.md#privacy).
+A reminder push contains the reminder and task IDs, firing time and urgency, encrypted so the push service can't read them. The title travels with it only when you turn on **Include task titles**. See [Privacy](push-notifications.md#privacy).
 
 ### Language
 

@@ -84,6 +84,19 @@ async function setup() {
 }
 
 describe('service worker reminder handlers', () => {
+  it('uses urgency before a reminder syncs and keeps local urgency for older pushes', async () => {
+    const { taskId, reminderId, now } = await setup()
+    await setReminderSound(false)
+    await db.reminders.update(reminderId, { urgent: true })
+    const sw = loadWorker()
+    const base = { type: 'reminder', taskId, fireAt: now - 1000 }
+    await dispatch(sw, 'push', pushEvent({ ...base, reminderId: 'urgent', urgent: true }))
+    await dispatch(sw, 'push', pushEvent({ ...base, reminderId: 'normal', urgent: false }))
+    await dispatch(sw, 'push', pushEvent({ ...base, reminderId: 'unknown' }))
+    await dispatch(sw, 'push', pushEvent({ ...base, reminderId }))
+    expect(sw.shown.map((n) => n.options.silent)).toEqual([false, true, true, false])
+  })
+
   it('push with the app closed shows a notification titled from the local task and records it as shown', async () => {
     const { taskId, reminderId, now } = await setup()
     const sw = loadWorker()

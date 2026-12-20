@@ -33,7 +33,7 @@ export default function ProjectHabitRow({ task, project, stats, separator, slots
   const all = useLiveTasks() ?? NO_TASKS
   const today = useToday()
   const opts = useHabitOptions()
-  const mark = useMemo(() => habitTodayMark(task, all, today), [task, all, today])
+  const mark = useMemo(() => habitTodayMark(task, all, today, opts), [task, all, today, opts])
   const rows = useMemo(() => habitRowsOf(all)(task), [all, task])
   // The board's check state (HabitBoard's Day): due, kept, or later (not due today, checks in early).
   const state = checkStateOf(task, rows, today, opts)

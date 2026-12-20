@@ -8,6 +8,7 @@ import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
 import { addStatEffect, addStatHold, updateStatEffect, type StatSource } from '../../lib/statActions'
 import type { Effect, Goal, Stat, Label, Measure, Project, Task } from '../../lib/types'
+import { undoBatch } from '../../lib/undo'
 import { Button, ComboboxPanel, Icon, Input, SignedInput, Popover, Select, Tooltip, WINDOW_ABOVE } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
@@ -178,10 +179,27 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
     setThreshold('')
     setCap('')
   }
-  const remove = (e: Effect) => act(removeEffect(e.id).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
+  const [removed, setRemoved] = useState<{ label: string; undoId: string } | null>(null)
+  const remove = (e: Effect) => act(removeEffect(e.id).then((r) => {
+    if (!r) return
+    if (holding) showUndoToast(r.label, r.entry.id)
+    else setRemoved({ label: r.label, undoId: r.entry.id })
+  }))
+  function restore(undoId: string) {
+    act(undoBatch(undoId).then(() => {
+      setRemoved((current) => current?.undoId === undoId ? null : current)
+      anchor.current?.focus()
+    }))
+  }
 
   return (
     <div data-stat-effects>
+      {removed && (
+        <div className="mb-2 flex items-center gap-2 text-meta" key={removed.undoId}>
+          <span role="status">{removed.label}</span>
+          <Button type="button" size="sm" variant="secondary" autoFocus onClick={() => restore(removed.undoId)}>{t('Undo')}</Button>
+        </div>
+      )}
       {effects.length > 0 && (
         <ul className="mb-3 space-y-1">
           {effects.map((e) => {

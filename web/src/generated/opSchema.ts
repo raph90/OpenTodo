@@ -2,7 +2,7 @@
 // Declare a field in internal/sync/ops.go, then run
 // UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema
 import type {
-  Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormAccent, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Stat, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
+  ActivityRestore, Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormAccent, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Stat, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
 } from '../lib/types'
 
 /**
@@ -1808,6 +1808,8 @@ export interface HabitTallyFields {
   note?: string
   created_at?: number
   deleted_at?: number | null
+  /** Original series dates and occurrence state, stamped with a direct activity completion. */
+  activity_restore?: ActivityRestore | null
 }
 
 /**
@@ -1917,7 +1919,7 @@ export const OP_DEFAULTS = {
     completed_at: 0, daily_at: 0, monthly_at: 0, focus_date: '', focus: '', closed_at: 0, tomorrow_note: '', closed_day: '', carry_over: '', slots_date: '', slots: '', focus_slots: '',
   } satisfies Omit<Review, 'id' | '_clock'>,
   habit_tally: {
-    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null,
+    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null, activity_restore: null,
   } satisfies Omit<HabitTally, 'id' | '_clock'>,
   habit_instance: {
     series_id: '', date: null, time: '', moved_to: null, outcome: 'open', completed_at: null, created_at: 0, deleted_at: null,

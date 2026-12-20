@@ -289,6 +289,20 @@ func TestEarlyCheckIn(t *testing.T) {
 	}
 }
 
+func TestActivityRestoreDates(t *testing.T) {
+	const today = "2026-10-15"
+	tasks := rows("every day", today, nil, nil)
+	row := tasks[0]
+	row["habit_amount"] = opsync.JSONOf(3)
+	row["deadline"] = opsync.JSONOf("2026-10-20")
+	ws, _, err := PlanAmount(series, row, tasks, nil, today, 3, nil, ActivityCheckIn+"log", 1000, today)
+	var before opsync.Entity
+	if err != nil || len(ws) == 0 || json.Unmarshal(ws[0].Patch["activity_restore"], &before) != nil ||
+		!before.Bool("advanced") || dueDate(before) != today || before.String("deadline") != "2026-10-20" || string(before["record"]) != "null" {
+		t.Fatalf("unexpected restore snapshot %s, err = %v", before, err)
+	}
+}
+
 func TestEarlyAmountAndValue(t *testing.T) {
 	const today = "2026-10-15"
 	tasks := rows("every mon, fri", "2026-10-16", nil, nil)

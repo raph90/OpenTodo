@@ -36,15 +36,26 @@ func Step(t opsync.Entity) float64 {
 	return 1
 }
 
-// AmountsOf sums the live tallies of the series ids (a lineage) per day.
+// ActivityCheckIn names one contribution to the shared daily fill (offline-actions D2).
+const ActivityCheckIn = "check-in:activity:"
+
+// AmountsOf sums manual tallies and counts the largest live activity fill once.
 func AmountsOf(ids map[string]bool, tallies []opsync.Entity) map[string]float64 {
 	out := map[string]float64{}
+	fills := map[string]float64{}
 	for _, x := range tallies {
 		date := x.String("date")
 		n := x.Number("count")
 		if x.Deleted() || date == "" || !ids[x.String("series_id")] || n <= 0 {
 			continue
 		}
+		if strings.HasPrefix(x.String("device"), ActivityCheckIn) {
+			fills[date] = max(fills[date], n)
+		} else {
+			out[date] += n
+		}
+	}
+	for date, n := range fills {
 		out[date] += n
 	}
 	return out
@@ -242,7 +253,13 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 	piece := PieceFor(id, row, tasks, date)
 	tid := TallyID(piece, date, device)
 	own, mine := 0.0, false
+	var fills []opsync.Entity
+	var fill float64
 	for _, x := range tallies {
+		if !x.Deleted() && x.String("series_id") == piece && x.String("date") == date && strings.HasPrefix(x.String("device"), ActivityCheckIn) {
+			fills = append(fills, x)
+			fill = max(fill, x.Number("count"))
+		}
 		if x.String("id") == tid && !x.Deleted() {
 			own, mine = x.Number("count"), true
 		}
@@ -253,6 +270,9 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 		next = OwnForExact(others, *exact)
 	}
 	sum := others + next
+	if strings.HasPrefix(device, ActivityCheckIn) {
+		next += fill
+	}
 	w := Write{Entity: "habit_tally", ID: tid, Patch: map[string]json.RawMessage{"count": opsync.JSONOf(next)}}
 	if !mine {
 		w.Create = true
@@ -263,27 +283,40 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 	out := []Write{w}
 	// As in planAmount, corrections may reduce task progress, not other devices' manual counts.
 	if exact != nil && sum > *exact && !strings.HasPrefix(device, "check-in:") {
+		takeFill := min(sum-*exact, fill)
+		for _, x := range fills {
+			if x.Number("count") > fill-takeFill {
+				out = append(out, Write{Entity: "habit_tally", ID: x.String("id"), Patch: opsync.Entity{"count": opsync.JSONOf(fill - takeFill)}})
+			}
+		}
+		sum -= takeFill
 		for _, x := range tallies {
-			if x.Deleted() || x.String("date") != date || x.String("series_id") != piece || !strings.HasPrefix(x.String("device"), "check-in:") || x.Number("count") <= 0 {
+			if sum <= *exact {
+				break
+			}
+			if x.Deleted() || x.String("date") != date || x.String("series_id") != piece || !strings.HasPrefix(x.String("device"), "check-in:") || strings.HasPrefix(x.String("device"), ActivityCheckIn) || x.Number("count") <= 0 {
 				continue
 			}
 			take := min(sum-*exact, x.Number("count"))
 			out = append(out, Write{Entity: "habit_tally", ID: x.String("id"), Patch: opsync.Entity{"count": opsync.JSONOf(x.Number("count") - take)}})
 			sum -= take
-			if sum <= *exact {
-				break
-			}
 		}
 	}
 	done := false
 	rid := opsync.OccurrenceID(piece, date)
+	var record opsync.Entity
 	for _, t := range tasks {
-		if t.String("id") == rid && !t.Deleted() && !opsync.IsNull(t["completed_at"]) && string(t["skipped"]) != "true" {
-			done = true
+		if t.String("id") == rid && !t.Deleted() {
+			record = t
+			done = !opsync.IsNull(t["completed_at"]) && !t.Bool("skipped")
+			break
 		}
 	}
 	state := ""
 	switch {
+	case done && fill == 0 && strings.HasPrefix(device, ActivityCheckIn):
+		// A manually completed day does not belong to a later activity.
+		return nil, others, nil
 	case sum >= goal && !done:
 		state = LogDone
 	case sum < goal && done:
@@ -294,7 +327,30 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 		if err != nil && !errors.Is(err, ErrNotADay) {
 			return nil, 0, err
 		}
+		if state == LogDone && strings.HasPrefix(device, ActivityCheckIn) {
+			var completed, advanced bool
+			for _, change := range more {
+				if change.ID == rid && !opsync.IsNull(change.Patch["completed_at"]) {
+					completed = true
+				}
+				if change.ID == id && change.Patch["due"] != nil {
+					advanced = true
+				}
+			}
+			if completed {
+				w.Patch["activity_restore"] = activityRestore(row, record, advanced)
+			}
+		}
 		out = append(out, more...)
 	}
 	return out, sum, nil
+}
+
+func activityRestore(row, record opsync.Entity, advanced bool) json.RawMessage {
+	var state map[string]any
+	if record != nil {
+		state = map[string]any{"due": record["due"], "completed_at": record["completed_at"], "skipped": record.Bool("skipped"),
+			"tiny": record.Bool("tiny"), "failed": record.Bool("failed")}
+	}
+	return opsync.JSONOf(map[string]any{"advanced": advanced, "due": row["due"], "start": row["start"], "deadline": row["deadline"], "record": state})
 }

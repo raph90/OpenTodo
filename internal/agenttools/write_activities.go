@@ -266,7 +266,8 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 		cs = append(cs, ch)
 	}
 	if !hasTotal {
-		extra, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, device, map[string]bool{})
+		// Direct logs keep separate entries but share the habit's remaining amount (offline-actions D2).
+		extra, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, habits.ActivityCheckIn+ids.New(), map[string]bool{})
 		if err != nil {
 			return Plan{}, err
 		}

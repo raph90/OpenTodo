@@ -23292,6 +23292,7 @@
     "web/src/app/calendar/HideEventActions.tsx",
     "web/src/app/calendar/eventActions.ts",
     "web/src/app/focus/startFocus.ts",
+    "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/palette/routineCommand.ts",
     "web/src/app/review/CloseDay.tsx",
     "web/src/app/review/DoneForToday.tsx",

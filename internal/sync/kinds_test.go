@@ -26,6 +26,32 @@ func TestKindChecksCoverEveryKind(t *testing.T) {
 	}
 }
 
+func TestActivityRestore(t *testing.T) {
+	field, ok := Schema["habit_tally"]["activity_restore"]
+	if !ok {
+		t.Fatal("missing activity restore field")
+	}
+	const valid = `{"advanced":true,"due":{"date":"2026-10-12","time":"10:00","tz":"Europe/Rome"},"start":"someday","deadline":null,"record":null}`
+	const moved = `{"advanced":false,"due":null,"start":null,"deadline":"2026-10-20","record":{"due":null,"completed_at":null,"skipped":false,"tiny":false,"failed":false}}`
+	for _, raw := range []string{`null`, valid, moved} {
+		if err := checkKind(field.Kind, json.RawMessage(raw)); err != nil {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+	for _, raw := range []string{
+		`{}`, strings.Replace(valid, "10-12", "02-30", 1),
+		strings.Replace(valid, `"time"`, `"id"`, 1),
+		strings.Replace(moved, `"failed"`, `"title"`, 1),
+		strings.Replace(moved, `false`, `"no"`, 1),
+		strings.Replace(moved, `"skipped":false`, `"skipped":1`, 1),
+		strings.Replace(valid, `"start"`, strings.Repeat(" ", 1024)+`"start"`, 1),
+	} {
+		if checkKind(field.Kind, json.RawMessage(raw)) == nil {
+			t.Errorf("accepted %s", raw)
+		}
+	}
+}
+
 // TestCheckKindTable pins what each per-kind check accepts and the message it
 // refuses with (server-code-structure: checkKind was split into per-kind checks).
 func TestCheckKindTable(t *testing.T) {

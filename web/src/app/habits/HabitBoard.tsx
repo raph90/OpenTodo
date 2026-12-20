@@ -4,7 +4,7 @@
 // the day. Today's mark checks in as the check button does; an earlier day's mark sets
 // or clears that day; every write is the one the rows and the habit's page make.
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayCell, type HabitOptions } from '../../lib/habits'
+import { dayKey, editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayCell, type HabitOptions } from '../../lib/habits'
 import { hasInstances } from '../../lib/habitTimes'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
@@ -53,6 +53,7 @@ function Header({ days, today }: { days: readonly string[]; today: string }) {
  */
 function Day({ series, cell, today, check, goal, unit, note, instances }: { series: Task; cell: DayCell; today: string; check: CheckState; goal: number; unit?: string; note: boolean; instances: boolean }) {
   const isToday = cell.date === today
+  const key = dayKey(cell)
   const later = isToday && check === 'later'
   const ref = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState(false)
@@ -61,7 +62,7 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
   // A times-per-week habit offers today and every earlier day (fork: target-habit-log).
   const target = !!habitTarget(series)
   const active = isToday || editableDay(cell, today, target)
-  if (!active || (!target && (cell.state === 'blank' || cell.state === 'upcoming') && !later)) {
+  if (!key || !active || (!target && (cell.state === 'blank' || cell.state === 'upcoming') && !later)) {
     return <span role="img" aria-label={name} data-board-cell={cell.date} data-state={cell.state} className="flex justify-center"><span className="h-1.5 w-1.5 rounded-full bg-(--border-color-strong)" /></span>
   }
   const share = goal > 0 ? Math.min(1, (cell.amount ?? 0) / goal) : cell.share && !kept ? cell.share.done / cell.share.total : undefined
@@ -70,16 +71,16 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
     if (next) return act(checkInInstanceWithUndo(series.id, null))
     if (isToday) return act(onCheck(series, check))
     if (goal > 0) return openSetAmount(series.id, cell.date)
-    act(pickDay(series.id, cell.date, kept ? 'clear' : 'done'))
+    act(pickDay(series.id, key, kept ? 'clear' : 'done'))
   }
   // Right-click (a long press on touch): today's check-in menu, or an earlier day's Done / Tiny / Skipped / Clear (fork: habit-board-menu).
   // Today also offers Note… once the day has a record (any day of a target habit); Skip this day comes with the check-in menu (habit-skip-fixes).
   const recorded = kept || cell.state === 'skipped' || cell.state === 'failed' || cell.state === 'partial'
   const todayExtra: ActionItem[] = [
-    ...(recorded || target ? [{ kind: 'action' as const, id: 'note', label: t('Note…'), icon: 'pencil' as const, onSelect: () => openDayNote(series.id, today) }] : []),
+    ...(recorded || target ? [{ kind: 'action' as const, id: 'note', label: t('Note…'), icon: 'pencil' as const, onSelect: () => openDayNote(series.id, today, 'today') }] : []),
   ]
   const items = isToday ? [...checkInItems(series, check, today, { instances }), ...todayExtra]
-    : goal > 0 ? [] : dayMenuItems(cell, (c) => act(pickDay(series.id, cell.date, c)), () => openDayNote(series.id, cell.date))
+    : goal > 0 ? [] : dayMenuItems(cell, (c) => act(pickDay(series.id, key, c)), () => openDayNote(series.id, cell))
   const onMenu = (e: MouseEvent) => {
     if (!items.length) return
     e.preventDefault()
@@ -148,7 +149,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
         </Tooltip>
         <ActionMenu label={t('More ways to check in {title}', { title })} align="end" width="sm:w-56" groups={[{ items }]}
           trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-1 text-faint opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100" />
-        {days.map((c) => <Day key={c.date} series={series} cell={c} today={today} check={check} goal={goal} unit={series.habit_unit} note={notes.has(c.date)} instances={multi} />)}
+        {days.map((c) => <Day key={c.date} series={series} cell={c} today={today} check={check} goal={goal} unit={series.habit_unit} note={notes.has(dayKey(c) ?? '')} instances={multi} />)}
       </div>
       <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="ms-13 max-w-md pt-1" />
     </li>

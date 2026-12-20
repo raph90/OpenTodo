@@ -2,6 +2,7 @@
 // The Activities tab, an activity's page, the chip row, "Log activity…" and the
 // goal form's "From activities" (OpenSpec change activities, tasks 5.1-5.5).
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dayTotals } from '../../../lib/activities'
 import { createActivity, deleteActivity, logActivity, updateActivity } from '../../../lib/activityActions'
@@ -268,6 +269,36 @@ it('a touch context menu on plus asks for an amount without also logging on rele
   plus.dispatchEvent(new PointerEvent('pointerup', touch))
   await click(plus)
   await waitFor(() => !!q('[data-activity-amount]'), 'the amount dialog')
+  expect(await total(coffee)).toBe(0)
+  await r.unmount()
+})
+
+it.each([
+  ['row', 'title'], ['row', 'plus'], ['chip', 'title'], ['chip', 'plus'],
+])('holding the activity %s %s without a context menu only asks for an amount', async (surface, control) => {
+  const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+  const r = await render(surface === 'row' ? <HabitsScreen tab="activities" /> : <HabitsScreen />)
+  const selector = `[data-activity-${surface}="${coffee}"] [data-activity-${control === 'plus' ? 'log' : 'open'}]`
+  await waitFor(() => !!q(selector), selector)
+  const button = q(selector)!
+  const before = location.href
+  const touch = { pointerType: 'touch', bubbles: true }
+  const now = Date.now()
+  vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  try {
+    button.dispatchEvent(new PointerEvent('pointerdown', touch))
+    await act(async () => { vi.advanceTimersByTime(499) })
+    expect(q('[data-activity-amount]')).toBeNull()
+    await act(async () => { vi.advanceTimersByTime(1) })
+    expect(q('[data-activity-amount]')).not.toBeNull()
+    button.dispatchEvent(new PointerEvent('pointerup', touch))
+  } finally {
+    vi.useRealTimers()
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+  }
+  await click(button)
+  expect(document.querySelectorAll('[data-activity-amount]')).toHaveLength(1)
+  expect(location.href).toBe(before)
   expect(await total(coffee)).toBe(0)
   await r.unmount()
 })

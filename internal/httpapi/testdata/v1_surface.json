@@ -4274,6 +4274,7 @@
       "time": "string"
     },
     "habit_tally": {
+      "activity_restore": "activity_restore",
       "count": "number",
       "created_at": "number",
       "date": "date",

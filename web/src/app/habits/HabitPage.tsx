@@ -8,7 +8,7 @@
 // rows only, offline too.
 import { useMemo } from 'react'
 import { graduate, resume } from '../../lib/habitActions'
-import { habitRowsOf, habitStats, habitTarget, isGraduated, keptDays, measureUnit, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitRowsOf, habitStats, isGraduated, keptDays, measureUnit, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { useHabitsChoice } from '../../lib/habitPrefs'
 import { trackAsHabit } from '../../lib/habitPrefs'
 import { currentLocale, t } from '../../lib/i18n'
@@ -26,8 +26,8 @@ import { useToday } from '../useViews'
 import { openHabitForm } from './habitFormStore'
 import { habitFacts } from './habitRule'
 import { amountText, habitHue, measureText } from './habitText'
-import { checkStateOf, onCheck, type CheckState } from './HabitRow'
-import { checkInInstanceWithUndo, checkInWithUndo, pickDay, skipWithUndo, stepAmount } from './habitUndo'
+import { checkStateOf, onCheck, skipToday, type CheckState } from './HabitRow'
+import { checkInInstanceWithUndo, checkInWithUndo, pickDay, stepAmount } from './habitUndo'
 import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
 import { HabitYear } from './HabitYear'
 import { WeekdayChart } from './WeekdayChart'
@@ -111,7 +111,7 @@ function LogToday({ task, state, today, tally }: { task: Task; state: CheckState
       {/* "Skip", named in full in its tooltip, so the three share one line on a 360 px phone. */}
       {skip && (
         <Tooltip label={t('Skip this day')}>
-          <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => act(habitTarget(task) ? pickDay(task.id, today, 'skipped') : skipWithUndo(task.id))} data-log-skip>{t('Skip')}</Button>
+          <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => act(skipToday(task, today))} data-log-skip>{t('Skip')}</Button>
         </Tooltip>
       )}
     </div>
