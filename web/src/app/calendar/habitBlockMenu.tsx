@@ -93,7 +93,7 @@ export default function HabitBlockMenu({ task, placement, instance, at, x, y, on
         {checks.map((c) => c.kind === 'action' && (
           <MenuItem key={c.id} label={c.label} icon={c.icon} data-occurrence-action={c.id} onSelect={c.onSelect} />
         ))}
-        {note && canAct && <MenuItem label={t('Note…')} icon="pencil" data-occurrence-action="note" onSelect={() => openDayNote(task.id, today)} />}
+        {note && canAct && <MenuItem label={t('Note…')} icon="pencil" data-occurrence-action="note" onSelect={() => openDayNote(task.id, today, 'today')} />}
         <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => setPanelTaskId(task.id)} />
         {daySlots.map((x) => x.task_ids.includes(key)
           ? <MenuItem key={x.id} label={t('Take out of {slot}', { slot: slotName(x) })} icon="arrow-left" data-occurrence-action="slot-out" onSelect={() => { void runSlot(takeInstanceOutOfSlot(x.id, key)) }} />

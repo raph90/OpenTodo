@@ -6,7 +6,9 @@ import { act } from 'react'
 import { checkInInstance } from '../lib/habitInstanceActions'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { setDateTime } from '../lib/dates'
+import { refreshViewerZone, setDateTime } from '../lib/dates'
+import { platform } from '../lib/platform'
+import { checkIn } from '../lib/habitActions'
 import { habitExtraReminderId, habitReminderId } from '../lib/habitReminders'
 import { instanceId } from '../lib/habitInstances'
 import { amountsOf } from '../lib/habits'
@@ -44,6 +46,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  refreshViewerZone()
   resetPanel()
 })
 
@@ -67,6 +70,20 @@ async function open(project: string) {
 }
 
 describe('a habit in its project list', () => {
+  it('refreshes the kept mark when the viewer zone changes without a date change', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 12))
+    const zone = vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const { project, habit } = await projectWithHabit({ due: { date: '2026-10-15', time: '01:00', tz: 'UTC' } })
+    await checkIn(habit)
+    const r = await open(project)
+    await waitFor(() => !!habitRows()[0]?.dataset.kept, 'kept in New York')
+    zone.mockReturnValue('UTC')
+    await act(async () => { refreshViewerZone() })
+    expect(habitRows()[0].dataset.kept).toBeUndefined()
+    await r.unmount()
+  })
+
   it('shows once, as the habit row, with its moved entry and done record not listed', async () => {
     const { project, plain, habit } = await projectWithHabit()
     const series = await task(habit)

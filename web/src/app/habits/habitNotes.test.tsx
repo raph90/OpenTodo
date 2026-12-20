@@ -5,8 +5,10 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
-import { setDateTime } from '../../lib/dates'
-import { setDayNote, setPastDay } from '../../lib/habitActions'
+import { refreshViewerZone, setDateTime } from '../../lib/dates'
+import { platform } from '../../lib/platform'
+import { checkIn, setDayNote, setPastDay } from '../../lib/habitActions'
+import { act } from 'react'
 import { habitRowsOf, habitStats } from '../../lib/habits'
 import { occurrenceId } from '../../lib/ids'
 import { completeTask, createTask, resetDeviceId, updateTask } from '../../lib/ops'
@@ -14,11 +16,12 @@ import { undoBatch } from '../../lib/undo'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { bulkToast } from '../bulk/toastStore'
 import { resetPanel } from '../panel'
+import { noteViewOf } from '../NotesEditor'
 import { makeTaskEntry } from '../palette/index'
 import { HabitPage } from './HabitPage'
 import HabitsScreen from './HabitsScreen'
 import { closeNote } from './checkInNoteStore'
-import { dayNote } from './dayNoteStore'
+import { dayNote, openDayNote } from './dayNoteStore'
 
 const originalMedia = window.matchMedia
 
@@ -42,6 +45,8 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  refreshViewerZone()
   window.matchMedia = originalMedia
   resetPanel()
 })
@@ -118,6 +123,58 @@ describe('the "How did it go?" line', () => {
 })
 
 describe('Note on a past day', () => {
+  it('opens the thread’s 14 October note on the stored 15 October record', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 12))
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const date = '2026-10-15'
+    const id = await habit('Run', 'every day', date, { due: { date, time: '01:00', tz: 'UTC' } })
+    await checkIn(id)
+    await setDayNote(occurrenceId(id, date), 'Evening run')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector('[data-habit-group="done"] button'))
+    await click(document.querySelector<HTMLElement>('[data-habit-group="done"] button')!)
+    await waitFor(() => !!row(id)?.querySelector('[data-day="2026-10-14"]'))
+    await click(row(id)!.querySelector<HTMLElement>('[data-day="2026-10-14"]')!)
+    const note = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((x) => x.textContent?.includes('Note'))
+    await waitFor(() => !!note())
+    await click(note()!)
+    const dialog = () => document.querySelector('[data-testid="day-note"]')?.textContent
+    await waitFor(() => !!dialog()?.includes('Evening run'))
+    expect(dialog()).toContain('14 October')
+    await r.unmount()
+  })
+
+  it('keeps an explicit history date separate from today’s New York note', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 12))
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    const today = '2026-10-14'
+    const date = '2026-10-15'
+    const id = await habit('Run', 'every day', date, { due: { date, time: '01:00', tz: 'UTC' } })
+    await checkIn(id)
+    await setDayNote(occurrenceId(id, date), 'Evening run')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector('[data-habits-page]'))
+    await act(async () => { openDayNote(id, today) })
+    await waitFor(() => !!document.querySelector('[data-day-note-state]'), 'explicit day without a record')
+    await act(async () => { dayNote.set(null) })
+    await act(async () => { openDayNote(id, today, 'today') })
+    await waitFor(() => !!document.querySelector('[data-testid="day-note"]'))
+    expect(document.querySelector('[data-day-note-state]')).toBeNull()
+    expect(document.querySelector('[data-testid="day-note"]')!.textContent).toContain('14 October')
+    await waitFor(() => !!document.querySelector('[data-testid="day-note"]')?.textContent?.includes('Evening run'), 'existing note')
+    const editor = noteViewOf(document.querySelector<HTMLElement>('[data-testid="day-note"] .notes-editor[contenteditable]')!)!
+    await act(async () => {
+      editor.focus()
+      editor.dispatch(editor.state.tr.insertText('Easy ', 1))
+      editor.dom.blur()
+    })
+    await waitFor(async () => (await db.tasks.get(occurrenceId(id, date)))?.description === 'Easy Evening run', 'edited original record')
+    expect(await db.tasks.get(occurrenceId(id, today))).toBeUndefined()
+    await r.unmount()
+  })
+
   it('A note for yesterday: Note opens the day\'s note; the streak is unchanged', async () => {
     const run = await habit('Run', 'every day', '2026-11-09')
     await completeTask(run, { today: '2026-11-09' })

@@ -10,7 +10,7 @@
 // day opens Done, Tiny, Skipped and Clear (D6) through `onDay`.
 import type { ReactNode } from 'react'
 import type { DayCell, DayState } from '../../lib/habits'
-import { editableDay } from '../../lib/habits'
+import { dayKey, editableDay } from '../../lib/habits'
 import type { DayChoice } from '../../lib/habitActions'
 import { t } from '../../lib/i18n'
 import { DayMenu } from './DayMenu'
@@ -94,7 +94,7 @@ export function Thread({ days, today, onPick, onNote, notes, label, goal, unit, 
   /** Done, Tiny, Skipped or Clear chosen on a past scheduled day (D6); omitted where days are not editable (the strip). */
   onPick?: (date: string, choice: DayChoice) => void
   /** Note on a past day (habit-notes D2). */
-  onNote?: (date: string) => void
+  onNote?: (day: DayCell) => void
   /** The days with a check-in note: a small mark under the day (habit-notes D3). */
   notes?: ReadonlySet<string>
   label?: string
@@ -123,14 +123,15 @@ export function Thread({ days, today, onPick, onNote, notes, label, goal, unit, 
             className={kind === 'thin' ? 'stroke-faint' : kind === 'dotted' ? 'stroke-muted' : 'stroke-hue-solid transition-opacity duration-(--duration-moment)'} />
         ))}
         {days.map((d, i) => <Mark key={d.date} cell={d} x={x(i)} goal={goal} step={size} />)}
-        {days.map((d, i) => notes?.has(d.date) && <circle key={`n-${d.date}`} cx={x(i)} cy={size - 1.5} r={size < 24 ? 1 : 1.5} className="fill-accent" data-note-mark={d.date} />)}
+        {days.map((d, i) => notes?.has(dayKey(d) ?? '') && <circle key={`n-${d.date}`} cx={x(i)} cy={size - 1.5} r={size < 24 ? 1 : 1.5} className="fill-accent" data-note-mark={d.date} />)}
       </svg>
       <div className="absolute inset-0 flex">
         {days.map((d) => {
-          const name = threadDayLabel(d.date, d.state, !!notes?.has(d.date), goal && d.amount ? { amount: d.amount, goal, unit } : undefined, d.share)
-          const editable = !!onPick && editableDay(d, today)
+          const key = dayKey(d)
+          const name = threadDayLabel(d.date, d.state, !!key && !!notes?.has(key), goal && d.amount ? { amount: d.amount, goal, unit } : undefined, d.share)
+          const editable = !!key && !!onPick && editableDay(d, today)
           return editable ? (
-            <DayMenu key={d.date} cell={d} label={name} onPick={(c) => onPick!(d.date, c)} onNote={onNote ? () => onNote(d.date) : undefined}
+            <DayMenu key={d.date} cell={d} label={name} onPick={(c) => onPick!(key, c)} onNote={onNote ? () => onNote(d) : undefined}
               triggerClassName="h-6 w-6 rounded-chip focus-visible:outline-2 focus-visible:outline-focus" />
           ) : (
             <span key={d.date} role="img" aria-label={name} data-day={d.date} data-state={d.state} aria-current={d.today ? 'date' : undefined} style={{ width: size }} />

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from './db'
 import { logicalToday, setDayStart } from './dates'
 import { completeTask, createTask, resetDeviceId } from './ops'
-import { habitRule, habitStats, monthGrid, recordsByDate, scheduled, type DayState, type HabitOptions, type HabitStats } from './habits'
+import { habitRule, habitStats, monthGrid, recordsByDate, scheduled, threadDays, type DayState, type HabitOptions, type HabitStats } from './habits'
 import rawVectors from './habits.vectors.json'
 import { ownForExact } from './habitAmounts'
 import { occurrenceId } from './ids'
@@ -64,6 +64,23 @@ function recordRows(seriesId: string, records: Record<string, string>): Task[] {
     })
   })
 }
+
+it('uses the logical day for zoned records without shifting floating or amount dates', () => {
+  setDayStart(240)
+  try {
+    const today = '2026-10-14'
+    const [series, record] = rows('every day', '2026-10-16', { '2026-10-15': 'done' })
+    const kept = () => threadDays(series, [record], today).at(-1)?.state === 'done'
+    expect(kept()).toBe(false)
+    series.due = { date: '2026-10-16', time: '01:00', tz: 'UTC' }
+    record.due = { ...series.due, date: '2026-10-15' }
+    expect(kept()).toBe(true)
+    series.habit_amount = 2
+    expect(kept()).toBe(false)
+  } finally {
+    setDayStart(0)
+  }
+})
 
 function mustRule(text: string): Rule {
   const p = parseRule(text)

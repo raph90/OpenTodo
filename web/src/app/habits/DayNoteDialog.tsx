@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { composing } from '../../lib/composeKey'
 import { formatDate } from '../../lib/dates'
+import { habitCheckDay } from '../../lib/habitDay'
 import { measureUnit, pieceFor } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { TaskNotes } from '../task-detail/TaskDetail'
@@ -16,7 +17,7 @@ import { showUndoToast } from '../bulk/toastStore'
 import type { Task } from '../../lib/types'
 import { act } from '../actionError'
 import { useToday } from '../useViews'
-import { dayNote } from './dayNoteStore'
+import { dayNote, type DayNoteTarget } from './dayNoteStore'
 import { pickDay } from './habitUndo'
 import { useSoleHost } from './soleHost'
 
@@ -25,17 +26,19 @@ import { useSoleHost } from './soleHost'
 export function DayNoteHost() {
   const target = dayNote.use()
   const mine = useSoleHost('DayNoteHost')
-  return target && mine ? <DayNoteDialog seriesId={target.seriesId} date={target.date} onClose={() => dayNote.set(null)} /> : null
+  return target && mine ? <DayNoteDialog {...target} onClose={() => dayNote.set(null)} /> : null
 }
 
-export function DayNoteDialog({ seriesId, date, onClose }: { seriesId: string; date: string; onClose: () => void }) {
+export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, source, onClose }: DayNoteTarget & { onClose: () => void }) {
   const tasks = useLiveTasks()
   const today = useToday()
   const series = tasks?.find((x) => x.id === seriesId)
   if (!tasks || !series) return null
+  const date = source === 'today' ? habitCheckDay(series, displayDate, tasks) : occurrenceDate ?? displayDate
+  if (!date) return null
   const piece = pieceFor(series, tasks, date)
   const record = tasks.find((x) => x.id === occurrenceId(piece.id, date) && !x.deleted_at && x.completed_at)
-  const title = `${series.title || t('Untitled')} · ${formatDate(date, 'full', undefined, today)}`
+  const title = `${series.title || t('Untitled')} · ${formatDate(displayDate, 'full', undefined, today)}`
   return (
     <Dialog title={title} onClose={onClose} size="md" testId="day-note">
       {record ? (

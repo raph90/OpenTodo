@@ -77,14 +77,14 @@ func TestSchedulerRepeatsMissedOccurrences(t *testing.T) {
 		"task:water": {"title": "Water plants", "recurrence": "every day", "due": map[string]string{"date": "2026-12-01", "time": "09:00"}, "completed_at": nil, "deleted_at": nil},
 		"task:rent":  {"title": "Rent", "recurrence": "every day", "due": map[string]string{"date": "2026-12-01", "time": "09:00"}, "completed_at": nil, "deleted_at": nil},
 		// Delivered for its stored firing on the due day.
-		"reminder:r-water": {"task_id": "water", "kind": "relative", "offset_minutes": 0, "fire_at": fire, "delivered_at": fire, "dismissed_at": nil, "deleted_at": nil},
+		"reminder:r-water": {"task_id": "water", "kind": "relative", "offset_minutes": 0, "fire_at": fire, "delivered_at": fire, "dismissed_at": nil, "deleted_at": nil, "urgent": true},
 		// An absolute reminder never repeats.
 		"reminder:r-rent": {"task_id": "rent", "kind": "absolute", "fire_at": fire, "delivered_at": fire, "dismissed_at": nil, "deleted_at": nil},
 	})
 	if n, err := s.Tick(ctx); err != nil || n != 1 {
 		t.Fatalf("tick recorded %d, %v", n, err)
 	}
-	if got := f.received(); len(got) != 1 || got[0].ReminderID != "r-water" {
+	if got := f.received(); len(got) != 1 || got[0].ReminderID != "r-water" || !got[0].Urgent {
 		t.Fatalf("pushed = %+v, want r-water once", got)
 	}
 	// Delivered for today's firing: not again today.

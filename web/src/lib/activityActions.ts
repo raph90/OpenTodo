@@ -2,6 +2,7 @@
 // through the op log and works offline. A log adds to this device's own tally
 // of the day with an Undo offer; an effect is a row of its own.
 import { checkLinkedHabits } from './activityLinks'
+import { ACTIVITY_CHECK_IN } from './habits'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { applyChanges } from './habitActions'
@@ -75,7 +76,7 @@ async function logActivityNow(id: string, how: AmountChange | undefined, opts: {
   const label = 'add' in change
     ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
     : t('{title}: {amount}', { title: activity.title, amount: amountText(plan.total, unit) })
-  if ('add' in change) plan.changes.push(...await checkLinkedHabits(id, opts.date ?? today, today, opts.now ?? Date.now(), await getDeviceId()))
+  if ('add' in change) plan.changes.push(...await checkLinkedHabits(id, opts.date ?? today, today, opts.now ?? Date.now(), ACTIVITY_CHECK_IN + plan.changes[0].entityId))
   return applyChanges(plan.changes, label, { linksPlanned: true })
 }
 

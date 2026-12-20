@@ -3,7 +3,7 @@
 // step Log a habit on a device, the same writes as the server's log_habit
 // (internal/habits PlanLog). Pure functions of the local rows.
 import { localDate } from './dates'
-import { habitDays, habitGoal, habitRule, habitTarget, isOpenHabit, pieceFor, editableDay } from './habits'
+import { habitDays, habitGoal, habitRule, habitTarget, habitViewDate, isOpenHabit, pieceFor, editableDay } from './habits'
 import { lineageOf } from './lineage'
 import { occurrenceId } from './ids'
 import type { Change } from './ops'
@@ -43,7 +43,7 @@ function movedWithRecord(series: Task, record: Task): boolean {
  * when there is nothing to write (Clear on a day without a record or tallies).
  * Callers that write the tallies themselves (planAmount) pass none.
  */
-export function planPastDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string, tallies: readonly HabitTally[] = []): Change[] | null {
+export function planPastDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string | null, tallies: readonly HabitTally[] = []): Change[] | null {
   const piece = pieceFor(series, tasks, date)
   const id = occurrenceId(piece.id, date)
   const existing = tasks.find((x) => x.id === id && !x.deleted_at)
@@ -64,8 +64,14 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
     return changes.length ? changes : null
   }
   const state = { completed_at: now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny: choice === 'tiny' }
-  if (existing) return [{ entity: 'task', entityId: id, patch: state }]
-  return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today), ...state } }]
+  if (existing) {
+    // Open entries use the series time; completed ones use their own time (measureOf).
+    if (!existing.completed_at && habitViewDate(piece, date, undefined, existing.due) !== habitViewDate(piece, date)) {
+      return [{ entity: 'task', entityId: id, patch: { ...state, due: moveDates(piece, date, today ?? date).due } }]
+    }
+    return [{ entity: 'task', entityId: id, patch: state }]
+  }
+  return [{ entity: 'task', entityId: id, patch: { ...occurrenceFields(piece, date, now, today ?? date), ...state } }]
 }
 
 /** Why a log cannot be planned (the server's codes). */
@@ -95,7 +101,7 @@ export function planLog(series: Task, tasks: readonly Task[], date: string, stat
   // The current logical day can be an extra check-in even when it is off schedule.
   const extra = date === today && due && date < due && (state === 'done' || state === 'tiny')
   if (!extra) {
-    const [cell] = habitDays(series, tasks, date, date, today)
+    const [cell] = habitDays(series, tasks, date, date, today, { storedDates: true })
     if (!cell || !editableDay(cell, today, !!habitTarget(series))) return 'invalid_input'
   }
   const cs = planPastDay(series, tasks, date, state, now, today) ?? []

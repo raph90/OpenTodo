@@ -26,8 +26,7 @@ const repeatLookback = 400 * 24 * time.Hour
 // rule in some scope (missed-occurrence-reminders), or any reminder with an
 // interval (repeating-reminders). The task, the rule and the kind's guards are
 // read in Go.
-const repeatQuery = `
-SELECT f.scope_id, f.entity_id, CAST(f.value AS REAL), COALESCE(json_extract(tid.value, '$'), ''),
+const repeatQuery = firingColumns + `,
   COALESCE((SELECT CAST(x.value AS REAL) FROM scope_fields x WHERE x.scope_id = f.scope_id AND x.entity = 'reminder' AND x.entity_id = f.entity_id AND x.field = 'offset_minutes' AND x.value <> 'null'), -1e18),
   COALESCE((SELECT CAST(x.value AS REAL) FROM scope_fields x WHERE x.scope_id = f.scope_id AND x.entity = 'reminder' AND x.entity_id = f.entity_id AND x.field = 'delivered_at' AND x.value <> 'null'), 0),
   COALESCE((SELECT CAST(x.value AS REAL) FROM scope_fields x WHERE x.scope_id = f.scope_id AND x.entity = 'reminder' AND x.entity_id = f.entity_id AND x.field = 'dismissed_at' AND x.value <> 'null'), 0),
@@ -66,7 +65,7 @@ func (s *Service) repeatCandidates(ctx context.Context, nowMs int64) ([]repeatCa
 	out, err := store.AppendRows(ctx, s.db, nil, func(row store.Scanner) (c repeatCandidate, err error) {
 		var scope string
 		var fire, off, del, dis, every float64
-		err = row.Scan(&scope, &c.ID, &fire, &c.TaskID, &off, &del, &dis, &c.kind, &every)
+		err = row.Scan(&scope, &c.ID, &fire, &c.TaskID, &c.Urgent, &off, &del, &dis, &c.kind, &every)
 		c.UserID = scope[len("user:"):]
 		c.FireAt, c.delivered, c.dismissed, c.every = int64(fire), int64(del), int64(dis), int64(every)
 		c.offset = noOffset

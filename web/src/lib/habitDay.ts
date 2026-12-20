@@ -1,8 +1,7 @@
 // A day across every habit (OpenSpec change habits-complete, design D2, D9): how many
 // of the habits due on a date are kept, for the Habits screen's lead line and the
 // phone's day strip. Pure, from the device's rows, offline too.
-import { dueFromView, isZoned, localDueOf } from './dates'
-import { habitDays, habitGoal, isGraduated, type DayState, type HabitOptions } from './habits'
+import { dayKey, habitDays, habitGoal, isGraduated, type DayState, type HabitOptions } from './habits'
 import type { Task } from './types'
 
 /** A day's state that counts as due: what the person was expected to do that day. A skip is a rest, not due; a failed day is due and not kept (habit-failed). */
@@ -11,12 +10,9 @@ const DUE: ReadonlySet<DayState> = new Set(['pending', 'done', 'tiny', 'partial'
 export interface DayProgress { kept: number; due: number }
 
 /** Occurrence IDs use the series' date, not the viewer's. Amounts use the local tally day. */
-export function habitCheckDay(series: Task, today: string): string {
-  const due = series.due
-  if (!isZoned(due) || habitGoal(series)) return today
-  const local = localDueOf(due)
-  if (local.date === today) return due.date
-  return dueFromView(due, { ...local, date: today })!.date
+export function habitCheckDay(series: Task, today: string, rows: readonly Task[] = []): string | null {
+  if (habitGoal(series)) return today
+  return dayKey(habitDays(series, rows, today, today, today)[0])
 }
 
 /** The state of `date` for one habit. */
