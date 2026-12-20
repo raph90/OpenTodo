@@ -42,7 +42,7 @@ function ActivityRow({ activity, model, ask, tracking }: { activity: Task; track
   return (
     <li className="flex items-stretch gap-1 rounded-control hover:bg-hover" data-activity-row={activity.id}>
       <button type="button" {...open} data-activity-open
-        className="row-inset flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control py-2.5 text-start">
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-2.5 text-start">
         <ActivityIcon activity={activity} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
@@ -67,9 +67,10 @@ function ActivityIcon({ activity }: { activity: Task }) {
   return <span data-hue={habitHue(activity)}><HabitTile series={activity} size="sm" /></span>
 }
 
-// A heading starts at the tiles' edge, not indented past them to the names: on a phone
-// the indent read as a stray empty band down the left.
-const headerAlignment = '[&_[data-group-chevron-slot]]:hidden'
+// Activity rows have no drag handle, so neither they nor their headings keep the touch
+// screen's room before a task row (`--row-lead`): a heading starts at the tiles' edge, and
+// the tiles line up with the page title and the search field.
+const headerAlignment = '[&_[data-group-chevron-slot]]:hidden ps-2!'
 
 function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const rows = model.logged.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
@@ -82,7 +83,7 @@ function DayTotals({ title, date, model, ask }: { title: string; date: string; m
           <li key={a.id}>
             <button type="button" onClick={() => ask(a, { kind: 'total', date, total })} data-activity-total={a.id}
               aria-label={t('{title}: {amount}', { title: a.title, amount: amountText(total, a.habit_unit ?? '') })}
-              className="row-inset flex min-h-11 w-full items-center gap-3 rounded-control py-1.5 text-start text-body hover:bg-hover">
+              className="flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-1.5 text-start text-body hover:bg-hover">
               <ActivityIcon activity={a} />
               <span className="min-w-0 flex-1 truncate text-default">{tileTitle(a, '')}</span>
               <span className="shrink-0 font-medium tabular-nums text-strong">{amountText(total, a.habit_unit ?? '')}</span>
