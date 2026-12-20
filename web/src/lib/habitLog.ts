@@ -121,6 +121,8 @@ export function planUncheck(series: Task, tasks: readonly Task[], today: string,
   const id = occurrenceId(piece.id, today)
   const record = tasks.find((x) => x.id === id && !x.deleted_at)
   if (!record?.completed_at || record.skipped) return null
+  // A check-in on a goal's plan goes back to open, so the plan keeps it (fork change goal-plans D2).
+  if (record.plan_goal_id) return [{ entity: 'task', entityId: id, patch: { completed_at: null, skipped: false } }]
   const changes: Change[] = [{ entity: 'task', entityId: id, patch: { deleted_at: now } }]
   const due = series.due?.date
   if (piece.id !== series.id || !due || due <= today || !movedWithRecord(series, record)) return changes

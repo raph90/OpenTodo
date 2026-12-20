@@ -3,7 +3,7 @@ title: Goals
 summary: "Dated personal goals whose progress is derived from linked habits, projects, labels, sub-goals and optional manual metrics, with on-pace tracking, charts and optional Today and Habits trackers."
 audience: user
 section: Reference
-specs: [goal-calculation, goal-editing]
+specs: [goal-calculation, goal-editing, goal-plans]
 screens: [goals, features/goals]
 order: 52
 ---
@@ -54,6 +54,17 @@ Today counts once it has a value. This week counts once it helps: when it moves 
 - *Sleep 7.5 hours a night over 4 weeks*: by hand, per day, Average, 6.5 if nothing is logged, 4 weeks, target 7.5, start 6.5.
 
 Goals saved as **Average of entries**, **Running average** or **Daily rating** read as Average: per day or per week, averaged, empty days left out. A daily rating keeps its 0 to 10 scale; habit points no longer count. A Running average now scores its distance to the target rather than the share of weeks kept. Saving the goal's form stores the new settings.
+
+## Plan a goal
+
+A goal with an end date has a **Plan** on its page, below its breakdown: one week per row from this week to the week of the end date, with this week open and every day listed. Put the things that get you there on days:
+
+- On a wide screen, choose **Plan** in the goal's header. Drag a habit, an activity or a task from **Add to plan** onto a day, or press Enter on a row and pick the day.
+- On a phone, tap **+** beside a day and pick what to plan.
+
+A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off and a task keeps its date.
+
+An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of kept and missed, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.
 
 ## Turn Goals and stats on or off
 

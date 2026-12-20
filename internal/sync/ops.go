@@ -222,7 +222,10 @@ var Schema = map[string]map[string]Field{
 		// fork change activity-one-off: an activity logged once, with its own
 		// effects, that no list, picker or search offers again. Not content.
 		"habit_one_off": {Kind: kBool, Default: `false`},
-		"habit_value":   {Kind: kNullableNumber, Default: `null`},
+		// fork change goal-plans D1: the goal whose plan this task (or habit
+		// occurrence) is on; its day is the due date. Not content.
+		"plan_goal_id": {Kind: kNullableString, Default: `null`},
+		"habit_value":  {Kind: kNullableNumber, Default: `null`},
 		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
 		"habit_times": {Kind: kStringList, Default: `[]`},
 		// habit-ask-amount D1: the check button asks how much instead of

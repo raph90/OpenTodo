@@ -1525,6 +1525,13 @@
               "null"
             ]
           },
+          "plan_goal_id": {
+            "description": "fork change goal-plans D1: the goal whose plan this task (or habit occurrence) is on; its day is the due date. Not content.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "position": {
             "type": "number"
           },
@@ -50042,6 +50049,12 @@
                       "null"
                     ]
                   },
+                  "plan_goal_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "position": {
                     "type": "number"
                   },
@@ -50600,6 +50613,12 @@
                     ]
                   },
                   "parent_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "plan_goal_id": {
                     "type": [
                       "string",
                       "null"

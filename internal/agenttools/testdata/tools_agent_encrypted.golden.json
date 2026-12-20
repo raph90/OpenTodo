@@ -1196,6 +1196,13 @@
                   "description": "Parent task id to create a subtask; without project_id the subtask goes in the parent's project.",
                   "type": "string"
                 },
+                "plan_goal_id": {
+                  "description": "Id of the goal whose plan this task is on; its day is the due date (give due when creating a task; for an existing one set the day with schedule_tasks). null takes it off the plan and keeps its due date.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "priority": {
                   "description": "1 is the highest, 4 the default.",
                   "maximum": 4,
@@ -1456,6 +1463,13 @@
                 },
                 "location": {
                   "description": "Where the task happens: a saved location by place_id (its name, address and coordinates are copied), or a name, an address and/or lat and lon; null removes it. This account uses end-to-end encryption: ciphertext only, an enc:v1: envelope made with the account key on the user's machine (ot mcp --decrypt does it); plaintext is refused.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plan_goal_id": {
+                  "description": "Id of the goal whose plan this task is on; its day is the due date (give due when creating a task; for an existing one set the day with schedule_tasks). null takes it off the plan and keeps its due date.",
                   "type": [
                     "string",
                     "null"

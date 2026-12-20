@@ -5,7 +5,7 @@
 // the focused row checks in and Shift+Space logs the tiny version; a long press on the
 // button logs it too, and the button's menu offers both. The title opens the habit page.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { habitGoal, habitStep, habitTarget, habitViewDate, measureUnit, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitGoal, habitStep, habitTarget, habitViewDate, measureUnit, openRecordOn, threadDays, type DayCell, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { targetThread } from '../../lib/habitTargets'
 import { dayStateOf, habitCheckDay } from '../../lib/habitDay'
 import { lineageRows } from '../../lib/lineageRows'
@@ -38,7 +38,7 @@ export function checkStateOf(series: Task, rows: readonly Task[], today: string,
   if (state === 'done' || state === 'tiny') return 'kept'
   // A habit without a due date (made before habits-polish) checks in today, as completing it does;
   // an amount habit's button always adds to today (habit-targets D2).
-  return !series.due || habitViewDate(series, series.due.date, opts) <= today || habitGoal(series) > 0 || habitTarget(series) ? 'due' : 'later'
+  return !series.due || habitViewDate(series, series.due.date, opts) <= today || habitGoal(series) > 0 || habitTarget(series) || openRecordOn(series, rows, today) ? 'due' : 'later'
 }
 
 const LONG_PRESS_MS = 500

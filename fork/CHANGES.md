@@ -136,3 +136,4 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Activity map shades | Each palette hue has a contrast-checked heat ramp (`--hue-heat-*`) | The least shade read as an empty day in light yellow | Fork proposal `stat-set-one-offs` |
 | Today, Calendar and Upcoming in the phone drawer | The drawer always lists them, even while the tab bar holds them | They vanished from the drawer when they were tabs | Fork proposal `drawer-nav` |
 | Pinned space switch | Tasks, Notes, Goals and Habits stay under the workspace control however far the sidebar scrolls | Changing space meant scrolling back up | Fork proposal `drawer-nav` |
+| Goal plans | A goal with an end date has a Plan: weeks to the end date, habits, activities and tasks planned on days (tasks tagged `plan_goal_id`), kept or missed, a score per week and plan | See whether you stick to what the goal needs each week | Fork proposal `goal-plans` |

@@ -1,0 +1,1 @@
+Goal plans: a goal with an end date has a Plan on its page, its weeks to the end date with every day listed. Drag habits, activities and tasks from Add to plan onto days, or tap + on a phone, and they show on Today, the Calendar and Habits as usual. Each week and the whole plan get a score for how much of the plan you kept, also shown on the goals list.

@@ -48,6 +48,9 @@ func planningProps() map[string]any {
 			"description": "How the task's own subtasks flow: sequential offers them one at a time in list order, each after the one before; parallel offers them all together."},
 		"sector": map[string]any{"type": []string{"string", "null"}, "pattern": `^\d{4}-(W\d{2}|\d{2}|Q[1-4])$`,
 			"description": "The time sector: the period the task is planned for without a date, an ISO week (2026-W45), a month (2026-11) or a quarter (2026-Q4); null for none. Absolute only, never a word like this week. Written as sent: it does not clear the due date, send due null too if you mean that."},
+		// fork change goal-plans D1: the goal whose plan the task is on; its day is the due date.
+		"plan_goal_id": map[string]any{"type": []string{"string", "null"},
+			"description": "Id of the goal whose plan this task is on; its day is the due date (give due when creating a task; for an existing one set the day with schedule_tasks). null takes it off the plan and keeps its due date."},
 		"blocked_by": map[string]any{"type": "array", "maxItems": opsync.MaxBlockedBy, "items": map[string]any{"type": "string"},
 			"description": "Ids of tasks this one waits for (same project sharing, never itself, no cycles); an empty array removes every blocker."},
 		"location": map[string]any{"type": []string{"object", "null"}, "additionalProperties": false,
@@ -151,6 +154,18 @@ func (snap *snapshot) planningPatch(p string, it args, c Caller, patch map[strin
 			return argErr(p + "sector: must be a period YYYY-Www, YYYY-MM or YYYY-Qn (absolute, not a word like \"next week\") or null")
 		}
 		patch["sector"] = raw(sec)
+	}
+	// The goal's plan (fork change goal-plans D1): a goal id, or null or "" for none.
+	if v, ok := it["plan_goal_id"]; ok {
+		var g string
+		if string(v) != "null" && json.Unmarshal(v, &g) != nil {
+			return argErr(p + "plan_goal_id: must be a goal id or null")
+		}
+		if g == "" {
+			patch["plan_goal_id"] = nullRaw
+		} else {
+			patch["plan_goal_id"] = raw(g)
+		}
 	}
 	if v, ok := it["blocked_by"]; ok {
 		var list []string
