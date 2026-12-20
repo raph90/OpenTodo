@@ -1,0 +1,1 @@
+- **Activities on a phone.** Activity rows and their headings line up with the page title and the search field, with no empty band down the left.
