@@ -35,7 +35,7 @@ The Activities list and daily summaries SHALL show matching coloured tiles, alig
 ## MODIFIED Requirements
 
 ### Requirement: Activity amount maps
-An activity's page SHALL show square days for the current month and the last 53 weeks through today. Both maps SHALL respect the chosen start of the week. Each day SHALL show the same total as History for this activity. Larger amounts SHALL deepen the activity's colour. Days without logs SHALL stay neutral. The date and amount with its unit SHALL be available without relying on colour or a mouse. The maps SHALL work offline and converge with History and the activity's colour after sync.
+An activity's page SHALL show square days for the current month and the last 53 weeks through today. Both maps SHALL respect the chosen start of the week. Each day SHALL show the same total as History for this activity. Larger amounts SHALL deepen the activity's colour. Days without logs SHALL stay neutral. In every palette colour, in light and dark, the shades SHALL run one way in lightness, and the least SHALL have a contrast of at least 2:1 against both the page and a day without logs. The date and amount with its unit SHALL be available without relying on colour or a mouse. The maps SHALL work offline and converge with History and the activity's colour after sync.
 
 #### Scenario: Daily amounts rather than entry counts
 - **WHEN** the owner logs 10 g twice on Monday and 80 g once on Tuesday, with nothing on Wednesday in the current month
@@ -49,3 +49,7 @@ An activity's page SHALL show square days for the current month and the last 53 
 - **WHEN** the owner changes an activity's colour offline
 - **THEN** both maps immediately use the new hue for all positive totals, including past days, without changing their amounts or relative strengths
 - **AND** empty days stay neutral and other activities retain their colours
+
+#### Scenario: A small amount in yellow
+- **WHEN** a yellow activity logged its smallest amount on Monday, in the light theme
+- **THEN** Monday's square reads at 2:1 or more against both the page and an empty day
