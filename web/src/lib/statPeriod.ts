@@ -41,7 +41,15 @@ export function levelOn(levels: readonly StatLevel[], date: string): number | nu
 }
 
 /** A stat's level the day before `range`: its own, else its baseline, first reading or members' start. */
-function startLevel(view: StatView, views: ReadonlyMap<string, StatView>, range: PeriodRange, end: string, path: ReadonlySet<string>): number {
+function startLevel(view: StatView, views: ReadonlyMap<string, StatView>, range: PeriodRange, end: string, path: ReadonlySet<string>, memo: Memo): number {
+  const known = memo.starts.get(view.stat.id)
+  if (known !== undefined) return known
+  const level = startLevelOf(view, views, range, end, path, memo)
+  memo.starts.set(view.stat.id, level)
+  return level
+}
+
+function startLevelOf(view: StatView, views: ReadonlyMap<string, StatView>, range: PeriodRange, end: string, path: ReadonlySet<string>, memo: Memo): number {
   const { stat, levels } = view
   const own = levelOn(levels, addDaysISO(range.start, -1))
   if (own !== null) return own
@@ -55,10 +63,16 @@ function startLevel(view: StatView, views: ReadonlyMap<string, StatView>, range:
     return v && !inner.has(v.stat.id) && levelOn(v.levels, end) !== null && e.weight ? [{ v, weight: e.weight }] : []
   })
   const total = members.reduce((n, m) => n + m.weight, 0)
-  return total ? members.reduce((n, m) => n + m.weight * Math.min(100, startLevel(m.v, views, range, end, inner)), 0) / total : first
+  return total ? members.reduce((n, m) => n + m.weight * Math.min(100, startLevel(m.v, views, range, end, inner, memo)), 0) / total : first
 }
 
 export interface PeriodBreakdown extends Breakdown { change: number }
+
+/**
+ * One calculation's results by stat: a member shared by several composites (or reached
+ * by many paths through layers of them) is worked out once, then scaled per link.
+ */
+interface Memo { breakdowns: Map<string, PeriodBreakdown>; starts: Map<string, number> }
 
 const EMPTY: PeriodBreakdown = { parts: [], drift: 0, other: 0, change: 0 }
 
@@ -67,7 +81,19 @@ const EMPTY: PeriodBreakdown = { parts: [], drift: 0, other: 0, change: 0 }
  * (today at the latest): each action's points by source, a member's scaled by its
  * share of a composite's weights, and the drift, adding up to the change.
  */
-export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, byEffect: ReadonlyMap<string, Effect>, range: PeriodRange, today: string, path: ReadonlySet<string> = new Set()): PeriodBreakdown {
+export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, byEffect: ReadonlyMap<string, Effect>, range: PeriodRange, today: string): PeriodBreakdown {
+  return breakdownOf(view, views, byEffect, range, today, new Set(), { breakdowns: new Map(), starts: new Map() })
+}
+
+function breakdownOf(view: StatView, views: ReadonlyMap<string, StatView>, byEffect: ReadonlyMap<string, Effect>, range: PeriodRange, today: string, path: ReadonlySet<string>, memo: Memo): PeriodBreakdown {
+  const known = memo.breakdowns.get(view.stat.id)
+  if (known) return known
+  const out = computeBreakdown(view, views, byEffect, range, today, path, memo)
+  memo.breakdowns.set(view.stat.id, out)
+  return out
+}
+
+function computeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, byEffect: ReadonlyMap<string, Effect>, range: PeriodRange, today: string, path: ReadonlySet<string>, memo: Memo): PeriodBreakdown {
   const end = range.end < today ? range.end : today
   if (end < range.start) return EMPTY
   const { stat, levels } = view
@@ -93,7 +119,7 @@ export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatVi
   }
 
   if (stat.kind === 'measured') {
-    const change = last - startLevel(view, views, range, end, path)
+    const change = last - startLevel(view, views, range, end, path, memo)
     const parts = change ? [{ kind: 'measure', source: stat.measure_id ?? '', stat: stat.id, count: 1, points: change }] : []
     return { ...breakdown(change, parts, 0), change }
   }
@@ -110,12 +136,12 @@ export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatVi
   })
   const total = members.reduce((n, m) => n + m.weight, 0)
   // Without a level before the period, start where the members start, so their parts add up.
-  const prior = levelOn(levels, before) ?? (total ? members.reduce((n, m) => n + m.weight * Math.min(100, startLevel(m.v, views, range, end, inner)), 0) / total : last)
+  const prior = levelOn(levels, before) ?? (total ? members.reduce((n, m) => n + m.weight * Math.min(100, startLevel(m.v, views, range, end, inner, memo)), 0) / total : last)
   const change = last - prior
   const parts: Contribution[] = []
   let drift = 0
   for (const { v, weight, current } of members) {
-    const own = rangeBreakdown(v, views, byEffect, range, today, inner)
+    const own = breakdownOf(v, views, byEffect, range, today, inner, memo)
     const scale = weight / total * (own.change ? (Math.min(100, current) - Math.min(100, current - own.change)) / own.change : 1)
     for (const p of own.parts) parts.push({ ...p, points: scale * p.points })
     drift += scale * own.drift

@@ -128,3 +128,26 @@ describe('rangeBreakdown of a nested composite in an earlier period', () => {
   })
 })
 
+describe('rangeBreakdown through layers of shared members', () => {
+  it('works each stat out once, whatever the number of paths to it', () => {
+    const gym = { id: 'g', source_kind: 'task', source_id: 'gym' } as Effect
+    const views = new Map<string, StatView>()
+    const levels = [{ date: '2026-12-13', level: 50 }, { date: '2026-12-16', level: 60 }]
+    views.set('fit', { stat: { id: 'fit', kind: 'effort', baseline: 50 } as Stat, levels,
+      parts: new Map([['2026-12-15', [{ effectId: 'g', points: 10, count: 1 }]]]), effects: [], summary: { level: 60 } } as unknown as StatView)
+    // 30 layers of two composites, each made of both composites below: 2^30 paths to Fitness.
+    let below = ['fit', 'fit']
+    for (let layer = 0; layer < 30; layer++) {
+      const ids = [`a${layer}`, `b${layer}`]
+      for (const id of ids) {
+        const links = below.map((source, i) => ({ id: `${id}-${i}`, source_kind: 'stat', source_id: source, target_kind: 'stat', weight: 1 }) as Effect)
+        views.set(id, { stat: { id, kind: 'composite', baseline: 0 } as Stat, levels, parts: new Map(), effects: links, summary: { level: 60 } } as unknown as StatView)
+      }
+      below = ids
+    }
+    const out = rangeBreakdown(views.get('a29')!, views, new Map([['g', gym]]), { start: '2026-12-14', end: '2026-12-20' }, '2026-12-16')
+    expect(out.change).toBe(10)
+    expect(Math.round(out.parts.reduce((n, p) => n + p.points, 0))).toBe(10)
+  })
+})
+
