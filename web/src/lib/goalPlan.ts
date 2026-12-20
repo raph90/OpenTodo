@@ -105,7 +105,12 @@ export function goalPlan(endDate: string, tasks: readonly Task[], ctx: PlanConte
   let first = now <= last ? now : last
   for (const i of items) if (i.day && i.day <= addDaysISO(last, 6) && weekStartOf(i.day) < first) first = weekStartOf(i.day)
   const byDay = new Map<string, PlanItem[]>()
-  for (const i of items) if (i.day) byDay.set(i.day, [...(byDay.get(i.day) ?? []), i])
+  for (const i of items) {
+    if (!i.day) continue
+    const list = byDay.get(i.day)
+    if (list) list.push(i)
+    else byDay.set(i.day, [i])
+  }
   const weeks: PlanWeek[] = []
   for (let start = first, n = 1; start <= last; start = addDaysISO(start, 7), n++) {
     const end = addDaysISO(start, 6)

@@ -61,7 +61,7 @@ export function stripHabits(tasks: readonly Task[], today: string, opts?: HabitO
     // A target habit whose period is met rests until the next one (habit-targets D1).
     if (!kept && habitTarget(x) && state === 'rest') continue
     // A target habit is offered every day until its period is met, wherever its series stands (fork: target-habit-log).
-    if (kept || habitViewDate(x, x.due.date, opts) <= today || habitTarget(x) || openRecordOn(rowsOf(x), today)) out.push({ task: x, state, kept, skipped: false })
+    if (kept || habitViewDate(x, x.due.date, opts) <= today || habitTarget(x) || openRecordOn(x, rowsOf(x), today)) out.push({ task: x, state, kept, skipped: false })
   }
   return out.sort((a, b) => PART_ORDER(a.task) - PART_ORDER(b.task) || (a.task.due?.time ?? '99').localeCompare(b.task.due?.time ?? '99') || a.task.title.localeCompare(b.task.title))
 }

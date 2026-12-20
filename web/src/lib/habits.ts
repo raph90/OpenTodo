@@ -292,8 +292,8 @@ export function measureUnit(task: Pick<Task, 'habit_measure' | 'habit_amount' | 
  * Whether the habit has an open check-in on `date` of its own (a goal plan's extra one,
  * fork change goal-plans D2): its day is offered even when the series stands later.
  */
-export function openRecordOn(rows: readonly Task[], date: string): boolean {
-  return rows.some((r) => !!r.series_id && !r.deleted_at && !r.completed_at && (r.occurrence_date ?? r.due?.date) === date)
+export function openRecordOn(series: Pick<Task, 'id'>, rows: readonly Task[], date: string): boolean {
+  return rows.some((r) => r.series_id === series.id && !r.deleted_at && !r.completed_at && (r.occurrence_date ?? r.due?.date) === date)
 }
 
 /** The check button's step: the habit's, else 1 (in the first load, for Today's habits). */

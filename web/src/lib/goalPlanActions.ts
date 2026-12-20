@@ -7,7 +7,7 @@ import { toProposed } from './bulk'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
-import { latestOccurrence, parseRule } from './recurrence'
+import { habitRule, scheduled } from './habits'
 import { getDeviceId, planTask, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { taskActivityEdit } from './activityLinks'
@@ -109,13 +109,8 @@ async function madeByPlan(taskId: string): Promise<boolean> {
 
 /** Whether the habit schedules a check-in on `date` anyway: unplanning leaves that day's record. */
 function scheduledOn(series: Task | undefined, date: string): boolean {
-  const anchor = series?.due?.date
-  if (!series?.recurrence || !anchor) return false
-  if (date === anchor) return true
-  const parsed = parseRule(series.recurrence)
-  if (!parsed.ok || parsed.rule.afterCompletion) return false
-  // In phase with the series' own schedule (an interval counts from its due date), either side of it.
-  return date > anchor ? latestOccurrence(parsed.rule, anchor, date) === date : latestOccurrence(parsed.rule, date, anchor) === anchor
+  const rule = series ? habitRule(series) : null
+  return !!rule && !rule.afterCompletion && scheduled(rule, series?.due?.date ?? null, date)
 }
 
 /** The changes that take a planned item off its goal's plan (D2-D4). */

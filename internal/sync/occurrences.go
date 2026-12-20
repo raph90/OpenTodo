@@ -356,7 +356,15 @@ func PlanActOn(id string, row Entity, date string, action OccurrenceAction, task
 	if date == "" {
 		date = current
 	}
-	if ok, err := s.actionable(date, current, tasks, today); err != nil || !ok {
+	// An open check-in on a goal's plan is its own day, even where it moved the
+	// series past it (fork change goal-plans D2; web: seriesPlan.planActOn).
+	planned := false
+	for _, r := range RecordsOf(id, tasks) {
+		if r.ID == OccurrenceID(id, date) && IsNull(r.Task["completed_at"]) && StringOf(r.Task["plan_goal_id"]) != "" {
+			planned = true
+		}
+	}
+	if ok, err := s.actionable(date, current, tasks, today); !planned && (err != nil || !ok) {
 		if err == nil {
 			err = ErrNotAnOccurrence
 		}

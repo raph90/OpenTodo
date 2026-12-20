@@ -84,9 +84,9 @@ export function planActOn(
   const list = [...tasks]
   const current = currentOccurrence(series, rule, list, today)
   if (current === null) return null
-  // Today's open check-in on a goal's plan is the one an undated action means (fork change goal-plans D2).
+  // Today's open check-in on a goal's plan is the one an undated check-in or skip means (fork change goal-plans D2).
   const plannedToday = list.some((t) => t.id === occurrenceId(series.id, today) && !t.deleted_at && !t.completed_at && !!t.plan_goal_id && isRecordOf(series.id, t))
-  const on = date ?? (plannedToday && today < current ? today : current)
+  const on = date ?? (plannedToday && today < current && (action.kind === 'complete' || action.kind === 'skip') ? today : current)
   const recordId = occurrenceId(series.id, on)
   const existing = list.find((t) => t.id === recordId && !t.deleted_at && isRecordOf(series.id, t))
   // An open check-in on a goal's plan is its own day, even where it moved the series past it (fork change goal-plans D2).

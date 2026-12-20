@@ -101,7 +101,9 @@ export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], to
     const byGoal = new Map<string, PlanStatus[]>()
     for (const x of tasks) {
       if (!x.plan_goal_id || x.deleted_at || !ended.has(x.plan_goal_id) || !planDay(x)) continue
-      byGoal.set(x.plan_goal_id, [...(byGoal.get(x.plan_goal_id) ?? []), planStatus(x, ctx)])
+      const list = byGoal.get(x.plan_goal_id)
+      if (list) list.push(planStatus(x, ctx))
+      else byGoal.set(x.plan_goal_id, [planStatus(x, ctx)])
     }
     const out = new Map<string, number>()
     for (const [id, statuses] of byGoal) {
