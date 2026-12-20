@@ -10,7 +10,7 @@
 
 ## 3. Actions
 
-- [ ] 3.1 `web/src/lib/goalPlanActions.ts`: plan a habit check-in, an activity and a task on a day; move; remove; each one undoable batch
+- [x] 3.1 `web/src/lib/goalPlanActions.ts`: plan a habit check-in, an activity and a task on a day; move; remove; each one undoable batch
 - [ ] 3.2 Tests: each kind planned, moved and removed; undo; a planned check-in on an off-schedule day shows in Habits and on Today
 
 ## 4. Screens
