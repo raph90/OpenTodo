@@ -83,8 +83,10 @@ describe('the switch', () => {
       expect(row().className).toBe(before)
       expect(named()).toEqual([label])
     }
-    // The block that holds it keeps the scroller's scrollbar room in every space (index.css, `[data-sidebar-scroll]`).
-    expect(row().closest('[data-sidebar-scroll]')).not.toBeNull()
+    // Pinned above the scroller, so it stays in reach however far the sidebar scrolls; its row keeps
+    // the scroller's scrollbar room (index.css, `[data-space-row]`).
+    expect(row().closest('[data-sidebar-scroll]')).toBeNull()
+    expect(row().closest('[data-space-row]')).not.toBeNull()
     await r.unmount()
   })
 
