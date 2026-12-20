@@ -296,11 +296,33 @@ export function habitStep(task: Pick<Task, 'habit_step'>): number {
 
 export const ACTIVITY_CHECK_IN = 'check-in:activity:'
 
+/** Each tally list indexed once by series, so a habit reads only its own lineage's tallies. */
+const talliesBySeries = new WeakMap<object, { size: number; index: Map<string, HabitTally[]> }>()
+
+function seriesTallies(seriesIds: ReadonlySet<string>, tallies: Iterable<HabitTally> | undefined): Iterable<HabitTally> {
+  // Only a list can be indexed (it is read again); a list that grew since is indexed afresh.
+  if (!Array.isArray(tallies)) return tallies ?? []
+  let cached = talliesBySeries.get(tallies)
+  if (!cached || cached.size !== tallies.length) {
+    const index = new Map<string, HabitTally[]>()
+    for (const x of tallies as readonly HabitTally[]) {
+      const list = index.get(x.series_id)
+      if (list) list.push(x)
+      else index.set(x.series_id, [x])
+    }
+    cached = { size: tallies.length, index }
+    talliesBySeries.set(tallies, cached)
+  }
+  const out: HabitTally[] = []
+  for (const id of seriesIds) for (const x of cached.index.get(id) ?? []) out.push(x)
+  return out
+}
+
 /** Manual tallies add up. Each direct activity contribution backs the same fill (offline-actions D2). */
 export function amountsOf(seriesIds: ReadonlySet<string>, tallies: Iterable<HabitTally> | undefined): Map<string, number> {
   const out = new Map<string, number>()
   const fills = new Map<string, number>()
-  for (const x of tallies ?? []) {
+  for (const x of seriesTallies(seriesIds, tallies)) {
     if (x.deleted_at || !x.date || !seriesIds.has(x.series_id) || !(x.count > 0)) continue
     if (x.device.startsWith(ACTIVITY_CHECK_IN)) fills.set(x.date, Math.max(fills.get(x.date) ?? 0, x.count))
     else out.set(x.date, (out.get(x.date) ?? 0) + x.count)
@@ -387,12 +409,13 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions, inc
   const goal = habitGoal(series)
   if (goal) {
     // A day of an amount habit is done at its goal, partial below it (habit-targets D3).
-    for (const [d, n] of amountsOf(m.ids, opts?.tallies)) {
+    const amounts = amountsOf(m.ids, opts?.tallies)
+    for (const [d, n] of amounts) {
       const r = m.records.get(d)
       if (r === 'done' || r === 'tiny' || r === 'skipped' || r === 'failed') continue
       m.records.set(d, n >= goal ? 'done' : 'partial')
     }
-    m.amounts = amountsOf(m.ids, opts?.tallies)
+    m.amounts = amounts
   }
   return m
 }
