@@ -622,6 +622,13 @@
           "position": {
             "type": "number"
           },
+          "stat_id": {
+            "description": "The effort stat this entry sets by hand (fork change stat-set): with mode \"set\", the stat's level that day becomes value (0 to 100), and fades back to its baseline from there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "value": {
             "type": "number"
           }
@@ -1410,6 +1417,10 @@
           },
           "habit_measure": {
             "description": "habit-measure D1: a measured habit records one number a day (pages, km) as habit_value on that day's occurrence record, in habit_unit. Neither is content, like habit_amount and a tally's count.",
+            "type": "boolean"
+          },
+          "habit_one_off": {
+            "description": "fork change activity-one-off: an activity logged once, with its own effects, that no list, picker or search offers again. Not content.",
             "type": "boolean"
           },
           "habit_period": {
@@ -15555,6 +15566,7 @@
                       "mode": "example",
                       "note": "example",
                       "position": 1,
+                      "stat_id": "00000000-0000-4000-8000-000000000001",
                       "value": 1
                     }
                   ]
@@ -15604,6 +15616,7 @@
                 "mode": "example",
                 "note": "example",
                 "position": 1,
+                "stat_id": "00000000-0000-4000-8000-000000000001",
                 "value": 1
               },
               "schema": {
@@ -15643,6 +15656,12 @@
                   "position": {
                     "type": "number"
                   },
+                  "stat_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "value": {
                     "type": "number"
                   }
@@ -15667,6 +15686,7 @@
                   "mode": "example",
                   "note": "example",
                   "position": 1,
+                  "stat_id": "00000000-0000-4000-8000-000000000001",
                   "value": 1
                 },
                 "schema": {
@@ -15746,6 +15766,7 @@
                   "mode": "example",
                   "note": "example",
                   "position": 1,
+                  "stat_id": "00000000-0000-4000-8000-000000000001",
                   "value": 1
                 },
                 "schema": {
@@ -15792,6 +15813,7 @@
                 "mode": "example",
                 "note": "example",
                 "position": 1,
+                "stat_id": "00000000-0000-4000-8000-000000000001",
                 "value": 1
               },
               "schema": {
@@ -15831,6 +15853,12 @@
                   "position": {
                     "type": "number"
                   },
+                  "stat_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "value": {
                     "type": "number"
                   }
@@ -15855,6 +15883,7 @@
                   "mode": "example",
                   "note": "example",
                   "position": 1,
+                  "stat_id": "00000000-0000-4000-8000-000000000001",
                   "value": 1
                 },
                 "schema": {
@@ -49918,6 +49947,9 @@
                   "habit_measure": {
                     "type": "boolean"
                   },
+                  "habit_one_off": {
+                    "type": "boolean"
+                  },
                   "habit_period": {
                     "type": "string"
                   },
@@ -50476,6 +50508,9 @@
                     "type": "string"
                   },
                   "habit_measure": {
+                    "type": "boolean"
+                  },
+                  "habit_one_off": {
                     "type": "boolean"
                   },
                   "habit_period": {

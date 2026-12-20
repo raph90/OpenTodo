@@ -2735,6 +2735,7 @@
         "mode": "string",
         "note": "string",
         "position": "number",
+        "stat_id": "nullable_string",
         "value": "number"
       },
       "goals": {
@@ -2988,6 +2989,7 @@
         "habit_graduated_at": "nullable_number",
         "habit_icon": "string",
         "habit_measure": "bool",
+        "habit_one_off": "bool",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",
@@ -4261,6 +4263,7 @@
       "mode": "string",
       "note": "string",
       "position": "number",
+      "stat_id": "nullable_string",
       "value": "number"
     },
     "habit_instance": {
@@ -4501,6 +4504,7 @@
       "habit_graduated_at": "nullable_number",
       "habit_icon": "string",
       "habit_measure": "bool",
+      "habit_one_off": "bool",
       "habit_period": "string",
       "habit_step": "number",
       "habit_target": "number",
@@ -6018,6 +6022,7 @@
         "goal_metric_entries[].mode": "string",
         "goal_metric_entries[].note": "string",
         "goal_metric_entries[].position": "number",
+        "goal_metric_entries[].stat_id": "nullable_string",
         "goal_metric_entries[].value": "number"
       }
     },
@@ -6033,6 +6038,7 @@
         "mode": "string",
         "note": "string",
         "position": "number",
+        "stat_id": "nullable_string",
         "value": "number"
       }
     },
@@ -8239,6 +8245,7 @@
         "tasks[].habit_graduated_at": "nullable_number",
         "tasks[].habit_icon": "string",
         "tasks[].habit_measure": "bool",
+        "tasks[].habit_one_off": "bool",
         "tasks[].habit_period": "string",
         "tasks[].habit_step": "number",
         "tasks[].habit_target": "number",
@@ -8309,6 +8316,7 @@
         "habit_graduated_at": "nullable_number",
         "habit_icon": "string",
         "habit_measure": "bool",
+        "habit_one_off": "bool",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",
@@ -9240,6 +9248,7 @@
         "mode": "string?",
         "note": "string?",
         "position": "number?",
+        "stat_id": "nullable_string?",
         "value": "number?"
       },
       "response": {
@@ -9252,6 +9261,7 @@
         "mode": "string",
         "note": "string",
         "position": "number",
+        "stat_id": "nullable_string",
         "value": "number"
       }
     },
@@ -9851,6 +9861,7 @@
         "habit_graduated_at": "nullable_number?",
         "habit_icon": "string?",
         "habit_measure": "bool?",
+        "habit_one_off": "bool?",
         "habit_period": "string?",
         "habit_step": "number?",
         "habit_target": "number?",
@@ -9917,6 +9928,7 @@
         "habit_graduated_at": "nullable_number",
         "habit_icon": "string",
         "habit_measure": "bool",
+        "habit_one_off": "bool",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",
@@ -11119,6 +11131,7 @@
         "mode": "string?",
         "note": "string?",
         "position": "number?",
+        "stat_id": "nullable_string?",
         "value": "number?"
       },
       "response": {
@@ -11131,6 +11144,7 @@
         "mode": "string",
         "note": "string",
         "position": "number",
+        "stat_id": "nullable_string",
         "value": "number"
       }
     },
@@ -13472,6 +13486,7 @@
         "habit_graduated_at": "nullable_number?",
         "habit_icon": "string?",
         "habit_measure": "bool?",
+        "habit_one_off": "bool?",
         "habit_period": "string?",
         "habit_step": "number?",
         "habit_target": "number?",
@@ -13538,6 +13553,7 @@
         "habit_graduated_at": "nullable_number",
         "habit_icon": "string",
         "habit_measure": "bool",
+        "habit_one_off": "bool",
         "habit_period": "string",
         "habit_step": "number",
         "habit_target": "number",
