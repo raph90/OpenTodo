@@ -47,7 +47,15 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
   const [unit, setUnit] = useState<PeriodUnit>('week')
   const views = useMemo(() => new Map(stats.map((v) => [v.stat.id, v])), [stats])
   const byEffect = useMemo(() => new Map(effects.map((e) => [e.id, e])), [effects])
-  const of = (r: PeriodRange) => rangeBreakdown(view, views, byEffect, r, today)
+  // Each range is worked out once per render: the month view asks for the same days and weeks
+  // several times (open week, which weeks show, their rows, the footer).
+  const cache = new Map<string, PeriodBreakdown>()
+  const of = (r: PeriodRange) => {
+    const key = `${r.start}/${r.end}`
+    let b = cache.get(key)
+    if (!b) cache.set(key, (b = rangeBreakdown(view, views, byEffect, r, today)))
+    return b
+  }
   // A current week with nothing at all, not even fading, opens on the week of the latest points.
   const [range, setRange] = useState(() => {
     const now = periodOf('week', today)
