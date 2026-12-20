@@ -45,7 +45,7 @@ async function checkInChanges(series: Task, goalId: string, date: string, now: n
 }
 
 /** Put a habit's check-in, an activity or a task on `date` of a goal's plan. */
-export async function planOnDay(goalId: string, source: PlanSource, date: string, opts: { userId: string; now?: number; today?: string }): Promise<PlanResult | null> {
+export async function planOnDay(goalId: string, source: PlanSource, date: string, opts: { userId?: string; now?: number; today?: string } = {}): Promise<PlanResult | null> {
   const now = opts.now ?? Date.now()
   const today = opts.today ?? logicalToday()
   const row = await db.tasks.get(source.id)
@@ -60,7 +60,7 @@ export async function planOnDay(goalId: string, source: PlanSource, date: string
     const planned = await planTask({ title: row.title, project_id: null, due: { date } })
     const changes: Change[] = [
       { entity: 'task', entityId: planned.id, patch: { ...planned.change.patch, plan_goal_id: goalId } },
-      taskActivityEdit(planned.id, row.id, opts.userId),
+      taskActivityEdit(planned.id, row.id, opts.userId ?? (((await db.meta.get('userId'))?.value as string | undefined) ?? '')),
     ]
     const label = t('Planned {title}', { title: row.title })
     return { id: planned.id, entry: await commit(changes, label), label }

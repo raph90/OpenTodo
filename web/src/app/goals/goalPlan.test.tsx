@@ -1,0 +1,66 @@
+// @vitest-environment happy-dom
+// A goal's plan on its page (fork change goal-plans, task 4.5): weeks to the end date with
+// this week open, a day's + plans a habit's check-in, the row's menu takes it off, and a
+// goal without an end date has no plan.
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { addDaysISO, logicalToday } from '../../lib/dates'
+import { db } from '../../lib/db'
+import { createGoal } from '../../lib/goalActions'
+import { occurrenceId } from '../../lib/ids'
+import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { unplan } from '../../lib/goalPlanActions'
+import { click, render, waitFor } from '../../ui/test-utils'
+import { GoalPage } from './GoalPage'
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  await db.meta.put({ key: 'userId', value: 'u1' })
+  resetDeviceId()
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+})
+afterEach(() => { vi.unstubAllGlobals() })
+
+const q = (s: string) => document.querySelector<HTMLElement>(s)
+
+it('lists the weeks to the end date, this week open with seven days, and no score', async () => {
+  const today = logicalToday()
+  const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q('[data-goal-plan]'), 'plan')
+  const weeks = document.querySelectorAll('[data-plan-week]')
+  expect(weeks.length).toBeGreaterThanOrEqual(4)
+  expect(weeks.length).toBeLessThanOrEqual(5)
+  expect(weeks[0].querySelectorAll('[data-plan-day]')).toHaveLength(7)
+  expect(weeks[1].querySelectorAll('[data-plan-day]')).toHaveLength(0)
+  expect(q('[data-plan-score]')).toBeNull()
+  await page.unmount()
+})
+
+it('plans a habit check-in from a day\'s +, and removing it takes it off', async () => {
+  const today = logicalToday()
+  const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: today } })
+  await updateTask(gym, { habit: true })
+  const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-add="${today}"]`), 'today +')
+  await click(q(`[data-plan-add="${today}"]`)!)
+  await waitFor(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent?.includes('Gym')), 'Gym offered')
+  await click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('Gym'))!)
+  const record = occurrenceId(gym, today)
+  await waitFor(() => !!q(`[data-plan-day="${today}"] [data-plan-item="${record}"]`), 'planned')
+  expect((await db.tasks.get(record))!.plan_goal_id).toBe(id)
+  await unplan(record)
+  await waitFor(() => !q(`[data-plan-item="${record}"]`), 'removed')
+  await page.unmount()
+})
+
+it('a goal without an end date has no plan', async () => {
+  const id = await createGoal({ title: 'Sleep', start_date: null, target_date: null })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q('[data-goal-page]'), 'page')
+  expect(q('[data-goal-plan]')).toBeNull()
+  expect(q('[data-goal-plan-action]')).toBeNull()
+  await page.unmount()
+})

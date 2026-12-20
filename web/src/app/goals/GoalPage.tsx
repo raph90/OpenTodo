@@ -1,7 +1,7 @@
 // Per-goal dashboard (OpenSpec change goals): progress, pace, inline SVG chart
 // against the target line (GoalChart), weighted item breakdown, metric history + log form,
 // sub-goals, and period switcher (week, month, quarter, year, whole goal).
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
 import { goalDetail } from '../../lib/goalHistory'
 import { goalTrends } from '../../lib/trends'
@@ -18,6 +18,10 @@ import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, Segment
 import { act } from '../actionError'
 import { currentRoute, navigate } from '../router'
 import { useToday } from '../useViews'
+import { useLiveTasks } from '../../lib/liveTasks'
+import { setTaskSplit } from '../panel'
+import { GoalPlan } from './GoalPlan'
+import { useGoalPlanPanel } from './GoalPlanPanel'
 import { GoalCalculation } from './GoalCalculation'
 import { GoalTitle } from './GoalTitle'
 import { GoalChart } from './GoalChart'
@@ -46,6 +50,11 @@ export function GoalPage({ id }: { id: string }) {
   const [linkKind, setLinkKind] = useState<'habit' | 'task' | 'project' | 'label'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
+  const liveTasks = useLiveTasks()
+  const planPanel = useGoalPlanPanel(id, goal?.target_date)
+  // The Add to plan panel docks beside the page from 1024 px (goal-plans D7).
+  const planned = !!goal?.target_date
+  useEffect(() => { if (planned) return setTaskSplit(true, undefined, 'panel') }, [planned])
 
   if (!goal) {
     return (
@@ -90,6 +99,7 @@ export function GoalPage({ id }: { id: string }) {
         actions={(
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>{t('Edit')}</Button>
+            {goal.target_date && <Button size="sm" variant="ghost" aria-pressed={planPanel.open} onClick={planPanel.toggle} data-goal-plan-action>{t('Plan')}</Button>}
             {!describing && !(goal.description ?? '').trim() && (
               <Button size="sm" variant="ghost" onClick={() => setDescribing(true)} data-goal-add-description>{t('Add description')}</Button>
             )}
@@ -205,6 +215,8 @@ export function GoalPage({ id }: { id: string }) {
           <Button type="submit" size="sm" variant="secondary" disabled={!linkTarget}>{t('Link')}</Button>
         </form>
       </section>
+
+      <GoalPlan goal={goal} tasks={liveTasks ?? []} effects={model.effects} today={today} />
 
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />

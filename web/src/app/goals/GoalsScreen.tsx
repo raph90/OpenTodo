@@ -23,6 +23,8 @@ import { CategoryMenu } from '../CategoryMenu'
 import { StatForm } from './StatForm'
 import { StatPage } from './StatPage'
 import { StatsTab } from './StatsTab'
+import { usePlanScores } from './GoalPlan'
+import { useLiveTasks } from '../../lib/liveTasks'
 import { goalsTabs, selectGoalsTab, useGoalsTab } from './goalsTabs'
 
 const scoreOrder = createPersistedStore('statScoreOrder', 'ot.stats-score-order', {
@@ -51,6 +53,8 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const showStats = on && !measure && (stat || (!id && tab === 'stats'))
   const model = useGoalsModel(today, showStats ? weeks : undefined)
   const [creating, setCreating] = useState<{ tab: typeof tab } | null>(null)
+  const liveTasks = useLiveTasks()
+  const planScores = usePlanScores(model.goals, liveTasks ?? [], today)
   const [completedOpen, setCompletedOpen] = useState(false)
   if (creating && (creating.tab !== tab || id || measure || stat || !on)) setCreating(null)
   const startCreating = () => setCreating({ tab })
@@ -74,6 +78,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <span className="text-meta text-muted">{ev.onPace ? t('On pace') : t('Behind pace')}</span>
+            {planScores.has(g.id) && <span className="text-meta tabular-nums text-muted" data-goal-plan-score>{t('Plan {n}%', { n: planScores.get(g.id)! })}</span>}
             <span className="text-body font-medium tabular-nums text-strong">{pct}%</span>
             <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
           </div>
