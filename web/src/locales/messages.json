@@ -1049,6 +1049,7 @@
   ],
   "Activities": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/Sidebar.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
@@ -1980,7 +1981,8 @@
   "Amount": [
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/habits/AmountDialog.tsx",
-    "web/src/app/habits/activities/LogDialog.tsx"
+    "web/src/app/habits/activities/LogDialog.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
   "Amount ({unit})": [
     "web/src/app/habits/AmountDialog.tsx",
@@ -2085,6 +2087,9 @@
   ],
   "Animals|icon category": [
     "web/src/ui/icons/catalogue.ts"
+  ],
+  "Another": [
+    "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
   "Another answer is still being written. Wait for it or stop it first.": [
     "web/src/lib/assistant.ts",
@@ -3356,11 +3361,13 @@
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatForm.tsx",
+    "web/src/app/goals/StatSetLevel.tsx",
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
     "web/src/app/habits/activities/ActivityForm.tsx",
     "web/src/app/habits/activities/LogActivityHost.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx",
     "web/src/app/locations/LocationEditor.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/noteCommentsView.tsx",
@@ -3783,6 +3790,9 @@
   "Choose a stat": [
     "web/src/app/goals/StatParts.tsx"
   ],
+  "Choose a stat, measure or goal…": [
+    "web/src/app/habits/activities/OneOffDialog.tsx"
+  ],
   "Choose a task": [
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/focus/FocusView.tsx"
@@ -3902,8 +3912,13 @@
   ],
   "Choose today or an earlier day": [
     "web/src/app/goals/MeasurePage.tsx",
+    "web/src/app/goals/StatSetLevel.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx",
     "web/src/lib/habitReadingActions.ts"
+  ],
+  "Choose what it moved and by how much": [
+    "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
   "Choose what moves it…": [
     "web/src/app/goals/StatEffectsEditor.tsx"
@@ -5266,6 +5281,8 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
+    "web/src/app/goals/StatSetLevel.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx",
     "web/src/app/review/CloseDay.tsx",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/task-list/InlineEditor.tsx",
@@ -6859,6 +6876,9 @@
   ],
   "Enter a duration instead": [
     "web/src/app/task-detail/TimeTab.tsx"
+  ],
+  "Enter a level from 0 to 100": [
+    "web/src/app/goals/StatSetLevel.tsx"
   ],
   "Enter a link starting with http:// or https://.": [
     "web/src/lib/fields.ts"
@@ -10541,6 +10561,9 @@
   "Let’s set it up": [
     "web/src/app/Setup.tsx"
   ],
+  "Level": [
+    "web/src/app/goals/StatSetLevel.tsx"
+  ],
   "Licence": [
     "web/src/app/ThemeAbout.tsx",
     "web/src/app/themes/EditorSections.tsx"
@@ -10921,13 +10944,20 @@
   "Log": [
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/habits/activities/LogActivityHost.tsx",
-    "web/src/app/habits/activities/LogDialog.tsx"
+    "web/src/app/habits/activities/LogDialog.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
   "Log a habit": [
     "web/src/lib/rules/sentence.ts"
   ],
   "Log a number at check-in": [
     "web/src/app/habits/HabitForm.tsx"
+  ],
+  "Log a one-off": [
+    "web/src/app/habits/activities/OneOffDialog.tsx"
+  ],
+  "Log a one-off…": [
+    "web/src/app/habits/HabitsScreen.tsx"
   ],
   "Log a win": [
     "web/src/app/palette/BarParts.tsx",
@@ -10987,6 +11017,9 @@
     "web/src/app/focus/FocusParts.tsx"
   ],
   "Logged {amount} {title}": [
+    "web/src/lib/activityActions.ts"
+  ],
+  "Logged {title}": [
     "web/src/lib/activityActions.ts"
   ],
   "Logo": [
@@ -11949,7 +11982,8 @@
   "Moves": [
     "web/src/app/calendar/ReplanPreview.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx",
-    "web/src/app/habits/activities/EffectsEditor.tsx"
+    "web/src/app/habits/activities/EffectsEditor.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
   "Moves to {date}": [
     "web/src/app/review/CarryOver.tsx"
@@ -11998,6 +12032,7 @@
     "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/goals/StatForm.tsx",
     "web/src/app/habits/activities/ActivityForm.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx",
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/profile/ProfileSection.tsx",
     "web/src/app/routines/RoutineEditor.tsx",
@@ -12016,6 +12051,9 @@
   ],
   "Name changed": [
     "web/src/app/auditFormat.ts"
+  ],
+  "Name it": [
+    "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
   "Name of the saved location": [
     "web/src/app/locations/LocationEditor.tsx"
@@ -16425,6 +16463,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/habits/activities/OneOffDialog.tsx",
     "web/src/app/routines/wordPicker.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx",
     "web/src/page/FormPageScreen.tsx"
@@ -18098,6 +18137,7 @@
   ],
   "Set": [
     "web/src/app/goals/MeasurePage.tsx",
+    "web/src/app/goals/StatSetLevel.tsx",
     "web/src/app/review/BentoSlots.tsx"
   ],
   "Set a date": [
@@ -18147,6 +18187,9 @@
   "Set by an OPENTODO_OIDC_* environment variable": [
     "web/src/app/SsoPanel.tsx"
   ],
+  "Set by hand": [
+    "web/src/app/goals/StatEffectsEditor.tsx"
+  ],
   "Set by the workspace owner": [
     "web/src/app/FeaturesSettings.tsx"
   ],
@@ -18168,6 +18211,12 @@
   "Set it up in the assistant settings.": [
     "web/src/app/assistant/AskEntry.tsx"
   ],
+  "Set level": [
+    "web/src/app/goals/StatSetLevel.tsx"
+  ],
+  "Set level…": [
+    "web/src/app/goals/StatPage.tsx"
+  ],
   "Set new password": [
     "web/src/app/ResetScreen.tsx"
   ],
@@ -18185,6 +18234,12 @@
   ],
   "Set the deadline of {title}": [
     "web/src/app/palette/registry.ts"
+  ],
+  "Set the level": [
+    "web/src/lib/statActions.ts"
+  ],
+  "Set the level to {level}": [
+    "web/src/app/goals/StatSetLevel.tsx"
   ],
   "Set the location of {title}": [
     "web/src/app/palette/registry.ts"
@@ -24361,6 +24416,9 @@
   "What it does": [
     "web/src/app/routines/Starters.tsx"
   ],
+  "What it moved": [
+    "web/src/app/habits/activities/OneOffDialog.tsx"
+  ],
   "What keeps slipping?": [
     "web/src/app/review/StatsView.tsx"
   ],
@@ -24768,6 +24826,7 @@
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/auditFormat.ts",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/notes/NoteSearchField.tsx",

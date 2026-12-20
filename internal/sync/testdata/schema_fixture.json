@@ -139,6 +139,7 @@
       "mode",
       "note",
       "position",
+      "stat_id",
       "value"
     ],
     "habit_instance": [
@@ -379,6 +380,7 @@
       "habit_graduated_at",
       "habit_icon",
       "habit_measure",
+      "habit_one_off",
       "habit_period",
       "habit_step",
       "habit_target",

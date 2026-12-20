@@ -111,11 +111,16 @@ function computeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, 
       for (const p of list) {
         const e = byEffect.get(p.effectId)
         if (!e) continue
-        actions.push({ source: e.source_id, kind: e.source_kind, stat: stat.id, points: p.points, count: p.count })
+        // A done rule's half points on a tiny day say tiny, not done.
+        const trigger = p.trigger ?? e.trigger
+        actions.push({ source: e.source_id, kind: e.source_kind, stat: stat.id, points: p.points, count: p.count, ...(trigger ? { trigger } : {}) })
         points += p.points
       }
     }
-    return { ...breakdown(change, actions, change - points), change }
+    // A level set by hand is its own row (fork change stat-set), not fading.
+    const set = levels.reduce((sum, l) => (l.set !== undefined && l.date >= range.start && l.date <= end ? sum + l.set : sum), 0)
+    if (set) actions.push({ source: stat.id, kind: 'set', stat: stat.id, points: set, count: levels.filter((l) => l.set !== undefined && l.date >= range.start && l.date <= end).length })
+    return { ...breakdown(change, actions, change - points - set), change }
   }
 
   if (stat.kind === 'measured') {

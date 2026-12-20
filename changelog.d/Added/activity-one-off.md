@@ -1,0 +1,1 @@
+Activities: **Log a one-off…** records something that happened once, on the day you pick, with what it moved (stats, running totals, goals). It counts in the day's totals and a stat's breakdown but never shows in your activities list or pickers.

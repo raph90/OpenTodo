@@ -17,7 +17,6 @@ import { BulkActionsMenu, ListReorderContext, SelectionBar } from '../../app/bul
 import { TodayAgenda } from '../../app/calendar/TodayAgenda'
 import { UpcomingEventsNote } from '../../app/calendar/UpcomingAgenda'
 import { CloseDayRow } from '../../app/CloseDayRow'
-import { TodayStrip } from '../../app/habits/TodayStrip'
 import { TodayHabitsRow } from '../components/TodayHabitsRow'
 import { LinkedRefs } from '../../app/Markdown'
 import { ProjectHeader } from '../../app/ProjectHeader'
@@ -127,13 +126,8 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
               group.scrollIntoView({ behavior: 'smooth', block: 'start' })
             }} />}
           {agenda.toggle && <TodayAgenda cal={agenda.cal} today={today} zone={m.zone} />}
-          {m.todayHabits && (
-            // The phone's summary replaces the deck's own Habits link and count.
-            <div className="[&_:has(>[data-strip-habits])]:hidden">
-              <TodayHabitsRow tasks={m.allTasks} projects={m.projects} today={today} />
-              <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />
-            </div>
-          )}
+          {/* One Habits row on a phone, no cards: it opens the Habits screen. */}
+          {m.todayHabits && <TodayHabitsRow tasks={m.allTasks} projects={m.projects} today={today} />}
 
           {/* Close ends the selection whole (phone-lists "Selecting tasks"): nothing stays ticked behind rows that show their checks again. */}
           <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked} row={{ ...s.menuItems, expandedId: s.expandedId }}

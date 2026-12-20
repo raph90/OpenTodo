@@ -6,13 +6,8 @@ import { t } from '../../../lib/i18n'
 import { ListGroupHeader, type HueName } from '../../../ui'
 import { ChartTooltip, Heatmap, useChartGrid, type HeatDay } from '../../review/charts'
 
-const shades = [
-  'bg-sunken',
-  'bg-[color-mix(in_oklab,var(--hue-solid)_25%,var(--hue-soft))]',
-  'bg-[color-mix(in_oklab,var(--hue-solid)_50%,var(--hue-soft))]',
-  'bg-[color-mix(in_oklab,var(--hue-solid)_75%,var(--hue-soft))]',
-  'bg-hue-solid',
-]
+// The hue's contrast-checked heat ramp (index.css --hue-heat-*): the least amount still reads against an empty day.
+const shades = ['bg-sunken', 'bg-hue-heat-1', 'bg-hue-heat-2', 'bg-hue-heat-3', 'bg-hue-heat-4']
 
 export function ActivityMaps({ today, totals, unit, hue }: {
   hue: HueName

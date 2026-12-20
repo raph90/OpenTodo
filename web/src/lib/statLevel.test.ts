@@ -60,7 +60,8 @@ function dataOf(v: (typeof vectors.points)[number] & Record<string, unknown>) {
 describe('stats vectors', () => {
   for (const v of vectors.levels) {
     it(`levels: ${v.name}`, () => {
-      const got = new Map(statLevels({ baseline: v.baseline, lasts: v.lasts }, v.from, v.today, new Map(Object.entries(v.points))).map((l) => [l.date, l.level]))
+      const sets = 'sets' in v && v.sets ? new Map(Object.entries(v.sets as Record<string, number>)) : undefined
+      const got = new Map(statLevels({ baseline: v.baseline, lasts: v.lasts }, v.from, v.today, new Map(Object.entries(v.points)), sets).map((l) => [l.date, l.level]))
       for (const [d, want] of Object.entries(v.levels)) expect(got.get(d)).toBeCloseTo(want, 6)
     })
   }

@@ -3,7 +3,7 @@
 // saved with the goal by saveGoalEffects.
 import { useState } from 'react'
 import { addEffect, removeEffect, updateEffect } from '../../../lib/activityActions'
-import { isOpenActivity } from '../../../lib/activities'
+import { isListedActivity, isOpenActivity } from '../../../lib/activities'
 import { t } from '../../../lib/i18n'
 import type { Effect, Task } from '../../../lib/types'
 import { Button, SignedInput, Select } from '../../../ui'
@@ -30,7 +30,7 @@ export async function saveGoalEffects(goalId: string, draft: readonly DraftEffec
 }
 
 export function GoalEffectsField({ tasks, value, onChange }: { tasks: readonly Task[]; value: readonly DraftEffect[]; onChange: (next: DraftEffect[]) => void }) {
-  const activities = tasks.filter(isOpenActivity)
+  const activities = tasks.filter(isListedActivity)
   const [pick, setPick] = useState('')
   const [amount, setAmount] = useState('')
   const n = readSigned(amount)
@@ -40,7 +40,8 @@ export function GoalEffectsField({ tasks, value, onChange }: { tasks: readonly T
       {value.length > 0 && (
         <ul className="mb-2 space-y-1">
           {value.map((d, i) => {
-            const name = activities.find((a) => a.id === d.activityId)?.title ?? t('Deleted')
+            // Names come from every live activity, a one-off included; only the picker leaves one-offs out.
+            const name = tasks.find((a) => a.id === d.activityId && isOpenActivity(a))?.title ?? t('Deleted')
             return (
               <li key={d.id ?? `new-${i}`} className="flex items-center gap-2 text-meta" data-goal-effect={d.activityId}>
                 <span className="min-w-0 flex-1 truncate text-default">{name}</span>

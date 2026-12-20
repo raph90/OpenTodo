@@ -95,3 +95,15 @@ export async function setStatMemberWeight(id: string, weight: number) {
   if (!Number.isFinite(weight) || weight <= 0) throw new Error(t('Enter a positive weight'))
   await mutateMany([{ entity: 'effect', entityId: id, patch: { weight } }])
 }
+
+/**
+ * Set an effort stat's level by hand on a day (fork change stat-set): an entry the stat's
+ * levels read as that day's level, fading back to its baseline from there. One undoable
+ * batch; returns the undo entry's id for the toast.
+ */
+export async function setStatLevel(statId: string, date: string, value: number, now = Date.now()): Promise<string | null> {
+  await getDeviceId()
+  const patch = { goal_id: '', measure_id: null, stat_id: statId, date, value: Math.min(100, Math.max(0, value)), mode: 'set', note: '', created_at: now, deleted_at: null }
+  const entry = await applyBatch(await toProposed([{ entity: 'goal_metric_entry', entityId: uuid(), patch }]), { source: 'action', label: t('Set the level') })
+  return entry?.id ?? null
+}

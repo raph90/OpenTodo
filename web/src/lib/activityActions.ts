@@ -122,6 +122,33 @@ export function setDayTotal(id: string, date: string, total: number, opts: { tod
 
 export type EffectTarget = { kind: 'measure' | 'goal' | 'stat'; id: string }
 
+/**
+ * Log a one-off (fork change activity-one-off): an activity of its own, marked one-off so no
+ * list, picker or search offers it again, with its effects, logged once on `date`. One
+ * undoable batch; returns the undo entry and its label for the toast, or null.
+ */
+export function logOneOff(input: { title: string; date: string; effects: readonly { target: EffectTarget; amount: number }[] }, opts: { today?: string; now?: number } = {}) {
+  return withTallyLock(async () => {
+    const title = input.title.trim()
+    const today = opts.today ?? logicalToday()
+    const now = opts.now ?? Date.now()
+    if (!title || !input.date || input.date > today) return null
+    const planned = await planTask({ title, project_id: null })
+    const patch = { ...planned.change.patch, habit: true, habit_activity: true, habit_one_off: true, habit_unit: '', habit_step: 1 }
+    const activity = { ...patch, id: planned.id } as unknown as Task
+    const plan = planActivityLog(activity, [], input.date, { add: 1 }, await getDeviceId(), now, today, uuid())
+    if (!plan) return null
+    const changes: Change[] = [
+      { entity: 'task', entityId: planned.id, patch },
+      ...input.effects.filter((e) => Number.isFinite(e.amount) && e.amount !== 0).map((e, i): Change => ({ entity: 'effect', entityId: uuid(), patch: {
+        source_kind: 'activity', source_id: planned.id, target_kind: e.target.kind, target_id: e.target.id, amount: e.amount, position: now + i, created_at: now, deleted_at: null,
+      } })),
+      ...plan.changes,
+    ]
+    return applyChanges(changes, t('Logged {title}', { title }))
+  })
+}
+
 /** What logging one unit of an activity moves (D3). */
 export async function addEffect(sourceId: string, target: EffectTarget, amount: number, now = Date.now()): Promise<string> {
   const id = uuid()

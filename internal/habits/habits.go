@@ -101,6 +101,12 @@ func IsOpenActivity(t opsync.Entity) bool {
 	return IsActivity(t) && !t.Deleted() && t.String("series_id") == "" && opsync.IsNull(t["completed_at"])
 }
 
+// IsListedActivity reports an open activity that is not a one-off (fork change
+// activity-one-off): a one-off still counts, but no list or name match offers it.
+func IsListedActivity(t opsync.Entity) bool {
+	return IsOpenActivity(t) && !t.Bool("habit_one_off")
+}
+
 // IsOpen reports an open, live habit series (graduated ones included).
 func IsOpen(t opsync.Entity) bool {
 	return IsHabit(t) && opsync.IsNull(t["completed_at"])

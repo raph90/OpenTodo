@@ -12,6 +12,7 @@ import { currentSpace, readSpace, setSpace, SPACE_KEY, spaceOfView } from '../li
 import type { User } from '../lib/types'
 import { storeWorkspaces } from '../lib/workspaces'
 import { click, render, waitFor } from '../ui/test-utils'
+import { storedHabitsTab } from './habits/habitsTab'
 import { resetPanel } from './panel'
 import { Sidebar } from './Sidebar'
 import { resetSidebarLayout } from './sidebarLayout'
@@ -273,6 +274,51 @@ describe('the Habits space (habits-space D4, D5)', () => {
     expect(segment(r.container, 'habits').getAttribute('aria-checked')).toBe('true')
     expect(currentSpace()).toBe('habits')
     await r.unmount()
+  })
+
+  it('Activities sits under Habits and stays current on the tab and an activity\'s page', async () => {
+    await habit('Read', { evening: true })
+    const r = await render(<Sidebar route={{ view: 'habits' }} user={user} />)
+    const nav = () => r.container.querySelector('[data-sidebar-primary]')!
+    const entry = () => nav().querySelectorAll<HTMLElement>('[data-destination="habits"]')[1]
+    await waitFor(() => !!entry(), 'the Activities entry')
+    expect(entry().textContent).toContain('Activities')
+    await click(entry())
+    expect(location.pathname).toBe('/habits/activities')
+    for (const route of [{ view: 'habits', tab: 'activities' }, { view: 'habits', tab: 'activities', activity: 'a1' }] as const) {
+      await r.rerender(<Sidebar route={route} user={user} />)
+      expect(entry().getAttribute('aria-current')).toBe('page')
+      expect(nav().querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBeNull()
+    }
+    // A bare /habits shows the remembered Activities tab, so Activities stays current.
+    await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
+    expect(entry().getAttribute('aria-current')).toBe('page')
+    expect(nav().querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBeNull()
+    // Habits chooses its own tab again.
+    await click(nav().querySelector<HTMLElement>('[data-destination="habits"]')!)
+    expect(location.pathname).toBe('/habits')
+    await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
+    expect(nav().querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBe('page')
+    expect(entry().getAttribute('aria-current')).toBeNull()
+    await r.unmount()
+  })
+
+  it('On a phone, a bare /habits is Habits even with Activities remembered', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    try {
+      await habit('Read', { evening: true })
+      storedHabitsTab.set('activities')
+      const r = await render(<Sidebar route={{ view: 'habits' }} user={user} />)
+      const nav = () => r.container.querySelector('[data-sidebar-primary]')!
+      await waitFor(() => nav().querySelectorAll('[data-destination="habits"]').length === 2, 'both entries')
+      const [habits, activities] = nav().querySelectorAll('[data-destination="habits"]')
+      expect(habits.getAttribute('aria-current')).toBe('page')
+      expect(activities.getAttribute('aria-current')).toBeNull()
+      await r.unmount()
+    } finally {
+      window.matchMedia = original
+    }
   })
 
   it('A habit in a task list: Today keeps the Tasks space', async () => {

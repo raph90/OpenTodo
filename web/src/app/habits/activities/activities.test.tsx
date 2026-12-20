@@ -145,6 +145,42 @@ it('resets just the colour while another device changes the icon', async () => {
   await r.unmount()
 })
 
+it('logs a one-off with its effects: in the day totals and the stat, in no list or picker', async () => {
+  const pizza = await createActivity({ title: 'Pizza', serving: 1, unit: '' })
+  const mood = await createStat({ title: 'Mood' })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q(`[data-activity-row="${pizza}"]`), 'the list')
+  await click(q('button[aria-label="More actions"]')!)
+  await click(q('[data-log-one-off]')!)
+  await type(q<HTMLInputElement>('[data-one-off-title]')!, 'Wedding')
+  await type(q<HTMLInputElement>('[data-one-off-date]')!, '2026-12-15')
+  const target = q<HTMLSelectElement>('[data-one-off-target]')!
+  await act(async () => {
+    target.value = `stat:${mood}`
+    target.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await type(q<HTMLInputElement>('[data-one-off-amount]')!, '-6')
+  await click(q('[data-one-off-save]')!)
+  await waitFor(() => !q('[data-one-off]'), 'the dialog closes')
+  const made = (await db.tasks.toArray()).find((x) => x.title === 'Wedding')!
+  expect(made.habit_one_off).toBe(true)
+  const effects = (await db.effects.toArray()).filter((e) => e.source_id === made.id)
+  expect(effects.map((e) => [e.target_kind, e.target_id, e.amount])).toEqual([['stat', mood, -6]])
+  expect(dayTotals(made.id, await db.habitTallies.toArray()).get('2026-12-15')).toBe(1)
+  await waitFor(() => !!q(`[data-activity-day="2026-12-15"] [data-activity-total="${made.id}"]`), 'yesterday’s totals')
+  expect(q(`[data-activity-row="${made.id}"]`)).toBeNull()
+  await r.unmount()
+})
+
+it('shows a one-off in the day totals when there are no other activities', async () => {
+  const { logOneOff } = await import('../../../lib/activityActions')
+  await logOneOff({ title: 'Wedding', date: today, effects: [] }, { today })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activities-help]'), 'the empty state')
+  await waitFor(() => !!q(`[data-activity-day="${today}"] [data-activity-total]`), 'the one-off in Today')
+  await r.unmount()
+})
+
 it('an empty tab offers the guide (5.2)', async () => {
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activities-help]'), 'the guide link')

@@ -45,8 +45,10 @@ func init() {
 type measureData struct {
 	measures []opsync.Entity
 	readings map[string][]measures.Reading // by measure id
-	snap     *snapshot
-	opts     habits.Options
+	// entries are every goal_metric_entry read, for the levels set by hand (stat-set-one-offs).
+	entries []opsync.Entity
+	snap    *snapshot
+	opts    habits.Options
 }
 
 func (r *Registry) loadMeasures(ctx context.Context, userID string) (*measureData, error) {
@@ -69,7 +71,7 @@ func (r *Registry) loadMeasures(ctx context.Context, userID string) (*measureDat
 			goalMeasure[g.String("id")] = id
 		}
 	}
-	d := &measureData{measures: ms, readings: map[string][]measures.Reading{}}
+	d := &measureData{measures: ms, readings: map[string][]measures.Reading{}, entries: entries}
 	for _, e := range entries {
 		id := e.String("measure_id")
 		if id == "" {

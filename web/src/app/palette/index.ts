@@ -62,7 +62,8 @@ export function makeTaskEntry(projects: readonly Project[], today?: string, else
 /** Entries in kind order (tasks, projects, labels, views, settings); open before completed, live before archived. */
 export function buildEntries(src: IndexSource): Entry[] {
   const byId = new Map(src.projects.map((p) => [p.id, p]))
-  const live = (task: Task) => !task.deleted_at
+  // A one-off activity has no page, so Search does not offer it (stat-set-one-offs).
+  const live = (task: Task) => !task.deleted_at && !task.habit_one_off
   const taskEntry = makeTaskEntry(src.projects, src.today, src.elsewhere, inboxParents(src.tasks))
   const tasks = src.tasks.filter(live)
   const projectEntry = (p: Project): Entry => {

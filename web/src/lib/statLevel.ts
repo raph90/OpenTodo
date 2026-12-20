@@ -37,6 +37,8 @@ export function bandOf(level: number, stat: Partial<BandFields>): Band {
 export interface StatLevel {
   date: string
   level: number
+  /** On a day the level was set by hand (fork change stat-set): how far the set moved it. */
+  set?: number
 }
 
 /**
@@ -44,7 +46,7 @@ export interface StatLevel {
  * baseline plus a fast and a slow part. Each day both parts decay, then take half the
  * day's points each; past 0 or 100 both shrink in proportion so the level sits there.
  */
-export function statLevels(stat: Pick<Stat, 'baseline' | 'lasts'>, from: string, today: string, points: ReadonlyMap<string, number>): StatLevel[] {
+export function statLevels(stat: Pick<Stat, 'baseline' | 'lasts'>, from: string, today: string, points: ReadonlyMap<string, number>, sets?: ReadonlyMap<string, number>): StatLevel[] {
   const base = Math.min(100, Math.max(0, stat.baseline))
   const fastKeep = 0.5 ** (1 / FAST_HALF_LIFE)
   const slowKeep = 0.5 ** (1 / (HALF_LIFE[stat.lasts] ?? HALF_LIFE.weeks))
@@ -63,6 +65,14 @@ export function statLevels(stat: Pick<Stat, 'baseline' | 'lasts'>, from: string,
       fast *= k
       slow *= k
     }
+    // Set by hand (fork change stat-set): the level that day, after its points, fading back as a fresh change would.
+    const set = sets?.get(d)
+    if (set !== undefined) {
+      const before = base + fast + slow
+      fast = slow = (Math.min(100, Math.max(0, set)) - base) / 2
+      out.push({ date: d, level: base + fast + slow, set: base + fast + slow - before })
+      continue
+    }
     out.push({ date: d, level: base + fast + slow })
   }
   return out
@@ -79,6 +89,24 @@ export interface StatData {
   readings: ReadonlyMap<string, readonly GoalMetricEntry[]>
   /** The owner's logical day of an instant. */
   dayOf: (ms: number) => string
+  /** The levels set by hand, by stat and day (statSets). */
+  sets?: ReadonlyMap<string, ReadonlyMap<string, number>>
+}
+
+/**
+ * The levels set by hand (fork change stat-set): an entry with a stat, mode "set" and a
+ * date; of two on one day the later one counts. The Go twin is statSets in internal/agenttools.
+ */
+export function statSets(entries: readonly Pick<GoalMetricEntry, 'stat_id' | 'mode' | 'date' | 'value' | 'created_at' | 'deleted_at'>[]): Map<string, Map<string, number>> {
+  const latest = new Map<string, Map<string, { value: number; at: number }>>()
+  for (const e of entries) {
+    if (e.deleted_at || !e.stat_id || !e.date || e.mode !== 'set') continue
+    const days = latest.get(e.stat_id) ?? new Map<string, { value: number; at: number }>()
+    latest.set(e.stat_id, days)
+    const old = days.get(e.date)
+    if (!old || e.created_at >= old.at) days.set(e.date, { value: e.value, at: e.created_at })
+  }
+  return new Map([...latest].map(([id, days]) => [id, new Map([...days].map(([d, x]) => [d, x.value]))]))
 }
 
 /** One effect's share of a day: its points after the cap, and how many times it fired. */
@@ -86,6 +114,8 @@ export interface StatPart {
   effectId: string
   points: number
   count: number
+  /** What earned the points when it is not the effect's own trigger: "tiny" for a done rule's half points. */
+  trigger?: string
 }
 
 /** The source, trigger pairs a stat reads (D2); any other effect is ignored, one written by a newer client too. */
@@ -118,14 +148,14 @@ export function statPoints(statId: string, effects: readonly Effect[], data: Sta
   if (from > today) return out
   const byId = new Map(data.tasks.map((t) => [t.id, t]))
   const list = statEffects(statId, effects, data)
-  const add = (e: Effect, perDay: ReadonlyMap<string, { points: number; count: number }>) => {
+  const add = (e: Effect, perDay: ReadonlyMap<string, { points: number; count: number; tiny?: boolean }>) => {
     for (const [date, v] of perDay) {
       if (date < from || date > today || !v.points) continue
       const cap = e.cap == null ? null : Math.abs(e.cap)
       const points = cap === null ? v.points : Math.sign(v.points) * Math.min(Math.abs(v.points), cap)
       if (!points) continue
       const parts = out.get(date) ?? []
-      parts.push({ effectId: e.id, points, count: v.count })
+      parts.push({ effectId: e.id, points, count: v.count, ...(v.tiny ? { trigger: 'tiny' } : {}) })
       out.set(date, parts)
     }
   }
@@ -145,9 +175,9 @@ interface DayContext {
  * One effect's days from `from` to `today`, before its cap: the points it gives and
  * how many times it fired each day. `list` is the stat's effects, for a habit's tiny rule.
  */
-function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: DayContext, from: string, today: string): Map<string, { points: number; count: number }> {
+function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: DayContext, from: string, today: string): Map<string, { points: number; count: number; tiny?: boolean }> {
   const byId = ctx.byId
-  const days = new Map<string, { points: number; count: number }>()
+  const days = new Map<string, { points: number; count: number; tiny?: boolean }>()
   const bump = (date: string, points: number, count = 1) => {
     const v = days.get(date) ?? { points: 0, count: 0 }
     v.points += points
@@ -176,7 +206,7 @@ function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: Day
       } else if (e.trigger === 'tiny') {
         if (c.state === 'tiny') bump(c.date, e.amount)
       } else if (c.state === 'tiny') {
-        if (tinyToo) bump(c.date, e.amount / 2)
+        if (tinyToo) { bump(c.date, e.amount / 2); days.get(c.date)!.tiny = true }
       } else if (!e.holds && goal > 0 && c.amount && c.state !== 'skipped' && c.state !== 'failed' && c.state !== 'missed') {
         bump(c.date, (e.amount * c.amount) / goal)
       } else if (c.state === 'done') {
@@ -267,8 +297,10 @@ export interface StatSummary {
   spark: number[]
   /** The days of the period with points, newest first. */
   moved: StatDay[]
-  /** What fading did over the period: the change less the period's points. */
+  /** What fading did over the period: the change less the period's points and sets. */
   drift: number
+  /** How far levels set by hand moved it over the period (fork change stat-set). */
+  set?: number
 }
 
 /** A stat over the last `weeks` weeks to `today` (D3): what the tab and a stat's page show. */
@@ -289,7 +321,9 @@ export function statSummary(stat: Pick<Stat, 'baseline' | 'band_bad' | 'band_ok'
   }
   moved.sort((a, b) => (a.date < b.date ? 1 : -1))
   const change = level - prior
-  return { level, band: bandOf(level, stat), change, spark: levels.filter((l) => l.date >= start).map((l) => l.level), moved, drift: change - points }
+  // A level set by hand is its own part, not fading (fork change stat-set).
+  const set = levels.reduce((sum, l) => (l.set !== undefined && l.date >= start ? sum + l.set : sum), 0)
+  return { level, band: bandOf(level, stat), change, spark: levels.filter((l) => l.date >= start).map((l) => l.level), moved, drift: change - points - set, ...(set ? { set } : {}) }
 }
 
 // ── Measured stats (OpenSpec change stats-measured, D2) ──────────────────────

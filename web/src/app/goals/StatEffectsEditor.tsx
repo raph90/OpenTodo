@@ -1,7 +1,7 @@
 // What moves a stat, edited in place on its page (OpenSpec change stats, D2, D4):
 // each effect's source, trigger and points, a measure's threshold and a daily cap.
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { isOpenActivity } from '../../lib/activities'
+import { isListedActivity } from '../../lib/activities'
 import { removeEffect } from '../../lib/activityActions'
 import { composing } from '../../lib/composeKey'
 import { isOpenHabit } from '../../lib/habits'
@@ -30,7 +30,7 @@ export interface EffectSources {
   stats?: readonly Stat[]
 }
 
-function triggerName(trigger: string): string {
+export function triggerName(trigger: string): string {
   switch (trigger) {
     case 'done': return t('done')
     case 'tiny': return t('tiny')
@@ -63,6 +63,8 @@ export function sourceName(e: Pick<Effect, 'source_kind' | 'source_id'>, s: Effe
     case 'label': { const l = s.labels.find((x) => x.id === e.source_id && !x.deleted_at); return l ? `#${l.name}` : t('Deleted') }
     case 'project': return s.projects.find((x) => x.id === e.source_id && !x.deleted_at)?.name ?? t('Deleted')
     case 'measure': return s.measures.find((x) => x.id === e.source_id && !x.deleted_at)?.title ?? t('Deleted')
+    // A breakdown's row for a level set by hand (fork change stat-set).
+    case 'set': return t('Set by hand')
     default: return s.tasks.find((x) => x.id === e.source_id && !x.deleted_at)?.title ?? t('Deleted')
   }
 }
@@ -157,7 +159,7 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
   const { tasks, projects, labels, measures } = sources
   const options = useMemo(() => {
     const groups: { label: string; kind: Kind; rows: { id: string; title: string }[] }[] = [
-      { label: t('Activities'), kind: 'activity', rows: tasks.filter(isOpenActivity) },
+      { label: t('Activities'), kind: 'activity', rows: tasks.filter(isListedActivity) },
       { label: t('Habits'), kind: 'habit', rows: tasks.filter(isOpenHabit) },
       { label: t('Projects'), kind: 'project', rows: projects.filter((p) => !p.deleted_at).map((p) => ({ id: p.id, title: p.name })) },
       { label: t('Labels'), kind: 'label', rows: labels.filter((l) => !l.deleted_at).map((l) => ({ id: l.id, title: `#${l.name}` })) },

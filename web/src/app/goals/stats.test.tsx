@@ -457,6 +457,88 @@ it('breaks a stat down by calendar week, day and month, stepping between them', 
   await r.unmount()
 })
 
+it('reads a week day by day and a month week by week, the older weeks folded', async () => {
+  const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(5))
+  await addStatEffect(nutrition, { kind: 'activity', id: pizza }, { trigger: '', amount: -3 })
+  for (const date of ['2026-01-13', '2026-01-27', '2026-01-29']) await logActivity(pizza, undefined, { date })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-day]'), 'the days')
+  const days = () => [...document.querySelectorAll<HTMLElement>('[data-period-day]')].map((d) => d.dataset.periodDay)
+  // This week (26 January to 1 February): each day that moved, newest first, with its own rows.
+  expect(days()).toEqual(['2026-01-29', '2026-01-27'])
+  expect(q('[data-period-day="2026-01-29"] [data-period-part]')!.textContent).toBe('Pizza−3')
+  expect(q('[data-period-change]')).not.toBeNull()
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  await click(q('[data-period-prev]')!)
+  const weeks = () => [...document.querySelectorAll<HTMLElement>('[data-period-week]')].map((w) => w.dataset.periodWeek)
+  expect(weeks()[0]).toBe('2026-01-26')
+  expect(weeks()).toContain('2026-01-12')
+  // The latest week is open; an older one shows only its name and change until it is opened.
+  expect(days()).toContain('2026-01-29')
+  expect(days()).not.toContain('2026-01-13')
+  await click(q('[data-period-week="2026-01-12"] [data-period-week-toggle]')!)
+  expect(days()).toContain('2026-01-13')
+  await r.unmount()
+})
+
+it('names a habit\'s outcome in the breakdown', async () => {
+  const date = '2026-02-01'
+  await mutate('task', 'walk', { title: 'Walk', habit: true, recurrence: 'every day', due: { date: '2026-02-02' }, created_at: Date.now() })
+  const id = await createStat({ title: 'Fitness', baseline: 60 })
+  await addStatEffect(id, { kind: 'habit', id: 'walk' }, { trigger: 'missed', amount: -4 })
+  await mutate('task', occurrenceId('walk', date), { series_id: 'walk', due: { date }, completed_at: Date.now(), skipped: true, failed: true })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q('[data-period-part]'), 'the part')
+  expect(q('[data-period-part]')!.textContent).toBe('Walk failed−4')
+  expect(q('[data-period-outcome]')!.textContent).toBe(' failed')
+  await page.unmount()
+})
+
+it('names a tiny day tiny when only a done rule scores it', async () => {
+  const date = '2026-02-01'
+  await mutate('task', 'walk', { title: 'Walk', habit: true, recurrence: 'every day', due: { date: '2026-02-02' }, created_at: Date.now() })
+  const id = await createStat({ title: 'Fitness', baseline: 60 })
+  await addStatEffect(id, { kind: 'habit', id: 'walk' }, { trigger: 'done', amount: 4 })
+  await mutate('task', occurrenceId('walk', date), { series_id: 'walk', due: { date }, completed_at: Date.now(), tiny: true })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q('[data-period-part]'), 'the part')
+  expect(q('[data-period-part]')!.textContent).toBe('Walk tiny+2')
+  await page.unmount()
+})
+
+it('opens the latest month week with an action, and its rows add up to the change', async () => {
+  const salad = await createActivity({ title: 'Salad', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(5))
+  await addStatEffect(nutrition, { kind: 'activity', id: salad }, { trigger: '', amount: 0.6 })
+  for (const date of ['2026-01-13', '2026-01-14']) await logActivity(salad, undefined, { date })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  await click(q('[data-period-prev]')!)
+  const days = [...document.querySelectorAll<HTMLElement>('[data-period-day]')].map((d) => d.dataset.periodDay)
+  // The week of 12 January holds the only actions, so it is the one open.
+  expect(days).toEqual(['2026-01-14', '2026-01-13'])
+  // Each day shows +1; the footer's Fading takes up the rounding so the rows add up to Change.
+  const shown = [...document.querySelectorAll('[data-period-day] [data-period-part]')].length
+  const drift = Number(q('[data-period-drift] span:last-child')?.textContent?.replace('−', '-') ?? 0)
+  const change = Number(q('[data-period-change] span:last-child')?.textContent?.replace('−', '-') ?? 0)
+  expect(shown + drift).toBe(change)
+  await r.unmount()
+})
+
+it('keeps a month week whose day rows cancel out', async () => {
+  const m = await createMeasure({ title: 'Balance', kind: 'read', unit: '', format: 'number', places: 0, direction: 'up' })
+  const id = await createStat({ title: 'Balance', kind: 'measured', measure_id: m, zero: 0, hundred: 100 }, jan(5))
+  for (const [date, v] of [['2026-01-11', 50], ['2026-01-13', 60], ['2026-01-14', 50]] as const) await recordReading(m, date, v)
+  const r = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  await click(q('[data-period-prev]')!)
+  expect(q('[data-period-week="2026-01-12"]')).not.toBeNull()
+  await r.unmount()
+})
+
 it.each(['keyboard', 'touch'])('undoes removal inside Effects by %s without closing the dialog', async (input) => {
   const stat = await createStat({ title: 'Nutrition' })
   const id = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
@@ -734,6 +816,35 @@ it('shows Gym frequency on the habit page', async () => {
   }
   const page = await render(<HabitsScreen id="gym" />)
   await waitFor(() => q('[data-habit-rate]')?.textContent === '3 a week, up from 2', 'Gym weekly comparison')
+  await page.unmount()
+})
+
+it('starts a stat’s levels at a level set before it was made', async () => {
+  const id = await createStat({ title: 'Calm' }, Date.now())
+  await mutate('goal_metric_entry', 'early', { goal_id: '', measure_id: null, stat_id: id, mode: 'set', date: addDaysISO('2026-02-01', -3), value: 80, note: '', created_at: Date.now(), deleted_at: null })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => Number(q('[data-stat-level]')?.textContent) > 70, 'the early set, faded a little')
+  expect(Number(q('[data-stat-level]')!.textContent)).toBeLessThan(80)
+  await page.unmount()
+})
+
+it('sets an effort stat by hand: the level reads it, the breakdown names it, Undo takes it back', async () => {
+  const id = await createStat({ title: 'Mood' }, jan(10))
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => q('[data-stat-level]')?.textContent === '50', 'the baseline')
+  await click(q('button[aria-label="More actions"]')!)
+  await click(q('[data-stat-set]')!)
+  const value = q<HTMLInputElement>('[data-stat-set-value]')!
+  await type(value, '120')
+  await click(q('[data-stat-set-save]')!)
+  expect(q('[data-stat-set-level]')?.textContent).toContain('0 to 100')
+  await type(value, '80')
+  await click(q('[data-stat-set-save]')!)
+  await waitFor(() => q('[data-stat-level]')?.textContent === '80', 'set to 80')
+  expect(q('[data-period-part^="set:"]')?.textContent).toBe('Set by hand+30')
+  expect(q('[data-stat-set-day]')?.textContent).toContain('Set by hand+30')
+  await waitFor(() => !!bulkToast()?.undoId, 'an Undo')
+  expect(q('[data-stat-set]')).toBeNull()
   await page.unmount()
 })
 

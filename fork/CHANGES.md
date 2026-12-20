@@ -128,3 +128,9 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Signed effect fields | A ± button inside effect amount, points and threshold fields | The iPhone decimal keypad has no minus key, so negative effects could not be entered | Fork proposal `signed-input` |
 | Stat breakdown by period | A stat's page lists what moved it over a calendar day, week or month, with stepping | The one-line rolling breakdown was hard to read | Fork proposal `stat-breakdown-periods` |
 | Activity search | A search field on the Activities tab; Enter logs the top match | Finding an activity to log meant scrolling through groups | Fork proposal `activity-search` |
+| Set a stat by hand | **Set level…** sets an effort stat's score on a day (`goal_metric_entry.stat_id`, mode "set"); it fades back from there | Say what a score is when you know it | Fork proposal `stat-set-one-offs` |
+| One-off activities | **Log a one-off…** saves an activity marked `habit_one_off` with its effects, logged once; it counts everywhere but is listed nowhere | Record something that happened once without a page or a list entry | Fork proposal `stat-set-one-offs` |
+| Breakdown by day and week | A stat's week lists its days and its month its foldable weeks; habit rows name done, tiny or failed | A week's parts hid which day moved the score | Fork proposal `stat-set-one-offs` |
+| Activities in the Habits sidebar | The Habits space lists Activities under Habits | Reach Activities without the tab control | Fork proposal `stat-set-one-offs` |
+| No habit cards under Today's Habits row on a phone | The phone's Today shows only the Habits row | The cards repeated the Habits page | Fork proposal `stat-set-one-offs` |
+| Activity map shades | Each palette hue has a contrast-checked heat ramp (`--hue-heat-*`) | The least shade read as an empty day in light yellow | Fork proposal `stat-set-one-offs` |

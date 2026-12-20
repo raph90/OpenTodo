@@ -219,7 +219,10 @@ var Schema = map[string]map[string]Field{
 		// no recurrence, streak or reminders; habit_step is its usual serving.
 		// It never shows in a habit view. Not content.
 		"habit_activity": {Kind: kBool, Default: `false`},
-		"habit_value":    {Kind: kNullableNumber, Default: `null`},
+		// fork change activity-one-off: an activity logged once, with its own
+		// effects, that no list, picker or search offers again. Not content.
+		"habit_one_off": {Kind: kBool, Default: `false`},
+		"habit_value":   {Kind: kNullableNumber, Default: `null`},
 		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
 		"habit_times": {Kind: kStringList, Default: `[]`},
 		// habit-ask-amount D1: the check button asks how much instead of
@@ -1187,6 +1190,10 @@ var Schema = map[string]map[string]Field{
 		// set outright).
 		"measure_id": {Kind: kNullableString, Default: `null`},
 		"mode":       {Kind: kString, Default: `""`},
+		// The effort stat this entry sets by hand (fork change stat-set): with
+		// mode "set", the stat's level that day becomes value (0 to 100), and
+		// fades back to its baseline from there.
+		"stat_id":    {Kind: kNullableString, Default: `null`},
 		"position":   {Kind: kNumber, Default: `0`},
 		"created_at": {Kind: kNumber, Default: `0`},
 		"deleted_at": {Kind: kNullableNumber, Default: `null`},

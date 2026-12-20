@@ -67,11 +67,12 @@ function ActivityIcon({ activity }: { activity: Task }) {
   return <span data-hue={habitHue(activity)}><HabitTile series={activity} size="sm" /></span>
 }
 
-// The tile and its gap take 16 px more than the standard checkbox column.
-const headerAlignment = '[&_[data-group-chevron-slot]]:w-7'
+// A heading starts at the tiles' edge, not indented past them to the names: on a phone
+// the indent read as a stray empty band down the left.
+const headerAlignment = '[&_[data-group-chevron-slot]]:hidden'
 
 function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
-  const rows = model.activities.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
+  const rows = model.logged.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
   if (rows.length === 0) return null
   return (
     <section className="mb-6" aria-label={title} data-activity-day={date}>
@@ -113,14 +114,20 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const running = useRunningEntry()
   const rows = (items: Task[], ranked = false) => <ul className="mb-6">{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
   if (model.activities.length === 0) {
+    // A one-off logged today or yesterday still shows, and corrects, under the empty state.
     return (
-      <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
-        control={(
-          <div className="flex gap-2">
-            <Button size="sm" variant="primary" onClick={onNew}>{t('New activity')}</Button>
-            <Button size="sm" variant="ghost" onClick={(e) => openHelp('activities', e.currentTarget)} data-activities-help>{t('How activities work')}</Button>
-          </div>
-        )} />
+      <>
+        <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
+          control={(
+            <div className="flex gap-2">
+              <Button size="sm" variant="primary" onClick={onNew}>{t('New activity')}</Button>
+              <Button size="sm" variant="ghost" onClick={(e) => openHelp('activities', e.currentTarget)} data-activities-help>{t('How activities work')}</Button>
+            </div>
+          )} />
+        <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
+        <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
+        {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}
+      </>
     )
   }
   const found = query.trim() ? searchActivities(model.activities, query) : null

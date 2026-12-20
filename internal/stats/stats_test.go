@@ -64,6 +64,7 @@ type vectors struct {
 		From     string             `json:"from"`
 		Today    string             `json:"today"`
 		Points   map[string]float64 `json:"points"`
+		Sets     map[string]float64 `json:"sets"`
 		Levels   map[string]float64 `json:"levels"`
 	} `json:"levels"`
 	Bands []struct {
@@ -178,7 +179,7 @@ func TestLevelVectors(t *testing.T) {
 	v := load(t)
 	for _, c := range v.Levels {
 		got := map[string]float64{}
-		for _, l := range Levels(c.Baseline, c.Lasts, c.From, c.Today, c.Points) {
+		for _, l := range LevelsSet(c.Baseline, c.Lasts, c.From, c.Today, c.Points, c.Sets) {
 			got[l.Date] = l.Level
 		}
 		for d, want := range c.Levels {

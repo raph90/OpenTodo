@@ -1,7 +1,7 @@
 // A stat's page (OpenSpec change stats, D4): its level, band and change over the
 // period, a chart with the bands behind, what moves it, and what moved it by day.
 import { useState } from 'react'
-import { formatShort } from '../../lib/dates'
+import { addDaysISO, formatShort } from '../../lib/dates'
 import { statChart } from '../../lib/goalChart'
 import { currentLocale, t } from '../../lib/i18n'
 import { deleteStat } from '../../lib/statActions'
@@ -17,6 +17,7 @@ import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffects
 import { StatBreakdown } from './StatBreakdown'
 import { Members, Reading, ReadingHistory, scoreText } from './StatParts'
 import { StatForm } from './StatForm'
+import { StatSetLevel } from './StatSetLevel'
 import { bandName, changeText, StatMark } from './StatsTab'
 import type { useGoalsModel } from './useGoalsModel'
 import type { StatView } from './useStatsModel'
@@ -59,12 +60,17 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
 }) {
   const [editing, setEditing] = useState(false)
   const [effectsTrigger, setEffectsTrigger] = useState<HTMLButtonElement | null>(null)
+  const [setting, setSetting] = useState<{ trigger: HTMLElement | null } | null>(null)
   const { stat, summary: s, levels } = view
   const id = stat.id
-  const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id)
+  // A one-off's effect happened once: the breakdown shows it, the rules that move the stat do not (fork change activity-one-off).
+  const oneOff = new Set(sources.tasks.filter((x) => x.habit_one_off).map((x) => x.id))
+  const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id && !(e.source_kind === 'activity' && oneOff.has(e.source_id)))
   const byId = new Map(allEffects.map((e) => [e.id, e]))
   const chart = statChart(levels.map((l) => ({ date: l.date, value: l.level })), today, weeks * 7, bandBounds(stat))
   const change = changeText(s.change)
+  // Levels set by hand over the period (fork change stat-set-one-offs), newest first, after the days' actions.
+  const sets = levels.filter((l) => l.set !== undefined && Math.round(l.set) !== 0 && l.date >= addDaysISO(today, -7 * weeks + 1)).reverse()
 
   function closeEffects() {
     // Escape can unmount the input before its blur handler saves the edit.
@@ -86,6 +92,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
         overflow={(
           <>
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-stat-edit />
+            {stat.kind === 'effort' && <MenuItem label={t('Set level…')} icon="sliders-horizontal" onSelect={() => setSetting({ trigger: document.activeElement as HTMLElement | null })} data-stat-set />}
             <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteStat(stat).then((undo) => {
               showUndoToast(t('Deleted {title}', { title: stat.title }), undo)
               back.onClick()
@@ -93,6 +100,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
           </>
         )} />
 
+      {setting && <StatSetLevel statId={id} level={s.level ?? 50} today={today} trigger={setting.trigger} onClose={() => setSetting(null)} />}
       <Reading view={view} sources={sources} today={today} />
       {levels.length > 0 && <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
         <GoalChart chart={chart} />
@@ -116,7 +124,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
       </section>}
       <ReadingHistory view={view} sources={sources} />
 
-      {stat.kind === 'effort' && (s.moved.length > 0 || Math.round(s.drift) !== 0) && <section className="mb-6" aria-labelledby="stat-moved">
+      {stat.kind === 'effort' && (s.moved.length > 0 || sets.length > 0 || Math.round(s.drift) !== 0) && <section className="mb-6" aria-labelledby="stat-moved">
         <h2 id="stat-moved" className="mb-2 text-meta font-medium text-muted">{t('What moved it')}</h2>
         <ul className="space-y-1" data-stat-moved>
           {s.moved.map((d) => (
@@ -131,6 +139,13 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
                 }).join(' · ')}
               </span>
               <span className={`shrink-0 tabular-nums ${d.total >= 0 ? 'text-success' : 'text-danger'}`}>{signed(d.total)}</span>
+            </li>
+          ))}
+          {sets.map((l) => (
+            <li key={`set:${l.date}`} className="flex min-h-8 items-baseline gap-3 text-meta" data-stat-set-day={l.date}>
+              <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(l.date)}</span>
+              <span className="min-w-0 flex-1 text-default">{t('Set by hand')}</span>
+              <span className={`shrink-0 tabular-nums ${l.set! >= 0 ? 'text-success' : 'text-danger'}`}>{signed(l.set!)}</span>
             </li>
           ))}
           {Math.round(s.drift) !== 0 && <li className="flex min-h-8 items-baseline gap-3 text-meta text-muted" data-stat-drift>

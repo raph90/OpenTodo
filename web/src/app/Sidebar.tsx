@@ -154,6 +154,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
         ) : space === 'habits' ? (
           <nav className="space-y-0.5" aria-label={t('Habits')} data-sidebar-primary>
             {item({ view: 'habits' }, t('Habits'), 'leaf')}
+            {item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
           </nav>
         ) : space === 'goals' ? null : <nav className="space-y-0.5" aria-label={t('Primary')} data-sidebar-primary>
           {primary.map((d) => <Fragment key={d.id}>{d.node}</Fragment>)}

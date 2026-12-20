@@ -1,13 +1,15 @@
-// What moved a stat over a calendar day, week or month (fork change
-// stat-breakdown-periods): one row per source with its points, then the drift and
-// the change, stepping back and forth between periods.
-import { useMemo, useState } from 'react'
-import { formatShort, monthName } from '../../lib/dates'
+// What moved a stat over a calendar day, week or month (fork changes
+// stat-breakdown-periods, stat-breakdown-days): one row per source with its points,
+// then the drift and the change, stepping back and forth between periods. A week
+// reads day by day; a month week by week, each week folding open to its days.
+import { useMemo, useState, type ReactNode } from 'react'
+import { addDaysISO } from '../../lib/dateParts'
+import { formatDate, formatShort, monthName } from '../../lib/dates'
 import { currentLocale, t } from '../../lib/i18n'
-import { periodOf, rangeBreakdown, stepPeriod, type PeriodRange, type PeriodUnit } from '../../lib/statPeriod'
+import { periodOf, rangeBreakdown, stepPeriod, type PeriodBreakdown, type PeriodRange, type PeriodUnit } from '../../lib/statPeriod'
 import type { Effect } from '../../lib/types'
-import { Button, SegmentedControl } from '../../ui'
-import { sourceName, type EffectSources } from './StatEffectsEditor'
+import { Button, Icon, SegmentedControl } from '../../ui'
+import { sourceName, triggerName, type EffectSources } from './StatEffectsEditor'
 import { measureInfo } from './StatMeasure'
 import type { StatView } from './useStatsModel'
 
@@ -21,6 +23,19 @@ function periodName(unit: PeriodUnit, range: PeriodRange, today: string): string
   return current ? t('This month') : monthName(range.start, 'long', range.start.slice(0, 4) !== today.slice(0, 4))
 }
 
+type Part = PeriodBreakdown['parts'][number]
+type Namer = (p: Part) => { source: string; outcome: string; member?: string }
+
+/** Whether a period had an action to list: a part or Other. */
+function acted(b: PeriodBreakdown): boolean {
+  return b.parts.some((p) => Math.round(p.points)) || !!b.other
+}
+
+/** Whether a period shows anything: a part, fading or a change. */
+function moved(b: PeriodBreakdown): boolean {
+  return b.parts.some((p) => Math.round(p.points)) || !!b.other || !!Math.round(b.drift) || !!Math.round(b.change)
+}
+
 export function StatBreakdown({ view, stats, effects, sources, today }: {
   view: StatView
   stats: readonly StatView[]
@@ -32,27 +47,54 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
   const [unit, setUnit] = useState<PeriodUnit>('week')
   const views = useMemo(() => new Map(stats.map((v) => [v.stat.id, v])), [stats])
   const byEffect = useMemo(() => new Map(effects.map((e) => [e.id, e])), [effects])
+  // Each range is worked out once per render: the month view asks for the same days and weeks
+  // several times (open week, which weeks show, their rows, the footer).
+  const cache = new Map<string, PeriodBreakdown>()
+  const of = (r: PeriodRange) => {
+    const key = `${r.start}/${r.end}`
+    let b = cache.get(key)
+    if (!b) cache.set(key, (b = rangeBreakdown(view, views, byEffect, r, today)))
+    return b
+  }
   // A current week with nothing at all, not even fading, opens on the week of the latest points.
   const [range, setRange] = useState(() => {
     const now = periodOf('week', today)
-    const shown = rangeBreakdown(view, views, byEffect, now, today)
-    if (shown.parts.length || Math.round(shown.drift) || Math.round(shown.change)) return now
+    if (moved(of(now))) return now
     const latest = [...view.parts.keys()].filter((d) => d < now.start).sort().at(-1)
     return latest ? periodOf('week', latest) : now
   })
-  const b = rangeBreakdown(view, views, byEffect, range, today)
+  const b = of(range)
   const first = view.levels[0]?.date ?? today
-  const rows = b.parts.filter((p) => Math.round(p.points)).sort((x, y) => Math.abs(y.points) - Math.abs(x.points)).map((p) => {
-    const name = p.kind === 'measure' ? measureInfo(p.source, sources)?.title ?? t('Deleted') : sourceName({ source_kind: p.kind, source_id: p.source }, sources)
-    const member = p.stat !== view.stat.id ? sources.stats?.find((s) => s.id === p.stat)?.title : undefined
-    return { key: `${p.kind}:${p.source}:${p.stat}`, name, count: p.count, member, points: p.points }
+  const name: Namer = (p) => ({
+    source: p.kind === 'measure' ? measureInfo(p.source, sources)?.title ?? t('Deleted') : sourceName({ source_kind: p.kind, source_id: p.source }, sources),
+    // A habit's, label's or project's points say what earned them: done, tiny, failed, late.
+    outcome: p.trigger ? triggerName(p.trigger) : '',
+    member: p.stat !== view.stat.id ? sources.stats?.find((s) => s.id === p.stat)?.title : undefined,
   })
-  // A total that repeats the one line above it says nothing.
-  const lines = rows.length + (b.other ? 1 : 0) + (Math.round(b.drift) !== 0 ? 1 : 0)
-  if (b.other) rows.push({ key: 'other', name: t('Other'), count: 1, member: undefined, points: b.other })
+  // Days newest first, up to today; a month's weeks newest first, cut to the month.
+  const end = range.end < today ? range.end : today
+  const days = (r: PeriodRange) => {
+    const out: string[] = []
+    for (let d = r.end < end ? r.end : end; d >= r.start; d = addDaysISO(d, -1)) out.push(d)
+    return out
+  }
+  const weeks = () => {
+    const out: PeriodRange[] = []
+    for (let w = periodOf('week', end); w.end >= range.start; w = stepPeriod('week', w, -1)) {
+      out.push({ start: w.start < range.start ? range.start : w.start, end: w.end > range.end ? range.end : w.end })
+    }
+    return out
+  }
+  const day = (d: string) => <DayGroup key={d} date={d} today={today} b={of({ start: d, end: d })} name={name} />
+  // What the listed days show, to the whole point as shown: the footer's Fading is what is left of the
+  // period's change, so the rows always add up to it.
+  const shown = (r: PeriodRange) => days(r).reduce((n, d) => {
+    const x = of({ start: d, end: d })
+    return n + x.parts.reduce((m, p) => m + Math.round(p.points), 0) + Math.round(x.other)
+  }, 0)
 
   return (
-    <section className="mb-6" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
+    <section className="mb-6 max-w-2xl" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 id="stat-breakdown" className="me-auto text-meta font-medium text-muted">{t('Breakdown')}</h2>
         <SegmentedControl label={t('Period')} value={unit} onChange={(u) => { setUnit(u); setRange(periodOf(u, range.end < today ? range.end : today)) }}
@@ -66,30 +108,100 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
           <Button size="sm" variant="ghost" icon="chevron-right" aria-label={t('Next')} disabled={range.end >= today}
             onClick={() => setRange(stepPeriod(unit, range, 1))} data-period-next />
         </div>
-        <ul className="divide-y divide-soft text-body">
-          {rows.map((r) => (
-            <li key={r.key} className="flex min-h-10 items-center gap-3 px-2" data-period-part={r.key}>
-              <span className="min-w-0 flex-1 truncate text-default">
-                {r.name}{r.count > 1 && <span className="text-muted"> ×{r.count}</span>}
-                {r.member && <span className="text-muted"> · {r.member}</span>}
-              </span>
-              <span className={`shrink-0 tabular-nums ${tone(r.points)}`}>{signed(r.points)}</span>
-            </li>
-          ))}
-          {Math.round(b.drift) !== 0 && (
-            <li className="flex min-h-10 items-center gap-3 px-2 text-muted" data-period-drift>
-              <span className="min-w-0 flex-1">{t('Fading')}</span>
-              <span className="shrink-0 tabular-nums">{signed(b.drift)}</span>
-            </li>
-          )}
-          {lines !== 1 && (
-            <li className="flex min-h-10 items-center gap-3 px-2 font-medium" data-period-change>
-              <span className="min-w-0 flex-1 text-default">{lines ? t('Change') : t('No change')}</span>
-              {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
-            </li>
-          )}
-        </ul>
+        {unit === 'day' ? <Parts b={b} name={name} total /> : (
+          <>
+            {unit === 'week' ? days(range).map(day) : (() => {
+              // The latest week with an action opens, not merely the latest week.
+              const list = weeks()
+              const open = list.find((w) => days(w).some((d) => acted(of({ start: d, end: d }))))?.start
+              // A week shows when it moved or any of its days has a row, even if they cancel out.
+              return list.filter((w) => moved(of(w)) || days(w).some((d) => acted(of({ start: d, end: d }))))
+                .map((w) => <WeekGroup key={w.start} range={w} today={today} b={of(w)} openAtFirst={w.start === open}>{days(w).map(day)}</WeekGroup>)
+            })()}
+            <ul className="divide-y divide-soft text-body">
+              <FadingRow b={b} value={Math.round(b.change) - shown(range)} />
+              <ChangeRow b={b} />
+            </ul>
+          </>
+        )}
       </div>
+    </section>
+  )
+}
+
+/** A period's rows: each source by size, Other, Fading, and with `total` the change (when it adds to more than one line). */
+function Parts({ b, name, total = false, fading = true }: { b: PeriodBreakdown; name: Namer; total?: boolean; fading?: boolean }) {
+  const rows = b.parts.filter((p) => Math.round(p.points)).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))
+    .map((p) => ({ key: `${p.kind}:${p.source}:${p.stat}:${p.trigger ?? ''}`, count: p.count, points: p.points, ...name(p) }))
+  // A total that repeats the one line above it says nothing.
+  const lines = rows.length + (b.other ? 1 : 0) + (Math.round(b.drift) !== 0 ? 1 : 0)
+  if (b.other) rows.push({ key: 'other', source: t('Other'), outcome: '', count: 1, member: undefined, points: b.other })
+  return (
+    <ul className="divide-y divide-soft text-body">
+      {rows.map((r) => (
+        <li key={r.key} className="flex min-h-10 items-center gap-3 px-2" data-period-part={r.key}>
+          <span className="min-w-0 flex-1 truncate text-default">
+            {r.source}{r.outcome && <span className="text-muted" data-period-outcome> {r.outcome}</span>}{r.count > 1 && <span className="text-muted"> ×{r.count}</span>}
+            {r.member && <span className="text-muted"> · {r.member}</span>}
+          </span>
+          <span className={`shrink-0 tabular-nums ${tone(r.points)}`}>{signed(r.points)}</span>
+        </li>
+      ))}
+      {fading && <FadingRow b={b} />}
+      {total && lines !== 1 && <ChangeRow b={b} />}
+    </ul>
+  )
+}
+
+/** Fading: the period's drift, or `value` when the rows above are whole points day by day. */
+function FadingRow({ b, value }: { b: PeriodBreakdown; value?: number }) {
+  const n = value ?? Math.round(b.drift)
+  if (n === 0) return null
+  return (
+    <li className="flex min-h-10 items-center gap-3 px-2 text-muted" data-period-drift>
+      <span className="min-w-0 flex-1">{t('Fading')}</span>
+      <span className="shrink-0 tabular-nums">{signed(n)}</span>
+    </li>
+  )
+}
+
+function ChangeRow({ b }: { b: PeriodBreakdown }) {
+  return (
+    <li className="flex min-h-10 items-center gap-3 px-2 font-medium" data-period-change>
+      <span className="min-w-0 flex-1 text-default">{moved(b) ? t('Change') : t('No change')}</span>
+      {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
+    </li>
+  )
+}
+
+/** One day of a week or month: its name, then what moved it; fading is the period's, below. A day with no action is left out. */
+function DayGroup({ date, today, b, name }: { date: string; today: string; b: PeriodBreakdown; name: Namer }) {
+  if (!acted(b)) return null
+  const title = date === today ? t('Today') : date === addDaysISO(today, -1) ? t('Yesterday') : formatDate(date, 'long')
+  return (
+    <section className="mt-2 border-b border-soft pb-1" aria-label={title} data-period-day={date}>
+      <h3 className="flex min-h-8 items-center gap-3 px-2 text-meta font-medium text-muted">
+        <span className="min-w-0 flex-1">{title}</span>
+      </h3>
+      <Parts b={b} name={name} fading={false} />
+    </section>
+  )
+}
+
+/** One week of a month, folded to its name and change; the latest opens at first. */
+function WeekGroup({ range, today, b, openAtFirst, children }: { range: PeriodRange; today: string; b: PeriodBreakdown; openAtFirst: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(openAtFirst)
+  const current = range.start <= today && today <= range.end
+  const title = current ? t('This week') : t('Week of {date}', { date: formatShort(range.start) })
+  return (
+    <section className="border-b border-soft" data-period-week={range.start}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-period-week-toggle
+        className="flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-start text-body font-medium text-default hover:bg-hover">
+        <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="text-muted" />
+        <span className="min-w-0 flex-1">{title}</span>
+        {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
+      </button>
+      {open && <div className="pb-2 ps-4">{children}</div>}
     </section>
   )
 }

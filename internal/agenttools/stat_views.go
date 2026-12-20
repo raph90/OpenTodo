@@ -40,6 +40,10 @@ func (d *statData) evaluate(s opsync.Entity, weeks int) *statResult {
 				parts = append(parts, stats.Contribution{Kind: e.String("source_kind"), Source: e.String("source_id"), Stat: id, Count: part.Count, Points: part.Points})
 			}
 		}
+		// A level set by hand is its own part, not drift (fork change stat-set-one-offs).
+		if v.sum.SetDays > 0 {
+			parts = append(parts, stats.Contribution{Kind: "set", Source: id, Stat: id, Count: float64(v.sum.SetDays), Points: v.sum.Set})
+		}
 		v.attribution = stats.Breakdown(v.sum.Change, parts, v.sum.Drift)
 	}
 	d.cache[id] = v
@@ -149,6 +153,9 @@ func (d *statData) breakdown(a stats.Attribution) map[string]any {
 	parts := []map[string]any{}
 	for _, p := range a.Parts {
 		name := d.titles(p.Kind, p.Source)
+		if p.Kind == "set" {
+			name = "Set by hand"
+		}
 		if p.Kind == "measure" && strings.HasPrefix(p.Source, "habit:") {
 			if ref, ok := measures.ParseHabitRef(p.Source); ok {
 				name = d.titles("habit", ref.SeriesID)

@@ -65,7 +65,7 @@ func (snap *snapshot) searchItems(needle, ws string, includeCompleted bool, loc 
 	items := []keyed[taskOut]{}
 	labels := searchLabels(snap.labelList, needle)
 	for _, t := range snap.tasks {
-		if !snap.listed(t, false) || (!includeCompleted && !isOpen(t)) {
+		if !snap.listed(t, false) || (!includeCompleted && !isOpen(t)) || t.Bool("habit_one_off") {
 			continue
 		}
 		if ws != "" && snap.partition().Task(str(t, "id")) != ws {

@@ -99,7 +99,7 @@ func (r *Registry) loadActivities(ctx context.Context, userID string) (*activity
 func (d *activityData) activities() []opsync.Entity {
 	var out []opsync.Entity
 	for _, t := range d.snap.tasks {
-		if habits.IsOpenActivity(t) && d.snap.visible(t, false) {
+		if habits.IsListedActivity(t) && d.snap.visible(t, false) {
 			out = append(out, t)
 		}
 	}

@@ -78,14 +78,21 @@ export function statViews(stats: readonly Stat[], effects: readonly Effect[], da
     if (stat.kind === 'measured') view = measuredView(stat, effects, data, today, weeks)
     else if (stat.kind === 'composite') view = compositeView(stat, membersOf(id, effects).filter((e) => byId.has(e.source_id)), visit, today, weeks)
     else {
-      const from = stat.created_at ? data.dayOf(stat.created_at) : today
+      const made = stat.created_at ? data.dayOf(stat.created_at) : today
+      // A level set by hand for a day before the stat was made starts its levels there (fork change stat-set-one-offs).
+      const earliest = [...(data.sets?.get(id)?.keys() ?? [])].sort()[0]
+      const from = earliest && earliest < made ? earliest : made
       const parts = statPoints(id, effects, data, from, today)
-      const levels = statLevels(stat, from, today, dailyPoints(parts))
+      const levels = statLevels(stat, from, today, dailyPoints(parts), data.sets?.get(id))
       const summary = statSummary(stat, levels, parts, weeks, today)
       const actions = summary.moved.flatMap((d) => d.parts.map((p) => {
         const e = byEffect.get(p.effectId)!
         return { source: e.source_id, kind: e.source_kind, stat: id, points: p.points, count: p.count }
       }))
+      if (summary.set) {
+        const start = addDaysISO(today, -7 * weeks + 1)
+        actions.push({ source: id, kind: 'set', stat: id, points: summary.set, count: levels.filter((l) => l.set !== undefined && l.date >= start).length })
+      }
       view = { stat, levels, parts, summary, effects: statEffects(id, effects, data), breakdown: breakdown(summary.change, actions, summary.drift) }
     }
     cache.set(id, view)

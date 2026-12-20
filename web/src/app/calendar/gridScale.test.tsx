@@ -46,3 +46,17 @@ describe('the add gestures follow the live scale', () => {
     await r.unmount()
   })
 })
+
+describe('grid lines at a pinched scale', () => {
+  it('are drawn in minutes, an hour line every 60 and a fainter line every 15, whatever the scale', async () => {
+    const { GridLines } = await import('./DayColumn')
+    const r = await render(<GridLines />)
+    const svg = r.container.querySelector('svg[data-grid-lines]')!
+    expect(svg.getAttribute('viewBox')).toBe('0 0 100 1440')
+    const lines = [...svg.querySelectorAll('line')]
+    expect(lines).toHaveLength(96)
+    expect(lines.filter((l) => l.dataset.gridLine === 'hour').map((l) => Number(l.getAttribute('y1')))).toEqual(Array.from({ length: 24 }, (_, h) => h * 60))
+    expect(lines.find((l) => l.getAttribute('y1') === '15')!.dataset.gridLine).toBe('quarter')
+    await r.unmount()
+  })
+})
