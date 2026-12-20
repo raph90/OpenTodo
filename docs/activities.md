@@ -11,15 +11,13 @@ order: 54
 
 <picture><source srcset="images/activities-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/activities-light.webp" alt="The Activities tab: Chocolate, Takeaway, Coffee and Saved, each with what it moves and today's amount, then today's and yesterday's totals."></picture>
 
-An activity is something you log whenever it happens: a takeaway, a coffee, 20 g of chocolate, £50 saved. A [habit](habits.md) is something you mean to do on a schedule, and it has a streak; an activity has neither. Open **Habits → Activities**.
+Log an activity whenever it happens. Unlike a [habit](habits.md), it has no schedule or streak. Open **Habits → Activities**.
 
 ## Make one
 
-**New activity** asks for a name, the usual amount **+** logs, and a unit. For example:
+Choose **New activity**. Enter a name, usual amount and optional unit. For example, if **Chocolate** has a serving of 20 g, tapping **+** twice shows 40 g for today.
 
-- **Chocolate**, 20, g
-- **Doomscrolling**, 30, min
-- **Takeaway**, 1, no unit
+Pick an icon and colour now or in **Edit**. **Automatic** uses the name’s first emoji or initial and assigns a colour.
 
 ## Link a habit
 
@@ -33,7 +31,7 @@ Choose **Task actions → Link activity…**. Completion logs one serving per oc
 
 ## Log one
 
-Add labels when creating or editing activities. **More actions** sorts by name or groups by label (category) or each stat the activity moves or holds. **Uncategorised** or **No stat** comes last. Logs count once. This device remembers your choices.
+Add labels in the editor. **More actions** sorts by name or groups by label or stat. **Uncategorised** or **No stat** comes last. Each activity appears once per daily summary, even across groups. This device remembers your choices.
 
 - Tap an activity to open its page without logging.
 - Tap **+** to log the usual amount. Tap **Undo** to remove it.
@@ -41,7 +39,7 @@ Add labels when creating or editing activities. **More actions** sorts by name o
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
 - Activities under the days on **Habits** work the same way, even on phones.
 
-Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the day's total.
+Open an activity to see this month and the last 53 weeks. Stronger shades of its colour mean larger amounts. Empty days stay neutral. Tap a square or use the arrow keys to read the total.
 
 **History** shows each new log with its note. Offline logs add up on sync. Tap a day in **History** or a total under **Today** or **Yesterday** to correct it. Reductions affect this device's newest entries first.
 
@@ -53,13 +51,13 @@ Use the timer beside an activity. Add past time under **Time entries** on its pa
 
 ## What an activity moves
 
-On an activity's page, **Moves** says what each unit logged adds:
+**Moves** shows what each unit adds:
 
-- **To a running total** ([Measures](measures.md)): each Takeaway adds £14 to Takeaway spend. The measure's history shows "Takeaway ×2 · +£28" on the days you had one.
-- **To a goal from activities** ([Goals](goals.md)): an Average goal whose daily value is the sum of what its activities add, such as "≤ 600 treat kcal a day" with Chocolate at 5.3 kcal a gram. A day with nothing logged counts as 0. Pick the activities in the goal's form under **From activities**.
+- **Running total** ([Measures](measures.md)): each Takeaway adds £14 to Takeaway spend. Two add £28.
+- **Average goal** ([Goals](goals.md)): choose **From activities** and pick activities. For “≤ 600 treat kcal a day”, Chocolate adds 5.3 kcal per gram. Days without logs count as 0.
 
-An activity can also move a [stat](stats.md) by points a serving. A negative amount takes away. Deleting an activity removes its amounts from every measure and goal, and **Undo** brings them back.
+Each serving can add or subtract [stat](stats.md) points. Deleting an activity removes its amounts from every measure and goal. **Undo** restores them.
 
 ## Assistants, the API and the command line
 
-Assistants connected with [MCP](mcp.md) list activities with `list_activities`, add one with `create_activity` and log one with `log_activity` (by name: "takeaway"); the [REST API](api.md#activities) and [`ot log`](cli.md#activities) do the same. A day after today, an amount of zero and a name that matches more than one activity are refused. On an account with end-to-end encryption, log by id rather than by name.
+[MCP](mcp.md) offers `list_activities`, `create_activity` and `log_activity`. See also the [REST API](api.md#activities) and [`ot log`](cli.md#activities). Use a positive amount, a date through today and an unambiguous name. With end-to-end encryption, log by ID.

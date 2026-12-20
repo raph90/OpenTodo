@@ -67,6 +67,43 @@ func (f *fixture) task(uid, id, title string, extra map[string]any) {
 	f.put(uid, "task", id, fields)
 }
 
+func TestProposalLimitMixedHabit(t *testing.T) {
+	for _, name := range []string{"create_tasks", "remember"} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			draft := agenttools.ChangeSet{
+				{Entity: "task", EntityID: "habit", Patch: opsync.Entity{"priority": raw(2)}},
+				{Entity: "task", EntityID: "habit", Patch: opsync.Entity{"due": raw(map[string]string{"date": "2026-10-13"})}},
+			}
+			for i := range MaxEntities - 2 {
+				draft = append(draft, agenttools.Change{Entity: "task", EntityID: fmt.Sprintf("item%d", i), Create: true, Patch: opsync.Entity{"title": raw("Task")}})
+			}
+			add := func(id string) (string, bool) {
+				if name == "remember" {
+					out, failed, err := f.loop.runRemember(t.Context(), TurnInput{UserID: "u1"}, call(id, name, map[string]any{"text": id}), &draft, 1)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return out, failed
+				}
+				return f.loop.runTool(t.Context(), Caller("u1"), nil, call(id, name, map[string]any{"items": []map[string]string{{"title": id}}}), &draft, slog.Default())
+			}
+			if out, failed := add("accepted"); failed {
+				t.Fatalf("refused the last slot: %s", out)
+			}
+			out, failed := add("refused")
+			var response map[string]any
+			if !failed || json.Unmarshal([]byte(out), &response) != nil || response["error"] != "proposal_full" || response["in_proposal"] != float64(MaxEntities) {
+				t.Fatalf("extra item: %s", out)
+			}
+			items, err := f.loop.finalise(t.Context(), "u1", draft)
+			if err != nil || len(items) != MaxEntities {
+				t.Fatalf("kept %d items, err=%v", len(items), err)
+			}
+		})
+	}
+}
+
 func TestProposedLinkedDates(t *testing.T) {
 	f := newFixture(t)
 	f.task("u1", "walk", "Walk", nil)
@@ -87,13 +124,32 @@ func TestProposedLinkedDates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range items {
+	follow := f.loop.openDraft(t.Context(), "u1", items, slog.Default())
+	if len(follow) != len(items) {
+		t.Errorf("follow-up kept %d of %d changes", len(follow), len(items))
+	}
+	for _, item := range proposedOf(follow) {
 		if item.EntityID == "move" && len(item.LinkedDates) == 1 && string(item.LinkedDates["due"]) == `{"date":"2026-10-13"}` &&
 			string(item.Patch["due"]) == `{"date":"2026-10-16"}` && string(item.Patch["start"]) == `"2026-10-14"` {
 			return
 		}
 	}
 	t.Fatalf("want the original advance separate from direct dates: %+v", items)
+}
+
+func TestOpenProposalRejectsInvalidLinkedDates(t *testing.T) {
+	f := newFixture(t)
+	f.task("u1", "move", "Move", map[string]any{"habit": true})
+	for _, dates := range []opsync.Entity{
+		{"due": json.RawMessage(`42`)},
+		{"title": json.RawMessage(`"not a date"`)},
+		{"start": json.RawMessage(`"2026-10-12"`)},
+	} {
+		item := Proposed{Entity: "task", EntityID: "move", Patch: opsync.Entity{"due": json.RawMessage(`{"date":"2026-10-16"}`)}, LinkedDates: dates}
+		if got := f.loop.openDraft(t.Context(), "u1", []Proposed{item}, slog.Default()); len(got) != 0 {
+			t.Errorf("accepted invalid linked dates %s", dates)
+		}
+	}
 }
 
 // opLog is the whole op log, to prove a turn wrote nothing.

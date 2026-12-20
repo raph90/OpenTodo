@@ -63,6 +63,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | iPhone Goals gesture | Tell the native frame which list is open | Swiping back between lists no longer opens the drawer | #109, `goals-edit-and-history` |
 | Goals drawer focus | Focus the new heading after navigation | Dismissing the drawer still returns focus to the menu button | #109, `goals-edit-and-history` |
 | Activity maps | Each activity shows daily amounts for this month and the last 53 weeks | Spot longer patterns without counting logs | Fork proposal `activity-amount-maps` |
+| Activity appearance | Choose an icon and colour for aligned activity rows and use the colour on both maps | Find activities and compare daily totals across stat groups | Fork proposal `activity-appearance` |
 | Activity logs in assistant proposals | Review linked logs and removals before applying task changes. Undo keeps a shared check-in until the last task is undone. | Show what the assistant will change and restore prior habit progress | Fork proposal `assistant-activity-preview` |
 | Task page destinations | “Task actions” names and opens the project and parent on desktop and phone | Go to either destination without editing the task, even without a breadcrumb | Fork proposal `task-destinations` |
 | Goals and stats | Rename the space and feature setting. Show Stats first unless this device remembers another tab. | Make Stats easier to find without losing a saved choice | Fork proposal `goals-and-stats` |
@@ -71,6 +72,12 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Current page in Goals and stats | Mark a list link as current in the sidebar and phone drawer only while its list is open | Screen readers announced the list as current on stat and measure detail pages | Fork proposal `goals-and-stats` |
 | Weekly change on Today’s habit cards | The weekly change wraps below the count when the two do not fit side by side | Keep the arrow and percentage inside narrow desktop cards | Fork proposal `habit-goal-trends` |
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
+| REST activity links | Batch occurrence changes and checklist resets with their linked logs | Keep the original completion day without touching manual entries | Fork proposal `activity-links-six` |
+| Overdue habits | Check in on the activity date | Keep the tally and occurrence on the same day | Fork proposal `activity-links-six` |
+| Assistant activity links | Plan against earlier edits and retain generated dates across turns | Reopening a proposed task cancels its serving and Undo restores the shared habit date | Fork proposal `activity-links-six` |
+| Split habit days | Reconcile corrections across devices and remember each serving’s contribution beyond Undo | Remove only generated progress, even after unlinking | Fork proposal `activity-links-six` |
+| Moved servings | Preserve the original task or habit when changing a log date | Retract only the moved entry on reopening or Undo | Fork proposal `activity-links-six` |
+| Assistant proposal size | Count each item once on the device, including linked habit edits and “Remember” | Match the server’s 50-item limit | Fork proposal `activity-links-six` |
 | Categories for measures and activities | Assign several labels, group by category and sort by name on either tab | Find items under more than one heading without duplicating their totals | Fork proposal `activity-categories` |
 | Stat effects dialog | Open “Effects” to add, edit or remove effects on an effort stat | Keep the editor out of the way when reading the stat | Fork proposal `stat-effects-dialog` |
 | Merge labels on measures | A label merge updates measures and tasks in one undoable step | Keep measures in the destination category instead of losing their label | Fork proposal `merge-measure-labels` |

@@ -173,7 +173,7 @@ func (d *activityData) resolveActivity(c Caller, id, name string) (opsync.Entity
 	return match, nil
 }
 
-func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, _ ChangeSet) (Plan, error) {
+func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
 	if err := a.only("", "id", "name", "amount", "set_total", "date", "timezone"); err != nil {
 		return Plan{}, err
 	}
@@ -227,6 +227,7 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, _ Chan
 	if err != nil {
 		return Plan{}, err
 	}
+	d.apply(overlay)
 	t, err := d.resolveActivity(c, id, name)
 	if err != nil {
 		return Plan{}, err

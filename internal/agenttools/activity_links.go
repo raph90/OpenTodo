@@ -16,7 +16,7 @@ func (r *Registry) planLogHabit(ctx context.Context, c Caller, a args, overlay C
 	if err != nil || len(p.Changes) == 0 {
 		return p, err
 	}
-	extra, err := r.linkedCompletions(ctx, c, p.Changes, a)
+	extra, err := r.linkedCompletions(ctx, c, p.Changes, a, overlay)
 	p.Changes = append(p.Changes, extra...)
 	return p, err
 }
@@ -52,10 +52,10 @@ func SplitActivityLink(uid, piece string, fields opsync.Entity, links []opsync.E
 // LinkedCompletions plans private activity entries alongside the caller's task writes.
 // Never run it on the resulting changes: a reverse check-in must not echo the log.
 func (r *Registry) LinkedCompletions(ctx context.Context, c Caller, cs ChangeSet) (ChangeSet, error) {
-	return r.linkedCompletions(ctx, c, cs, nil)
+	return r.linkedCompletions(ctx, c, cs, nil, nil)
 }
 
-func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet, a args) (ChangeSet, error) {
+func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet, a args, overlay ChangeSet) (ChangeSet, error) {
 	links, err := r.list(ctx, c.UserID, "effect", true)
 	if err != nil {
 		return nil, err
@@ -87,6 +87,7 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 			if err != nil {
 				return nil, err
 			}
+			d.apply(overlay)
 		}
 		source, aid := e.String("source_id"), e.String("target_id")
 		activity := d.snap.task(aid)
@@ -107,16 +108,22 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 				continue
 			}
 			date := after.String("occurrence_date")
+			if due := taskDue(after); !isTask && date == "" && due != nil {
+				date = due.Date
+			}
 			if date == "" {
 				date = today
 			}
 			device := "habit:" + source
 			if isTask {
-				if ch.Patch["completed_at"] == nil || after.Bool("habit") {
+				if after.Bool("habit") || (ch.Patch["completed_at"] == nil && !after.Deleted()) {
 					continue
 				}
 				device = "task:" + ch.EntityID
 				date = today
+				if ch.CompletionDay != "" {
+					date = ch.CompletionDay
+				}
 				if !done(after) {
 					// The link may now point elsewhere. The occurrence owns its servings.
 					if retracted[device] {
@@ -124,7 +131,11 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 					}
 					retracted[device] = true
 					for _, x := range d.tallies {
-						if x.String("device") == device {
+						key := x.String("device")
+						if rest, moved := strings.CutPrefix(key, "moved:"); moved {
+							_, key, _ = strings.Cut(rest, ":")
+						}
+						if key == device {
 							patch := opsync.Entity{"deleted_at": raw(stamp())}
 							extra = append(extra, Change{Entity: "habit_tally", EntityID: x.String("id"), Patch: patch, Base: base(x, patch)})
 						}
@@ -133,14 +144,19 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 				}
 			}
 			id := habits.TallyID(aid, date, device)
-			var row opsync.Entity
+			found := false
 			for _, x := range d.tallies {
-				if x.String("id") == id {
-					row = x
-					break
+				if x.String("id") == id || (x.String("series_id") == aid && x.String("device") == "moved:"+date+":"+device) {
+					found = true
+					if done(after) {
+						break
+					}
+					// Offline moves can leave a replacement on more than one date.
+					patch := opsync.Entity{"deleted_at": raw(stamp())}
+					extra = append(extra, Change{Entity: "habit_tally", EntityID: x.String("id"), Patch: patch, Base: base(x, patch)})
 				}
 			}
-			if done(after) && row == nil {
+			if done(after) && !found {
 				extra = append(extra, Change{Entity: "habit_tally", EntityID: id, Create: true, Patch: opsync.Entity{"series_id": raw(aid), "device": raw(device), "date": raw(date), "created_at": after["completed_at"], "count": raw(habits.Serving(activity)), "deleted_at": nullRaw}})
 				if isTask {
 					more, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, "check-in:day", checked)
@@ -149,9 +165,6 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 					}
 					extra = append(extra, more...)
 				}
-			} else if !done(after) && row != nil {
-				patch := opsync.Entity{"deleted_at": raw(stamp())}
-				extra = append(extra, Change{Entity: "habit_tally", EntityID: id, Patch: patch, Base: base(row, patch)})
 			}
 		}
 	}
@@ -191,11 +204,8 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 			continue
 		}
 		now := stamp()
-		var writes []habits.Write
-		if goal := habits.Goal(t); goal > 0 {
-			writes, _, err = habits.PlanAmount(id, t, d.snap.tasks, d.tallies, date, 0, &goal, device, now, today)
-		} else {
-			writes, err = habits.PlanLog(id, t, d.snap.tasks, date, habits.LogDone, "", now, today)
+		writes, err := habits.PlanActivityCheckIn(id, t, d.snap.tasks, d.tallies, date, device, now, today)
+		if habits.Goal(t) <= 0 {
 			if errors.Is(err, habits.ErrNotADay) {
 				patch := opsync.HabitRecordFields(t, piece, date, now)
 				patch["completed_at"] = raw(now)
@@ -208,6 +218,7 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 				if listErr != nil {
 					return nil, listErr
 				}
+				instances = d.overlay.habitRows("habit_instance", instances)
 				for _, at := range times {
 					iid := ids.NameID("habit-instance", id+":"+date+":"+at)
 					var current opsync.Entity

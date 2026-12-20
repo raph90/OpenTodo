@@ -223,6 +223,19 @@ func PlanClearTallies(id string, row opsync.Entity, tasks, tallies []opsync.Enti
 // zero), and the check-in once the sum reaches the goal, or clearing it when
 // the sum falls below. It answers the writes and the day's new sum.
 func PlanAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, date string, add float64, exact *float64, device string, now int64, today string) ([]Write, float64, error) {
+	return planAmount(id, row, tasks, tallies, date, add, exact, device, now, today, false)
+}
+
+// PlanActivityCheckIn records the activity day, never an overdue occurrence.
+func PlanActivityCheckIn(id string, row opsync.Entity, tasks, tallies []opsync.Entity, date, device string, now int64, today string) ([]Write, error) {
+	if goal := Goal(row); goal > 0 {
+		writes, _, err := planAmount(id, row, tasks, tallies, date, 0, &goal, device, now, today, true)
+		return writes, err
+	}
+	return planLog(id, row, tasks, date, LogDone, "", now, today, true)
+}
+
+func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, date string, add float64, exact *float64, device string, now int64, today string, linked bool) ([]Write, float64, error) {
 	if !IsOpen(row) {
 		return nil, 0, ErrNotAHabit
 	}
@@ -310,7 +323,7 @@ func PlanAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 		state = LogClear
 	}
 	if state != "" {
-		more, err := PlanLog(id, row, tasks, date, state, "", now, today)
+		more, err := planLog(id, row, tasks, date, state, "", now, today, linked)
 		if err != nil && !errors.Is(err, ErrNotADay) {
 			return nil, 0, err
 		}
