@@ -195,7 +195,7 @@ On a phone the Projects tab SHALL show each project as a card with its colour, i
 - **THEN** its card reads "8 open tasks" with no progress bar, and the sidebar counts 8 for "Home" folded
 
 ### Requirement: Habits as one row on Today
-On a phone Today SHALL show one summary row, "Habits" with how many are done today ("0 of 3"), above the habit deck. The row SHALL open the Habits page, where each habit shows its full name and its reminder.
+On a phone Today SHALL show one summary row, "Habits" with how many are done today ("0 of 3"), and no habit cards. The row SHALL open the Habits page, where each habit shows its full name and its reminder.
 
 #### Scenario: Open habits
 - **WHEN** the person taps Habits on Today

@@ -27,7 +27,7 @@ In **Effects**, **Undo** restores the last effect you removed.
 | A label or project | a task in it is done, or late | per task; late counts each whole day it stays late; sub-projects count |
 | A [measure](measures.md) | it reads over or under a number | per day |
 
-An effort score stays between 0 and 100. Half the points fade in about five days. The rest fade over days, weeks or months, depending on **Effort lasts**. As the points fade, your score returns towards its resting level.
+An effort score stays between 0 and 100. Half the points fade in about five days. The rest fade over days, weeks or months, depending on **Effort lasts**. As the points fade, your score returns towards its resting level. Know a score? **Set level…** in the stat's menu sets it on a day; it fades back from there.
 
 ## Measured stats
 
@@ -35,17 +35,17 @@ Pick a measure or a habit number. Enter the readings worth zero and 100 points, 
 
 For Strength, set zero to 60 kg and 100 to 90 kg. An **Estimate** starts at your latest test. After seven days without a test or a holding action, it fades towards the floor, initially 60 kg. Choose **Held by** to add Gym. A workout recovers a fifth of the gap to your test and restarts the seven days.
 
-Choose **7-day average** to smooth out readings. If the week has no readings, the previous average carries forward. Automatic measures and habit numbers always use the latest value.
+**7-day average** smooths readings; a week without any carries the last average forward. Automatic measures and habit numbers always use the latest value.
 
 ## Composite stats and what changed
 
 Core stats sit at the top. Use the arrow beside a composite to fold or reveal its members.
 
-Choose **More actions → Sort by score** to see the highest scores first. Composites stay above other stats, and each composite sorts its own members. Stats without a reading come last in their group. Turn sorting off to return to the original order.
+**More actions → Sort by score** puts the highest first; composites stay on top and sort their own members, and stats without a reading come last.
 
 **Made of** shows each member's score beside its name. Weights of 3 and 2 give Nutrition and Fitness 60% and 40% of Health. Scores above 100 count as 100; members marked **No reading** sit out.
 
-Tick stats to compare their lines **Over time**. The menu switches between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. Drift shows the effect of fading. Open the stat for its **Breakdown** by day, week or month.
+Tick stats to compare their lines **Over time**. The menu switches between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. Drift shows the effect of fading. Open the stat for its **Breakdown**: a week lists its days, a month its weeks.
 
 ## Assistants, the API and the command line
 

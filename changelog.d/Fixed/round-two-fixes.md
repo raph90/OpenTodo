@@ -1,0 +1,1 @@
+The calendar's quarter-hour lines stay on the quarter hours while pinching to zoom on an iPhone; activity group headings no longer sit indented on a phone; an activity map's smallest amounts read clearly against empty days in every colour; and Today no longer scans every habit tally for each habit.

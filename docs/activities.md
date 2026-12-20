@@ -39,8 +39,9 @@ Add labels in the editor. **More actions** sorts by name or groups by label or s
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
 - Activities under the days on **Habits** work the same way, even on phones.
+- For something that happens once, choose **More actions → Log a one-off…**: name it, pick the day and what it moved. It counts like any log but stays out of your list.
 
-Open an activity to see this month and the last 53 weeks. Stronger shades of its colour mean larger amounts. Empty days stay neutral. Tap a square or use the arrow keys to read the total.
+Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the total.
 
 **History** shows each new log with its note. Offline logs add up on sync. Tap a day in **History** or a total under **Today** or **Yesterday** to correct it. Reductions affect this device's newest entries first.
 
