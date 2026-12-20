@@ -35,6 +35,9 @@ it('lists the weeks to the end date, this week open with seven days, and no scor
   expect(weeks[0].querySelectorAll('[data-plan-day]')).toHaveLength(7)
   expect(weeks[1].querySelectorAll('[data-plan-day]')).toHaveLength(0)
   expect(q('[data-plan-score]')).toBeNull()
+  // Two actions in the header, the plan above the chart.
+  expect([...q('[data-goal-page] header, [data-page-header]')?.querySelectorAll('button') ?? []].map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Edit', 'Plan', 'More actions'])
+  expect(q('[data-goal-plan]')!.compareDocumentPosition(q('[aria-label="Progress over time"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   await page.unmount()
 })
 

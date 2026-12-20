@@ -22,16 +22,18 @@ afterEach(() => {
 })
 
 const note = () => document.querySelector('[data-goal-note]')
+const addDescription = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((m) => m.textContent?.includes('Add description'))
 
 describe('goal description', () => {
   it('an empty goal shows no description, and Add description opens the editor', async () => {
     const id = await createGoal({ title: 'Sleep', start_date: null, target_date: null })
     const page = await render(<GoalPage id={id} />)
-    await waitFor(() => !!document.querySelector('[data-goal-add-description]'), 'Add description')
+    await waitFor(() => !!document.querySelector('[data-goal-more]'), 'More actions')
     expect(note()).toBeNull()
-    await click(document.querySelector('[data-goal-add-description]')!)
+    await click(document.querySelector('[data-goal-more]')!)
+    await waitFor(() => !!addDescription(), 'Add description')
+    await click(addDescription()!)
     await waitFor(() => note()?.getAttribute('data-goal-note') === 'editing', 'editor open')
-    expect(document.querySelector('[data-goal-add-description]')).toBeNull()
     await page.unmount()
   })
 
@@ -42,7 +44,6 @@ describe('goal description', () => {
     await waitFor(() => note()?.getAttribute('data-goal-note') === 'open', 'rendered')
     const period = document.querySelector('[role="radiogroup"], [aria-label="Period"]')!
     expect(note()!.compareDocumentPosition(period) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(document.querySelector('[data-goal-add-description]')).toBeNull()
     await key(document.body, 'P', { shiftKey: true })
     await waitFor(() => !!document.querySelector('[data-goal-note] [role="textbox"]'), 'editor')
     await key(document.querySelector<HTMLElement>('[data-goal-note] [role="textbox"]')!, 'Escape')

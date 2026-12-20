@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Goal plan
-A goal with an end date SHALL have a Plan section on its page, below its breakdown. The plan SHALL list one foldable week from the week of its earliest planned item or this week, whichever is earlier (the end date's week once the goal has ended), to the week holding the end date, by the user's week start, numbered from the plan's first week. Each week header SHALL read its number, its dates, and kept of counted with its score. The current week SHALL be open, and the fold state SHALL be remembered on the device. Under an open week every day SHALL be listed, empty days included. Items planned after the end date's week SHALL be listed in an "After the end date" group, and items with the plan tag but no due date in a "No day" group. A goal without an end date SHALL show no Plan section.
+A goal with an end date SHALL have a Plan section on its page, below its progress figures and above its chart. The plan SHALL list one foldable week from the week of its earliest planned item or this week, whichever is earlier (the end date's week once the goal has ended), to the week holding the end date, by the user's week start, numbered from the plan's first week. Each week header SHALL read its number, its dates, and kept of counted with its score. The current week SHALL be open, and the fold state SHALL be remembered on the device. Under an open week every day SHALL be listed, empty days included. Items planned after the end date's week SHALL be listed in an "After the end date" group, and items with the plan tag but no due date in a "No day" group. A goal without an end date SHALL show no Plan section.
 
 #### Scenario: Weeks to the end date
 - **WHEN** a goal ends four weeks from today and nothing is planned
@@ -63,3 +63,14 @@ The assistant's task output SHALL include `plan_goal_id`, and `update_tasks` SHA
 #### Scenario: The assistant plans a task
 - **WHEN** the assistant updates a task with `plan_goal_id` set to a goal and a due date this week
 - **THEN** the task appears on that day of the goal's plan
+
+### Requirement: Goal page header and links
+The goal page's header SHALL show Edit and, for a goal with an end date, Plan; Add description, Mark done (or Reopen) and Delete SHALL be in its More actions menu, Delete last. The breakdown's link controls SHALL stay closed until the user chooses Link…, and close after linking or Cancel.
+
+#### Scenario: Header actions
+- **WHEN** the user opens a goal with an end date
+- **THEN** the header shows Edit, Plan and More actions, and More actions lists Add description, Mark done and Delete
+
+#### Scenario: Linking
+- **WHEN** the user chooses Link…, picks a habit and chooses Link
+- **THEN** the habit is linked and the link controls close

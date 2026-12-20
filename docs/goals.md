@@ -3,7 +3,7 @@ title: Goals
 summary: "Dated personal goals whose progress is derived from linked habits, projects, labels, sub-goals and optional manual metrics, with on-pace tracking, charts and optional Today and Habits trackers."
 audience: user
 section: Reference
-specs: [goal-calculation, goal-editing]
+specs: [goal-calculation, goal-editing, goal-plans]
 screens: [goals, features/goals]
 order: 52
 ---

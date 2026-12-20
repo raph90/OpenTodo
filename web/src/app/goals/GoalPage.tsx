@@ -14,7 +14,7 @@ import { formatMeasure, goalHistory, isHabitNumber, statIdOf } from '../../lib/m
 import { goalTasks, metricDisplay, subgoalPeriod, type GoalItemScore, type GoalPeriod } from '../../lib/goals'
 import { isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
-import { Button, CatalogueIcon, EmptyState, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
+import { ActionMenu, Button, CatalogueIcon, EmptyState, Icon, Input, PageBody, PageHeader, SegmentedControl, Select } from '../../ui'
 import { act } from '../actionError'
 import { currentRoute, navigate } from '../router'
 import { useToday } from '../useViews'
@@ -50,6 +50,7 @@ export function GoalPage({ id }: { id: string }) {
   const [linkKind, setLinkKind] = useState<'habit' | 'task' | 'project' | 'label'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
+  const [linking, setLinking] = useState(false)
   const liveTasks = useLiveTasks()
   const planPanel = useGoalPlanPanel(id, goal?.target_date)
   // The Add to plan panel docks beside the page from 1024 px (goal-plans D7).
@@ -100,16 +101,17 @@ export function GoalPage({ id }: { id: string }) {
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>{t('Edit')}</Button>
             {goal.target_date && <Button size="sm" variant="ghost" aria-pressed={planPanel.open} onClick={planPanel.toggle} data-goal-plan-action>{t('Plan')}</Button>}
-            {!describing && !(goal.description ?? '').trim() && (
-              <Button size="sm" variant="ghost" onClick={() => setDescribing(true)} data-goal-add-description>{t('Add description')}</Button>
-            )}
-            <Button size="sm" variant="ghost" onClick={() => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() }))}>
-              {goal.done_at ? t('Reopen') : t('Mark done')}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => act(deleteGoal(goal.id).then(() => {
-              const route = currentRoute()
-              if (route.view === 'goals' && route.id === goal.id) navigate({ view: 'goals', entryTab: 'goals' })
-            }))}>{t('Delete')}</Button>
+            {/* Two actions in the header (interface budget); the rest in its menu, Delete last. */}
+            <ActionMenu label={t('More actions')} title={goal.title} trigger={<Icon name="ellipsis" size="md" />} triggerProps={{ 'data-goal-more': '' } as never} groups={[
+              { items: [
+                ...(!describing && !(goal.description ?? '').trim() ? [{ id: 'describe', kind: 'action' as const, label: t('Add description'), icon: 'pencil' as const, onSelect: () => setDescribing(true) }] : []),
+                { id: 'done', kind: 'action' as const, label: goal.done_at ? t('Reopen') : t('Mark done'), icon: 'check' as const, onSelect: () => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() })) },
+              ] },
+              { items: [{ id: 'delete', kind: 'action' as const, label: t('Delete'), icon: 'trash-2' as const, tone: 'danger' as const, onSelect: () => act(deleteGoal(goal.id).then(() => {
+                const route = currentRoute()
+                if (route.view === 'goals' && route.id === goal.id) navigate({ view: 'goals', entryTab: 'goals' })
+              })) }] },
+            ]} />
           </div>
         )}
       />
@@ -156,13 +158,19 @@ export function GoalPage({ id }: { id: string }) {
         </div>
       </dl>
 
+      {/* The plan is what the page acts on: under the numbers, above the chart (goal-plans D7). */}
+      <GoalPlan goal={goal} tasks={liveTasks ?? []} today={today} />
+
       <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Progress over time')}>
         <h2 className="mb-3 text-body font-semibold text-strong">{average ? t('Average vs target') : t('Progress vs pace')}</h2>
         <GoalChart key={period} chart={chart} />
       </section>
 
       <section className="mb-6" aria-label={t('Breakdown')}>
-        <h2 className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-meta font-medium text-muted">{t('Breakdown')}</h2>
+          {!linking && <Button size="sm" variant="ghost" onClick={() => setLinking(true)} data-goal-link-open>{t('Link…')}</Button>}
+        </div>
         {ev.items.length > 0 && (
           <ul className="mb-3 space-y-2">
             {ev.items.map((item) => (
@@ -185,7 +193,7 @@ export function GoalPage({ id }: { id: string }) {
             ))}
           </ul>
         )}
-        <form
+        {linking && <form
           onSubmit={(e) => {
             e.preventDefault()
             if (!linkTarget) return
@@ -194,6 +202,7 @@ export function GoalPage({ id }: { id: string }) {
               await setGoalLink(goal.id, linkKind, linkTarget, wNum)
               setLinkTarget('')
               setLinkWeight('1')
+              setLinking(false)
             })())
           }}
           className="flex flex-wrap items-center gap-2"
@@ -213,10 +222,9 @@ export function GoalPage({ id }: { id: string }) {
           </Select>
           <Input type="number" min={1} step={1} value={linkWeight} onChange={(e) => setLinkWeight(e.target.value)} className="w-20" aria-label={t('Weight')} />
           <Button type="submit" size="sm" variant="secondary" disabled={!linkTarget}>{t('Link')}</Button>
-        </form>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { setLinking(false); setLinkTarget('') }}>{t('Cancel')}</Button>
+        </form>}
       </section>
-
-      <GoalPlan goal={goal} tasks={liveTasks ?? []} today={today} />
 
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />

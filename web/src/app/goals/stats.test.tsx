@@ -288,6 +288,12 @@ it('honours an explicit Measures tab on a copied Goals entry', () => {
   expect(location.pathname).toBe('/goals/measures')
 })
 
+// The goal's Delete is in its header's More actions menu.
+async function deleteFromMenu(root: HTMLElement) {
+  await click(await within(root).findByRole('button', { name: 'More actions' }))
+  await click(await within(document.body).findByRole('menuitem', { name: /Delete/ }))
+}
+
 it('does not leave Stats if deletion finishes after Back', async () => {
   const id = await createGoal({ title: 'Read', start_date: null, target_date: null })
   navigate({ view: 'goals', tab: 'stats' })
@@ -296,7 +302,7 @@ it('does not leave Stats if deletion finishes after Back', async () => {
   let finish!: () => void
   const pending = new Promise<void>((resolve) => { finish = resolve })
   const deletion = vi.spyOn(goalActions, 'deleteGoal').mockReturnValueOnce(pending)
-  await click(await within(r.container).findByRole('button', { name: 'Delete' }))
+  await deleteFromMenu(r.container)
   expect(deletion).toHaveBeenCalledWith(id)
   await act(async () => history.back())
   await waitFor(() => !!q('[data-stats-page]'), 'Stats')
@@ -312,7 +318,7 @@ it('returns to the remaining goals after deletion', async () => {
   const other = await createGoal({ title: 'Write', start_date: null, target_date: null })
   navigate({ view: 'goals', id })
   const r = await render(<RoutedGoals />)
-  await click(await within(r.container).findByRole('button', { name: 'Delete' }))
+  await deleteFromMenu(r.container)
   await waitFor(() => location.pathname === '/goals', 'return to list')
   expect(q(`[data-goal-row="${other}"]`)).not.toBeNull()
   expect(localStorage.getItem('ot.goals.tab')).toBeNull()
