@@ -6,7 +6,7 @@ import { addEffect, removeEffect, updateEffect } from '../../../lib/activityActi
 import { isOpenActivity } from '../../../lib/activities'
 import { t } from '../../../lib/i18n'
 import type { Effect, Task } from '../../../lib/types'
-import { Button, Input, Select } from '../../../ui'
+import { Button, SignedInput, Select } from '../../../ui'
 import { readSigned } from './readSigned'
 
 export interface DraftEffect { id?: string; activityId: string; amount: string }
@@ -44,7 +44,7 @@ export function GoalEffectsField({ tasks, value, onChange }: { tasks: readonly T
             return (
               <li key={d.id ?? `new-${i}`} className="flex items-center gap-2 text-meta" data-goal-effect={d.activityId}>
                 <span className="min-w-0 flex-1 truncate text-default">{name}</span>
-                <Input aria-label={t('Amount per unit of {name}', { name })} inputMode="decimal" value={d.amount} onChange={(e) => set(i, { amount: e.target.value })} className="w-24" />
+                <SignedInput aria-label={t('Amount per unit of {name}', { name })} value={d.amount} onValueChange={(amount) => set(i, { amount })} className="w-24" />
                 <Button type="button" size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name })} onClick={() => onChange(value.filter((_, j) => j !== i))} />
               </li>
             )
@@ -56,7 +56,7 @@ export function GoalEffectsField({ tasks, value, onChange }: { tasks: readonly T
           <option value="">{activities.length ? t('Choose an activity…') : t('No activities yet')}</option>
           {activities.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
         </Select>
-        <Input aria-label={t('Amount per unit')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="+1" className="w-24" data-goal-effect-amount />
+        <SignedInput aria-label={t('Amount per unit')} value={amount} onValueChange={setAmount} placeholder="+1" className="w-24" data-goal-effect-amount />
         <Button type="button" size="sm" variant="secondary" disabled={!pick || n === null || n === 0} data-goal-effect-add
           onClick={() => { onChange([...value, { activityId: pick, amount }]); setPick(''); setAmount('') }}>{t('Add')}</Button>
       </div>

@@ -1,0 +1,1 @@
+- **Negative effects on an iPhone.** The points and amount fields of activity and stat effects have a **±** button, since the phone's number keypad has no minus key.

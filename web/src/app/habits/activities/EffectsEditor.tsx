@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { addEffect, removeEffect, updateEffect } from '../../../lib/activityActions'
 import { t } from '../../../lib/i18n'
 import type { Effect, Goal, Measure, Stat, Task } from '../../../lib/types'
-import { Button, Input, Select } from '../../../ui'
+import { Button, SignedInput, Select } from '../../../ui'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { composing } from '../../../lib/composeKey'
@@ -27,7 +27,7 @@ function AmountCell({ effect }: { effect: Effect }) {
     if (n === null || n === 0) return setText(String(effect.amount))
     if (n !== effect.amount) act(updateEffect(effect.id, { amount: n }))
   }
-  return <Input aria-label={t('Amount per unit')} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={save}
+  return <SignedInput aria-label={t('Amount per unit')} value={text} onValueChange={setText} onBlur={save}
     onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24" data-effect-amount={effect.id} />
 }
 
@@ -73,7 +73,7 @@ export function EffectsEditor(p: Props) {
           <option value="">{p.source ? t('Choose a measure, goal or stat…') : t('Choose an activity…')}</option>
           {targets.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
         </Select>
-        <Input aria-label={t('Amount per unit')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="+1" className="w-24" data-effect-new-amount />
+        <SignedInput aria-label={t('Amount per unit')} value={amount} onValueChange={setAmount} placeholder="+1" className="w-24" data-effect-new-amount />
         <Button type="submit" size="sm" variant="secondary" disabled={!ready} data-effect-add>{t('Add')}</Button>
       </form>
     </div>
