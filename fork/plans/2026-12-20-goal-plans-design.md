@@ -43,7 +43,7 @@ A planned item's status on a given today:
 
 Score over a range = kept ÷ (kept + missed); null when both are zero. Week score uses the week's items, and plan score uses all items. Items dated after the end date's week are listed in an "After the end date" group and count like any other.
 
-The rules live in `web/src/lib/goalPlan.ts` and its Go twin `internal/goals/plan.go`. Both run the same `goalPlan.vectors.json`, as stats already do.
+The rules live in `web/src/lib/goalPlan.ts`, tested with `goalPlan.vectors.json`. There is no Go twin, because nothing on the server reads the score.
 
 ## Screens
 
@@ -76,15 +76,16 @@ The rules live in `web/src/lib/goalPlan.ts` and its Go twin `internal/goals/plan
 
 ## Assistant, API, CLI
 
-- The goal read of the assistant's goal tools and of REST gains `plan: { score, weeks: [{ start, kept, missed, planned }] }` and this week's items. This is additive.
-- Writing: `plan_goal_id` is an ordinary task field through `update_tasks` / REST task update, so the assistant can plan or move items like any other edit. A habit check-in or activity is planned through the existing habit and task tools.
-- `ot goals` shows the plan score.
+The server never evaluates goals (their progress is computed in the app), so the plan score is computed in the app as well.
+
+- `plan_goal_id` is a task field, so REST tasks carry it with no new route.
+- The assistant's task output shows `plan_goal_id`, and `update_tasks` accepts it (a goal id or null), so the assistant can plan, move or unplan a task like any other edit. Habit check-ins and activities are planned through the app.
 
 ## Testing
 
 - `goalPlan.vectors.json`: kept / missed / pending / excluded and scores. Cases: done early, done late, skipped, skipped while away, today undone, today done, future, no day, after the end.
 - Web: drag in each kind, move, remove, keyboard "Plan on…", phone + and "Move to…", the week and plan scores, the goals list score, and a planned check-in appearing on Today.
-- Go: vectors, the goal summary's plan block, and `plan_goal_id` through the task tools.
+- Go: `plan_goal_id` through the task tools (output and `update_tasks`).
 - Screens: goal page with a plan, side panel open, phone plan and picker, at 1280 and 390 px, light and dark. Run `ui-reviewer`.
 
 ## Out of scope
