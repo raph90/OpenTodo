@@ -9,8 +9,6 @@ import { useToday } from '../useViews'
 import { ComboboxPanel, EmptyState, Input, ListGroupHeader, Popover, match } from '../../ui'
 import { closePanel, openPanel, usePanelOccupantKey } from '../panel'
 import { PanelFrame } from '../PanelFrame'
-import { habitHue } from '../habits/habitText'
-import { HabitTile } from '../habits/HabitTile'
 import { dragToPlan, planSourceOn, planSources, PLAN_PANEL_DROP, type SourceRow } from './GoalPlan'
 
 export const GOAL_PLAN_PANEL = 'goal-plan'
@@ -60,14 +58,12 @@ export function GoalPlanPanel({ goalId, endDate }: { goalId: string; endDate: st
 function SourceItem({ row, goalId, days, today }: { row: SourceRow; goalId: string; days: string[]; today: string }) {
   const [picking, setPicking] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
-  const tile = row.source.kind !== 'task'
   return (
     <li data-plan-source-row={row.key}>
       <button ref={anchor} type="button" aria-haspopup="dialog" aria-expanded={picking} aria-label={t('Plan {title} on…', { title: row.title })}
         className="flex min-h-10 w-full cursor-grab items-center gap-2 rounded-control px-2 text-start hover:bg-hover"
         onPointerDown={(e) => dragToPlan(e, row.title, (date) => planSourceOn(goalId, row.source, date))}
         onClick={() => setPicking(true)}>
-        {tile && <span data-hue={habitHue(row.row)}><HabitTile series={row.row} size="sm" /></span>}
         <span className="min-w-0 flex-1 truncate text-body">{row.title}</span>
       </button>
       <Popover open={picking} onClose={() => setPicking(false)} anchor={anchor} label={t('Plan on…')} width="sm:w-64">

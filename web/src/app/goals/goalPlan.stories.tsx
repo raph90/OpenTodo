@@ -16,5 +16,5 @@ const tasks = [task('Gym: legs', -3, -3), task('Meal prep', -1), task('Salad', 0
 
 const meta: Meta = { title: 'Goals/Plan' }
 export default meta
-export const Plan: StoryObj = { render: () => <GoalPlan goal={goal} tasks={tasks} effects={[]} today={today} /> }
-export const Empty: StoryObj = { render: () => <GoalPlan goal={goal} tasks={[]} effects={[]} today={today} /> }
+export const Plan: StoryObj = { render: () => <GoalPlan goal={goal} tasks={tasks} today={today} /> }
+export const Empty: StoryObj = { render: () => <GoalPlan goal={goal} tasks={[]} today={today} /> }

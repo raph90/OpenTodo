@@ -216,7 +216,7 @@ export function GoalPage({ id }: { id: string }) {
         </form>
       </section>
 
-      <GoalPlan goal={goal} tasks={liveTasks ?? []} effects={model.effects} today={today} />
+      <GoalPlan goal={goal} tasks={liveTasks ?? []} today={today} />
 
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />
@@ -243,7 +243,7 @@ export function GoalPage({ id }: { id: string }) {
         </section>
       )}
 
-      {editing && <GoalForm links={model.links} stats={model.stats} entries={entries} measures={model.measures} effects={model.effects} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
+      {editing && <GoalForm links={model.links} stats={model.stats} entries={entries} measures={model.measures} goal={goal} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={() => setEditing(false)} />}
     </PageBody>
   )
 }

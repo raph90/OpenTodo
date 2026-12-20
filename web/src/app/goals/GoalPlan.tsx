@@ -16,12 +16,10 @@ import { actOnOccurrenceUndoable } from '../../lib/occurrenceActions'
 import { isOccurrenceRecord } from '../../lib/recurring'
 import { completeUndoable } from '../../lib/undoActions'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
-import type { Effect, Goal, Task } from '../../lib/types'
+import type { Goal, Task } from '../../lib/types'
 import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
-import { habitHue } from '../habits/habitText'
-import { HabitTile } from '../habits/HabitTile'
 
 export const PLAN_DAY = 'plan-day:'
 export const PLAN_PANEL_DROP = 'plan-panel'
@@ -107,18 +105,14 @@ export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], to
   }, [goals, tasks, today, prefs?.away])
 }
 
-export function GoalPlan({ goal, tasks, effects, today }: { goal: Goal; tasks: readonly Task[]; effects: readonly Effect[]; today: string }) {
+export function GoalPlan({ goal, tasks, today }: { goal: Goal; tasks: readonly Task[]; today: string }) {
   const plan = useGoalPlan(goal, tasks, today)
   const current = weekStartOf(today)
   const [open, toggle] = useOpenWeeks(goal.id, current)
   const sources = useMemo(() => planSources(tasks, goal.id), [tasks, goal.id])
-  // A planned activity's task draws the activity's tile.
-  const activityOf = useMemo(() => new Map(effects.filter((e) => !e.deleted_at && e.source_kind === 'task' && e.target_kind === 'activity').map((e) => [e.source_id, e.target_id])), [effects])
-  const seriesById = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks])
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
-  const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today}
-    tile={seriesById.get(item.task.series_id ?? activityOf.get(item.task.id) ?? '')} />
+  const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} />
   return (
     <section className="mb-6" aria-label={t('Plan')} data-goal-plan={goal.id}>
       <h2 className="mb-2 flex items-baseline gap-2 text-meta font-medium text-muted">
@@ -128,7 +122,7 @@ export function GoalPlan({ goal, tasks, effects, today }: { goal: Goal; tasks: r
       {plan.weeks.map((w) => (
         <WeekGroup key={w.start} week={w} open={open.has(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
           {w.days.map((d) => (
-            <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources}>{d.items.map(row)}</PlanDay>
+            <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0}>{d.items.map(row)}</PlanDay>
           ))}
         </WeekGroup>
       ))}
@@ -154,15 +148,16 @@ function WeekGroup({ week, open, onToggle, future, children }: { week: PlanWeek;
   )
 }
 
-function PlanDay({ date, today, goalId, sources, children }: { date: string; today: string; goalId: string; sources: SourceRow[]; children: React.ReactNode }) {
+function PlanDay({ date, today, goalId, sources, empty, children }: { date: string; today: string; goalId: string; sources: SourceRow[]; empty: boolean; children: React.ReactNode }) {
   const [adding, setAdding] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const name = formatDateHeading(date, today)
   return (
-    <li className="group/day rounded-control px-2 py-1 data-[drop-active]:bg-selected" data-drop-target={`${PLAN_DAY}${date}`} data-plan-day={date}>
-      <div className="flex min-h-9 items-center gap-2">
-        <span className={`min-w-0 flex-1 text-meta ${date === today ? 'font-semibold text-strong' : 'text-muted'}`}>{name}</span>
-        <IconButton ref={anchor} icon="plus" size="sm" label={t('Plan something on {day}', { day: name })} onClick={() => setAdding(true)} data-plan-add={date} />
+    <li className="rounded-control px-2 py-0.5 data-[drop-active]:bg-selected" data-drop-target={`${PLAN_DAY}${date}`} data-plan-day={date}>
+      {/* An empty day stays a drop target, one quiet line; a mouse shows its + on hover (the touch screen always). */}
+      <div className={`group flex items-center gap-2 ${empty ? 'min-h-7' : 'min-h-9'}`}>
+        <span className={`min-w-0 flex-1 text-meta ${date === today ? 'font-semibold text-strong' : empty ? 'text-faint' : 'text-muted'}`}>{name}</span>
+        <IconButton ref={anchor} icon="plus" size="sm" className="ui-reveal" label={t('Plan something on {day}', { day: name })} onClick={() => setAdding(true)} data-plan-add={date} />
       </div>
       <ul>{children}</ul>
       <Popover open={adding} onClose={() => setAdding(false)} anchor={anchor} label={t('Plan on {day}', { day: name })} width="sm:w-72">
@@ -174,7 +169,7 @@ function PlanDay({ date, today, goalId, sources, children }: { date: string; tod
   )
 }
 
-function PlanItemRow({ item, days, today, tile }: { item: PlanItem; days: string[]; today: string; tile?: Task }) {
+function PlanItemRow({ item, days, today }: { item: PlanItem; days: string[]; today: string }) {
   const task = item.task
   const record = isOccurrenceRecord(task)
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
@@ -189,17 +184,16 @@ function PlanItemRow({ item, days, today, tile }: { item: PlanItem; days: string
   const remove = () => act(unplan(task.id).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   return (
-    <li className="flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status}
+    <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragToPlan(e, task.title, move, remove) }}>
       <button type="button" onClick={complete} aria-pressed={done} aria-label={done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent hover:text-faint'}`} data-plan-check>
         <Icon name="check" size="xs" />
       </button>
-      {tile && <span data-hue={habitHue(tile)}><HabitTile series={tile} size="sm" /></span>}
       <span className={`min-w-0 flex-1 truncate text-body ${done ? 'text-muted' : 'text-default'}`}>{task.title}</span>
-      {item.status === 'missed' && <span className="shrink-0 text-meta text-danger" data-plan-missed>{t('Missed')}</span>}
+      {item.status === 'missed' && <span className="shrink-0 text-meta text-muted" data-plan-missed>{t('Missed')}</span>}
       {item.status === 'excluded' && <span className="shrink-0 text-meta text-faint">{t('Away')}</span>}
-      <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} groups={[{
+      <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" groups={[{
         items: [
           { id: 'move', kind: 'picker', label: t('Move to…'), icon: 'calendar-days', picker: {
             title: t('Move to'), source: days.filter((d) => d !== item.day).map((d) => ({ d })), getKey: (x: { d: string }) => x.d,
