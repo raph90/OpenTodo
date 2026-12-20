@@ -122,12 +122,13 @@ describe('the phone drawer at 390 px', () => {
   })
 
   // fewer-destinations D7: the drawer lists what the tab bar lacks, in every mode.
-  it('Anytime, Calendar and Views, and no Today, Inbox or Upcoming (the tab bar has them), in every mode', async () => {
+  it('Today, Upcoming, Anytime, Calendar and Views, and no Inbox (the tab bar has it), in every mode', async () => {
     for (const mode of ['companion', 'first'] as const) {
       await setMethodMode(mode)
       const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
-      await waitFor(() => primary().length >= 3)
-      expect(primary().map((p) => p.split(',')[0])).toEqual(['Anytime', 'Calendar', 'Views'])
+      await waitFor(() => primary().length >= 5)
+      // Today, Calendar and Upcoming stay in the drawer even while the tab bar holds them (fork: drawer-nav).
+      expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Upcoming', 'Anytime', 'Calendar', 'Views'])
       await r.unmount()
     }
   })
@@ -136,8 +137,8 @@ describe('the phone drawer at 390 px', () => {
     const { applyOps } = await import('../lib/ops')
     await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'today,inbox,views,upcoming,calendar', ts: Date.now() + 1000, device: 'laptop' }] as never)
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
-    await waitFor(() => primary().length >= 3 && primary()[0].startsWith('Views'))
-    expect(primary().map((p) => p.split(',')[0])).toEqual(['Views', 'Calendar', 'Anytime'])
+    await waitFor(() => primary().length >= 5 && primary()[1].startsWith('Views'))
+    expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Views', 'Upcoming', 'Calendar', 'Anytime'])
     await r.unmount()
   })
 

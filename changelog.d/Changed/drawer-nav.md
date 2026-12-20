@@ -1,0 +1,1 @@
+- **Steadier sidebar.** The phone drawer always lists Today, Calendar and Upcoming, and the space switch stays in place however far the sidebar scrolls.
