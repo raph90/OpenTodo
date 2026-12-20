@@ -944,3 +944,24 @@ it('a composite\'s members show their own change over the chosen period, whateve
   await waitFor(() => change(nutrition)?.textContent === '–' && change(fitness)?.textContent === '–', 'last week\'s changes')
   await r.unmount()
 })
+
+it('Day, Week and Month set the chart\'s span, and the arrows step it (stat-page-periods)', async () => {
+  const id = await createStat({ title: 'Calm', baseline: 50 }, jan(20))
+  const r = await render(<GoalsScreen tab="stats" stat={id} />)
+  const axis = () => q('[data-goal-axis]')?.getAttribute('data-goal-axis')
+  const dates = () => [...document.querySelectorAll('[data-goal-date]')].map((p) => p.getAttribute('data-goal-date'))
+  // Sunday 1 February: the week from Monday 26 January.
+  await waitFor(() => axis() === '2026-01-26/2026-02-01', 'this week')
+  expect(dates()).toEqual(['2026-01-26', '2026-01-27', '2026-01-28', '2026-01-29', '2026-01-30', '2026-01-31', '2026-02-01'])
+  await click([...document.querySelectorAll<HTMLElement>('[role="radio"], button')].find((b) => b.textContent === 'Day')!)
+  // A day reads in the seven days up to it.
+  await waitFor(() => axis() === '2026-01-26/2026-02-01' && q('[data-stat-period]')?.getAttribute('data-stat-period') === 'day', 'today')
+  await click(q('[data-period-prev]')!)
+  await waitFor(() => axis() === '2026-01-25/2026-01-31', 'yesterday')
+  await click([...document.querySelectorAll<HTMLElement>('[role="radio"], button')].find((b) => b.textContent === 'Month')!)
+  // From 31 January the month is January; the stat began on the 20th.
+  await waitFor(() => axis() === '2026-01-01/2026-01-31', 'January')
+  expect(dates()[0]).toBe('2026-01-20')
+  expect(dates().at(-1)).toBe('2026-01-31')
+  await r.unmount()
+})
