@@ -407,7 +407,7 @@ func finishedOn(series opsync.Entity) (string, string) {
 }
 
 // habitPoints are a habit effect's points: done (scaled by an amount habit's
-// goal), tiny, failed immediately, or missed the next day, read from the days as its page shows them.
+// goal), tiny, or failed or missed, each on its own day, read from the days as its page shows them.
 func habitPoints(series opsync.Entity, src, trigger string, amount float64, holding bool, list []opsync.Entity, d Data, from, today string, bump func(string, float64, float64)) {
 	cells := habits.DaysWith(src, series, d.Tasks, habits.AddDays(from, -1), today, today, habits.Options{Tallies: d.Tallies, WeekStart: d.WeekStart, OverdueToday: true})
 	goal := habits.Goal(series)
@@ -426,10 +426,8 @@ func habitPoints(series opsync.Entity, src, trigger string, amount float64, hold
 		}
 		switch {
 		case trigger == "missed":
-			if c.State == habits.Failed {
+			if c.State == habits.Failed || (c.State == habits.Missed && c.Date < today) {
 				bump(c.Date, amount, 1)
-			} else if c.State == habits.Missed {
-				bump(habits.AddDays(c.Date, 1), amount, 1)
 			}
 		case trigger == "tiny":
 			if c.State == habits.Tiny {
