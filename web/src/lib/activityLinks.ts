@@ -6,7 +6,7 @@ import { db, tableOf } from './db'
 import { activityRestore, planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
 import { movedEntries, planLog, planPastDay } from './habitLog'
-import { ACTIVITY_CHECK_IN, habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
+import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
 import { wins } from './hlc'
 import { nameId, occurrenceId } from './ids'
@@ -416,7 +416,8 @@ export async function mergedHabitDays(ops: LinkTouch[], reversal?: { batch: Chan
       const rows = (await db.habitTallies.where('series_id').equals(id).toArray()).filter((t) => t.date === date)
       if (rows.length < 2) continue
       const live = rows.map((t) => ({ ...t, ...pending.get(`habit_tally:${t.id}`) })).filter((t) => !t.deleted_at && t.count > 0)
-      full = live.reduce((sum, t) => sum + t.count, 0) >= habitGoal(series)
+      // Pending values, with duplicate activity fills counted once (amountsOf).
+      full = (amountsOf(new Set([id]), live).get(date) ?? 0) >= habitGoal(series)
       const contributions = rows.filter((t) => t.device.startsWith(ACTIVITY_CHECK_IN))
       const surviving = contributions.filter((t) => !t.deleted_at && t.count > 0)
       const survivor = surviving.find((t) => t.activity_restore) ?? surviving[0]
