@@ -85,7 +85,8 @@ export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatVi
   // A synced cycle skips the member already on this path; shared subtrees still count.
   // Only members with a level by the period's end carry weight, as in compositeLevels.
   const inner = new Set(path).add(stat.id)
-  const members = view.effects.flatMap((e) => {
+  // The links the levels used (statViews drops a cycle's edge back), else every link.
+  const members = (view.members ?? view.effects).flatMap((e) => {
     const v = views.get(e.source_id)
     const current = v && !inner.has(v.stat.id) ? levelOn(v.levels, end) : null
     return v && current !== null && e.weight ? [{ v, weight: e.weight, current }] : []

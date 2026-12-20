@@ -554,6 +554,27 @@ it('fills the measured range from a goal and shows three weeks of fading', async
   await page.unmount()
 })
 
+it('attributes a breakdown only through the member links the levels used', async () => {
+  const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
+  const x = await createStat({ title: 'Fitness', baseline: 50 }, jan(20))
+  const y = await createStat({ title: 'Sleep', baseline: 50 }, jan(20))
+  await addStatEffect(x, { kind: 'activity', id: gym }, { trigger: '', amount: 10 })
+  const a = await createStat({ title: 'Body', kind: 'composite' }, jan(20))
+  const b = await createStat({ title: 'Mind', kind: 'composite' }, jan(20))
+  await addStatMember(a, x, 1)
+  await addStatMember(b, y, 1)
+  await mutate('effect', 'a-b', { source_kind: 'stat', source_id: b, target_kind: 'stat', target_id: a, weight: 1, position: 1 })
+  await mutate('effect', 'b-a', { source_kind: 'stat', source_id: a, target_kind: 'stat', target_id: b, weight: 1, position: 1 })
+  await logActivity(gym, undefined, { date: '2026-01-30' })
+  // Either composite may be worked out first (ids are random); neither may gain an Other part.
+  for (const id of [a, b]) {
+    const r = await render(<GoalsScreen tab="stats" stat={id} />)
+    await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
+    expect(q('[data-period-part="other"]')).toBeNull()
+    await r.unmount()
+  }
+})
+
 it('opens a self-linked composite with its breakdown', async () => {
   const a = await createStat({ title: 'Nutrition', baseline: 60 })
   const c = await createStat({ title: 'Health', kind: 'composite' })

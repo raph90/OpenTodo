@@ -13,6 +13,8 @@ export interface StatView {
   effects: Effect[]
   measured?: MeasuredSummary & { read: MeasuredRead }
   breakdown?: Breakdown
+  /** A composite's member links that count in its levels: a synced cycle drops the edge back. */
+  members?: Effect[]
 }
 
 export function byStatScore(a: StatView, b: StatView): number {
@@ -42,7 +44,7 @@ function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, to
 function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatView | undefined, today: string, weeks: number): StatView {
   const members = links.flatMap((e) => {
     const v = visit(e.source_id)
-    return v && v.summary.level !== null ? [{ weight: e.weight!, levels: v.levels, view: v }] : []
+    return v && v.summary.level !== null ? [{ weight: e.weight!, levels: v.levels, view: v, link: e }] : []
   })
   const levels = compositeLevels(members)
   const level = levels.at(-1)?.level ?? null
@@ -60,7 +62,7 @@ function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatV
     drift += scale * (view.breakdown?.drift ?? 0)
   }
   const spark = levels.filter((l) => l.date > before).map((l) => l.level)
-  return { stat, levels, parts: new Map(), effects: links, breakdown: breakdown(change, parts, drift),
+  return { stat, levels, parts: new Map(), effects: links, members: members.map((m) => m.link), breakdown: breakdown(change, parts, drift),
     summary: { level, change, band: level === null ? null : bandOf(level, stat), spark, drift, moved: [] } }
 }
 

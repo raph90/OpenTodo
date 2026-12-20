@@ -75,7 +75,7 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
           )}
           <li className="flex min-h-10 items-center gap-3 px-2 font-medium" data-period-change>
             <span className="min-w-0 flex-1 text-default">{rows.length || Math.round(b.drift) ? t('Change') : t('No change')}</span>
-            <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>
+            {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
           </li>
         </ul>
       </div>
