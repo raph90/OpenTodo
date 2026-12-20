@@ -141,7 +141,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           onSearch={onSearch} searchLabel={t('Search and commands')} searchShortcut={keysOf('global.palette')}
           nav={installed && !drawer ? <Suspense fallback={HISTORY_SLOT}><HistoryButtons /></Suspense> : undefined} />
         {/* The space switch stays pinned with the header, so it is in reach however far the sidebar scrolls (fork: drawer-nav). */}
-        <div className="overflow-hidden pt-1" data-space-row><SpaceSwitch space={space} collapsed={collapsed} /></div>
+        <div className="ui-scroller overflow-hidden pt-1" data-space-row><SpaceSwitch space={space} collapsed={collapsed} /></div>
       </div>
       <div ref={scroller} className={`ui-scroller relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-scroll onPointerDown={holdForRowMenu} onContextMenu={contextForRowMenu}>
       {/* The block above the groups: its top padding, not the scroller's, keeps a focus ring's room at the top edge while the group headers stick at 0. */}
