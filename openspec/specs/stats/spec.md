@@ -107,7 +107,7 @@ Rules:
 
 #### Scenario: A missed call
 - **WHEN** Family has "Call mum, failed −2" and Call mum is due on Sunday, and Sunday ends with no call
-- **THEN** Family takes −2 on Monday
+- **THEN** once Sunday is over, Family takes −2 on Sunday
 
 #### Scenario: A skipped day
 - **WHEN** the owner skips Sunday's Call mum

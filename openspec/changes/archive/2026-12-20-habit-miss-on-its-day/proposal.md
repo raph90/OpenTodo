@@ -16,4 +16,4 @@ A habit day left unticked charges its stat's failed effect on the day after, so 
 
 ## Impact
 
-`web/src/lib/statLevel.ts`, `internal/stats/stats.go`, `web/src/lib/statLevel.vectors.json`, `docs/stats.md`. Past levels are recomputed from history, so a stat's earlier days shift by a day where a habit was missed; its current level is the same.
+`web/src/lib/statLevel.ts`, `internal/stats/stats.go`, `web/src/lib/statLevel.vectors.json`, `docs/stats.md`. Levels are recomputed from history, so a stat's earlier days shift by a day where a habit was missed, and its current level can move slightly too: a penalty a day earlier has one more day of fading.
