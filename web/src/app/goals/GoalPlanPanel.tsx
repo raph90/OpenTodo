@@ -1,43 +1,42 @@
 // Add to plan (fork change goal-plans, design D7): the panel beside a goal's plan that
 // lists the habits, activities and open tasks to drag onto a day. A row's button opens
 // the same choice of days, for the keyboard. A planned item dragged back here leaves the plan.
-import { useMemo, useRef, useState } from 'react'
-import { addDaysISO, formatDateHeading, weekStartOf } from '../../lib/dates'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { formatDateHeading } from '../../lib/dates'
+import { useGoalRows } from '../../lib/localData'
+import type { Goal } from '../../lib/types'
 import { t } from '../../lib/i18n'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { useToday } from '../useViews'
 import { ComboboxPanel, EmptyState, Input, ListGroupHeader, Popover, match } from '../../ui'
 import { closePanel, openPanel, usePanelOccupantKey } from '../panel'
 import { PanelFrame } from '../PanelFrame'
-import { dragToPlan, planSourceOn, planSources, PLAN_PANEL_DROP, type SourceRow } from './GoalPlan'
+import { dragToPlan, planSourceOn, planSources, PLAN_PANEL_DROP, useGoalPlan, type SourceRow } from './GoalPlan'
 
 export const GOAL_PLAN_PANEL = 'goal-plan'
-
-/** The plan's days from this week to the end date's week: where the keyboard can plan. */
-export function planDaysFrom(today: string, endDate: string): string[] {
-  const last = addDaysISO(weekStartOf(endDate), 6)
-  const out: string[] = []
-  for (let d = weekStartOf(today); d <= last; d = addDaysISO(d, 1)) out.push(d)
-  return out
-}
 
 /** The Plan action: opens the panel, or closes it when it is open. */
 export function useGoalPlanPanel(goalId: string, endDate: string | null | undefined): { open: boolean; toggle: () => void } {
   const open = usePanelOccupantKey() === GOAL_PLAN_PANEL
+  // The goal lost its end date: no plan to add to.
+  useEffect(() => { if (open && !endDate) closePanel() }, [open, endDate])
   const toggle = () => {
     if (open) return closePanel()
-    if (endDate) openPanel(GOAL_PLAN_PANEL, () => <GoalPlanPanel goalId={goalId} endDate={endDate} />)
+    if (endDate) openPanel(GOAL_PLAN_PANEL, () => <GoalPlanPanel goalId={goalId} />)
   }
   return { open, toggle }
 }
 
-export function GoalPlanPanel({ goalId, endDate }: { goalId: string; endDate: string }) {
+export function GoalPlanPanel({ goalId }: { goalId: string }) {
   const tasks = useLiveTasks()
   const today = useToday()
+  const goal = useGoalRows().find((g) => g.id === goalId && !g.deleted_at)
   const [query, setQuery] = useState('')
   const sources = useMemo(() => planSources(tasks ?? [], goalId), [tasks, goalId])
   const shown = query.trim() ? sources.filter((s) => match(s.title, query)) : sources
-  const days = useMemo(() => planDaysFrom(today, endDate), [today, endDate])
+  // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
+  const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), tasks ?? [], today)
+  const days = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
   const groups = [t('Habits'), t('Activities'), t('Tasks')].map((g) => ({ g, rows: shown.filter((s) => s.group === g) })).filter((x) => x.rows.length)
   return (
     <PanelFrame title={t('Add to plan')} testId="goal-plan-panel">
@@ -60,7 +59,7 @@ function SourceItem({ row, goalId, days, today }: { row: SourceRow; goalId: stri
   const anchor = useRef<HTMLButtonElement>(null)
   return (
     <li data-plan-source-row={row.key}>
-      <button ref={anchor} type="button" aria-haspopup="dialog" aria-expanded={picking} aria-label={t('Plan {title} on…', { title: row.title })}
+      <button ref={anchor} type="button" aria-haspopup="dialog" aria-expanded={picking} aria-label={t('Plan {title} on…', { title: row.title })} data-drag-id="goal-plan-source"
         className="flex min-h-10 w-full cursor-grab items-center gap-2 rounded-control px-2 text-start hover:bg-hover"
         onPointerDown={(e) => dragToPlan(e, row.title, (date) => planSourceOn(goalId, row.source, date))}
         onClick={() => setPicking(true)}>

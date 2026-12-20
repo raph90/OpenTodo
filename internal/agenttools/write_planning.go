@@ -50,7 +50,7 @@ func planningProps() map[string]any {
 			"description": "The time sector: the period the task is planned for without a date, an ISO week (2026-W45), a month (2026-11) or a quarter (2026-Q4); null for none. Absolute only, never a word like this week. Written as sent: it does not clear the due date, send due null too if you mean that."},
 		// fork change goal-plans D1: the goal whose plan the task is on; its day is the due date.
 		"plan_goal_id": map[string]any{"type": []string{"string", "null"},
-			"description": "Id of the goal whose plan this task is on (its day is the due date: send due too to plan or move it); null takes it off the plan and keeps its due date."},
+			"description": "Id of the goal whose plan this task is on; its day is the due date (give due when creating a task; for an existing one set the day with schedule_tasks). null takes it off the plan and keeps its due date."},
 		"blocked_by": map[string]any{"type": "array", "maxItems": opsync.MaxBlockedBy, "items": map[string]any{"type": "string"},
 			"description": "Ids of tasks this one waits for (same project sharing, never itself, no cycles); an empty array removes every blocker."},
 		"location": map[string]any{"type": []string{"object", "null"}, "additionalProperties": false,

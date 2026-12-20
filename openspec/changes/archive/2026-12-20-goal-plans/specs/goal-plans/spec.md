@@ -43,7 +43,7 @@ Dragging a planned item to another day, or choosing Move to… in its menu, SHAL
 - **THEN** the task keeps its due date and leaves the plan and its score
 
 ### Requirement: Kept, missed and the plan score
-A planned item SHALL be kept when it is done (not skipped) on or before its day. It SHALL be missed when its day has passed and it is not kept, or when it is a skipped habit check-in outside the habit's away period. A skipped check-in inside the away period SHALL count as neither. Otherwise it SHALL be pending. The plan score SHALL be kept ÷ (kept + missed), as a whole percentage, for each week and for the whole plan. It SHALL be absent while nothing is counted. The Plan header SHALL show the plan's score, and the goals list SHALL show it beside a goal's progress. The score SHALL NOT change the goal's progress.
+A planned item SHALL be kept when it is done (not skipped) on or before its day; a habit's check-in SHALL be kept when it is done, whenever it was ticked, since a check-in filled in later records its own day. It SHALL be missed when its day has passed and it is not kept, or when it is a skipped habit check-in outside the habit's away period. A skipped check-in inside the away period SHALL count as neither. Otherwise it SHALL be pending. The plan score SHALL be kept ÷ (kept + missed), as a whole percentage, for each week and for the whole plan. It SHALL be absent while nothing is counted. The Plan header SHALL show the plan's score, and the goals list SHALL show it beside a goal's progress. The score SHALL NOT change the goal's progress.
 
 #### Scenario: Done early
 - **WHEN** a task planned for Thursday is completed on Tuesday

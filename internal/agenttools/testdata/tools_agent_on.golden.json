@@ -1236,7 +1236,7 @@
                   "type": "string"
                 },
                 "plan_goal_id": {
-                  "description": "Id of the goal whose plan this task is on (its day is the due date: send due too to plan or move it); null takes it off the plan and keeps its due date.",
+                  "description": "Id of the goal whose plan this task is on; its day is the due date (give due when creating a task; for an existing one set the day with schedule_tasks). null takes it off the plan and keeps its due date.",
                   "type": [
                     "string",
                     "null"
@@ -1552,7 +1552,7 @@
                   ]
                 },
                 "plan_goal_id": {
-                  "description": "Id of the goal whose plan this task is on (its day is the due date: send due too to plan or move it); null takes it off the plan and keeps its due date.",
+                  "description": "Id of the goal whose plan this task is on; its day is the due date (give due when creating a task; for an existing one set the day with schedule_tasks). null takes it off the plan and keeps its due date.",
                   "type": [
                     "string",
                     "null"

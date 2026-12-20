@@ -3,11 +3,13 @@ import { beforeEach, expect, it } from 'vitest'
 import { createActivity } from './activityActions'
 import { dayTotals } from './activities'
 import { db, useDatabase } from './db'
-import { movePlanned, planOnDay, unplan } from './goalPlanActions'
+import { completePlanned, movePlanned, planOnDay, unplan } from './goalPlanActions'
 import { recordsByDate } from './habits'
 import { occurrenceId } from './ids'
 import { actOnOccurrence } from './occurrenceActions'
-import { createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
+import { createTask, getDeviceId, mutateMany, resetDeviceId, updateTask } from './ops'
+import { planUncheck } from './habitLog'
+import { taskActivityEdit } from './activityLinks'
 import { undoBatch } from './undo'
 import { completeUndoable } from './undoActions'
 
@@ -81,4 +83,64 @@ it('plans an activity as a task that logs it when completed, and removing it whi
   const other = (await planOnDay('goal', { kind: 'activity', id: salad }, thursday, opts))!
   await unplan(other.id)
   expect((await db.tasks.get(other.id))!.deleted_at).not.toBeNull()
+})
+
+it('a check-in planned on the habit\'s own scheduled day can be checked in from Today and Habits', async () => {
+  const r = (await planOnDay('goal', { kind: 'habit', id: gym }, today, opts))!
+  await actOnOccurrence(gym, today, { kind: 'complete' }, { today })
+  const done = (await db.tasks.get(r.id))!
+  expect(done.completed_at).not.toBeNull()
+  expect(done.plan_goal_id).toBe('goal')
+  expect(recordsByDate(gym, await db.tasks.toArray()).get(today)).toBe('done')
+})
+
+it('the plan\'s own check button completes a planned check-in', async () => {
+  const r = (await planOnDay('goal', { kind: 'habit', id: gym }, today, opts))!
+  await completePlanned(r.id, { today })
+  expect((await db.tasks.get(r.id))!.completed_at).not.toBeNull()
+})
+
+it('taking back a planned check-in reopens it on the plan', async () => {
+  const daily = await createTask({ title: 'Walk', recurrence: 'every day', due: { date: today } })
+  await updateTask(daily, { habit: true })
+  const r = (await planOnDay('goal', { kind: 'habit', id: daily }, today, opts))!
+  await actOnOccurrence(daily, today, { kind: 'complete' }, { today })
+  const series = (await db.tasks.get(daily))!
+  const changes = planUncheck(series, await db.tasks.toArray(), today, Date.now())!
+  await mutateMany(changes)
+  const back = (await db.tasks.get(r.id))!
+  expect([back.deleted_at, back.completed_at, back.plan_goal_id]).toEqual([null, null, 'goal'])
+})
+
+it('removing a check-in planned on a scheduled day keeps that day\'s check-in', async () => {
+  const r = (await planOnDay('goal', { kind: 'habit', id: gym }, today, opts))!
+  await unplan(r.id)
+  const row = (await db.tasks.get(r.id))!
+  expect([row.deleted_at, row.plan_goal_id ?? null]).toEqual([null, null])
+})
+
+it('removing an existing task that logs an activity keeps the task', async () => {
+  await db.meta.put({ key: 'userId', value: 'me' })
+  const salad = await createActivity({ title: 'Salad', serving: 1, unit: '' })
+  const id = await createTask({ title: 'Make a salad', due: { date: today } })
+  await mutateMany([taskActivityEdit(id, salad, 'me')])
+  await planOnDay('goal', { kind: 'task', id }, wednesday, opts)
+  await unplan(id)
+  const row = (await db.tasks.get(id))!
+  expect([row.deleted_at, row.plan_goal_id ?? null, row.due?.date]).toEqual([null, null, wednesday])
+})
+
+it('planning a day whose record the Calendar moved brings it back to that day', async () => {
+  const id = occurrenceId(gym, wednesday)
+  await mutateMany([{ entity: 'task', entityId: id, patch: { title: 'Gym', series_id: gym, occurrence_date: wednesday, due: { date: thursday }, created_at: 1, deleted_at: null, completed_at: null } }])
+  await planOnDay('goal', { kind: 'habit', id: gym }, wednesday, opts)
+  expect((await db.tasks.get(id))!.due?.date).toBe(wednesday)
+})
+
+it('an extra planned check-in shows on Today on its day', async () => {
+  const { stripHabits } = await import('../app/habits/TodayStrip')
+  await planOnDay('goal', { kind: 'habit', id: gym }, wednesday, opts)
+  // The Monday habit's series stands on next Monday.
+  await mutateMany([{ entity: 'task', entityId: gym, patch: { due: { date: '2026-10-19' } } }])
+  expect(stripHabits(await db.tasks.toArray(), wednesday).map((h) => h.task.id)).toContain(gym)
 })

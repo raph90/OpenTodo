@@ -6,15 +6,12 @@ import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } fro
 import { isListedActivity } from '../../lib/activities'
 import { formatDateHeading, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
 import { readString, writeString } from '../../lib/deviceStorage'
-import { goalPlan, planTasks, type PlanItem, type PlanWeek } from '../../lib/goalPlan'
-import { movePlanned, planOnDay, unplan, type PlanSource } from '../../lib/goalPlanActions'
+import { goalPlan, planDay, planScore, planStatus, planTasks, type PlanContext, type PlanItem, type PlanStatus, type PlanWeek } from '../../lib/goalPlan'
+import { completePlanned, movePlanned, planOnDay, unplan, type PlanSource } from '../../lib/goalPlanActions'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { parseAway } from '../../lib/away'
 import { useUserPrefsRow } from '../../lib/localData'
-import { actOnOccurrenceUndoable } from '../../lib/occurrenceActions'
-import { isOccurrenceRecord } from '../../lib/recurring'
-import { completeUndoable } from '../../lib/undoActions'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
 import type { Goal, Task } from '../../lib/types'
 import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover } from '../../ui'
@@ -77,32 +74,39 @@ function useOpenWeeks(goalId: string, current: string): [Set<string>, (start: st
 /** The plan's score as the header and the goals list say it. */
 export const planScoreText = (score: number | null) => (score === null ? '' : t('{n}%', { n: score }))
 
-/** A goal's plan, ready to draw: null for a goal without an end date. */
-export function useGoalPlan(goal: Goal, tasks: readonly Task[], today: string) {
+/** How a plan's items are judged today: the away period and which series are habits. */
+function usePlanContext(tasks: readonly Task[], today: string): PlanContext {
   const prefs = useUserPrefsRow()
-  return useMemo(() => {
-    if (!goal.target_date) return null
-    const away = parseAway(prefs?.away)
-    return goalPlan(goal.target_date, planTasks(goal.id, tasks), { today, dayOf: (ms) => logicalDay(ms), away }, (iso) => weekStartOf(iso))
-  }, [goal.id, goal.target_date, tasks, today, prefs?.away])
+  return useMemo(() => ({
+    today, dayOf: (ms: number) => logicalDay(ms), away: parseAway(prefs?.away),
+    habits: new Set(tasks.filter((x) => x.habit && !x.series_id).map((x) => x.id)),
+  }), [tasks, today, prefs?.away])
 }
 
-/** Each goal's plan score, for the goals list; a goal without an end date or a counted item has none. */
+/** A goal's plan, ready to draw: null for a goal without an end date. */
+export function useGoalPlan(goal: Goal, tasks: readonly Task[], today: string) {
+  const ctx = usePlanContext(tasks, today)
+  return useMemo(() => goal.target_date ? goalPlan(goal.target_date, planTasks(goal.id, tasks), ctx, (iso) => weekStartOf(iso)) : null,
+    [goal.id, goal.target_date, tasks, ctx])
+}
+
+/** Each goal's plan score, for the goals list: its dated items scored, no calendar built. */
 export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], today: string): Map<string, number> {
-  const prefs = useUserPrefsRow()
+  const ctx = usePlanContext(tasks, today)
   return useMemo(() => {
-    const away = parseAway(prefs?.away)
-    const byGoal = new Map<string, Task[]>()
-    for (const x of tasks) if (x.plan_goal_id && !x.deleted_at) byGoal.set(x.plan_goal_id, [...(byGoal.get(x.plan_goal_id) ?? []), x])
+    const ended = new Set(goals.filter((g) => g.target_date).map((g) => g.id))
+    const byGoal = new Map<string, PlanStatus[]>()
+    for (const x of tasks) {
+      if (!x.plan_goal_id || x.deleted_at || !ended.has(x.plan_goal_id) || !planDay(x)) continue
+      byGoal.set(x.plan_goal_id, [...(byGoal.get(x.plan_goal_id) ?? []), planStatus(x, ctx)])
+    }
     const out = new Map<string, number>()
-    for (const g of goals) {
-      const mine = byGoal.get(g.id)
-      if (!g.target_date || !mine) continue
-      const plan = goalPlan(g.target_date, mine, { today, dayOf: (ms) => logicalDay(ms), away }, (iso) => weekStartOf(iso))
-      if (plan.score !== null) out.set(g.id, plan.score)
+    for (const [id, statuses] of byGoal) {
+      const score = planScore(statuses)
+      if (score !== null) out.set(id, score)
     }
     return out
-  }, [goals, tasks, today, prefs?.away])
+  }, [goals, tasks, ctx])
 }
 
 export function GoalPlan({ goal, tasks, today }: { goal: Goal; tasks: readonly Task[]; today: string }) {
@@ -171,20 +175,13 @@ function PlanDay({ date, today, goalId, sources, empty, children }: { date: stri
 
 function PlanItemRow({ item, days, today }: { item: PlanItem; days: string[]; today: string }) {
   const task = item.task
-  const record = isOccurrenceRecord(task)
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
-  const complete = () => {
-    if (record && task.series_id && task.occurrence_date) {
-      if (done) return
-      act(actOnOccurrenceUndoable(task.series_id, task.occurrence_date, { kind: 'complete' }).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
-    } else {
-      act(completeUndoable(task.id, !done).then((r) => showUndoToast(r.label, r.entry?.id ?? null)))
-    }
-  }
+  // A check-in completes as its own record (completePlanned): its series may stand past its day.
+  const complete = () => act(completePlanned(task.id, { done: !done }).then((r) => showUndoToast(r.label, r.entry?.id ?? null)))
   const remove = () => act(unplan(task.id).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   return (
-    <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status}
+    <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="goal-plan-item"
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragToPlan(e, task.title, move, remove) }}>
       <button type="button" onClick={complete} aria-pressed={done} aria-label={done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent hover:text-faint'}`} data-plan-check>

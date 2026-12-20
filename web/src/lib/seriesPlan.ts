@@ -85,9 +85,11 @@ export function planActOn(
   const current = currentOccurrence(series, rule, list, today)
   if (current === null) return null
   const on = date ?? current
-  if (!isActionable(series, rule, on, list, today)) return null
   const recordId = occurrenceId(series.id, on)
   const existing = list.find((t) => t.id === recordId && !t.deleted_at && isRecordOf(series.id, t))
+  // An open check-in on a goal's plan is its own day, even where it moved the series past it (fork change goal-plans D2).
+  const planned = !!existing && !existing.completed_at && !!existing.plan_goal_id
+  if (!planned && !isActionable(series, rule, on, list, today)) return null
   const at = standOn(series, current, today)
   const base = occurrenceFields(at, on, now, today)
   const state = statePatch(action, now)

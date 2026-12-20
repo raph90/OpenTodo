@@ -15,14 +15,17 @@ export interface PlanContext {
   dayOf: (ms: number) => string
   /** The away period, when one is set: a skipped check-in inside it counts as neither kept nor missed. */
   away?: { from: string; to: string } | null
+  /** Ids of habits: a habit's check-in counts for its own day, whenever it was ticked. */
+  habits?: ReadonlySet<string>
 }
 
 /** The day a planned item is on: its due date, or null when it has none. */
 export const planDay = (task: Pick<Task, 'due'>): string | null => task.due?.date ?? null
 
 /**
- * Whether a planned item was kept (design D5). A check-in counts for its own day,
- * whenever it was ticked; anything else counts when done on or before its day.
+ * Whether a planned item was kept (design D5). A habit's check-in counts for its own day,
+ * whenever it was ticked (a check-in filled in later records that day); anything else,
+ * a repeating task's occurrence included, counts when done on or before its day.
  */
 export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
   const day = planDay(task)
@@ -31,7 +34,7 @@ export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
     return away ? 'excluded' : 'missed'
   }
   if (task.completed_at && day) {
-    if (isOccurrenceRecord(task) || ctx.dayOf(task.completed_at) <= day) return 'kept'
+    if ((isOccurrenceRecord(task) && !!task.series_id && !!ctx.habits?.has(task.series_id)) || ctx.dayOf(task.completed_at) <= day) return 'kept'
     return 'missed'
   }
   if (task.completed_at) return 'kept'

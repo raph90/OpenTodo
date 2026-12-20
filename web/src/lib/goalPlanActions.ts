@@ -6,10 +6,12 @@ import { applyBatch } from './undo'
 import { toProposed } from './bulk'
 import { db } from './db'
 import { logicalToday } from './dates'
-import { occurrenceId } from './ids'
+import { nameId, occurrenceId } from './ids'
+import { firstOccurrence, parseRule } from './recurrence'
 import { getDeviceId, planTask, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { taskActivityEdit } from './activityLinks'
+import { completeUndoable } from './undoActions'
 import { t } from './i18n'
 import type { Due, Task } from './types'
 
@@ -39,8 +41,17 @@ function dueOn(date: string, from?: Due | null): Due {
 async function checkInChanges(series: Task, goalId: string, date: string, now: number, today: string): Promise<{ id: string; changes: Change[] }> {
   const id = occurrenceId(series.id, date)
   const row = await db.tasks.get(id)
-  if (row && !row.deleted_at) return { id, changes: [{ entity: 'task', entityId: id, patch: { plan_goal_id: goalId } }] }
-  const fields = occurrenceFields(series, date, now, today)
+  if (row && !row.deleted_at) {
+    // The Calendar may have moved this day's record elsewhere: planning it on its day brings it back.
+    const back = row.due?.date !== date ? { due: dueOn(date, row.due) } : {}
+    return { id, changes: [{ entity: 'task', entityId: id, patch: { plan_goal_id: goalId, ...back } }] }
+  }
+  const fields: Record<string, unknown> = occurrenceFields(series, date, now, today)
+  // A record this device has not seen yet may be done on another: a new one writes no
+  // result of its own, so the plan never reopens it (the fields' defaults read as open).
+  if (!row) for (const f of ['completed_at', 'skipped', 'failed']) delete fields[f]
+  // The habit's workspace, so an Inbox habit's check-in stays in it.
+  if (series.workspace_id) fields.workspace_id = series.workspace_id
   return { id, changes: [{ entity: 'task', entityId: id, patch: { ...fields, due: dueOn(date, series.due), plan_goal_id: goalId } }] }
 }
 
@@ -60,7 +71,8 @@ export async function planOnDay(goalId: string, source: PlanSource, date: string
     const planned = await planTask({ title: row.title, project_id: null, due: { date } })
     const changes: Change[] = [
       { entity: 'task', entityId: planned.id, patch: { ...planned.change.patch, plan_goal_id: goalId } },
-      taskActivityEdit(planned.id, row.id, opts.userId ?? (((await db.meta.get('userId'))?.value as string | undefined) ?? '')),
+      // Named for the plan, so removing it knows the plan made this task (an existing task's own link is named otherwise).
+      taskActivityEdit(planned.id, row.id, opts.userId ?? (((await db.meta.get('userId'))?.value as string | undefined) ?? ''), planLinkId(planned.id)),
     ]
     const label = t('Planned {title}', { title: row.title })
     return { id: planned.id, entry: await commit(changes, label), label }
@@ -70,16 +82,37 @@ export async function planOnDay(goalId: string, source: PlanSource, date: string
   return { id: row.id, entry: await commit([{ entity: 'task', entityId: row.id, patch: { due: dueOn(date, row.due), plan_goal_id: goalId } }], label), label }
 }
 
-/** Whether a planned task was made by planning an activity (it carries a task → activity link). */
-async function activityLinked(taskId: string): Promise<boolean> {
-  const links = await db.effects.where('source_id').equals(taskId).toArray()
-  return links.some((e) => !e.deleted_at && e.source_kind === 'task' && e.target_kind === 'activity')
+/**
+ * Complete (or reopen) a planned item. A check-in is completed as its own record: the
+ * series may already stand past its day (the plan's open record is an exception to it),
+ * so going through the series' current occurrence would refuse the day.
+ */
+export async function completePlanned(taskId: string, opts: { done?: boolean; now?: number; today?: string } = {}) {
+  return completeUndoable(taskId, opts.done ?? true, { now: opts.now, today: opts.today })
+}
+
+/** The id of the task → activity link a planned activity's task is made with. */
+const planLinkId = (taskId: string) => nameId('plan-activity', taskId)
+
+/** Whether planning an activity made this task (its link carries the plan's id). */
+async function madeByPlan(taskId: string): Promise<boolean> {
+  const link = await db.effects.get(planLinkId(taskId))
+  return !!link && !link.deleted_at
+}
+
+/** Whether the habit schedules a check-in on `date` anyway: unplanning leaves that day's record. */
+function scheduledOn(series: Task | undefined, date: string): boolean {
+  if (!series?.recurrence) return false
+  const rule = parseRule(series.recurrence)
+  return rule.ok && firstOccurrence(rule.rule, date) === date
 }
 
 /** The changes that take a planned item off its goal's plan (D2-D4). */
 async function unplanChanges(task: Task, now: number): Promise<Change[]> {
   // An open check-in or an open planned activity was made for the plan: it goes with it.
-  if (!task.completed_at && (isOccurrenceRecord(task) || (await activityLinked(task.id)))) {
+  const record = isOccurrenceRecord(task)
+  const series = record && task.series_id ? await db.tasks.get(task.series_id) : undefined
+  if (!task.completed_at && ((record && !scheduledOn(series, task.occurrence_date ?? task.due?.date ?? '')) || (await madeByPlan(task.id)))) {
     return [{ entity: 'task', entityId: task.id, patch: { deleted_at: now } }]
   }
   return [{ entity: 'task', entityId: task.id, patch: { plan_goal_id: null } }]
