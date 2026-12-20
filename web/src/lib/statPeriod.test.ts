@@ -92,3 +92,18 @@ describe('rangeBreakdown of composites', () => {
     expect(out.other).toBe(0)
   })
 })
+
+describe('rangeBreakdown on a composite\'s first day', () => {
+  it('starts from the members\' baselines, so the parts add up', () => {
+    const gym = { id: 'g', source_kind: 'task', source_id: 'gym' } as Effect
+    const fit = { stat: { id: 'fit', kind: 'effort', baseline: 50 } as Stat, levels: [{ date: '2026-12-14', level: 60 }],
+      parts: new Map([['2026-12-14', [{ effectId: 'g', points: 10, count: 1 }]]]), effects: [], summary: { level: 60 } } as unknown as StatView
+    const link = { id: 'l', source_kind: 'stat', source_id: 'fit', target_kind: 'stat', weight: 1 } as Effect
+    const c = { stat: { id: 'c', kind: 'composite', baseline: 0 } as Stat, levels: [{ date: '2026-12-14', level: 60 }], parts: new Map(), effects: [link], summary: { level: 60 } } as unknown as StatView
+    const out = rangeBreakdown(c, new Map([['fit', fit]]), new Map([['g', gym]]), { start: '2026-12-14', end: '2026-12-20' }, '2026-12-16')
+    expect(out.change).toBe(10)
+    expect(out.parts.map((p) => p.points)).toEqual([10])
+    expect(out.other).toBe(0)
+  })
+})
+

@@ -40,6 +40,23 @@ export function levelOn(levels: readonly StatLevel[], date: string): number | nu
   return found
 }
 
+/** A stat's level the day before `range`: its own, else its baseline, first reading or members' start. */
+function startLevel(view: StatView, views: ReadonlyMap<string, StatView>, range: PeriodRange, path: ReadonlySet<string>): number {
+  const { stat, levels } = view
+  const own = levelOn(levels, addDaysISO(range.start, -1))
+  if (own !== null) return own
+  if (stat.kind === 'effort') return Math.min(100, Math.max(0, stat.baseline))
+  const first = levels.find((l) => l.date >= range.start)?.level ?? levels.at(-1)?.level ?? 0
+  if (stat.kind === 'measured' || path.has(stat.id)) return first
+  const inner = new Set(path).add(stat.id)
+  const members = (view.members ?? view.effects).flatMap((e) => {
+    const v = views.get(e.source_id)
+    return v && !inner.has(v.stat.id) && v.levels.length && e.weight ? [{ v, weight: e.weight }] : []
+  })
+  const total = members.reduce((n, m) => n + m.weight, 0)
+  return total ? members.reduce((n, m) => n + m.weight * Math.min(100, startLevel(m.v, views, range, inner)), 0) / total : first
+}
+
 export interface PeriodBreakdown extends Breakdown { change: number }
 
 const EMPTY: PeriodBreakdown = { parts: [], drift: 0, other: 0, change: 0 }
@@ -74,9 +91,8 @@ export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatVi
     return { ...breakdown(change, actions, change - points), change }
   }
 
-  const first = levels.find((l) => l.date >= range.start)?.level ?? last
-  const change = last - (levelOn(levels, before) ?? first)
   if (stat.kind === 'measured') {
+    const change = last - startLevel(view, views, range, path)
     const parts = change ? [{ kind: 'measure', source: stat.measure_id ?? '', stat: stat.id, count: 1, points: change }] : []
     return { ...breakdown(change, parts, 0), change }
   }
@@ -92,6 +108,9 @@ export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatVi
     return v && current !== null && e.weight ? [{ v, weight: e.weight, current }] : []
   })
   const total = members.reduce((n, m) => n + m.weight, 0)
+  // Without a level before the period, start where the members start, so their parts add up.
+  const prior = levelOn(levels, before) ?? (total ? members.reduce((n, m) => n + m.weight * Math.min(100, startLevel(m.v, views, range, inner)), 0) / total : last)
+  const change = last - prior
   const parts: Contribution[] = []
   let drift = 0
   for (const { v, weight, current } of members) {

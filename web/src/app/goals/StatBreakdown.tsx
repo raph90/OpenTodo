@@ -30,14 +30,16 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
   today: string
 }) {
   const [unit, setUnit] = useState<PeriodUnit>('week')
-  // An empty current week opens on the week of the latest points instead.
-  const [range, setRange] = useState(() => {
-    const now = periodOf('week', today)
-    const latest = [...view.parts.keys()].filter((d) => d <= today).sort().at(-1)
-    return latest && latest < now.start && !view.parts.get(today) ? periodOf('week', latest) : now
-  })
   const views = useMemo(() => new Map(stats.map((v) => [v.stat.id, v])), [stats])
   const byEffect = useMemo(() => new Map(effects.map((e) => [e.id, e])), [effects])
+  // A current week with nothing at all, not even fading, opens on the week of the latest points.
+  const [range, setRange] = useState(() => {
+    const now = periodOf('week', today)
+    const shown = rangeBreakdown(view, views, byEffect, now, today)
+    if (shown.parts.length || Math.round(shown.drift) || Math.round(shown.change)) return now
+    const latest = [...view.parts.keys()].filter((d) => d < now.start).sort().at(-1)
+    return latest ? periodOf('week', latest) : now
+  })
   const b = rangeBreakdown(view, views, byEffect, range, today)
   const first = view.levels[0]?.date ?? today
   const rows = b.parts.filter((p) => Math.round(p.points)).sort((x, y) => Math.abs(y.points) - Math.abs(x.points)).map((p) => {

@@ -577,6 +577,18 @@ it('fills the measured range from a goal and shows three weeks of fading', async
   await page.unmount()
 })
 
+it('opens on the current week when it only has fading', async () => {
+  const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(10))
+  await addStatEffect(nutrition, { kind: 'activity', id: pizza }, { trigger: '', amount: -9 })
+  await logActivity(pizza, undefined, { date: '2026-01-14' })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  expect(q('[data-period-name]')!.textContent).toBe('This week')
+  expect(q('[data-period-drift]')).not.toBeNull()
+  await r.unmount()
+})
+
 it('attributes a breakdown only through the member links the levels used', async () => {
   const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
   const x = await createStat({ title: 'Fitness', baseline: 50 }, jan(20))
