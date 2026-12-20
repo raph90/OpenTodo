@@ -12449,6 +12449,9 @@
   "No accounts": [
     "web/src/app/UsersPanel.tsx"
   ],
+  "No activities match": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "No activities yet": [
     "web/src/app/habits/activities/GoalEffectsField.tsx"
   ],
@@ -17703,6 +17706,9 @@
   ],
   "Search a city or zone": [
     "web/src/app/task-detail/ZoneControl.tsx"
+  ],
+  "Search activities": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Search and commands": [
     "web/src/app/Sidebar.tsx",

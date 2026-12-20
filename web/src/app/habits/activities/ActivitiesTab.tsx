@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
@@ -8,7 +8,8 @@ import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, IconButton, ListGroupHeader } from '../../../ui'
+import { Button, EmptyState, Icon, IconButton, Input, ListGroupHeader, match } from '../../../ui'
+import { composing } from '../../../lib/composeKey'
 import { categoryOptions } from '../../CategoryMenu'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
@@ -92,15 +93,25 @@ function DayTotals({ title, date, model, ask }: { title: string; date: string; m
   )
 }
 
+/** Activities whose name matches `query`, best first (exact, word prefix, then fuzzy). */
+export function searchActivities(activities: readonly Task[], query: string): Task[] {
+  const q = query.trim()
+  if (!q) return [...activities]
+  return activities.map((a) => ({ a, m: match(q, a.title) })).filter((x) => x.m.tier > 0)
+    .sort((x, y) => y.m.tier - x.m.tier || x.m.gaps - y.m.gaps || x.a.title.localeCompare(y.a.title))
+    .map((x) => x.a)
+}
+
 export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew: () => void }) {
   const [asking, setAsking] = useState<{ activity: Task; mode: LogMode } | null>(null)
+  const [query, setQuery] = useState('')
   const ask = (activity: Task, mode: LogMode) => setAsking({ activity, mode })
   const labels = useLabels()
   const grouped = categoryOptions.activities.group.use()
   const order = categoryOptions.activities.order.use()
   const tracking = useFeature('time-tracking')
   const running = useRunningEntry()
-  const rows = (items: Task[]) => <ul className="mb-6">{sortByName(items, order).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
+  const rows = (items: Task[], ranked = false) => <ul className="mb-6">{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
   if (model.activities.length === 0) {
     return (
       <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
@@ -112,6 +123,29 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
         )} />
     )
   }
+  const found = query.trim() ? searchActivities(model.activities, query) : null
+  // Enter logs the best match, as its + would, and clears the search for the next one.
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (composing(e)) return
+    if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery('') }
+    if (e.key !== 'Enter' || !found?.length) return
+    e.preventDefault()
+    act(logActivity(found[0].id, undefined, { today: model.today }).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
+    setQuery('')
+  }
+  const search = (
+    <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey}
+      placeholder={t('Search activities')} aria-label={t('Search activities')} enterKeyHint="done" autoComplete="off" className="mb-4" data-activity-search />
+  )
+  if (found) {
+    return (
+      <div data-activities-list>
+        {search}
+        {found.length ? rows(found, true) : <p className="px-2 text-body text-muted" data-activity-no-match>{t('No activities match')}</p>}
+        {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}
+      </div>
+    )
+  }
   const groups = grouped === 'stat'
     ? model.statGroups().map(({ stat, activities }) => ({ id: stat?.id, title: stat?.title ?? t('No stat'), activities }))
     : grouped === 'category' ? categoryGroups(model.activities, labels).map(({ label, items }) => ({
@@ -119,6 +153,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
       })) : null
   return (
     <div data-activities-list>
+      {search}
       {groups ? groups.map(({ id, title, activities }) => {
         return <section key={id ?? 'none'} aria-label={title} data-activity-group className="mb-8">
           <ListGroupHeader title={title} bar className={headerAlignment} />
