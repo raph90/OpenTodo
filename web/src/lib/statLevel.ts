@@ -202,7 +202,7 @@ function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: Day
       const c = last && cell.date === last && (cell.state === 'pending' || cell.state === 'blank' || cell.state === 'missed' || cell.state === 'upcoming') ? { ...cell, state: lastMark } : cell
       if (e.trigger === 'missed') {
         // On the day itself: a missed day is known once it is over, and its points go back to it.
-        if (c.state === 'failed' || c.state === 'missed') bump(c.date, e.amount)
+        if (c.state === 'failed' || (c.state === 'missed' && c.date < today)) bump(c.date, e.amount)
       } else if (e.trigger === 'tiny') {
         if (c.state === 'tiny') bump(c.date, e.amount)
       } else if (c.state === 'tiny') {

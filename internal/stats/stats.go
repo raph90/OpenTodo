@@ -426,7 +426,7 @@ func habitPoints(series opsync.Entity, src, trigger string, amount float64, hold
 		}
 		switch {
 		case trigger == "missed":
-			if c.State == habits.Failed || c.State == habits.Missed {
+			if c.State == habits.Failed || (c.State == habits.Missed && c.Date < today) {
 				bump(c.Date, amount, 1)
 			}
 		case trigger == "tiny":

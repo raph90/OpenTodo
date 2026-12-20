@@ -1050,6 +1050,34 @@
    "from": "2026-12-15"
   },
   {
+   "name": "Today unticked while the habit stands on tomorrow: no failure before today ends",
+   "today": "2026-12-16",
+   "from": "2026-12-15",
+   "tasks": [
+    {
+     "id": "read",
+     "title": "Read",
+     "habit": true,
+     "recurrence": "every day",
+     "due": "2026-12-17"
+    },
+    {
+     "record_of": "read",
+     "date": "2026-12-15",
+     "mark": "done"
+    }
+   ],
+   "effects": [
+    {
+     "source_kind": "habit",
+     "source_id": "read",
+     "trigger": "missed",
+     "amount": -1
+    }
+   ],
+   "points": {}
+  },
+  {
    "name": "Missed Saturday, done Sunday: the failure is Saturday's, Sunday has only the done points",
    "today": "2026-12-20",
    "from": "2026-12-17",
