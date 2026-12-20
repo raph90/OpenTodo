@@ -172,6 +172,15 @@ it('logs a one-off with its effects: in the day totals and the stat, in no list 
   await r.unmount()
 })
 
+it('shows a one-off in the day totals when there are no other activities', async () => {
+  const { logOneOff } = await import('../../../lib/activityActions')
+  await logOneOff({ title: 'Wedding', date: today, effects: [] }, { today })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activities-help]'), 'the empty state')
+  await waitFor(() => !!q(`[data-activity-day="${today}"] [data-activity-total]`), 'the one-off in Today')
+  await r.unmount()
+})
+
 it('an empty tab offers the guide (5.2)', async () => {
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activities-help]'), 'the guide link')

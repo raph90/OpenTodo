@@ -55,8 +55,25 @@ func TestStatSetByHand(t *testing.T) {
 	f.put("u1", "goal_metric_entry", "s1", map[string]any{"stat_id": "nutrition", "mode": "set", "date": "2026-10-12", "value": 60, "created_at": made})
 	f.put("u1", "goal_metric_entry", "s2", map[string]any{"stat_id": "nutrition", "mode": "set", "date": "2026-10-12", "value": 70, "created_at": made + 1})
 	f.put("u1", "goal_metric_entry", "x", map[string]any{"stat_id": "nutrition", "date": "2026-10-12", "value": 5, "created_at": made + 2})
-	if sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition"}); sum["level"] != 70.0 {
+	if sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition", "weeks": 1}); sum["level"] != 70.0 {
 		t.Fatalf("summary = %v", sum)
+	}
+	// The set is its own part, not drift; a one-off's effect counts but is not a rule.
+	f.task("u1", "wed", "Wedding", map[string]any{"habit": true, "habit_activity": true, "habit_one_off": true, "habit_step": 1})
+	f.put("u1", "effect", "e2", map[string]any{"source_kind": "activity", "source_id": "wed", "target_kind": "stat", "target_id": "nutrition", "amount": -6, "created_at": made})
+	sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition", "weeks": 1})
+	if eff := sum["effects"].([]map[string]any); len(eff) != 1 || eff[0]["id"] != "e1" {
+		t.Fatalf("effects = %v", eff)
+	}
+	parts := sum["breakdown"].(map[string]any)["parts"].([]map[string]any)
+	var set map[string]any
+	for _, p := range parts {
+		if p["source_kind"] == "set" {
+			set = p
+		}
+	}
+	if set == nil || untrusted(set)["source"] != "Set by hand" || sum["set"] == nil {
+		t.Fatalf("breakdown = %v, set = %v", parts, sum["set"])
 	}
 	f.put("u1", "goal_metric_entry", "s2", map[string]any{"deleted_at": made + 3})
 	if sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition"}); sum["level"] != 60.0 {

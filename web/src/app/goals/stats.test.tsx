@@ -495,6 +495,38 @@ it('names a habit\'s outcome in the breakdown', async () => {
   await page.unmount()
 })
 
+it('names a tiny day tiny when only a done rule scores it', async () => {
+  const date = '2026-02-01'
+  await mutate('task', 'walk', { title: 'Walk', habit: true, recurrence: 'every day', due: { date: '2026-02-02' }, created_at: Date.now() })
+  const id = await createStat({ title: 'Fitness', baseline: 60 })
+  await addStatEffect(id, { kind: 'habit', id: 'walk' }, { trigger: 'done', amount: 4 })
+  await mutate('task', occurrenceId('walk', date), { series_id: 'walk', due: { date }, completed_at: Date.now(), tiny: true })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q('[data-period-part]'), 'the part')
+  expect(q('[data-period-part]')!.textContent).toBe('Walk tiny+2')
+  await page.unmount()
+})
+
+it('opens the latest month week with an action, and its rows add up to the change', async () => {
+  const salad = await createActivity({ title: 'Salad', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(5))
+  await addStatEffect(nutrition, { kind: 'activity', id: salad }, { trigger: '', amount: 0.6 })
+  for (const date of ['2026-01-13', '2026-01-14']) await logActivity(salad, undefined, { date })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  await click(q('[data-period-prev]')!)
+  const days = [...document.querySelectorAll<HTMLElement>('[data-period-day]')].map((d) => d.dataset.periodDay)
+  // The week of 12 January holds the only actions, so it is the one open.
+  expect(days).toEqual(['2026-01-14', '2026-01-13'])
+  // Each day shows +1; the footer's Fading takes up the rounding so the rows add up to Change.
+  const shown = [...document.querySelectorAll('[data-period-day] [data-period-part]')].length
+  const drift = Number(q('[data-period-drift] span:last-child')?.textContent?.replace('−', '-') ?? 0)
+  const change = Number(q('[data-period-change] span:last-child')?.textContent?.replace('−', '-') ?? 0)
+  expect(shown + drift).toBe(change)
+  await r.unmount()
+})
+
 it.each(['keyboard', 'touch'])('undoes removal inside Effects by %s without closing the dialog', async (input) => {
   const stat = await createStat({ title: 'Nutrition' })
   const id = await createActivity({ title: 'Pizza', unit: '', serving: 1 })

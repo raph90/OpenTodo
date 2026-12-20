@@ -26,6 +26,11 @@ function periodName(unit: PeriodUnit, range: PeriodRange, today: string): string
 type Part = PeriodBreakdown['parts'][number]
 type Namer = (p: Part) => { source: string; outcome: string; member?: string }
 
+/** Whether a period had an action to list: a part or Other. */
+function acted(b: PeriodBreakdown): boolean {
+  return b.parts.some((p) => Math.round(p.points)) || !!b.other
+}
+
 /** Whether a period shows anything: a part, fading or a change. */
 function moved(b: PeriodBreakdown): boolean {
   return b.parts.some((p) => Math.round(p.points)) || !!b.other || !!Math.round(b.drift) || !!Math.round(b.change)
@@ -73,6 +78,12 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
     return out
   }
   const day = (d: string) => <DayGroup key={d} date={d} today={today} b={of({ start: d, end: d })} name={name} />
+  // What the listed days show, rounded as shown: the footer's Fading is what is left of the
+  // period's change, so the rows always add up to it (PR #125 review).
+  const shown = (r: PeriodRange) => days(r).reduce((n, d) => {
+    const x = of({ start: d, end: d })
+    return n + x.parts.reduce((m, p) => m + Math.round(p.points), 0) + Math.round(x.other)
+  }, 0)
 
   return (
     <section className="mb-6 max-w-2xl" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
@@ -91,11 +102,14 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
         </div>
         {unit === 'day' ? <Parts b={b} name={name} total /> : (
           <>
-            {unit === 'week' ? days(range).map(day) : weeks().map((w, i) => (
-              <WeekGroup key={w.start} range={w} today={today} b={of(w)} openAtFirst={i === 0}>{days(w).map(day)}</WeekGroup>
-            ))}
+            {unit === 'week' ? days(range).map(day) : (() => {
+              // The latest week with an action opens, not merely the latest week.
+              const list = weeks()
+              const open = list.find((w) => days(w).some((d) => acted(of({ start: d, end: d }))))?.start
+              return list.map((w) => <WeekGroup key={w.start} range={w} today={today} b={of(w)} openAtFirst={w.start === open}>{days(w).map(day)}</WeekGroup>)
+            })()}
             <ul className="divide-y divide-soft text-body">
-              <FadingRow b={b} />
+              <FadingRow b={b} value={Math.round(b.change) - shown(range)} />
               <ChangeRow b={b} />
             </ul>
           </>
@@ -129,12 +143,14 @@ function Parts({ b, name, total = false, fading = true }: { b: PeriodBreakdown; 
   )
 }
 
-function FadingRow({ b }: { b: PeriodBreakdown }) {
-  if (Math.round(b.drift) === 0) return null
+/** Fading: the period's drift, or `value` when the rows above are rounded day by day. */
+function FadingRow({ b, value }: { b: PeriodBreakdown; value?: number }) {
+  const n = value ?? Math.round(b.drift)
+  if (n === 0) return null
   return (
     <li className="flex min-h-10 items-center gap-3 px-2 text-muted" data-period-drift>
       <span className="min-w-0 flex-1">{t('Fading')}</span>
-      <span className="shrink-0 tabular-nums">{signed(b.drift)}</span>
+      <span className="shrink-0 tabular-nums">{signed(n)}</span>
     </li>
   )
 }
@@ -150,7 +166,7 @@ function ChangeRow({ b }: { b: PeriodBreakdown }) {
 
 /** One day of a week or month: its name, then what moved it; fading is the period's, below. A day with no action is left out. */
 function DayGroup({ date, today, b, name }: { date: string; today: string; b: PeriodBreakdown; name: Namer }) {
-  if (!b.parts.some((p) => Math.round(p.points)) && !b.other) return null
+  if (!acted(b)) return null
   const title = date === today ? t('Today') : date === addDaysISO(today, -1) ? t('Yesterday') : formatDate(date, 'long')
   return (
     <section className="mt-2 border-b border-soft pb-1" aria-label={title} data-period-day={date}>

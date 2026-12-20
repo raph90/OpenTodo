@@ -114,14 +114,20 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const running = useRunningEntry()
   const rows = (items: Task[], ranked = false) => <ul className="mb-6">{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
   if (model.activities.length === 0) {
+    // A one-off logged today or yesterday still shows, and corrects, under the empty state.
     return (
-      <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
-        control={(
-          <div className="flex gap-2">
-            <Button size="sm" variant="primary" onClick={onNew}>{t('New activity')}</Button>
-            <Button size="sm" variant="ghost" onClick={(e) => openHelp('activities', e.currentTarget)} data-activities-help>{t('How activities work')}</Button>
-          </div>
-        )} />
+      <>
+        <EmptyState title={t('Log things whenever they happen, such as a takeaway or a coffee.')}
+          control={(
+            <div className="flex gap-2">
+              <Button size="sm" variant="primary" onClick={onNew}>{t('New activity')}</Button>
+              <Button size="sm" variant="ghost" onClick={(e) => openHelp('activities', e.currentTarget)} data-activities-help>{t('How activities work')}</Button>
+            </div>
+          )} />
+        <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
+        <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
+        {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}
+      </>
     )
   }
   const found = query.trim() ? searchActivities(model.activities, query) : null

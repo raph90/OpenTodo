@@ -77,6 +77,10 @@ func Baseline(stat opsync.Entity) float64 {
 type Level struct {
 	Date  string  `json:"date"`
 	Level float64 `json:"level"`
+	// Set is how far a level set by hand moved it that day (fork change
+	// stat-set-one-offs); IsSet marks such a day.
+	Set   float64 `json:"-"`
+	IsSet bool    `json:"-"`
 }
 
 // Levels is a stat's level each day from from (the day it was made) to today:
@@ -115,8 +119,11 @@ func LevelsSet(baseline float64, lasts, from, today string, points, sets map[str
 			slow *= k
 		}
 		if v, ok := sets[d]; ok {
+			before := base + fast + slow
 			offset := min(100, max(0, v)) - base
 			fast, slow = offset/2, offset/2
+			out = append(out, Level{Date: d, Level: base + fast + slow, Set: base + fast + slow - before, IsSet: true})
+			continue
 		}
 		out = append(out, Level{Date: d, Level: base + fast + slow})
 	}
@@ -472,8 +479,11 @@ type Summary struct {
 	Spark []float64 `json:"spark"`
 	// Moved are the days of the period with points, newest first.
 	Moved []Day `json:"moved"`
-	// Drift is what fading did over the period: the change less its points.
+	// Drift is what fading did over the period: the change less its points and sets.
 	Drift float64 `json:"drift"`
+	// Set is how far levels set by hand moved it over the period, on SetDays days.
+	Set     float64 `json:"set,omitempty"`
+	SetDays int     `json:"-"`
 }
 
 // Summarize is a stat over the last weeks weeks to today.
@@ -492,6 +502,10 @@ func Summarize(stat opsync.Entity, levels []Level, parts map[string][]Part, week
 		}
 		if l.Date >= start {
 			s.Spark = append(s.Spark, l.Level)
+			if l.IsSet {
+				s.Set += l.Set
+				s.SetDays++
+			}
 		}
 	}
 	var points float64
@@ -508,6 +522,6 @@ func Summarize(stat opsync.Entity, levels []Level, parts map[string][]Part, week
 	}
 	slices.SortFunc(s.Moved, func(a, b Day) int { return cmp.Compare(b.Date, a.Date) })
 	s.Level, s.Band, s.Change = level, BandOf(level, stat), level-prior
-	s.Drift = s.Change - points
+	s.Drift = s.Change - points - s.Set
 	return s
 }

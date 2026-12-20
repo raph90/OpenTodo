@@ -260,7 +260,17 @@ func (r *Registry) statSummary(ctx context.Context, userID string, a args) (map[
 	}
 	effects := []map[string]any{}
 	if s.String("kind") != "measured" && s.String("kind") != "composite" {
+		// A one-off's effect counted once; it is not a rule that moves the stat (fork change stat-set-one-offs).
+		oneOff := map[string]bool{}
+		for _, t := range d.data.Tasks {
+			if t.Bool("habit_one_off") {
+				oneOff[t.String("id")] = true
+			}
+		}
 		for _, e := range stats.Effects(s.String("id"), d.effects, d.data) {
+			if e.String("source_kind") == "activity" && oneOff[e.String("source_id")] {
+				continue
+			}
 			row := map[string]any{"id": e.String("id"), "source_kind": e.String("source_kind"), "source_id": e.String("source_id"),
 				"trigger": e.String("trigger"), "points": e.Number("amount"), "untrusted_text": map[string]any{"source": d.titles(e.String("source_kind"), e.String("source_id"))}}
 			if e.String("source_kind") == "measure" {
@@ -277,6 +287,9 @@ func (r *Registry) statSummary(ctx context.Context, userID string, a args) (map[
 	out["effects"] = effects
 	out["moved"] = sum.Moved
 	out["drift"] = round1(sum.Drift)
+	if sum.Set != 0 {
+		out["set"] = round1(sum.Set)
+	}
 
 	out["bands"] = stats.Bounds(s)
 	out["weeks"], out["today"], out["timezone"], out["server_time"] = weeks, d.today, d.loc.String(), r.serverTime()

@@ -89,7 +89,10 @@ export function statViews(stats: readonly Stat[], effects: readonly Effect[], da
         const e = byEffect.get(p.effectId)!
         return { source: e.source_id, kind: e.source_kind, stat: id, points: p.points, count: p.count }
       }))
-      if (summary.set) actions.push({ source: id, kind: 'set', stat: id, points: summary.set, count: 1 })
+      if (summary.set) {
+        const start = addDaysISO(today, -7 * weeks + 1)
+        actions.push({ source: id, kind: 'set', stat: id, points: summary.set, count: levels.filter((l) => l.set !== undefined && l.date >= start).length })
+      }
       view = { stat, levels, parts, summary, effects: statEffects(id, effects, data), breakdown: breakdown(summary.change, actions, summary.drift) }
     }
     cache.set(id, view)
