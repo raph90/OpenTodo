@@ -554,6 +554,17 @@ it('fills the measured range from a goal and shows three weeks of fading', async
   await page.unmount()
 })
 
+it('opens a self-linked composite with its breakdown', async () => {
+  const a = await createStat({ title: 'Nutrition', baseline: 60 })
+  const c = await createStat({ title: 'Health', kind: 'composite' })
+  await addStatMember(c, a, 35)
+  await mutate('effect', 'loop', { source_kind: 'stat', source_id: c, target_kind: 'stat', target_id: c, weight: 20 })
+  const r = await render(<GoalsScreen tab="stats" stat={c} />)
+  await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
+  expect(q(`[data-stat-page="${c}"]`)).toBeTruthy()
+  await r.unmount()
+})
+
 it('shows Health first, remembers chart ticks and guards synced loops', async () => {
   const a = await createStat({ title: 'Nutrition', baseline: 60 })
   const b = await createStat({ title: 'Fitness', baseline: 70 })
