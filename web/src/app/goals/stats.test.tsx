@@ -677,7 +677,7 @@ it('opens on the current week when it only has fading', async () => {
   await r.unmount()
 })
 
-it('attributes a breakdown only through the member links the levels used', async () => {
+it('a composite shows its members\' changes, not a breakdown, even linked both ways (stat-page-periods)', async () => {
   const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
   const x = await createStat({ title: 'Fitness', baseline: 50 }, jan(20))
   const y = await createStat({ title: 'Sleep', baseline: 50 }, jan(20))
@@ -692,19 +692,19 @@ it('attributes a breakdown only through the member links the levels used', async
   // Either composite may be worked out first (ids are random); neither may gain an Other part.
   for (const id of [a, b]) {
     const r = await render(<GoalsScreen tab="stats" stat={id} />)
-    await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
-    expect(q('[data-period-part="other"]')).toBeNull()
+    await waitFor(() => !!q('[data-member-change]'), 'the members\' changes')
+    expect(q('[data-stat-period-breakdown]')).toBeNull()
     await r.unmount()
   }
 })
 
-it('opens a self-linked composite with its breakdown', async () => {
+it('opens a self-linked composite with its members', async () => {
   const a = await createStat({ title: 'Nutrition', baseline: 60 })
   const c = await createStat({ title: 'Health', kind: 'composite' })
   await addStatMember(c, a, 35)
   await mutate('effect', 'loop', { source_kind: 'stat', source_id: c, target_kind: 'stat', target_id: c, weight: 20 })
   const r = await render(<GoalsScreen tab="stats" stat={c} />)
-  await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
+  await waitFor(() => !!q(`[data-member="${a}"] [data-member-change]`), 'the member')
   expect(q(`[data-stat-page="${c}"]`)).toBeTruthy()
   await r.unmount()
 })

@@ -1,7 +1,8 @@
 // Calendar breakdowns of a stat (fork change stat-breakdown-periods).
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dateParts'
-import { levelOn, periodOf, rangeBreakdown, stepPeriod } from './statPeriod'
+import { levelOn, periodChange, periodOf, rangeBreakdown, stepPeriod } from './statPeriod'
+import { statChart } from './goalChart'
 import type { StatView } from './statViews'
 import type { Effect, Stat } from './types'
 
@@ -151,3 +152,22 @@ describe('rangeBreakdown through layers of shared members', () => {
   })
 })
 
+
+describe('the page period (stat-page-periods)', () => {
+  const levels = [
+    { date: '2026-12-13', level: 50 }, { date: '2026-12-14', level: 52 }, { date: '2026-12-15', level: 49 },
+    { date: '2026-12-16', level: 55 }, { date: '2026-12-17', level: 56 },
+  ]
+  it('a member\'s change is its level at the end against the day before the period', () => {
+    expect(periodChange(levels, { start: '2026-12-15', end: '2026-12-15' }, '2026-12-17')).toBe(-3)
+    expect(periodChange(levels, { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBe(6)
+    // No level before the period: from its first level in it.
+    expect(periodChange(levels, { start: '2026-12-01', end: '2026-12-31' }, '2026-12-17')).toBe(6)
+    expect(periodChange([], { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBeNull()
+  })
+  it('the chart spans the chosen period, to today at most', () => {
+    const c = statChart(levels.map((l) => ({ date: l.date, value: l.level })), '2026-12-17', 28, [], { start: '2026-12-14', end: '2026-12-20' })
+    expect([c.start, c.end]).toEqual(['2026-12-14', '2026-12-17'])
+    expect(c.actual.map((p) => p.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'])
+  })
+})

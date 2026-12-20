@@ -14,7 +14,7 @@ import { navigate } from '../router'
 import { GoalChart } from './GoalChart'
 import { periodName } from './MeasuresTab'
 import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffectsEditor'
-import { StatBreakdown } from './StatBreakdown'
+import { StatBreakdown, StatPeriodControl, useStatPeriod } from './StatBreakdown'
 import { Members, Reading, ReadingHistory, scoreText } from './StatParts'
 import { StatForm } from './StatForm'
 import { StatSetLevel } from './StatSetLevel'
@@ -67,7 +67,12 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
   const oneOff = new Set(sources.tasks.filter((x) => x.habit_one_off).map((x) => x.id))
   const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id && !(e.source_kind === 'activity' && oneOff.has(e.source_id)))
   const byId = new Map(allEffects.map((e) => [e.id, e]))
-  const chart = statChart(levels.map((l) => ({ date: l.date, value: l.level })), today, weeks * 7, bandBounds(stat))
+  // One period for the chart, the breakdown and a composite's members (stat-page-periods).
+  const period = useStatPeriod(view, stats, allEffects, today)
+  const { unit, range } = period
+  // A day reads in the week up to it: one day alone is one point.
+  const window = unit === 'day' ? { start: addDaysISO(range.start, -6), end: range.end } : range
+  const chart = statChart(levels.map((l) => ({ date: l.date, value: l.level })), today, weeks * 7, bandBounds(stat), window)
   const change = changeText(s.change)
   // Levels set by hand over the period (fork change stat-set-one-offs), newest first, after the days' actions.
   const sets = levels.filter((l) => l.set !== undefined && Math.round(l.set) !== 0 && l.date >= addDaysISO(today, -7 * weeks + 1)).reverse()
@@ -102,12 +107,14 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
 
       {setting && <StatSetLevel statId={id} level={s.level ?? 50} today={today} trigger={setting.trigger} onClose={() => setSetting(null)} />}
       <Reading view={view} sources={sources} today={today} />
+      {levels.length > 0 && <StatPeriodControl period={period} first={levels[0]?.date ?? today} today={today} />}
       {levels.length > 0 && <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
         <GoalChart chart={chart} />
       </section>}
-      <StatBreakdown view={view} stats={stats} effects={allEffects} sources={sources} today={today} />
-
-      {stat.kind === 'composite' && <Members view={view} stats={stats} sources={sources} effects={allEffects} />}
+      {/* A composite reads through its members' changes, not a breakdown of theirs. */}
+      {stat.kind === 'composite'
+        ? <Members view={view} stats={stats} sources={sources} effects={allEffects} period={period} today={today} />
+        : <StatBreakdown view={view} stats={stats} effects={allEffects} sources={sources} today={today} period={period} />}
       {stat.kind === 'effort' && (
         <div className="mb-6">
           <Button variant="secondary" aria-haspopup="dialog" onClick={(e) => setEffectsTrigger(e.currentTarget)}>{t('Effects')}</Button>

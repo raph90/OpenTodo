@@ -440,11 +440,15 @@ Each part SHALL name its action, how many times it happened (when more than once
 - in the assistant's summary;
 - in `ot stats <name>`.
 
-At the top of a stat's page, the breakdown SHALL instead cover one calendar day, week or month, chosen by the owner (a week by default), with weeks starting on the preferred first day of the week. The change SHALL run from the end of the day before the period to the end of its last day, or today when the period holds today. For a day the page SHALL list one row per part with its points, largest first, then the drift as Fading and the change. For a week it SHALL list the days, newest first, each with its parts, leaving out a day where nothing was done; for a month, the weeks, newest first, each folded to its name and change except the latest, opening to its days; then the period's Fading and change. A part from a habit, label or project SHALL say what earned it (done, tiny, failed, late). On a wide screen the breakdown SHALL be no wider than a reading column. Arrows SHALL step to the previous and next period, never past the current one or before the stat's first day.
+On a stat's page, Day, Week or Month and the arrows SHALL sit above the chart and choose one calendar period for the page (a week by default), with weeks starting on the preferred first day of the week. The chart SHALL span that period up to today at most: the week, the month, or for a day the seven days up to it. An effort or measured stat's breakdown SHALL cover that period; a composite's page SHALL show no breakdown. The change SHALL run from the end of the day before the period to the end of its last day, or today when the period holds today. For a day the page SHALL list one row per part with its points, largest first, then the drift as Fading and the change. For a week it SHALL list the days, newest first, each with its parts, leaving out a day where nothing was done; for a month, the weeks, newest first, each folded to its name and change except the latest, opening to its days; then the period's Fading and change. A part from a habit, label or project SHALL say what earned it (done, tiny, failed, late). On a wide screen the breakdown SHALL be no wider than a reading column. Arrows SHALL step to the previous and next period, never past the current one or before the stat's first day.
 
 #### Scenario: Health this week
-- **WHEN** Health's members moved this week by Pizza ×2 −6 Nutrition, Gym ×3 +9 Fitness and Sleep −4, and the owner opens Health
-- **THEN** the page lists each part scaled by its member's weight, then Fading and the change, and the parts and drift add up to Health's change
+- **WHEN** Health's members moved over the Stats tab's period by Pizza ×2 −6 Nutrition, Gym ×3 +9 Fitness and Sleep −4, and the owner opens Health's row on the Stats tab
+- **THEN** the row lists each part scaled by its member's weight, then the drift, and the parts and drift add up to Health's change
+
+#### Scenario: The chart follows the period
+- **WHEN** the owner opens Nutrition, chooses Month and steps back to November
+- **THEN** the chart spans 1 to 30 November and the breakdown reads November
 
 #### Scenario: An effort stat
 - **WHEN** Nutrition changed by −5 over 4 weeks with Pizza −9, Salad +6 and a drift of −2
@@ -477,13 +481,17 @@ Composites SHALL be listed first.
 
 ### Requirement: Composite stat screens
 The stat form SHALL offer Composite as a kind when creating. A composite's page SHALL show:
-- the level, band, change and breakdown;
-- the chart;
-- **Made of** in place of Effects: each member with its weight and share, the weight edited in place, and members added and removed in place.
+- the level, band and change;
+- the period and the chart, as any stat's page;
+- **Made of** in place of Effects and the breakdown: each member with its level, its change over the chosen period, its weight and share, the weight edited in place, and members added and removed in place.
 
 #### Scenario: Making Health
 - **WHEN** the owner creates the composite Health and adds Nutrition 35, Fitness 25, Strength 20 and Sleep 20
 - **THEN** Made of lists the four with 35%, 25%, 20% and 20%, and the level is their weighted mean
+
+#### Scenario: Health's members this week
+- **WHEN** Nutrition lost 2 this week after two Eat chocolate logs and Fitness gained 3, and the owner opens Health on Week
+- **THEN** Made of shows Nutrition −2 and Fitness +3 beside their levels, and the page has no breakdown
 
 ### Requirement: Composites and breakdowns for the assistant, REST and ot
 `list_stats`, `stat_summary`, `GET /api/v1/stats`, `GET /api/v1/stats/{id}` and `ot stats` SHALL include composites.

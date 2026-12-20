@@ -318,14 +318,16 @@ export function measureChart(points: readonly GoalChartPoint[], today: string, d
  * A stat's chart (stats D4): its daily levels over the last `days` on a 0 to at least 100
  * axis whose ticks are the band boundaries, with the bands as stripes.
  */
-export function statChart(levels: readonly GoalChartPoint[], today: string, days: number, bands: readonly number[]): GoalChart {
-  const from = addDaysISO(today, -days)
+export function statChart(levels: readonly GoalChartPoint[], today: string, days: number, bands: readonly number[], window?: { start: string; end: string }): GoalChart {
+  // A page's chosen period (stat-page-periods), to today at most; else the `days` before today.
+  const last = window && window.end < today ? window.end : today
+  const from = window ? window.start : addDaysISO(today, -days)
   // Whole numbers, as the page shows the level.
-  const actual = levels.filter((p) => p.date >= from && p.date <= today).map((p) => ({ date: p.date, value: Math.round(p.value) }))
-  const start = actual[0]?.date ?? from
+  const actual = levels.filter((p) => p.date >= from && p.date <= last).map((p) => ({ date: p.date, value: Math.round(p.value) }))
+  const start = window ? from : actual[0]?.date ?? from
   const yMax = actual.reduce((max, p) => Math.max(max, Math.ceil(p.value / 10) * 10), 100)
   return {
-    start: start < today ? start : addDaysISO(today, -1), end: today, today, percent: false, milestone: false, mean: null, unit: '',
+    start: start < last ? start : addDaysISO(last, -1), end: last, today, percent: false, milestone: false, mean: null, unit: '',
     yMin: 0, yMax, ticks: [...new Set([0, ...bands, yMax])], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
     status: { now: actual.at(-1)?.value ?? null, pace: null, delta: null, state: 'empty' },
   }
