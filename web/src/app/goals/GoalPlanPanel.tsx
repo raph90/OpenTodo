@@ -6,7 +6,7 @@ import { formatDateHeading } from '../../lib/dates'
 import { useGoalRows } from '../../lib/localData'
 import type { Goal } from '../../lib/types'
 import { t } from '../../lib/i18n'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import { useToday } from '../useViews'
 import { ComboboxPanel, EmptyState, Input, ListGroupHeader, Popover, match } from '../../ui'
 import { closePanel, openPanel, usePanelOccupantKey } from '../panel'
@@ -35,7 +35,7 @@ export function GoalPlanPanel({ goalId }: { goalId: string }) {
   const sources = useMemo(() => planSources(tasks ?? [], goalId), [tasks, goalId])
   const shown = query.trim() ? sources.filter((s) => match(s.title, query)) : sources
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
-  const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), tasks ?? [], today)
+  const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks ?? [], today)
   const days = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
   const groups = [t('Habits'), t('Activities'), t('Tasks')].map((g) => ({ g, rows: shown.filter((s) => s.group === g) })).filter((x) => x.rows.length)
   return (

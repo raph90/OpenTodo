@@ -1051,6 +1051,8 @@
     "web/src/app/DashboardView.tsx",
     "web/src/app/Sidebar.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
     "web/src/app/habits/activities/ActivityChips.tsx",
@@ -1508,6 +1510,9 @@
   "Add to note": [
     "web/src/app/notes/TranscribeDialog.tsx"
   ],
+  "Add to plan": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
+  ],
   "Add to today’s focus": [
     "web/src/app/focus/focusRequest.tsx"
   ],
@@ -1671,6 +1676,9 @@
   ],
   "After signing out here, people who signed in with the provider are sent to its sign-out page.": [
     "web/src/app/SsoPanel.tsx"
+  ],
+  "After the end date": [
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "After {title}": [
     "web/src/app/TaskRow.tsx",
@@ -2732,7 +2740,8 @@
     "web/src/app/goals/GoalChart.tsx"
   ],
   "Away": [
-    "web/src/app/away/AwayDialog.tsx"
+    "web/src/app/away/AwayDialog.tsx",
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "Away set": [
     "web/src/lib/awayActions.ts"
@@ -3356,6 +3365,7 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
@@ -4380,6 +4390,7 @@
     "web/src/app/TaskRow.tsx",
     "web/src/app/display/DisplayColumn.tsx",
     "web/src/app/focus/FocusParts.tsx",
+    "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/notes/NoteTasks.tsx",
     "web/src/app/palette/registry.ts",
     "web/src/app/task-detail/Subtasks.tsx"
@@ -4433,6 +4444,9 @@
   ],
   "Completed tasks per project: {values}.": [
     "web/src/app/review/StatsView.tsx"
+  ],
+  "Completed {title}": [
+    "web/src/lib/goalPlanActions.ts"
   ],
   "Completed: {title}.": [
     "web/src/app/TriageView.tsx"
@@ -7708,6 +7722,7 @@
     "web/src/app/task-list/ListChrome.tsx"
   ],
   "Find": [
+    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/lib/rules/sentence.ts"
   ],
   "Find a calendar…": [
@@ -7718,6 +7733,10 @@
   ],
   "Find a flow…": [
     "web/src/app/menus/flowMenu.ts"
+  ],
+  "Find a habit, activity or task…": [
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "Find a label…": [
     "web/src/app/LabelsView.tsx",
@@ -8797,6 +8816,8 @@
   "Habits": [
     "web/src/app/Sidebar.tsx",
     "web/src/app/SpaceSwitch.tsx",
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/HabitDeck.tsx",
     "web/src/app/habits/HabitPage.tsx",
@@ -10701,6 +10722,9 @@
   "Links to these apps open after you confirm. Other links stay text.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Link…": [
+    "web/src/app/goals/GoalPage.tsx"
+  ],
   "List": [
     "web/src/app/PublicLinksSection.tsx",
     "web/src/app/assistant/ChangeSetReview.tsx",
@@ -11454,6 +11478,9 @@
   "Menu for {name}": [
     "web/src/app/AppearanceSection.tsx"
   ],
+  "Menu for {title}": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
   "Merge": [
     "web/src/app/LabelsView.tsx"
   ],
@@ -11527,6 +11554,9 @@
   ],
   "Minutes tracked in a period": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "Missed": [
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "Missed: no device was available": [
     "web/src/app/routines/RunHistory.tsx"
@@ -11620,6 +11650,7 @@
   ],
   "More actions": [
     "web/src/app/TaskRow.tsx",
+    "web/src/app/goals/GoalPage.tsx",
     "web/src/app/surfaces/listParts.ts",
     "web/src/app/task-list/RowActionCluster.tsx",
     "web/src/ui/patterns/PageHeader.tsx"
@@ -11773,6 +11804,7 @@
     "web/src/app/calendar/occurrenceMenu.tsx"
   ],
   "Move to": [
+    "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/menus/projectMenu.tsx"
   ],
   "Move to Trash": [
@@ -11830,6 +11862,7 @@
   "Move to…": [
     "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
+    "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
   "Move under task": [
@@ -11975,6 +12008,9 @@
   ],
   "Moved {projects} to the Trash": [
     "web/src/lib/projectsTrash.ts"
+  ],
+  "Moved {title}": [
+    "web/src/lib/goalPlanActions.ts"
   ],
   "Moved “{title}” to {date}.": [
     "web/src/app/assistant/blocks/ProposalShapes.tsx"
@@ -12589,6 +12625,9 @@
     "web/src/app/task-detail/HistoryTab.tsx",
     "web/src/lib/facets.ts",
     "web/src/lib/views.ts"
+  ],
+  "No day": [
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "No days": [
     "web/src/lib/frames.ts"
@@ -13583,7 +13622,8 @@
     "web/src/app/ProjectsView.tsx",
     "web/src/app/Sidebar.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
-    "web/src/app/calendar/PlanPanel.tsx"
+    "web/src/app/calendar/PlanPanel.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "Nothing matches. Try fewer letters, or a filter query.": [
     "web/src/app/palette/CommandPalette.tsx"
@@ -15314,6 +15354,8 @@
   "Plan": [
     "web/src/app/CalendarRange.tsx",
     "web/src/app/calendar/PlanPanel.tsx",
+    "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/GoalPlan.tsx",
     "web/src/lib/shortcuts.ts"
   ],
   "Plan and change your tasks by talking. Every change is proposed for review.": [
@@ -15337,6 +15379,15 @@
   "Plan next week instead": [
     "web/src/app/objectives/ReviewObjectives.tsx"
   ],
+  "Plan on {day}": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
+  "Plan on…": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
+  ],
+  "Plan something on {day}": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
   "Plan tasks into this week, next week or this month without a fake date.": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -15349,11 +15400,20 @@
   "Plan today: due at 10:00, takes 15 minutes": [
     "web/src/lib/sampleTasks.ts"
   ],
+  "Plan {n}%": [
+    "web/src/app/goals/GoalsScreen.tsx"
+  ],
   "Plan {title}": [
     "web/src/app/review/SectorReview.tsx"
   ],
+  "Plan {title} on…": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
+  ],
   "Planned estimates against a {minutes} day": [
     "web/src/app/calendar/CapacityLine.tsx"
+  ],
+  "Planned {title}": [
+    "web/src/lib/goalPlanActions.ts"
   ],
   "Planning": [
     "web/src/lib/settingsCopy.ts"
@@ -16480,6 +16540,9 @@
   "Remove from focus": [
     "web/src/app/focus/focusRequest.tsx"
   ],
+  "Remove from plan": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
   "Remove from this device": [
     "web/src/app/assistant/AssistantDevice.tsx"
   ],
@@ -16634,6 +16697,9 @@
   ],
   "Removed view": [
     "web/src/app/DashboardView.tsx"
+  ],
+  "Removed {title} from the plan": [
+    "web/src/lib/goalPlanActions.ts"
   ],
   "Removed “{name}”": [
     "web/src/app/task-detail/AttachmentsRow.tsx",
@@ -18188,7 +18254,8 @@
     "web/src/app/SsoPanel.tsx"
   ],
   "Set by hand": [
-    "web/src/app/goals/StatEffectsEditor.tsx"
+    "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/goals/StatPage.tsx"
   ],
   "Set by the workspace owner": [
     "web/src/app/FeaturesSettings.tsx"
@@ -20110,6 +20177,8 @@
     "web/src/app/SpaceSwitch.tsx",
     "web/src/app/assistant/blocks/TasksBlock.tsx",
     "web/src/app/display/DisplayColumn.tsx",
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/palette/entries.ts",
     "web/src/app/review/StatsView.tsx",
@@ -24327,6 +24396,7 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Week {n}": [
+    "web/src/app/goals/GoalPlan.tsx",
     "web/src/lib/sectorNames.ts"
   ],
   "Week {n}, {year}": [
@@ -29412,6 +29482,9 @@
   "{n} with errors": [
     "web/src/app/ImportScreen.tsx"
   ],
+  "{n}%": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
   "{n}% done": [
     "web/src/app/ProjectHeader.tsx",
     "web/src/app/ProjectsTable.tsx",
@@ -29453,6 +29526,12 @@
   ],
   "{provider}, set up by the server owner.": [
     "web/src/app/assistant/AssistantSettings.tsx"
+  ],
+  "{range} · {kept} of {counted} · {score}": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
+  "{range} · {n} planned": [
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "{rate} a week": [
     "web/src/app/habits/HabitPage.tsx"
@@ -29686,6 +29765,9 @@
   ],
   "{title}, {kind, select, note {note} task {task} other {project}}, {ring, select, centre {in the centre} direct {linked directly} other {two steps away}}": [
     "web/src/app/connections/ConnectionsGraph.tsx"
+  ],
+  "{title}: done": [
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "{title}: {amount}": [
     "web/src/app/habits/activities/ActivitiesTab.tsx",

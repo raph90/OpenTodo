@@ -54,7 +54,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const model = useGoalsModel(today, showStats ? weeks : undefined)
   const [creating, setCreating] = useState<{ tab: typeof tab } | null>(null)
   const liveTasks = useLiveTasks()
-  const planScores = usePlanScores(model.goals, liveTasks ?? [], today)
+  const planScores = usePlanScores(model.goals, model.ctx.allTasks ?? liveTasks ?? [], today)
   const [completedOpen, setCompletedOpen] = useState(false)
   if (creating && (creating.tab !== tab || id || measure || stat || !on)) setCreating(null)
   const startCreating = () => setCreating({ tab })

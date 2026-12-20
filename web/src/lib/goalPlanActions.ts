@@ -7,7 +7,7 @@ import { toProposed } from './bulk'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
-import { firstOccurrence, parseRule } from './recurrence'
+import { latestOccurrence, parseRule } from './recurrence'
 import { getDeviceId, planTask, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { taskActivityEdit } from './activityLinks'
@@ -88,6 +88,13 @@ export async function planOnDay(goalId: string, source: PlanSource, date: string
  * so going through the series' current occurrence would refuse the day.
  */
 export async function completePlanned(taskId: string, opts: { done?: boolean; now?: number; today?: string } = {}) {
+  const task = await db.tasks.get(taskId)
+  // A skipped or failed check-in is completed in one step: done, the skip and the failure cleared.
+  if (task?.completed_at && (task.skipped || task.failed) && (opts.done ?? true)) {
+    const label = t('Completed {title}', { title: task.title })
+    const entry = await commit([{ entity: 'task', entityId: taskId, patch: { completed_at: opts.now ?? Date.now(), skipped: false, failed: false } }], label)
+    return { entry, label }
+  }
   return completeUndoable(taskId, opts.done ?? true, { now: opts.now, today: opts.today })
 }
 
@@ -102,9 +109,13 @@ async function madeByPlan(taskId: string): Promise<boolean> {
 
 /** Whether the habit schedules a check-in on `date` anyway: unplanning leaves that day's record. */
 function scheduledOn(series: Task | undefined, date: string): boolean {
-  if (!series?.recurrence) return false
-  const rule = parseRule(series.recurrence)
-  return rule.ok && firstOccurrence(rule.rule, date) === date
+  const anchor = series?.due?.date
+  if (!series?.recurrence || !anchor) return false
+  if (date === anchor) return true
+  const parsed = parseRule(series.recurrence)
+  if (!parsed.ok || parsed.rule.afterCompletion) return false
+  // In phase with the series' own schedule (an interval counts from its due date), either side of it.
+  return date > anchor ? latestOccurrence(parsed.rule, anchor, date) === date : latestOccurrence(parsed.rule, date, anchor) === anchor
 }
 
 /** The changes that take a planned item off its goal's plan (D2-D4). */
@@ -113,7 +124,8 @@ async function unplanChanges(task: Task, now: number): Promise<Change[]> {
   const record = isOccurrenceRecord(task)
   const series = record && task.series_id ? await db.tasks.get(task.series_id) : undefined
   if (!task.completed_at && ((record && !scheduledOn(series, task.occurrence_date ?? task.due?.date ?? '')) || (await madeByPlan(task.id)))) {
-    return [{ entity: 'task', entityId: task.id, patch: { deleted_at: now } }]
+    // The tag goes too, so a check-in written later on that day (the same id) is not on the plan.
+    return [{ entity: 'task', entityId: task.id, patch: { deleted_at: now, plan_goal_id: null } }]
   }
   return [{ entity: 'task', entityId: task.id, patch: { plan_goal_id: null } }]
 }

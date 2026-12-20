@@ -55,20 +55,23 @@ export function dragToPlan(e: ReactPointerEvent, label: string, onDay: (date: st
   })
 }
 
-const openKey = (goalId: string) => `opentodo.goalPlan.open:${goalId}`
+const foldKey = (goalId: string) => `opentodo.goalPlan.folds:${goalId}`
 
-/** The weeks open on this device: the current week until the user folds or opens one. */
-function useOpenWeeks(goalId: string, current: string): [Set<string>, (start: string) => void] {
-  const [open, setOpen] = useState<Set<string>>(() => {
-    try { return new Set(JSON.parse(readString(openKey(goalId)) ?? 'null') ?? [current]) } catch { return new Set([current]) }
+/**
+ * Whether each week is open on this device: the user's own choice for a week they folded
+ * or opened, else open only while it is the current week (so next week opens when it comes).
+ */
+function useOpenWeeks(goalId: string, current: string): [(start: string) => boolean, (start: string) => void] {
+  const [chosen, setChosen] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(readString(foldKey(goalId)) ?? '{}') ?? {} } catch { return {} }
   })
-  const toggle = (start: string) => setOpen((was) => {
-    const next = new Set(was)
-    if (!next.delete(start)) next.add(start)
-    writeString(openKey(goalId), JSON.stringify([...next]))
+  const isOpen = (start: string) => chosen[start] ?? start === current
+  const toggle = (start: string) => setChosen((was) => {
+    const next = { ...was, [start]: !(was[start] ?? start === current) }
+    writeString(foldKey(goalId), JSON.stringify(next))
     return next
   })
-  return [open, toggle]
+  return [isOpen, toggle]
 }
 
 /** The plan's score as the header and the goals list say it. */
@@ -109,11 +112,12 @@ export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], to
   }, [goals, tasks, ctx])
 }
 
-export function GoalPlan({ goal, tasks, today }: { goal: Goal; tasks: readonly Task[]; today: string }) {
+/** `tasks`: every workspace's, for the plan (goals are the account's); `sourceTasks`: the current workspace's, for the picker. */
+export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Goal; tasks: readonly Task[]; sourceTasks?: readonly Task[]; today: string }) {
   const plan = useGoalPlan(goal, tasks, today)
   const current = weekStartOf(today)
   const [open, toggle] = useOpenWeeks(goal.id, current)
-  const sources = useMemo(() => planSources(tasks, goal.id), [tasks, goal.id])
+  const sources = useMemo(() => planSources(sourceTasks, goal.id), [sourceTasks, goal.id])
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
   const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} />
@@ -124,7 +128,7 @@ export function GoalPlan({ goal, tasks, today }: { goal: Goal; tasks: readonly T
         {plan.score !== null && <span className="tabular-nums text-strong" data-plan-score>{planScoreText(plan.score)}</span>}
       </h2>
       {plan.weeks.map((w) => (
-        <WeekGroup key={w.start} week={w} open={open.has(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
+        <WeekGroup key={w.start} week={w} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
           {w.days.map((d) => (
             <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0}>{d.items.map(row)}</PlanDay>
           ))}
