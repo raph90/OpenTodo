@@ -130,6 +130,10 @@
   --color-hue-solid: var(--hue-solid);
   --color-hue-soft: var(--hue-soft);
   --text-color-hue: var(--hue-text);
+  --color-hue-heat-1: var(--hue-heat-1);
+  --color-hue-heat-2: var(--hue-heat-2);
+  --color-hue-heat-3: var(--hue-heat-3);
+  --color-hue-heat-4: var(--hue-heat-4);
   --border-color-default: var(--ot-border);
   /* The softer divider (tokens-v2 D6): a hairline between groups; `border-default` is a container edge. */
   --border-color-soft: var(--ot-border-soft);
@@ -751,6 +755,15 @@ html:root[data-contrast="high"] :focus-visible {
 [data-hue="violet"] { --hue-solid: var(--ot-hue-violet-solid); --hue-soft: var(--ot-hue-violet-soft); --hue-text: var(--ot-hue-violet-text); }
 [data-hue="pink"] { --hue-solid: var(--ot-hue-pink-solid); --hue-soft: var(--ot-hue-pink-soft); --hue-text: var(--ot-hue-pink-text); }
 [data-hue="slate"] { --hue-solid: var(--ot-hue-slate-solid); --hue-soft: var(--ot-hue-slate-soft); --hue-text: var(--ot-hue-slate-text); }
+/* A hue's heatmap ramp, least to most (fork change hue-heat-ramp): the hue's text colour,
+   which clears the surface at 4.5:1 in every theme, mixed into the surface, so the
+   least step still reads at 2:1 against the surface and an empty day (lib/hueHeat.test.ts). */
+[data-hue] {
+  --hue-heat-1: color-mix(in oklab, var(--hue-text) 45%, var(--ot-surface));
+  --hue-heat-2: color-mix(in oklab, var(--hue-text) 62%, var(--ot-surface));
+  --hue-heat-3: color-mix(in oklab, var(--hue-text) 80%, var(--ot-surface));
+  --hue-heat-4: var(--hue-text);
+}
 
 /* Reduced motion (design-system "Reduced motion"): movement and scaling become
    instant; only colour and opacity may still fade. Animations run once, instantly. */
