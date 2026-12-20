@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { addDaysISO } from './dates'
+import { goalPlan, planScore, planStatus, type PlanContext } from './goalPlan'
+import { occurrenceId } from './ids'
+import type { Task } from './types'
+import vectors from './goalPlan.vectors.json'
+
+type VTask = { due?: string; completed?: string; skipped?: boolean; record?: boolean }
+const noon = (d: string) => Date.parse(`${d}T12:00:00Z`)
+const ctx: PlanContext = { today: vectors.today, dayOf: (ms) => new Date(ms).toISOString().slice(0, 10), away: vectors.away }
+// Weeks start on Monday here; 2026-01-12 is a Monday.
+const monday = (iso: string) => addDaysISO(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7))
+
+let n = 0
+function task(v: VTask, extra: Partial<Task> = {}): Task {
+  const id = v.record && v.due ? occurrenceId('gym', v.due) : `t${++n}`
+  return {
+    id, title: 'x', plan_goal_id: 'g', due: v.due ? { date: v.due } : null,
+    completed_at: v.completed ? noon(v.completed) : null, skipped: !!v.skipped,
+    ...(v.record && v.due ? { series_id: 'gym', occurrence_date: v.due } : {}), ...extra,
+  } as unknown as Task
+}
+
+describe('planStatus (goalPlan.vectors.json)', () => {
+  for (const c of vectors.cases) {
+    it(c.name, () => expect(planStatus(task(c.task as VTask), ctx)).toBe(c.status))
+  }
+})
+
+describe('the plan', () => {
+  it('scores kept over kept and missed, nothing while nothing counts', () => {
+    expect(planScore(['kept', 'missed', 'pending', 'excluded', 'kept'])).toBe(67)
+    expect(planScore(['pending'])).toBeNull()
+  })
+
+  it('runs in weeks from this week to the end date, every day listed', () => {
+    const plan = goalPlan('2026-01-31', [], ctx, monday)
+    expect(plan.weeks.map((w) => w.start)).toEqual(['2026-01-12', '2026-01-19', '2026-01-26'])
+    expect(plan.weeks[0].days).toHaveLength(7)
+    expect(plan.score).toBeNull()
+  })
+
+  it('starts at the earliest item, scores each week, and keeps items after the end and without a day apart', () => {
+    const tasks = [task({ due: '2026-01-06', completed: '2026-01-06' }), task({ due: '2026-01-13' }), task({ due: '2026-01-15' }), task({ due: '2026-02-10' }), task({})]
+    const plan = goalPlan('2026-01-20', tasks, ctx, monday)
+    expect(plan.weeks.map((w) => [w.n, w.start, w.kept, w.counted, w.score])).toEqual([
+      [1, '2026-01-05', 1, 1, 100], [2, '2026-01-12', 0, 1, 0], [3, '2026-01-19', 0, 0, null],
+    ])
+    expect(plan.after.map((i) => i.day)).toEqual(['2026-02-10'])
+    expect(plan.noDay).toHaveLength(1)
+    expect([plan.kept, plan.counted, plan.score]).toEqual([1, 2, 50])
+  })
+})

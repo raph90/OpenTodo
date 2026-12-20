@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Goal plan
-A goal with an end date SHALL have a Plan section on its page, below its breakdown. The plan SHALL list one foldable week from the week of its earliest planned item (this week while there is none) to the week holding the end date, by the user's week start, numbered from the plan's first week. Each week header SHALL read its number, its dates, and kept of counted with its score. The current week SHALL be open, and the fold state SHALL be remembered on the device. Under an open week every day SHALL be listed, empty days included. Items planned after the end date's week SHALL be listed in an "After the end date" group, and items with the plan tag but no due date in a "No day" group. A goal without an end date SHALL show no Plan section.
+A goal with an end date SHALL have a Plan section on its page, below its breakdown. The plan SHALL list one foldable week from the week of its earliest planned item or this week, whichever is earlier (the end date's week once the goal has ended), to the week holding the end date, by the user's week start, numbered from the plan's first week. Each week header SHALL read its number, its dates, and kept of counted with its score. The current week SHALL be open, and the fold state SHALL be remembered on the device. Under an open week every day SHALL be listed, empty days included. Items planned after the end date's week SHALL be listed in an "After the end date" group, and items with the plan tag but no due date in a "No day" group. A goal without an end date SHALL show no Plan section.
 
 #### Scenario: Weeks to the end date
 - **WHEN** a goal ends four weeks from today and nothing is planned

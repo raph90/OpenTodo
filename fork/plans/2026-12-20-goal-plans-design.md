@@ -12,7 +12,7 @@ The plan does **not** forecast the goal's number. It tracks whether the owner ke
 
 | # | Decision |
 |---|----------|
-| D1 | A plan belongs to a goal with an end date (`target_date`). It runs from the week of its earliest planned item (this week while there is none) to the week holding the end date. Weeks start on the user's week start and are numbered from the plan's first week. |
+| D1 | A plan belongs to a goal with an end date (`target_date`). It runs from the week of its earliest planned item or this week, whichever is earlier (the end date's week once the goal has ended), to the week holding the end date. Weeks start on the user's week start and are numbered from the plan's first week. |
 | D2 | A planned item is an ordinary task carrying one new field, `plan_goal_id`. Its day is the task's due date. There is no separate plan entity. |
 | D3 | Three things can be planned, each mapped onto what already exists: **a habit check-in** (that day's occurrence of the habit), **a task** (the task itself), and **an activity** (a new task titled as the activity, linked to it by a task → activity effect, so completing it logs the activity). |
 | D4 | Planned items appear everywhere their kind already appears: Today, the Calendar, Upcoming, Habits, Search, the assistant. Nothing new is drawn outside the goal page except the plan score on the goals list (D11). |

@@ -5,8 +5,8 @@
 
 ## 2. Rules
 
-- [ ] 2.1 `web/src/lib/goalPlan.ts`: item status (kept, missed, pending, excluded), plan weeks, week and plan scores
-- [ ] 2.2 `goalPlan.vectors.json` and its test: done early, done late, skipped, skipped while away, today undone, today done, future, no day, after the end
+- [x] 2.1 `web/src/lib/goalPlan.ts`: item status (kept, missed, pending, excluded), plan weeks, week and plan scores
+- [x] 2.2 `goalPlan.vectors.json` and its test: done early, done late, skipped, skipped while away, today undone, today done, future, no day, after the end
 
 ## 3. Actions
 

@@ -1,0 +1,17 @@
+{
+  "today": "2026-01-14",
+  "away": { "from": "2026-01-05", "to": "2026-01-07" },
+  "cases": [
+    { "name": "done early", "task": { "due": "2026-01-15", "completed": "2026-01-13" }, "status": "kept" },
+    { "name": "done on its day", "task": { "due": "2026-01-12", "completed": "2026-01-12" }, "status": "kept" },
+    { "name": "done late", "task": { "due": "2026-01-12", "completed": "2026-01-13" }, "status": "missed" },
+    { "name": "a check-in ticked later still counts for its day", "task": { "due": "2026-01-12", "completed": "2026-01-14", "record": true }, "status": "kept" },
+    { "name": "skipped", "task": { "due": "2026-01-12", "completed": "2026-01-12", "skipped": true, "record": true }, "status": "missed" },
+    { "name": "skipped while away", "task": { "due": "2026-01-06", "completed": "2026-01-06", "skipped": true, "record": true }, "status": "excluded" },
+    { "name": "past and undone", "task": { "due": "2026-01-13" }, "status": "missed" },
+    { "name": "today undone", "task": { "due": "2026-01-14" }, "status": "pending" },
+    { "name": "today done", "task": { "due": "2026-01-14", "completed": "2026-01-14" }, "status": "kept" },
+    { "name": "future", "task": { "due": "2026-01-20" }, "status": "pending" },
+    { "name": "no day", "task": {}, "status": "pending" }
+  ]
+}
