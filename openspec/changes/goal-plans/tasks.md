@@ -15,11 +15,11 @@
 
 ## 4. Screens
 
-- [ ] 4.1 `GoalPlan.tsx`: the Plan section with foldable weeks, days, item rows, kept and missed marks, week and plan scores
-- [ ] 4.2 `GoalPlanPanel.tsx`: the Add to plan panel (find, Habits, Activities, Tasks) with drag onto days; drag back to remove
-- [ ] 4.3 Phone: a day's + picker sheet; item menu Move to… and Remove from plan; keyboard Plan on…
-- [ ] 4.4 Goal page: Plan section and Plan action; goals list: plan score
-- [ ] 4.5 Tests for the section, panel, phone picker and goals list score; stories
+- [x] 4.1 `GoalPlan.tsx`: the Plan section with foldable weeks, days, item rows, kept and missed marks, week and plan scores
+- [x] 4.2 `GoalPlanPanel.tsx`: the Add to plan panel (find, Habits, Activities, Tasks) with drag onto days; drag back to remove
+- [x] 4.3 Phone: a day's + picker sheet; item menu Move to… and Remove from plan; keyboard Plan on…
+- [x] 4.4 Goal page: Plan section and Plan action; goals list: plan score
+- [x] 4.5 Tests for the section, panel, phone picker and goals list score; stories
 
 ## 5. Assistant
 
@@ -27,6 +27,6 @@
 
 ## 6. Docs and checks
 
-- [ ] 6.1 Goals guide: Plans; changelog fragment; fork notes
-- [ ] 6.2 Screens at 1280 and 390, light and dark; ui-reviewer
-- [ ] 6.3 `make check`
+- [x] 6.1 Goals guide: Plans; changelog fragment; fork notes
+- [x] 6.2 Screens at 1280 and 390, light and dark; ui-reviewer
+- [x] 6.3 `make check`
