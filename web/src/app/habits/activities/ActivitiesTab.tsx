@@ -67,8 +67,9 @@ function ActivityIcon({ activity }: { activity: Task }) {
   return <span data-hue={habitHue(activity)}><HabitTile series={activity} size="sm" /></span>
 }
 
-// The tile and its gap take 16 px more than the standard checkbox column.
-const headerAlignment = '[&_[data-group-chevron-slot]]:w-7'
+// A heading starts at the tiles' edge, not indented past them to the names: on a phone
+// the indent read as a stray empty band down the left.
+const headerAlignment = '[&_[data-group-chevron-slot]]:hidden'
 
 function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const rows = model.activities.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
