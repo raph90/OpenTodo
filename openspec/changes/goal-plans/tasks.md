@@ -1,7 +1,7 @@
 ## 1. Data
 
-- [ ] 1.1 Declare `plan_goal_id` on tasks in `internal/sync/ops.go`; regenerate the op schema, OpenAPI and the v1 surface
-- [ ] 1.2 Add `plan_goal_id` to the web `Task` type
+- [x] 1.1 Declare `plan_goal_id` on tasks in `internal/sync/ops.go`; regenerate the op schema, OpenAPI and the v1 surface
+- [x] 1.2 Add `plan_goal_id` to the web `Task` type
 
 ## 2. Rules
 

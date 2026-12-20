@@ -396,6 +396,7 @@
       "occurrence_date",
       "origin",
       "parent_id",
+      "plan_goal_id",
       "position",
       "priority",
       "project_id",
