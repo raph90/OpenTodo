@@ -60,3 +60,35 @@ describe('rangeBreakdown', () => {
     expect(rangeBreakdown(view, new Map(), byEffect, { start: '2026-11-01', end: '2026-11-30' }, '2026-12-16').parts).toEqual([])
   })
 })
+
+describe('rangeBreakdown of composites', () => {
+  const range = { start: '2026-12-14', end: '2026-12-20' }
+  const effort = (id: string, levels: [string, number][], parts: [string, string, number][] = []) => ({
+    stat: { id, kind: 'effort', baseline: 50 } as Stat,
+    levels: levels.map(([date, level]) => ({ date, level })),
+    parts: new Map(parts.map(([date, effectId, points]) => [date, [{ effectId, points, count: 1 }]])),
+    effects: [], summary: { level: levels.at(-1)?.[1] ?? null },
+  }) as unknown as StatView
+  const link = (id: string, source: string) => ({ id, source_kind: 'stat', source_id: source, target_kind: 'stat', weight: 1 }) as Effect
+  const composite = (id: string, links: Effect[], levels: [string, number][]) => ({ ...effort(id, levels), stat: { id, kind: 'composite', baseline: 0 } as Stat, effects: links }) as StatView
+  const gym = { id: 'g', source_kind: 'task', source_id: 'gym' } as Effect
+
+  it('survives a self-link and a cycle between composites', () => {
+    const fit = effort('fit', [['2026-12-13', 50], ['2026-12-16', 60]], [['2026-12-15', 'g', 10]])
+    const a = composite('a', [link('l1', 'fit'), link('l2', 'a'), link('l3', 'b')], [['2026-12-13', 50], ['2026-12-16', 60]])
+    const b = composite('b', [link('l4', 'a')], [['2026-12-13', 50], ['2026-12-16', 60]])
+    const views = new Map([['fit', fit], ['a', a], ['b', b]])
+    const out = rangeBreakdown(a, views, new Map([['g', gym]]), range, '2026-12-16')
+    expect(out.parts.some((p) => p.source === 'gym')).toBe(true)
+    expect(rangeBreakdown(b, views, new Map([['g', gym]]), range, '2026-12-16').change).toBe(10)
+  })
+
+  it('weights only members with a level by the period end', () => {
+    const fit = effort('fit', [['2026-12-13', 50], ['2026-12-16', 60]], [['2026-12-15', 'g', 10]])
+    const late = effort('late', [['2026-12-25', 40]])
+    const c = composite('c', [link('l1', 'fit'), link('l2', 'late')], [['2026-12-13', 50], ['2026-12-16', 60]])
+    const out = rangeBreakdown(c, new Map([['fit', fit], ['late', late]]), new Map([['g', gym]]), range, '2026-12-26')
+    expect(out.parts.map((p) => Math.round(p.points))).toEqual([10])
+    expect(out.other).toBe(0)
+  })
+})

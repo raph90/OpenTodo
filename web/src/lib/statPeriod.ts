@@ -49,7 +49,7 @@ const EMPTY: PeriodBreakdown = { parts: [], drift: 0, other: 0, change: 0 }
  * (today at the latest): each action's points by source, a member's scaled by its
  * share of a composite's weights, and the drift, adding up to the change.
  */
-export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, byEffect: ReadonlyMap<string, Effect>, range: PeriodRange, today: string): PeriodBreakdown {
+export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, byEffect: ReadonlyMap<string, Effect>, range: PeriodRange, today: string, path: ReadonlySet<string> = new Set()): PeriodBreakdown {
   const end = range.end < today ? range.end : today
   if (end < range.start) return EMPTY
   const { stat, levels } = view
@@ -82,17 +82,19 @@ export function rangeBreakdown(view: StatView, views: ReadonlyMap<string, StatVi
   }
 
   // Composite: each member's own breakdown, scaled as the rolling one is (statViews).
+  // A synced cycle skips the member already on this path; shared subtrees still count.
+  // Only members with a level by the period's end carry weight, as in compositeLevels.
+  const inner = new Set(path).add(stat.id)
   const members = view.effects.flatMap((e) => {
     const v = views.get(e.source_id)
-    return v && v.summary.level !== null && e.weight ? [{ v, weight: e.weight }] : []
+    const current = v && !inner.has(v.stat.id) ? levelOn(v.levels, end) : null
+    return v && current !== null && e.weight ? [{ v, weight: e.weight, current }] : []
   })
   const total = members.reduce((n, m) => n + m.weight, 0)
   const parts: Contribution[] = []
   let drift = 0
-  for (const { v, weight } of members) {
-    const own = rangeBreakdown(v, views, byEffect, range, today)
-    const current = levelOn(v.levels, end)
-    if (current === null) continue
+  for (const { v, weight, current } of members) {
+    const own = rangeBreakdown(v, views, byEffect, range, today, inner)
     const scale = weight / total * (own.change ? (Math.min(100, current) - Math.min(100, current - own.change)) / own.change : 1)
     for (const p of own.parts) parts.push({ ...p, points: scale * p.points })
     drift += scale * own.drift
