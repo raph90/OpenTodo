@@ -134,3 +134,4 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Activities in the Habits sidebar | The Habits space lists Activities under Habits | Reach Activities without the tab control | Fork proposal `stat-set-one-offs` |
 | No habit cards under Today's Habits row on a phone | The phone's Today shows only the Habits row | The cards repeated the Habits page | Fork proposal `stat-set-one-offs` |
 | Activity map shades | Each palette hue has a contrast-checked heat ramp (`--hue-heat-*`) | The least shade read as an empty day in light yellow | Fork proposal `stat-set-one-offs` |
+| Goal plans | A goal with an end date has a Plan: weeks to the end date, habits, activities and tasks planned on days (tasks tagged `plan_goal_id`), kept or missed, a score per week and plan | See whether you stick to what the goal needs each week | Fork proposal `goal-plans` |
