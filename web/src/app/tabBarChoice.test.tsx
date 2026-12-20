@@ -68,7 +68,7 @@ it('choosing a tab in Settings changes the bar at once, and a destination alread
   await r.unmount()
 })
 
-it('the phone drawer lists what the chosen tabs leave out: Inbox and Upcoming come back, Calendar and Views leave', async () => {
+it('the phone drawer lists what the chosen tabs leave out, and Today, Calendar and Upcoming always: Views leaves', async () => {
   const original = window.matchMedia
   // A phone: below 768 px the sidebar is the drawer.
   window.matchMedia = ((q: string) => ({ matches: false, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
@@ -77,7 +77,7 @@ it('the phone drawer lists what the chosen tabs leave out: Inbox and Upcoming co
   const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
   const primary = () => [...r.container.querySelectorAll('nav[data-sidebar-primary] [data-sidebar-item]')].map((b) => b.getAttribute('data-destination'))
   await waitFor(() => primary().length > 0, 'the drawer')
-  expect(primary()).toEqual(['inbox', 'upcoming', 'anytime'])
+  expect(primary()).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'day'])
   await r.unmount()
   window.matchMedia = original
 })

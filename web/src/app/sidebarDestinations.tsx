@@ -77,7 +77,8 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const more = moreEntries.map((m) => ({ ...m, node: item(m.route, m.label, m.icon, undefined, m.badge, m.tip) }))
   const primaryExtra = all ? [] : more.filter((m) => m.id !== 'ask' && promoted.includes(m.id as Promotable))
   const rest = all ? [] : more.filter((m) => !primaryExtra.includes(m))
-  // The phone drawer lists only what the tab bar lacks (phone-v2 D7), whichever tabs this device chose (fork: tab-bar-choice).
+  // The phone drawer lists what the tab bar lacks (phone-v2 D7), whichever tabs this device chose (fork: tab-bar-choice),
+  // and Today, Calendar and Upcoming always (fork: drawer-nav).
   const tabs = useTabBarTabs()
   const primary = orderedPrimary([...primaryDestinations(calendarMode, counts).filter((d) => routeOn(d.route, on) && (!all || COMBINED_VIEWS.has(d.route.view))).map((d) => ({ id: d.id, node: item(d.route, d.label, d.icon, d.count), view: d.route.view, route: d.route, label: d.label, icon: d.icon, count: d.count })),
     ...primaryExtra.map((m) => ({ id: m.id, node: m.node, view: m.route.view, route: m.route, label: m.label, icon: m.icon }))], prefsRow?.sidebar_order ?? '', drawer ? tabs : null)
@@ -155,13 +156,17 @@ type PrimaryRow = { id: string; node: ReactNode; view: Route['view']; route: Rou
 
 /**
  * The primary destinations as drawn (sidebar-polish D3): the fixed six and the promoted
- * ones follow the user's order; the phone drawer (`tabs`) then leaves out what the tab bar holds.
+ * ones follow the user's order; the phone drawer (`tabs`) then leaves out what the tab bar holds,
+ * except Today, Calendar and Upcoming.
  */
 function orderedPrimary(rows: PrimaryRow[], order: string, tabs: readonly string[] | null): PrimaryRow[] {
   const byId = new Map(rows.map((d) => [d.id, d]))
   const ordered = orderDestinations(rows.map((d) => d.id as DestinationId), order).map((id) => byId.get(id)!)
-  return ordered.filter((d) => !tabs?.includes(d.id))
+  return ordered.filter((d) => !tabs?.includes(d.id) || IN_DRAWER_TOO.has(d.id))
 }
+
+/** Destinations the phone drawer lists even when the tab bar holds them (fork: drawer-nav). */
+const IN_DRAWER_TOO = new Set(['today', 'calendar', 'upcoming'])
 
 /** The pages under Views (fewer-destinations D2, D3): the overview, New view and the built-in views mark Views current. */
 const VIEWS_PAGES = new Set<Route['view']>(['views', 'filter', 'waiting', 'someday', 'assigned'])
