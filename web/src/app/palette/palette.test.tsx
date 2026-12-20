@@ -80,6 +80,10 @@ describe('opening (1.1)', () => {
 describe('index (2.1)', () => {
   const entries = (tasks: Task[]) => buildEntries({ tasks, projects: [], labels: [], views: [], user: null })
   const finds = (q: string, label: string, secondary = '') => matchPrepared(prepareQuery(q), prepare(label, secondary), label.length).tier > 0
+  it('leaves a one-off activity out of Search', () => {
+    const list = entries([task({ id: 'w', title: 'Wedding', habit: true, habit_activity: true, habit_one_off: true } as Partial<Task>), task({ id: 'p', title: 'Plan' })])
+    expect(list.filter((e) => e.kind === 'task').map((e) => e.key)).toEqual(['task:p'])
+  })
   // GitHub issue 2848: "Inbox" only for a task the Inbox lists.
   it('says Inbox only for an Inbox task, No project for one placed by a date, Someday or its parent', () => {
     const list = entries([

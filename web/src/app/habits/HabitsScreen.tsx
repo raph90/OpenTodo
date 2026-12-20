@@ -8,7 +8,7 @@ import { resume } from '../../lib/habitActions'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, Icon, IconButton, type IconName, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery, type HueName } from '../../ui'
-import { createStoredValue } from '../../lib/deviceStorage'
+import { habitsTabOf, storedHabitsTab, type HabitsTab } from './habitsTab'
 import { ActivitiesTab } from './activities/ActivitiesTab'
 import { CategoryMenu } from '../CategoryMenu'
 import { ActivityChips } from './activities/ActivityChips'
@@ -53,9 +53,7 @@ export function HabitsOff() {
   )
 }
 
-type HabitsTab = 'habits' | 'activities'
-// The Habits space's tab is remembered on the device (activities D6).
-export const storedHabitsTab = createStoredValue<HabitsTab>('ot.habits.tab', { parse: (raw) => (raw === 'activities' ? 'activities' : 'habits'), serialize: (v) => v })
+export { storedHabitsTab }
 
 /** The Habits | Activities switch, in the header's actions so the chrome keeps its two rows (activities D6). */
 export function HabitsTabs({ tab }: { tab: HabitsTab }) {
@@ -74,7 +72,7 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
   const [creatingActivity, setCreatingActivity] = useState(false)
   const [loggingOneOff, setLoggingOneOff] = useState(false)
   // A bare /habits opens the tab chosen last; /habits/activities opens Activities.
-  const tab: HabitsTab = routeTab ?? (id ? 'habits' : stored)
+  const tab = habitsTabOf({ id, tab: routeTab }, stored)
   const model = useHabitsModel(today, today)
   const opts = model.opts
   const instances = useInstancesView(model.open)

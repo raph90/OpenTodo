@@ -1,6 +1,7 @@
 package agenttools
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,13 @@ func TestStatSetByHand(t *testing.T) {
 	sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition", "weeks": 1})
 	if eff := sum["effects"].([]map[string]any); len(eff) != 1 || eff[0]["id"] != "e1" {
 		t.Fatalf("effects = %v", eff)
+	}
+	// Nor do the task tools offer it.
+	if got := taskIDs(t, f.mustCall(agent("u1"), "search_tasks", map[string]any{"query": "wedding"})); len(got) != 0 {
+		t.Fatalf("search_tasks = %v", got)
+	}
+	if got := taskIDs(t, f.mustCall(agent("u1"), "list_tasks", nil)); slices.Contains(got, "wed") {
+		t.Fatalf("list_tasks = %v", got)
 	}
 	parts := sum["breakdown"].(map[string]any)["parts"].([]map[string]any)
 	var set map[string]any

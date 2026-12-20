@@ -289,6 +289,16 @@ describe('the Habits space (habits-space D4, D5)', () => {
       expect(entry().getAttribute('aria-current')).toBe('page')
       expect(nav().querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBeNull()
     }
+    // A bare /habits shows the remembered Activities tab, so Activities stays current.
+    await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
+    expect(entry().getAttribute('aria-current')).toBe('page')
+    expect(nav().querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBeNull()
+    // Habits chooses its own tab again.
+    await click(nav().querySelector<HTMLElement>('[data-destination="habits"]')!)
+    expect(location.pathname).toBe('/habits')
+    await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
+    expect(nav().querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBe('page')
+    expect(entry().getAttribute('aria-current')).toBeNull()
     await r.unmount()
   })
 

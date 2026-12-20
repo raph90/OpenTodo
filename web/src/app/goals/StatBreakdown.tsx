@@ -106,7 +106,9 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
               // The latest week with an action opens, not merely the latest week.
               const list = weeks()
               const open = list.find((w) => days(w).some((d) => acted(of({ start: d, end: d }))))?.start
-              return list.map((w) => <WeekGroup key={w.start} range={w} today={today} b={of(w)} openAtFirst={w.start === open}>{days(w).map(day)}</WeekGroup>)
+              // A week shows when it moved or any of its days has a row, even if they cancel out.
+              return list.filter((w) => moved(of(w)) || days(w).some((d) => acted(of({ start: d, end: d }))))
+                .map((w) => <WeekGroup key={w.start} range={w} today={today} b={of(w)} openAtFirst={w.start === open}>{days(w).map(day)}</WeekGroup>)
             })()}
             <ul className="divide-y divide-soft text-body">
               <FadingRow b={b} value={Math.round(b.change) - shown(range)} />
@@ -181,7 +183,6 @@ function DayGroup({ date, today, b, name }: { date: string; today: string; b: Pe
 /** One week of a month, folded to its name and change; the latest opens at first. */
 function WeekGroup({ range, today, b, openAtFirst, children }: { range: PeriodRange; today: string; b: PeriodBreakdown; openAtFirst: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(openAtFirst)
-  if (!moved(b)) return null
   const current = range.start <= today && today <= range.end
   const title = current ? t('This week') : t('Week of {date}', { date: formatShort(range.start) })
   return (

@@ -108,11 +108,7 @@ func (r *Registry) loadStats(ctx context.Context, userID string, a args) (*statD
 	for _, e := range d.effects {
 		d.effectByID[e.String("id")] = e
 	}
-	entries, err := r.list(ctx, userID, "goal_metric_entry", false)
-	if err != nil {
-		return nil, err
-	}
-	d.sets = statSets(entries)
+	d.sets = statSets(md.entries)
 	sort.SliceStable(d.stats, func(i, j int) bool {
 		if a, b := d.stats[i].String("kind") == "composite", d.stats[j].String("kind") == "composite"; a != b {
 			return a

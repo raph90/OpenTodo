@@ -527,6 +527,18 @@ it('opens the latest month week with an action, and its rows add up to the chang
   await r.unmount()
 })
 
+it('keeps a month week whose day rows cancel out', async () => {
+  const m = await createMeasure({ title: 'Balance', kind: 'read', unit: '', format: 'number', places: 0, direction: 'up' })
+  const id = await createStat({ title: 'Balance', kind: 'measured', measure_id: m, zero: 0, hundred: 100 }, jan(5))
+  for (const [date, v] of [['2026-01-11', 50], ['2026-01-13', 60], ['2026-01-14', 50]] as const) await recordReading(m, date, v)
+  const r = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  await click(q('[data-period-prev]')!)
+  expect(q('[data-period-week="2026-01-12"]')).not.toBeNull()
+  await r.unmount()
+})
+
 it.each(['keyboard', 'touch'])('undoes removal inside Effects by %s without closing the dialog', async (input) => {
   const stat = await createStat({ title: 'Nutrition' })
   const id = await createActivity({ title: 'Pizza', unit: '', serving: 1 })

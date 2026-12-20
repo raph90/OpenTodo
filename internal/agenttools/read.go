@@ -439,7 +439,8 @@ func (r *Registry) queryTasks(snap *snapshot, q taskQuery) (map[string]any, erro
 		if ws != "" && snap.partition().Task(str(t, "id")) != ws {
 			continue
 		}
-		if !snap.listed(t, q.projectID != "") {
+		// A one-off activity is offered nowhere; its logs still count (fork change stat-set-one-offs).
+		if !snap.listed(t, q.projectID != "") || t.Bool("habit_one_off") {
 			continue
 		}
 		open := isOpen(t)
