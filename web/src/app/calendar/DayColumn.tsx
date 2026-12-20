@@ -326,12 +326,9 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
       className="relative min-w-0 flex-1 border-s border-default"
       style={{
         height: gridHeight(pxm),
-        // Hour lines, fainter 15-minute lines, in the theme's border colour: one repeating
-        // gradient over the whole grid, not a tiled one, whose tile height a browser rounds
-        // to device pixels at a pinched scale, so the lines drifted off the hours.
-        backgroundImage: gridLines(pxm),
       }}
     >
+      <GridLines />
       {/* Outside the configured hours: shaded but still usable. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 bg-sunken" style={{ height: startPx }} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-sunken" style={{ top: endPx }} />
@@ -601,9 +598,21 @@ function AllDayStrip({ day, deadlines, today, subMap, zone, onOpen, spanRows = 0
 
 const NO_TASKS: readonly Task[] = []
 
-/** The grid's hour lines and fainter 15-minute lines at `pxm` pixels a minute, positioned from the top of the day. */
-export function gridLines(pxm: number): string {
-  const hour = 60 * pxm, slot = SLOT_MINUTES * pxm
-  return `repeating-linear-gradient(to bottom, var(--ot-border) 0 1px, transparent 1px ${hour}px), `
-    + `repeating-linear-gradient(to bottom, color-mix(in srgb, var(--ot-border) 45%, transparent) 0 1px, transparent 1px ${slot}px)`
+/**
+ * The hour lines and fainter 15-minute lines, in the theme's border colour: one SVG in
+ * minutes, stretched to the day's height, with 1 px strokes. A tiled background drifted
+ * off the hours at a pinched scale (a browser rounds the tile to device pixels), and
+ * WebKit dropped a repeating gradient's hour layer; lines in minutes stay on them.
+ */
+const GRID_LINES = Array.from({ length: DAY_MINUTES / SLOT_MINUTES }, (_, i) => i * SLOT_MINUTES)
+
+export function GridLines() {
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 100 ${DAY_MINUTES}`} preserveAspectRatio="none" data-grid-lines>
+      {GRID_LINES.map((m) => (
+        <line key={m} x1={0} x2={100} y1={m} y2={m} vectorEffect="non-scaling-stroke" strokeWidth={1} shapeRendering="crispEdges"
+          stroke={m % 60 === 0 ? 'var(--ot-border)' : 'color-mix(in srgb, var(--ot-border) 45%, transparent)'} data-grid-line={m % 60 === 0 ? 'hour' : 'quarter'} />
+      ))}
+    </svg>
+  )
 }
