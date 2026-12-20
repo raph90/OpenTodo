@@ -78,8 +78,8 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
     return out
   }
   const day = (d: string) => <DayGroup key={d} date={d} today={today} b={of({ start: d, end: d })} name={name} />
-  // What the listed days show, rounded as shown: the footer's Fading is what is left of the
-  // period's change, so the rows always add up to it (PR #125 review).
+  // What the listed days show, to the whole point as shown: the footer's Fading is what is left of the
+  // period's change, so the rows always add up to it.
   const shown = (r: PeriodRange) => days(r).reduce((n, d) => {
     const x = of({ start: d, end: d })
     return n + x.parts.reduce((m, p) => m + Math.round(p.points), 0) + Math.round(x.other)
@@ -143,7 +143,7 @@ function Parts({ b, name, total = false, fading = true }: { b: PeriodBreakdown; 
   )
 }
 
-/** Fading: the period's drift, or `value` when the rows above are rounded day by day. */
+/** Fading: the period's drift, or `value` when the rows above are whole points day by day. */
 function FadingRow({ b, value }: { b: PeriodBreakdown; value?: number }) {
   const n = value ?? Math.round(b.drift)
   if (n === 0) return null
