@@ -112,12 +112,13 @@ export function GoalPlan({ goal, tasks, effects, today }: { goal: Goal; tasks: r
   const current = weekStartOf(today)
   const [open, toggle] = useOpenWeeks(goal.id, current)
   const sources = useMemo(() => planSources(tasks, goal.id), [tasks, goal.id])
-  const activityTasks = useMemo(() => new Set(effects.filter((e) => !e.deleted_at && e.source_kind === 'task' && e.target_kind === 'activity').map((e) => e.source_id)), [effects])
+  // A planned activity's task draws the activity's tile.
+  const activityOf = useMemo(() => new Map(effects.filter((e) => !e.deleted_at && e.source_kind === 'task' && e.target_kind === 'activity').map((e) => [e.source_id, e.target_id])), [effects])
   const seriesById = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks])
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
   const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today}
-    series={item.task.series_id ? seriesById.get(item.task.series_id) : undefined} activity={activityTasks.has(item.task.id)} />
+    tile={seriesById.get(item.task.series_id ?? activityOf.get(item.task.id) ?? '')} />
   return (
     <section className="mb-6" aria-label={t('Plan')} data-goal-plan={goal.id}>
       <h2 className="mb-2 flex items-baseline gap-2 text-meta font-medium text-muted">
@@ -143,7 +144,7 @@ function WeekGroup({ week, open, onToggle, future, children }: { week: PlanWeek;
   const planned = week.days.reduce((n, d) => n + d.items.length, 0)
   const range = formatDateRange(week.start, week.end, { day: 'numeric', month: 'short' })
   const detail = future && week.counted === 0
-    ? (planned ? t('{n} planned', { n: planned }) : range)
+    ? (planned ? t('{range} · {n} planned', { range, n: planned }) : range)
     : week.score === null ? range : t('{range} · {kept} of {counted} · {score}', { range, kept: week.kept, counted: week.counted, score: planScoreText(week.score) })
   return (
     <div data-plan-week={week.start}>
@@ -173,7 +174,7 @@ function PlanDay({ date, today, goalId, sources, children }: { date: string; tod
   )
 }
 
-function PlanItemRow({ item, days, today, series, activity }: { item: PlanItem; days: string[]; today: string; series?: Task; activity: boolean }) {
+function PlanItemRow({ item, days, today, tile }: { item: PlanItem; days: string[]; today: string; tile?: Task }) {
   const task = item.task
   const record = isOccurrenceRecord(task)
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
@@ -187,7 +188,6 @@ function PlanItemRow({ item, days, today, series, activity }: { item: PlanItem; 
   }
   const remove = () => act(unplan(task.id).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
-  const tile = record && series ? series : activity ? task : null
   return (
     <li className="flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragToPlan(e, task.title, move, remove) }}>
