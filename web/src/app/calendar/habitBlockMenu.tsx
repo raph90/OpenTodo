@@ -23,7 +23,7 @@ import { openDayNote } from '../habits/dayNoteStore'
 import { useHabitOptions } from '../habits/useHabitOptions'
 import { setPanelTaskId } from '../panel'
 import { useToday } from '../useViews'
-import { MoveOccurrenceDialog } from './occurrenceMenu'
+import { actOnProjection, MoveOccurrenceDialog } from './occurrenceMenu'
 import { runSlot } from './slotActions'
 import { movePlacementWithUndo } from '../habits/HabitPlace'
 
@@ -66,7 +66,13 @@ export default function HabitBlockMenu({ task, placement, instance, at, x, y, on
   // The habit's own block of a habit made of instances (drawn while Show repeating occurrences is off)
   // acts on today's next instance, never the whole day at once (D3, D6); one due later checks in early, as before.
   const next = state === 'due' && hasInstances(task, normaliseTimes(task.habit_times ?? []))
-  const checks = !canAct ? [] : instance ? instanceItems(task, instance) : checkInItems(task, state, today, { instances: next })
+  // The block of a later day (habit-skip-ahead): only Skip this day and Mark as failed, on that day's occurrence, never today.
+  const day = placement?.date ?? task.due?.date
+  const ahead = !instance && !note && !onTaskMenu && !!day && day > today
+  const checks: ActionItem[] = !canAct ? [] : ahead
+    ? [{ kind: 'action', id: 'skip', label: t('Skip this day'), icon: 'arrow-right', onSelect: () => act(actOnProjection(task.id, day, { kind: 'skip' })) },
+      { kind: 'action', id: 'failed', label: t('Mark as failed'), icon: 'x', onSelect: () => act(actOnProjection(task.id, day, { kind: 'skip', failed: true })) }]
+    : instance ? instanceItems(task, instance) : checkInItems(task, state, today, { instances: next })
   const due = task.due
   // A pending instance goes into one of its day's slots, or out of the one it is in, without a drag (habit-times D4).
   const key = instance ? instanceId(task.id, instance.date, instance.time) : ''
