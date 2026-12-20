@@ -275,6 +275,23 @@ describe('the Habits space (habits-space D4, D5)', () => {
     await r.unmount()
   })
 
+  it('Activities sits under Habits and stays current on the tab and an activity\'s page', async () => {
+    await habit('Read', { evening: true })
+    const r = await render(<Sidebar route={{ view: 'habits' }} user={user} />)
+    const nav = () => r.container.querySelector('[data-sidebar-primary]')!
+    const entry = () => nav().querySelectorAll<HTMLElement>('[data-destination="habits"]')[1]
+    await waitFor(() => !!entry(), 'the Activities entry')
+    expect(entry().textContent).toContain('Activities')
+    await click(entry())
+    expect(location.pathname).toBe('/habits/activities')
+    for (const route of [{ view: 'habits', tab: 'activities' }, { view: 'habits', tab: 'activities', activity: 'a1' }] as const) {
+      await r.rerender(<Sidebar route={route} user={user} />)
+      expect(entry().getAttribute('aria-current')).toBe('page')
+      expect(nav().querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBeNull()
+    }
+    await r.unmount()
+  })
+
   it('A habit in a task list: Today keeps the Tasks space', async () => {
     const read = await habit('Read', { evening: true })
     setSpace('tasks')
