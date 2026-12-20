@@ -306,7 +306,10 @@ export function ActionMenu({ label, title, groups, header, trigger, triggerClass
             ? <StepFrame step={step} onBack={() => setStep(null)} onDone={() => { setStep(null); setOpen(false) }} />
             : subItems
               ? <div ref={body}><NoClose><MenuItem label={subItems.label} icon="arrow-left" data-submenu-back onSelect={() => setSubmenu(null)} /></NoClose><MenuSeparator />
-                <Items groups={[{ items: subItems.items }]} onPicker={(id, spec) => setPicker({ id, spec })} onStep={setStep} onConfirm={setConfirm} onSubmenu={setSubmenu} /></div>
+                {/* A choice in a submenu closes the whole menu: the menu's own close would read as Escape and only go back. */}
+                <MenuCloseContext.Provider value={() => { setSubmenu(null); setOpen(false) }}>
+                  <Items groups={[{ items: subItems.items }]} onPicker={(id, spec) => setPicker({ id, spec })} onStep={setStep} onConfirm={setConfirm} onSubmenu={setSubmenu} />
+                </MenuCloseContext.Provider></div>
               : <div ref={body}>{header}{header && <MenuSeparator />}<Items groups={groups} onPicker={(id, spec) => setPicker({ id, spec })} onStep={setStep} onConfirm={setConfirm} onSubmenu={setSubmenu} /></div>}
       </Menu>
       {confirm && <Confirmation spec={confirm} onClose={() => setConfirm(null)} />}
