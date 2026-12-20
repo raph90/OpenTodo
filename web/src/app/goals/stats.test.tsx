@@ -798,6 +798,7 @@ it('sets an effort stat by hand: the level reads it, the breakdown names it, Und
   await click(q('[data-stat-set-save]')!)
   await waitFor(() => q('[data-stat-level]')?.textContent === '80', 'set to 80')
   expect(q('[data-period-part^="set:"]')?.textContent).toBe('Set by hand+30')
+  expect(q('[data-stat-set-day]')?.textContent).toContain('Set by hand+30')
   await waitFor(() => !!bulkToast()?.undoId, 'an Undo')
   expect(q('[data-stat-set]')).toBeNull()
   await page.unmount()
