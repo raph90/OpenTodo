@@ -99,7 +99,7 @@ export function Members({ view, stats, sources, effects, period, today }: Props 
           <span className="truncate">{name}</span>
           <span className="shrink-0 tabular-nums">{scoreText(member?.summary.level)}</span>
         </span>
-        {period && today && <MemberChange levels={member?.levels ?? []} period={period} today={today} />}
+        {period && today && <MemberChange member={member} views={byId} period={period} today={today} />}
         <span className="text-muted">{new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(e.weight! / sum)}</span>
         <Input key={e.weight} className="w-20" aria-label={t('Weight of {name}', { name })} defaultValue={String(e.weight)} inputMode="decimal" onBlur={(event) => {
           const v = readSigned(event.target.value)
@@ -124,8 +124,8 @@ export function Members({ view, stats, sources, effects, period, today }: Props 
 }
 
 /** A member's change over the page's period (stat-page-periods): "+3", "−2", or a dash when it did not move or has no level. */
-function MemberChange({ levels, period, today }: { levels: StatView['levels']; period: StatPeriod; today: string }) {
-  const change = periodChange(levels, period.range, today)
+function MemberChange({ member, views, period, today }: { member: StatView | undefined; views: ReadonlyMap<string, StatView>; period: StatPeriod; today: string }) {
+  const change = member ? periodChange(member, views, period.range, today) : null
   const n = change === null ? 0 : Math.round(change)
   const text = new Intl.NumberFormat(currentLocale(), { signDisplay: 'exceptZero', maximumFractionDigits: 0 }).format(n).replace('-', '−')
   return <span className={`w-12 shrink-0 text-end tabular-nums ${n > 0 ? 'text-success' : n < 0 ? 'text-danger' : 'text-muted'}`} data-member-change={n}>{change === null || n === 0 ? '–' : text}</span>

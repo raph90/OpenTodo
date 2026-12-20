@@ -78,14 +78,15 @@ const EMPTY: PeriodBreakdown = { parts: [], drift: 0, other: 0, change: 0 }
 
 /**
  * How far a stat's level moved over a period (stat-page-periods): its level at the end
- * (today, while the period runs) against the day before it starts, or its first level
- * in the period when it had none; null without a level by the end.
+ * (today, while the period runs) against where it stood before the period, as
+ * rangeBreakdown reads it (an effort stat made in the period starts at its baseline);
+ * null without a level by the end.
  */
-export function periodChange(levels: readonly StatLevel[], range: PeriodRange, today: string): number | null {
-  const end = levelOn(levels, range.end < today ? range.end : today)
+export function periodChange(view: StatView, views: ReadonlyMap<string, StatView>, range: PeriodRange, today: string): number | null {
+  const last = range.end < today ? range.end : today
+  const end = levelOn(view.levels, last)
   if (end === null) return null
-  const before = levelOn(levels, addDaysISO(range.start, -1)) ?? levels.find((l) => l.date >= range.start)?.level ?? end
-  return end - before
+  return end - startLevel(view, views, range, last, new Set(), { breakdowns: new Map(), starts: new Map() })
 }
 
 /**

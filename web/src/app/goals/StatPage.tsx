@@ -109,7 +109,8 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
       <Reading view={view} sources={sources} today={today} />
       {levels.length > 0 && <StatPeriodControl period={period} first={levels[0]?.date ?? today} today={today} />}
       {levels.length > 0 && <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
-        <GoalChart chart={chart} />
+        {/* A new period is a new chart: its keyboard cursor starts on the period's last point. */}
+        <GoalChart key={`${window.start}/${window.end}`} chart={chart} />
       </section>}
       {/* A composite reads through its members' changes, not a breakdown of theirs. */}
       {stat.kind === 'composite'

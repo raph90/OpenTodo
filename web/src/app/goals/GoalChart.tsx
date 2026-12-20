@@ -34,6 +34,7 @@ function chartStatus(c: Chart): string {
   if (now === null) parts.push(t('No entries yet'))
   else if (c.mean !== null) parts.push(t('Average {value}', { value: chartValue(c, c.mean) }))
   else if (c.milestone) parts.push(t('Best {value}', { value: chartValue(c, now) }))
+  else if (c.today === null) parts.push(t('{date}: {value}', { date: formatShort(c.end), value: chartValue(c, now) }))
   else parts.push(t('Today {value}', { value: chartValue(c, now) }))
   if (pace !== null && state !== 'reached') parts.push(c.level ? t('target {value}', { value: chartValue(c, pace) }) : t('on pace {value}', { value: chartValue(c, pace) }))
   if (state === 'reached') parts.push(t('target reached'))

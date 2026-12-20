@@ -327,7 +327,8 @@ export function statChart(levels: readonly GoalChartPoint[], today: string, days
   const start = window ? from : actual[0]?.date ?? from
   const yMax = actual.reduce((max, p) => Math.max(max, Math.ceil(p.value / 10) * 10), 100)
   return {
-    start: start < last ? start : addDaysISO(last, -1), end: last, today, percent: false, milestone: false, mean: null, unit: '',
+    // An earlier period has no today on its axis (no marker, no "Today" in its summary).
+    start: start < last ? start : addDaysISO(last, -1), end: last, today: last === today ? today : null, percent: false, milestone: false, mean: null, unit: '',
     yMin: 0, yMax, ticks: [...new Set([0, ...bands, yMax])], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
     status: { now: actual.at(-1)?.value ?? null, pace: null, delta: null, state: 'empty' },
   }
