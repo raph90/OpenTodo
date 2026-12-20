@@ -11282,6 +11282,7 @@
     "web/src/page/TaskPageScreen.tsx"
   ],
   "Mark as failed": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitRow.tsx"
   ],
@@ -19069,6 +19070,7 @@
     "web/src/app/ImportScreen.tsx"
   ],
   "Skip this day": [
+    "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitRow.tsx",

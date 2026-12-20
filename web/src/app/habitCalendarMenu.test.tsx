@@ -61,6 +61,22 @@ async function week(id: string) {
 }
 
 describe('The habit\'s own block', () => {
+  it('on a later day offers only Skip this day and Mark as failed; Skip skips that day and leaves today alone (habit-skip-ahead)', async () => {
+    // Gym, 4 a week, checked in today: it stands on tomorrow at 08:00.
+    const id = await createTask({ title: 'Gym', due: { date: '2026-10-13', time: '08:00' }, recurrence: 'every day', estimate_minutes: 60 })
+    await updateTask(id, { habit: true, habit_target: 4, habit_period: 'week' })
+    const r = await render(<CalendarView mode="week" date="2026-10-12" />)
+    await waitFor(() => !!r.container.querySelector(`[data-drop-day="2026-10-13"] [data-block="${id}"]`), 'tomorrow\'s block')
+    await rightClick(r.container.querySelector(`[data-drop-day="2026-10-13"] [data-block="${id}"]`)!)
+    await waitFor(() => item('skip') !== null, 'the menu')
+    expect(items()).toEqual(['skip', 'failed', 'open', 'move'])
+    await click(item('skip')!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(id, '2026-10-13')))?.skipped, 'tomorrow skipped')
+    expect(await db.tasks.get(occurrenceId(id, '2026-10-12'))).toBeUndefined()
+    expect((await db.tasks.get(id))!.due!.date).toBe('2026-10-14')
+    await r.unmount()
+  })
+
   it('right-click lists Check in, the tiny version, Skip this day, Open and Move to…; Check in logs today', async () => {
     const id = await habit()
     const r = await week(id)
@@ -491,4 +507,17 @@ describe('A habit\'s instance blocks', () => {
       await r.unmount()
     })
   })
+})
+
+it('Mark as failed on a later day\'s block marks that day failed ahead of time (habit-skip-ahead)', async () => {
+  const id = await createTask({ title: 'Run', due: { date: '2026-10-14', time: '07:00' }, recurrence: 'every wednesday', estimate_minutes: 30 })
+  await updateTask(id, { habit: true })
+  const r = await render(<CalendarView mode="week" date="2026-10-12" />)
+  await waitFor(() => !!r.container.querySelector(`[data-drop-day="2026-10-14"] [data-block="${id}"]`), 'Wednesday\'s block')
+  await rightClick(r.container.querySelector(`[data-drop-day="2026-10-14"] [data-block="${id}"]`)!)
+  await waitFor(() => item('failed') !== null, 'the menu')
+  await click(item('failed')!)
+  await waitFor(async () => !!(await db.tasks.get(occurrenceId(id, '2026-10-14')))?.failed, 'Wednesday failed')
+  expect((await db.tasks.get(id))!.due!.date).toBe('2026-10-21')
+  await r.unmount()
 })
