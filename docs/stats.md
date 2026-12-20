@@ -15,7 +15,7 @@ Open **Goals and stats → Stats** to track an area of life over time. Choose **
 
 ## Effort stats
 
-Choose where your score rests and how long effort lasts. Open **Effects**, search for a source, set points and choose **Add**. Closing saves valid changes to existing points but discards unfinished additions. A salad might add 2 to Nutrition and a pizza subtract 3. A daily cap of +4 counts only the first two salads.
+Choose where your score rests and how long effort lasts. Open **Effects**, search for a source, set points and choose **Add**. Closing saves valid changes to existing points but discards unfinished additions. A salad might add 2 to Nutrition and a pizza subtract 3. **±** makes points negative. A daily cap of +4 counts only the first two salads.
 
 | From | When | Points are |
 |---|---|---|
@@ -43,7 +43,7 @@ Choose **More actions → Sort by score** to see the highest scores first. Compo
 
 **Made of** shows each member's score beside its name. Weights of 3 and 2 give Nutrition and Fitness 60% and 40% of Health. Scores above 100 count as 100; members marked **No reading** sit out.
 
-Tick stats to compare their lines **Over time**. Your device remembers your choices. Use the menu to switch between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. Drift shows the effect of fading. Open the stat for details by day.
+Tick stats to compare their lines **Over time**. Use the menu to switch between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. Drift shows the effect of fading. Open the stat for its **Breakdown** by day, week or month.
 
 ## Assistants, the API and the command line
 

@@ -3064,7 +3064,8 @@
     "web/src/app/focus/FocusParts.tsx"
   ],
   "Breakdown": [
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/StatBreakdown.tsx"
   ],
   "Brief me": [
     "web/src/app/task-list/ListMenu.tsx"
@@ -3442,6 +3443,7 @@
     "web/src/app/DigestCard.tsx",
     "web/src/app/assistant/AssistantDevice.tsx",
     "web/src/app/desk/FormBuilder.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/HabitAppearance.tsx",
     "web/src/app/import/SwitchFromPicker.tsx",
     "web/src/page/TaskPageScreen.tsx"
@@ -5307,6 +5309,7 @@
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/task-detail/CompletedAtField.tsx",
@@ -5705,6 +5708,7 @@
     "web/src/app/assistant/MemorySettings.tsx"
   ],
   "Deleted": [
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatPage.tsx",
     "web/src/app/goals/StatParts.tsx",
@@ -7475,6 +7479,9 @@
   ],
   "Fade": [
     "web/src/app/goals/StatMeasure.tsx"
+  ],
+  "Fading": [
+    "web/src/app/goals/StatBreakdown.tsx"
   ],
   "Fading towards {baseline}": [
     "web/src/app/goals/StatPage.tsx",
@@ -11102,11 +11109,17 @@
   "Make member": [
     "web/src/app/UsersPanel.tsx"
   ],
+  "Make negative": [
+    "web/src/ui/SignedInput.tsx"
+  ],
   "Make owner": [
     "web/src/app/ShareDialog.tsx"
   ],
   "Make owner: {name}": [
     "web/src/app/ShareDialog.tsx"
+  ],
+  "Make positive": [
+    "web/src/ui/SignedInput.tsx"
   ],
   "Make subtask": [
     "web/src/app/editorCommands.ts"
@@ -11535,6 +11548,7 @@
   "Month": [
     "web/src/app/CalendarRange.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/activities/ActivityMaps.tsx",
     "web/src/app/review/YearOfNotes.tsx",
@@ -12317,6 +12331,7 @@
   "Next": [
     "web/src/app/EncryptionPanel.tsx",
     "web/src/app/NewBoardDialog.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/review/CloseDay.tsx"
   ],
   "Next action": [
@@ -12491,6 +12506,7 @@
     "web/src/app/CalendarFeedsPanel.tsx"
   ],
   "No change": [
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx"
   ],
   "No change {vs}": [
@@ -14690,6 +14706,7 @@
     "web/src/app/FilterView.tsx"
   ],
   "Other": [
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/themes/tokenNames.ts",
     "web/src/lib/dashboard.ts",
     "web/src/lib/feed.ts",
@@ -15092,6 +15109,7 @@
   ],
   "Period": [
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/routines/words.tsx",
     "web/src/lib/rules/sentence.ts"
@@ -15420,6 +15438,9 @@
   ],
   "Preview · {format}": [
     "web/src/app/ImportScreen.tsx"
+  ],
+  "Previous": [
+    "web/src/app/goals/StatBreakdown.tsx"
   ],
   "Previous day": [
     "web/src/app/CalendarView.tsx",
@@ -21945,6 +21966,7 @@
   ],
   "This month": [
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/notes/NoteSearchField.tsx",
     "web/src/lib/sectorNames.ts",
     "web/src/lib/stats.ts"
@@ -22313,6 +22335,7 @@
   "This week": [
     "web/src/app/DateTimeSettings.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/review/ReviewHabits.tsx",
     "web/src/app/themes/previewData.ts",
     "web/src/lib/sectorNames.ts",
@@ -22632,6 +22655,7 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusPicker.tsx",
     "web/src/app/goals/GoalChart.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitsOverview.tsx",
@@ -24220,6 +24244,7 @@
     "web/src/app/CalendarRange.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
     "web/src/app/themes/ThemePreview.tsx",
     "web/src/lib/shortcuts.ts"
@@ -24232,6 +24257,7 @@
   ],
   "Week of {date}": [
     "web/src/app/goals/HabitValues.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/lib/assistantBlocks.ts"
   ],
