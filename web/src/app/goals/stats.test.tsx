@@ -775,6 +775,25 @@ it('shows Gym frequency on the habit page', async () => {
   await page.unmount()
 })
 
+it('sets an effort stat by hand: the level reads it, the breakdown names it, Undo takes it back', async () => {
+  const id = await createStat({ title: 'Mood' }, jan(10))
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => q('[data-stat-level]')?.textContent === '50', 'the baseline')
+  await click(q('button[aria-label="More actions"]')!)
+  await click(q('[data-stat-set]')!)
+  const value = q<HTMLInputElement>('[data-stat-set-value]')!
+  await type(value, '120')
+  await click(q('[data-stat-set-save]')!)
+  expect(q('[data-stat-set-level]')?.textContent).toContain('0 to 100')
+  await type(value, '80')
+  await click(q('[data-stat-set-save]')!)
+  await waitFor(() => q('[data-stat-level]')?.textContent === '80', 'set to 80')
+  expect(q('[data-period-part^="set:"]')?.textContent).toBe('Set by hand+30')
+  await waitFor(() => !!bulkToast()?.undoId, 'an Undo')
+  expect(q('[data-stat-set]')).toBeNull()
+  await page.unmount()
+})
+
 it('scores a failed habit immediately and removes the penalty on correction', async () => {
   const date = '2026-02-01'
   await mutate('task', 'walk', { title: 'Walk', habit: true, recurrence: 'every day', due: { date: '2026-02-02' }, created_at: Date.now() })

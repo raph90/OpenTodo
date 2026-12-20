@@ -139,6 +139,7 @@
       "mode",
       "note",
       "position",
+      "stat_id",
       "value"
     ],
     "habit_instance": [

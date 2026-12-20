@@ -53,6 +53,8 @@ type statData struct {
 	today            string
 	loc              *time.Location
 	titles           func(kind, id string) string
+	// sets are the levels set by hand, by stat and day (fork change stat-set).
+	sets map[string]map[string]float64
 }
 
 func (a args) weeks() (int, error) {
@@ -106,6 +108,11 @@ func (r *Registry) loadStats(ctx context.Context, userID string, a args) (*statD
 	for _, e := range d.effects {
 		d.effectByID[e.String("id")] = e
 	}
+	entries, err := r.list(ctx, userID, "goal_metric_entry", false)
+	if err != nil {
+		return nil, err
+	}
+	d.sets = statSets(entries)
 	sort.SliceStable(d.stats, func(i, j int) bool {
 		if a, b := d.stats[i].String("kind") == "composite", d.stats[j].String("kind") == "composite"; a != b {
 			return a
@@ -165,7 +172,7 @@ func (d *statData) worked(s opsync.Entity, weeks int) ([]stats.Level, map[string
 		from = d.data.DayOf(c)
 	}
 	parts := stats.Points(s.String("id"), d.effects, d.data, from, d.today)
-	levels := stats.Levels(stats.Baseline(s), s.String("lasts"), from, d.today, stats.Daily(parts))
+	levels := stats.LevelsSet(stats.Baseline(s), s.String("lasts"), from, d.today, stats.Daily(parts), d.sets[s.String("id")])
 	return levels, parts, stats.Summarize(s, levels, parts, weeks, d.today)
 }
 
@@ -316,4 +323,33 @@ func (r *Registry) StatsRoute(ctx context.Context, userID string, a json.RawMess
 		return direct.statSummary(ctx, userID, args)
 	}
 	return direct.listStats(ctx, userID, args)
+}
+
+// statSets reads the levels set by hand (fork change stat-set): an entry with a
+// stat_id, mode "set" and a date; of two on one day the later one counts.
+func statSets(entries []opsync.Entity) map[string]map[string]float64 {
+	type set struct {
+		value, at float64
+	}
+	latest := map[string]map[string]set{}
+	for _, e := range entries {
+		id, date := e.String("stat_id"), e.String("date")
+		if e.Deleted() || id == "" || date == "" || e.String("mode") != "set" {
+			continue
+		}
+		if latest[id] == nil {
+			latest[id] = map[string]set{}
+		}
+		if old, ok := latest[id][date]; !ok || e.Number("created_at") >= old.at {
+			latest[id][date] = set{e.Number("value"), e.Number("created_at")}
+		}
+	}
+	out := map[string]map[string]float64{}
+	for id, days := range latest {
+		out[id] = map[string]float64{}
+		for d, s := range days {
+			out[id][d] = s.value
+		}
+	}
+	return out
 }

@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { logicalDay } from '../../lib/dates'
 import { useStatRows } from '../../lib/localData'
 import { measureReadings, statIdOf } from '../../lib/measures'
-import type { StatData } from '../../lib/statLevel'
+import { statSets, type StatData } from '../../lib/statLevel'
 import { statViews } from '../../lib/statViews'
 export type { StatView } from '../../lib/statViews'
 import type { GoalMetricEntry, Measure, Goal, Effect } from '../../lib/types'
@@ -26,7 +26,7 @@ export function useStatsModel(inputs: Inputs, today: string, weeks?: number) {
     if (!weeks && !goals.some((g) => !g.deleted_at && statIdOf(g.metric_measure_id))) return []
     const readings = new Map<string, GoalMetricEntry[]>()
     for (const m of measures) if (!m.deleted_at) readings.set(m.id, measureReadings(m.id, goals, rawEntries))
-    const data = { tasks, tallies, habitOpts, projects, labels, measures, readings, dayOf }
+    const data = { tasks, tallies, habitOpts, projects, labels, measures, readings, dayOf, sets: statSets(rawEntries) }
     return statViews(rows, effects, data, today, weeks ?? 4)
   }, [tasks, tallies, habitOpts, projects, labels, goals, measures, rawEntries, effects, rows, today, weeks])
   return { rows, views }

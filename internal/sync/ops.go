@@ -1187,6 +1187,10 @@ var Schema = map[string]map[string]Field{
 		// set outright).
 		"measure_id": {Kind: kNullableString, Default: `null`},
 		"mode":       {Kind: kString, Default: `""`},
+		// The effort stat this entry sets by hand (fork change stat-set): with
+		// mode "set", the stat's level that day becomes value (0 to 100), and
+		// fades back to its baseline from there.
+		"stat_id":    {Kind: kNullableString, Default: `null`},
 		"position":   {Kind: kNumber, Default: `0`},
 		"created_at": {Kind: kNumber, Default: `0`},
 		"deleted_at": {Kind: kNullableNumber, Default: `null`},

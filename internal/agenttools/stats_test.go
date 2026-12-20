@@ -43,6 +43,27 @@ func TestStatTools(t *testing.T) {
 	}
 }
 
+// A level set by hand (fork change stat-set) is the level that day, after its points;
+// a set with no stat, or another mode, is not one, and of two on a day the later counts.
+func TestStatSetByHand(t *testing.T) {
+	f := newFixture(t)
+	made := float64(time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC).UnixMilli())
+	f.task("u1", "pizza", "Pizza", map[string]any{"habit": true, "habit_activity": true, "habit_step": 1})
+	f.put("u1", "stat", "nutrition", map[string]any{"title": "Nutrition", "kind": "effort", "baseline": 50, "lasts": "weeks", "position": 1, "created_at": made})
+	f.put("u1", "effect", "e1", map[string]any{"source_kind": "activity", "source_id": "pizza", "target_kind": "stat", "target_id": "nutrition", "amount": -3, "created_at": made})
+	f.put("u1", "habit_tally", habits.TallyID("pizza", "2026-10-12", "phone"), map[string]any{"series_id": "pizza", "date": "2026-10-12", "device": "phone", "count": 1})
+	f.put("u1", "goal_metric_entry", "s1", map[string]any{"stat_id": "nutrition", "mode": "set", "date": "2026-10-12", "value": 60, "created_at": made})
+	f.put("u1", "goal_metric_entry", "s2", map[string]any{"stat_id": "nutrition", "mode": "set", "date": "2026-10-12", "value": 70, "created_at": made + 1})
+	f.put("u1", "goal_metric_entry", "x", map[string]any{"stat_id": "nutrition", "date": "2026-10-12", "value": 5, "created_at": made + 2})
+	if sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition"}); sum["level"] != 70.0 {
+		t.Fatalf("summary = %v", sum)
+	}
+	f.put("u1", "goal_metric_entry", "s2", map[string]any{"deleted_at": made + 3})
+	if sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition"}); sum["level"] != 60.0 {
+		t.Fatalf("after removing the later set = %v", sum)
+	}
+}
+
 // A label effect leaves out tasks in a trashed project, as the app does (review).
 func TestStatToolsLeaveOutTrashedProjects(t *testing.T) {
 	f := newFixture(t)

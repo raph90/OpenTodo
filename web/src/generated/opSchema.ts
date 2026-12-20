@@ -1600,6 +1600,12 @@ export interface GoalMetricEntryFields {
    */
   measure_id?: string | null
   mode?: string
+  /**
+   * The effort stat this entry sets by hand (fork change stat-set): with
+   * mode "set", the stat's level that day becomes value (0 to 100), and
+   * fades back to its baseline from there.
+   */
+  stat_id?: string | null
   position?: number
   created_at?: number
   deleted_at?: number | null
@@ -1898,7 +1904,7 @@ export const OP_DEFAULTS = {
     goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalLink, 'id' | '_clock'>,
   goal_metric_entry: {
-    goal_id: '', date: null, value: 0, note: '', measure_id: null, mode: '', position: 0, created_at: 0, deleted_at: null,
+    goal_id: '', date: null, value: 0, note: '', measure_id: null, mode: '', stat_id: null, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalMetricEntry, 'id' | '_clock'>,
   measure: {
     title: '', labels: [], unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,

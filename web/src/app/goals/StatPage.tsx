@@ -17,6 +17,7 @@ import { StatEffectsEditor, sourceName, type EffectSources } from './StatEffects
 import { StatBreakdown } from './StatBreakdown'
 import { Members, Reading, ReadingHistory, scoreText } from './StatParts'
 import { StatForm } from './StatForm'
+import { StatSetLevel } from './StatSetLevel'
 import { bandName, changeText, StatMark } from './StatsTab'
 import type { useGoalsModel } from './useGoalsModel'
 import type { StatView } from './useStatsModel'
@@ -59,6 +60,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
 }) {
   const [editing, setEditing] = useState(false)
   const [effectsTrigger, setEffectsTrigger] = useState<HTMLButtonElement | null>(null)
+  const [setting, setSetting] = useState<{ trigger: HTMLElement | null } | null>(null)
   const { stat, summary: s, levels } = view
   const id = stat.id
   const effects = allEffects.filter((e) => !e.deleted_at && e.target_kind === 'stat' && e.target_id === stat.id)
@@ -86,6 +88,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
         overflow={(
           <>
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-stat-edit />
+            {stat.kind === 'effort' && <MenuItem label={t('Set level…')} icon="sliders-horizontal" onSelect={() => setSetting({ trigger: document.activeElement as HTMLElement | null })} data-stat-set />}
             <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteStat(stat).then((undo) => {
               showUndoToast(t('Deleted {title}', { title: stat.title }), undo)
               back.onClick()
@@ -93,6 +96,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
           </>
         )} />
 
+      {setting && <StatSetLevel statId={id} level={s.level ?? 50} today={today} trigger={setting.trigger} onClose={() => setSetting(null)} />}
       <Reading view={view} sources={sources} today={today} />
       {levels.length > 0 && <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Chart')}>
         <GoalChart chart={chart} />

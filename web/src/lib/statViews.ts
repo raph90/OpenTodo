@@ -80,12 +80,13 @@ export function statViews(stats: readonly Stat[], effects: readonly Effect[], da
     else {
       const from = stat.created_at ? data.dayOf(stat.created_at) : today
       const parts = statPoints(id, effects, data, from, today)
-      const levels = statLevels(stat, from, today, dailyPoints(parts))
+      const levels = statLevels(stat, from, today, dailyPoints(parts), data.sets?.get(id))
       const summary = statSummary(stat, levels, parts, weeks, today)
       const actions = summary.moved.flatMap((d) => d.parts.map((p) => {
         const e = byEffect.get(p.effectId)!
         return { source: e.source_id, kind: e.source_kind, stat: id, points: p.points, count: p.count }
       }))
+      if (summary.set) actions.push({ source: id, kind: 'set', stat: id, points: summary.set, count: 1 })
       view = { stat, levels, parts, summary, effects: statEffects(id, effects, data), breakdown: breakdown(summary.change, actions, summary.drift) }
     }
     cache.set(id, view)

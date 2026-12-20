@@ -63,6 +63,8 @@ export function sourceName(e: Pick<Effect, 'source_kind' | 'source_id'>, s: Effe
     case 'label': { const l = s.labels.find((x) => x.id === e.source_id && !x.deleted_at); return l ? `#${l.name}` : t('Deleted') }
     case 'project': return s.projects.find((x) => x.id === e.source_id && !x.deleted_at)?.name ?? t('Deleted')
     case 'measure': return s.measures.find((x) => x.id === e.source_id && !x.deleted_at)?.title ?? t('Deleted')
+    // A breakdown's row for a level set by hand (fork change stat-set).
+    case 'set': return t('Set by hand')
     default: return s.tasks.find((x) => x.id === e.source_id && !x.deleted_at)?.title ?? t('Deleted')
   }
 }

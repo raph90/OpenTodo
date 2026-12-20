@@ -24,6 +24,26 @@
  ],
  "levels": [
   {
+   "name": "Set by hand to 80 (fork change stat-set): that day reads 80, then fades back as a fresh change",
+   "baseline": 50,
+   "lasts": "weeks",
+   "from": "2026-12-01",
+   "today": "2026-12-06",
+   "points": {
+    "2026-12-01": -3,
+    "2026-12-03": 5,
+    "2026-12-04": 4
+   },
+   "sets": {
+    "2026-12-03": 80
+   },
+   "levels": {
+    "2026-12-01": 47.0,
+    "2026-12-03": 80,
+    "2026-12-06": 77.622516750
+   }
+  },
+  {
    "name": "One pizza, then nothing: 47.0, and 47.9 five days later",
    "baseline": 50,
    "lasts": "weeks",

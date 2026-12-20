@@ -84,6 +84,13 @@ type Level struct {
 // take half the day's points each; past 0 or 100 both shrink in proportion so
 // the level sits there.
 func Levels(baseline float64, lasts, from, today string, points map[string]float64) []Level {
+	return LevelsSet(baseline, lasts, from, today, points, nil)
+}
+
+// LevelsSet is Levels with the levels set by hand (fork change stat-set): on a
+// day in sets the level becomes that value, 0 to 100, after the day's points,
+// and fades back from there as a fresh change of that size would.
+func LevelsSet(baseline float64, lasts, from, today string, points, sets map[string]float64) []Level {
 	base := min(100, max(0, baseline))
 	h, ok := halfLife[lasts]
 	if !ok {
@@ -106,6 +113,10 @@ func Levels(baseline float64, lasts, from, today string, points map[string]float
 			k := (bound - base) / (fast + slow)
 			fast *= k
 			slow *= k
+		}
+		if v, ok := sets[d]; ok {
+			offset := min(100, max(0, v)) - base
+			fast, slow = offset/2, offset/2
 		}
 		out = append(out, Level{Date: d, Level: base + fast + slow})
 	}
