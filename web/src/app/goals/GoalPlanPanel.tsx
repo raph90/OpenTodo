@@ -1,19 +1,29 @@
-// Add to plan (fork change goal-plans, design D7): the panel beside a goal's plan that
-// lists the habits, activities and open tasks to drag onto a day. A row's button opens
-// the same choice of days, for the keyboard. A planned item dragged back here leaves the plan.
+// Add to plan (fork changes goal-plans D7, goal-plan-sources): the panel beside a goal's
+// plan. Its "Plan from" picker is the Calendar planning list's, with Habits and Activities
+// first; the panel lists the chosen source to drag onto a day. A row's button opens the
+// same choice of days, for the keyboard. A planned item dragged back here leaves the plan.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDateHeading } from '../../lib/dates'
-import { useGoalRows } from '../../lib/localData'
+import { readString, writeString } from '../../lib/deviceStorage'
+import { useGoalRows, useLabels } from '../../lib/localData'
 import type { Goal } from '../../lib/types'
 import { t } from '../../lib/i18n'
-import { useLiveTasks, useTasksOfEveryWorkspace } from '../../lib/liveTasks'
-import { useToday } from '../useViews'
-import { ComboboxPanel, EmptyState, Input, ListGroupHeader, Popover, match } from '../../ui'
+import { useTasksOfEveryWorkspace } from '../../lib/liveTasks'
+import { useViewData } from '../useViews'
+import { ComboboxPanel, EmptyState, hueFor, Icon, Input, Popover, match, type IconName } from '../../ui'
 import { closePanel, openPanel, usePanelOccupantKey } from '../panel'
 import { PanelFrame } from '../PanelFrame'
-import { dragToPlan, planSourceOn, planSources, PLAN_PANEL_DROP, useGoalPlan, type SourceRow } from './GoalPlan'
+import { planSources as calendarSources, planSourceTasks, resolveSource, type PlanSource as ListSource, type PlanSourceKind } from '../calendar/planSource'
+import { dragToPlan, plannableTask, planSourceOn, planSources, PLAN_PANEL_DROP, taskRow, useGoalPlan, type SourceRow } from './GoalPlan'
 
 export const GOAL_PLAN_PANEL = 'goal-plan'
+
+/** The panel's source on this device, apart from the Calendar's (goal-plan-sources). */
+const SOURCE_KEY = 'opentodo.goalPlan.source'
+const HABITS = 'habits', ACTIVITIES = 'activities'
+const KIND_ICON: Record<PlanSourceKind, IconName> = { list: 'inbox', project: 'folder', label: 'tag', view: 'filter' }
+const LIST_ICON: Record<string, IconName> = { [HABITS]: 'repeat', [ACTIVITIES]: 'activity', inbox: 'inbox', nodate: 'calendar-days', overdue: 'hourglass' }
+const iconOf = (s: ListSource): IconName => (s.kind === 'list' ? LIST_ICON[s.key] ?? 'inbox' : KIND_ICON[s.kind])
 
 /** The Plan action: opens the panel, or closes it when it is open. */
 export function useGoalPlanPanel(goalId: string, endDate: string | null | undefined): { open: boolean; toggle: () => void } {
@@ -28,27 +38,66 @@ export function useGoalPlanPanel(goalId: string, endDate: string | null | undefi
 }
 
 export function GoalPlanPanel({ goalId }: { goalId: string }) {
-  const tasks = useLiveTasks()
-  const today = useToday()
+  const { views, projects, tasks, ctx } = useViewData()
+  const labels = useLabels()
+  const today = ctx.today
   const goal = useGoalRows().find((g) => g.id === goalId && !g.deleted_at)
   const [query, setQuery] = useState('')
-  const sources = useMemo(() => planSources(tasks ?? [], goalId), [tasks, goalId])
-  const shown = query.trim() ? sources.filter((s) => match(s.title, query)) : sources
+  const [key, setKey] = useState(() => readString(SOURCE_KEY) ?? HABITS)
+  const [picking, setPicking] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  const sources = useMemo<ListSource[]>(() => [
+    { key: HABITS, kind: 'list', label: t('Habits') },
+    { key: ACTIVITIES, kind: 'list', label: t('Activities') },
+    ...calendarSources({ projects, labels, views }),
+  ], [projects, labels, views])
+  const chosen = resolveSource(key, sources)
+  const rows = useMemo<SourceRow[]>(() => {
+    if (chosen.key === HABITS || chosen.key === ACTIVITIES) {
+      const group = chosen.key === HABITS ? t('Habits') : t('Activities')
+      return planSources(tasks, goalId).filter((s) => s.group === group)
+    }
+    return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }).filter((x) => plannableTask(x, goalId)).map(taskRow)
+  }, [chosen, tasks, goalId, projects, labels, views, today, ctx])
+  const shown = query.trim() ? rows.filter((s) => match(s.title, query)) : rows
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
-  const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks ?? [], today)
+  const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)
   const days = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
-  const groups = [t('Habits'), t('Activities'), t('Tasks')].map((g) => ({ g, rows: shown.filter((s) => s.group === g) })).filter((x) => x.rows.length)
+  const group: Record<PlanSourceKind, string> = { list: t('Lists'), project: t('Projects'), label: t('Labels'), view: t('Saved views') }
   return (
-    <PanelFrame title={t('Add to plan')} testId="goal-plan-panel">
+    <PanelFrame title={t('Add to plan')} testId="goal-plan-panel"
+      actions={(
+        <>
+          <button ref={anchor} type="button" aria-label={t('Plan from')} aria-haspopup="dialog" aria-expanded={picking} data-plan-source={chosen.key}
+            onClick={() => setPicking(true)}
+            className="inline-flex min-h-8 min-w-0 max-w-48 items-center gap-1 rounded-control border border-default px-2.5 py-1 text-meta text-muted hover:bg-sunken dark:hover:bg-raised">
+            <Icon name={iconOf(chosen)} size="xs" /><span className="min-w-0 truncate">{chosen.label}</span><Icon name="chevron-down" size="xs" />
+          </button>
+          <Popover open={picking} onClose={() => setPicking(false)} anchor={anchor} label={t('Plan from')} align="end" width="sm:w-80" className="p-2">
+            <ComboboxPanel<ListSource>
+              label={t('Plan from')}
+              placeholder={t('Find a project, label or view…')}
+              emptyText={t('Nothing matches.')}
+              source={sources}
+              getKey={(s) => s.key}
+              getLabel={(s) => s.label}
+              getGroup={(s) => group[s.kind]}
+              selected={[chosen.key]}
+              renderLeading={(s) => (
+                <span aria-hidden className="flex h-6 w-6 items-center justify-center text-faint" data-hue={s.color ? hueFor(s.color) : undefined}>
+                  <Icon name={iconOf(s)} className={s.color ? 'text-hue-solid' : undefined} />
+                </span>
+              )}
+              onPick={(s) => { setKey(s.key); writeString(SOURCE_KEY, s.key); setQuery('') }}
+              onClose={() => setPicking(false)}
+            />
+          </Popover>
+        </>
+      )}>
       <div data-drop-target={PLAN_PANEL_DROP} className="min-h-full">
-        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Find a habit, activity or task…')} aria-label={t('Find')} className="mb-2" />
-        {groups.length === 0 && <EmptyState compact title={t('Nothing matches.')} />}
-        {groups.map(({ g, rows }) => (
-          <div key={g}>
-            <ListGroupHeader title={g} level={3} className="[&_[data-group-chevron-slot]]:hidden ps-2!" />
-            <ul className="space-y-0.5">{rows.map((s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />)}</ul>
-          </div>
-        ))}
+        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Find in {source}…', { source: chosen.label })} aria-label={t('Find')} className="mb-2" />
+        {shown.length === 0 && <EmptyState compact title={t('Nothing to plan here.')} />}
+        <ul className="space-y-0.5" aria-label={chosen.label}>{shown.map((s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />)}</ul>
       </div>
     </PanelFrame>
   )

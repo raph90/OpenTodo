@@ -24,14 +24,22 @@ export const PLAN_PANEL_DROP = 'plan-panel'
 /** What a plan source row offers: a habit, a listed activity or an open task. */
 export interface SourceRow { key: string; source: PlanSource; title: string; group: string; row: Task }
 
-/** The habits, activities and open tasks that can be planned (Add to plan, a day's +). */
+/** A plain open task this goal's plan can take: not a habit, check-in or activity, nor on the plan already. */
+export function plannableTask(x: Task, goalId: string): boolean {
+  return !x.deleted_at && !x.habit && !x.completed_at && !x.series_id && !x.habit_activity && x.plan_goal_id !== goalId
+}
+
+/** A task as a plan source row. */
+export const taskRow = (x: Task): SourceRow => ({ key: `task:${x.id}`, source: { kind: 'task', id: x.id }, title: x.title, group: t('Tasks'), row: x })
+
+/** The habits, activities and open tasks that can be planned (a day's +; the panel's Habits and Activities). */
 export function planSources(tasks: readonly Task[], goalId: string): SourceRow[] {
   const habits: SourceRow[] = [], activities: SourceRow[] = [], open: SourceRow[] = []
   for (const x of tasks) {
     if (x.deleted_at) continue
     if (isListedActivity(x)) activities.push({ key: `activity:${x.id}`, source: { kind: 'activity', id: x.id }, title: x.title, group: t('Activities'), row: x })
     else if (isOpenHabit(x)) habits.push({ key: `habit:${x.id}`, source: { kind: 'habit', id: x.id }, title: x.title, group: t('Habits'), row: x })
-    else if (!x.habit && !x.completed_at && !x.series_id && !x.habit_activity && x.plan_goal_id !== goalId) open.push({ key: `task:${x.id}`, source: { kind: 'task', id: x.id }, title: x.title, group: t('Tasks'), row: x })
+    else if (plannableTask(x, goalId)) open.push(taskRow(x))
   }
   const byTitle = (a: SourceRow, b: SourceRow) => a.title.localeCompare(b.title)
   return [...habits.sort(byTitle), ...activities.sort(byTitle), ...open.sort(byTitle)]

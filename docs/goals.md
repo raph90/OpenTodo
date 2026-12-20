@@ -59,7 +59,7 @@ Goals saved as **Average of entries**, **Running average** or **Daily rating** r
 
 A goal with an end date has a **Plan** on its page, below its breakdown: one week per row from this week to the week of the end date, with this week open and every day listed. Put the things that get you there on days:
 
-- On a wide screen, choose **Plan** in the goal's header. Drag a habit, an activity or a task from **Add to plan** onto a day, or press Enter on a row and pick the day.
+- On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
 
 A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off and a task keeps its date.
