@@ -62,6 +62,12 @@ func TestStatSetByHand(t *testing.T) {
 	if sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "nutrition"}); sum["level"] != 60.0 {
 		t.Fatalf("after removing the later set = %v", sum)
 	}
+	// A set before the stat was made starts its levels there, and fades towards the baseline.
+	f.put("u1", "stat", "mood", map[string]any{"title": "Mood", "kind": "effort", "baseline": 50, "lasts": "weeks", "position": 2, "created_at": made})
+	f.put("u1", "goal_metric_entry", "early", map[string]any{"stat_id": "mood", "mode": "set", "date": "2026-10-01", "value": 80, "created_at": made})
+	if sum := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "mood"}); sum["level"].(float64) <= 50 || sum["level"].(float64) >= 80 {
+		t.Fatalf("an early set = %v", sum)
+	}
 }
 
 // A label effect leaves out tasks in a trashed project, as the app does (review).

@@ -78,7 +78,10 @@ export function statViews(stats: readonly Stat[], effects: readonly Effect[], da
     if (stat.kind === 'measured') view = measuredView(stat, effects, data, today, weeks)
     else if (stat.kind === 'composite') view = compositeView(stat, membersOf(id, effects).filter((e) => byId.has(e.source_id)), visit, today, weeks)
     else {
-      const from = stat.created_at ? data.dayOf(stat.created_at) : today
+      const made = stat.created_at ? data.dayOf(stat.created_at) : today
+      // A level set by hand for a day before the stat was made starts its levels there (fork change stat-set-one-offs).
+      const earliest = [...(data.sets?.get(id)?.keys() ?? [])].sort()[0]
+      const from = earliest && earliest < made ? earliest : made
       const parts = statPoints(id, effects, data, from, today)
       const levels = statLevels(stat, from, today, dailyPoints(parts), data.sets?.get(id))
       const summary = statSummary(stat, levels, parts, weeks, today)

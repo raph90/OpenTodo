@@ -775,6 +775,15 @@ it('shows Gym frequency on the habit page', async () => {
   await page.unmount()
 })
 
+it('starts a stat’s levels at a level set before it was made', async () => {
+  const id = await createStat({ title: 'Calm' }, Date.now())
+  await mutate('goal_metric_entry', 'early', { goal_id: '', measure_id: null, stat_id: id, mode: 'set', date: addDaysISO('2026-02-01', -3), value: 80, note: '', created_at: Date.now(), deleted_at: null })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => Number(q('[data-stat-level]')?.textContent) > 70, 'the early set, faded a little')
+  expect(Number(q('[data-stat-level]')!.textContent)).toBeLessThan(80)
+  await page.unmount()
+})
+
 it('sets an effort stat by hand: the level reads it, the breakdown names it, Undo takes it back', async () => {
   const id = await createStat({ title: 'Mood' }, jan(10))
   const page = await render(<GoalsScreen tab="stats" stat={id} />)

@@ -171,6 +171,12 @@ func (d *statData) worked(s opsync.Entity, weeks int) ([]stats.Level, map[string
 	if c := s.Number("created_at"); c > 0 {
 		from = d.data.DayOf(c)
 	}
+	// A level set by hand before the stat was made starts its levels there (fork change stat-set-one-offs).
+	for day := range d.sets[s.String("id")] {
+		if day < from {
+			from = day
+		}
+	}
 	parts := stats.Points(s.String("id"), d.effects, d.data, from, d.today)
 	levels := stats.LevelsSet(stats.Baseline(s), s.String("lasts"), from, d.today, stats.Daily(parts), d.sets[s.String("id")])
 	return levels, parts, stats.Summarize(s, levels, parts, weeks, d.today)
