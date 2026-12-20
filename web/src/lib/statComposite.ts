@@ -37,14 +37,15 @@ export function compositeLevels(members: readonly { weight: number; levels: read
   })
 }
 
-export interface Contribution { source: string; kind: string; stat: string; count: number; points: number }
+/** `trigger`: what fired a habit's, label's or project's points (done, tiny, missed, overdue), so each reads apart. */
+export interface Contribution { source: string; kind: string; stat: string; count: number; points: number; trigger?: string }
 export interface Breakdown { parts: Contribution[]; drift: number; other: number }
 
 // Keep fractions through nested composites. Round only for display.
 export function breakdown(change: number, parts: Contribution[], drift: number): Breakdown {
   const merged = new Map<string, Contribution>()
   for (const part of parts) {
-    const key = JSON.stringify([part.kind, part.source, part.stat])
+    const key = JSON.stringify([part.kind, part.source, part.stat, part.trigger ?? ''])
     const old = merged.get(key)
     if (old) { old.points += part.points; old.count += part.count }
     else merged.set(key, { ...part })

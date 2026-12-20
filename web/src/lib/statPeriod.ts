@@ -111,7 +111,7 @@ function computeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, 
       for (const p of list) {
         const e = byEffect.get(p.effectId)
         if (!e) continue
-        actions.push({ source: e.source_id, kind: e.source_kind, stat: stat.id, points: p.points, count: p.count })
+        actions.push({ source: e.source_id, kind: e.source_kind, stat: stat.id, points: p.points, count: p.count, ...(e.trigger ? { trigger: e.trigger } : {}) })
         points += p.points
       }
     }

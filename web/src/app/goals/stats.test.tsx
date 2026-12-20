@@ -457,6 +457,44 @@ it('breaks a stat down by calendar week, day and month, stepping between them', 
   await r.unmount()
 })
 
+it('reads a week day by day and a month week by week, the older weeks folded', async () => {
+  const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(5))
+  await addStatEffect(nutrition, { kind: 'activity', id: pizza }, { trigger: '', amount: -3 })
+  for (const date of ['2026-01-13', '2026-01-27', '2026-01-29']) await logActivity(pizza, undefined, { date })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-day]'), 'the days')
+  const days = () => [...document.querySelectorAll<HTMLElement>('[data-period-day]')].map((d) => d.dataset.periodDay)
+  // This week (26 January to 1 February): each day that moved, newest first, with its own rows.
+  expect(days()).toEqual(['2026-01-29', '2026-01-27'])
+  expect(q('[data-period-day="2026-01-29"] [data-period-part]')!.textContent).toBe('Pizza−3')
+  expect(q('[data-period-change]')).not.toBeNull()
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  await click(q('[data-period-prev]')!)
+  const weeks = () => [...document.querySelectorAll<HTMLElement>('[data-period-week]')].map((w) => w.dataset.periodWeek)
+  expect(weeks()[0]).toBe('2026-01-26')
+  expect(weeks()).toContain('2026-01-12')
+  // The latest week is open; an older one shows only its name and change until it is opened.
+  expect(days()).toContain('2026-01-29')
+  expect(days()).not.toContain('2026-01-13')
+  await click(q('[data-period-week="2026-01-12"] [data-period-week-toggle]')!)
+  expect(days()).toContain('2026-01-13')
+  await r.unmount()
+})
+
+it('names a habit\'s outcome in the breakdown', async () => {
+  const date = '2026-02-01'
+  await mutate('task', 'walk', { title: 'Walk', habit: true, recurrence: 'every day', due: { date: '2026-02-02' }, created_at: Date.now() })
+  const id = await createStat({ title: 'Fitness', baseline: 60 })
+  await addStatEffect(id, { kind: 'habit', id: 'walk' }, { trigger: 'missed', amount: -4 })
+  await mutate('task', occurrenceId('walk', date), { series_id: 'walk', due: { date }, completed_at: Date.now(), skipped: true, failed: true })
+  const page = await render(<GoalsScreen tab="stats" stat={id} />)
+  await waitFor(() => !!q('[data-period-part]'), 'the part')
+  expect(q('[data-period-part]')!.textContent).toBe('Walk failed−4')
+  expect(q('[data-period-outcome]')!.textContent).toBe(' failed')
+  await page.unmount()
+})
+
 it.each(['keyboard', 'touch'])('undoes removal inside Effects by %s without closing the dialog', async (input) => {
   const stat = await createStat({ title: 'Nutrition' })
   const id = await createActivity({ title: 'Pizza', unit: '', serving: 1 })

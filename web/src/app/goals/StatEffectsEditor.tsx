@@ -30,7 +30,7 @@ export interface EffectSources {
   stats?: readonly Stat[]
 }
 
-function triggerName(trigger: string): string {
+export function triggerName(trigger: string): string {
   switch (trigger) {
     case 'done': return t('done')
     case 'tiny': return t('tiny')
