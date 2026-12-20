@@ -867,7 +867,7 @@ body {
   /* A tab panel or a scroll region draws its ring inside its edge, never under the tabs above it or a neighbour. */
   :where([role="tabpanel"], [data-scroll-x], [data-main-scroller], [role="region"][tabindex]):focus-visible { outline-offset: -2px; }
   /* A sidebar row's ring stays inside the row, so the sidebar's scroller never cuts it. */
-  :where([data-sidebar-scroll]) :where(:focus-visible) { outline-offset: -2px; }
+  :where([data-sidebar-scroll], [data-space-row]) :where(:focus-visible) { outline-offset: -2px; }
   :where([data-tap]:focus-visible) { outline: none; }
 }
 
