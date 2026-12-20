@@ -35,6 +35,7 @@ Add labels in the editor. **More actions** sorts by name or groups by label or s
 
 - Tap an activity to open its page without logging.
 - Tap **+** to log the usual amount. Tap **Undo** to remove it.
+- Type in **Search activities** to find one. Press Enter to log the top match, or tap its **+**.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
 - Activities under the days on **Habits** work the same way, even on phones.

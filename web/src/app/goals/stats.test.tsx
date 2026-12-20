@@ -430,6 +430,33 @@ it('a stat\'s page: Friday Pizza ×2 −6, and adds "#admin late −1, cap −5"
   await r.unmount()
 })
 
+it('breaks a stat down by calendar week, day and month, stepping between them', async () => {
+  const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(20))
+  await addStatEffect(nutrition, { kind: 'activity', id: pizza }, { trigger: '', amount: -3 })
+  await logActivity(pizza, { add: 2 }, { date: '2026-01-30' })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-part]'), 'the breakdown')
+  const name = () => q('[data-period-name]')!.textContent
+  const part = () => q('[data-period-part]')?.textContent
+  expect(name()).toBe('This week')
+  expect(part()).toBe('Pizza ×2−6')
+  expect(q('[data-period-change]')).not.toBeNull()
+  expect(q<HTMLButtonElement>('[data-period-next]')!.disabled).toBe(true)
+  await click(within(document.body).getByRole('radio', { name: 'Day' }))
+  expect(name()).toBe('Today')
+  expect(part()).toBeUndefined()
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  expect(name()).toBe('This month')
+  await click(q('[data-period-prev]')!)
+  expect(name()).toBe('January')
+  expect(part()).toBe('Pizza ×2−6')
+  expect(q<HTMLButtonElement>('[data-period-prev]')!.disabled).toBe(true)
+  await click(q('[data-period-next]')!)
+  expect(name()).toBe('This month')
+  await r.unmount()
+})
+
 it.each(['keyboard', 'touch'])('undoes removal inside Effects by %s without closing the dialog', async (input) => {
   const stat = await createStat({ title: 'Nutrition' })
   const id = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
@@ -548,6 +575,50 @@ it('fills the measured range from a goal and shows three weeks of fading', async
   await click(q('[data-effect-remove]')!)
   await waitFor(() => !!bulkToast()?.undoId && bulkToast()?.undoId !== previous, 'global undo for a measured stat')
   await page.unmount()
+})
+
+it('opens on the current week when it only has fading', async () => {
+  const pizza = await createActivity({ title: 'Pizza', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(10))
+  await addStatEffect(nutrition, { kind: 'activity', id: pizza }, { trigger: '', amount: -9 })
+  await logActivity(pizza, undefined, { date: '2026-01-14' })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  expect(q('[data-period-name]')!.textContent).toBe('This week')
+  expect(q('[data-period-drift]')).not.toBeNull()
+  await r.unmount()
+})
+
+it('attributes a breakdown only through the member links the levels used', async () => {
+  const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
+  const x = await createStat({ title: 'Fitness', baseline: 50 }, jan(20))
+  const y = await createStat({ title: 'Sleep', baseline: 50 }, jan(20))
+  await addStatEffect(x, { kind: 'activity', id: gym }, { trigger: '', amount: 10 })
+  const a = await createStat({ title: 'Body', kind: 'composite' }, jan(20))
+  const b = await createStat({ title: 'Mind', kind: 'composite' }, jan(20))
+  await addStatMember(a, x, 1)
+  await addStatMember(b, y, 1)
+  await mutate('effect', 'a-b', { source_kind: 'stat', source_id: b, target_kind: 'stat', target_id: a, weight: 1, position: 1 })
+  await mutate('effect', 'b-a', { source_kind: 'stat', source_id: a, target_kind: 'stat', target_id: b, weight: 1, position: 1 })
+  await logActivity(gym, undefined, { date: '2026-01-30' })
+  // Either composite may be worked out first (ids are random); neither may gain an Other part.
+  for (const id of [a, b]) {
+    const r = await render(<GoalsScreen tab="stats" stat={id} />)
+    await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
+    expect(q('[data-period-part="other"]')).toBeNull()
+    await r.unmount()
+  }
+})
+
+it('opens a self-linked composite with its breakdown', async () => {
+  const a = await createStat({ title: 'Nutrition', baseline: 60 })
+  const c = await createStat({ title: 'Health', kind: 'composite' })
+  await addStatMember(c, a, 35)
+  await mutate('effect', 'loop', { source_kind: 'stat', source_id: c, target_kind: 'stat', target_id: c, weight: 20 })
+  const r = await render(<GoalsScreen tab="stats" stat={c} />)
+  await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
+  expect(q(`[data-stat-page="${c}"]`)).toBeTruthy()
+  await r.unmount()
 })
 
 it('shows Health first, remembers chart ticks and guards synced loops', async () => {

@@ -9,7 +9,7 @@ import { currentLocale, t } from '../../lib/i18n'
 import { addStatEffect, addStatHold, updateStatEffect, type StatSource } from '../../lib/statActions'
 import type { Effect, Goal, Stat, Label, Measure, Project, Task } from '../../lib/types'
 import { undoBatch } from '../../lib/undo'
-import { Button, ComboboxPanel, Icon, Input, Popover, Select, Tooltip, WINDOW_ABOVE } from '../../ui'
+import { Button, ComboboxPanel, Icon, Input, SignedInput, Popover, Select, Tooltip, WINDOW_ABOVE } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { readSigned } from '../habits/activities/readSigned'
@@ -82,7 +82,7 @@ function PointsCell({ effect }: { effect: Effect }) {
     if (n === null || n === 0) return setText(exact(effect.amount))
     if (n !== effect.amount) act(updateStatEffect(effect.id, { amount: n }))
   }
-  return <Input aria-label={t('Points')} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={save}
+  return <SignedInput aria-label={t('Points')} value={text} onValueChange={setText} onBlur={save}
     onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24 shrink-0 tabular-nums" data-effect-amount={effect.id} />
 }
 
@@ -129,7 +129,7 @@ function RuleCell({ effect }: { effect: Effect }) {
         </Select>
       )}
       {effect.source_kind === 'measure' && (
-        <Input aria-label={t('Threshold')} inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} className="w-20" data-effect-rule-threshold />
+        <SignedInput aria-label={t('Threshold')} value={threshold} onValueChange={setThreshold} className="w-20" data-effect-rule-threshold />
       )}
       <Input aria-label={t('Daily cap')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20" data-effect-rule-cap />
       <Button type="submit" size="sm" disabled={!ok} data-effect-rule-save>{t('Save')}</Button>
@@ -237,8 +237,8 @@ export function StatEffectsEditor({ statId, effects, sources, holding }: { holdi
             {triggers.map((x) => <option key={x} value={x}>{triggerName(x)}</option>)}
           </Select>
         )}
-        {kind === 'measure' && <Input aria-label={t('Threshold')} inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} placeholder={t('Threshold')} className="w-24" data-effect-threshold />}
-        <Input aria-label={t('Points')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="−1" className="w-20 flex-1 sm:flex-none" data-effect-new-amount />
+        {kind === 'measure' && <SignedInput aria-label={t('Threshold')} value={threshold} onValueChange={setThreshold} placeholder={t('Threshold')} className="w-24" data-effect-threshold />}
+        <SignedInput aria-label={t('Points')} value={amount} onValueChange={setAmount} placeholder="−1" className="w-20 flex-1 sm:flex-none" data-effect-new-amount />
         <Input aria-label={t('Daily cap (optional)')} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} placeholder={t('Cap')} className="w-20 flex-1 sm:flex-none" data-effect-cap /></>}
         <Button type="submit" size="sm" variant="secondary" disabled={!ready} data-effect-add>{t('Add')}</Button>
       </form>

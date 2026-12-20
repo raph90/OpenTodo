@@ -1,0 +1,1 @@
+- **A stat's breakdown by day, week or month.** A stat's page lists what moved it over a calendar day, week or month, one row per source, and steps back through earlier periods.

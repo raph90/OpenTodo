@@ -1,0 +1,1 @@
+- **Search activities.** The Activities tab has a search field: type to find an activity, then press Enter or tap **+** to log it.
