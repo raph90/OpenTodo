@@ -11,7 +11,7 @@ import { resolveTabs, useTabChoice, type TabChoice } from '../lib/tabBar'
 import type { IconName } from '../ui'
 import type { Route } from './router'
 
-const CALENDAR_VIEWS = new Set<Route['view']>(['day', 'week', 'month', 'quarter', 'plan'])
+const CALENDAR_VIEWS = new Set<Route['view']>(['day', 'week', 'days', 'month', 'quarter', 'plan'])
 const VIEWS_PAGES = new Set<Route['view']>(['views', 'filter', 'waiting', 'someday', 'assigned'])
 
 /** Each destination a tab can hold: its name, its icon (the sidebar's), and where it goes. */
