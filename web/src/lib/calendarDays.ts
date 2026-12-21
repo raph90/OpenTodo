@@ -28,6 +28,8 @@ export interface DayData {
   slots: Map<string, SlotView>
   /** What every slot of the day changes in its load, drawn or hidden by the Show menu (fork: calendar-show-filter); absent: `slots` decides. */
   slotLoad?: { extra: number; covered: number }
+  /** Habit projections a stored slot holds while slots are hidden: the slot's reservation already counts them. */
+  slotHeld?: ReadonlySet<string>
   allDay: CalendarEvent[]
   /** Timed projections, keyed by projection id like their layout entries (series-occurrences D3). */
   projected: Map<string, { block: Block; projection: Projection }>

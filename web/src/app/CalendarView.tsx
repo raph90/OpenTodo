@@ -169,7 +169,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   }), [dates, feeds.visibleEvents, prefs.countEvents, feeds.eventsShown, feeds.subs.length, feeds.win, online, zone])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const placements = useMemo(() => new Map(own.drawn.flatMap(({ placement }) => placement ? [[placement.id, placement] as const] : [])), [own.drawn])
+  const placements = useMemo(() => new Map(show.drawn(own.drawn).flatMap(({ placement }) => placement ? [[placement.id, placement] as const] : [])), [own.drawn, show]) // drawn only: a hidden habit is no keyboard target
   const selectedPlacement = selectedId ? placements.get(selectedId) : undefined
   useCalendarSidePanel(selectedPlacement?.seriesId ?? (selectedId && taskMap.has(selectedId) ? selectedId : null))
   // Changeable events of connected calendars join the selection order (calendar-event-edits D7).

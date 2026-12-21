@@ -36,7 +36,12 @@ export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<stri
 
 /** The days with every slot's load, so hiding slots or their tasks never frees the time they reserve. */
 export function withSlotLoad(days: DayData[], all: ReadonlyMap<string, SlotView[]>): DayData[] {
-  return days.map((d) => ({ ...d, slotLoad: slotCapacity(all.get(d.date)) }))
+  return days.map((d) => {
+    const views = all.get(d.date) ?? []
+    // A habit drawn as a block only because slots are hidden is still inside its slot's time.
+    const slotHeld = new Set([...d.projected].filter(([, x]) => x.projection.habit && views.some((v) => x.block.start >= v.start && x.block.start < v.end)).map(([id]) => id))
+    return { ...d, slotLoad: slotCapacity(views), slotHeld }
+  })
 }
 
 /**

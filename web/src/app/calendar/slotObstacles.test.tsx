@@ -11,6 +11,9 @@ import { createTask } from '../../lib/ops'
 import type { Task } from '../../lib/types'
 import { render, waitFor } from '../../ui/test-utils'
 import { useSlotIndex, useSlotViews, withSlotLoad } from './useCalendarSlots'
+import { dayLoadProjections } from './DayColumn'
+import type { DayData } from '../../lib/calendarDays'
+import type { Projection } from '../../lib/occurrences'
 
 const DAY = '2026-10-14'
 const hiddenSlots = calendarShow(parseHidden('slots'), () => undefined)
@@ -61,9 +64,22 @@ describe('hidden slots', () => {
       expect(index!.heldBy.get(held)?.slot.id).toBe(slot.id)
       expect((views!.slotViews.get(DAY) ?? []).flatMap((v) => v.open)).toEqual([])
       // The day still counts the whole hour the slot reserves.
-      const [day] = withSlotLoad([{ date: DAY, slots: new Map() } as never], views!.allSlots)
+      const [day] = withSlotLoad([{ date: DAY, slots: new Map(), projected: new Map() } as never], views!.allSlots)
       expect(day.slotLoad).toEqual({ extra: 45, covered: 1 })
       await r.unmount()
     }
+  })
+
+  it('a habit inside a hidden slot is not counted twice', async () => {
+    await createSlot({ title: 'Admin', date: DAY, start: '13:00', minutes: 60 })
+    const views = await new Promise<ReturnType<typeof useSlotViews>>((done) => {
+      const P = () => { const v = useSlotViews([DAY], new Map(), DAY, true, hiddenSlots); if (v.allSlots.get(DAY)?.length) done(v); return null }
+      void render(<P />)
+    })
+    const habit = (id: string, start: number) => [id, { block: { id, start, end: start + 15 }, projection: { id, date: DAY, habit: true, estimate_minutes: 15 } as unknown as Projection }] as const
+    // Slots hidden: the habit at 13:15 is drawn as its own block, the one at 15:00 is outside every slot.
+    const base = { date: DAY, slots: new Map(), projected: new Map([habit('in', 13 * 60 + 15), habit('out', 15 * 60)]), laneProjected: [], spans: [] } as unknown as DayData
+    const [day] = withSlotLoad([base], views.allSlots)
+    expect(dayLoadProjections(day).map((p) => p.id)).toEqual(['out'])
   })
 })
