@@ -4,7 +4,7 @@
 // rest. The rows are task rows for the keyboard (arrows move, Space completes,
 // Enter opens) and can be dragged out; the body moves the slot and its lower
 // edge changes its length. The title or the count opens the slot's popover.
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, Suspense, useEffect, useRef, useState } from 'react'
 import { DAY_MINUTES, minBlockHeight } from '../../lib/calendar'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
@@ -19,6 +19,9 @@ import { act } from '../actionError'
 import { formatTime, resizeZone } from './grid'
 import { useGridScale } from './gridScale'
 import { SlotDetails } from './SlotDetails'
+import { lazy } from '../../lib/lazy'
+
+const SlotDialog = lazy(() => import('./SlotDialog').then((m) => ({ default: m.SlotDialog })))
 import { openProjection } from './projections'
 import { clickOpens } from './tapTask'
 
@@ -46,6 +49,8 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
   const pxPerMin = useGridScale()
   const [open, setOpen] = useState(false)
   const [editTitle, setEditTitle] = useState(false)
+  // The slot opened whole (fork: slot-dialog).
+  const [whole, setWhole] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const rowsRef = useRef<HTMLUListElement>(null)
   const [active, setActive] = useState(0)
@@ -102,6 +107,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
         else onDragStart(e, { taskId: view.key, kind: 'move', grabOffset: e.clientY - rect.top })
       }}
       onClick={(e) => { if (e.target === e.currentTarget) onSelect(view.key) }}
+      onDoubleClick={(e) => { if (!(e.target as Element).closest('[data-slot-row], [data-slot-habit]')) { setOpen(false); setWhole(true) } }}
       className={`ui-block absolute z-raised flex cursor-grab touch-manipulation flex-col overflow-hidden px-1 ${past ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${dropTarget ? 'ring-2 ring-accent ring-offset-1' : ''} ${dragging ? 'opacity-40' : ''}`} // tone-lint-allow: the dragged slot's ghost
       style={{ top, height, insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)` }}
     >
@@ -136,8 +142,10 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
       )}
       <div data-slot-resize aria-hidden className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize touch-none hover:bg-accent/30" />
       <Popover open={open} onClose={() => { setOpen(false); setEditTitle(false) }} anchor={anchor} label={name} align="start" width="sm:w-80" className="p-3">
-        <SlotDetails view={view} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }} />
+        <SlotDetails view={view} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }}
+          onOpenSlot={() => { setOpen(false); setWhole(true) }} />
       </Popover>
+      {whole && <Suspense fallback={null}><SlotDialog view={view} onClose={() => setWhole(false)} /></Suspense>}
     </div>
   )
 }

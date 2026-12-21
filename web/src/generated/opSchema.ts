@@ -902,6 +902,8 @@ export interface SlotFields {
   task_ids?: string[]
   color?: string
   created_at?: number
+  /** A note for the slot as a whole (fork: slot-dialog): plain text, shown in its dialog. */
+  note?: string
   deleted_at?: number | null
 }
 
@@ -1890,7 +1892,7 @@ export const OP_DEFAULTS = {
     title: '', weekdays: '', start: '09:00', end: '10:00', color: '#64748b', source: '', from_date: null, until_date: null, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Frame, 'id' | '_clock'>,
   slot: {
-    title: '', date: null, start: '09:00', minutes: 30, task_ids: [], color: '#64748b', created_at: 0, deleted_at: null,
+    title: '', date: null, start: '09:00', minutes: 30, task_ids: [], color: '#64748b', created_at: 0, note: '', deleted_at: null,
   } satisfies Omit<Slot, 'id' | '_clock'>,
   theme: {
     doc: null, position: 0, created_at: 0, deleted_at: null,
@@ -1957,7 +1959,7 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   time_entry: ['note'],
   rule: ['name'],
   frame: ['title'],
-  slot: ['title'],
+  slot: ['title', 'note'],
   place: ['name', 'address', 'geo'],
   user_prefs: ['priority_name_1', 'priority_name_2', 'priority_name_3', 'priority_name_4', 'app_link_schemes', 'quick_queries', 'billing_snippets'],
   objective: ['title'],

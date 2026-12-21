@@ -1,0 +1,1 @@
+- Double-click a calendar slot (or choose **Open slot** in its popover) to open it whole: a note for the slot, its tasks in order with the chosen one's details beside them, Alt+↑/↓ or drag to reorder, and the bulk menu for ticked tasks.

@@ -1,0 +1,100 @@
+// @vitest-environment happy-dom
+// A slot opened whole (fork: slot-dialog): double-click or Open slot, its note, its tasks in
+// order with the chosen one beside, Alt+arrows to reorder, and ticked tasks to the bulk menu.
+import 'fake-indexeddb/auto'
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../../lib/db'
+import { createTask, resetDeviceId } from '../../lib/ops'
+import { createSlot } from '../../lib/slots'
+import { click, key, minWidthPx, render, waitFor } from '../../ui/test-utils'
+import { CalendarView } from '../CalendarView'
+import { resetPanel } from '../panel'
+import { navigate } from '../router'
+
+const DAY = '2026-10-14'
+const original = window.matchMedia
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 9, 14, 8, 0))
+  await db.delete()
+  await db.open()
+  resetDeviceId()
+  resetPanel()
+  localStorage.clear()
+  window.matchMedia = ((q: string) => ({ matches: minWidthPx(q) <= 1280, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+  navigate({ view: 'day', date: DAY }, { replace: true })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  window.matchMedia = original
+  resetPanel()
+})
+
+const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel)
+const qa = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)]
+const order = () => qa('[data-slot-dialog-row]').map((r) => r.dataset.slotDialogRow)
+
+async function slot() {
+  const ids: string[] = []
+  for (const title of ['File receipts', 'Pay rent', 'Reply to Sam']) ids.push(await createTask({ title, due: { date: DAY }, estimate_minutes: 5 }))
+  const { id } = await createSlot({ date: DAY, start: '16:00', minutes: 60, title: 'Admin' })
+  await db.slots.update(id, { task_ids: ids })
+  return { id, ids }
+}
+
+describe('a slot opened whole', () => {
+  it('double-click opens it: the first task beside, a note kept, Alt+arrows reorder', async () => {
+    const { id, ids } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    expect(order()).toEqual(ids)
+    await waitFor(() => !!q('[data-slot-dialog-task] [data-task-title], [data-slot-dialog-task] textarea'), 'the first task beside')
+    // The note.
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
+      set.call(note, 'Bank closes at 5')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { note.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    await waitFor(async () => (await db.slots.get(id))?.note === 'Bank closes at 5', 'the note saved')
+    // Alt+↓ moves the first task below the second.
+    await key(qa('[data-slot-dialog-open]')[0], 'ArrowDown', { altKey: true })
+    await waitFor(async () => (await db.slots.get(id))?.task_ids.join() === [ids[1], ids[0], ids[2]].join(), 'reordered')
+    await waitFor(() => order().join() === [ids[1], ids[0], ids[2]].join(), 'the list follows')
+    // A task chosen shows beside.
+    await click(qa('[data-slot-dialog-open]')[2])
+    await waitFor(() => qa('[data-slot-dialog-open]')[2].getAttribute('aria-current') === 'true', 'chosen')
+    await r.unmount()
+  })
+
+  it('ticked tasks offer the bulk menu', async () => {
+    const { id, ids } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    expect(q('[data-slot-bulk]')).toBeNull()
+    await click(q(`[data-slot-dialog-row="${ids[0]}"] [data-slot-dialog-tick]`)!)
+    await click(q(`[data-slot-dialog-row="${ids[2]}"] [data-slot-dialog-tick]`)!)
+    await waitFor(() => q('[data-slot-bulk]')?.textContent?.includes('Edit 2 tasks') ?? false, 'Edit 2 tasks')
+    await r.unmount()
+  })
+
+  it('Open slot in its popover opens it too', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot-name="${id}"]`), 'the slot')
+    await click(q(`[data-slot-name="${id}"]`)!)
+    await waitFor(() => !!q('[data-slot-open]'), 'Open slot')
+    await click(q('[data-slot-open]')!)
+    await waitFor(() => !!q(`[data-slot-dialog="${id}"]`), 'the dialog')
+    await r.unmount()
+  })
+})

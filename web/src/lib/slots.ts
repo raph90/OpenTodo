@@ -353,8 +353,26 @@ export async function takeOutOfSlot(slot: Slot, taskId: string, due?: Due | null
 }
 
 /** Renames or recolours a slot as one undoable batch. */
-export async function editSlot(slot: Slot, patch: { title?: string; color?: string }): Promise<SlotResult> {
+/** The longest slot note kept (fork: slot-dialog). */
+export const MAX_SLOT_NOTE = 4000
+
+/**
+ * Moves `taskId` before `before` in the slot's list (at the end when null), as one undoable
+ * step (fork: slot-dialog). Ids the viewer does not see keep their places.
+ */
+export async function reorderSlot(slot: Slot, taskId: string, before: string | null): Promise<SlotResult> {
+  const list = slot.task_ids ?? []
+  if (!list.includes(taskId) || before === taskId) return { entry: null, label: '' }
+  const rest = list.filter((id) => id !== taskId)
+  const i = before ? rest.indexOf(before) : -1
+  const next = i < 0 ? [...rest, taskId] : [...rest.slice(0, i), taskId, ...rest.slice(i)]
+  if (next.every((id, k) => id === list[k])) return { entry: null, label: '' }
+  return run({ changes: [{ entity: 'slot', entityId: slot.id, patch: { task_ids: next } }], label: t('Reordered {slot}', { slot: slotName(slot) }) })
+}
+
+export async function editSlot(slot: Slot, patch: { title?: string; color?: string; note?: string }): Promise<SlotResult> {
   const clean: Record<string, unknown> = {}
+  if (patch.note !== undefined && patch.note.trim().slice(0, MAX_SLOT_NOTE) !== (slot.note ?? '')) clean.note = patch.note.trim().slice(0, MAX_SLOT_NOTE)
   if (patch.title !== undefined && patch.title.trim().slice(0, MAX_SLOT_TITLE) !== slot.title) clean.title = patch.title.trim().slice(0, MAX_SLOT_TITLE)
   if (patch.color !== undefined && patch.color !== slot.color) clean.color = patch.color
   if (!Object.keys(clean).length) return { entry: null, label: '' }

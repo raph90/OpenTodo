@@ -676,6 +676,8 @@ var Schema = map[string]map[string]Field{
 		"task_ids":   {Kind: kIDList, Default: `[]`},
 		"color":      {Kind: kString, Default: `"#64748b"`},
 		"created_at": {Kind: kNumber, Default: `0`},
+		// A note for the slot as a whole (fork: slot-dialog): plain text, shown in its dialog.
+		"note":       {Kind: kString, Default: `""`, Content: true},
 		"deleted_at": {Kind: kNullableNumber, Default: `null`},
 	},
 	// theme: a custom theme (OpenSpec change theme-editor, design D1). Personal

@@ -16,7 +16,7 @@ import { runSlot } from './slotActions'
 import { composing } from '../../lib/composeKey'
 
 /** The slot's popover: its title (editable), time, the full checklist, colour and Delete. */
-export function SlotDetails({ view, editTitle = false, onOpenTask, onDone }: { view: SlotView; editTitle?: boolean; onOpenTask: (id: string) => void; onDone: () => void }) {
+export function SlotDetails({ view, editTitle = false, onOpenTask, onDone, onOpenSlot }: { view: SlotView; editTitle?: boolean; onOpenTask: (id: string) => void; onDone: () => void; onOpenSlot?: () => void }) {
   const [title, setTitle] = useState(view.slot.title)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -52,6 +52,9 @@ export function SlotDetails({ view, editTitle = false, onOpenTask, onDone }: { v
           </ul>
         )}
       <WorkspaceColours value={view.slot.color} onPick={(hex) => void runSlot(editSlot(view.slot, { color: hex || SLOT_DEFAULTS.color }))} />
+      {/* The whole slot, with its note and the task beside (fork: slot-dialog); a double-click opens it too. */}
+      {onOpenSlot && view.slot.note ? <p className="whitespace-pre-wrap text-meta text-muted" data-slot-note-text>{view.slot.note}</p> : null}
+      {onOpenSlot && <Button variant="secondary" size="sm" icon="layers" data-slot-open onClick={onOpenSlot}>{t('Open slot')}</Button>}
       <Button variant="ghost" icon="trash-2" data-slot-delete onClick={() => { onDone(); void runSlot(deleteSlot(view.slot)) }}>{t('Delete slot')}</Button>
     </div>
   )
