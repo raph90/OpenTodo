@@ -22,11 +22,20 @@ export async function checkInWithUndo(seriesId: string, tiny: boolean): Promise<
   if (r?.entry) await offerReadings(seriesId, r.entry.id, today)
 }
 
+/** Whether `date` is today's day of `seriesId`: the logical day, or the occurrence key a zoned habit checks today. */
+async function isTodayOf(seriesId: string, date: string): Promise<boolean> {
+  const today = logicalToday()
+  if (date === today) return true
+  const [{ db }, { habitCheckDay }, { lineageRows }] = await Promise.all([import('../../lib/db'), import('../../lib/habitDay'), import('../../lib/lineageRows')])
+  const series = await db.tasks.get(seriesId)
+  return !!series && habitCheckDay(series, today, await lineageRows(seriesId)) === date
+}
+
 /** Set a past day with the Undo toast. */
 export async function pickDay(seriesId: string, date: string, choice: DayChoice): Promise<void> {
   const { setPastDay } = await import('../../lib/habitActions')
-  // Only today's mark decides where the habit is listed.
-  const r = date === logicalToday() ? await settledHere(seriesId, () => setPastDay(seriesId, date, choice)) : await setPastDay(seriesId, date, choice)
+  // Only today's mark decides where the habit is listed: the logical day, or a zoned habit's key for it.
+  const r = await isTodayOf(seriesId, date) ? await settledHere(seriesId, () => setPastDay(seriesId, date, choice)) : await setPastDay(seriesId, date, choice)
   if (r?.entry) showUndoToast(r.label, r.entry.id)
   if (r?.entry && (choice === 'done' || choice === 'tiny')) await offerReadings(seriesId, r.entry.id, date)
 }

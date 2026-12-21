@@ -72,7 +72,8 @@ type Groups = readonly { g: HabitGroup; items: readonly Task[] }[]
  */
 export function useDoneSplit(groups: Groups, open: readonly Task[], rowsOf: (t: Task) => readonly Task[], today: string, opts: HabitOptions | undefined, visit: unknown): { groups: Groups; done: readonly Task[]; settled: readonly Task[] } {
   const doneIds = useMemo(() => new Set(open.filter((x) => doneToday(x, rowsOf(x), today, opts)).map((x) => x.id)), [open, rowsOf, today, opts])
-  const seen = useSeenOpen(useMemo(() => open.filter((x) => !doneIds.has(x.id)).map((x) => x.id), [open, doneIds]), visit)
+  // A new day starts a new visit: a habit settled here yesterday does not hold today's synced one in place.
+  const seen = useSeenOpen(useMemo(() => open.filter((x) => !doneIds.has(x.id)).map((x) => x.id), [open, doneIds]), `${String(visit)}@${today}`)
   return useMemo(() => {
     const isDone = (x: Task) => doneIds.has(x.id) && !seen.has(x.id)
     return {
