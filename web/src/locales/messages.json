@@ -5400,6 +5400,7 @@
     "web/src/app/DateTimeSettings.tsx"
   ],
   "Days": [
+    "web/src/app/CalendarRange.tsx",
     "web/src/app/PlanView.tsx",
     "web/src/app/goals/StatForm.tsx",
     "web/src/app/rules/RuleFields.tsx",
@@ -5410,6 +5411,9 @@
   ],
   "Days of the week": [
     "web/src/app/habits/HabitForm.tsx"
+  ],
+  "Days shown: {n}": [
+    "web/src/app/CalendarView.tsx"
   ],
   "Days since a habit or activity": [
     "web/src/app/goals/MeasureForm.tsx"

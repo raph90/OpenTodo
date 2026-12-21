@@ -24,6 +24,7 @@ export const ROUTE_SCREENS: Record<Route['view'], string | null> = {
   anytime: 'anytime',
   day: 'calendar',
   week: 'calendar',
+  days: 'calendar',
   month: 'calendar',
   quarter: 'calendar',
   plan: 'calendar',
@@ -76,7 +77,7 @@ export const ROUTE_SCREENS: Record<Route['view'], string | null> = {
  * ROUTE_SCREENS, so a new route must be listed here or named always on there.
  */
 export const ROUTE_FEATURES: Partial<Record<Route['view'], FeatureId>> = {
-  day: 'calendar', week: 'calendar', month: 'calendar', quarter: 'calendar', plan: 'calendar',
+  day: 'calendar', week: 'calendar', days: 'calendar', month: 'calendar', quarter: 'calendar', plan: 'calendar',
   places: 'locations', place: 'locations', rules: 'routines',
   review: 'reviews', stats: 'reviews', habits: 'habits', focus: 'focus', notes: 'notes',
 }

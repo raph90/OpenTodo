@@ -50,7 +50,7 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   // A `tip` on a destination (the Review entry's rhythm text, weekly-review "Rhythm markers") is its tooltip.
   const item = (r: Route, label: string, icon: IconName, count?: number, badge?: ReactNode, tip?: string) => {
     // Day, Week, Month, Quarter and Plan are one Calendar destination (ux-overhaul, planner-view).
-    const calendar = (v: string) => v === 'day' || v === 'week' || v === 'month' || v === 'quarter' || v === 'plan'
+    const calendar = (v: string) => v === 'day' || v === 'week' || v === 'days' || v === 'month' || v === 'quarter' || v === 'plan'
     // Anytime is one destination in full or by First task per project (fewer-destinations D1).
     // All notes and Graph: the Notes page's two modes, a note open beside them or not (notes-graph-page D1).
     const active = calendar(r.view) ? calendar(route.view) : r.view === 'views' ? VIEWS_PAGES.has(route.view) : r.view === 'anytime' || r.view === 'stats' ? route.view === r.view : r.view === 'habits' ? route.view === 'habits' && !(r.tab === undefined && route.id) && habitsTabOf(route, habitsTab, phone) === (r.tab ?? 'habits') : r.view === 'notes' && route.view === 'notes' ? (r.day ? route.day === r.day : r.resurface ? !!route.resurface : !route.day && !route.resurface && !!r.graph === !!route.graph) : JSON.stringify(r) === JSON.stringify(route)

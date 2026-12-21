@@ -22,6 +22,7 @@ export type Route =
   | { view: 'anytime'; first?: boolean }
   | { view: 'day'; date?: string }
   | { view: 'week'; date?: string }
+  | { view: 'days'; date?: string }
   | { view: 'month'; date?: string }
   // The Calendar's Quarter mode (quarter-view-and-plan-spans): the calendar quarter of `date`, this quarter when absent.
   | { view: 'quarter'; date?: string }
@@ -103,7 +104,7 @@ export type Route =
  */
 export const VIEW_QUICK_ADD: Readonly<Record<Route['view'], boolean>> = {
   inbox: true, today: true, upcoming: true, someday: true, anytime: true,
-  day: true, week: true, month: true, quarter: true, plan: true,
+  day: true, week: true, days: true, month: true, quarter: true, plan: true,
   completed: true, assigned: true, project: true, task: true, label: true, labels: true,
   places: true, place: true, projects: true, filter: true, views: true, view: true,
   triage: false, review: true, waiting: true, focus: false, notes: true,
@@ -219,6 +220,7 @@ export function parseRoute(pathname: string): Route {
       return { view: 'assigned' }
     case 'day':
     case 'week':
+    case 'days':
     case 'month':
     case 'quarter':
     case 'plan':
@@ -438,6 +440,7 @@ export function routePath(r: Route): string {
       return `/public/${encodeURIComponent(r.token)}`
     case 'day':
     case 'week':
+    case 'days':
     case 'month':
     case 'quarter':
     case 'plan':
@@ -571,7 +574,7 @@ let beforeHabit = ''
 resettable('routeBeforeHabit', () => { beforeHabit = '' })
 // A habit's page: /habits/<id>, or /task/<id>, where TaskPage shows an open habit as its habit page (the Calendar opens it so).
 const isHabitPage = (p: string) => p.startsWith('/habits/') || p.startsWith('/task/')
-const CALENDAR_VIEWS = new Set<string>(['day', 'week', 'month', 'quarter', 'plan'])
+const CALENDAR_VIEWS = new Set<string>(['day', 'week', 'days', 'month', 'quarter', 'plan'])
 function track(next: string): void {
   if (!isFocusPath(current) && isFocusPath(next)) beforeFocus = currentRoute()
   if (!isHabitPage(current) && isHabitPage(next)) beforeHabit = current
