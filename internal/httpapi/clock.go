@@ -7,8 +7,8 @@ import "time"
 // of the request itself (latency logs, write deadlines) stays on time.Now.
 func (s *Server) now() time.Time { return s.clock() }
 
-// WithClock replaces the time source of the server and of the auth, sync and
-// MCP OAuth services it was built with, so a test can pin or step time instead of
+// WithClock replaces the time source of the server and of the auth, sync, MCP
+// OAuth and calendar feed services it was built with, so a test can pin or step time instead of
 // sleeping. Production never sets it.
 func WithClock(now func() time.Time) Option {
 	return func(s *Server) {
@@ -17,6 +17,11 @@ func WithClock(now func() time.Time) Option {
 		s.sync.SetClock(now)
 		if s.mcpOAuth != nil {
 			s.mcpOAuth.SetClock(now)
+		}
+		// Calendar feeds keep a window around today: pinned time moves it too.
+		if s.calWorker != nil {
+			s.calWorker.Store.SetClock(now)
+			s.calWorker.Fetcher.SetClock(now)
 		}
 	}
 }

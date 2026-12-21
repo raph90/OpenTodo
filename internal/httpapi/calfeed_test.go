@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/config"
 )
@@ -52,6 +53,11 @@ func TestCalendarFeedsSwitch(t *testing.T) {
 
 func TestCalendarFeedsSubscriptionsAndEvents(t *testing.T) {
 	e := ownerEnv(t)
+	// Another account, made before the clock is pinned (its session is on real time).
+	m, _ := e.member("m@example.com", "198.51.100.21")
+	// The fixtures are October 2026 events and the store keeps two months back:
+	// freeze the clock beside them, so they do not age out as real time passes.
+	e.now.Freeze(time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC))
 	feedsOn(t, e)
 	src := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, icsBody) }))
 	defer src.Close()
@@ -95,7 +101,6 @@ func TestCalendarFeedsSubscriptionsAndEvents(t *testing.T) {
 		t.Fatalf("100 days = %d %v", resp.StatusCode, out)
 	}
 	// Another account cannot see or touch it.
-	m, _ := e.member("m@example.com", "198.51.100.21")
 	resp, _ = m.do("PATCH", "/api/v1/calendar-feeds/subscriptions/"+id, map[string]any{"name": "x"})
 	if resp.StatusCode != 404 {
 		t.Fatalf("foreign patch = %d", resp.StatusCode)

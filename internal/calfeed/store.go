@@ -74,6 +74,9 @@ type Store struct {
 // NewStore wires a store on the server database.
 func NewStore(db *sql.DB) *Store { return &Store{db: db, now: time.Now} }
 
+// SetClock replaces the store's time source (tests pin time with it).
+func (s *Store) SetClock(now func() time.Time) { s.now = now }
+
 const subColumns = `id, user_id, url, name, color, enabled, etag, last_modified, refresh_seconds, interval_seconds, next_fetch_at,
 	last_fetch_at, last_success_at, last_error, COALESCE(stopped_reason,''), warnings, event_count, created_at, updated_at,
 	EXISTS(SELECT 1 FROM calendar_feed_browser_agents b WHERE b.subscription_id = cs.id),
