@@ -1,6 +1,7 @@
 // The calendar view on screen and what dragging a task onto it does: read by the planning
 // list and by the subtasks of a task panel open beside the calendar.
 import { useEffect, type PointerEvent, type RefObject } from 'react'
+import { resettable } from '../../lib/moduleState'
 
 export interface PlanActions {
   onPointerDown: (e: PointerEvent, id: string) => void
@@ -18,6 +19,7 @@ export interface PlanActions {
  * panel outlives the view that opened it.
  */
 let mounted: RefObject<PlanActions> | null = null
+resettable('calendar.planActions', () => { mounted = null })
 export function usePlanActions(actions: RefObject<PlanActions>): void {
   useEffect(() => {
     mounted = actions

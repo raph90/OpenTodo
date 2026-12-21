@@ -115,11 +115,17 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
               </span>
             </button>
             {/* Beside a calendar, an open subtask drags onto a time as the planning list's tasks do. */}
-            <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}${onCalendar && !c.completed_at ? ' cursor-grab select-none' : ''}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}
-              data-drag-id={onCalendar && !c.completed_at ? 'subtask-to-calendar' : undefined}
-              onPointerDown={readOnly || c.completed_at ? undefined : (e) => calendarPlanActions()?.onPointerDown(e, c.id)}>
+            {onCalendar && !c.completed_at ? (
+              <span data-drag-id="subtask-to-calendar" className="flex min-w-0 flex-1 cursor-grab select-none" onPointerDown={(e) => calendarPlanActions()?.onPointerDown(e, c.id)}>
+                <button type="button" className={`min-w-0 flex-1 truncate cursor-grab text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
               {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
             </button>
+              </span>
+            ) : (
+              <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
+              {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
+            </button>
+            )}
             {chips.length > 0 && <span className="flex min-w-0 shrink items-center max-md:hidden" data-subtask-labels><LabelChips labels={chips} max={1} /></span>}
             {due && c.due && <ToneText tone={ladderTone(localDueOf(c.due).date, today)} icon="calendar-days" className="shrink-0" data-subtask-due="">{due.label}</ToneText>}
             {own && own.total > 0 && (
