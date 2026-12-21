@@ -5,7 +5,7 @@
 // Enter opens) and can be dragged out; the body moves the slot and its lower
 // edge changes its length. The title or the count opens the slot's popover.
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { DAY_MINUTES, MIN_BLOCK_MINUTES } from '../../lib/calendar'
+import { DAY_MINUTES, minBlockHeight } from '../../lib/calendar'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import type { PlacedBlock } from '../../lib/layout'
@@ -58,7 +58,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
   }, [request, view.slot.id])
 
   const top = b.start * pxPerMin
-  const height = Math.max(MIN_BLOCK_MINUTES * pxPerMin, (Math.min(b.end, DAY_MINUTES) - b.start) * pxPerMin)
+  const height = Math.max(minBlockHeight(pxPerMin), (Math.min(b.end, DAY_MINUTES) - b.start) * pxPerMin)
   const rows = [...view.open, ...view.done]
   const room = Math.max(0, Math.floor((height - HEAD_PX - 2) / ROW_PX))
   const total = rows.length + habits.length
