@@ -57,8 +57,10 @@ export function GoalPlanPanel({ goalId }: { goalId: string }) {
       const group = chosen.key === HABITS ? t('Habits') : t('Activities')
       return planSources(tasks, goalId).filter((s) => s.group === group)
     }
-    return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId)).map(taskRow)
-  }, [chosen, tasks, goalId, projects, labels, views, today, ctx])
+    // The find field filters before the source's limit, so it reaches every task the source holds.
+    const q = query.trim()
+    return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId) && (!q || !!match(x.title, q))).map(taskRow)
+  }, [chosen, tasks, goalId, projects, labels, views, today, ctx, query])
   const shown = query.trim() ? rows.filter((s) => match(s.title, query)) : rows
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
   const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)
