@@ -5,6 +5,7 @@ import { preloadable } from '../../lib/lazy'
 import { SPLIT_QUERY, usePanelOccupantKey } from '../panel'
 import { readPlanOpen } from '../calendar/planOpen'
 import { t } from '../../lib/i18n'
+import { act } from '../actionError'
 import { MenuItem, useMediaQuery } from '../../ui'
 
 const TodayPlanHost = preloadable(() => import('./TodayPlanHost'))
@@ -13,7 +14,8 @@ export function TodayPlanItem() {
   const planOpen = usePanelOccupantKey() === 'calendar-plan'
   return <MenuItem label={planOpen ? t('Hide the planning list') : t('Plan from a list')} icon="list" data-today-plan
     // Today's half loads first, so the list's s and drags work from its first frame.
-    onSelect={() => { void Promise.all([import('../calendar/PlanPanel'), TodayPlanHost.preload()]).then(([m]) => m.togglePlanPanel()) }} />
+    // A chunk that fails to load says so (actionError), not silently.
+    onSelect={() => act(Promise.all([import('../calendar/PlanPanel'), TodayPlanHost.preload()]).then(([m]) => m.togglePlanPanel()))} />
 }
 
 /**

@@ -41,6 +41,15 @@ describe('planning a task for today from the list', () => {
     expect(await db.tasks.get(id)).toMatchObject({ due: null, start: 'someday' })
   })
 
+  it('an undated task starting later today is planned for today, its start cleared, in one Undo step', async () => {
+    await fresh()
+    const id = await createTask({ title: 'Ring the bank', start: TODAY, start_time: '17:00' })
+    const r = await todayPlanUndoable([id], undefined, TODAY)
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: TODAY }, start: null, start_time: null })
+    await undoBatch(r.entry!.id)
+    expect(await db.tasks.get(id)).toMatchObject({ due: null, start: TODAY, start_time: '17:00' })
+  })
+
   it('a task already today only moves to the part', async () => {
     await fresh()
     const id = await createTask({ title: 'Stretch', due: { date: TODAY } })

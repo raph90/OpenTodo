@@ -593,12 +593,15 @@ export async function todayDropUndoable(ids: readonly string[], today = logicalT
 export async function todayPlanUndoable(ids: readonly string[], part?: DayPart | null, today = logicalToday()): Promise<UndoableResult & { refused?: true }> {
   const { tasks, all } = await readTicked(ids)
   const changes = planDayDrop(tasks, today, today)
-  // A parked task (No date or project lists Someday too) leaves Someday when it is planned.
+  // A parked task (No date or project lists Someday too) leaves Someday when it is planned; an
+  // undated task starting today (at a later time) is planned for today, its start cleared.
   for (const task of tasks) {
-    if (task.start !== 'someday') continue
+    const startsToday = !task.due && task.start === today
+    if (task.start !== 'someday' && !startsToday) continue
     const own = changes.find((c) => c.entityId === task.id)
-    if (own) own.patch = { ...own.patch, start: null }
-    else changes.push({ entity: 'task', entityId: task.id, patch: { start: null } })
+    const patch: Partial<Task> = { start: null, ...(task.start_time ? { start_time: null } : {}), ...(startsToday ? { due: { date: today } } : {}) }
+    if (own) own.patch = { ...own.patch, ...patch }
+    else changes.push({ entity: 'task', entityId: task.id, patch })
   }
   if (part !== undefined) {
     // A heading drop places as Do on does: a part and a time are exclusive, so a timed task
