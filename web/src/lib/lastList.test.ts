@@ -25,6 +25,7 @@ const remove = async (entity: 'project' | 'label' | 'view', id: string, field = 
 describe('which pages are lists', () => {
   it('remembers task lists and overviews, and nothing else', () => {
     expect(listOf({ view: 'today' })).toEqual({ view: 'today' })
+    expect(listOf({ view: 'days' })).toEqual({ view: 'days' })
     expect(listOf({ view: 'project', id: 'p1' })).toEqual({ view: 'project', id: 'p1' })
     expect(listOf({ view: 'label', id: 'l1' })).toEqual({ view: 'label', id: 'l1' })
     expect(listOf({ view: 'view', id: 'v1' })).toEqual({ view: 'view', id: 'v1' })

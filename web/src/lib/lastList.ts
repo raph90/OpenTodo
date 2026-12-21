@@ -12,7 +12,7 @@ export const LAST_LIST_KEY = 'lastList'
  */
 const PLAIN_LISTS = [
   'inbox', 'today', 'upcoming', 'someday', 'anytime', 'completed', 'assigned', 'waiting',
-  'projects', 'labels', 'views', 'day', 'week', 'month', 'quarter', 'plan',
+  'projects', 'labels', 'views', 'day', 'week', 'days', 'month', 'quarter', 'plan',
 ] as const
 
 /** The lists folded into others (fewer-destinations): a remembered one reopens its replacement. */
