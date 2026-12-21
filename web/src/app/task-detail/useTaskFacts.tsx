@@ -18,6 +18,7 @@ import { OPTIONAL, type PropertiesProps, useFacetParts, usePartEditor } from './
 import type { FactOffer } from './AddFactMenu'
 import type { Optional } from './usePropertyEditing'
 import { usePropertiesModel } from './usePropertiesModel'
+import { useTaskEffects } from './useTaskEffects'
 import { dayPartOf, dayPartWord } from '../../lib/dayParts'
 import { energyLevelsOn } from '../../lib/energy'
 import { requesterOf, requestStatusName, requestStatusOf } from '../../lib/requests'
@@ -55,6 +56,7 @@ export function useTaskFacts(props: PropertiesProps) {
   const { task, userId } = props
   const m = usePropertiesModel(props)
   const pe = usePartEditor(m, task)
+  const fx = useTaskEffects(task)
   // Every optional part is asked for, so each fact can read its value (the empty ones are ignored).
   const all = useMemo(() => new Set(OPTIONAL), [])
   const { facets, shownLocation, tracked } = useFacetParts(props, m, all)
@@ -96,6 +98,8 @@ export function useTaskFacts(props: PropertiesProps) {
     { id: 'blocked-by', label: t('Blocked by'), icon: 'lock', value: text('blocked-by'), empty: t('Add a blocker') },
     { id: 'blocks', label: t('Blocks'), icon: 'arrow-right', value: text('blocks'), empty: '', onlySet: true },
     { id: 'location', label: t('Location'), icon: 'map-pin', value: text('location'), empty: t('Add a place'), onlySet: !locationsOn },
+    // What completing it moves (fork: task-effects): a row once set; Add offers Activity and Stat.
+    { id: 'effects', label: t('Effects'), icon: 'activity', value: fx.text, empty: '', onlySet: true },
   ]
   const where: Fact[] = [
     // A task outside the Inbox without a project has none (inbox-means-unplaced): Add offers it, it is not a row.
@@ -117,9 +121,10 @@ export function useTaskFacts(props: PropertiesProps) {
     { title: t('Schedule'), offers: offer(schedule) },
     { title: t('Details'), offers: [...offer(details), ...(readOnly || labelsShown ? [] : [{ id: 'labels', label: t('Labels'), icon: 'tag' as const }])] },
     { title: t('Project'), offers: offer(where) },
+    { title: t('Effects'), offers: readOnly ? [] : fx.offers },
   ]
   /** Add › a fact: its row appears with its editor open; an optional one leaves again if closed empty. */
-  const add = (id: string) => (OPTIONAL.has(id) ? ed.reveal(id as Optional) : pe.activate(id))
+  const add = (id: string) => (id === 'activity' || id === 'stat' ? fx.open() : OPTIONAL.has(id) ? ed.reveal(id as Optional) : pe.activate(id))
   // When an editor closes without a value its row goes; if focus went with it (a fact
   // that is not optional, such as Do or Priority, has no reveal to settle it), it goes back to Add.
   const last = useRef(pe.open)

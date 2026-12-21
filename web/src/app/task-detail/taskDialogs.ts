@@ -6,7 +6,7 @@ import { openTaskPanel } from '../panel'
 import { resettable } from '../../lib/moduleState'
 import { onTaskOpening } from '../taskOpenHooks'
 
-export type TaskDialog = 'history' | 'time' | 'activity' | 'stats'
+export type TaskDialog = 'history' | 'time' | 'activity' | 'effects'
 
 const listeners = new Set<(id: string, dialog: TaskDialog) => void>()
 /** The dialog one task opens with, once: a request no open task took yet. */

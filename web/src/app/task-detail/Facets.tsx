@@ -23,9 +23,7 @@ import { ComboboxPanel, ErrorText, Icon, type IconName, Menu, MenuGroup, MenuIte
 import { AssigneeEditor } from './AssigneeEditor'
 import { RotationLine } from './RotationLine'
 import { EffectsLine } from './EffectsLine'
-import { activityLinkOf, statEffectsOf } from './taskEffects'
-import { useHabitsEnabled } from '../../lib/habitPrefs'
-import { useGoalsEnabled } from '../../lib/goalPrefs'
+import { useTaskEffects } from './useTaskEffects'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { EstimateField } from '../EstimateField'
 import { LabelChip, LabelPicker } from '../LabelPicker'
@@ -41,7 +39,7 @@ import type { Optional } from './usePropertyEditing'
 import { t } from '../../lib/i18n'
 import { act, reportActionError } from '../actionError'
 import { energyLevelsOn, energyOf, setTaskEnergy } from '../../lib/energy'
-import { useEffectRows, useStatRows, useUserPrefsRow } from '../../lib/localData'
+import { useUserPrefsRow } from '../../lib/localData'
 import { estimateUndoable, eveningUndoable, priorityUndoable } from '../../lib/undoActions'
 import { assigneeWithUndo, sectionMoveWithUndo } from '../undoable'
 import { EnergyChoice } from './EnergyChoice'
@@ -154,6 +152,8 @@ export function usePartEditor(m: PropertiesModel, task: Task) {
     }
     // Tracked time opens Time entries (task-panel-timeline D5).
     if (id === 'tracked') { showTaskDialog(task.id, 'time'); return }
+    // What completing it moves opens the Effects dialog (fork: task-effects).
+    if (id === 'effects' || id.startsWith('effect:')) { showTaskDialog(task.id, 'effects'); return }
     // A second activation of the open part closes its editor (task-panel-polish "Popover triggers toggle").
     if (ed.editing === id) { close(); return }
     if (ed.editing) setEditing(ed.editing, false)
@@ -317,11 +317,8 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
   const energyOn = energyLevelsOn(useUserPrefsRow())
   // A location is offered only while the current workspace has Locations on (workspace-feature-switches D4).
   const locationsOn = useFeature('locations')
-  // What completing it moves (fork: task-effects): an activity while Habits is on, for a task that is not a habit; a stat while Goals is on and there is one.
-  const effects = useEffectRows()
-  const activityOn = useHabitsEnabled() && !task.habit && !task.completed_at && !activityLinkOf(task, effects)
-  const stats = useStatRows()
-  const statsOn = useGoalsEnabled() && stats.some((s) => !s.deleted_at) && !statEffectsOf(task, effects).length
+  // What completing it moves (fork: task-effects): an activity while Habits is on, a stat while Goals is on.
+  const fx = useTaskEffects(task)
   type Offer = { id: Optional | 'activity' | 'stat'; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
   const groups: { title: string; offers: Offer[] }[] = [
     { title: t('Where'), offers: [
@@ -345,10 +342,7 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
       { id: 'assignee', label: solo ? t('Show in Assigned to me') : t('Assignee'), icon: 'user-check', shortcut: solo ? undefined : keysOf('list.assign'), when: !!userId, run: solo && userId ? () => act(assigneeWithUndo(task.id, userId)) : undefined },
       { id: 'blocked-by', label: t('Blocked by'), icon: 'lock', shortcut: keysOf('list.blocked-by') },
     ] },
-    { title: t('Effects'), offers: [
-      { id: 'activity', label: t('Activity'), icon: 'activity', when: activityOn, run: () => requestAnimationFrame(() => showTaskDialog(task.id, 'activity')) },
-      { id: 'stat', label: t('Stat'), icon: 'trending-up', when: statsOn, run: () => requestAnimationFrame(() => showTaskDialog(task.id, 'stats')) },
-    ] },
+    { title: t('Effects'), offers: fx.offers.map((o) => ({ ...o, id: o.id as 'activity' | 'stat', run: fx.open })) },
   ]
   const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && !(OPTIONAL.has(o.id) && ed.visible(o.id as Optional))) })).filter((g) => g.offers.length > 0)
   return (

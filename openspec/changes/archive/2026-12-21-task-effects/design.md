@@ -1,6 +1,6 @@
-## D1 One line, existing dialogs
+## D1 One fact, one dialog
 
-The Effects line is a facet line, after Labels and Who and before Takes turns. Its parts open the task's dialogs: the activity picker that already exists ('activity'), and a new 'stats' dialog. No popover editor is added to the facet machinery: effects are rows of their own table, not task fields.
+`useTaskEffects` words the effects and the Add offers once. The panel draws them as an Effects facet line; the task page and the phone page as an Effects fact (`useTaskFacts`). Every part, and Add → Activity or Stat, opens one Effects dialog: the activity picker while Habits is on, the stats editor while Goals is on. No popover editor joins the facet machinery: effects are rows of their own table, not task fields.
 
 ## D2 The source is the series
 

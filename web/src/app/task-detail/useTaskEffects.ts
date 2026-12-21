@@ -1,0 +1,38 @@
+// What completing a task moves, in words, and what Add offers for it (fork: task-effects):
+// shared by the panel's Effects line, the task page's facts and the phone task page.
+import { useGoalsEnabled } from '../../lib/goalPrefs'
+import { useHabitsEnabled } from '../../lib/habitPrefs'
+import { t } from '../../lib/i18n'
+import { useAllTaskRows, useEffectRows, useStatRows } from '../../lib/localData'
+import type { Task } from '../../lib/types'
+import type { FactOffer } from './AddFactMenu'
+import { showTaskDialog } from './taskDialogs'
+import { activityLinkOf, pointsText, statEffectsOf } from './taskEffects'
+
+export function useTaskEffects(task: Task) {
+  const effects = useEffectRows()
+  const rows = useAllTaskRows()
+  const stats = useStatRows()
+  // Each half shows while its space is on: Habits for the activity, Goals for stats.
+  const habitsOn = useHabitsEnabled() && !task.habit
+  const goalsOn = useGoalsEnabled()
+  const link = habitsOn ? activityLinkOf(task, effects) : undefined
+  const moves = goalsOn ? statEffectsOf(task, effects) : []
+  const parts: { id: string; text: string }[] = []
+  if (link) parts.push({ id: `effect:${link.id}`, text: rows.find((a) => a.id === link.target_id)?.title || t('Deleted') })
+  for (const e of moves) parts.push({ id: `effect:${e.id}`, text: `${pointsText(e.amount)} ${stats.find((s) => s.id === e.target_id)?.title ?? t('Deleted')}` })
+  const offers: FactOffer[] = [
+    ...(habitsOn && !link && !task.completed_at ? [{ id: 'activity', label: t('Activity'), icon: 'activity' as const }] : []),
+    ...(goalsOn && !moves.length && stats.some((s) => !s.deleted_at) ? [{ id: 'stat', label: t('Stat'), icon: 'trending-up' as const }] : []),
+  ]
+  return {
+    parts,
+    /** The parts as one value, or null when completing the task moves nothing shown. */
+    text: parts.length ? parts.map((p) => p.text).join(' · ') : null,
+    offers,
+    habitsOn,
+    goalsOn,
+    /** Opens the task's Effects dialog, after the menu that asked gave focus back. */
+    open: () => requestAnimationFrame(() => showTaskDialog(task.id, 'effects')),
+  }
+}

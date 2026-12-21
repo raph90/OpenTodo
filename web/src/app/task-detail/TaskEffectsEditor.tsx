@@ -1,5 +1,6 @@
-// The stats completing a task moves, and by how many points (fork: task-effects): the
-// same effect a stat's page edits with the task as its source, edited from the task.
+// What completing a task moves (fork: task-effects): the activity it logs, while Habits is
+// on, and the stats it moves by points, while Goals is on: the same effects an activity's
+// and a stat's page edit, with the task (a repeating one's series) as their source.
 import { useState, type FormEvent } from 'react'
 import { removeEffect } from '../../lib/activityActions'
 import { composing } from '../../lib/composeKey'
@@ -12,6 +13,8 @@ import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { readSigned } from '../habits/activities/readSigned'
 import { effectSource, statEffectsOf } from './taskEffects'
+import { TaskActivityPicker } from './TaskActivityPicker'
+import { useTaskEffects } from './useTaskEffects'
 
 function PointsCell({ effect }: { effect: Effect }) {
   const [text, setText] = useState(String(effect.amount))
@@ -24,7 +27,7 @@ function PointsCell({ effect }: { effect: Effect }) {
     onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24" data-task-stat-points={effect.id} />
 }
 
-export function TaskStatEffects({ task }: { task: Task }) {
+function StatEffects({ task }: { task: Task }) {
   const stats = useStatRows().filter((s) => !s.deleted_at)
   const effects = statEffectsOf(task, useEffectRows())
   const [pick, setPick] = useState('')
@@ -61,6 +64,26 @@ export function TaskStatEffects({ task }: { task: Task }) {
         <SignedInput aria-label={t('Points when done')} value={points} onValueChange={setPoints} placeholder="+1" className="w-24" data-task-stat-new-points />
         <Button type="submit" size="sm" variant="secondary" disabled={!ready}>{t('Add')}</Button>
       </form>
+    </div>
+  )
+}
+
+export function TaskEffects({ task, userId, close }: { task: Task; userId: string; close: () => void }) {
+  const fx = useTaskEffects(task)
+  return (
+    <div className="space-y-5" data-task-effects>
+      {fx.habitsOn && (
+        <section aria-label={t('Activity')} className="space-y-2">
+          <h3 className="text-meta font-medium text-muted">{t('Activity')}</h3>
+          <TaskActivityPicker taskId={effectSource(task)} userId={userId} close={close} />
+        </section>
+      )}
+      {fx.goalsOn && (
+        <section aria-label={t('Stats')} className="space-y-2">
+          <h3 className="text-meta font-medium text-muted">{t('Stats')}</h3>
+          <StatEffects task={task} />
+        </section>
+      )}
     </div>
   )
 }

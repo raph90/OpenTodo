@@ -9,7 +9,8 @@ import { setHabitsOn } from '../../lib/habitPrefs'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { createTask, mutateMany } from '../../lib/ops'
 import { createStat } from '../../lib/statActions'
-import { click, flush, type, visibleText } from '../../ui/test-utils'
+import { click, flush, key, render, type, visibleText } from '../../ui/test-utils'
+import { TaskFacts } from './TaskFacts'
 import { taskActivityEdit } from '../../lib/activityLinks'
 import { open, ME, setupTaskDetailTests, waitFor } from './taskDetail.testkit'
 
@@ -37,12 +38,12 @@ describe('effects on the task page', () => {
     const view = await open(id)
     expect(line()).toBeNull()
     await view.add('Stat')
-    await waitFor(() => !!dialog('stats')?.querySelector(`[data-task-stat-pick] option[value="${energy}"]`), 'the stat editor')
-    const select = dialog('stats')!.querySelector<HTMLSelectElement>('[data-task-stat-pick]')!
+    await waitFor(() => !!dialog('effects')?.querySelector(`[data-task-stat-pick] option[value="${energy}"]`), 'the stat editor')
+    const select = dialog('effects')!.querySelector<HTMLSelectElement>('[data-task-stat-pick]')!
     select.value = energy
     select.dispatchEvent(new Event('change', { bubbles: true }))
-    await type(dialog('stats')!.querySelector<HTMLInputElement>('[data-task-stat-new-points]')!, '5')
-    await click(dialog('stats')!.querySelector<HTMLButtonElement>('[data-task-stat-add] button[type="submit"]')!)
+    await type(dialog('effects')!.querySelector<HTMLInputElement>('[data-task-stat-new-points]')!, '5')
+    await click(dialog('effects')!.querySelector<HTMLButtonElement>('[data-task-stat-add] button[type="submit"]')!)
     await waitFor(async () => (await db.effects.toArray()).some((e) => e.source_kind === 'task' && e.source_id === id && e.target_id === energy && e.amount === 5), 'the effect')
     await waitFor(() => !!line() && visibleText(line()!).includes('+5 Energy'), 'the Effects line')
     // Set, Stat leaves Add: the line's part opens the editor.
@@ -60,9 +61,22 @@ describe('effects on the task page', () => {
     await mutateMany([taskActivityEdit(id, walk, ME)])
     await flush()
     await waitFor(() => !!line() && visibleText(line()!).includes('Walk'), 'the Effects line')
-    await click(line()!.querySelector<HTMLButtonElement>('[data-part="effect-activity"]')!)
-    await waitFor(() => !!dialog('activity'), 'the activity picker')
+    await click(line()!.querySelector<HTMLButtonElement>('button[data-part^="effect:"]')!)
+    await waitFor(() => !!dialog('effects')?.querySelector('[role="combobox"], input'), 'the activity picker')
     await view.unmount()
+  })
+
+  it('the task page lists Effects as a fact, and its Add offers Stat', async () => {
+    const energy = await createStat({ title: 'Energy' })
+    await setGoalsOn(true)
+    const id = await createTask({ title: 'Swim' })
+    const r = await render(<TaskFacts task={(await db.tasks.get(id))!} userId={ME} readOnly={false} projects={[]} labelMap={new Map()} childCount={0} />)
+    await click(r.container.querySelector<HTMLButtonElement>('button[aria-label="Add a property"]')!)
+    await waitFor(() => [...document.querySelectorAll('[role="menuitem"]')].some((i) => i.textContent?.includes('Stat')), 'Stat in Add')
+    await key(document.activeElement!, 'Escape')
+    await mutateMany([{ entity: 'effect', entityId: 'e2', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 4, position: 1, created_at: 1, deleted_at: null } }])
+    await waitFor(() => r.container.querySelector('[data-fact="effects"]')?.textContent?.includes('+4 Energy') ?? false, 'the Effects fact')
+    await r.unmount()
   })
 
   it('a viewer sees the effects without a control', async () => {
