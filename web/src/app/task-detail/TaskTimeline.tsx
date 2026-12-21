@@ -177,9 +177,10 @@ export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, pag
     if (asked) show(asked)
   }, [task.id, show])
   useEffect(() => onTaskDialog((id, which) => {
-    if (id !== shownId.current) return
+    if (id !== shownId.current) return false
     takeTaskDialog(id)
     show(which)
+    return true
   }), [show])
   // No Time entries while the current workspace has Time tracking off (workspace-feature-switches D4).
   useEffect(() => { if (!tracking && dialog?.which === 'time') setDialog(null) }, [tracking, dialog])

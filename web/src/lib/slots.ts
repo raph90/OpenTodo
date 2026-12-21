@@ -6,6 +6,7 @@
 // ordinary task due on the slot's day without a time.
 import { useMemo } from 'react'
 import type { ProposedChange } from './assistantTypes'
+import type { SlotHabit } from './calendarDays'
 import { DAY_MINUTES, SLOT_MINUTES } from './calendar'
 import { db, type AssistantUndo } from './db'
 import { formatMinutes } from './duration'
@@ -151,9 +152,16 @@ export function slotCapacity(views: readonly SlotView[] | undefined): { extra: n
 }
 
 /** "2 of 5 done", or "50m in 45m" when the estimates exceed the length (design D6). */
-export function slotCount(view: SlotView): string {
+export function slotCount(view: SlotView, habits?: readonly SlotHabit[]): string {
   if (view.overfull) return t('{estimate} in {length}', { estimate: formatMinutes(view.estimate), length: formatMinutes(view.end - view.start) })
-  return t('{done} of {total} done', { done: view.done.length + view.instances.done, total: view.open.length + view.done.length + view.instances.total })
+  // The habits drawn in the slot (fork: habits-in-slots) are the ones it counts, each once; without them, its stored instances.
+  const habit = habits ? { done: habits.filter(slotHabitDone).length, total: habits.length } : view.instances
+  return t('{done} of {total} done', { done: view.done.length + habit.done, total: view.open.length + view.done.length + habit.total })
+}
+
+/** A habit in a slot is done once checked in (a skip is not done). */
+export function slotHabitDone(h: SlotHabit): boolean {
+  return h.kind === 'projection' ? !!h.projection.done : !!h.task.completed_at && !h.task.skipped
 }
 
 /** The slot of `date` whose time holds `minutes` (a placement's start, design D7), or null. */
@@ -380,6 +388,22 @@ export async function editSlot(slot: Slot, patch: { title?: string; color?: stri
   if (patch.color !== undefined && patch.color !== slot.color) clean.color = patch.color
   if (!Object.keys(clean).length) return { entry: null, label: '' }
   return run({ changes: [{ entity: 'slot', entityId: slot.id, patch: clean }], label: t('Slot changed') })
+}
+
+// Note saves of one slot, one after another (fork: slot-dialog): each compares with the note the
+// one before it stored, so a clear typed before the live note caught up is never taken for no change.
+const noteSaves = new Map<string, Promise<unknown>>()
+
+/** Saves a slot's note after the slot's earlier note saves, against the stored note. */
+export function saveSlotNote(id: string, note: string): Promise<SlotResult> {
+  const next = (noteSaves.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const slot = await db.slots.get(id)
+    if (!slot || slot.deleted_at) throw new Error(t('This slot is gone.'))
+    return editSlot(slot, { note })
+  })
+  noteSaves.set(id, next)
+  void next.catch(() => {}).finally(() => { if (noteSaves.get(id) === next) noteSaves.delete(id) })
+  return next
 }
 
 /** Deletes a slot (a tombstone) as one undoable batch; its tasks keep their date without a time. */

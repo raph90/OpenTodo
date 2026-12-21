@@ -93,7 +93,7 @@ describe('Version history (task-panel-timeline D4)', () => {
     expect(history.label).toBe('Version history of “Write the report”')
     const { onTaskDialog } = await import('../task-detail/taskDialogs')
     const asked: string[] = []
-    const stop = onTaskDialog((id, dialog) => asked.push(`${id}:${dialog}`))
+    const stop = onTaskDialog((id, dialog) => { asked.push(`${id}:${dialog}`); return true })
     await history.run()
     stop()
     expect(asked).toEqual(['t1:history'])

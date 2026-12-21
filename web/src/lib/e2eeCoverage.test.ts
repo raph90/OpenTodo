@@ -60,7 +60,7 @@ import { encryptValue, isEnvelope, ITERATION_LIMITS } from './crypto'
 import { db, getMeta, setMeta, tableOf, useDatabase } from './db'
 import { currentKey, disableEncryption, enableEncryption, loadEncryptionState } from './e2ee'
 import { CONTENT_PREFIXES } from './e2eeEnvelope'
-import { catchUpEncryption, MIGRATION_ORDER, startMigration } from './e2eeSync'
+import { catchUpEncryption, LATE_FIELDS, MIGRATION_COVERAGE, MIGRATION_ORDER, startMigration } from './e2eeSync'
 import { mutate, resetDeviceId } from './ops'
 import { syncNow } from './sync'
 import { ENTITIES } from './types'
@@ -223,7 +223,7 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     await mutate('task', 't1', { title: 'Appointment' })
     await mutate('objective', 'ob1', { title: 'Leave the job' })
     // The older app had no catch-up: keep this exchange from running it.
-    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    await setMeta('e2ee.covered', [...MIGRATION_COVERAGE])
     await syncNow()
     expect(await db.outbox.count()).toBe(0)
     await setMeta('e2ee.covered', ['project', 'label', 'section', 'view', 'field', 'task', 'comment', 'attachment', 'objective'])
@@ -239,13 +239,30 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     const sent = server.calls.slice(mark).flatMap((c) => c.ops)
     // Values already ciphertext (the task, the objective) are not re-written.
     expect(sent.filter((o) => o.entity === 'task' || o.entity === 'objective')).toEqual([])
-    expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_ORDER])
+    expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_COVERAGE])
     // Idempotent: nothing more is written.
     const after = server.calls.length
     await syncNow()
     await syncNow()
     expect(server.calls.slice(after).flatMap((c) => c.ops)).toEqual([])
     expect(await catchUpEncryption()).toBe(false)
+  })
+
+  it("encrypts a content field added to a kind an older run covered (a slot's note)", async () => {
+    expect(LATE_FIELDS).toContain('slot.note')
+    await on('A')
+    await mutate('slot', 's2', { title: 'Admin', note: 'Ring the solicitor', created_at: 1, deleted_at: null })
+    await syncNow()
+    await enableEncryption(PASS, FAST)
+    // The older client knew `slot` but not its note: its run left the note in plaintext and recorded the kind.
+    await setMeta('e2ee.covered', [...MIGRATION_COVERAGE])
+    await syncNow()
+    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    expect(isEnvelope(current('slot', 's2', 'note'))).toBe(false)
+    await syncNow()
+    await syncNow()
+    expect(isEnvelope(current('slot', 's2', 'note'))).toBe(true)
+    expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_COVERAGE])
   })
 
   it('waits while the device is locked and runs after unlocking', async () => {
@@ -264,7 +281,7 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     await enabledWithOldJob()
     await db.memberships.put({ projectId: 'shared1', role: 'owner', ownerId: ME, members: [] })
     await mutate('note', 'ns', { title: 'Team note', project_id: 'shared1', position: 1, created_at: 1, deleted_at: null })
-    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    await setMeta('e2ee.covered', [...MIGRATION_COVERAGE])
     await syncNow()
     // The older app encrypted the shared note's title: the other members could not read it.
     const key = (await currentKey())!

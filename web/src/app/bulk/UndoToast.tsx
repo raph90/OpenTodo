@@ -26,7 +26,7 @@ const stepName = (label: string) => label.trim().replace(/[.!?。！？]+$/u, ''
  * when the batch recorded one ("Undone: 3 tasks completed."), else how much it restored,
  * then anything it kept because it changed again since.
  */
-function stepMessage(r: UndoResult, redo: boolean): string {
+export function stepMessage(r: UndoResult, redo: boolean): string {
   const base = r.label
     ? (redo ? t('Redone: {step}.', { step: stepName(r.label) }) : t('Undone: {step}.', { step: stepName(r.label) }))
     : r.restored === 1 && r.skipped.length === 0

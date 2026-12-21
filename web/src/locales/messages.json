@@ -22421,6 +22421,9 @@
   "This site may show notifications.": [
     "web/src/lib/push.ts"
   ],
+  "This slot is gone.": [
+    "web/src/lib/slots.ts"
+  ],
   "This starter is not in this version.": [
     "web/src/app/routines/Starters.tsx"
   ],

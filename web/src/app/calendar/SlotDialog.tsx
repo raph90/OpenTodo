@@ -7,14 +7,15 @@ import { composing } from '../../lib/composeKey'
 import { t } from '../../lib/i18n'
 import { lazy } from '../../lib/lazy'
 import { useMe } from '../../lib/sharing'
-import { editSlot, MAX_SLOT_NOTE, reorderSlot, slotCount, slotName, type SlotView } from '../../lib/slots'
+import { MAX_SLOT_NOTE, saveSlotNote, reorderSlot, slotCount, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
 import type { SlotHabit } from '../../lib/calendarDays'
 import type { Task } from '../../lib/types'
 import { undoBatch } from '../../lib/undo'
 import { Button, Dialog, ErrorText, Icon, MoveHandle, Textarea } from '../../ui'
 import { act } from '../actionError'
 import { BulkActionsMenu } from '../bulk/BulkActions'
-import { bulkToast, showUndoToast, useBulkToast } from '../bulk/toastStore'
+import { bulkToast, showUndoToast, updateBulkToast, useBulkToast } from '../bulk/toastStore'
+import { stepMessage } from '../bulk/UndoToast'
 import { useTaskDetailData } from '../PanelHost'
 import { formatTime } from './grid'
 import { openProjection } from './projections'
@@ -54,12 +55,19 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // open (a reorder, the note, a bulk action) is kept here until the next one or its Undo.
   const [handled, setHandled] = useState(() => bulkToast()?.key ?? 0)
   const toast = useBulkToast()
-  const [undo, setUndo] = useState<{ label: string; id: string; key: number } | null>(null)
+  // A message without Undo (an error, a result) shows here too, without the button.
+  const [undo, setUndo] = useState<{ label: string; id: string | null; key: number } | null>(null)
   useEffect(() => {
     if (!toast || toast.key <= handled) return
     setHandled(toast.key)
-    if (toast.undoId) setUndo({ label: toast.label, id: toast.undoId, key: toast.key })
+    setUndo({ label: toast.label, id: toast.undoId ?? null, key: toast.key })
   }, [toast, handled])
+  // Undo here says what it did, as the page's toast does, and settles that toast if it is still this offer's.
+  const undoHere = async (offer: { id: string; key: number }) => {
+    const message = stepMessage(await undoBatch(offer.id), false)
+    if (bulkToast()?.key === offer.key) updateBulkToast({ undoId: null, result: message })
+    setUndo((u) => (u?.key === offer.key ? { label: message, id: null, key: offer.key } : u))
+  }
   const me = useMe()
   const { projects, labelMap, readOnly } = useTaskDetailData()
   const shownTask = rows.find((x) => x.id === shown)
@@ -71,12 +79,13 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   const [noteError, setNoteError] = useState<string | null>(null)
   const pending = useRef<Promise<boolean> | null>(null)
   const saveNote = (): Promise<boolean> => {
-    if (draft === null || draft.trim() === live) { setDraft(null); return pending.current ?? Promise.resolve(true) }
+    // Against the note last sent, not the live one: a clear typed before the live note caught up still saves.
+    if (draft === null || draft.trim() === (saving ?? live).trim()) { setDraft(null); return pending.current ?? Promise.resolve(true) }
     const text = draft
     setDraft(null)
     setSaving(text)
     setNoteError(null)
-    const p = editSlot(view.slot, { note: text }).then((r) => {
+    const p = saveSlotNote(view.slot.id, text).then((r) => {
       if (r.error) throw new Error(r.error)
       if (r.entry) showUndoToast(r.label, r.entry.id)
       return true
@@ -89,7 +98,17 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
     pending.current = p
     return p
   }
-  const close = (then?: () => void) => { void saveNote().then((ok) => { if (ok) { onClose(); then?.() } }) }
+  // Back (Android) has used up the dialog's history entry by the time a failed save keeps it open:
+  // the dialog mounts again for a new one, so the next Back still closes it, not the calendar.
+  const [backKey, setBackKey] = useState(0)
+  const backMark = useRef(0)
+  useEffect(() => { backMark.current = (history.state as { overlay?: number } | null)?.overlay ?? 0 }, [backKey])
+  const close = (then?: () => void) => {
+    void saveNote().then((ok) => {
+      if (ok) { onClose(); then?.(); return }
+      if (backMark.current > ((history.state as { overlay?: number } | null)?.overlay ?? 0)) setBackKey((k) => k + 1)
+    })
+  }
   const reorder = (order: string[]) => { if (order.some((id, i) => id !== ids[i])) void runSlot(reorderSlot(view.slot.id, order)) }
   const step = (id: string, delta: -1 | 1) => {
     const i = ids.indexOf(id), j = i + delta
@@ -121,12 +140,12 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // A related task outside the slot (a subtask, the parent) opens as the calendar opens tasks.
   const open = (id: string) => { if (ids.includes(id)) setShown(id); else close(() => onOpenTask(id)) }
   return (
-    <Dialog title={name} onClose={() => close()} size="xl" data-slot-dialog={view.slot.id}>
+    <Dialog key={backKey} title={name} onClose={() => close()} size="xl" data-slot-dialog={view.slot.id}>
       {/* The calendar's own pointer and double-click handlers stay outside (the dialog is a portal of the slot). */}
       <div className="grid gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <div className="min-w-0 space-y-3">
           <p className="text-meta text-muted tabular-nums">
-            {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view)}</span>
+            {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view, habits)}</span>
           </p>
           <Textarea value={draft ?? saving ?? live} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
             onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveNote()} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
@@ -134,12 +153,12 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
           {undo && (
             <div className="flex items-center gap-2 text-meta" key={undo.key}>
               <span role="status" className="min-w-0 flex-1 truncate text-muted">{undo.label}</span>
-              <Button size="sm" variant="secondary" data-slot-dialog-undo onClick={() => act(undoBatch(undo.id).then(() => setUndo(null)))}>{t('Undo')}</Button>
+              {undo.id && <Button size="sm" variant="secondary" data-slot-dialog-undo onClick={() => act(undoHere({ id: undo.id!, key: undo.key }))}>{t('Undo')}</Button>}
             </div>
           )}
           {picked.length > 0 && (
             <div className="flex items-center gap-2" data-slot-bulk>
-              <BulkActionsMenu ids={picked} namedByContent triggerClassName="inline-flex min-h-8 items-center rounded-control border border-default px-2 text-meta text-default hover:bg-hover"
+              <BulkActionsMenu ids={picked} namedByContent noSchedule triggerClassName="inline-flex min-h-8 items-center rounded-control border border-default px-2 text-meta text-default hover:bg-hover"
                 trigger={t('{n, plural, one {Edit # task} other {Edit # tasks}}', { n: picked.length })} />
               <Button size="sm" variant="ghost" onClick={() => setTicked(new Set())}>{t('Clear')}</Button>
             </div>
@@ -170,7 +189,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
               {habits.map((h) => {
                 const p = h.kind === 'projection' ? h.projection : null
                 const task = h.kind === 'task' ? h.task : null
-                const done = p ? !!p.done : !!task?.completed_at && !task.skipped
+                const done = slotHabitDone(h)
                 const title = (p ? p.title : task?.title) || t('Untitled')
                 return (
                   <li key={h.id} data-slot-dialog-habit={h.id} className="flex min-h-8 items-center gap-1.5 rounded-control px-1 hover:bg-hover">

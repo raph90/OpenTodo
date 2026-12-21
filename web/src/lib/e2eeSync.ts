@@ -422,7 +422,16 @@ export const MIGRATION_ORDER: readonly Entity[] = [
   'project', 'label', 'section', 'view', 'field', 'task', 'comment', 'attachment', 'objective',
   'note', 'time_entry', 'rule', 'frame', 'slot', 'place', 'review', 'memory', 'user_prefs', 'form', 'goal', 'goal_metric_entry', 'measure', 'stat', 'habit_tally',
 ]
-/** The kinds the last complete run of the job on this device covered (catchUpEncryption). */
+/**
+ * Content fields added to a kind the job already covered (`entity.field`): a run that recorded
+ * only the kind predates them, so it does not cover them (fork: slot-dialog). A new content
+ * field of a kind in MIGRATION_ORDER goes here, or accounts that already encrypt keep its
+ * existing values in plaintext.
+ */
+export const LATE_FIELDS: readonly string[] = ['slot.note']
+/** What a complete run covers: every kind, and every late field by name. */
+export const MIGRATION_COVERAGE: readonly string[] = [...MIGRATION_ORDER, ...LATE_FIELDS]
+/** What the last complete run of the job on this device covered (catchUpEncryption). */
 const K_COVERED = 'e2ee.covered'
 /** The content fields a link attachment carries; the server fixes url and mime at creation. */
 const LINK_FIELDS = ['task_id', 'author_id', 'comment_id', 'name', 'mime', 'size', 'sha256', 'url', 'encrypted', 'created_at']
@@ -575,7 +584,7 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
   }
   await db.transaction('rw', db.meta, async () => {
     await db.meta.delete(K_MIGRATION)
-    await db.meta.put({ key: K_COVERED, value: [...MIGRATION_ORDER] })
+    await db.meta.put({ key: K_COVERED, value: [...MIGRATION_COVERAGE] })
   })
   publishEncryption({ migration: null })
   return true
@@ -597,7 +606,7 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
  */
 export async function catchUpEncryption(): Promise<boolean> {
   const covered = await getMeta<string[] | null>(K_COVERED, null)
-  if (covered && MIGRATION_ORDER.every((e) => covered.includes(e))) return false
+  if (covered && MIGRATION_COVERAGE.every((e) => covered.includes(e))) return false
   if (await getMeta<MigrationState | null>(K_MIGRATION, null)) return false
   if (!(await currentKey())) return false
   let mode: MigrationState['mode']

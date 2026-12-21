@@ -73,7 +73,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
   const more = total - fitsAll
   const name = slotName(view.slot)
   const times = `${formatTime(view.start)}–${formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)}`
-  const count = slotCount(view)
+  const count = slotCount(view, habits)
 
   const focusRow = (i: number) => {
     const els = rowsRef.current?.querySelectorAll<HTMLElement>('[data-slot-row]')

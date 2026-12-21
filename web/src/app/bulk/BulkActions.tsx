@@ -465,8 +465,10 @@ function useBulkData(ids: readonly string[]): Data {
  * The Actions menu for `ids`. `startPicker` opens it straight into a picker
  * ("labels" for `L`, "assign" for Shift+A on a selection).
  */
-export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClassName, triggerProps, startPicker = null, anchor, namedByContent, editTitle, openDetails, showDetails, expandedId }: RowMenuItems & {
+export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClassName, triggerProps, startPicker = null, anchor, namedByContent, editTitle, openDetails, showDetails, expandedId, noSchedule }: RowMenuItems & {
   ids: readonly string[]
+  /** No touch Schedule… shortcut: where no row schedule sheet is mounted (the slot dialog); Date › Pick a date… still schedules. */
+  noSchedule?: boolean
   /** A text trigger that names itself ("Edit 2 tasks"): no aria-label over it. */
   namedByContent?: boolean
   open?: boolean
@@ -502,14 +504,14 @@ export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClass
       })
     },
     pickDate: () => bulkDialog.set({ kind: 'date', ids }),
-    schedule: touch && ids.length === 1 ? () => openRowSchedule(ids[0]) : undefined,
+    schedule: touch && !noSchedule && ids.length === 1 ? () => openRowSchedule(ids[0]) : undefined,
     editTitle,
     openDetails,
     showDetails,
     expandedId,
     reorder,
     why,
-  }, besideRow), [ids, data, besideRow, touch, reorder, why, editTitle, openDetails, showDetails, expandedId])
+  }, besideRow), [ids, data, besideRow, touch, noSchedule, reorder, why, editTitle, openDetails, showDetails, expandedId])
   // One task on a phone: the sheet is named and headed by the task, not by "1 task" (phone-delight D4).
   const preview = useContext(RowPreviewContext)
   const only = preview && ids.length === 1 && data.tasks.length === 1 ? data.tasks[0] : null
