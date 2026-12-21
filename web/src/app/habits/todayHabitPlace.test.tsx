@@ -2,6 +2,7 @@
 // Placing a habit from its Today card (OpenSpec change today-habit-deck, tasks 3.1, 3.3, 3.4):
 // a lift dropped on Today's list asks "When?" at the part's first hour, Done places the next
 // unplaced time with Undo and Every day at…; a drop off the list, a viewer's card, nothing.
+import { touchHabit } from '../../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -121,6 +122,7 @@ describe('placing from a card (3.1, 3.3, 3.4)', () => {
     const read = await habit('Read', {}, '08:00')
     const r = await shell()
     await waitFor(() => card(read)?.dataset.toPlace === '1', 'the card')
+    touchHabit(read)
     await act(async () => { await completeTask(read, { today: TODAY }) })
     await waitFor(() => !!card(read) && card(read)!.dataset.toPlace === undefined, 'kept, nothing to place')
     await r.unmount()

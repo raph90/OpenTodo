@@ -2,6 +2,8 @@
 // The Habits screen, the Today strip, the form and Habits off (OpenSpec change
 // habits-home, tasks 3.2, 4.1, 4.4, 5.1, 6.1, 6.2, 7.1, 8.1), habits-polish, and
 // today-habits-cards (Today's habits as cards).
+import { pickDay } from './habitUndo'
+import { touchHabit } from '../../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
@@ -99,7 +101,8 @@ describe('the Habits screen', () => {
     const walk = await habit('Walk', 'every day', '2026-11-11')
     const r = await render(<HabitsScreen />)
     await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`), 'the rows')
-    // Kept while the screen is open, the row stays in place (fork: habits-done-today).
+    // Kept here while the screen is open, the row stays in place (fork: habits-done-today).
+    touchHabit(walk)
     await completeTask(walk, { today: '2026-11-11' })
     await waitFor(() => !!document.querySelector(`[data-habit-row="${read}"]`) && !!document.querySelector(`[data-habit-row="${walk}"] [data-check-in][data-kept]`), 'the rows')
     const trigger = document.querySelector<HTMLElement>(`[data-habit-row="${read}"] button[aria-label="More ways to check in Read"]`)!
@@ -109,6 +112,47 @@ describe('the Habits screen', () => {
     expect(classes).toEqual(expect.arrayContaining(['opacity-0', 'pointer-coarse:opacity-100', 'group-hover:opacity-100', 'group-focus-within:opacity-100', 'focus:opacity-100']))
     // A row kept today offers no other way, so it has no control to show.
     expect(document.querySelector(`[data-habit-row="${walk}"] button[aria-label^="More ways to check in"]`)).toBeNull()
+    await r.unmount()
+  })
+
+  it('a habit kept on another device while the screen is open moves to Done today at once (fork: habits-done-today)', async () => {
+    const read = await habit('Read', 'every day', '2026-11-11')
+    const walk = await habit('Walk', 'every day', '2026-11-11')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`), 'the rows')
+    // Synced in: nothing on this device checked it in.
+    await completeTask(walk, { today: '2026-11-11' })
+    await waitFor(() => !!document.querySelector('[data-habit-group="done"]'), 'the Done today group')
+    expect(document.querySelector(`[data-habit-row="${walk}"]`)).toBeNull()
+    expect(document.querySelector(`[data-habit-row="${read}"]`)).not.toBeNull()
+    await r.unmount()
+  })
+
+  it("a habit checked in by an activity logged here with its chip stays in place (fork: habits-synced-settle)", async () => {
+    const { createActivity } = await import('../../lib/activityActions')
+    const { mutateMany } = await import('../../lib/ops')
+    const walk = await habit('Walk', 'every day', '2026-11-11')
+    await habit('Read', 'every day', '2026-11-11')
+    const steps = await createActivity({ title: 'Steps', serving: 1, unit: '' })
+    await mutateMany([{ entity: 'effect', entityId: 'link', patch: { source_kind: 'habit', source_id: walk, target_kind: 'activity', target_id: steps, trigger: 'check_in', created_at: 1 } }])
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`) && !!document.querySelector('[data-activity-log]'), 'the rows and the chip')
+    await click(document.querySelector<HTMLElement>('[data-activity-log]')!)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"] [data-check-in][data-kept]`), 'kept by the activity')
+    expect(document.querySelector('[data-habit-group="done"]')).toBeNull()
+    await r.unmount()
+  })
+
+  it('a habit whose earlier day was set here still moves when today is kept on another device', async () => {
+    const walk = await habit('Walk', 'every day', '2026-11-11')
+    await habit('Read', 'every day', '2026-11-11')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`), 'the rows')
+    await pickDay(walk, '2026-11-10', 'done')
+    await waitFor(() => document.querySelector<HTMLElement>(`[data-habit-row="${walk}"] [data-day="2026-11-10"]`)?.dataset.state === 'done', 'yesterday set')
+    await completeTask(walk, { today: '2026-11-11' })
+    await waitFor(() => !!document.querySelector('[data-habit-group="done"]'), 'the Done today group')
+    expect(document.querySelector(`[data-habit-row="${walk}"]`)).toBeNull()
     await r.unmount()
   })
 
@@ -250,7 +294,8 @@ describe('the Today strip', () => {
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     await waitFor(() => !!document.querySelector(`[data-strip-chip="${water}"]`) && !!document.querySelector(`[data-strip-chip="${read}"]`), 'the cards')
     const card = (id: string) => document.querySelector<HTMLElement>(`[data-strip-chip="${id}"]`)!
-    // Kept while Today is open, the card stays, tinted (fork: habits-done-today).
+    // Kept here while Today is open, the card stays, tinted (fork: habits-done-today).
+    touchHabit(read)
     await completeTask(read, { today: '2026-11-11' })
     await waitFor(() => card(read).hasAttribute('data-kept-card'), 'kept')
     expect(card(read).hasAttribute('data-kept-card')).toBe(true)
