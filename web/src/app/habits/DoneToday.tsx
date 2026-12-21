@@ -8,6 +8,7 @@ import type { Task } from '../../lib/types'
 import type { HabitGroup } from './useHabitsModel'
 import { resettable } from '../../lib/moduleState'
 import { ListGroupHeader } from '../../ui'
+import { touchMark, touchedSince } from '../../lib/habitTouched'
 
 /** Whether `series` was kept (also its tiny version), skipped or failed today: settled for the day. */
 export function doneToday(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): boolean {
@@ -25,15 +26,16 @@ const openNow = { done: false, settled: false }
 resettable('habits.doneTodayOpen', () => { openNow.done = false; openNow.settled = false })
 
 /**
- * The ids seen not done while this view is open: one checked in or skipped here stays in place
- * (its note line, number and take-back with it) until the view opens again.
+ * The ids seen not done while this view is open and since checked in, skipped or set here: such
+ * a one stays in place (its note line, number and take-back with it) until the view opens again.
+ * One settled on another device and synced in moves to its group at once.
  */
 export function useSeenOpen(open: readonly string[], visit: unknown = null): ReadonlySet<string> {
-  const [state, setState] = useState<{ visit: unknown; seen: ReadonlySet<string> }>(() => ({ visit, seen: new Set(open) }))
+  const [state, setState] = useState<{ visit: unknown; seen: ReadonlySet<string>; mark: number }>(() => ({ visit, seen: new Set(open), mark: touchMark() }))
   // A new visit (back from a habit's page, say) starts from what is open now.
   let current = state
   if (state.visit !== visit) {
-    current = { visit, seen: new Set(open) }
+    current = { visit, seen: new Set(open), mark: touchMark() }
     setState(current)
   }
   const key = open.join()
@@ -41,7 +43,11 @@ export function useSeenOpen(open: readonly string[], visit: unknown = null): Rea
     setState((was) => (open.every((id) => was.seen.has(id)) ? was : { ...was, seen: new Set([...was.seen, ...open]) }))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names the list
   }, [key])
-  return current.seen
+  // Read on every render: the write that settles a habit here renders the list again.
+  const kept = [...current.seen].filter((id) => touchedSince(id, current.mark))
+  const keptKey = kept.join()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `keptKey` names the set
+  return useMemo(() => new Set(kept), [keptKey])
 }
 
 /** A folded group of the habits settled today: Done today, or Skipped / Failed with `kind` settled. */
@@ -66,7 +72,8 @@ type Groups = readonly { g: HabitGroup; items: readonly Task[] }[]
  */
 export function useDoneSplit(groups: Groups, open: readonly Task[], rowsOf: (t: Task) => readonly Task[], today: string, opts: HabitOptions | undefined, visit: unknown): { groups: Groups; done: readonly Task[]; settled: readonly Task[] } {
   const doneIds = useMemo(() => new Set(open.filter((x) => doneToday(x, rowsOf(x), today, opts)).map((x) => x.id)), [open, rowsOf, today, opts])
-  const seen = useSeenOpen(useMemo(() => open.filter((x) => !doneIds.has(x.id)).map((x) => x.id), [open, doneIds]), visit)
+  // A new day starts a new visit: a habit settled here yesterday does not hold today's synced one in place.
+  const seen = useSeenOpen(useMemo(() => open.filter((x) => !doneIds.has(x.id)).map((x) => x.id), [open, doneIds]), `${String(visit)}@${today}`)
   return useMemo(() => {
     const isDone = (x: Task) => doneIds.has(x.id) && !seen.has(x.id)
     return {
