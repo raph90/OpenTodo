@@ -64,6 +64,8 @@ export interface TaskDetailProps {
   onToggleComplete?: (task: Task) => void
   /** `dialog`: inside the centred dialog's frame (task-dialog), which owns the motion, focus and the page's inertness. */
   variant?: 'panel' | 'dialog'
+  /** Runs a move to another screen (a breadcrumb, Expand): a host with unsaved work closes first. */
+  onLeave?: (go: () => void) => void
 }
 
 /** The panel; in All workspaces, under its task's own workspace's feature switches (all-workspaces D5). */
@@ -71,7 +73,7 @@ export function TaskDetail(props: TaskDetailProps) {
   return <FeatureScopeProvider value={useWorkspaceIdOfTask(props.taskId)}><TaskDetailBody {...props} /></FeatureScopeProvider>
 }
 
-function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, onDismiss, onOpen, onToggleComplete, readOnly: viewer = false, entering = false, variant = 'panel' }: TaskDetailProps) {
+function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, onDismiss, onOpen, onToggleComplete, readOnly: viewer = false, entering = false, variant = 'panel', onLeave = (go) => go() }: TaskDetailProps) {
   const docked = variant === 'panel'
   const panel = useRef<HTMLElement>(null)
   const m = useTaskDetail({ taskId, initial, readOnly: viewer, projects, labelMap, onClose, onOpen, onToggleComplete, scope: panel })
@@ -134,8 +136,8 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
           <div className="px-2">
             <TaskPath compact
               project={project
-                ? { label: project.name, onClick: () => navigate({ view: 'project', id: project.id }), mark: <ProjectMark project={project} /> }
-                : { label: t('Inbox'), onClick: () => navigate({ view: 'inbox' }) }}
+                ? { label: project.name, onClick: () => onLeave(() => navigate({ view: 'project', id: project.id })), mark: <ProjectMark project={project} /> }
+                : { label: t('Inbox'), onClick: () => onLeave(() => navigate({ view: 'inbox' })) }}
               parents={m.parents.map((p) => ({ id: p.id, title: p.title }))}
               current={task.title || t('Untitled')}
               onOpen={open}
@@ -151,7 +153,7 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
         {!locked && !task.completed_at && !task.deleted_at && (
           <IconButton icon="clock" label={t('Start focus')} onClick={() => act(startFocusOn(task.id))} data-panel-focus className="touch-target" />
         )}
-        <TaskActionsMenu m={m} page={false} readOnly={locked} onOpen={onOpen} />
+        <TaskActionsMenu m={m} page={false} readOnly={locked} onOpen={onOpen} onLeave={onLeave} />
         <IconButton icon="x" label={t('Close')} onClick={onDismiss ?? onClose} data-overlay-close className="touch-target" />
         </span>
         </div>

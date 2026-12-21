@@ -28,8 +28,8 @@ import { duplicateTask } from '../../lib/duplicate'
  */
 export interface TaskMenuStep { position: string; hasPrev: boolean; hasNext: boolean; onStep: (step: 1 | -1) => void; arrows: boolean; onArrows: (on: boolean) => void }
 
-export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }: {
-  m: TaskDetailModel; page: boolean; readOnly: boolean; onOpen?: (id: string) => void; step?: TaskMenuStep; projectLink?: TaskPathCrumb
+export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink, onLeave = (go) => go() }: {
+  m: TaskDetailModel; page: boolean; readOnly: boolean; onOpen?: (id: string) => void; step?: TaskMenuStep; projectLink?: TaskPathCrumb; onLeave?: (go: () => void) => void
 }) {
   const { task, parent, series } = m
   const connected = useConnected('task', task?.id)
@@ -46,7 +46,7 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }
       {step && <MenuItem label={t('Arrows in the bar')} checked={step.arrows} description={step.arrows ? step.position : undefined} onSelect={() => step.onArrows(!step.arrows)} data-task-bar-arrows />}
       <MenuItem label={t('Copy link')} icon="link" onSelect={m.copyLink} />
       <MenuItem label={t('Help')} icon="circle-help" description={t('The guide to the task page')} onSelect={() => openHelp('task-panel')} />
-      {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => navigate({ view: 'task', id: task.id })} />}
+      {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => onLeave(() => navigate({ view: 'task', id: task.id }))} />}
       {/* What links with the task (notes-graph D3), offered while something does. */}
       {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id)} data-show-connections />}
       {projectLink && <MenuItem label={t('Open project')} icon="folder" description={projectLink.label} onSelect={() => {

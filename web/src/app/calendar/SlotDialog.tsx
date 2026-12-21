@@ -111,9 +111,13 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   const [backKey, setBackKey] = useState(0)
   const backMark = useRef(0)
   useEffect(() => { backMark.current = (history.state as { overlay?: number } | null)?.overlay ?? 0 }, [backKey])
+  // While a close waits for its save the note takes no more typing: those keys would go with the dialog.
+  const [closing, setClosing] = useState(false)
   const close = (then?: () => void) => {
+    setClosing(true)
     void saveNote().then((ok) => {
       if (ok) { onClose(); then?.(); return }
+      setClosing(false)
       if (backMark.current > ((history.state as { overlay?: number } | null)?.overlay ?? 0)) setBackKey((k) => k + 1)
     })
   }
@@ -155,7 +159,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
           <p className="text-meta text-muted tabular-nums">
             {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view, habits)}</span>
           </p>
-          <Textarea value={draft ?? saving ?? live} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
+          <Textarea value={draft ?? saving ?? live} readOnly={closing} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
             onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveNote()} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
           {noteError && <ErrorText data-slot-note-error>{noteError}</ErrorText>}
           {undo && (
@@ -216,7 +220,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
         <div className="min-h-64 min-w-0 overflow-hidden rounded-card border border-default" data-slot-dialog-task>
           {shownTask && (
             <TaskDetail key={shownTask.id} taskId={shownTask.id} initial={shownTask} userId={me ?? undefined} readOnly={readOnly(shownTask)}
-              projects={projects} labelMap={labelMap} onClose={() => setShown(null)} onOpen={open} variant="dialog" />
+              projects={projects} labelMap={labelMap} onClose={() => setShown(null)} onOpen={open} onLeave={(go) => close(go)} variant="dialog" />
           )}
         </div>
       </div>
