@@ -1,0 +1,1 @@
+- Short tasks on a zoomed-in calendar are drawn their real length: a 15-minute task no longer looks like 25 minutes.
