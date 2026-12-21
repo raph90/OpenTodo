@@ -8,7 +8,7 @@ import { showUndoToast } from '../bulk/toastStore'
 import { openTaskPanel, SPLIT_QUERY } from '../panel'
 import { usePlanActions, usePlanPanel, type PlanActions } from '../calendar/PlanPanel'
 import { beginDrag } from '../../lib/dnd'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import { getTask, useMembershipMap } from '../../lib/localData'
 import type { Task } from '../../lib/types'
 import { canEditTasks, roleOf } from '../../lib/sharing'
@@ -65,7 +65,8 @@ function focusAfter(id: string): () => void {
 
 export default function TodayPlanHost() {
   usePlanPanel()
-  const tasks = useLiveTasks()
+  // A saved view as the source can list tasks of other workspaces (runView's scope).
+  const tasks = useTasksOfEveryWorkspace()
   const memberMap = useMembershipMap()
   const byId = useMemo(() => new Map((tasks ?? []).map((task) => [task.id, task])), [tasks])
   // Where the list covers Today (below the split width, as tapPlace.tsx), a tap plans.
