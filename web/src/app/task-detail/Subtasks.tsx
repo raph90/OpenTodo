@@ -8,6 +8,7 @@
 // has its add line, each open subtask has a handle that moves it (subtask-panel-order).
 // An open subtask shows its do date and its labels after its title, in the list row's
 // words and tones (subtask-row-facts, GitHub issue #2791).
+import { calendarPlanActions } from '../calendar/planActions'
 import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { createSubtask } from '../../lib/ops'
 import type { Task } from '../../lib/types'
@@ -36,6 +37,8 @@ export interface SubtasksProps {
   items: Task[]
   progress: { done: number; total: number }
   readOnly: boolean
+  /** The docked side panel beside the calendar: open subtasks drag onto it. Never in the modal task dialog, which makes the calendar inert. */
+  calendarDrag?: boolean
   /** The page's bordered block (head, rows, add line) instead of the panel's bare list. */
   boxed?: boolean
   /** The add line under the list (off in an expanded row, row-expand D3). */
@@ -44,7 +47,27 @@ export interface SubtasksProps {
   onOpen?: (id: string) => void
 }
 
-export function Subtasks({ task, items, progress, readOnly, boxed = false, add = true, onToggle, onOpen }: SubtasksProps) {
+
+/**
+ * A floating task panel's scrim covers the calendar (touch tablets): while a subtask is dragged out
+ * of the panel, the scrim lets the drag find the grid below, until the press ends or is cancelled.
+ */
+function scrimThrough(): void {
+  const scrims = [...document.querySelectorAll<HTMLElement>('[data-panel-scrim]')]
+  if (!scrims.length) return
+  for (const el of scrims) el.style.pointerEvents = 'none'
+  const restore = () => {
+    for (const el of scrims) el.style.pointerEvents = ''
+    window.removeEventListener('pointerup', release, true)
+    window.removeEventListener('pointercancel', restore, true)
+  }
+  // On release, after the drop's own pointerup handlers: Month and Plan hit-test the release point
+  // through the scrim. A cancel restores at once.
+  const release = () => { window.setTimeout(restore, 0) }
+  window.addEventListener('pointerup', release, true)
+  window.addEventListener('pointercancel', restore, true)
+}
+export function Subtasks({ task, items, progress, readOnly, boxed = false, add = true, calendarDrag = false, onToggle, onOpen }: SubtasksProps) {
   // 32 px rows (44 px on a coarse pointer), no border, no background of their own.
   const row = `group flex min-h-8 items-center gap-2 rounded-control pointer-coarse:min-h-11 hover:bg-sunken dark:hover:bg-raised ${boxed ? 'mx-1 px-2' : 'px-1'}`
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0
@@ -63,6 +86,7 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
   const today = logicalToday()
   // Two open subtasks or more can change places, where the task itself can still be worked on.
   const order = useSubtaskOrder(task, items)
+  const onCalendar = calendarDrag && !readOnly && calendarPlanActions() !== null
   const movable = add && !readOnly && !task.completed_at && items.filter((c) => !c.completed_at).length > 1
   const setInOrder = async (on: boolean) => {
     const r = await flowUndoable('task', task.id, on ? 'sequential' : '', on ? t('Subtasks one at a time') : t('Subtasks in any order'))
@@ -112,9 +136,18 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
                 {c.completed_at && <Icon name="check" size={10} />}
               </span>
             </button>
-            <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
+            {/* Beside a calendar, an open subtask drags onto a time as the planning list's tasks do. */}
+            {onCalendar && !c.completed_at ? (
+              <span data-drag-id="subtask-to-calendar" className="flex min-w-0 flex-1 cursor-grab select-none" onPointerDown={(e) => { scrimThrough(); calendarPlanActions()?.onPointerDown(e, c.id, 'panel') }}>
+                <button type="button" className={`min-w-0 flex-1 truncate cursor-grab text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
               {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
             </button>
+              </span>
+            ) : (
+              <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
+              {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
+            </button>
+            )}
             {chips.length > 0 && <span className="flex min-w-0 shrink items-center max-md:hidden" data-subtask-labels><LabelChips labels={chips} max={1} /></span>}
             {due && c.due && <ToneText tone={ladderTone(localDueOf(c.due).date, today)} icon="calendar-days" className="shrink-0" data-subtask-due="">{due.label}</ToneText>}
             {own && own.total > 0 && (
