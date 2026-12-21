@@ -45,7 +45,7 @@ Core stats sit at the top. Use the arrow beside a composite to fold or reveal it
 
 **Made of** shows each member's score beside its name. Weights of 3 and 2 give Nutrition and Fitness 60% and 40% of Health. Scores above 100 count as 100; members marked **No reading** sit out.
 
-Tick stats to compare their lines **Over time**. The menu switches between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. Drift shows the effect of fading. Open the stat for its **Breakdown**: a week lists its days, a month its weeks.
+Tick stats to compare their lines **Over time**. The menu switches between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions contributed to the change. A stat's **Day**, **Week** or **Month** sets its chart and **Breakdown**; a composite shows members' changes instead.
 
 ## Assistants, the API and the command line
 

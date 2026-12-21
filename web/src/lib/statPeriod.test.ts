@@ -1,7 +1,8 @@
 // Calendar breakdowns of a stat (fork change stat-breakdown-periods).
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dateParts'
-import { levelOn, periodOf, rangeBreakdown, stepPeriod } from './statPeriod'
+import { levelOn, periodChange, periodOf, rangeBreakdown, stepPeriod } from './statPeriod'
+import { statChart } from './goalChart'
 import type { StatView } from './statViews'
 import type { Effect, Stat } from './types'
 
@@ -151,3 +152,37 @@ describe('rangeBreakdown through layers of shared members', () => {
   })
 })
 
+
+describe('the page period (stat-page-periods)', () => {
+  const levels = [
+    { date: '2026-12-13', level: 50 }, { date: '2026-12-14', level: 52 }, { date: '2026-12-15', level: 49 },
+    { date: '2026-12-16', level: 55 }, { date: '2026-12-17', level: 56 },
+  ]
+  const of = (kind: 'effort' | 'measured', ls: typeof levels, baseline = 50) =>
+    ({ stat: { id: kind, kind, baseline } as Stat, levels: ls, parts: new Map(), effects: [] } as unknown as StatView)
+  const none = new Map<string, StatView>()
+  it('a member\'s change is its level at the end against where it stood before the period', () => {
+    expect(periodChange(of('measured', levels), none, { start: '2026-12-15', end: '2026-12-15' }, '2026-12-17')).toBe(-3)
+    expect(periodChange(of('measured', levels), none, { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBe(6)
+    // A measured stat with no level before the period: from its first level in it.
+    expect(periodChange(of('measured', levels), none, { start: '2026-12-01', end: '2026-12-31' }, '2026-12-17')).toBe(6)
+    expect(periodChange(of('measured', []), none, { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBeNull()
+  })
+  it('an effort stat made in the period starts at its baseline', () => {
+    // Baseline 50, −2 on its first day: the period shows −2, not nothing.
+    expect(periodChange(of('effort', [{ date: '2026-12-15', level: 48 }]), none, { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBe(-2)
+  })
+  it('a period on its first day keeps its own start', () => {
+    const c = statChart([{ date: '2026-12-01', value: 50 }], '2026-12-01', 28, [], { start: '2026-12-01', end: '2026-12-31' })
+    expect([c.start, c.end, c.today]).toEqual(['2026-12-01', '2026-12-02', '2026-12-01'])
+  })
+  it('an earlier period has no today on the chart', () => {
+    const c = statChart(levels.map((l) => ({ date: l.date, value: l.level })), '2026-12-17', 28, [], { start: '2026-12-07', end: '2026-12-13' })
+    expect([c.end, c.today]).toEqual(['2026-12-13', null])
+  })
+  it('the chart spans the chosen period, to today at most', () => {
+    const c = statChart(levels.map((l) => ({ date: l.date, value: l.level })), '2026-12-17', 28, [], { start: '2026-12-14', end: '2026-12-20' })
+    expect([c.start, c.end]).toEqual(['2026-12-14', '2026-12-17'])
+    expect(c.actual.map((p) => p.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'])
+  })
+})

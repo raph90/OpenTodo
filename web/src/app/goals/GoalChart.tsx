@@ -34,6 +34,7 @@ function chartStatus(c: Chart): string {
   if (now === null) parts.push(t('No entries yet'))
   else if (c.mean !== null) parts.push(t('Average {value}', { value: chartValue(c, c.mean) }))
   else if (c.milestone) parts.push(t('Best {value}', { value: chartValue(c, now) }))
+  else if (c.today === null) parts.push(t('{date}: {value}', { date: formatShort(c.end), value: chartValue(c, now) }))
   else parts.push(t('Today {value}', { value: chartValue(c, now) }))
   if (pace !== null && state !== 'reached') parts.push(c.level ? t('target {value}', { value: chartValue(c, pace) }) : t('on pace {value}', { value: chartValue(c, pace) }))
   if (state === 'reached') parts.push(t('target reached'))
@@ -168,7 +169,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
                 style={labelLeftOfToday ? { /* physical: time axis, left to right in the dir=ltr box */ top: `${targetY}%`, right: `calc(${100 - todayX}% + 6px)` } : { top: `${targetY}%` }} data-goal-target-label>{target}</span>
             )}
           </div>
-          <div className="absolute inset-0" role="group" aria-label={t('Progress over time')} onKeyDown={move}>
+          <div className="absolute inset-0" role="group" aria-label={t('Progress over time')} onKeyDown={move} data-goal-axis={`${c.start}/${c.end}`}>
             {c.actual.map((p, i) => {
               const on = active === i
               const shown = dotsAll || i === n - 1 || on
@@ -177,7 +178,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
                   tabIndex={i === cursor ? 0 : -1} aria-label={tip(i)}
                   onFocus={() => { setCursor(i); setActive(i) }} onClick={() => { setCursor(i); setActive(i) }} onBlur={() => setActive(null)}
                   className="touch-target absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"
-                  style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${x(p.date)}%`, top: `${y(p.value)}%` }} data-goal-point={i}>
+                  style={{ /* physical: time axis, left to right in the dir=ltr box */ left: `${x(p.date)}%`, top: `${y(p.value)}%` }} data-goal-point={i} data-goal-date={p.date}>
                   {shown && <span className={`block rounded-full bg-chart-base ring-2 ring-(--ot-surface) ${on || i === n - 1 ? 'size-2.5' : 'size-1.5'}`} />}
                 </button>
               )

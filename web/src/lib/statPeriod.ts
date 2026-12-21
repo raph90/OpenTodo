@@ -77,6 +77,19 @@ interface Memo { breakdowns: Map<string, PeriodBreakdown>; starts: Map<string, n
 const EMPTY: PeriodBreakdown = { parts: [], drift: 0, other: 0, change: 0 }
 
 /**
+ * How far a stat's level moved over a period (stat-page-periods): its level at the end
+ * (today, while the period runs) against where it stood before the period, as
+ * rangeBreakdown reads it (an effort stat made in the period starts at its baseline);
+ * null without a level by the end.
+ */
+export function periodChange(view: StatView, views: ReadonlyMap<string, StatView>, range: PeriodRange, today: string): number | null {
+  const last = range.end < today ? range.end : today
+  const end = levelOn(view.levels, last)
+  if (end === null) return null
+  return end - startLevel(view, views, range, last, new Set(), { breakdowns: new Map(), starts: new Map() })
+}
+
+/**
  * What moved a stat from the end of the day before `start` to the end of `end`
  * (today at the latest): each action's points by source, a member's scaled by its
  * share of a composite's weights, and the drift, adding up to the change.

@@ -5,6 +5,7 @@ import { currentLocale, t } from '../../lib/i18n'
 import { formatMeasure } from '../../lib/measures'
 import { addStatMember, setStatMemberWeight } from '../../lib/statActions'
 import { wouldLoop } from '../../lib/statComposite'
+import { periodChange } from '../../lib/statPeriod'
 import type { Effect } from '../../lib/types'
 import { Button, Input, Select } from '../../ui'
 import { act } from '../actionError'
@@ -13,6 +14,7 @@ import { readSigned } from '../habits/activities/readSigned'
 import { sourceName, type EffectSources } from './StatEffectsEditor'
 import { measureInfo } from './StatMeasure'
 import type { StatView } from './useStatsModel'
+import type { StatPeriod } from './StatBreakdown'
 
 type Props = { view: StatView; sources: EffectSources }
 const signed = (n: number) => new Intl.NumberFormat(currentLocale(), { signDisplay: 'always', maximumFractionDigits: 0 }).format(Math.round(n))
@@ -79,7 +81,7 @@ export function scoreText(level: number | null | undefined) {
   return level == null ? t('No reading') : Math.round(level)
 }
 
-export function Members({ view, stats, sources, effects }: Props & { stats: readonly StatView[]; effects: readonly Effect[] }) {
+export function Members({ view, stats, sources, effects, period, today }: Props & { stats: readonly StatView[]; effects: readonly Effect[]; period?: StatPeriod; today?: string }) {
   const [id, pick] = useState('')
   const [weight, edit] = useState('1')
   const n = readSigned(weight)
@@ -97,6 +99,7 @@ export function Members({ view, stats, sources, effects }: Props & { stats: read
           <span className="truncate">{name}</span>
           <span className="shrink-0 tabular-nums">{scoreText(member?.summary.level)}</span>
         </span>
+        {period && today && <MemberChange member={member} views={byId} period={period} today={today} />}
         <span className="text-muted">{new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 }).format(e.weight! / sum)}</span>
         <Input key={e.weight} className="w-20" aria-label={t('Weight of {name}', { name })} defaultValue={String(e.weight)} inputMode="decimal" onBlur={(event) => {
           const v = readSigned(event.target.value)
@@ -118,4 +121,12 @@ export function Members({ view, stats, sources, effects }: Props & { stats: read
       <Button type="submit" size="sm" disabled={!id || !n || n <= 0}>{t('Add')}</Button>
     </form>
   </section>
+}
+
+/** A member's change over the page's period (stat-page-periods): "+3", "−2", or a dash when it did not move or has no level. */
+function MemberChange({ member, views, period, today }: { member: StatView | undefined; views: ReadonlyMap<string, StatView>; period: StatPeriod; today: string }) {
+  const change = member ? periodChange(member, views, period.range, today) : null
+  const n = change === null ? 0 : Math.round(change)
+  const text = new Intl.NumberFormat(currentLocale(), { signDisplay: 'exceptZero', maximumFractionDigits: 0 }).format(n).replace('-', '−')
+  return <span className={`w-12 shrink-0 text-end tabular-nums ${n > 0 ? 'text-success' : n < 0 ? 'text-danger' : 'text-muted'}`} data-member-change={n}>{change === null || n === 0 ? '–' : text}</span>
 }

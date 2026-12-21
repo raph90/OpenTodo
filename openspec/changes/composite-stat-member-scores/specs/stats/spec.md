@@ -2,9 +2,9 @@
 
 ### Requirement: Composite stat screens
 The stat form SHALL offer Composite as a kind when creating. A composite's page SHALL show:
-- the level, band, change and breakdown;
-- the chart;
-- **Made of** in place of Effects: each member with its current score beside its name, its weight and its share, the weight edited in place, and members added and removed in place.
+- the level, band and change;
+- the period and the chart, as any stat's page;
+- **Made of** in place of Effects and the breakdown: each member with its current score beside its name, its change over the chosen period, its weight and its share, the weight edited in place, and members added and removed in place.
 
 The score SHALL match the level on the member's own page, including its rounding and “No reading” display. It SHALL use local data when offline and match across devices once the same readings and effects have synced for the same date and period.
 
@@ -19,3 +19,7 @@ The score SHALL match the level on the member's own page, including its rounding
 #### Scenario: Missing reading
 - **WHEN** a member has no current reading
 - **THEN** its row shows “No reading” beside its name and keeps its weight and share
+
+#### Scenario: Health's members this week
+- **WHEN** Nutrition lost 2 this week after two Eat chocolate logs and Fitness gained 3, and the owner opens Health on Week
+- **THEN** Made of shows Nutrition −2 and Fitness +3 beside their levels, and the page has no breakdown
