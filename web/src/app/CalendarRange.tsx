@@ -40,8 +40,8 @@ export function CalendarRangeSwitch({ mode, date }: { mode: CalendarRangeMode; d
   // a task later: the closed menu has released its Back entry by then, so this one takes a fresh entry.
   useEffect(() => {
     if (!countRequested || mode !== 'days') return
-    countRequested = false
-    const timer = window.setTimeout(() => setOpen(true), 0)
+    // Consumed when it runs, so StrictMode's cleanup and second setup keep the request.
+    const timer = window.setTimeout(() => { if (!countRequested) return; countRequested = false; setOpen(true) }, 0)
     return () => window.clearTimeout(timer)
   }, [mode])
   const name = mode === 'days' ? t('{n} days', { n: count }) : MODES.find((m) => m.mode === mode)?.label

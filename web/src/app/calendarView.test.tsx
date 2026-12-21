@@ -512,6 +512,15 @@ describe('the range menu (fork: calendar-range-menu)', () => {
     await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field again')
     await r.unmount()
   })
+  it('under StrictMode, choosing Days from Month still opens the count', async () => {
+    const { StrictMode } = await import('react')
+    navigate({ view: 'month', date: '2026-10-14' })
+    const r = await render(<StrictMode><Routed /></StrictMode>)
+    await waitFor(() => !!r.container.querySelector('[data-calendar-range="month"]'), 'Month')
+    await pickRange('Days', r.container)
+    await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field')
+    await r.unmount()
+  })
   it('choosing Days again while shown puts focus back on the count', async () => {
     navigate({ view: 'days', date: '2026-10-14' })
     const r = await render(<Routed />)
