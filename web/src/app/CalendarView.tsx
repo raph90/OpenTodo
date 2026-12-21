@@ -28,7 +28,7 @@ import { CalendarRangeSwitch } from './CalendarRange'
 import { placement as placementSignal } from './signals'
 import { useWide } from '../ui'
 import { setPanelTaskId, usePanelTaskId } from './panel'
-import { DAYS_SHOWN, daysScroll, gridWidth, daysShown, rememberCalendarMode } from '../lib/calendarMode'
+import { DAYS_SHOWN, gridWidth, daysShown, rememberCalendarMode } from '../lib/calendarMode'
 import { useToday, useViewerZone } from './useViews'
 import { NO_TASKS } from '../lib/liveTasks'
 import { useCalendarLiveTasks } from '../lib/allWorkspaces'
@@ -307,7 +307,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   // A task's right-click menu, as in a list (calendar-task-menu); a lifted drag keeps the right-click.
   const taskMenu = useCalendarTaskMenu(useCallback((id: string) => rawMap.has(id), [rawMap]), setOpenId, !!drag)
   const step = (dir: 1 | -1) => goTo(addDaysISO(anchor, span * dir))
-  const swipeHandlers = useSwipeDays(phoneGrid || (mode === 'days' && !wide && !daysScroll(shownDays)), !!drag || !!placing, step) // a Days grid wider than the phone scrolls instead
+  const swipeHandlers = useSwipeDays(phoneGrid || (mode === 'days' && !wide), !!drag || !!placing, step)
   const { color: { hueOf } } = chrome, gestures: AddGestures | undefined = previewing ? undefined : chrome.add
 
   const status = previewing && desktopHead
