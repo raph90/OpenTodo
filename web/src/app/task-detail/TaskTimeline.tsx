@@ -209,6 +209,9 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
   const refocus = useRef(0)
   useEffect(() => () => window.clearTimeout(refocus.current), [])
   const closeDialog = () => {
+    // Escape can unmount a points field before its blur saves the edit (as the stat page's Effects).
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement && field.hasAttribute('data-task-stat-points')) field.blur()
     const trigger = dialog?.trigger
     setDialog(null)
     const root = section.current?.closest('[data-detail-for]')

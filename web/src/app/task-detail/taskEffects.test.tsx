@@ -181,6 +181,31 @@ describe('effects on the task page', () => {
     await view.unmount()
   })
 
+  it('a points edit: Enter keeps focus in the field, Escape saves it, and a daily cap shows', async () => {
+    await setGoalsOn(true)
+    const energy = await createStat({ title: 'Energy' })
+    const id = await createTask({ title: 'Walk' })
+    await mutateMany([{ entity: 'effect', entityId: 'e6', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 5, cap: 2, position: 1, created_at: 1, deleted_at: null } }])
+    const view = await open(id)
+    await waitFor(() => !!line(), 'the line')
+    expect(visibleText(line()!)).toContain('+5 Energy, cap +2')
+    await click(line()!.querySelector<HTMLElement>('[data-part-id], button')!)
+    const points = () => dialog('effects')?.querySelector<HTMLInputElement>('[data-task-stat-points="e6"]') ?? null
+    await waitFor(() => !!points(), 'the points field')
+    expect(dialog('effects')!.querySelector('[data-task-stat-cap]')?.textContent).toContain('cap +2')
+    points()!.focus()
+    await type(points()!, '3')
+    await key(points()!, 'Enter')
+    await waitFor(async () => (await db.effects.get('e6'))?.amount === 3, 'saved by Enter')
+    await flush()
+    expect(document.activeElement).toBe(points())
+    await type(points()!, '4')
+    await key(points()!, 'Escape')
+    await waitFor(() => !dialog('effects'), 'closed')
+    await waitFor(async () => (await db.effects.get('e6'))?.amount === 4, 'saved by Escape')
+    await view.unmount()
+  })
+
   it('under This and following the effects read as text, and Add offers none', async () => {
     await setGoalsOn(true)
     const { render: draw } = await import('../../ui/test-utils')

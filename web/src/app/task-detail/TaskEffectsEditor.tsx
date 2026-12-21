@@ -14,10 +14,13 @@ import { undoBatch } from '../../lib/undo'
 import { readSigned } from '../habits/activities/readSigned'
 import { effectSource, statEffectsOf } from './taskEffects'
 import { TaskActivityPicker } from './TaskActivityPicker'
-import { liveEffortStat, useTaskEffects } from './useTaskEffects'
+import { capText, liveEffortStat, useTaskEffects } from './useTaskEffects'
 
 function PointsCell({ effect }: { effect: Effect }) {
   const [text, setText] = useState(String(effect.amount))
+  // A saved or synced amount shows without remounting the field, so focus stays in it after Enter.
+  const [shown, setShown] = useState(effect.amount)
+  if (shown !== effect.amount) { setShown(effect.amount); setText(String(effect.amount)) }
   const save = () => {
     const n = readSigned(text)
     if (n === null || n === 0) return setText(String(effect.amount))
@@ -61,8 +64,8 @@ function StatEffects({ task }: { task: Task }) {
         <ul className="space-y-1">
           {effects.map((e) => (
             <li key={e.id} className="flex items-center gap-2 text-meta" data-task-stat={e.id}>
-              <PointsCell key={e.amount} effect={e} />
-              <span className="min-w-0 flex-1 truncate text-default">{name(e)}</span>
+              <PointsCell effect={e} />
+              <span className="min-w-0 flex-1 truncate text-default">{name(e)}{e.cap !== null && e.cap !== undefined && <span className="text-muted" data-task-stat-cap>{capText(e)}</span>}</span>
               <Button type="button" size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name: name(e) })} onClick={() => remove(e)} />
             </li>
           ))}
