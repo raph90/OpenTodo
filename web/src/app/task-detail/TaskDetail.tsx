@@ -146,11 +146,14 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
         <div className="flex items-start gap-2 px-4 py-2">
         <TaskHead m={m} readOnly={readOnly} completeLocked={locked} projects={projects} size="panel" />
         {/* Start focus in one tap (focus-everywhere D2): beside the menu, for an open task the user can edit. */}
+        {/* Centred on the title's first line, as the checkbox is, however many lines the title takes. */}
+        <span className="flex h-6 shrink-0 items-center gap-2 self-start" data-panel-actions>
         {!locked && !task.completed_at && !task.deleted_at && (
           <IconButton icon="clock" label={t('Start focus')} onClick={() => act(startFocusOn(task.id))} data-panel-focus className="touch-target" />
         )}
         <TaskActionsMenu m={m} page={false} readOnly={locked} onOpen={onOpen} />
         <IconButton icon="x" label={t('Close')} onClick={onDismiss ?? onClose} data-overlay-close className="touch-target" />
+        </span>
         </div>
       </div>
       {viewer && <ReadOnlyNote />}

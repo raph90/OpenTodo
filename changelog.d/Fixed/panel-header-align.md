@@ -1,0 +1,1 @@
+- The task side panel's Start focus, menu and Close buttons line up with the title's first line again instead of sitting below it.
