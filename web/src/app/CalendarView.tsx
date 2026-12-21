@@ -146,14 +146,14 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const taskMap = useMemo(() => new Map(allTasks.map((task) => [task.id, task])), [allTasks])
   const chrome = useCalendarChrome(allTasks, projects, { projections: true }) // Colour by, the filter, the project scope, adding with the pointer (calendar-clarity)
   const shown = useMemo(() => calendarTasks(allTasks, projects, dates[0], dates[dates.length - 1], showCompleted), [allTasks, projects, dates, showCompleted])
-  const { drawn, hidden, deadlines } = useDrawn(chrome, shown, allTasks, projects, dates[0], dates[dates.length - 1]) // capacity counts `shown`, the grid draws `drawn` (D4)
+  const { drawn, hidden, deadlines: dated } = useDrawn(chrome, shown, allTasks, projects, dates[0], dates[dates.length - 1]) // capacity counts `shown`, the grid draws `drawn` (D4)
 
   const from = dates[0], to = dates[dates.length - 1]
   const feeds = useCalendarFeeds(from, to)
   const online = useOnline()
   // Slots (calendar-slots): one block per slot with the tasks it shows, which are not drawn again.
   const show = useCalendarShow(taskMap) // the Show menu (fork: calendar-show-filter)
-  const { slotViews, obstacles } = useSlotViews(dates, taskMap, today, loaded, show.slots)
+  const { slotViews, obstacles } = useSlotViews(dates, taskMap, today, loaded, show), deadlines = useMemo(() => show.deadlines(dated), [show, dated])
   const { projections, hue: projectionHue, own } = useCalendarProjections({ raw: rawTasks, viewed: taskMap, projects, keeps: chrome.keeps, reminderInstances: true, hueOf: chrome.color.hueOf, today, from, to, zone, own: { drawn, shown } })
   const days = useMemo(() => calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections),
     // A habit, or a day record of one (a check-in), joins the slot its time falls in (fork: habits-in-slots).

@@ -25,6 +25,14 @@ describe('calendarShow', () => {
     expect(f.slots).toBe(false)
     expect(f.frames).toBe(true)
   })
+  it("drops the hidden kinds' deadlines, and a date left with none", () => {
+    const f = calendarShow(parseHidden('tasks'), seriesOf)
+    const byDate = new Map([
+      ['2026-10-14', [{ id: 'a', habit: false, recurrence: null, series_id: null }, { id: 'b', habit: false, recurrence: 'every week', series_id: null }]],
+      ['2026-10-15', [{ id: 'c', habit: false, recurrence: null, series_id: null }]],
+    ])
+    expect([...f.deadlines(byDate)].map(([d, list]) => [d, list.map((x) => x.id)])).toEqual([['2026-10-14', ['b']]])
+  })
   it('reads unknown names as nothing hidden', () => {
     expect([...parseHidden('bogus,habits')]).toEqual(['habits'])
     expect(parseHidden(null).size).toBe(0)

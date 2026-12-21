@@ -43,6 +43,8 @@ export interface CalendarShow {
   frames: boolean
   drawn: <T extends Pick<Task, 'habit' | 'recurrence' | 'series_id'>>(list: readonly T[]) => readonly T[]
   projections: <P extends { habit?: true }>(list: readonly P[]) => readonly P[]
+  /** The all-day strip's deadlines by date, without the hidden kinds. */
+  deadlines: <T extends Pick<Task, 'habit' | 'recurrence' | 'series_id'>>(byDate: ReadonlyMap<string, T[]>) => Map<string, T[]>
 }
 
 /** The filter for `hidden`; `seriesOf` names a check-in's or an occurrence's series. */
@@ -53,5 +55,6 @@ export function calendarShow(hidden: ReadonlySet<ShowKind>, seriesOf: (id: strin
     frames: !hidden.has('frames'),
     drawn: (list) => (none ? list : list.filter((x) => !hidden.has(showKindOf(x, seriesOf)))),
     projections: (list) => (none ? list : list.filter((p) => !hidden.has(p.habit ? 'habits' : 'repeating'))),
+    deadlines: (byDate) => new Map([...byDate].map(([date, list]) => [date, none ? list : list.filter((x) => !hidden.has(showKindOf(x, seriesOf)))] as const).filter(([, list]) => list.length > 0)),
   }
 }

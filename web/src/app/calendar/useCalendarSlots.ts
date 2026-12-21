@@ -8,19 +8,29 @@ import type { DayData } from '../../lib/calendarDays'
 import { dueFromView } from '../../lib/dates'
 import { useHabitInstances } from '../../lib/localData'
 import { addTaskToSlot, isSlotKey, moveSlot, resizeSlot, slotsByDate, takeOutOfSlot, useSlots, type SlotView } from '../../lib/slots'
+import type { CalendarShow } from '../../lib/calendarShow'
 import type { Due, Task } from '../../lib/types'
 import type { DropTarget } from '../calendarDrag'
 import { newSlotOn, runSlot } from './slotActions'
 
-/** The shown days' slots by date, and today's slot intervals for re-planning. */
-export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<string, Task>, today: string, loaded = true, shown = true) {
+/**
+ * The shown days' slots by date, and today's slot intervals for re-planning. `show` (the Show
+ * menu, fork: calendar-show-filter) hides every slot, or the rows of hidden kinds inside one;
+ * re-planning still steps around every slot, shown or not.
+ */
+export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<string, Task>, today: string, loaded = true, show?: Pick<CalendarShow, 'slots' | 'drawn'>) {
   const rows = useSlots()
   // The habit instances put in a slot count in its progress (habit-times D4).
   const records = useHabitInstances()
   // A slot waits for the tasks it shows: before they are read it would say "0 of 0 done" (state-fixes).
-  // Slots hidden from the Show menu (fork: calendar-show-filter): none drawn, their date-only tasks in the day lane as any.
-  const slotViews = useMemo(() => (loaded && shown ? slotsByDate(rows, dates, taskMap, records) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, records, loaded, shown])
-  const obstacles = useMemo(() => (slotViews.get(today) ?? []).map((v) => ({ start: v.start, end: v.end })), [slotViews, today])
+  const all = useMemo(() => (loaded ? slotsByDate(rows, dates, taskMap, records) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, records, loaded])
+  // Slots hidden: none drawn, their date-only tasks in the day lane as any. Rows of a hidden kind leave the slot's checklist.
+  const slotViews = useMemo(() => {
+    if (!show) return all
+    if (!show.slots) return slotsByDate([], dates, taskMap)
+    return new Map([...all].map(([date, views]) => [date, views.map((v) => ({ ...v, open: [...show.drawn(v.open)], done: [...show.drawn(v.done)] }))]))
+  }, [all, show, dates, taskMap])
+  const obstacles = useMemo(() => (all.get(today) ?? []).map((v) => ({ start: v.start, end: v.end })), [all, today])
   return { slotViews, obstacles }
 }
 

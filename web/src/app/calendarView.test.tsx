@@ -435,4 +435,21 @@ describe('the Show menu (fork: calendar-show-filter)', () => {
     expect(localStorage.getItem('ot.calendar.hidden')).toBe('tasks,slots,frames')
     await r.unmount()
   })
+
+  it("with Slots shown, hiding Tasks empties a slot's checklist of tasks and drops their deadlines from the strip", async () => {
+    const { calendarHidden } = await import('../lib/calendarShow')
+    const { createSlot, addTaskToSlot } = await import('../lib/slots')
+    const DAY = '2026-10-14'
+    const slot = await createSlot({ title: 'Admin', date: DAY, start: '13:00', minutes: 60 })
+    const held = await createTask({ title: 'File receipts', due: { date: DAY, time: '13:00' }, estimate_minutes: 15 })
+    await addTaskToSlot(slot.id, held)
+    const due = await createTask({ title: 'Tax return', deadline: DAY })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    const has = (sel: string) => !!r.container.querySelector(sel)
+    await waitFor(() => has(`[data-slot-row="${held}"]`) && has(`[data-deadline-marker-for="${due}"]`), 'the slot row and the deadline')
+    await act(async () => { calendarHidden.set(new Set(['tasks'])) })
+    await waitFor(() => !has(`[data-slot-row="${held}"]`) && !has(`[data-deadline-marker-for="${due}"]`), 'both gone')
+    expect(has(`[data-slot="${slot.id}"]`)).toBe(true)
+    await r.unmount()
+  })
 })

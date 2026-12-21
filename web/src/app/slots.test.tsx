@@ -179,7 +179,7 @@ describe('a slot on the grid', () => {
     vi.setSystemTime(new Date(2026, 9, 14, 10, 7))
     const r = await render(<Calendar />)
     await waitFor(() => !!q('[data-drop-day]'), 'the day')
-    const more = q<HTMLButtonElement>('[data-page-header] [aria-label="More"]') ?? qa('[data-page-header] button').find((b) => b.getAttribute('aria-haspopup') === 'menu')!
+    const more = q<HTMLButtonElement>('[data-page-header] [aria-label="More actions"]')!
     await click(more)
     await waitFor(() => !!q('[data-new-slot]'), 'the item')
     await click(q('[data-new-slot]')!)
