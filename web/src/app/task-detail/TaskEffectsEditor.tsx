@@ -72,7 +72,7 @@ export function TaskEffects({ task, userId, close }: { task: Task; userId: strin
   const fx = useTaskEffects(task)
   return (
     <div className="space-y-5" data-task-effects>
-      {fx.habitsOn && (
+      {fx.activityOn && (
         <section aria-label={t('Activity')} className="space-y-2">
           <h3 className="text-meta font-medium text-muted">{t('Activity')}</h3>
           <TaskActivityPicker taskId={effectSource(task)} userId={userId} close={close} />

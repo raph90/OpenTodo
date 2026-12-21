@@ -20,6 +20,15 @@ const dialog = (which: string) => document.querySelector<HTMLElement>(`[data-tas
 const line = () => document.querySelector<HTMLElement>('[data-facet="effects"]')
 
 describe('effects on the task page', () => {
+  it('with no activity yet, Add offers no Activity', async () => {
+    await setHabitsOn(true)
+    const id = await createTask({ title: 'Tidy up' })
+    const view = await open(id)
+    await flush()
+    expect((await view.addItems()).some((i) => i.textContent?.includes('Activity'))).toBe(false)
+    await view.unmount()
+  })
+
   it('with Goals off, Add offers no Stat and the line shows none', async () => {
     const energy = await createStat({ title: 'Energy' })
     const id = await createTask({ title: 'Run' })
@@ -56,7 +65,7 @@ describe('effects on the task page', () => {
     const walk = await createActivity({ title: 'Walk', serving: 1, unit: 'km' })
     const id = await createTask({ title: 'Walk to the shop' })
     const view = await open(id)
-    expect((await view.addItems()).some((i) => i.textContent?.includes('Activity'))).toBe(true)
+    await waitFor(async () => (await view.addItems()).some((i) => i.textContent?.includes('Activity')), 'Activity in Add')
     expect(document.body.textContent).not.toContain('Link activity…')
     await mutateMany([taskActivityEdit(id, walk, ME)])
     await flush()
