@@ -212,7 +212,7 @@ export type SlotBatch = { changes: ProposedChange[]; label: string } | { error: 
  * that, and the task taken out of the day's other slots. `viewedDue` is the
  * task's due in the viewer's zone; `canEdit` whether the user may change it.
  */
-export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean): SlotBatch {
+export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'> & Partial<Pick<Task, 'start' | 'start_time'>>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean): SlotBatch {
   const list = slot.task_ids ?? []
   const listed = list.includes(task.id)
   if (!listed && list.length >= MAX_SLOT_TASKS) return { error: t('A slot holds up to {n} tasks.', { n: MAX_SLOT_TASKS }) }
@@ -220,7 +220,10 @@ export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue
   if (!dated && !canEdit) return { error: t("You can't change this task's date") }
   const changes: ProposedChange[] = []
   if (!listed) changes.push({ entity: 'slot', entityId: slot.id, patch: { task_ids: [...list, task.id] } })
-  if (!dated) changes.push({ entity: 'task', entityId: task.id, patch: { due: { date: slot.date } } })
+  // In a slot is planned for its day: a Someday task, or one starting later, starts now (as planning it for today).
+  const parked = canEdit && !!task.start && (task.start === 'someday' || task.start > slot.date!)
+  const patch: Partial<Task> = { ...(!dated ? { due: { date: slot.date! } } : {}), ...(parked ? { start: null, ...(task.start_time ? { start_time: null } : {}) } : {}) }
+  if (Object.keys(patch).length) changes.push({ entity: 'task', entityId: task.id, patch })
   for (const other of slots) {
     if (other.id === slot.id || other.deleted_at || other.date !== slot.date || !other.task_ids?.includes(task.id)) continue
     changes.push({ entity: 'slot', entityId: other.id, patch: { task_ids: other.task_ids.filter((id) => id !== task.id) } })
@@ -232,7 +235,7 @@ export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue
  * Placing a task in a slot's list from Today or Upcoming (fork: today-slot-rows D5): as adding
  * it, but before `before` (at the end when null or not listed); a task already listed moves.
  */
-export function placeChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean, before: string | null): SlotBatch {
+export function placeChanges(slot: Slot, task: Pick<Task, 'id' | 'due'> & Partial<Pick<Task, 'start' | 'start_time'>>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean, before: string | null): SlotBatch {
   const added = addChanges(slot, task, viewedDue, slots, canEdit)
   if ('error' in added) return added
   const list = slot.task_ids ?? []
