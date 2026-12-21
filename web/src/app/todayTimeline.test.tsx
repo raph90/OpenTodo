@@ -2,6 +2,7 @@
 // Today as one day (fork: today-timeline): a habit with a time of its own is a row among the
 // tasks at that time, with its check-in mark, and leaves the strip; a habit without a time or
 // part stays a card. Checking in from the row records the day.
+import { touchHabit } from '../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -133,6 +134,7 @@ describe('habit rows on a phone and skipped habits (fork: habit-phone-row, habit
     let r = await render(<TaskListView route={{ view: 'today' }} />)
     const card = () => document.querySelector<HTMLElement>(`[data-strip-chip="${stretch}"]`)
     await waitFor(() => !!card(), 'the card')
+    touchHabit(stretch)
     await skipToday(stretch, { today: '2026-11-11' })
     await waitFor(() => !!card()?.hasAttribute('data-skipped-card'), 'the skipped card')
     expect(document.querySelector(`[data-entry-key="habit:${stretch}"]`)).toBeNull()

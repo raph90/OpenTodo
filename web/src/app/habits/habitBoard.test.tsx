@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // The week board, its tiles and the habit's dashboard (OpenSpec change habits-board,
 // tasks 2.1 and 3.1).
+import { touchHabit } from '../../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
@@ -409,6 +410,7 @@ describe('Skipped / Failed', () => {
     const { skipToday } = await import('../../lib/habitActions')
     const inPart = () => [...document.querySelectorAll<HTMLElement>('[data-habit-group]')].filter((g) => g.dataset.habitGroup !== 'settled' && g.dataset.habitGroup !== 'done').some((g) => g.textContent?.includes('Stretch'))
     expect(inPart()).toBe(true)
+    touchHabit(stretch)
     await act(async () => { await skipToday(stretch, { today: '2026-11-11' }) })
     await waitFor(() => group('settled')!.textContent!.includes('2'), 'still two')
     expect(inPart()).toBe(true)
