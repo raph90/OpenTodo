@@ -9,8 +9,11 @@ import { DEFAULT_SCALE } from '../lib/gridScale'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { setCurrentUserId } from '../lib/sharing'
 import { setTaskOpen } from '../lib/userPrefs'
+import { setServerRowClick } from '../lib/rowClickPref'
 import { flush, minWidthPx, mockFetch, noPublicLinks, render, waitFor } from '../ui/test-utils'
 import { CalendarView } from './CalendarView'
+import { MonthView } from './MonthView'
+import { PlanView } from './PlanView'
 import { openTaskPanel, resetPanel } from './panel'
 import { PanelHost } from './PanelHost'
 
@@ -30,7 +33,7 @@ beforeEach(async () => {
   resetPanel()
   localStorage.clear()
   window.matchMedia = ((q: string) => ({
-    matches: /pointer:\s*fine/.test(q) ? true : /pointer:\s*coarse/.test(q) ? false : /max-width/.test(q) ? false : minWidthPx(q) <= 1280,
+    matches: /pointer:\s*fine/.test(q) ? true : /pointer:\s*coarse/.test(q) ? false : /min-height/.test(q) ? true : /max-width/.test(q) ? false : minWidthPx(q) <= 1280,
     media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
   })) as typeof window.matchMedia
 })
@@ -83,6 +86,36 @@ describe('subtasks of a task beside the calendar', () => {
     expect(document.querySelector(`[data-subtask-row="${sub}"] [data-drag-id="subtask-to-calendar"]`)).toBeNull()
     await r.unmount()
   })
+
+  for (const [name, View, cell] of [['Month', () => <MonthView date={DAY} />, 'data-month-day'], ['Plan', () => <PlanView date={DAY} />, 'data-plan-day']] as const) {
+    it(`${name}: a subtask dropped on a day is due then, and the panel stays on the parent`, async () => {
+      await setTaskOpen('panel')
+      history.replaceState(null, '', `/${name.toLowerCase()}/${DAY}`)
+      const parent = await createTask({ title: 'Move flat', due: { date: DAY, time: '09:00' }, estimate_minutes: 30 })
+      const sub = await createTask({ title: 'Book the van', parent_id: parent, estimate_minutes: 15 })
+      const r = await render(<><View /><PanelHost user={{ id: 'me' }} /></>)
+      await waitFor(() => !!document.querySelector(`[${cell}="2026-10-16"]`), 'the grid')
+      // Month opens the selected task beside it: select the parent as a click does.
+      if (name === 'Month') {
+        setServerRowClick('open')
+        await waitFor(() => !!document.querySelector(`[data-month-task="${parent}"]`), 'the parent')
+        await act(async () => { document.querySelector(`[data-month-task="${parent}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })) })
+      } else await act(async () => { openTaskPanel(parent) })
+      const row = () => document.querySelector<HTMLElement>(`[data-subtask-row="${sub}"] [data-drag-id="subtask-to-calendar"]`)
+      await waitFor(() => !!row(), 'the subtask in the panel')
+      document.elementFromPoint = () => document.querySelector<HTMLElement>(`[${cell}="2026-10-16"]`)!
+      const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 50 }
+      await act(async () => { row()!.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientY: 10 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 40 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 80 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 80 })) })
+      await waitFor(async () => (await db.tasks.get(sub))?.due?.date === '2026-10-16', 'the subtask on the 16th')
+      await flush()
+      expect(document.querySelector('[data-detail-for]')?.getAttribute('data-detail-for')).toBe(parent)
+      setServerRowClick('select')
+      await r.unmount()
+    })
+  }
 
   it("a floating panel's scrim lets the drag through to the grid until the press ends", async () => {
     await setTaskOpen('panel')

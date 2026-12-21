@@ -189,7 +189,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     const stored = rawMap.get(taskId)?.due
     // Slots (calendar-slots D3, D5): a slot moved or resized, a task dropped on one, a row dragged out.
     if (commitSlotDrop(taskId, target, { slotIndex, heldBy, task, stored, zone })) {
-      if (target.type !== 'into-slot' && fromPanel.current !== taskId) setSelectedId(taskId)
+      if (target.type !== 'into-slot' && fromPanel.current !== taskId) setSelectedId(taskId); fromPanel.current = null
       return
     }
     if (!task) return
@@ -225,7 +225,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     else if (!commitProjectionDrop(id, target, toHHMM, setSelectedId)) commit(id, target)
   } })
   const startDrag = useCallback<typeof start>((event, info) => {
-    if (!taskMap.get(info.taskId)?.completed_at) start(event, info)
+    fromPanel.current = null; if (!taskMap.get(info.taskId)?.completed_at) start(event, info) // every drag starts without the panel's origin
   }, [taskMap, start])
   // The planning list lives in the shell's panel slot (time-blocking, app-shell): its
   // actions read the latest handlers through this ref.
@@ -289,9 +289,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // (arrows move the ghost, Enter places, Esc cancels), then focus goes back to the list:
   // to the next task after Enter, to the same one after Esc.
   planActions.current = {
-    onPointerDown: (e, id, from) => { fromPanel.current = from === 'panel' ? id : null; dragStart(e, { taskId: id, kind: 'move' }) },
+    onPointerDown: (e, id, from) => { dragStart(e, { taskId: id, kind: 'move' }); fromPanel.current = from === 'panel' ? id : null },
     onPlace: (id) => {
-      const task = taskMap.get(id)
+      fromPanel.current = null; const task = taskMap.get(id) // `s` from the list: no panel origin
       if (!task || task.completed_at || previewing) return
       const row = document.querySelector(`[data-tray-task="${id}"]`)?.closest('li')
       const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('[data-tray-task]')?.dataset.trayTask ?? null
