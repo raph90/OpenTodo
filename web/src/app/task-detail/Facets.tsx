@@ -193,7 +193,7 @@ export function Facets(props: PropertiesProps) {
       <EffectsLine task={task} readOnly={readOnly || !!props.effectsLocked} />
       <RotationLine task={task} userId={userId} />
       <LocationPreview shown={shownLocation} />
-      {!readOnly && <AddMenu task={task} userId={userId} m={m} />}
+      {!readOnly && <AddMenu task={task} userId={userId} m={m} effectsLocked={!!props.effectsLocked} />}
       {!readOnly && pe.open && (
         <PartEditor id={pe.open} props={props} m={m} anchor={pe.anchor} segment={pe.segment} onSegment={pe.setSegment} onClose={pe.close} />
       )}
@@ -313,7 +313,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
 }
 
 /** The Add menu (task-panel-facets D5): what is not set, grouped by facet, then Attach. */
-function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: PropertiesModel }) {
+function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: string; m: PropertiesModel; effectsLocked: boolean }) {
   const { solo, offerSection, editing: ed } = m
   // Energy is offered only while the account has Energy levels on (task-energy D3).
   const energyOn = energyLevelsOn(useUserPrefsRow())
@@ -344,7 +344,7 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
       { id: 'assignee', label: solo ? t('Show in Assigned to me') : t('Assignee'), icon: 'user-check', shortcut: solo ? undefined : keysOf('list.assign'), when: !!userId, run: solo && userId ? () => act(assigneeWithUndo(task.id, userId)) : undefined },
       { id: 'blocked-by', label: t('Blocked by'), icon: 'lock', shortcut: keysOf('list.blocked-by') },
     ] },
-    { title: t('Effects'), offers: fx.offers.map((o) => ({ ...o, id: o.id as 'activity' | 'stat', run: fx.open })) },
+    { title: t('Effects'), offers: (effectsLocked ? [] : fx.offers).map((o) => ({ ...o, id: o.id as 'activity' | 'stat', run: fx.open })) },
   ]
   const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && !(OPTIONAL.has(o.id) && ed.visible(o.id as Optional))) })).filter((g) => g.offers.length > 0)
   return (

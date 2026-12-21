@@ -105,7 +105,7 @@ function Body({ m, task, viewer, readOnly, locked, root, facts: props, nav, onBa
   // The pinned end of the page: the comment composer renders here while Comments is shown.
   const [footer, setFooter] = useState<HTMLDivElement | null>(null)
 
-  const fixed = (x: Fact) => readOnly || (x.id === 'origin' && !!f.parts.get('origin')?.fixed)
+  const fixed = (x: Fact) => readOnly || !!x.fixed || (x.id === 'origin' && !!f.parts.get('origin')?.fixed)
   // What the task has, as rows (task-facts-set-only); a fact picked from Add is a row while its sheet is open.
   // Do, Reminder and Project are always rows on a phone (calm-mobile D3); the rest only once set, from Add details.
   const always = (x: Fact) => !readOnly && ALWAYS.has(x.id)

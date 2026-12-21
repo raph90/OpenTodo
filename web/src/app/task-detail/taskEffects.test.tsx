@@ -175,6 +175,14 @@ describe('effects on the task page', () => {
     await waitFor(() => !!line() && visibleText(line()!).includes('+2 Energy'), 'the line')
     expect(line()!.querySelector('button[data-part^="effect:"]')).toBeNull()
     await r.unmount()
+    // Add offers no Stat while effects are locked (a task without effects would have it).
+    const bare = (await db.tasks.get(await createTask({ title: 'Swim', recurrence: 'every day', due: { date: '2026-10-14' } })))!
+    const r2 = await draw(<Facets task={bare} readOnly={false} effectsLocked projects={[]} labelMap={new Map()} childCount={0} />)
+    await flush()
+    await click(r2.container.querySelector<HTMLButtonElement>('[data-add-property] button')!)
+    await waitFor(() => document.querySelectorAll('[role="menuitem"]').length > 0, 'the Add menu')
+    expect([...document.querySelectorAll('[role="menuitem"]')].some((i) => i.textContent?.includes('Stat') || i.textContent?.includes('Activity'))).toBe(false)
+    await r2.unmount()
   })
 
   it('a viewer sees the effects without a control', async () => {

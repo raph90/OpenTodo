@@ -99,7 +99,7 @@ export function useTaskFacts(props: PropertiesProps) {
     { id: 'blocks', label: t('Blocks'), icon: 'arrow-right', value: text('blocks'), empty: '', onlySet: true },
     { id: 'location', label: t('Location'), icon: 'map-pin', value: text('location'), empty: t('Add a place'), onlySet: !locationsOn },
     // What completing it moves (fork: task-effects): a row once set; Add offers Activity and Stat.
-    { id: 'effects', label: t('Effects'), icon: 'activity', value: fx.text, empty: '', onlySet: true },
+    { id: 'effects', label: t('Effects'), icon: 'activity', value: fx.text, empty: '', onlySet: true, fixed: !!props.effectsLocked },
   ]
   const where: Fact[] = [
     // A task outside the Inbox without a project has none (inbox-means-unplaced): Add offers it, it is not a row.
