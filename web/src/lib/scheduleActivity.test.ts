@@ -71,6 +71,17 @@ describe('scheduling an activity', () => {
     expect(((await db.slots.get(slot.id))?.task_ids ?? []).sort()).toEqual([a.id, b.id].sort())
   })
 
+  it('a task dropped into a slot while an activity is scheduled into it: both stay', async () => {
+    await fresh()
+    const { addTaskToSlot, placeTaskInSlot } = await import('./slots')
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    const slot = await createSlot({ title: 'Outside', date: '2026-10-14', start: '07:00', minutes: 60 })
+    const bins = await createTask({ title: 'Bins', due: { date: '2026-10-14' }, estimate_minutes: 5 })
+    const post = await createTask({ title: 'Post', due: { date: '2026-10-14' }, estimate_minutes: 5 })
+    const [a] = (await Promise.all([scheduleActivity(walk, null, { slotId: slot.id }), addTaskToSlot(slot.id, bins), placeTaskInSlot(slot.id, post, null)])) as [Scheduled, unknown, unknown]
+    expect(((await db.slots.get(slot.id))?.task_ids ?? []).sort()).toEqual([a.id, bins, post].sort())
+  })
+
   it('a task created done with its activity logs a serving (Log a win with &name)', async () => {
     await fresh()
     const walk = await createActivity({ title: 'Walk', serving: 2, unit: 'km' })

@@ -4,6 +4,7 @@
 // it shows are derived here (D2) and every action is one undoable batch of
 // ordinary field edits (D3, D5). No field is added to tasks: a slotted task is an
 // ordinary task due on the slot's day without a time.
+import { withSlotLock } from './slotLock'
 import { useMemo } from 'react'
 import type { ProposedChange } from './assistantTypes'
 import { DAY_MINUTES, SLOT_MINUTES } from './calendar'
@@ -289,16 +290,22 @@ async function run(batch: SlotBatch): Promise<SlotResult> {
 
 /** Adds a task to a slot as one undoable batch (design D3), or answers why not. */
 export async function addTaskToSlot(slotId: string, taskId: string, zone?: string): Promise<SlotResult> {
-  const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
-  if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)))
+  // One slot-list write at a time, with activity schedulings too (lib/slotLock).
+  return withSlotLock(async () => {
+    const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
+    if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
+    return run(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)))
+  })
 }
 
 /** Places a task in a slot's list before another (or at its end) as one undoable batch (fork: today-slot-rows D5). */
 export async function placeTaskInSlot(slotId: string, taskId: string, before: string | null, zone?: string): Promise<SlotResult> {
-  const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
-  if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before))
+  // One slot-list write at a time, with activity schedulings too (lib/slotLock).
+  return withSlotLock(async () => {
+    const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
+    if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
+    return run(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before))
+  })
 }
 
 /** Takes a task out of the slot with id `slotId`, keeping its date (fork: today-slot-rows D5). */
@@ -314,19 +321,22 @@ export async function takeOutOfSlotById(slotId: string, taskId: string): Promise
  * or a time it does not have that day.
  */
 export async function addInstanceToSlot(slotId: string, seriesId: string, time: string): Promise<SlotResult> {
-  const [slot, series, slots] = await Promise.all([db.slots.get(slotId), db.tasks.get(seriesId), db.slots.toArray()])
-  if (!slot || slot.deleted_at || !slot.date || !series || series.deleted_at) return { entry: null, label: '' }
-  const reminders = (await db.reminders.where('task_id').equals(seriesId).toArray()).filter((r) => !r.deleted_at)
-  const times = habitTimesOf(series, reminders)
-  const target = hasInstances(series, times)
-    ? dayInstances(seriesId, slot.date, times, await db.habitInstances.where('series_id').equals(seriesId).toArray()).find((i) => i.time === time)
-    : undefined
-  if (!target) return { entry: null, label: '' }
-  // The slot-list write of adding a task; dated on the slot's day already, it writes no task change.
-  const added = addChanges(slot, { id: target.id, due: { date: slot.date } }, { date: slot.date }, slots, true)
-  if ('error' in added) return added
-  const record: ProposedChange[] = !target.record || target.record.deleted_at ? [{ ...planInstance(target, seriesId, slot.date, {}, Date.now()), create: !target.record }] : []
-  return run({ changes: [...record, ...added.changes], label: added.label })
+  // One slot-list write at a time, with activity schedulings too (lib/slotLock).
+  return withSlotLock(async () => {
+    const [slot, series, slots] = await Promise.all([db.slots.get(slotId), db.tasks.get(seriesId), db.slots.toArray()])
+    if (!slot || slot.deleted_at || !slot.date || !series || series.deleted_at) return { entry: null, label: '' }
+    const reminders = (await db.reminders.where('task_id').equals(seriesId).toArray()).filter((r) => !r.deleted_at)
+    const times = habitTimesOf(series, reminders)
+    const target = hasInstances(series, times)
+      ? dayInstances(seriesId, slot.date, times, await db.habitInstances.where('series_id').equals(seriesId).toArray()).find((i) => i.time === time)
+      : undefined
+    if (!target) return { entry: null, label: '' }
+    // The slot-list write of adding a task; dated on the slot's day already, it writes no task change.
+    const added = addChanges(slot, { id: target.id, due: { date: slot.date } }, { date: slot.date }, slots, true)
+    if ('error' in added) return added
+    const record: ProposedChange[] = !target.record || target.record.deleted_at ? [{ ...planInstance(target, seriesId, slot.date, {}, Date.now()), create: !target.record }] : []
+    return run({ changes: [...record, ...added.changes], label: added.label })
+  })
 }
 
 /** Takes a habit instance out of a slot (habit-times D4); its record stays, the instance goes back to its time. */
