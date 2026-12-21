@@ -72,6 +72,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Current page in Goals and stats | Mark a list link as current in the sidebar and phone drawer only while its list is open | Screen readers announced the list as current on stat and measure detail pages | Fork proposal `goals-and-stats` |
 | Weekly change on Today’s habit cards | The weekly change wraps below the count when the two do not fit side by side | Keep the arrow and percentage inside narrow desktop cards | Fork proposal `habit-goal-trends` |
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
+| Task panel header buttons on the first line | Start focus, ⋯ and Close are centred on the title's first line, as the checkbox is | They sat 8 px below it | Fix (fork) |
 | Short calendar blocks keep their length when zoomed in | A block's least height is one title line (20 px), never more than 25 minutes | Zoomed in, a 15-minute task was drawn 25 minutes tall | Fix (fork) |
 | Activities on the calendar and in quick add | The planning list's Activities source schedules a linked task; quick add's `&name` names an activity when no member matches (OpenSpec `plan-activities`) | The owner plans activities like tasks | Fork only |
 | REST activity links | Batch occurrence changes and checklist resets with their linked logs | Keep the original completion day without touching manual entries | Fork proposal `activity-links-six` |
