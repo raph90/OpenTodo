@@ -205,6 +205,23 @@ describe('a slot on the grid', () => {
     await waitFor(() => !!q('[data-slot-title]'), 'the title field')
     await r.unmount()
   })
+
+  it('New slot goes around a repeating occurrence hidden by Show', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 10, 7))
+    const { calendarHidden } = await import('../lib/calendarShow')
+    await createTask({ title: 'Stand-up', due: { date: '2026-10-13', time: '10:15' }, estimate_minutes: 30, recurrence: 'every day' })
+    calendarHidden.set(new Set(['repeating']))
+    const r = await render(<Calendar />)
+    await waitFor(() => !!q('[data-drop-day]'), 'the day')
+    await click(q<HTMLButtonElement>('[data-page-header] [aria-label="More actions"]')!)
+    await waitFor(() => !!q('[data-new-slot]'), 'the item')
+    await click(q('[data-new-slot]')!)
+    await waitFor(async () => (await db.slots.count()) === 1, 'created')
+    const [s] = await db.slots.toArray()
+    expect(s).toMatchObject({ date: DAY, start: '10:45' })
+    calendarHidden.set(new Set())
+    await r.unmount()
+  })
 })
 
 describe('phone and lists', () => {

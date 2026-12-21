@@ -283,7 +283,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
   /** New slot (calendar-slots "Create slots"): the focused day, the next free quarter hour, 30 minutes. */
   const newSlotHere = () => act(newSlotFor({ selectedDate: selectedId ? (selectedPlacement?.date ?? taskMap.get(selectedId)?.due?.date ?? slotIndex.get(selectedId)?.slot.date) : null,
-    dates, days, today, nowMinutes, startHour: prefs.startHour, zone }))
+    dates, days: calendarDays(dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit), today, nowMinutes, startHour: prefs.startHour, zone })) // around hidden items too
   const placingTask = placing ? taskMap.get(placing.taskId) : undefined
 
   // `s` on a task in the planning list (GitHub issue 352): the grid takes the keys
