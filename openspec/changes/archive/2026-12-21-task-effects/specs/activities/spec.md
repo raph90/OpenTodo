@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A task's effects on its page
-A task page SHALL show an Effects line when completing the task logs an activity or moves a stat. The line SHALL name the activity and each stat with its points. Activating a part SHALL open its editor: the activity picker, or the task's stats with their points, Remove and Add. The task page's Add menu SHALL offer Activity while Habits is on, for a task that is not a habit and has no activity, and Stat while a stat exists and the task moves none. A repeating task's occurrence SHALL show and edit the effects of its series. A viewer SHALL see the line without a control.
+A task page SHALL show an Effects line when completing the task logs an activity or moves a stat. The line SHALL name the activity and each stat with its points. Activating a part SHALL open its editor: the activity picker, or the task's stats with their points, Remove and Add. The task page's Add menu SHALL offer Activity while Habits is on, for a task that is not a habit and has no activity, and Stat while Goals is on, a stat exists and the task moves none. The activity shows only while Habits is on, and stats only while Goals is on. A repeating task's occurrence SHALL show and edit the effects of its series. A viewer SHALL see the line without a control.
 
 #### Scenario: Points for a stat from the task
 - **WHEN** a person chooses Add → Stat on a task, picks Energy and enters 5

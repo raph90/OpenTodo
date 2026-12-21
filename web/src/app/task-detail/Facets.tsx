@@ -25,6 +25,7 @@ import { RotationLine } from './RotationLine'
 import { EffectsLine } from './EffectsLine'
 import { activityLinkOf, statEffectsOf } from './taskEffects'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
+import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { EstimateField } from '../EstimateField'
 import { LabelChip, LabelPicker } from '../LabelPicker'
@@ -316,10 +317,11 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
   const energyOn = energyLevelsOn(useUserPrefsRow())
   // A location is offered only while the current workspace has Locations on (workspace-feature-switches D4).
   const locationsOn = useFeature('locations')
-  // What completing it moves (fork: task-effects): an activity while Habits is on, for a task that is not a habit; a stat once there is one.
+  // What completing it moves (fork: task-effects): an activity while Habits is on, for a task that is not a habit; a stat while Goals is on and there is one.
   const effects = useEffectRows()
   const activityOn = useHabitsEnabled() && !task.habit && !task.completed_at && !activityLinkOf(task, effects)
-  const statsOn = useStatRows().some((s) => !s.deleted_at) && !statEffectsOf(task, effects).length
+  const stats = useStatRows()
+  const statsOn = useGoalsEnabled() && stats.some((s) => !s.deleted_at) && !statEffectsOf(task, effects).length
   type Offer = { id: Optional | 'activity' | 'stat'; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
   const groups: { title: string; offers: Offer[] }[] = [
     { title: t('Where'), offers: [

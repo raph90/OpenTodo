@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createActivity } from '../../lib/activityActions'
 import { db } from '../../lib/db'
 import { setHabitsOn } from '../../lib/habitPrefs'
+import { setGoalsOn } from '../../lib/goalPrefs'
 import { createTask, mutateMany } from '../../lib/ops'
 import { createStat } from '../../lib/statActions'
 import { click, flush, type, visibleText } from '../../ui/test-utils'
@@ -18,8 +19,20 @@ const dialog = (which: string) => document.querySelector<HTMLElement>(`[data-tas
 const line = () => document.querySelector<HTMLElement>('[data-facet="effects"]')
 
 describe('effects on the task page', () => {
-  it('Add offers Stat once there is one; points added show on the Effects line, which opens them again', async () => {
+  it('with Goals off, Add offers no Stat and the line shows none', async () => {
     const energy = await createStat({ title: 'Energy' })
+    const id = await createTask({ title: 'Run' })
+    await mutateMany([{ entity: 'effect', entityId: 'e0', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 2, position: 1, created_at: 1, deleted_at: null } }])
+    const view = await open(id)
+    await flush()
+    expect(line()).toBeNull()
+    expect((await view.addItems()).some((i) => i.textContent?.includes('Stat'))).toBe(false)
+    await view.unmount()
+  })
+
+  it('Add offers Stat while Goals is on and there is one; points added show on the Effects line', async () => {
+    const energy = await createStat({ title: 'Energy' })
+    await setGoalsOn(true)
     const id = await createTask({ title: 'Go for a run' })
     const view = await open(id)
     expect(line()).toBeNull()
@@ -54,6 +67,7 @@ describe('effects on the task page', () => {
 
   it('a viewer sees the effects without a control', async () => {
     const energy = await createStat({ title: 'Energy' })
+    await setGoalsOn(true)
     const id = await createTask({ title: 'Shared run' })
     await mutateMany([{ entity: 'effect', entityId: 'e1', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: -3, position: 1, created_at: 1, deleted_at: null } }])
     const view = await open(id, { readOnly: true })
