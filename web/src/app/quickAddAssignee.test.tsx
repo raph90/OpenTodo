@@ -5,6 +5,7 @@
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createActivity } from '../lib/activityActions'
 import { db } from '../lib/db'
 import { flush, render, type, waitFor } from '../ui/test-utils'
 import { QuickAdd } from './QuickAdd'
@@ -58,6 +59,22 @@ describe('& in quick add', () => {
     await act(async () => { r.container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     await waitFor(() => added.length === 1, 'the add')
     expect(added[0]).toEqual({ title: 'Call &xavier' })
+    await r.unmount()
+  })
+
+  it('an &name read as an activity offers no member, so Enter keeps the activity', async () => {
+    await db.memberships.put({ projectId: 'p-flat', role: 'owner', ownerId: 'u-me', members: [member('u-me', 'Alex Walker', 'alex@example.com'), member('u-van', 'Vanessa Rossi', 'vanessa@example.com')] })
+    await createActivity({ title: 'Walk', unit: '', serving: 1 })
+    const added: Record<string, unknown>[] = []
+    const r = await render(<QuickAdd placeholder="Add a task" projects={projects} projectId="p-flat" onAdd={async (i) => { added.push(i as never) }} />)
+    const input = r.container.querySelector('textarea')!
+    await typeAtEnd(input, 'Exercise &walk')
+    await waitFor(() => !!r.container.querySelector('[data-chip="activity"]'), 'the activity chip')
+    expect(options()).toEqual([])
+    await key(input, 'Enter')
+    await waitFor(() => added.length === 1, 'the add')
+    expect(added[0]).not.toHaveProperty('assignee_id')
+    expect(input.value).not.toContain('&Alex')
     await r.unmount()
   })
 })

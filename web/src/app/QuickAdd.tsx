@@ -124,6 +124,14 @@ export function useAssignable(projects: readonly ProjectRef[]): MemberRef[] {
   return useMemo(() => projects.flatMap((p) => memberships.get(p.id)?.members.map((m) => ({ projectId: p.id, id: m.userId, name: m.name, email: m.email })) ?? []), [projects, memberships])
 }
 
+/** The spans of a parse's activity chips, the same array for the same chips (fork: plan-activities). */
+const spansOf = new WeakMap<readonly Chip[], Span[]>()
+function activitySpans(chips: readonly Chip[]): Span[] {
+  let spans = spansOf.get(chips)
+  if (!spans) spansOf.set(chips, (spans = chips.filter((c) => c.kind === 'activity').flatMap((c) => c.spans)))
+  return spans
+}
+
 /** The parse options of a line typed now (a time alone on `day` when given), or null while parsing is off. */
 const NO_ACTIVITIES: ActivityRef[] = []
 export function useParseContext(settings: QuickAddSettings, projects: readonly ProjectRef[], projectId: string | null, members: readonly MemberRef[], day?: string, activities: readonly ActivityRef[] = NO_ACTIVITIES): () => Omit<ParseContext, 'dismissed'> | null {
@@ -268,7 +276,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   // `#` and `@` suggestions (smart-title-tokens D1): a listbox under the field for the token at the caret.
   const energyOn = energyLevelsOn(useUserPrefsRow())
   const target = parsed?.projectId ?? projectId, people = useMemo(() => members.filter((m) => m.projectId === target), [members, target]) // `&` suggests the line's project's members, else the field's (quick-add-assignee D5)
-  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, enabled: settings.enabled, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
+  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, quiet: activitySpans(chips), enabled: settings.enabled, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
     choices: choices && { items: choices.items, onPick: (choice) => { change(''); setDismissed([]); choices.onPick(choice) } } })
   // Unmatched #tokens are explained once the caret has left them (natural-language-capture "Unmatched tokens are explained").
   const misses = (parsed?.unmatched ?? []).filter((m) => !suggest.open || caretOutside(inputRef.current, m.span))

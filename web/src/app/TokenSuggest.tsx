@@ -10,7 +10,7 @@ import { type KeyboardEvent, type RefObject, useEffect, useId, useMemo, useRef, 
 import { createProject } from '../lib/ops'
 import { energySuggestions, hasExact, insertToken, labelSuggestions, labelToken, memberSuggestions, PRIORITY_SUGGESTIONS, projectSuggestions, tokenAtCaret, type TokenAtCaret } from '../lib/nlp/suggest'
 import { priorityName } from '../lib/priority'
-import type { LabelRef, MemberRef, ProjectRef } from '../lib/nlp'
+import type { LabelRef, MemberRef, ProjectRef, Span } from '../lib/nlp'
 import { t } from '../lib/i18n'
 import { energyName } from '../lib/energy'
 import { hueFor, Icon, useAnchored } from '../ui'
@@ -46,11 +46,14 @@ export interface TokenSuggestOptions {
   onTicked?: (title: string) => void
   /** A project's open tasks to choose as its next action, suggested in place of ticked items (choose-next-action). */
   choices?: { items: readonly NextChoice[]; onPick: (choice: NextChoice) => void }
+  /** Spans the line already reads as something else (an `&name` that names an activity): no member list there. */
+  quiet?: readonly Span[]
 }
 
 const NO_PEOPLE: readonly MemberRef[] = []
+const NO_SPANS: readonly Span[] = []
 
-export function useTokenSuggest({ input, value, setValue, projects, labels, people = NO_PEOPLE, enabled, energy = false, reuseProjectId, tickedQuery, onTicked, choices }: TokenSuggestOptions) {
+export function useTokenSuggest({ input, value, setValue, projects, labels, people = NO_PEOPLE, enabled, energy = false, reuseProjectId, tickedQuery, onTicked, choices, quiet = NO_SPANS }: TokenSuggestOptions) {
   const listId = useId()
   const [caret, setCaret] = useState<number | null>(null)
   // The highlighted entry of one list (kind, token start and query): a new query starts again.
@@ -80,6 +83,8 @@ export function useTokenSuggest({ input, value, setValue, projects, labels, peop
     // `p` lists the levels as "p1 · Must" (priority-names D4); never a Create entry.
     if (at.kind === 'priority') return PRIORITY_SUGGESTIONS.map((s) => ({ key: s.token, label: `${s.token} · ${priorityName(s.level)}`, level: s.level, run: () => s.token }))
     // `&` lists the target project's members; never a Create entry (quick-add-assignee D5).
+    // An `&name` read as an activity stays one: Enter must not swap it for a member (fork: plan-activities).
+    if (at.kind === 'member' && quiet.some((sp) => sp.start < at.end && at.start < sp.end)) return []
     if (at.kind === 'member') return memberSuggestions(q, people).map((s) => ({ key: s.member.id, label: s.member.name || s.member.email || s.member.id, secondary: s.member.name ? s.member.email : undefined, run: () => s.token }))
     const list: Item[] = at.kind === 'project'
       ? projectSuggestions(q, projects).map((s) => ({ key: s.project.id, label: s.project.name, secondary: s.path.join(' › ') || undefined, run: () => s.token }))
@@ -93,7 +98,7 @@ export function useTokenSuggest({ input, value, setValue, projects, labels, peop
         : { key: 'create', label: t('Create label “{name}”', { name }), create: true, run: () => labelToken({ id: '', name }) })
     }
     return list
-  }, [at, projects, labels, people])
+  }, [at, projects, labels, people, quiet])
 
   // Create is never highlighted on its own: not first in a list of only Create, not after
   // ↑ from the first entry, not left there when the list narrows (#2409). -1 is none.
