@@ -7,7 +7,7 @@ import { formatTime as toHHMM } from '../../lib/calendar'
 import type { DayData } from '../../lib/calendarDays'
 import { dueFromView } from '../../lib/dates'
 import { useHabitInstances } from '../../lib/localData'
-import { addTaskToSlot, isSlotKey, moveSlot, resizeSlot, slotsByDate, takeOutOfSlot, useSlots, type SlotView } from '../../lib/slots'
+import { addTaskToSlot, isSlotKey, slotCapacity, moveSlot, resizeSlot, slotsByDate, takeOutOfSlot, useSlots, type SlotView } from '../../lib/slots'
 import type { CalendarShow } from '../../lib/calendarShow'
 import type { Due, Task } from '../../lib/types'
 import type { DropTarget } from '../calendarDrag'
@@ -31,17 +31,26 @@ export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<stri
     return new Map([...all].map(([date, views]) => [date, views.map((v) => ({ ...v, open: [...show.drawn(v.open)], done: [...show.drawn(v.done)] }))]))
   }, [all, show, dates, taskMap])
   const obstacles = useMemo(() => (all.get(today) ?? []).map((v) => ({ start: v.start, end: v.end })), [all, today])
-  return { slotViews, obstacles }
+  return { slotViews, obstacles, allSlots: all }
 }
 
-/** Every shown slot by `slot:<id>`, and the slot that shows each task. */
-export function useSlotIndex(days: readonly DayData[]) {
+/** The days with every slot's load, so hiding slots or their tasks never frees the time they reserve. */
+export function withSlotLoad(days: DayData[], all: ReadonlyMap<string, SlotView[]>): DayData[] {
+  return days.map((d) => ({ ...d, slotLoad: slotCapacity(all.get(d.date)) }))
+}
+
+/**
+ * Every slot by `slot:<id>`, and the slot that holds each task, from the slots as stored, not as
+ * the Show menu draws them: a move takes a slot's hidden tasks along, and a hidden slot's task
+ * leaves it when dragged to a time.
+ */
+export function useSlotIndex(all: ReadonlyMap<string, SlotView[]>) {
   return useMemo(() => {
-    const slotIndex = new Map(days.flatMap((d) => [...d.slots.entries()]))
+    const slotIndex = new Map([...all.values()].flat().map((v) => [v.key, v] as const))
     const heldBy = new Map<string, SlotView>()
     for (const v of slotIndex.values()) for (const tk of [...v.open, ...v.done]) heldBy.set(tk.id, v)
     return { slotIndex, heldBy }
-  }, [days])
+  }, [all])
 }
 
 /**

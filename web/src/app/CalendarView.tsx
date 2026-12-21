@@ -51,7 +51,7 @@ import { useCalendarGo } from './calendar/scope'
 import type { AddGestures, HueOf } from './calendar/DayColumn'
 import { CalendarCompletedToggle } from './calendar/CalendarCompletedToggle'
 import { CalendarScaleItems } from './calendar/CalendarScaleItems'
-import { commitSlotDrop, newSlotFor, useSlotIndex, useSlotViews } from './calendar/useCalendarSlots'
+import { commitSlotDrop, newSlotFor, useSlotIndex, useSlotViews, withSlotLoad } from './calendar/useCalendarSlots'
 import { CalendarStatus } from './calendar/CalendarStatus'
 import { useCalendarFeeds } from './calendar/useCalendarFeeds'
 import { meetingsByDay, type DayMeetings } from './calendar/meetingCapacity'
@@ -153,12 +153,12 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const online = useOnline()
   // Slots (calendar-slots): one block per slot with the tasks it shows, which are not drawn again.
   const show = useCalendarShow(taskMap) // the Show menu (fork: calendar-show-filter)
-  const { slotViews, obstacles } = useSlotViews(dates, taskMap, today, loaded, show), deadlines = useMemo(() => show.deadlines(dated), [show, dated])
+  const { slotViews, obstacles, allSlots } = useSlotViews(dates, taskMap, today, loaded, show), deadlines = useMemo(() => show.deadlines(dated), [show, dated])
   const { projections, hue: projectionHue, own } = useCalendarProjections({ raw: rawTasks, viewed: taskMap, projects, keeps: chrome.keeps, reminderInstances: true, hueOf: chrome.color.hueOf, today, from, to, zone, own: { drawn, shown } })
-  const days = useMemo(() => calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections),
+  const days = useMemo(() => withSlotLoad(calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections),
     // A habit, or a day record of one (a check-in), joins the slot its time falls in (fork: habits-in-slots).
-    (task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit)), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, taskMap, show])
-  const { slotIndex, heldBy } = useSlotIndex(days)
+    (task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit)), allSlots), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, taskMap, show, allSlots])
+  const { slotIndex, heldBy } = useSlotIndex(allSlots)
   const taskOrder = useMemo(() => calendarOrder(days), [days])
   const frameRows = useFrames() // Frames (calendar-frames): background bands of the shown days, never part of the order or capacity.
   const frames = useMemo(() => framesByDate(show.frames ? frameRows : [], dates), [frameRows, dates, show.frames])

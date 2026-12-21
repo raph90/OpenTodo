@@ -117,7 +117,7 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
   onPointerDown: (e: React.PointerEvent, id: string) => void
   hueOf: HueOf
 }) {
-  const load = dayLoad(tasks, day.date, prefs.dayLength, meetings?.minutes ?? 0, slotCapacity([...day.slots.values()]), dayLoadProjections(day))
+  const load = dayLoad(tasks, day.date, prefs.dayLength, meetings?.minutes ?? 0, day.slotLoad ?? slotCapacity([...day.slots.values()]), dayLoadProjections(day))
   const d = Number(day.date.slice(8))
   const weekdayName = formatDateParts(day.date, { weekday: 'short' })
   const choice = useLaneFold()

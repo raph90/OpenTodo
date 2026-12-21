@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { calendarShow, parseHidden } from '../../lib/calendarShow'
 import { resetDeviceId } from '../../lib/ops'
-import { createSlot } from '../../lib/slots'
+import { addTaskToSlot, createSlot } from '../../lib/slots'
+import { createTask } from '../../lib/ops'
+import type { Task } from '../../lib/types'
 import { render, waitFor } from '../../ui/test-utils'
-import { useSlotViews } from './useCalendarSlots'
+import { useSlotIndex, useSlotViews, withSlotLoad } from './useCalendarSlots'
 
 const DAY = '2026-10-14'
 const hiddenSlots = calendarShow(parseHidden('slots'), () => undefined)
@@ -33,5 +35,33 @@ describe('hidden slots', () => {
     expect(got!.obstacles).toEqual([{ start: 13 * 60, end: 14 * 60 }])
     expect(got!.slotViews.get(DAY) ?? []).toEqual([])
     await r.unmount()
+  })
+
+  it("keep every task for moves and capacity while the Show menu hides them", async () => {
+    const slot = await createSlot({ title: 'Admin', date: DAY, start: '13:00', minutes: 60 })
+    const held = await createTask({ title: 'File receipts', due: { date: DAY, time: '13:00' }, estimate_minutes: 15 })
+    await addTaskToSlot(slot.id, held)
+    const task = (await db.tasks.get(held))!
+    const taskMap = new Map<string, Task>([[held, task]])
+    for (const hidden of ['tasks', 'slots']) {
+      const show = calendarShow(parseHidden(hidden), () => undefined)
+      let index: ReturnType<typeof useSlotIndex> | null = null
+      let views: ReturnType<typeof useSlotViews> | null = null
+      const Index = () => {
+        views = useSlotViews([DAY], taskMap, DAY, true, show)
+        index = useSlotIndex(views.allSlots)
+        return null
+      }
+      const r = await render(<Index />)
+      await waitFor(() => (index?.slotIndex.size ?? 0) === 1, `the index with ${hidden} hidden`)
+      // Drawn without the task (or the slot), but a move of the slot takes the task along, and the task still knows its slot.
+      expect(index!.slotIndex.get(`slot:${slot.id}`)!.open.map((x) => x.id)).toEqual([held])
+      expect(index!.heldBy.get(held)?.slot.id).toBe(slot.id)
+      expect((views!.slotViews.get(DAY) ?? []).flatMap((v) => v.open)).toEqual([])
+      // The day still counts the whole hour the slot reserves.
+      const [day] = withSlotLoad([{ date: DAY, slots: new Map() } as never], views!.allSlots)
+      expect(day.slotLoad).toEqual({ extra: 45, covered: 0 })
+      await r.unmount()
+    }
   })
 })

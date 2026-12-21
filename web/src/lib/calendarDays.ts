@@ -26,6 +26,8 @@ export interface DayData {
   events: Map<string, EventBlock>
   /** The day's slots, keyed `slot:<id>` like their layout entries (calendar-slots). */
   slots: Map<string, SlotView>
+  /** What every slot of the day changes in its load, drawn or hidden by the Show menu (fork: calendar-show-filter); absent: `slots` decides. */
+  slotLoad?: { extra: number; covered: number }
   allDay: CalendarEvent[]
   /** Timed projections, keyed by projection id like their layout entries (series-occurrences D3). */
   projected: Map<string, { block: Block; projection: Projection }>
