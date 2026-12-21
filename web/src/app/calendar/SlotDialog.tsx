@@ -46,7 +46,10 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
   const live = view.slot.note ?? ''
-  if (saving !== null && saving.trim() === live) setSaving(null)
+  // The latest submission shows until every write is in and the live note has it, so an earlier
+  // write landing first never shows the older text.
+  const [inFlight, setInFlight] = useState(0)
+  if (saving !== null && inFlight === 0 && saving.trim() === live) setSaving(null)
   const [shown, setShown] = useState<string | null>(rows[0]?.id ?? null)
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const [dragging, setDragging] = useState<string | null>(null)
@@ -78,23 +81,28 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // closing waits for the save and stays open if it failed, so the text can be retried or copied.
   const [noteError, setNoteError] = useState<string | null>(null)
   const pending = useRef<Promise<boolean> | null>(null)
+  const latest = useRef(0)
   const saveNote = (): Promise<boolean> => {
     // Against the note last sent, not the live one: a clear typed before the live note caught up still saves.
     if (draft === null || draft.trim() === (saving ?? live).trim()) { setDraft(null); return pending.current ?? Promise.resolve(true) }
     const text = draft
+    const seq = ++latest.current
     setDraft(null)
     setSaving(text)
     setNoteError(null)
+    setInFlight((n) => n + 1)
     const p = saveSlotNote(view.slot.id, text).then((r) => {
       if (r.error) throw new Error(r.error)
       if (r.entry) showUndoToast(r.label, r.entry.id)
       return true
     }).catch((err: unknown) => {
+      // Only the latest submission gives its text back and says why; newer typing stays.
+      if (seq !== latest.current) return false
       setSaving(null)
       setDraft((d) => d ?? text)
       setNoteError(err instanceof Error && err.message ? err.message : t("Couldn't save the note."))
       return false
-    }).finally(() => { if (pending.current === p) pending.current = null })
+    }).finally(() => { setInFlight((n) => n - 1); if (pending.current === p) pending.current = null })
     pending.current = p
     return p
   }
@@ -173,8 +181,11 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
                   onDragOver={(e) => over(e, task.id)} onDrop={(e) => drop(e, task.id)}
                   className={`flex min-h-8 items-center gap-1.5 rounded-control px-1 ${shown === task.id ? 'bg-hover' : 'hover:bg-hover'} ${dragging === task.id ? 'opacity-40' : ''} data-[drop=before]:shadow-[inset_0_2px_0_var(--ot-accent)] data-[drop=after]:shadow-[inset_0_-2px_0_var(--ot-accent)]`}> {/* tone-lint-allow: the dragged row */}
                   <MoveHandle label={t('Move {name}', { name: title })} first={i === 0} last={i === rows.length - 1} onMove={(delta) => step(task.id, delta)} className="text-faint" />
-                  <input type="checkbox" checked={ticked.has(task.id) && !viewer} disabled={viewer} onChange={(e) => tick(task.id, e.target.checked)} aria-label={t('Select {title}', { title })}
-                    className="h-4 w-4 shrink-0 rounded-chip border-input accent-(--ot-accent) disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-slot-dialog-tick />
+                  {/* A 44 px target on touch around the small box (design-system: target size). */}
+                  <label className="touch-target inline-flex shrink-0 items-center justify-center">
+                    <input type="checkbox" checked={ticked.has(task.id) && !viewer} disabled={viewer} onChange={(e) => tick(task.id, e.target.checked)} aria-label={t('Select {title}', { title })}
+                      className="h-4 w-4 shrink-0 rounded-chip border-input accent-(--ot-accent) disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" data-slot-dialog-tick />
+                  </label>
                   <button type="button" aria-current={shown === task.id || undefined} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onClick={() => setShown(task.id)} onKeyDown={(e) => rowKey(e, task.id)}
                     className={`min-w-0 flex-1 truncate text-start text-body outline-none focus-visible:underline ${task.completed_at ? 'text-muted line-through' : 'text-default'}`} data-slot-dialog-open>
                     {title}

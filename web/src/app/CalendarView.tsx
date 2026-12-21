@@ -44,6 +44,7 @@ import { PlanSplit, usePlanActions, usePlanPanel, type PlanActions } from './cal
 import { TapPlaceBar, usePlacementReturn, useTapPlace, type PlaceFrom } from './calendar/tapPlace'
 import { useCalendarKeys } from './calendar/useCalendarKeys'
 import { WeekAgenda } from './calendar/WeekAgenda'
+import { SlotDialogHost } from './calendar/SlotDialogHost'
 import { useSwipeDays } from './calendar/swipeDays'
 import { requestFrames } from './calendar/framesRequest'
 import { CalendarPageHeader, useCalendarChrome, useCalendarSidePanel, useDrawn } from './calendar/useCalendarChrome'
@@ -344,7 +345,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
         {taskMenu.element}
         <CalendarPageHeader chrome={chrome} title={title} meta={meta} actions={rangeActions} overflow={overflow} />
         {/* Below 900 px the open planning list shares the space under the header with the grid (phone-split-planning D2). */}
-        <PlanSplit gridShown={!agenda}>
+        <SlotDialogHost days={days} onOpenTask={open}><PlanSplit gridShown={!agenda}>
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
         <div ref={scroller} className="add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
@@ -360,7 +361,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
           )}
         </div>
         {tap.tapping && placingTask && <TapPlaceBar title={placingTask.title} onCancel={() => setPlacing(null)} />}
-        </PlanSplit>
+        </PlanSplit></SlotDialogHost>
 
       {previewing && !desktopHead && <Suspense fallback={null}><ReplanPreview variant="sheet" {...previewProps(rp, taskMap, today)} /></Suspense>}
 

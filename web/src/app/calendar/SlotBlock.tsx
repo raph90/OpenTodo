@@ -19,6 +19,7 @@ import { act } from '../actionError'
 import { formatTime, resizeZone } from './grid'
 import { useGridScale } from './gridScale'
 import { SlotDetails } from './SlotDetails'
+import { useOpenSlotDialog } from './SlotDialogHost'
 import { lazy } from '../../lib/lazy'
 
 const SlotDialog = lazy(() => import('./SlotDialog').then((m) => ({ default: m.SlotDialog })))
@@ -51,6 +52,9 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
   const [editTitle, setEditTitle] = useState(false)
   // The slot opened whole (fork: slot-dialog).
   const [whole, setWhole] = useState(false)
+  // The calendar's one dialog when it hosts one (SlotDialogHost); a slot drawn alone opens its own.
+  const host = useOpenSlotDialog()
+  const openWhole = () => (host ? host(view.key) : setWhole(true))
   const anchor = useRef<HTMLButtonElement>(null)
   const rowsRef = useRef<HTMLUListElement>(null)
   const [active, setActive] = useState(0)
@@ -108,7 +112,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
       }}
       onClick={(e) => { if (e.target === e.currentTarget) onSelect(view.key) }}
       // Only inside the block itself: React bubbles a double-click from the popover's portal (a word picked in the name).
-      onDoubleClick={(e) => { const at = e.target as Element; if (e.currentTarget.contains(at) && !at.closest('[data-slot-row], [data-slot-habit]')) { setOpen(false); setWhole(true) } }}
+      onDoubleClick={(e) => { const at = e.target as Element; if (e.currentTarget.contains(at) && !at.closest('[data-slot-row], [data-slot-habit]')) { setOpen(false); openWhole() } }}
       className={`ui-block absolute z-raised flex cursor-grab touch-manipulation flex-col overflow-hidden px-1 ${past ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${dropTarget ? 'ring-2 ring-accent ring-offset-1' : ''} ${dragging ? 'opacity-40' : ''}`} // tone-lint-allow: the dragged slot's ghost
       style={{ top, height, insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)` }}
     >
@@ -143,10 +147,10 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
       )}
       <div data-slot-resize aria-hidden className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize touch-none hover:bg-accent/30" />
       <Popover open={open} onClose={() => { setOpen(false); setEditTitle(false) }} anchor={anchor} label={name} align="start" width="sm:w-80" className="p-3">
-        <SlotDetails view={view} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }}
-          onOpenSlot={() => { setOpen(false); setWhole(true) }} />
+        <SlotDetails view={view} habits={habits} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }}
+          onOpenSlot={() => { setOpen(false); openWhole() }} />
       </Popover>
-      {whole && <Suspense fallback={null}><SlotDialog view={view} habits={habits} onClose={() => setWhole(false)} onOpenTask={onOpen} /></Suspense>}
+      {whole && !host && <Suspense fallback={null}><SlotDialog view={view} habits={habits} onClose={() => setWhole(false)} onOpenTask={onOpen} /></Suspense>}
     </div>
   )
 }

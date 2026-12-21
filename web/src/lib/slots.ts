@@ -73,6 +73,8 @@ export interface SlotView {
   instanceIds: string[]
   /** The listed instances with a record of the slot's day, and how many of them are done (D4: counted when checked in). */
   instances: { done: number; total: number }
+  /** Those instances one by one: the slot's count adds the ones its drawn habits do not show (fork: slot-dialog). */
+  instanceRecords: { id: string; done: boolean }[]
 }
 
 /**
@@ -93,6 +95,7 @@ export function slotsOnDate(slots: readonly Slot[], date: string, tasks: Readonl
     const done: Task[] = []
     const instanceIds: string[] = []
     const instances = { done: 0, total: 0 }
+    const instanceRecords: { id: string; done: boolean }[] = []
     for (const id of slot.task_ids ?? []) {
       const task = tasks.get(id)
       if (claimed.has(id)) continue
@@ -101,8 +104,10 @@ export function slotsOnDate(slots: readonly Slot[], date: string, tasks: Readonl
         instanceIds.push(id)
         const record = recordOf?.get(id)
         if (record) {
+          const done = record.outcome === 'done' || record.outcome === 'tiny'
           instances.total++
-          if (record.outcome === 'done' || record.outcome === 'tiny') instances.done++
+          if (done) instances.done++
+          instanceRecords.push({ id, done })
         }
         continue
       }
@@ -113,7 +118,7 @@ export function slotsOnDate(slots: readonly Slot[], date: string, tasks: Readonl
     const start = clockMinutes(slot.start)!
     const minutes = Math.max(1, slot.minutes || DEFAULT_SLOT_MINUTES)
     const estimate = open.reduce((sum, task) => sum + (task.estimate_minutes || 0), 0)
-    out.push({ key: slotKey(slot.id), slot, start, end: Math.min(DAY_MINUTES, start + minutes), open, done, estimate, counted: Math.max(minutes, estimate), overfull: estimate > minutes, instanceIds, instances })
+    out.push({ key: slotKey(slot.id), slot, start, end: Math.min(DAY_MINUTES, start + minutes), open, done, estimate, counted: Math.max(minutes, estimate), overfull: estimate > minutes, instanceIds, instances, instanceRecords })
   }
   return out
 }
@@ -155,7 +160,10 @@ export function slotCapacity(views: readonly SlotView[] | undefined): { extra: n
 export function slotCount(view: SlotView, habits?: readonly SlotHabit[]): string {
   if (view.overfull) return t('{estimate} in {length}', { estimate: formatMinutes(view.estimate), length: formatMinutes(view.end - view.start) })
   // The habits drawn in the slot (fork: habits-in-slots) are the ones it counts, each once; without them, its stored instances.
-  const habit = habits ? { done: habits.filter(slotHabitDone).length, total: habits.length } : view.instances
+  // The habits drawn in it, and each instance put in it that none of them is, once.
+  const shown = new Set(habits?.flatMap((h) => (h.instance ? [h.instance] : [])))
+  const extra = view.instanceRecords?.filter((r) => !shown.has(r.id)) ?? []
+  const habit = habits ? { done: habits.filter(slotHabitDone).length + extra.filter((r) => r.done).length, total: habits.length + extra.length } : view.instances
   return t('{done} of {total} done', { done: view.done.length + habit.done, total: view.open.length + view.done.length + habit.total })
 }
 

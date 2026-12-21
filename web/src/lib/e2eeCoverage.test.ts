@@ -60,7 +60,7 @@ import { encryptValue, isEnvelope, ITERATION_LIMITS } from './crypto'
 import { db, getMeta, setMeta, tableOf, useDatabase } from './db'
 import { currentKey, disableEncryption, enableEncryption, loadEncryptionState } from './e2ee'
 import { CONTENT_PREFIXES } from './e2eeEnvelope'
-import { catchUpEncryption, LATE_FIELDS, MIGRATION_COVERAGE, MIGRATION_ORDER, startMigration } from './e2eeSync'
+import { catchUpEncryption, LATE_FIELDS, MIGRATION_COVERAGE, MIGRATION_ORDER, repairLateFields, runMigration, startMigration } from './e2eeSync'
 import { mutate, resetDeviceId } from './ops'
 import { syncNow } from './sync'
 import { ENTITIES } from './types'
@@ -263,6 +263,33 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     await syncNow()
     expect(isEnvelope(current('slot', 's2', 'note'))).toBe(true)
     expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_COVERAGE])
+  })
+
+  it('a job an older app started covers its kinds only: the late fields still get the catch-up', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    await setMeta('e2ee.covered', [...MIGRATION_COVERAGE])
+    await syncNow()
+    // An older app's job, resumed after the update: its checkpoint names no late fields.
+    await setMeta('e2ee.migration', { mode: 'encrypt', entity: MIGRATION_ORDER.indexOf('slot') + 1, lastId: '', done: 0, total: 0 })
+    await runMigration()
+    expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_ORDER])
+  })
+
+  it("a late field's ciphertext an older app kept as text is read with the key, locally, without a new edit", async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const ts = Date.now()
+    const sealed = await encryptValue(key, 'slot', 's3', 'note', 'Ring the solicitor')
+    await db.slots.put({ id: 's3', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'old' } } } as never)
+    const outbox = await db.outbox.count()
+    expect(await repairLateFields()).toBe(1)
+    const row = (await db.slots.get('s3'))! as unknown as Record<string, unknown> & { _e2ee?: { wire?: Record<string, string> } }
+    expect(row.note).toBe('Ring the solicitor')
+    expect(row._e2ee?.wire?.note).toBe('c')
+    expect(await db.outbox.count()).toBe(outbox)
+    expect(await repairLateFields()).toBe(0)
   })
 
   it('waits while the device is locked and runs after unlocking', async () => {

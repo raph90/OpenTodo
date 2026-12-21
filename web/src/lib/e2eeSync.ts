@@ -440,6 +440,8 @@ export const MIGRATION_BATCH = 200
 
 interface MigrationState {
   mode: 'encrypt' | 'decrypt'
+  /** The late fields this job knew when it started: a job an older app started covers its kinds only. */
+  late?: readonly string[]
   /** Index into MIGRATION_ORDER and the last entity id done there. */
   entity: number
   lastId: string
@@ -535,7 +537,7 @@ export async function startMigration(mode: MigrationState['mode'], opts: { failA
   // was being turned on or off) ends first; this job then runs in full.
   await runs.get(db.name)?.catch(() => undefined)
   const me = (await getMeta<string>('userId', '')) ?? ''
-  const state: MigrationState = { mode, entity: 0, lastId: '', done: 0, total: await countPending(mode, me) }
+  const state: MigrationState = { mode, late: LATE_FIELDS, entity: 0, lastId: '', done: 0, total: await countPending(mode, me) }
   await setMeta(K_MIGRATION, state)
   await runMigration(opts)
 }
@@ -584,10 +586,48 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
   }
   await db.transaction('rw', db.meta, async () => {
     await db.meta.delete(K_MIGRATION)
-    await db.meta.put({ key: K_COVERED, value: [...MIGRATION_COVERAGE] })
+    // A job an older app started (no `late`) passed rows without their late fields: the catch-up still runs for them.
+    await db.meta.put({ key: K_COVERED, value: [...MIGRATION_ORDER, ...LATE_FIELDS.filter((f) => state!.late?.includes(f))] })
   })
   publishEncryption({ migration: null })
   return true
+}
+
+/**
+ * An app older than a late field stored that field's ciphertext as text (it did not know the field
+ * was content). Read each such value with the key, as an incoming op is read (its stored clock is
+ * its binding), and keep it locally with its wire mark: no new edit (fork: slot-dialog).
+ */
+export async function repairLateFields(): Promise<number> {
+  const key = await currentKey()
+  if (!key) return 0
+  let n = 0
+  for (const late of LATE_FIELDS) {
+    const [entity, field] = late.split('.') as [Entity, string]
+    const rows = await tableOf(entity).filter((r) => isEnvelope((r as Record<string, unknown>)[field])).toArray()
+    for (const row of rows) {
+      const r = row as EntityRow & Record<string, unknown>
+      const raw = r[field] as string
+      const clock = r._clock?.[field]
+      const enc = (r._e2ee ?? {}) as RowEncryption
+      const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
+      if (isV2(raw)) v2[field] = true
+      let value: unknown
+      try {
+        if (!clock) throw new Error('no clock')
+        value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts))
+        wire[field] = 'c'
+        delete kept[field]
+      } catch {
+        value = UNDECRYPTABLE
+        wire[field] = 'x'
+        kept[field] = raw
+      }
+      await tableOf(entity).update(r.id, { [field]: value, _e2ee: { wire, raw: kept, ...(Object.keys(v2).length ? { v2 } : {}) } })
+      n++
+    }
+  }
+  return n
 }
 
 /**
@@ -609,6 +649,7 @@ export async function catchUpEncryption(): Promise<boolean> {
   if (covered && MIGRATION_COVERAGE.every((e) => covered.includes(e))) return false
   if (await getMeta<MigrationState | null>(K_MIGRATION, null)) return false
   if (!(await currentKey())) return false
+  await repairLateFields()
   let mode: MigrationState['mode']
   if (await isEnabled()) {
     if (await isRecordMissing()) return false

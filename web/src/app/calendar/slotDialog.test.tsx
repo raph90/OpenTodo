@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { createTask, resetDeviceId } from '../../lib/ops'
 import { createSlot } from '../../lib/slots'
-import { click, key, minWidthPx, render, waitFor } from '../../ui/test-utils'
+import { click, flush, key, minWidthPx, render, waitFor } from '../../ui/test-utils'
 import { CalendarView } from '../CalendarView'
 import { moveBefore } from './SlotDialog'
 import { resetPanel } from '../panel'
@@ -204,7 +204,10 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
-  it('a note saved with ⌘+Enter and cleared before the live note catches up ends cleared', async () => {
+  /** The note of a batch applyBatch is asked to write, if it writes one. */
+  const noteOf = (changes: readonly { patch: object }[]) => (changes[0]?.patch as { note?: string } | undefined)?.note
+
+  it('a note saved with ⌘+Enter and cleared before the first write lands ends cleared, and the old text never comes back', async () => {
     const { id } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)
     await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
@@ -215,19 +218,93 @@ describe('a slot opened whole', () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note(), v)
       note().dispatchEvent(new Event('input', { bubbles: true }))
     })
-    // The first save is held, so the live note is still empty when the clear is sent.
-    const slots = await import('../../lib/slots')
-    const real = slots.editSlot
+    const send = () => act(async () => { note().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })) })
+    // The first write is held where the slot's batch is written.
+    const undo = await import('../../lib/undo')
+    const real = undo.applyBatch
+    const asked: (string | undefined)[] = []
     let release = () => {}
     const held = new Promise<void>((res) => { release = res })
-    const spy = vi.spyOn(slots, 'editSlot').mockImplementation(async (s, patch) => { if (patch.note === 'Bring the folder') await held; return real(s, patch) })
-    await write('Bring the folder')
-    await act(async () => { note().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })) })
-    await write('')
-    await act(async () => { note().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })) })
-    release()
-    await waitFor(async () => (await db.slots.get(id))?.note === '' && note().value === '', 'cleared')
-    spy.mockRestore()
+    const spy = vi.spyOn(undo, 'applyBatch').mockImplementation(async (changes, opts) => {
+      asked.push(noteOf(changes))
+      if (noteOf(changes) === 'Bring the folder') await held
+      return real(changes, opts)
+    })
+    // The field's text each time a write is asked: the first write's text never comes back.
+    const seen: string[] = []
+    try {
+      await write('Bring the folder')
+      await send()
+      await waitFor(() => asked.includes('Bring the folder'), 'the first write asked')
+      await write('')
+      await send()
+      expect(note().value).toBe('')
+      release()
+      for (let i = 0; i < 20 && !asked.includes(''); i++) { seen.push(note().value); await flush() }
+      await waitFor(async () => (await db.slots.get(id))?.note === '' && note().value === '', 'cleared')
+      expect(asked).toEqual(['Bring the folder', ''])
+      expect(seen.every((v) => v === '')).toBe(true)
+    } finally { spy.mockRestore() }
+    await r.unmount()
+  })
+
+  it('an earlier save that fails after a later one was sent gives nothing back and says nothing', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const note = () => q<HTMLTextAreaElement>('[data-slot-note]')!
+    const write = (v: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note(), v)
+      note().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const send = () => act(async () => { note().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })) })
+    const undo = await import('../../lib/undo')
+    const real = undo.applyBatch
+    let fail = () => {}
+    const held = new Promise<void>((_, rej) => { fail = () => rej(new Error('Storage is full.')) })
+    const spy = vi.spyOn(undo, 'applyBatch').mockImplementation(async (changes, opts) => {
+      if (noteOf(changes) === 'A') await held
+      return real(changes, opts)
+    })
+    try {
+      await write('A')
+      await send()
+      await write('B')
+      await send()
+      fail()
+      await waitFor(async () => (await db.slots.get(id))?.note === 'B', 'B saved')
+      await flush()
+      expect(note().value).toBe('B')
+      expect(q('[data-slot-note-error]')).toBeNull()
+    } finally { spy.mockRestore() }
+    await r.unmount()
+  })
+
+  it('a slot under a +N marker opens from its row, and the dialog stays with its unsaved note when Week turns into the agenda', async () => {
+    // Five slots at one time: one is drawn past the lanes, in the overflow list.
+    const ids: string[] = []
+    for (const title of ['A', 'B', 'C', 'D', 'E']) ids.push((await createSlot({ date: DAY, start: '16:00', minutes: 60, title })).id)
+    let width = 1280
+    const listeners = new Set<() => void>()
+    window.matchMedia = ((q: string) => ({ get matches() { return minWidthPx(q) <= width }, media: q, onchange: null, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f), addListener() {}, removeListener() {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
+    navigate({ view: 'week', date: DAY }, { replace: true })
+    const r = await render(<CalendarView mode="week" date={DAY} />)
+    await waitFor(() => !!q('[data-overflow]'), 'the +N marker')
+    await click(q('[data-overflow]')!)
+    await waitFor(() => !!q('[data-overflow-slot] button'), 'the overflow row')
+    await click(q('[data-overflow-slot] button')!)
+    await waitFor(() => !!q('[data-slot-note]'), 'the dialog')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Unsaved')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    width = 390
+    await act(async () => { for (const f of listeners) f() })
+    await waitFor(() => !q('[data-overflow]'), 'the agenda')
+    expect(q<HTMLTextAreaElement>('[data-slot-note]')?.value).toBe('Unsaved')
     await r.unmount()
   })
 
