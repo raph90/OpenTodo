@@ -458,10 +458,10 @@ export function commands(ctx: PaletteContext): Command[] {
 
   out.push(...earlierCommands(ctx.earlier))
 
-  // Re-plan the rest of the day (replan-the-day D4): no key; in place on Day and Week, else on the Day view.
+  // Re-plan the rest of the day (replan-the-day D4): no key; in place on Day, Week and Days, else on the Day view.
   if (ctx.missedBlocks && ctx.missedBlocks > 0) {
     out.push({ id: 'replan:day', label: t('Re-plan the rest of the day'), icon: 'calendar-clock', keywords: 'replan reschedule behind missed blocks time blocking afternoon',
-      run: () => openReplan(ctx.route.view === 'day' || ctx.route.view === 'week') })
+      run: () => openReplan(ctx.route.view === 'day' || ctx.route.view === 'week' || ctx.route.view === 'days') })
   }
 
   if (ctx.route.view === 'filter' && ctx.filterQuery) {
