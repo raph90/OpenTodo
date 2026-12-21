@@ -29,15 +29,21 @@ let countRequested = false
 resettable('calendarRange', () => { countRequested = false })
 
 export function CalendarRangeSwitch({ mode, date }: { mode: CalendarRangeMode; date?: string }) {
-  const [open, setOpen] = useState(() => { const r = countRequested && mode === 'days'; if (r) countRequested = false; return r })
+  const [open, setOpen] = useState(false)
   // Inside a project's Calendar layout the switch stays in the project page (calendar-clarity D5).
   const go = useCalendarGo()
   const desktop = useMediaQuery(DESKTOP_HEADER_QUERY)
   const count = daysShown.use()
   // Days chosen again while shown: the count field mounts anew, so it takes focus again.
   const [asked, setAsked] = useState(0)
-  // Day and Week keep this switch mounted when Days takes over: it opens here instead of on mount.
-  useEffect(() => { if (countRequested && mode === 'days') { countRequested = false; setOpen(true) } }, [mode])
+  // Opened once Days shows (Day and Week keep this switch mounted; Month, Quarter and Plan mount a new one),
+  // a task later: the closed menu has released its Back entry by then, so this one takes a fresh entry.
+  useEffect(() => {
+    if (!countRequested || mode !== 'days') return
+    countRequested = false
+    const timer = window.setTimeout(() => setOpen(true), 0)
+    return () => window.clearTimeout(timer)
+  }, [mode])
   const name = mode === 'days' ? t('{n} days', { n: count }) : MODES.find((m) => m.mode === mode)?.label
   // Its own menu: the page header's tail (Help, the overflow) stays with the page's More menu.
   return (

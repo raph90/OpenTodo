@@ -523,7 +523,7 @@ describe('the range menu (fork: calendar-range-menu)', () => {
     await waitFor(() => document.activeElement === document.querySelector('[data-days-count]'), 'the count field, focused again')
     await r.unmount()
   })
-  it('with touch, Back after choosing Days from Week closes the menu and stays on Days', async () => {
+  it('with touch, Back after choosing Days from Week or Month closes the menu and stays on Days', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
     try {
       navigate({ view: 'week', date: '2026-10-14' })
@@ -533,6 +533,16 @@ describe('the range menu (fork: calendar-range-menu)', () => {
       await waitFor(() => ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0, 'a Back entry for the menu')
       await act(async () => history.back())
       await waitFor(() => !document.querySelector('[data-days-count]'), 'the menu closed')
+      await flush()
+      expect(location.pathname).toBe('/days/2026-10-14')
+      // From Month, whose switch goes with it, the same.
+      await pickRange('Month', r.container)
+      await waitFor(() => location.pathname === '/month/2026-10-14', 'Month')
+      await pickRange('Days', r.container)
+      await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field from Month')
+      await waitFor(() => ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0, 'a Back entry for the menu from Month')
+      await act(async () => history.back())
+      await waitFor(() => !document.querySelector('[data-days-count]'), 'the menu closed again')
       await flush()
       expect(location.pathname).toBe('/days/2026-10-14')
       await r.unmount()
