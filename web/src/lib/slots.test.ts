@@ -263,3 +263,23 @@ describe('habit instances in a slot (habit-times D4)', () => {
     })
   })
 })
+
+describe('reorderSlot (fork: slot-dialog)', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+    resetDeviceId()
+  })
+
+  it('reorders the named ids in their own places, keeping hidden and newer ones where they stand', async () => {
+    const { createSlot, reorderSlot } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: ['a', 'hidden', 'b'] })
+    await reorderSlot(id, ['b', 'a'])
+    expect((await db.slots.get(id))?.task_ids).toEqual(['b', 'hidden', 'a'])
+    // An id added since the dialog drew keeps its place; one removed since is skipped.
+    await db.slots.update(id, { task_ids: ['b', 'hidden', 'a', 'new'] })
+    await reorderSlot(id, ['gone', 'a', 'b'])
+    expect((await db.slots.get(id))?.task_ids).toEqual(['a', 'hidden', 'b', 'new'])
+  })
+})

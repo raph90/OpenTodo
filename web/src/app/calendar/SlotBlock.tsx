@@ -107,7 +107,8 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
         else onDragStart(e, { taskId: view.key, kind: 'move', grabOffset: e.clientY - rect.top })
       }}
       onClick={(e) => { if (e.target === e.currentTarget) onSelect(view.key) }}
-      onDoubleClick={(e) => { if (!(e.target as Element).closest('[data-slot-row], [data-slot-habit]')) { setOpen(false); setWhole(true) } }}
+      // Only inside the block itself: React bubbles a double-click from the popover's portal (a word picked in the name).
+      onDoubleClick={(e) => { const at = e.target as Element; if (e.currentTarget.contains(at) && !at.closest('[data-slot-row], [data-slot-habit]')) { setOpen(false); setWhole(true) } }}
       className={`ui-block absolute z-raised flex cursor-grab touch-manipulation flex-col overflow-hidden px-1 ${past ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${dropTarget ? 'ring-2 ring-accent ring-offset-1' : ''} ${dragging ? 'opacity-40' : ''}`} // tone-lint-allow: the dragged slot's ghost
       style={{ top, height, insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)` }}
     >
@@ -145,7 +146,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
         <SlotDetails view={view} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }}
           onOpenSlot={() => { setOpen(false); setWhole(true) }} />
       </Popover>
-      {whole && <Suspense fallback={null}><SlotDialog view={view} onClose={() => setWhole(false)} /></Suspense>}
+      {whole && <Suspense fallback={null}><SlotDialog view={view} onClose={() => setWhole(false)} onOpenTask={onOpen} /></Suspense>}
     </div>
   )
 }

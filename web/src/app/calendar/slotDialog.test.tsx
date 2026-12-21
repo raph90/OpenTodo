@@ -87,6 +87,40 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('lists done and open tasks in the slot order; Move down from the handle, then Undo in the dialog', async () => {
+    const { id, ids } = await slot()
+    await db.tasks.update(ids[0], { completed_at: Date.now() })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    expect(order()).toEqual(ids)
+    // A synced note shows while the field is untouched, and leaving it writes nothing back.
+    await db.slots.update(id, { note: 'From the phone' })
+    await waitFor(() => q<HTMLTextAreaElement>('[data-slot-note]')!.value === 'From the phone', 'the synced note')
+    await click(q(`[data-slot-dialog-row="${ids[0]}"] [data-move-handle], [data-slot-dialog-row="${ids[0]}"] button[aria-label^="Move"]`)!)
+    await waitFor(() => qa('[role="menuitem"]').some((m) => m.textContent?.includes('Move down')), 'Move down')
+    await click(qa('[role="menuitem"]').find((m) => m.textContent?.includes('Move down'))!)
+    await waitFor(async () => (await db.slots.get(id))?.task_ids.join() === [ids[1], ids[0], ids[2]].join(), 'moved down')
+    await waitFor(() => !!q('[data-slot-dialog-undo]'), 'Undo in the dialog')
+    await click(q('[data-slot-dialog-undo]')!)
+    await waitFor(async () => (await db.slots.get(id))?.task_ids.join() === ids.join(), 'undone')
+    expect((await db.slots.get(id))?.note).toBe('From the phone')
+    await r.unmount()
+  })
+
+  it('a double-click inside the popover edits there and opens no dialog', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot-name="${id}"]`), 'the slot')
+    await click(q(`[data-slot-name="${id}"]`)!)
+    await waitFor(() => !!q('[data-slot-title]'), 'the popover')
+    await act(async () => { q('[data-slot-title]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    expect(q(`[data-slot-dialog="${id}"]`)).toBeNull()
+    expect(q('[data-slot-title]')).not.toBeNull()
+    await r.unmount()
+  })
+
   it('Open slot in its popover opens it too', async () => {
     const { id } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)

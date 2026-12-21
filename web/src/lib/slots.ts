@@ -357,16 +357,19 @@ export async function takeOutOfSlot(slot: Slot, taskId: string, due?: Due | null
 export const MAX_SLOT_NOTE = 4000
 
 /**
- * Moves `taskId` before `before` in the slot's list (at the end when null), as one undoable
- * step (fork: slot-dialog). Ids the viewer does not see keep their places.
+ * Puts the tasks a person sees in a slot in the order `visible` gives, as one undoable step
+ * (fork: slot-dialog). Reads the slot as stored now: the ids it holds that `visible` does not
+ * name (hidden from this viewer, or added since) keep their places; ids gone since are skipped.
  */
-export async function reorderSlot(slot: Slot, taskId: string, before: string | null): Promise<SlotResult> {
+export async function reorderSlot(slotId: string, visible: readonly string[]): Promise<SlotResult> {
+  const slot = await db.slots.get(slotId)
+  if (!slot || slot.deleted_at) return { entry: null, label: '' }
   const list = slot.task_ids ?? []
-  if (!list.includes(taskId) || before === taskId) return { entry: null, label: '' }
-  const rest = list.filter((id) => id !== taskId)
-  const i = before ? rest.indexOf(before) : -1
-  const next = i < 0 ? [...rest, taskId] : [...rest.slice(0, i), taskId, ...rest.slice(i)]
-  if (next.every((id, k) => id === list[k])) return { entry: null, label: '' }
+  const want = visible.filter((id) => list.includes(id))
+  const named = new Set(want)
+  let k = 0
+  const next = list.map((id) => (named.has(id) ? want[k++] : id))
+  if (next.every((id, i) => id === list[i])) return { entry: null, label: '' }
   return run({ changes: [{ entity: 'slot', entityId: slot.id, patch: { task_ids: next } }], label: t('Reordered {slot}', { slot: slotName(slot) }) })
 }
 

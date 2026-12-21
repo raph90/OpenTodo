@@ -11898,6 +11898,7 @@
     "web/src/app/LabelsView.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx"
   ],
   "Move {name} (Alt+Up or Alt+Down)": [
@@ -23439,6 +23440,7 @@
     "web/src/app/calendar/EventEditor.tsx",
     "web/src/app/calendar/HideEvent.tsx",
     "web/src/app/calendar/HideEventActions.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/calendar/eventActions.ts",
     "web/src/app/focus/startFocus.ts",
     "web/src/app/goals/StatEffectsEditor.tsx",
