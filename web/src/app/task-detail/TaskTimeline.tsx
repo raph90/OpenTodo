@@ -206,11 +206,14 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
 
   /** Closes the open dialog. If what opened it went with the change (Effects from a stat that was then
    *  removed), focus goes to the task's Add, unless it was moved somewhere on purpose. */
+  const refocus = useRef(0)
+  useEffect(() => () => window.clearTimeout(refocus.current), [])
   const closeDialog = () => {
     const trigger = dialog?.trigger
     setDialog(null)
     const root = section.current?.closest('[data-detail-for]')
-    window.setTimeout(() => {
+    window.clearTimeout(refocus.current)
+    refocus.current = window.setTimeout(() => {
       if (trigger?.isConnected && trigger !== document.body) return
       const now = document.activeElement
       if (now && now !== document.body) return
