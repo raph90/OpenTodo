@@ -10,11 +10,11 @@ import { addStatEffect, updateStatEffect } from '../../lib/statActions'
 import type { Effect, Task } from '../../lib/types'
 import { Button, Select, SignedInput } from '../../ui'
 import { act } from '../actionError'
-import { showUndoToast } from '../bulk/toastStore'
+import { undoBatch } from '../../lib/undo'
 import { readSigned } from '../habits/activities/readSigned'
 import { effectSource, statEffectsOf } from './taskEffects'
 import { TaskActivityPicker } from './TaskActivityPicker'
-import { useTaskEffects } from './useTaskEffects'
+import { liveEffortStat, useTaskEffects } from './useTaskEffects'
 
 function PointsCell({ effect }: { effect: Effect }) {
   const [text, setText] = useState(String(effect.amount))
@@ -28,8 +28,9 @@ function PointsCell({ effect }: { effect: Effect }) {
 }
 
 function StatEffects({ task }: { task: Task }) {
-  const stats = useStatRows().filter((s) => !s.deleted_at)
-  const effects = statEffectsOf(task, useEffectRows())
+  const stats = useStatRows().filter(liveEffortStat)
+  // An effect on a deleted stat is hidden until the stat is restored.
+  const effects = statEffectsOf(task, useEffectRows()).filter((e) => stats.some((s) => s.id === e.target_id))
   const [pick, setPick] = useState('')
   const [points, setPoints] = useState('')
   const n = readSigned(points)
@@ -42,9 +43,18 @@ function StatEffects({ task }: { task: Task }) {
     setPick('')
     setPoints('')
   }
-  const remove = (e: Effect) => act(removeEffect(e.id).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
+  // Undo inside the dialog: the page's toast sits under its modal (as StatEffectsEditor).
+  const [removed, setRemoved] = useState<{ label: string; undoId: string } | null>(null)
+  const remove = (e: Effect) => act(removeEffect(e.id).then((r) => { if (r) setRemoved({ label: r.label, undoId: r.entry.id }) }))
+  const restore = (undoId: string) => act(undoBatch(undoId).then(() => setRemoved((c) => (c?.undoId === undoId ? null : c))))
   return (
     <div className="space-y-3" data-task-stats>
+      {removed && (
+        <div className="flex items-center gap-2 text-meta" key={removed.undoId}>
+          <span role="status" className="min-w-0 flex-1 truncate">{removed.label}</span>
+          <Button type="button" size="sm" variant="secondary" autoFocus onClick={() => restore(removed.undoId)} data-task-stat-undo>{t('Undo')}</Button>
+        </div>
+      )}
       {effects.length > 0 && (
         <ul className="space-y-1">
           {effects.map((e) => (

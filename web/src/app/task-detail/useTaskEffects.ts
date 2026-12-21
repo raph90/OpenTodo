@@ -5,28 +5,34 @@ import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { isListedActivity } from '../../lib/activities'
 import { t } from '../../lib/i18n'
 import { useAllTaskRows, useEffectRows, useStatRows } from '../../lib/localData'
-import type { Task } from '../../lib/types'
+import type { Stat, Task } from '../../lib/types'
 import type { FactOffer } from './AddFactMenu'
 import { showTaskDialog } from './taskDialogs'
 import { activityLinkOf, pointsText, statEffectsOf } from './taskEffects'
 
+/** A stat a task's points can move: live, and effort (fork: task-effects, PR #142 review). */
+export const liveEffortStat = (s: Stat) => !s.deleted_at && s.kind === 'effort'
+
 export function useTaskEffects(task: Task) {
   const effects = useEffectRows()
   const rows = useAllTaskRows()
-  const stats = useStatRows()
+  // Points move effort stats only (statViews); a deleted stat or activity moves nothing, its effect kept for a restore.
+  const stats = useStatRows().filter(liveEffortStat)
   // Each half shows while its space is on: Habits for the activity, Goals for stats.
   const habitsOn = useHabitsEnabled() && !task.habit
   // Offered only once there is something to pick: an activity, a stat.
   const anyActivity = rows.some((a) => isListedActivity(a) && !a.project_id)
   const goalsOn = useGoalsEnabled()
-  const link = habitsOn ? activityLinkOf(task, effects) : undefined
-  const moves = goalsOn ? statEffectsOf(task, effects) : []
+  const linked = habitsOn ? activityLinkOf(task, effects) : undefined
+  const activity = linked && rows.find((a) => a.id === linked.target_id && !a.deleted_at)
+  const link = activity ? linked : undefined
+  const moves = goalsOn ? statEffectsOf(task, effects).filter((e) => stats.some((s) => s.id === e.target_id)) : []
   const parts: { id: string; text: string }[] = []
-  if (link) parts.push({ id: `effect:${link.id}`, text: rows.find((a) => a.id === link.target_id)?.title || t('Deleted') })
-  for (const e of moves) parts.push({ id: `effect:${e.id}`, text: `${pointsText(e.amount)} ${stats.find((s) => s.id === e.target_id)?.title ?? t('Deleted')}` })
+  if (link && activity) parts.push({ id: `effect:${link.id}`, text: activity.title || t('Untitled') })
+  for (const e of moves) parts.push({ id: `effect:${e.id}`, text: `${pointsText(e.amount)} ${stats.find((s) => s.id === e.target_id)!.title}` })
   const offers: FactOffer[] = [
     ...(habitsOn && anyActivity && !link && !task.completed_at ? [{ id: 'activity', label: t('Activity'), icon: 'activity' as const }] : []),
-    ...(goalsOn && !moves.length && stats.some((s) => !s.deleted_at) ? [{ id: 'stat', label: t('Stat'), icon: 'trending-up' as const }] : []),
+    ...(goalsOn && !moves.length && stats.length ? [{ id: 'stat', label: t('Stat'), icon: 'trending-up' as const }] : []),
   ]
   return {
     parts,

@@ -8,7 +8,7 @@ import { db } from '../../lib/db'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { createTask, mutateMany } from '../../lib/ops'
-import { createStat } from '../../lib/statActions'
+import { createStat, deleteStat } from '../../lib/statActions'
 import { click, flush, key, render, type, visibleText } from '../../ui/test-utils'
 import { TaskFacts } from './TaskFacts'
 import { taskActivityEdit } from '../../lib/activityLinks'
@@ -75,6 +75,21 @@ describe('effects on the task page', () => {
     await view.unmount()
   })
 
+  it('a deleted activity leaves the line, and Activity comes back to Add (the link kept for a restore)', async () => {
+    await setHabitsOn(true)
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: 'km' })
+    await createActivity({ title: 'Swim', serving: 1, unit: '' })
+    const id = await createTask({ title: 'Walk to the shop' })
+    await mutateMany([taskActivityEdit(id, walk, ME)])
+    await mutateMany([{ entity: 'task', entityId: walk, patch: { deleted_at: Date.now() } }])
+    const view = await open(id)
+    await flush()
+    expect(line()).toBeNull()
+    expect((await view.addItems()).map((i) => i.textContent)).toContain('Activity')
+    expect((await db.effects.toArray()).some((e) => e.source_id === id && e.target_id === walk && !e.deleted_at)).toBe(true)
+    await view.unmount()
+  })
+
   it('the task page lists Effects as a fact, and its Add offers Stat', async () => {
     const energy = await createStat({ title: 'Energy' })
     await setGoalsOn(true)
@@ -86,6 +101,43 @@ describe('effects on the task page', () => {
     await mutateMany([{ entity: 'effect', entityId: 'e2', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 4, position: 1, created_at: 1, deleted_at: null } }])
     await waitFor(() => r.container.querySelector('[data-fact="effects"]')?.textContent?.includes('+4 Energy') ?? false, 'the Effects fact')
     await r.unmount()
+  })
+
+  it('only live effort stats: a measured stat is no choice, a deleted stat neither shows nor blocks Stat', async () => {
+    await setGoalsOn(true)
+    const energy = await createStat({ title: 'Energy' })
+    await createStat({ title: 'Weight', kind: 'measured' })
+    const id = await createTask({ title: 'Stretch' })
+    await mutateMany([{ entity: 'effect', entityId: 'e3', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 2, position: 1, created_at: 1, deleted_at: null } }])
+    await deleteStat({ id: energy, title: 'Energy' })
+    const fresh = await createStat({ title: 'Focus' })
+    const view = await open(id)
+    await flush()
+    expect(line()).toBeNull()
+    await view.add('Stat')
+    await waitFor(() => !!dialog('effects')?.querySelector(`[data-task-stat-pick] option[value="${fresh}"]`), 'the stat editor')
+    const options = [...dialog('effects')!.querySelectorAll<HTMLOptionElement>('[data-task-stat-pick] option')].map((o) => o.textContent)
+    expect(options).toEqual(['Choose a stat…', 'Focus'])
+    expect(dialog('effects')!.querySelector('[data-task-stat]')).toBeNull()
+    // The deleted stat's effect is kept for a restore.
+    expect((await db.effects.get('e3'))?.deleted_at).toBeNull()
+    await view.unmount()
+  })
+
+  it('Remove offers Undo inside the dialog', async () => {
+    await setGoalsOn(true)
+    const energy = await createStat({ title: 'Energy' })
+    const id = await createTask({ title: 'Walk' })
+    await mutateMany([{ entity: 'effect', entityId: 'e4', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 2, position: 1, created_at: 1, deleted_at: null } }])
+    const view = await open(id)
+    await waitFor(() => !!line(), 'the line')
+    await click(line()!.querySelector<HTMLElement>('[data-part-id], button')!)
+    await waitFor(() => !!dialog('effects')?.querySelector('[data-task-stat="e4"]'), 'the effect row')
+    await click(dialog('effects')!.querySelector<HTMLButtonElement>('[data-task-stat="e4"] button[aria-label^="Remove"]')!)
+    await waitFor(() => !!dialog('effects')?.querySelector('[data-task-stat-undo]'), 'Undo in the dialog')
+    await click(dialog('effects')!.querySelector<HTMLButtonElement>('[data-task-stat-undo]')!)
+    await waitFor(async () => (await db.effects.get('e4'))?.deleted_at === null && !!dialog('effects')?.querySelector('[data-task-stat="e4"]'), 'restored')
+    await view.unmount()
   })
 
   it('a viewer sees the effects without a control', async () => {
