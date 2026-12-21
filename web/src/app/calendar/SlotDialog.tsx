@@ -55,7 +55,7 @@ export function SlotDialog({ view, onClose }: { view: SlotView; onClose: () => v
             onChange={(e) => setNote(e.target.value)} onBlur={saveNote} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveNote() } }} />
           {picked.length > 0 && (
             <div className="flex items-center gap-2" data-slot-bulk>
-              <BulkActionsMenu ids={picked} triggerClassName="inline-flex min-h-8 items-center rounded-control border border-subtle px-2 text-meta text-default hover:bg-hover"
+              <BulkActionsMenu ids={picked} triggerClassName="inline-flex min-h-8 items-center rounded-control border border-default px-2 text-meta text-default hover:bg-hover"
                 trigger={t('{n, plural, one {Edit # task} other {Edit # tasks}}', { n: picked.length })} />
               <Button size="sm" variant="ghost" onClick={() => setTicked(new Set())}>{t('Clear')}</Button>
             </div>
@@ -76,7 +76,7 @@ export function SlotDialog({ view, onClose }: { view: SlotView; onClose: () => v
             ))}
           </ul>
         </div>
-        <div className="min-h-64 min-w-0 rounded-panel border border-subtle" data-slot-dialog-task>
+        <div className="min-h-64 min-w-0 overflow-hidden rounded-card border border-default" data-slot-dialog-task>
           {shownTask && (
             <TaskDetail key={shownTask.id} taskId={shownTask.id} initial={shownTask} userId={me ?? undefined} readOnly={readOnly(shownTask)}
               projects={projects} labelMap={labelMap} onClose={() => setShown(null)} onOpen={setShown} variant="dialog" />

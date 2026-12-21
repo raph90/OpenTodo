@@ -30,6 +30,7 @@ export function SlotDetails({ view, editTitle = false, onOpenTask, onDone, onOpe
         <Input ref={input} value={title} placeholder={t('Slot')} aria-label={t('Slot name')} maxLength={200} autoFocus={editTitle} data-slot-title
           onChange={(e) => setTitle(e.target.value)} onBlur={save} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save(); onDone() } }} />
         <p className="text-meta text-muted tabular-nums">{formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view)}</span></p>
+        {view.slot.note ? <p className="whitespace-pre-wrap text-meta text-default" data-slot-note-text>{view.slot.note}</p> : null}
       </div>
       {rows.length === 0
         ? <p className="text-meta text-faint">{t('Drag small tasks here, or press s on a task and Shift+Enter over the slot.')}</p>
@@ -53,7 +54,6 @@ export function SlotDetails({ view, editTitle = false, onOpenTask, onDone, onOpe
         )}
       <WorkspaceColours value={view.slot.color} onPick={(hex) => void runSlot(editSlot(view.slot, { color: hex || SLOT_DEFAULTS.color }))} />
       {/* The whole slot, with its note and the task beside (fork: slot-dialog); a double-click opens it too. */}
-      {onOpenSlot && view.slot.note ? <p className="whitespace-pre-wrap text-meta text-muted" data-slot-note-text>{view.slot.note}</p> : null}
       {onOpenSlot && <Button variant="secondary" size="sm" icon="layers" data-slot-open onClick={onOpenSlot}>{t('Open slot')}</Button>}
       <Button variant="ghost" icon="trash-2" data-slot-delete onClick={() => { onDone(); void runSlot(deleteSlot(view.slot)) }}>{t('Delete slot')}</Button>
     </div>
