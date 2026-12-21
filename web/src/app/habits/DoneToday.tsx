@@ -8,7 +8,7 @@ import type { Task } from '../../lib/types'
 import type { HabitGroup } from './useHabitsModel'
 import { resettable } from '../../lib/moduleState'
 import { ListGroupHeader } from '../../ui'
-import { touchMark, touchedSince } from './touchedHere'
+import { touchMark, touchedSince } from '../../lib/habitTouched'
 
 /** Whether `series` was kept (also its tiny version), skipped or failed today: settled for the day. */
 export function doneToday(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): boolean {

@@ -7,16 +7,15 @@ import { showUndoToast } from '../bulk/toastStore'
 import { openAddAmount } from './amountStore'
 import { success } from '../motion'
 import { offerReadings } from '../../lib/habitReadingActions'
-import { touchHabit } from './touchedHere'
+import { settledHere } from '../../lib/habitTouched'
 
 /** Check in (or the tiny version) with the Undo toast and the haptic tick. */
 export async function checkInWithUndo(seriesId: string, tiny: boolean): Promise<void> {
-  touchHabit(seriesId)
   const { asksAmount, checkIn } = await import('../../lib/habitActions')
   // A habit that asks how much opens the amount field instead (habit-ask-amount D1).
   const today = logicalToday()
   if (await asksAmount(seriesId)) return openAddAmount(seriesId, today)
-  const r = await checkIn(seriesId, tiny, { today })
+  const r = await settledHere(seriesId, () => checkIn(seriesId, tiny, { today }))
   if (r?.entry) { success(); showUndoToast(r.label, r.entry.id) }
   // "How did it go?" opens under what made the check-in (habit-notes D2).
   if (r?.recordId && r.recordId !== seriesId) (await import('./checkInNoteStore')).offerNote(seriesId, r.recordId)
@@ -25,29 +24,27 @@ export async function checkInWithUndo(seriesId: string, tiny: boolean): Promise<
 
 /** Set a past day with the Undo toast. */
 export async function pickDay(seriesId: string, date: string, choice: DayChoice): Promise<void> {
-  touchHabit(seriesId)
   const { setPastDay } = await import('../../lib/habitActions')
-  const r = await setPastDay(seriesId, date, choice)
+  // Only today's mark decides where the habit is listed.
+  const r = date === logicalToday() ? await settledHere(seriesId, () => setPastDay(seriesId, date, choice)) : await setPastDay(seriesId, date, choice)
   if (r?.entry) showUndoToast(r.label, r.entry.id)
   if (r?.entry && (choice === 'done' || choice === 'tiny')) await offerReadings(seriesId, r.entry.id, date)
 }
 
 /** Subtract a step from today's amount, or add one (habit-targets D2), with the Undo toast. */
 export async function stepAmount(seriesId: string, step: number): Promise<void> {
-  touchHabit(seriesId)
   const { asksAmount, changeAmount } = await import('../../lib/habitActions')
   const today = logicalToday()
   if (step > 0 && await asksAmount(seriesId)) return openAddAmount(seriesId, today)
-  const r = await changeAmount(seriesId, { add: step }, { today })
+  const r = await settledHere(seriesId, () => changeAmount(seriesId, { add: step }, { today }))
   if (r?.entry) showUndoToast(r.label, r.entry.id)
   if (r?.entry && step > 0) await offerReadings(seriesId, r.entry.id, today)
 }
 
 /** Take back today's check-in (habits-complete D4) with the Undo toast. */
 export async function uncheckWithUndo(seriesId: string): Promise<void> {
-  touchHabit(seriesId)
   const { uncheckToday } = await import('../../lib/habitActions')
-  const r = await uncheckToday(seriesId)
+  const r = await settledHere(seriesId, () => uncheckToday(seriesId))
   if (!r?.entry) return
   showUndoToast(r.label, r.entry.id)
   // The check-in it was offered for is gone: so is "How did it go?" (habit-notes D2).
@@ -57,18 +54,16 @@ export async function uncheckWithUndo(seriesId: string): Promise<void> {
 
 /** Skip today (habits-complete D5) with the Undo toast; `failed` marks it failed instead (habit-failed D1). */
 export async function skipWithUndo(seriesId: string, failed = false): Promise<void> {
-  touchHabit(seriesId)
   const { skipToday } = await import('../../lib/habitActions')
-  const r = await skipToday(seriesId, { failed })
+  const r = await settledHere(seriesId, () => skipToday(seriesId, { failed }))
   if (r?.entry) showUndoToast(r.label, r.entry.id)
 }
 
 /** Check in one of the day's instances (habit-times D3; null: the next pending one) with the Undo toast. */
 export async function checkInInstanceWithUndo(seriesId: string, time: string | null, tiny = false): Promise<void> {
-  touchHabit(seriesId)
   const { checkInInstance } = await import('../../lib/habitInstanceActions')
   const today = logicalToday()
-  const r = await checkInInstance(seriesId, time, tiny, { today })
+  const r = await settledHere(seriesId, () => checkInInstance(seriesId, time, tiny, { today }))
   if (r?.entry) { success(); showUndoToast(r.label, r.entry.id) }
   // The instance that kept the day checked it in: "How did it go?" as after any check-in (habit-notes D2).
   const recordId = r && 'recordId' in r ? r.recordId : null
@@ -78,9 +73,8 @@ export async function checkInInstanceWithUndo(seriesId: string, time: string | n
 
 /** Skip one of the day's instances (habit-times D3) with the Undo toast. */
 export async function skipInstanceWithUndo(seriesId: string, time: string | null): Promise<void> {
-  touchHabit(seriesId)
   const { skipInstance } = await import('../../lib/habitInstanceActions')
-  const r = await skipInstance(seriesId, time)
+  const r = await settledHere(seriesId, () => skipInstance(seriesId, time))
   if (r?.entry) showUndoToast(r.label, r.entry.id)
 }
 

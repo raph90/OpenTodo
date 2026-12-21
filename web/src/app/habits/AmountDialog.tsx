@@ -3,9 +3,10 @@
 // other devices counted, never below zero, and the check-in follows the amount.
 // A habit that asks how much (habit-ask-amount D1) opens it to add to the day
 // instead, prefilled with the step, as Add N does, so two devices offline add up.
+import { logicalToday } from '../../lib/dates'
 import { useState, type FormEvent } from 'react'
 import { changeAmount } from '../../lib/habitActions'
-import { touchHabit } from './touchedHere'
+import { settledHere } from '../../lib/habitTouched'
 import { useHabitReadingFields } from '../../lib/habitReadingActions'
 import { uuid } from '../../lib/ids'
 import { parseMeasure } from '../../lib/measures'
@@ -43,7 +44,7 @@ export function AmountDialog({ seriesId, date, add = false, onClose }: { seriesI
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!valid || busy || (add && !fields)) return
-    const values = []
+    const values: { id: string; value: number }[] = []
     if (Object.entries(draft).some(([id, value]) => value.trim() && !fields?.some((f) => f.measure.id === id))) {
       return setError(t('This measure is no longer linked to the habit.'))
     }
@@ -56,8 +57,9 @@ export function AmountDialog({ seriesId, date, add = false, onClose }: { seriesI
     }
     setBusy(true)
     try {
-      touchHabit(seriesId)
-      const r = await changeAmount(seriesId, add ? { add: n } : { exact: n }, { date, readings: { submission, values } })
+      const write = () => changeAmount(seriesId, add ? { add: n } : { exact: n }, { date, readings: { submission, values } })
+      // Only today's amount decides where the habit is listed.
+      const r = date === logicalToday() ? await settledHere(seriesId, write) : await write()
       if (r?.entry) showUndoToast(r.label, r.entry.id)
       onClose()
     } catch (err) {

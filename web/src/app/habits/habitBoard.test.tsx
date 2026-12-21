@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The week board, its tiles and the habit's dashboard (OpenSpec change habits-board,
 // tasks 2.1 and 3.1).
-import { touchHabit } from './touchedHere'
+import { touchHabit } from '../../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'

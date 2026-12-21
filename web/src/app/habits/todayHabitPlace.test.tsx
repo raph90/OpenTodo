@@ -2,7 +2,7 @@
 // Placing a habit from its Today card (OpenSpec change today-habit-deck, tasks 3.1, 3.3, 3.4):
 // a lift dropped on Today's list asks "When?" at the part's first hour, Done places the next
 // unplaced time with Undo and Every day at…; a drop off the list, a viewer's card, nothing.
-import { touchHabit } from './touchedHere'
+import { touchHabit } from '../../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

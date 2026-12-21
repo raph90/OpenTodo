@@ -2,7 +2,8 @@
 // The Habits screen, the Today strip, the form and Habits off (OpenSpec change
 // habits-home, tasks 3.2, 4.1, 4.4, 5.1, 6.1, 6.2, 7.1, 8.1), habits-polish, and
 // today-habits-cards (Today's habits as cards).
-import { touchHabit } from './touchedHere'
+import { pickDay } from './habitUndo'
+import { touchHabit } from '../../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
@@ -124,6 +125,19 @@ describe('the Habits screen', () => {
     await waitFor(() => !!document.querySelector('[data-habit-group="done"]'), 'the Done today group')
     expect(document.querySelector(`[data-habit-row="${walk}"]`)).toBeNull()
     expect(document.querySelector(`[data-habit-row="${read}"]`)).not.toBeNull()
+    await r.unmount()
+  })
+
+  it('a habit whose earlier day was set here still moves when today is kept on another device', async () => {
+    const walk = await habit('Walk', 'every day', '2026-11-11')
+    await habit('Read', 'every day', '2026-11-11')
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`), 'the rows')
+    await pickDay(walk, '2026-11-10', 'done')
+    await waitFor(() => document.querySelector<HTMLElement>(`[data-habit-row="${walk}"] [data-day="2026-11-10"]`)?.dataset.state === 'done', 'yesterday set')
+    await completeTask(walk, { today: '2026-11-11' })
+    await waitFor(() => !!document.querySelector('[data-habit-group="done"]'), 'the Done today group')
+    expect(document.querySelector(`[data-habit-row="${walk}"]`)).toBeNull()
     await r.unmount()
   })
 

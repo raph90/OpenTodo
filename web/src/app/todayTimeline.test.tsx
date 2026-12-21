@@ -2,7 +2,7 @@
 // Today as one day (fork: today-timeline): a habit with a time of its own is a row among the
 // tasks at that time, with its check-in mark, and leaves the strip; a habit without a time or
 // part stays a card. Checking in from the row records the day.
-import { touchHabit } from './habits/touchedHere'
+import { touchHabit } from '../lib/habitTouched'
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

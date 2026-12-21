@@ -15,4 +15,4 @@ A habit checked in on the desktop showed filled on the phone's Habits screen but
 
 ## Impact
 
-`web/src/app/habits/DoneToday.tsx` (`useSeenOpen`), new `web/src/app/habits/touchedHere.ts`, `habitUndo.ts` and `AmountDialog.tsx` mark the habit they write. No data or server change.
+`web/src/app/habits/DoneToday.tsx` (`useSeenOpen`); new `web/src/lib/habitTouched.ts` (`settledHere`), used by `habitUndo.ts`, `AmountDialog.tsx` and a reminder's Done (`lib/shellActions.ts`) for writes to today that make an entry. No data or server change.
