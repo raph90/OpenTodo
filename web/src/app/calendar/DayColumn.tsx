@@ -3,7 +3,7 @@
 // task blocks, calendar events, "+N" overflow lists, ghosts and the now line.
 import { tapTask } from './tapTask'
 import { useRef } from 'react'
-import { DAY_MINUTES, dayLoad, DEFAULT_BLOCK_MINUTES, MIN_BLOCK_MINUTES, SLOT_MINUTES, slotFromOffset, type GridPrefs } from '../../lib/calendar'
+import { DAY_MINUTES, dayLoad, DEFAULT_BLOCK_MINUTES, minBlockHeight, SLOT_MINUTES, slotFromOffset, type GridPrefs } from '../../lib/calendar'
 import type { DayData } from '../../lib/calendarDays'
 import { formatHour, formatDateParts } from '../../lib/dates'
 import { formatMinutes } from '../../lib/duration'
@@ -339,7 +339,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         const ev = day.events.get(b.id)
         if (ev) {
           return <EventBlockView key={b.id} block={ev} date={day.date} lane={b.lane} lanes={b.lanes} overlap={b.overlap} pxPerMinute={pxm}
-            minHeight={MIN_BLOCK_MINUTES * pxm} sub={subMap.get(ev.event.subscriptionId)} zone={zone} selected={selectedId === b.id}
+            minHeight={minBlockHeight(pxm)} sub={subMap.get(ev.event.subscriptionId)} zone={zone} selected={selectedId === b.id}
             dragging={draggingId === b.id} command={eventCommands?.get(ev.event.id)} onDragStart={onDragStart} onSelect={onSelect} />
         }
         const pj = day.projected.get(b.id)
@@ -349,7 +349,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
           return <ProjectedItem key={b.id} p={pj.projection} hue={projectionHue?.(pj.projection)} variant="block"
             className={draggingId === b.id ? 'opacity-40' : selectedId === b.id ? 'ring-2 ring-accent' : ''} // tone-lint-allow: dragged block ghost
             onDrag={(e) => onDragStart(e, { taskId: pj.projection.id, habitDate: pj.projection.instance || pj.projection.movableReminder ? pj.projection.date : undefined, kind: 'move', grabOffset: e.clientY - e.currentTarget.getBoundingClientRect().top })} style={{
-            top: b.start * pxm, height: Math.max(MIN_BLOCK_MINUTES * pxm, (b.end - b.start) * pxm),
+            top: b.start * pxm, height: Math.max(minBlockHeight(pxm), (b.end - b.start) * pxm),
             insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`,
           }} />
         }
@@ -368,7 +368,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
       {replan?.ghosts.map((g) => (
         <div key={g.id} data-replan-ghost={g.id} data-hue={g.hue} aria-hidden
           className="ui-block ui-block--ghost pointer-events-none absolute inset-x-0.5 z-panel overflow-hidden px-1.5 py-0.5 text-meta"
-          style={{ top: g.start * pxm, height: Math.max(MIN_BLOCK_MINUTES, Math.min(g.length, DAY_MINUTES - g.start)) * pxm }}>
+          style={{ top: g.start * pxm, height: Math.max(minBlockHeight(pxm), Math.min(g.length, DAY_MINUTES - g.start) * pxm) }}>
           <span className="text-hint tabular-nums">{formatTime(g.start)}</span> <span dir="auto" className="truncate font-medium">{g.title || t('Untitled')}</span>
         </div>
       ))}
@@ -410,7 +410,7 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
   const pxm = useGridScale()
   const top = b.start * pxm
   // At least one title line tall; the layout gives such blocks their own lane (issue 526).
-  const height = Math.max(MIN_BLOCK_MINUTES * pxm, (b.end - b.start) * pxm)
+  const height = Math.max(minBlockHeight(pxm), (b.end - b.start) * pxm)
   const ghost = dragging ? 'opacity-40' : '' // tone-lint-allow: the dragged block's ghost
   const lines = blockTitleLines(height)
   // A habit's block: its menu (fork: habit-calendar-menu) on a long press, a right-click or the keyboard;
