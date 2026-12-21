@@ -18,8 +18,11 @@ export function useTaskEffects(task: Task) {
   const rows = useAllTaskRows()
   // Points move effort stats only (statViews); a deleted stat or activity moves nothing, its effect kept for a restore.
   const stats = useStatRows().filter(liveEffortStat)
+  // An occurrence's effects are its series': a habit series, or a finished one, decides (occurrence records do not carry `habit`).
+  const series = task.series_id ? rows.find((x) => x.id === task.series_id) : undefined
+  const source = series ?? task
   // Each half shows while its space is on: Habits for the activity, Goals for stats.
-  const habitsOn = useHabitsEnabled() && !task.habit
+  const habitsOn = useHabitsEnabled() && !task.habit && !source.habit
   // Offered only once there is something to pick: an activity, a stat.
   const anyActivity = rows.some((a) => isListedActivity(a) && !a.project_id)
   const goalsOn = useGoalsEnabled()
@@ -31,7 +34,7 @@ export function useTaskEffects(task: Task) {
   if (link && activity) parts.push({ id: `effect:${link.id}`, text: activity.title || t('Untitled') })
   for (const e of moves) parts.push({ id: `effect:${e.id}`, text: `${pointsText(e.amount)} ${stats.find((s) => s.id === e.target_id)!.title}` })
   const offers: FactOffer[] = [
-    ...(habitsOn && anyActivity && !link && !task.completed_at ? [{ id: 'activity', label: t('Activity'), icon: 'activity' as const }] : []),
+    ...(habitsOn && anyActivity && !link && !source.completed_at ? [{ id: 'activity', label: t('Activity'), icon: 'activity' as const }] : []),
     ...(goalsOn && !moves.length && stats.length ? [{ id: 'stat', label: t('Stat'), icon: 'trending-up' as const }] : []),
   ]
   return {

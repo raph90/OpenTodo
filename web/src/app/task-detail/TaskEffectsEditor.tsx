@@ -1,7 +1,7 @@
 // What completing a task moves (fork: task-effects): the activity it logs, while Habits is
 // on, and the stats it moves by points, while Goals is on: the same effects an activity's
 // and a stat's page edit, with the task (a repeating one's series) as their source.
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { removeEffect } from '../../lib/activityActions'
 import { composing } from '../../lib/composeKey'
 import { t } from '../../lib/i18n'
@@ -46,7 +46,9 @@ function StatEffects({ task }: { task: Task }) {
   // Undo inside the dialog: the page's toast sits under its modal (as StatEffectsEditor).
   const [removed, setRemoved] = useState<{ label: string; undoId: string } | null>(null)
   const remove = (e: Effect) => act(removeEffect(e.id).then((r) => { if (r) setRemoved({ label: r.label, undoId: r.entry.id }) }))
-  const restore = (undoId: string) => act(undoBatch(undoId).then(() => setRemoved((c) => (c?.undoId === undoId ? null : c))))
+  // Focus goes to the picker, which stays, before Undo leaves (as StatEffectsEditor.restore).
+  const picker = useRef<HTMLSelectElement>(null)
+  const restore = (undoId: string) => act(undoBatch(undoId).then(() => { picker.current?.focus(); setRemoved((c) => (c?.undoId === undoId ? null : c)) }))
   return (
     <div className="space-y-3" data-task-stats>
       {removed && (
@@ -67,7 +69,7 @@ function StatEffects({ task }: { task: Task }) {
         </ul>
       )}
       <form className="flex flex-wrap items-center gap-2" onSubmit={add} data-task-stat-add>
-        <Select aria-label={t('Stat')} value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-0 flex-1 basis-40" data-task-stat-pick>
+        <Select ref={picker} aria-label={t('Stat')} value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-0 flex-1 basis-40" data-task-stat-pick>
           <option value="">{t('Choose a stat…')}</option>
           {stats.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </Select>

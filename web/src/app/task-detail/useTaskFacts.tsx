@@ -121,7 +121,7 @@ export function useTaskFacts(props: PropertiesProps) {
     { title: t('Schedule'), offers: offer(schedule) },
     { title: t('Details'), offers: [...offer(details), ...(readOnly || labelsShown ? [] : [{ id: 'labels', label: t('Labels'), icon: 'tag' as const }])] },
     { title: t('Project'), offers: offer(where) },
-    { title: t('Effects'), offers: readOnly ? [] : fx.offers },
+    { title: t('Effects'), offers: readOnly || props.effectsLocked ? [] : fx.offers },
   ]
   /** Add › a fact: its row appears with its editor open; an optional one leaves again if closed empty. */
   const add = (id: string) => (id === 'activity' || id === 'stat' ? fx.open() : OPTIONAL.has(id) ? ed.reveal(id as Optional) : pe.activate(id))

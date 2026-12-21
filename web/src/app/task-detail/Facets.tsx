@@ -62,6 +62,8 @@ export interface PropertiesProps {
   task: Task
   userId?: string
   readOnly: boolean
+  /** Effects as text though the fields are editable: under This and following, whose first edit splits the series (fork: task-effects). */
+  effectsLocked?: boolean
   projects: Project[]
   labelMap: Map<string, Label>
   /** The live parent task, when the task has one. */
@@ -188,7 +190,7 @@ export function Facets(props: PropertiesProps) {
       {line('how', 'flag', t('How'), facets.how)}
       {facets.labels.length > 0 && line('labels', 'tag', t('Labels'), facets.labels)}
       {facets.who.length > 0 && line('who', 'users', t('Who'), facets.who)}
-      <EffectsLine task={task} readOnly={readOnly} />
+      <EffectsLine task={task} readOnly={readOnly || !!props.effectsLocked} />
       <RotationLine task={task} userId={userId} />
       <LocationPreview shown={shownLocation} />
       {!readOnly && <AddMenu task={task} userId={userId} m={m} />}

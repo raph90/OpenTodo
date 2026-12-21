@@ -52,6 +52,8 @@ export interface TaskTimelineProps {
   userId?: string
   /** Viewer of the task's shared project: no restore and no time entry edits; the composer stays. */
   readOnly: boolean
+  /** Effects can't be edited here (This and following: the edit would bypass the series split). */
+  effectsLocked?: boolean
   /** Open another task id (a restore may move the task across scopes and return a new id). */
   onOpen?: (id: string) => void
   /** The panel's pinned bottom, where the comment composer renders. */
@@ -90,7 +92,7 @@ export function commentInHash(hash = window.location.hash): string | null {
   return m ? m[1] : null
 }
 
-export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, page = false }: TaskTimelineProps) {
+export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, onOpen, composerHost, page = false }: TaskTimelineProps) {
   const [filter, setFilterState] = useState<TimelineFilter>(readTimelineFilter)
   const section = useRef<HTMLElement | null>(null)
   const bar = useRef<HTMLDivElement | null>(null)
@@ -252,7 +254,7 @@ export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, pag
           <TaskActivityPicker taskId={task.id} userId={userId ?? ''} close={() => setDialog(null)} />
         </Dialog>
       )}
-      {dialog?.which === 'effects' && !readOnly && (
+      {dialog?.which === 'effects' && !readOnly && !effectsLocked && (
         <Dialog title={t('Effects')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="effects">
           <Suspense fallback={<Skeleton shape="line" count={2} />}>
             <TaskEffects task={task} userId={userId ?? ''} close={() => setDialog(null)} />

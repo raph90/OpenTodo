@@ -90,6 +90,26 @@ describe('effects on the task page', () => {
     await view.unmount()
   })
 
+  it("an occurrence goes by its series: a habit's occurrence offers no Activity, a done occurrence of an open series does", async () => {
+    await setHabitsOn(true)
+    await createActivity({ title: 'Walk', serving: 1, unit: 'km' })
+    const habit = await createTask({ title: 'Stretch', due: { date: '2026-10-14' }, recurrence: 'every day' })
+    await mutateMany([{ entity: 'task', entityId: habit, patch: { habit: true } }])
+    const habitDay = await createTask({ title: 'Stretch', due: { date: '2026-10-13' } })
+    await mutateMany([{ entity: 'task', entityId: habitDay, patch: { series_id: habit } }])
+    let view = await open(habitDay)
+    await flush()
+    expect((await view.addItems()).some((i) => i.textContent?.includes('Activity'))).toBe(false)
+    await view.unmount()
+    const bins = await createTask({ title: 'Bins', due: { date: '2026-10-14' }, recurrence: 'every week' })
+    const done = await createTask({ title: 'Bins', due: { date: '2026-10-07' } })
+    await mutateMany([{ entity: 'task', entityId: done, patch: { series_id: bins, completed_at: Date.now() } }])
+    view = await open(done)
+    await flush()
+    expect((await view.addItems()).some((i) => i.textContent?.includes('Activity'))).toBe(true)
+    await view.unmount()
+  })
+
   it('the task page lists Effects as a fact, and its Add offers Stat', async () => {
     const energy = await createStat({ title: 'Energy' })
     await setGoalsOn(true)
@@ -137,7 +157,24 @@ describe('effects on the task page', () => {
     await waitFor(() => !!dialog('effects')?.querySelector('[data-task-stat-undo]'), 'Undo in the dialog')
     await click(dialog('effects')!.querySelector<HTMLButtonElement>('[data-task-stat-undo]')!)
     await waitFor(async () => (await db.effects.get('e4'))?.deleted_at === null && !!dialog('effects')?.querySelector('[data-task-stat="e4"]'), 'restored')
+    // Focus stays in the dialog, on the stat picker.
+    await waitFor(() => document.activeElement === dialog('effects')?.querySelector('[data-task-stat-pick]'), 'focus on the picker')
     await view.unmount()
+  })
+
+  it('under This and following the effects read as text, and Add offers none', async () => {
+    await setGoalsOn(true)
+    const { render: draw } = await import('../../ui/test-utils')
+    const { Facets } = await import('./Facets')
+    const energy = await createStat({ title: 'Energy' })
+    await createStat({ title: 'Focus' })
+    const id = await createTask({ title: 'Run', recurrence: 'every day', due: { date: '2026-10-14' } })
+    await mutateMany([{ entity: 'effect', entityId: 'e5', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 2, position: 1, created_at: 1, deleted_at: null } }])
+    const task = (await db.tasks.get(id))!
+    const r = await draw(<Facets task={task} readOnly={false} effectsLocked projects={[]} labelMap={new Map()} childCount={0} />)
+    await waitFor(() => !!line() && visibleText(line()!).includes('+2 Energy'), 'the line')
+    expect(line()!.querySelector('button[data-part^="effect:"]')).toBeNull()
+    await r.unmount()
   })
 
   it('a viewer sees the effects without a control', async () => {

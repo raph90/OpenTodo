@@ -76,7 +76,7 @@ export function PhoneTaskPage({ taskId, userId, readOnly: viewer, projects, labe
   return (
     <div ref={root} className="min-h-full" data-task-page={task.id} data-detail-for={task.id} data-detail-variant="phone">
       <Body m={m} task={task} viewer={viewer} readOnly={readOnly} locked={locked} root={root}
-        facts={{ task, userId, readOnly, projects, labelMap, parent: m.parent ?? undefined, childCount: m.children.length, onOpen }}
+        facts={{ task, userId, readOnly, effectsLocked: locked, projects, labelMap, parent: m.parent ?? undefined, childCount: m.children.length, onOpen }}
         nav={nav} onBack={back} onOpen={onOpen} userId={userId} />
     </div>
   )
@@ -156,7 +156,7 @@ function Body({ m, task, viewer, readOnly, locked, root, facts: props, nav, onBa
             <FieldsGroup task={task} readOnly={locked} />
             <Subtasks task={task} items={m.children} progress={m.progress} readOnly={locked} boxed onToggle={m.toggle} onOpen={onOpen} />
             <AttachmentsRow taskId={task.id} userId={userId} role={roleOf(task.project_id, m.memberships ?? new Map())} dropTarget={root} />
-            <TaskTimeline task={task} userId={userId} readOnly={readOnly} onOpen={onOpen} composerHost={footer} page />
+            <TaskTimeline task={task} userId={userId} readOnly={readOnly} effectsLocked={locked} onOpen={onOpen} composerHost={footer} page />
             {/* Above the conversation's sticky tab bar (z 5), which would otherwise paint over the open composer. */}
             <div ref={setFooter} data-panel-footer className="sticky bottom-0 z-[6] bg-canvas pb-3 pt-2 empty:hidden" />
           </div>
