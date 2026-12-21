@@ -5,7 +5,8 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { createTask, resetDeviceId } from '../lib/ops'
-import { click, key, render, waitFor } from '../ui/test-utils'
+import { click, key, minWidthPx, render, waitFor } from '../ui/test-utils'
+import { PLAN_OPEN_KEY } from './calendar/planOpen'
 import { PanelHost } from './PanelHost'
 import { resetPanel } from './panel'
 import { navigate } from './router'
@@ -65,6 +66,20 @@ describe('Plan from a list on Today', () => {
     row(first)!.focus()
     await key(row(first)!, 's')
     await waitFor(() => (document.activeElement as HTMLElement | null)?.dataset.trayTask === second, 'focus on the next task')
+    await r.unmount()
+  })
+})
+
+describe('the list left open on Today', () => {
+  const original = window.matchMedia
+  afterEach(() => { window.matchMedia = original })
+  it('comes back on return from 1024 px, without opening it again', async () => {
+    window.matchMedia = ((q: string) => ({
+      matches: minWidthPx(q) <= 1280, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+    })) as typeof window.matchMedia
+    localStorage.setItem(PLAN_OPEN_KEY, '1')
+    const r = await render(<><TaskListView route={{ view: 'today' }} /><PanelHost /></>)
+    await waitFor(() => planList() !== null, 'the planning list back')
     await r.unmount()
   })
 })

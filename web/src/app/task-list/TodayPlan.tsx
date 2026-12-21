@@ -2,9 +2,10 @@
 // planning list, loaded on first use so Today's first load stays as it was.
 import { Suspense, useState } from 'react'
 import { preloadable } from '../../lib/lazy'
-import { usePanelOccupantKey } from '../panel'
+import { SPLIT_QUERY, usePanelOccupantKey } from '../panel'
+import { readPlanOpen } from '../calendar/planOpen'
 import { t } from '../../lib/i18n'
-import { MenuItem } from '../../ui'
+import { MenuItem, useMediaQuery } from '../../ui'
 
 const TodayPlanHost = preloadable(() => import('./TodayPlanHost'))
 
@@ -20,7 +21,9 @@ export function TodayPlanItem() {
  * task opened from the list gives the slot back to the list when it closes.
  */
 export function TodayPlanSlot() {
-  const open = usePanelOccupantKey() === 'calendar-plan'
+  // A list left open comes back on arrival from 1024 px, as on the calendar: the host reopens it.
+  const listed = usePanelOccupantKey() === 'calendar-plan', wide = useMediaQuery(SPLIT_QUERY)
+  const open = listed || (wide && readPlanOpen())
   const [used, setUsed] = useState(open)
   if (open && !used) setUsed(true)
   if (!used) return null

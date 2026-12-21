@@ -12,7 +12,7 @@ import { useViewData } from '../useViews'
 import { planSources, planSourceTasks, readTray, resolveSource, saveTray, SECTORS_SOURCE, type PlanSource, type PlanSourceKind } from './planSource'
 import { useTimeSectors } from '../../lib/sectorPrefs'
 import { PlanRow, SectorGroups } from './SectorGroups'
-import { readString, writeString } from '../../lib/deviceStorage'
+import { readPlanOpen, savePlanOpen } from './planOpen'
 import { useTapToPlace } from './tapPlace'
 
 const KIND_ICON: Record<PlanSourceKind, IconName> = { list: 'inbox', project: 'folder', label: 'tag', view: 'filter' }
@@ -78,13 +78,7 @@ export function PlanSplit({ gridShown, children }: { gridShown: boolean; childre
 }
 
 /** Whether the planning list was left open on this device (plan-list-remembered D1). */
-export const PLAN_OPEN_KEY = 'opentodo.calendarPlan.open'
-function readPlanOpen(): boolean {
-  return readString(PLAN_OPEN_KEY) === '1'
-}
-function savePlanOpen(open: boolean): void {
-  writeString(PLAN_OPEN_KEY, open ? '1' : null) // storage unavailable: the list just is not remembered
-}
+export { PLAN_OPEN_KEY } from './planOpen'
 
 /** The user closed the list (its Close, Escape, the menu): remembered closed (D2). */
 function closePlan(): void {
