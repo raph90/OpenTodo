@@ -15,6 +15,9 @@ import (
 // meeting takes time, and an MCP request without a token is refused.
 func TestFindFreeTimeCountsCalendarEvents(t *testing.T) {
 	e := ownerEnv(t)
+	// The fixtures are October 2026 events and the store keeps two months back:
+	// freeze the clock beside them, so they do not age out as real time passes.
+	e.now.Freeze(time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC))
 	feedsOn(t, e)
 	yes := true
 	if err := e.hooks.SeedAllowPrivate(context.Background(), &yes); err != nil {
