@@ -677,7 +677,7 @@ it('opens on the current week when it only has fading', async () => {
   await r.unmount()
 })
 
-it('attributes a breakdown only through the member links the levels used', async () => {
+it('a composite shows its members\' changes, not a breakdown, even linked both ways (stat-page-periods)', async () => {
   const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
   const x = await createStat({ title: 'Fitness', baseline: 50 }, jan(20))
   const y = await createStat({ title: 'Sleep', baseline: 50 }, jan(20))
@@ -692,19 +692,19 @@ it('attributes a breakdown only through the member links the levels used', async
   // Either composite may be worked out first (ids are random); neither may gain an Other part.
   for (const id of [a, b]) {
     const r = await render(<GoalsScreen tab="stats" stat={id} />)
-    await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
-    expect(q('[data-period-part="other"]')).toBeNull()
+    await waitFor(() => !!q('[data-member-change]'), 'the members\' changes')
+    expect(q('[data-stat-period-breakdown]')).toBeNull()
     await r.unmount()
   }
 })
 
-it('opens a self-linked composite with its breakdown', async () => {
+it('opens a self-linked composite with its members', async () => {
   const a = await createStat({ title: 'Nutrition', baseline: 60 })
   const c = await createStat({ title: 'Health', kind: 'composite' })
   await addStatMember(c, a, 35)
   await mutate('effect', 'loop', { source_kind: 'stat', source_id: c, target_kind: 'stat', target_id: c, weight: 20 })
   const r = await render(<GoalsScreen tab="stats" stat={c} />)
-  await waitFor(() => !!q('[data-period-change]'), 'the breakdown')
+  await waitFor(() => !!q(`[data-member="${a}"] [data-member-change]`), 'the member')
   expect(q(`[data-stat-page="${c}"]`)).toBeTruthy()
   await r.unmount()
 })
@@ -920,4 +920,48 @@ it('allows folding and chart selection when storage refuses writes', async () =>
     blocked.mockRestore()
     await r.unmount()
   }
+})
+
+it('a composite\'s members show their own change over the chosen period, whatever their weights (stat-page-periods)', async () => {
+  const choc = await createActivity({ title: 'Eat chocolate', unit: 'g', serving: 15 })
+  const gym = await createActivity({ title: 'Gym', unit: '', serving: 1 })
+  const nutrition = await createStat({ title: 'Nutrition', baseline: 50 }, jan(20))
+  const fitness = await createStat({ title: 'Fitness', baseline: 50 }, jan(20))
+  await addStatEffect(nutrition, { kind: 'activity', id: choc }, { trigger: '', amount: -1 })
+  await addStatEffect(fitness, { kind: 'activity', id: gym }, { trigger: '', amount: 1 })
+  const health = await createStat({ title: 'Health', kind: 'composite' }, jan(20))
+  await addStatMember(health, nutrition, 35)
+  await addStatMember(health, fitness, 25)
+  // Two 15 g logs and three gym sessions today, Sunday 1 February.
+  await logActivity(choc)
+  await logActivity(choc)
+  for (let i = 0; i < 3; i++) await logActivity(gym)
+  const r = await render(<GoalsScreen tab="stats" stat={health} />)
+  const change = (id: string) => q(`[data-member="${id}"] [data-member-change]`)
+  await waitFor(() => change(nutrition)?.textContent === '−2' && change(fitness)?.textContent === '+3', 'this week\'s changes')
+  // The week before moved neither.
+  await click(q('[data-period-prev]')!)
+  await waitFor(() => change(nutrition)?.textContent === '–' && change(fitness)?.textContent === '–', 'last week\'s changes')
+  await r.unmount()
+})
+
+it('Day, Week and Month set the chart\'s span, and the arrows step it (stat-page-periods)', async () => {
+  const id = await createStat({ title: 'Calm', baseline: 50 }, jan(20))
+  const r = await render(<GoalsScreen tab="stats" stat={id} />)
+  const axis = () => q('[data-goal-axis]')?.getAttribute('data-goal-axis')
+  const dates = () => [...document.querySelectorAll('[data-goal-date]')].map((p) => p.getAttribute('data-goal-date'))
+  // Sunday 1 February: the week from Monday 26 January.
+  await waitFor(() => axis() === '2026-01-26/2026-02-01', 'this week')
+  expect(dates()).toEqual(['2026-01-26', '2026-01-27', '2026-01-28', '2026-01-29', '2026-01-30', '2026-01-31', '2026-02-01'])
+  await click([...document.querySelectorAll<HTMLElement>('[role="radio"], button')].find((b) => b.textContent === 'Day')!)
+  // A day reads in the seven days up to it.
+  await waitFor(() => axis() === '2026-01-26/2026-02-01' && q('[data-stat-period]')?.getAttribute('data-stat-period') === 'day', 'today')
+  await click(q('[data-period-prev]')!)
+  await waitFor(() => axis() === '2026-01-25/2026-01-31', 'yesterday')
+  await click([...document.querySelectorAll<HTMLElement>('[role="radio"], button')].find((b) => b.textContent === 'Month')!)
+  // From 31 January the month is January; the stat began on the 20th.
+  await waitFor(() => axis() === '2026-01-01/2026-01-31', 'January')
+  expect(dates()[0]).toBe('2026-01-20')
+  expect(dates().at(-1)).toBe('2026-01-31')
+  await r.unmount()
 })
