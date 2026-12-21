@@ -587,6 +587,25 @@ export async function todayDropUndoable(ids: readonly string[], today = logicalT
 }
 
 /**
+ * Tasks from the planning list dropped on Today (fork: today-plan-list): planned for today as a
+ * drop on Today is, and given a part of the day when dropped on its heading. One batch with Undo.
+ */
+export async function todayPlanUndoable(ids: readonly string[], part?: DayPart | null, today = logicalToday()): Promise<UndoableResult & { refused?: true }> {
+  const { tasks, all } = await readTicked(ids)
+  const changes = planDayDrop(tasks, today, today)
+  if (part !== undefined) {
+    const fields = dayPartFields(part)
+    for (const task of tasks) {
+      const own = changes.find((c) => c.entityId === task.id)
+      if (own) own.patch = { ...own.patch, ...fields }
+      else if (dayPartOf(task) !== part) changes.push({ entity: 'task', entityId: task.id, patch: { ...fields } })
+    }
+  }
+  if (!changes.length) return { entry: null, label: '' }
+  return applyDates(changes, all, (n) => (n === 1 ? t('Scheduled for today') : t('{n, plural, one {# task scheduled for today} other {# tasks scheduled for today}}', { n })))
+}
+
+/**
  * Clear the schedule of tasks dropped on the sidebar's Anytime (anytime-drop): the
  * do-on date, start and time of a move to the Inbox, keeping the project and the
  * deadline; a repeating task keeps its schedule and the toast says why. One batch with Undo.

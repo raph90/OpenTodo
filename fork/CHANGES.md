@@ -72,6 +72,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Current page in Goals and stats | Mark a list link as current in the sidebar and phone drawer only while its list is open | Screen readers announced the list as current on stat and measure detail pages | Fork proposal `goals-and-stats` |
 | Weekly change on Today’s habit cards | The weekly change wraps below the count when the two do not fit side by side | Keep the arrow and percentage inside narrow desktop cards | Fork proposal `habit-goal-trends` |
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
+| Plan from a list on Today | Today's menu opens the calendar's planning list; a task dragged onto Today or a part of the day, or given s, is planned for today (OpenSpec `today-plan-list`) | The owner plans the day from Today as often as from the calendar | Fork only |
 | REST activity links | Batch occurrence changes and checklist resets with their linked logs | Keep the original completion day without touching manual entries | Fork proposal `activity-links-six` |
 | Overdue habits | Check in on the activity date | Keep the tally and occurrence on the same day | Fork proposal `activity-links-six` |
 | Assistant activity links | Plan against earlier edits and retain generated dates across turns | Reopening a proposed task cancels its serving and Undo restores the shared habit date | Fork proposal `activity-links-six` |

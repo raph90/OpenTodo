@@ -1,0 +1,41 @@
+// Plan from a list on Today (fork: today-plan-list): a task dropped from the planning list is planned
+// for today, and given a part of the day when dropped on that part's heading; one step with Undo.
+import { describe, expect, it } from 'vitest'
+import { db, useDatabase } from './db'
+import { createTask, getDeviceId, resetDeviceId } from './ops'
+import { undoBatch } from './undo'
+import { todayPlanUndoable } from './undoActions'
+
+let n = 0
+async function fresh() {
+  useDatabase(`today-plan-${Date.now()}-${n++}`)
+  resetDeviceId()
+  await getDeviceId()
+}
+const TODAY = '2026-11-11'
+
+describe('planning a task for today from the list', () => {
+  it('plans an undated task for today', async () => {
+    await fresh()
+    const id = await createTask({ title: 'Write the brief' })
+    const r = await todayPlanUndoable([id], undefined, TODAY)
+    expect(r.label).toBe('Scheduled for today')
+    expect((await db.tasks.get(id))?.due).toEqual({ date: TODAY })
+  })
+
+  it('a drop on the Evening heading plans for today in the evening, undone in one step', async () => {
+    await fresh()
+    const id = await createTask({ title: 'Call Ana', due: { date: '2026-11-20' } })
+    const r = await todayPlanUndoable([id], 'evening', TODAY)
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: TODAY }, evening: true, day_part: null })
+    await undoBatch(r.entry!.id)
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2026-11-20' }, evening: false })
+  })
+
+  it('a task already today only moves to the part', async () => {
+    await fresh()
+    const id = await createTask({ title: 'Stretch', due: { date: TODAY } })
+    await todayPlanUndoable([id], 'morning', TODAY)
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: TODAY }, day_part: 'morning' })
+  })
+})

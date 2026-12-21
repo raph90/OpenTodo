@@ -7,6 +7,7 @@ import { useLabels } from '../../lib/localData'
 import { Button, ComboboxPanel, EmptyState, hueFor, Icon, Kbd, Popover, useMediaQuery, type IconName } from '../../ui'
 import { closePanel, openPanel, panelOccupant, panelPage, SPLIT_QUERY, usePanelOccupantKey, watchPanelTaskId } from '../panel'
 import { PanelFrame } from '../PanelFrame'
+import { useRoute } from '../router'
 import { useViewData } from '../useViews'
 import { planSources, planSourceTasks, readTray, resolveSource, saveTray, SECTORS_SOURCE, type PlanSource, type PlanSourceKind } from './planSource'
 import { useTimeSectors } from '../../lib/sectorPrefs'
@@ -117,6 +118,13 @@ export function usePlanPanel(): { planOpen: boolean; togglePlan: () => void } {
   return { planOpen, togglePlan }
 }
 
+/** Opens the planning list, or closes it when it is open (Today's menu item, fork: today-plan-list). */
+export function togglePlanPanel(): void {
+  const o = panelOccupant()
+  if (o?.kind === 'custom' && o.key === PLAN_PANEL) closePlan()
+  else openPlanPanel()
+}
+
 /** Opens the planning list (remembered open), unless it is open already. */
 export function openPlanPanel(): void {
   savePlanOpen(true)
@@ -153,6 +161,8 @@ export function PlanPanel() {
   useEffect(() => () => { frameTarget.set(null); frameSourceRequest.set(null) }, [])
   const target = frameTarget.use()
   const host = usePlanSplitHost()
+  // Beside Today the list plans for today (fork: today-plan-list).
+  const onToday = useRoute().view === 'today'
   const frame = (
     <PanelFrame title={t('Plan')} testId="calendar-plan" inline={!!host} onClose={closePlan} onEscape={() => current()?.onEscape?.() ?? false}
       actions={(
@@ -184,7 +194,9 @@ export function PlanPanel() {
           </Popover>
         </>
       )}>
-      <p className="mb-2 text-meta text-faint" data-kbd-keep>{t.rich('Drag a task onto a time, or focus one and press {key}.', { key: <Kbd k="s" /> })}</p>
+      <p className="mb-2 text-meta text-faint" data-kbd-keep>{onToday
+        ? t.rich('Drag a task onto Today, or focus one and press {key}.', { key: <Kbd k="s" /> })
+        : t.rich('Drag a task onto a time, or focus one and press {key}.', { key: <Kbd k="s" /> })}</p>
       {target && (
         <p className="mb-2 flex items-center gap-1 text-meta text-muted" data-frame-target={target.frameId}>
           <span className="min-w-0 flex-1">{t('Placing into the frame on {date}, {from}–{to}', { date: formatShort(target.date), from: formatTime(clockOf(target.start)), to: formatTime(clockOf(target.end)) })}</span>
