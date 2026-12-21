@@ -146,7 +146,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
         <SlotDetails view={view} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }}
           onOpenSlot={() => { setOpen(false); setWhole(true) }} />
       </Popover>
-      {whole && <Suspense fallback={null}><SlotDialog view={view} onClose={() => setWhole(false)} onOpenTask={onOpen} /></Suspense>}
+      {whole && <Suspense fallback={null}><SlotDialog view={view} habits={habits} onClose={() => setWhole(false)} onOpenTask={onOpen} /></Suspense>}
     </div>
   )
 }

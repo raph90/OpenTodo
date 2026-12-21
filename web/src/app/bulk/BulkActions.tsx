@@ -465,8 +465,10 @@ function useBulkData(ids: readonly string[]): Data {
  * The Actions menu for `ids`. `startPicker` opens it straight into a picker
  * ("labels" for `L`, "assign" for Shift+A on a selection).
  */
-export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClassName, triggerProps, startPicker = null, anchor, editTitle, openDetails, showDetails, expandedId }: RowMenuItems & {
+export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClassName, triggerProps, startPicker = null, anchor, namedByContent, editTitle, openDetails, showDetails, expandedId }: RowMenuItems & {
   ids: readonly string[]
+  /** A text trigger that names itself ("Edit 2 tasks"): no aria-label over it. */
+  namedByContent?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
   trigger?: React.ReactNode
@@ -514,7 +516,7 @@ export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClass
   return (
     <ActionMenu label={only ? t('Actions for {tasks}', { tasks: only.title }) : t('Actions for {tasks}', { tasks: tasksWord(n) })} title={only ? only.title : tasksWord(n)}
       header={only && preview ? preview(only) : undefined} groups={groups} open={open} pending={!settled && !data.ready} onOpenChange={onOpenChange}
-      trigger={trigger} triggerClassName={triggerClassName} triggerProps={triggerProps} startPicker={startPicker} width="sm:w-72" anchor={anchor} />
+      trigger={trigger} triggerClassName={triggerClassName} triggerProps={triggerProps} startPicker={startPicker} width="sm:w-72" anchor={anchor} namedByContent={namedByContent} />
   )
 }
 

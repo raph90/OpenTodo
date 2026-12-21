@@ -220,8 +220,10 @@ export function Confirmation({ spec, onClose }: { spec: ConfirmSpec; onClose: ()
  * Renders a menu from groups. `picker` (with `open`) starts directly in that
  * picker step, as the project menu's `m` shortcut does.
  */
-export function ActionMenu({ label, title, groups, header, trigger, triggerClassName, triggerProps, align = 'end', width = 'sm:w-64', open: openProp, onOpenChange, startPicker, anchor, pending = false, headless = false }: {
+export function ActionMenu({ label, title, groups, header, trigger, triggerClassName, triggerProps, align = 'end', width = 'sm:w-64', open: openProp, onOpenChange, startPicker, anchor, pending = false, headless = false, namedByContent = false }: {
   label: string
+  /** A text trigger named by what it says (voice control), as Menu's. */
+  namedByContent?: boolean
   /** Content above the first group (the project colour swatches). */
   header?: ReactNode
   title?: string
@@ -286,7 +288,7 @@ export function ActionMenu({ label, title, groups, header, trigger, triggerClass
   }, [subItems?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- only when a submenu opens or closes
   return (
     <>
-      <Menu label={label} title={current?.title ?? step?.title ?? title} kind={current || step ? 'dialog' : 'menu'} align={align} width={width} className="p-1"
+      <Menu label={label} namedByContent={namedByContent} title={current?.title ?? step?.title ?? title} kind={current || step ? 'dialog' : 'menu'} align={align} width={width} className="p-1"
         onBack={current ? () => setPicker(null) : step ? () => setStep(null) : undefined}
         trigger={trigger ?? <Icon name="ellipsis" />}
         triggerClassName={triggerClassName ?? 'ui-btn ui-btn--ghost ui-btn--sm touch-target px-1.5 py-0.5 text-faint'}

@@ -9,6 +9,7 @@ import { createTask, resetDeviceId } from '../../lib/ops'
 import { createSlot } from '../../lib/slots'
 import { click, key, minWidthPx, render, waitFor } from '../../ui/test-utils'
 import { CalendarView } from '../CalendarView'
+import { moveBefore } from './SlotDialog'
 import { resetPanel } from '../panel'
 import { navigate } from '../router'
 
@@ -121,6 +122,35 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('keeps a saved note shown, mirrors any Undo offer raised while open, names Edit by its text, and lists the habits it holds', async () => {
+    const { id, ids } = await slot()
+    const { updateTask } = await import('../../lib/ops')
+    const gym = await createTask({ title: 'Stretch', due: { date: DAY, time: '16:30' }, estimate_minutes: 10, recurrence: 'every day' })
+    await updateTask(gym, { habit: true })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    await waitFor(() => !!q('[data-slot-dialog-habit]'), 'the habit listed')
+    // ⌘+Enter: the text stays while the write lands.
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { note.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })) })
+    expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    await waitFor(async () => (await db.slots.get(id))?.note === 'Bring the folder', 'saved')
+    // An offer from the page (a bulk action's) shows inside the dialog.
+    const { showUndoToast } = await import('../bulk/toastStore')
+    await act(async () => { showUndoToast('Moved 2 tasks to the Trash', 'undo-1') })
+    await waitFor(() => q('[data-slot-dialog-undo]')?.closest('div')?.textContent?.includes('Moved 2 tasks to the Trash') ?? false, 'the offer in the dialog')
+    await click(q(`[data-slot-dialog-row="${ids[0]}"] [data-slot-dialog-tick]`)!)
+    await waitFor(() => !!q('[data-slot-bulk] button'), 'Edit 1 task')
+    expect(q('[data-slot-bulk] button')!.getAttribute('aria-label')).toBeNull()
+    await r.unmount()
+  })
+
   it('Open slot in its popover opens it too', async () => {
     const { id } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)
@@ -130,5 +160,12 @@ describe('a slot opened whole', () => {
     await click(q('[data-slot-open]')!)
     await waitFor(() => !!q(`[data-slot-dialog="${id}"]`), 'the dialog')
     await r.unmount()
+  })
+})
+
+describe('moveBefore', () => {
+  it('dropped just after the row above, a row stays where it is', () => {
+    expect(moveBefore(['a', 'b', 'c'], 'b', 'b')).toEqual(['a', 'b', 'c'])
+    expect(moveBefore(['a', 'b', 'c'], 'a', null)).toEqual(['b', 'c', 'a'])
   })
 })

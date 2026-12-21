@@ -1,26 +1,30 @@
 // A slot opened whole (fork: slot-dialog): double-click a slot, or Open slot in its popover. Its
 // note, every task in its order, and the task chosen beside them. Ticked tasks take the
 // list's bulk menu; a row is dragged, moved from its handle, or moved with Alt+↑/↓.
-import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { DAY_MINUTES } from '../../lib/calendar'
 import { composing } from '../../lib/composeKey'
 import { t } from '../../lib/i18n'
 import { lazy } from '../../lib/lazy'
 import { useMe } from '../../lib/sharing'
 import { editSlot, MAX_SLOT_NOTE, reorderSlot, slotCount, slotName, type SlotView } from '../../lib/slots'
+import type { SlotHabit } from '../../lib/calendarDays'
 import type { Task } from '../../lib/types'
 import { undoBatch } from '../../lib/undo'
-import { Button, Dialog, MoveHandle, Textarea } from '../../ui'
+import { Button, Dialog, Icon, MoveHandle, Textarea } from '../../ui'
 import { act } from '../actionError'
 import { BulkActionsMenu } from '../bulk/BulkActions'
+import { bulkToast, useBulkToast } from '../bulk/toastStore'
 import { useTaskDetailData } from '../PanelHost'
 import { formatTime } from './grid'
+import { openProjection } from './projections'
 import { runSlot } from './slotActions'
 
 const TaskDetail = lazy(() => import('../task-detail/TaskDetail').then((m) => ({ default: m.TaskDetail })))
 
 /** `order` with `id` moved to just before `before` (null: the end). */
 export function moveBefore(order: readonly string[], id: string, before: string | null): string[] {
+  if (before === id) return [...order] // dropped just after the row above: where it already is
   const rest = order.filter((x) => x !== id)
   const i = before ? rest.indexOf(before) : -1
   return i < 0 ? [...rest, id] : [...rest.slice(0, i), id, ...rest.slice(i)]
@@ -32,18 +36,30 @@ function inSlotOrder(view: SlotView): Task[] {
   return (view.slot.task_ids ?? []).flatMap((id) => byId.get(id) ?? [])
 }
 
-export function SlotDialog({ view, onClose, onOpenTask }: { view: SlotView; onClose: () => void; onOpenTask: (id: string) => void }) {
+export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: SlotView; habits?: readonly SlotHabit[]; onClose: () => void; onOpenTask: (id: string) => void }) {
   const name = slotName(view.slot)
   const rows = useMemo(() => inSlotOrder(view), [view])
   const ids = rows.map((x) => x.id)
   // The live note until the person edits it: a sync while the dialog is open is never written back.
+  // A saved draft shows until the live note has it, so the field never flashes the old text.
   const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState<string | null>(null)
+  const live = view.slot.note ?? ''
+  if (saving !== null && saving.trim() === live) setSaving(null)
   const [shown, setShown] = useState<string | null>(rows[0]?.id ?? null)
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropAt, setDropAt] = useState<{ id: string; after: boolean } | null>(null)
-  // Undo inside the dialog: the page's toast sits under its modal.
-  const [undo, setUndo] = useState<{ label: string; id: string } | null>(null)
+  // Undo inside the dialog: the page's toast sits under its modal. Every offer raised while it is
+  // open (a reorder, the note, a bulk action) is kept here until the next one or its Undo.
+  const [handled, setHandled] = useState(() => bulkToast()?.key ?? 0)
+  const toast = useBulkToast()
+  const [undo, setUndo] = useState<{ label: string; id: string; key: number } | null>(null)
+  useEffect(() => {
+    if (!toast || toast.key <= handled) return
+    setHandled(toast.key)
+    if (toast.undoId) setUndo({ label: toast.label, id: toast.undoId, key: toast.key })
+  }, [toast, handled])
   const me = useMe()
   const { projects, labelMap, readOnly } = useTaskDetailData()
   const shownTask = rows.find((x) => x.id === shown)
@@ -53,10 +69,12 @@ export function SlotDialog({ view, onClose, onOpenTask }: { view: SlotView; onCl
   const saveNote = () => {
     if (draft === null) return
     setDraft(null)
-    if (draft.trim() !== (view.slot.note ?? '')) void runSlot(editSlot(view.slot, { note: draft }))
+    if (draft.trim() === live) return
+    setSaving(draft)
+    void runSlot(editSlot(view.slot, { note: draft })).then((ok) => { if (!ok) setSaving(null) })
   }
   const close = () => { saveNote(); onClose() }
-  const reorder = (order: string[]) => act(reorderSlot(view.slot.id, order).then((r) => { if (r.entry) setUndo({ label: r.label, id: r.entry.id }) }))
+  const reorder = (order: string[]) => { if (order.some((id, i) => id !== ids[i])) void runSlot(reorderSlot(view.slot.id, order)) }
   const step = (id: string, delta: -1 | 1) => {
     const i = ids.indexOf(id), j = i + delta
     if (i < 0 || j < 0 || j >= ids.length) return
@@ -94,17 +112,17 @@ export function SlotDialog({ view, onClose, onOpenTask }: { view: SlotView; onCl
           <p className="text-meta text-muted tabular-nums">
             {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view)}</span>
           </p>
-          <Textarea value={draft ?? view.slot.note ?? ''} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
+          <Textarea value={draft ?? saving ?? live} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
             onChange={(e) => setDraft(e.target.value)} onBlur={saveNote} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveNote() } }} />
           {undo && (
-            <div className="flex items-center gap-2 text-meta" key={undo.id}>
+            <div className="flex items-center gap-2 text-meta" key={undo.key}>
               <span role="status" className="min-w-0 flex-1 truncate text-muted">{undo.label}</span>
               <Button size="sm" variant="secondary" data-slot-dialog-undo onClick={() => act(undoBatch(undo.id).then(() => setUndo(null)))}>{t('Undo')}</Button>
             </div>
           )}
           {picked.length > 0 && (
             <div className="flex items-center gap-2" data-slot-bulk>
-              <BulkActionsMenu ids={picked} triggerClassName="inline-flex min-h-8 items-center rounded-control border border-default px-2 text-meta text-default hover:bg-hover"
+              <BulkActionsMenu ids={picked} namedByContent triggerClassName="inline-flex min-h-8 items-center rounded-control border border-default px-2 text-meta text-default hover:bg-hover"
                 trigger={t('{n, plural, one {Edit # task} other {Edit # tasks}}', { n: picked.length })} />
               <Button size="sm" variant="ghost" onClick={() => setTicked(new Set())}>{t('Clear')}</Button>
             </div>
@@ -129,6 +147,24 @@ export function SlotDialog({ view, onClose, onOpenTask }: { view: SlotView; onCl
               )
             })}
           </ul>
+          {/* The habits the slot holds count in it: listed after its tasks, opened as the grid opens them, never ticked or reordered here. */}
+          {habits.length > 0 && (
+            <ul className="space-y-0.5" aria-label={t('Habits in {title}', { title: name })}>
+              {habits.map((h) => {
+                const p = h.kind === 'projection' ? h.projection : null
+                const task = h.kind === 'task' ? h.task : null
+                const done = p ? !!p.done : !!task?.completed_at && !task.skipped
+                const title = (p ? p.title : task?.title) || t('Untitled')
+                return (
+                  <li key={h.id} data-slot-dialog-habit={h.id} className="flex min-h-8 items-center gap-1.5 rounded-control px-1 hover:bg-hover">
+                    <Icon name={done ? 'check' : 'repeat'} size="sm" className="shrink-0 text-faint" />
+                    <button type="button" className={`min-w-0 flex-1 truncate text-start text-body outline-none focus-visible:underline ${done ? 'text-muted line-through' : 'text-default'}`}
+                      onClick={() => { close(); if (p) openProjection(p); else if (task) onOpenTask(task.series_id ?? task.id) }}>{title}</button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
         <div className="min-h-64 min-w-0 overflow-hidden rounded-card border border-default" data-slot-dialog-task>
           {shownTask && (

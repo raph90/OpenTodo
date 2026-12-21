@@ -8847,6 +8847,9 @@
   "Habits has its own space in the sidebar.": [
     "web/src/app/FeaturesSettings.tsx"
   ],
+  "Habits in {title}": [
+    "web/src/app/calendar/SlotDialog.tsx"
+  ],
   "Habits is off": [
     "web/src/app/habits/HabitsScreen.tsx"
   ],
