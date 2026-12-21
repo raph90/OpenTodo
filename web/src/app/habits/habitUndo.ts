@@ -26,8 +26,8 @@ export async function checkInWithUndo(seriesId: string, tiny: boolean): Promise<
 async function isTodayOf(seriesId: string, date: string): Promise<boolean> {
   const today = logicalToday()
   if (date === today) return true
-  const [{ db }, { habitCheckDay }, { lineageRows }] = await Promise.all([import('../../lib/db'), import('../../lib/habitDay'), import('../../lib/lineageRows')])
-  const series = await db.tasks.get(seriesId)
+  const [{ getTask }, { habitCheckDay }, { lineageRows }] = await Promise.all([import('../../lib/localData'), import('../../lib/habitDay'), import('../../lib/lineageRows')])
+  const series = await getTask(seriesId)
   return !!series && habitCheckDay(series, today, await lineageRows(seriesId)) === date
 }
 
