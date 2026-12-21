@@ -11,10 +11,20 @@ import { spanClip, spanOf } from './span'
 
 export const SLOT_MINUTES = 15
 /**
- * The shortest a block is drawn, in minutes of the grid (20 px at 0.8 px a minute):
+ * The shortest a block is laid out, in minutes of the grid (20 px at 0.8 px a minute):
  * room for its title. Blocks closer together than that sit side by side (issue 526).
  */
 export const MIN_BLOCK_MINUTES = 25
+/** One line of a block's title: the most a block is drawn beyond its own length. */
+export const MIN_BLOCK_PX = 20
+
+/**
+ * The least height of a block at `pxPerMinute`: one line of its title, and never more than
+ * MIN_BLOCK_MINUTES, so a zoomed-in grid draws a 15-minute block 15 minutes tall.
+ */
+export function minBlockHeight(pxPerMinute: number): number {
+  return Math.min(MIN_BLOCK_PX, MIN_BLOCK_MINUTES * pxPerMinute)
+}
 export const DAY_MINUTES = 24 * 60
 /** Visual length of an unestimated block; it does not count towards capacity. */
 export const DEFAULT_BLOCK_MINUTES = 30
