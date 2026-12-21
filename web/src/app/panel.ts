@@ -40,7 +40,7 @@ const QUERY = 'task'
  */
 export function panelPage(pathname: string): string {
   const first = pathname.split('/')[1]
-  return first === 'day' || first === 'week' || first === 'month' || first === 'quarter' || first === 'plan' ? '/calendar' : pathname
+  return first === 'day' || first === 'week' || first === 'days' || first === 'month' || first === 'quarter' || first === 'plan' ? '/calendar' : pathname
 }
 
 function currentPath(): string {
