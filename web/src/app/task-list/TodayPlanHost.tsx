@@ -25,7 +25,7 @@ export async function planToday(id: string, part?: DayPart | null): Promise<void
 }
 
 /**
- * Where a drag from the list landed: a part heading, a group of Today, or another task target
+ * Where a drag from the list landed: a part heading, a group of Today, one of its slots, or another task target
  * (the sidebar's projects, labels and Inbox, whose rows offer one only to those who may add).
  * Any other target is not Today: nothing happens.
  */
@@ -36,10 +36,17 @@ export async function dropOnToday(id: string, key: string, inToday = false): Pro
   }
   // A row of Today's list (`task:<id>`) is Today too, while the release is inside its list.
   if (key === 'drop:today' || key.startsWith('today-group:') || (inToday && key.startsWith('task:'))) return planToday(id)
+  // One of Today's slots: the task joins it, on the slot's day (one batch with Undo).
+  if (inToday && key.startsWith('slot:')) {
+    const { applySlotDrop } = await import('./slotDrop')
+    await applySlotDrop(id, { slot: key.slice('slot:'.length), before: null })
+    return
+  }
   if (key.startsWith('drop:')) {
     const { dropUndoable } = await import('../../lib/undoActions')
     const r = await dropUndoable(key.slice('drop:'.length), [id])
-    if (r?.entry) showUndoToast(r.label, r.entry.id)
+    // A drop that writes nothing still says why (as taskDrop.ts does).
+    if (r?.label) showUndoToast(r.label, r.entry?.id ?? null)
   }
 }
 

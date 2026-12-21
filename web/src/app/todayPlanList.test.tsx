@@ -99,4 +99,26 @@ describe('where a task from the list lands on Today', () => {
     await dropOnToday(id, 'drop:part:evening')
     expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2026-10-14' }, evening: true })
   })
+
+  it("onto one of Today's slots the task joins it, only while the release is inside Today", async () => {
+    const { dropOnToday } = await import('./task-list/TodayPlanHost')
+    const { createSlot } = await import('../lib/slots')
+    const id = await createTask({ title: 'File receipts', due: { date: '2026-10-20' }, estimate_minutes: 5 })
+    const slot = await createSlot({ title: 'Admin', date: '2026-10-14', start: '16:00', minutes: 60 })
+    await dropOnToday(id, `slot:${slot.id}`)
+    expect((await db.slots.get(slot.id))?.task_ids).toEqual([])
+    await dropOnToday(id, `slot:${slot.id}`, true)
+    expect((await db.slots.get(slot.id))?.task_ids).toEqual([id])
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-10-14')
+  })
+
+  it('a sidebar drop that writes nothing still says why', async () => {
+    const { dropOnToday } = await import('./task-list/TodayPlanHost')
+    const { bulkToast } = await import('./bulk/toastStore')
+    // Already in the Inbox and repeating: the move keeps its schedule and explains it.
+    const id = await createTask({ title: 'Water plants', due: { date: '2026-10-20' }, recurrence: 'every week' })
+    await dropOnToday(id, 'drop:inbox')
+    await waitFor(() => !!bulkToast()?.label, 'the explanation')
+    expect(bulkToast()?.undoId ?? null).toBeNull()
+  })
 })
