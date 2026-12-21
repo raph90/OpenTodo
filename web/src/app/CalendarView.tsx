@@ -49,7 +49,7 @@ import { useCalendarGo } from './calendar/scope'
 import type { AddGestures, HueOf } from './calendar/DayColumn'
 import { CalendarCompletedToggle } from './calendar/CalendarCompletedToggle'
 import { CalendarScaleItems } from './calendar/CalendarScaleItems'
-import { commitActivityDrop } from './calendar/activityDrop'
+import { commitActivityDrop, viewTaskOf } from './calendar/activityDrop'
 import { activityOfDrag } from '../lib/scheduleActivity'
 import { commitSlotDrop, newSlotFor, useSlotIndex, useSlotViews } from './calendar/useCalendarSlots'
 import { CalendarStatus } from './calendar/CalendarStatus'
@@ -186,7 +186,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   /** The planning-list task being placed with the keys, to give focus back to the list after. */
   const placeFrom = useRef<PlaceFrom | null>(null)
   const commit = useCallback((taskId: string, target: DropTarget) => {
-    if (commitActivityDrop(taskId, target, toHHMM, { slotDate: (id) => slotIndex.get(`slot:${id}`)?.slot.date ?? undefined, onDone: setSelectedId })) return // fork: plan-activities
+    if (commitActivityDrop(taskId, target, toHHMM, { onDone: setSelectedId })) return // fork: plan-activities
     const task = taskMap.get(taskId); if (task?.completed_at) return
     const stored = rawMap.get(taskId)?.due
     // Slots (calendar-slots D3, D5): a slot moved or resized, a task dropped on one, a row dragged out.
@@ -278,14 +278,14 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     ? formatDate(anchor, 'heading', resolved)
     : `${formatShort(dates[0])} – ${formatShort(dates[dates.length - 1])}`
   const projected = drag && projections.find((p) => p.habit && p.id === drag.taskId)
-  const dragTask = drag ? taskMap.get(projected?.seriesId ?? drag.taskId) : undefined
+  const dragTask = drag ? viewTaskOf(projected?.seriesId ?? drag.taskId, taskMap, rawMap) : undefined
   const dragSlot = drag ? slotIndex.get(drag.taskId) : undefined
   // Placing over a slot: Shift+Enter adds the task to it (calendar-slots D7).
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
   /** New slot (calendar-slots "Create slots"): the focused day, the next free quarter hour, 30 minutes. */
   const newSlotHere = () => act(newSlotFor({ selectedDate: selectedId ? (selectedPlacement?.date ?? taskMap.get(selectedId)?.due?.date ?? slotIndex.get(selectedId)?.slot.date) : null,
     dates, days, today, nowMinutes, startHour: prefs.startHour, zone }))
-  const placingTask = placing ? taskMap.get(placing.taskId) : undefined
+  const placingTask = placing ? viewTaskOf(placing.taskId, taskMap, rawMap) : undefined
 
   // `s` on a task in the planning list (GitHub issue 352): the grid takes the keys
   // (arrows move the ghost, Enter places, Esc cancels), then focus goes back to the list:
@@ -293,9 +293,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   planActions.current = {
     onPointerDown: (e, id) => dragStart(e, { taskId: id, kind: 'move' }),
     onPlace: (id) => {
-      const activity = rawMap.get(activityOfDrag(id) ?? ''), task = taskMap.get(id) ?? (activity && { ...activity, id, due: null }) // an activity is placed as a new task (fork: plan-activities)
+      const task = viewTaskOf(id, taskMap, rawMap) // an activity is placed as a new task (fork: plan-activities)
       if (!task || task.completed_at || previewing) return
-      const row = document.querySelector(`[data-tray-task="${id}"]`)?.closest('li')
+      const row = document.querySelector(`[data-tray-task="${activityOfDrag(id) ?? id}"]`)?.closest('li')
       const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('[data-tray-task]')?.dataset.trayTask ?? null
       placeFrom.current = { id, next, placed: false }
       startPlacing(task)

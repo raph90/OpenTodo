@@ -5,7 +5,8 @@ import { dayTotals } from './activities'
 import { createActivity } from './activityActions'
 import { db, useDatabase } from './db'
 import { completeTask, createTask, getDeviceId, resetDeviceId } from './ops'
-import { activityDragId, activityOfDrag, scheduleActivity } from './scheduleActivity'
+import { activityDragId, activityOfDrag, scheduleActivity, type Scheduled } from './scheduleActivity'
+import { createSlot, MAX_SLOT_TASKS } from './slots'
 import { undoBatch } from './undo'
 import { planSourceTasks } from '../app/calendar/planSource'
 
@@ -26,7 +27,7 @@ describe('scheduling an activity', () => {
   it('makes a linked task at the time, which logs the activity when done; Undo takes it back', async () => {
     await fresh()
     const walk = await createActivity({ title: 'Walk', serving: 3, unit: 'km' })
-    const r = (await scheduleActivity(walk, { date: '2026-10-14', time: '07:30' }))!
+    const r = (await scheduleActivity(walk, { date: '2026-10-14', time: '07:30' })) as Scheduled
     expect(r.label).toBe('Scheduled Walk')
     expect(await db.tasks.get(r.id)).toMatchObject({ title: 'Walk', due: { date: '2026-10-14', time: '07:30' } })
     expect(await links(r.id)).toEqual([expect.objectContaining({ target_kind: 'activity', target_id: walk })])
@@ -34,9 +35,25 @@ describe('scheduling an activity', () => {
     expect([...dayTotals(walk, await db.habitTallies.toArray()).values()].reduce((a, b) => a + b, 0)).toBe(3)
     await fresh()
     const swim = await createActivity({ title: 'Swim', serving: 1, unit: '' })
-    const s = (await scheduleActivity(swim, { date: '2026-10-14' }))!
+    const s = (await scheduleActivity(swim, { date: '2026-10-14' })) as Scheduled
     await undoBatch(s.entry!.id)
     expect((await db.tasks.get(s.id))?.deleted_at).toBeTruthy()
+  })
+
+  it('into a slot: the task, its link and its place are one step; a full slot refuses before anything is made', async () => {
+    await fresh()
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    const slot = await createSlot({ title: 'Outside', date: '2026-10-14', start: '07:00', minutes: 60 })
+    const r = (await scheduleActivity(walk, null, { slotId: slot.id })) as Scheduled
+    expect(await db.tasks.get(r.id)).toMatchObject({ title: 'Walk', due: { date: '2026-10-14' } })
+    expect((await db.slots.get(slot.id))?.task_ids).toEqual([r.id])
+    await undoBatch(r.entry!.id)
+    expect((await db.tasks.get(r.id))?.deleted_at).toBeTruthy()
+    expect((await db.slots.get(slot.id))?.task_ids ?? []).toEqual([])
+    await db.slots.update(slot.id, { task_ids: Array.from({ length: MAX_SLOT_TASKS }, (_, i) => `t${i}`) })
+    const before = await db.tasks.count()
+    expect(await scheduleActivity(walk, null, { slotId: slot.id })).toEqual({ error: `A slot holds up to ${MAX_SLOT_TASKS} tasks.` })
+    expect(await db.tasks.count()).toBe(before)
   })
 
   it("quick add's activity_id links the new task", async () => {
@@ -44,6 +61,21 @@ describe('scheduling an activity', () => {
     const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
     const id = await createTask({ title: 'Walk by the river', activity_id: walk })
     expect(await links(id)).toEqual([expect.objectContaining({ target_kind: 'activity', target_id: walk })])
+  })
+
+  it('a task created done with its activity logs a serving (Log a win with &name)', async () => {
+    await fresh()
+    const walk = await createActivity({ title: 'Walk', serving: 2, unit: 'km' })
+    await createTask({ title: 'Walked to work', activity_id: walk, completed: true })
+    expect([...dayTotals(walk, await db.habitTallies.toArray()).values()].reduce((a, b) => a + b, 0)).toBe(2)
+  })
+
+  it('pasted lines read the activities for their & names', async () => {
+    await fresh()
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    const { pastedInputs } = await import('../app/QuickAdd')
+    const inputs = await pastedInputs(['Walk the long way &walk', 'Buy milk'], { today: '2026-10-14', now: '10:00', languages: ['en'], projects: [] })
+    expect(inputs).toEqual([{ title: 'Walk the long way', activity_id: walk }, { title: 'Buy milk' }])
   })
 
   it('the planning list offers the activities by name', async () => {

@@ -243,13 +243,17 @@ export function withCompletionLock<T>(changes: Change[], commit: () => Promise<T
 export async function linkedChanges(changes: ProposedChange[], targets?: Effect[], allowed?: TaskScope) {
   const extra: Change[] = []
   const checked = new Set<string>()
+  // Links written in the same batch count too: a task created done with its activity (quick add's Log a win and `&name`, fork: plan-activities).
+  const pending = changes.filter((c) => c.entity === 'effect' && typeof c.patch.source_id === 'string').map((c) => ({ id: c.entityId, ...c.patch }) as Effect)
   for (const { entity, entityId, patch } of changes) {
     if (entity !== 'task' || !('completed_at' in patch || 'deleted_at' in patch || 'skipped' in patch)) continue
     const before = await db.tasks.get(entityId)
     const after = { ...before, ...patch, id: entityId } as Task
     if (done(before) === done(after)) continue
     const source = after.series_id ?? entityId
-    const links = targets ? targets.filter((e) => e.source_id === source) : await db.effects.where('source_id').equals(source).toArray()
+    const stored = targets ? targets.filter((e) => e.source_id === source) : await db.effects.where('source_id').equals(source).toArray()
+    const fresh = pending.filter((e) => e.source_id === source)
+    const links = fresh.length ? [...stored.filter((e) => !fresh.some((f) => f.id === e.id)), ...fresh] : stored
     const now = Date.now()
     const date = after.occurrence_date ?? after.due?.date
     for (const e of links) {

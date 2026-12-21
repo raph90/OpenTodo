@@ -362,11 +362,13 @@ const NO_ACTIVITY_REFS: { id: string; name: string }[] = []
  * (the line has an `&`), so an ordinary line never scans the tasks for them.
  */
 export function useActivityRefs(on: boolean): { id: string; name: string }[] {
-  return useLiveQuery(async () => {
-    if (!on) return NO_ACTIVITY_REFS
-    const { isListedActivity } = await import('./activities')
-    return (await db.tasks.filter(isListedActivity).toArray()).map((a) => ({ id: a.id, name: a.title }))
-  }, [on], NO_ACTIVITY_REFS)
+  return useLiveQuery(() => (on ? activityRefs() : NO_ACTIVITY_REFS), [on], NO_ACTIVITY_REFS)
+}
+
+/** The live activities by name, read once (pasted lines, fork: plan-activities). */
+export async function activityRefs(): Promise<{ id: string; name: string }[]> {
+  const { isListedActivity } = await import('./activities')
+  return (await db.tasks.filter(isListedActivity).toArray()).map((a) => ({ id: a.id, name: a.title }))
 }
 
 /** Every goal row on the device, deleted ones too (the goal screens filter them). */

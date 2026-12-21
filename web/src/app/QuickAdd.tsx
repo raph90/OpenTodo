@@ -8,7 +8,7 @@ import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { dayPartsOn } from '../lib/dayParts'
 import { timeSectorsOn } from '../lib/sectorNames'
 import { energyLevelsOn } from '../lib/energy'
-import { useActivityRefs, useMembershipMap, useUserPrefsRow } from '../lib/localData'
+import { activityRefs, useActivityRefs, useMembershipMap, useUserPrefsRow } from '../lib/localData'
 import { createLabel, LabelExistsError } from '../lib/labels'
 import {
   chipAtCaret, type Chip, dismissChip, type ActivityRef, type LabelRef, loadQuickAddSettings, type MemberRef, onQuickAddSettingsChange, parse,
@@ -68,8 +68,10 @@ export async function createLabelByName(name: string): Promise<string> {
  */
 export async function pastedInputs(lines: readonly string[], context: Omit<ParseContext, 'dismissed'> | null, labels: readonly LabelRef[] = []): Promise<QuickAddInput[]> {
   const out: QuickAddInput[] = []
+  // The field reads activities only while its own line has an `&`: pasted lines read them here (fork: plan-activities).
+  const activities = context && !context.activities?.length && lines.some((l) => l.includes('&')) ? await activityRefs() : context?.activities
   for (const line of lines) {
-    const parsed = context ? parse(line, { ...context, dismissed: [] }) : null
+    const parsed = context ? parse(line, { ...context, activities, dismissed: [] }) : null
     out.push(parsed && parsed.title ? await toTaskInput(parsed, { labels, createLabel: createLabelByName }) : { title: line })
   }
   return out

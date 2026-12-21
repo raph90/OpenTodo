@@ -188,6 +188,23 @@ describe('activities in the planning list', () => {
     await r.unmount()
   })
 
+  it('day: Escape after s on the second activity gives focus back to that activity', async () => {
+    const { createActivity } = await import('../lib/activityActions')
+    await createActivity({ title: 'Read', serving: 1, unit: '' })
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    localStorage.setItem('opentodo.calendar.tray', 'activities')
+    const r = await render(<><Calendar /><PanelHost /></>)
+    await openPlanList()
+    const item = () => planList()!.querySelector<HTMLElement>(`[data-tray-task="${walk}"]`)
+    await waitFor(() => planList()!.querySelectorAll('[data-tray-task]').length === 2, 'both activities')
+    item()!.focus()
+    await key(item()!, 's')
+    await waitFor(() => header().textContent!.includes('Placing'), 'placing')
+    await key(document.activeElement!, 'Escape')
+    await waitFor(() => (document.activeElement as HTMLElement | null)?.dataset.trayTask === walk, 'focus back on Walk')
+    await r.unmount()
+  })
+
   it('month: s on an activity schedules it on the focused day', async () => {
     const { createActivity } = await import('../lib/activityActions')
     const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })

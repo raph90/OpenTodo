@@ -14,7 +14,7 @@ import type { DropTarget } from '../calendarDrag'
 import { isActivationTarget, isTypingTarget, useShortcutScope } from '../shortcuts'
 import { estimateFocus } from '../signals'
 import { openTaskPage } from '../taskTrail'
-import { addTaskToSlot, isSlotKey, moveSlot, resizeSlot, slotAt, type SlotView } from '../../lib/slots'
+import { isSlotKey, moveSlot, resizeSlot, slotAt, type SlotView } from '../../lib/slots'
 import { runSlot } from './slotActions'
 import { extendToSpanPatch, moveSpanPatch, resizeSpanPatch, spanOf } from '../../lib/span'
 import { completeWithUndo } from '../undoable'
@@ -189,7 +189,8 @@ export function useCalendarKeys(c: CalendarKeyContext) {
       if (!placing) return false
       const target = slotAt([...(c.slots?.values() ?? [])].filter((v) => v.slot.date === placing.date), placing.start)
       if (!target) return false
-      void runSlot(addTaskToSlot(target.slot.id, placing.taskId))
+      // Through the view's commit, so an activity from the list is scheduled into the slot (fork: plan-activities).
+      c.commit(placing.taskId, { type: 'into-slot', slotId: target.slot.id })
       setPlacing(null)
     },
     'calendar.nudge': (e) => {
