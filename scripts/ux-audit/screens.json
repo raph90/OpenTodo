@@ -363,6 +363,19 @@
   "story": "Screens/Calendar"
  },
  {
+  "id": "days",
+  "route": "days",
+  "kind": "screen",
+  "seed": "layout-check",
+  "frequency": "rare",
+  "core": false,
+  "layoutCheck": null,
+  "layoutCheckReason": "Week's grid for 2 to 7 days (fork: calendar-n-days); the layout check covers the grid through day and week",
+  "story": "Screens/Calendar",
+  "path": "/days",
+  "ready": "[data-calendar-page=\"days\"]"
+ },
+ {
   "id": "event-editor",
   "route": "week",
   "kind": "overlay",

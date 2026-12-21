@@ -1,0 +1,1 @@
+- The calendar has a **Days** range: 2 to 7 days from the shown day (3 by default), chosen with "Days shown" in the page menu.
