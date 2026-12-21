@@ -10,8 +10,7 @@ import { useState } from 'react'
 import { composing } from '../lib/composeKey'
 import { resettable } from '../lib/moduleState'
 import { DAYS_SHOWN, daysShown } from '../lib/calendarMode'
-import { MenuTailContext } from '../ui/Menu'
-import { DESKTOP_HEADER_QUERY, Icon, Input, Menu, MenuItem, useMediaQuery } from '../ui'
+import { DESKTOP_HEADER_QUERY, Icon, Input, Menu, MenuItem, MenuTailContext, useMediaQuery } from '../ui'
 
 export type CalendarRangeMode = 'day' | 'week' | 'days' | 'month' | 'quarter' | 'plan'
 
