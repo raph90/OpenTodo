@@ -13,12 +13,13 @@ import type { DropTarget } from '../calendarDrag'
 import { newSlotOn, runSlot } from './slotActions'
 
 /** The shown days' slots by date, and today's slot intervals for re-planning. */
-export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<string, Task>, today: string, loaded = true) {
+export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<string, Task>, today: string, loaded = true, shown = true) {
   const rows = useSlots()
   // The habit instances put in a slot count in its progress (habit-times D4).
   const records = useHabitInstances()
   // A slot waits for the tasks it shows: before they are read it would say "0 of 0 done" (state-fixes).
-  const slotViews = useMemo(() => (loaded ? slotsByDate(rows, dates, taskMap, records) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, records, loaded])
+  // Slots hidden from the Show menu (fork: calendar-show-filter): none drawn, their date-only tasks in the day lane as any.
+  const slotViews = useMemo(() => (loaded && shown ? slotsByDate(rows, dates, taskMap, records) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, records, loaded, shown])
   const obstacles = useMemo(() => (slotViews.get(today) ?? []).map((v) => ({ start: v.start, end: v.end })), [slotViews, today])
   return { slotViews, obstacles }
 }
