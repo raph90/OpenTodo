@@ -3238,6 +3238,7 @@
     "web/src/app/auditFormat.ts"
   ],
   "Calendar events": [
+    "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/calendar/UpcomingAgenda.tsx"
   ],
   "Calendar events in the list": [
@@ -8172,6 +8173,7 @@
     "web/src/app/calendar/FrameBand.tsx"
   ],
   "Frames": [
+    "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/calendar/FramesDialog.tsx"
   ],
   "Frames shade the hours you keep for one kind of work.": [
@@ -8827,6 +8829,7 @@
   "Habits": [
     "web/src/app/Sidebar.tsx",
     "web/src/app/SpaceSwitch.tsx",
+    "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
@@ -16853,6 +16856,9 @@
   "Repeating events are read-only for now": [
     "web/src/lib/calendarEventEdits.ts"
   ],
+  "Repeating items": [
+    "web/src/app/calendar/CalendarShowMenu.tsx"
+  ],
   "Repeating occurrences": [
     "web/src/app/task-list/ProjectedGroupRows.tsx"
   ],
@@ -18578,6 +18584,7 @@
   ],
   "Show": [
     "web/src/app/Sections.tsx",
+    "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/calendar/HideEvent.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",
     "web/src/app/task-list/ListChrome.tsx",
@@ -19154,6 +19161,9 @@
   ],
   "Slot {title}, {times}, {count}": [
     "web/src/app/calendar/SlotBlock.tsx"
+  ],
+  "Slots": [
+    "web/src/app/calendar/CalendarShowMenu.tsx"
   ],
   "Slow": [
     "web/src/app/goals/StatMeasure.tsx"
@@ -20203,6 +20213,7 @@
     "web/src/app/PublicListScreen.tsx",
     "web/src/app/SpaceSwitch.tsx",
     "web/src/app/assistant/blocks/TasksBlock.tsx",
+    "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/display/DisplayColumn.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",

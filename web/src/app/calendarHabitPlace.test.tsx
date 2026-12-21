@@ -92,6 +92,23 @@ describe('an untimed habit in the calendar', () => {
     await r.unmount()
   })
 
+  it('a selected placement hidden by the Show menu no longer moves with the arrows', async () => {
+    const { calendarHidden } = await import('../lib/calendarShow')
+    const id = await placed(DAY)
+    const r = await render(<CalendarView mode="day" />)
+    const block = () => r.container.querySelector(`[data-block="${id}"]`)
+    await waitFor(() => !!block())
+    await click(block()!)
+    await act(async () => { calendarHidden.set(new Set(['habits'])) })
+    await waitFor(() => !block(), 'the habit hidden')
+    await key(document.body, 'ArrowDown')
+    // eslint-disable-next-line test-hygiene/no-fixed-wait -- it proves that nothing is written, and no event marks "no write"
+    await new Promise((done) => setTimeout(done, 100))
+    expect(movedTimes(await db.habitInstances.toArray(), DAY)(id, '')).toBe('10:00')
+    await act(async () => { calendarHidden.set(new Set()) })
+    await r.unmount()
+  })
+
   it('checks in a placed habit with c', async () => {
     const id = await placed(DAY)
     const r = await render(<CalendarView mode="day" />)

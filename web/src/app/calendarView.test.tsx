@@ -405,6 +405,55 @@ describe('Week: a lane task dropped on another day\'s head', () => {
   })
 })
 
+describe('the Show menu (fork: calendar-show-filter)', () => {
+  it('hides tasks, repeating items, habits, slots and frames on this device; a hidden slot\'s tasks join the day lane', async () => {
+    const { calendarHidden } = await import('../lib/calendarShow')
+    const { createSlot, addTaskToSlot } = await import('../lib/slots')
+    const { createFrame } = await import('../lib/frames')
+    const { updateTask } = await import('../lib/ops')
+    const DAY = '2026-10-14'
+    const one = await createTask({ title: 'Call the bank', due: { date: DAY, time: '09:00' }, estimate_minutes: 30 })
+    const bins = await createTask({ title: 'Bins', due: { date: DAY, time: '10:00' }, estimate_minutes: 30, recurrence: 'every week' })
+    const gym = await createTask({ title: 'Gym', due: { date: DAY, time: '07:00' }, estimate_minutes: 60, recurrence: 'every day' })
+    await updateTask(gym, { habit: true })
+    const slot = await createSlot({ title: 'Admin', date: DAY, start: '13:00', minutes: 60 })
+    const held = await createTask({ title: 'File receipts', due: { date: DAY, time: '13:00' }, estimate_minutes: 15 })
+    await addTaskToSlot(slot.id, held)
+    await createFrame({ title: 'Deep work', weekdays: '1,2,3,4,5', start: '08:00', end: '12:00', color: '#2563eb', source: '', from_date: null, until_date: null })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    const has = (sel: string) => !!r.container.querySelector(sel)
+    await waitFor(() => has(`[data-block="${one}"]`) && has(`[data-block="${bins}"]`) && has(`[data-block="${gym}"]`) && has(`[data-slot="${slot.id}"]`) && has('[data-frame-band]'), 'everything')
+    expect(has(`[data-lane-task="${held}"]`)).toBe(false)
+    await act(async () => { calendarHidden.set(new Set(['repeating', 'habits'])) })
+    await waitFor(() => !has(`[data-block="${bins}"]`) && !has(`[data-block="${gym}"]`), 'repeating and habits gone')
+    expect(has(`[data-block="${one}"]`)).toBe(true)
+    await act(async () => { calendarHidden.set(new Set(['slots'])) })
+    await waitFor(() => !has(`[data-slot="${slot.id}"]`) && has(`[data-lane-task="${held}"]`), 'the slot gone, its task in the day lane')
+    await act(async () => { calendarHidden.set(new Set(['tasks', 'slots', 'frames'])) })
+    await waitFor(() => !has(`[data-block="${one}"]`) && !has(`[data-slot="${slot.id}"]`) && !has('[data-frame-band]'), 'tasks, slots and frames gone')
+    expect(has(`[data-block="${gym}"]`)).toBe(true)
+    expect(localStorage.getItem('ot.calendar.hidden')).toBe('tasks,slots,frames')
+    await r.unmount()
+  })
+
+  it("with Slots shown, hiding Tasks empties a slot's checklist of tasks and drops their deadlines from the strip", async () => {
+    const { calendarHidden } = await import('../lib/calendarShow')
+    const { createSlot, addTaskToSlot } = await import('../lib/slots')
+    const DAY = '2026-10-14'
+    const slot = await createSlot({ title: 'Admin', date: DAY, start: '13:00', minutes: 60 })
+    const held = await createTask({ title: 'File receipts', due: { date: DAY, time: '13:00' }, estimate_minutes: 15 })
+    await addTaskToSlot(slot.id, held)
+    const due = await createTask({ title: 'Tax return', deadline: DAY })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    const has = (sel: string) => !!r.container.querySelector(sel)
+    await waitFor(() => has(`[data-slot-row="${held}"]`) && has(`[data-deadline-marker-for="${due}"]`), 'the slot row and the deadline')
+    await act(async () => { calendarHidden.set(new Set(['tasks'])) })
+    await waitFor(() => !has(`[data-slot-row="${held}"]`) && !has(`[data-deadline-marker-for="${due}"]`), 'both gone')
+    expect(has(`[data-slot="${slot.id}"]`)).toBe(true)
+    await r.unmount()
+  })
+})
+
 describe('Days (fork: calendar-n-days)', () => {
   const columns = (root: Element) => [...root.querySelectorAll('[data-drop-day]')].map((d) => d.getAttribute('data-drop-day'))
   it('shows 3 days from the anchor by default; the page menu picks 2 to 7, kept on this device; the arrows step by the count', async () => {
