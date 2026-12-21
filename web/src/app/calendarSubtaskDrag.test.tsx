@@ -9,7 +9,7 @@ import { DEFAULT_SCALE } from '../lib/gridScale'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { setCurrentUserId } from '../lib/sharing'
 import { setTaskOpen } from '../lib/userPrefs'
-import { minWidthPx, mockFetch, noPublicLinks, render, waitFor } from '../ui/test-utils'
+import { flush, minWidthPx, mockFetch, noPublicLinks, render, waitFor } from '../ui/test-utils'
 import { CalendarView } from './CalendarView'
 import { openTaskPanel, resetPanel } from './panel'
 import { PanelHost } from './PanelHost'
@@ -64,6 +64,23 @@ describe('subtasks of a task beside the calendar', () => {
     await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: y(14 * 60) })) })
     await waitFor(async () => (await db.tasks.get(sub))?.due?.time === '14:00', 'the subtask placed at 14:00')
     expect((await db.tasks.get(sub))?.due?.date).toBe(DAY)
+    // The panel stays on the parent, so its next subtask drags at once.
+    await flush()
+    expect(document.querySelector('[data-detail-for]')?.getAttribute('data-detail-for')).toBe(parent)
+    expect(row()).not.toBeNull()
+    await r.unmount()
+  })
+
+  it('in the task dialog, which makes the calendar inert, subtasks do not drag', async () => {
+    await setTaskOpen('dialog')
+    history.replaceState(null, '', `/day/${DAY}`)
+    const parent = await createTask({ title: 'Move flat', due: { date: DAY, time: '09:00' }, estimate_minutes: 30 })
+    const sub = await createTask({ title: 'Book the van', parent_id: parent, estimate_minutes: 15 })
+    const r = await render(<><CalendarView mode="day" /><PanelHost user={{ id: 'me' }} /></>)
+    await waitFor(() => !!r.container.querySelector(`[data-block="${parent}"]`), 'the grid')
+    await act(async () => { openTaskPanel(parent) })
+    await waitFor(() => !!document.querySelector(`[data-detail-variant="dialog"] [data-subtask-row="${sub}"]`), 'the subtask in the dialog')
+    expect(document.querySelector(`[data-subtask-row="${sub}"] [data-drag-id="subtask-to-calendar"]`)).toBeNull()
     await r.unmount()
   })
 

@@ -37,6 +37,8 @@ export interface SubtasksProps {
   items: Task[]
   progress: { done: number; total: number }
   readOnly: boolean
+  /** The docked side panel beside the calendar: open subtasks drag onto it. Never in the modal task dialog, which makes the calendar inert. */
+  calendarDrag?: boolean
   /** The page's bordered block (head, rows, add line) instead of the panel's bare list. */
   boxed?: boolean
   /** The add line under the list (off in an expanded row, row-expand D3). */
@@ -62,7 +64,7 @@ function scrimThrough(): void {
   window.addEventListener('pointerup', restore, true)
   window.addEventListener('pointercancel', restore, true)
 }
-export function Subtasks({ task, items, progress, readOnly, boxed = false, add = true, onToggle, onOpen }: SubtasksProps) {
+export function Subtasks({ task, items, progress, readOnly, boxed = false, add = true, calendarDrag = false, onToggle, onOpen }: SubtasksProps) {
   // 32 px rows (44 px on a coarse pointer), no border, no background of their own.
   const row = `group flex min-h-8 items-center gap-2 rounded-control pointer-coarse:min-h-11 hover:bg-sunken dark:hover:bg-raised ${boxed ? 'mx-1 px-2' : 'px-1'}`
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0
@@ -81,7 +83,7 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
   const today = logicalToday()
   // Two open subtasks or more can change places, where the task itself can still be worked on.
   const order = useSubtaskOrder(task, items)
-  const onCalendar = !readOnly && calendarPlanActions() !== null
+  const onCalendar = calendarDrag && !readOnly && calendarPlanActions() !== null
   const movable = add && !readOnly && !task.completed_at && items.filter((c) => !c.completed_at).length > 1
   const setInOrder = async (on: boolean) => {
     const r = await flowUndoable('task', task.id, on ? 'sequential' : '', on ? t('Subtasks one at a time') : t('Subtasks in any order'))
@@ -133,7 +135,7 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
             </button>
             {/* Beside a calendar, an open subtask drags onto a time as the planning list's tasks do. */}
             {onCalendar && !c.completed_at ? (
-              <span data-drag-id="subtask-to-calendar" className="flex min-w-0 flex-1 cursor-grab select-none" onPointerDown={(e) => { scrimThrough(); calendarPlanActions()?.onPointerDown(e, c.id) }}>
+              <span data-drag-id="subtask-to-calendar" className="flex min-w-0 flex-1 cursor-grab select-none" onPointerDown={(e) => { scrimThrough(); calendarPlanActions()?.onPointerDown(e, c.id, 'panel') }}>
                 <button type="button" className={`min-w-0 flex-1 truncate cursor-grab text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
               {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
             </button>

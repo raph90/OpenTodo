@@ -4,7 +4,8 @@ import { useEffect, type PointerEvent, type RefObject } from 'react'
 import { resettable } from '../../lib/moduleState'
 
 export interface PlanActions {
-  onPointerDown: (e: PointerEvent, id: string) => void
+  /** `from` 'panel': a subtask dragged from the task panel; the drop leaves the panel on its parent. */
+  onPointerDown: (e: PointerEvent, id: string, from?: 'panel') => void
   onPlace: (id: string) => void
   onOpen: (id: string) => void
   /** A tap on a list task where the list covers the calendar (plan-list-tap-to-place D1); absent elsewhere. */

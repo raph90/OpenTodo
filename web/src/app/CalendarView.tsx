@@ -182,14 +182,14 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   useEffect(() => rememberCalendarMode(mode), [mode])
 
   /** The planning-list task being placed with the keys, to give focus back to the list after. */
-  const placeFrom = useRef<PlaceFrom | null>(null)
+  const placeFrom = useRef<PlaceFrom | null>(null), fromPanel = useRef<string | null>(null)
   const commit = useCallback((taskId: string, target: DropTarget) => {
     const task = taskMap.get(taskId)
     if (task?.completed_at) return
     const stored = rawMap.get(taskId)?.due
     // Slots (calendar-slots D3, D5): a slot moved or resized, a task dropped on one, a row dragged out.
     if (commitSlotDrop(taskId, target, { slotIndex, heldBy, task, stored, zone })) {
-      if (target.type !== 'into-slot') setSelectedId(taskId)
+      if (target.type !== 'into-slot' && fromPanel.current !== taskId) setSelectedId(taskId)
       return
     }
     if (!task) return
@@ -207,7 +207,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     } else if (target.estimate !== task.estimate_minutes) {
       act(estimateWithUndo(taskId, target.estimate))
     }
-    setSelectedId(taskId)
+    if (fromPanel.current === taskId) fromPanel.current = null; else setSelectedId(taskId) // from the panel: it stays on the parent
   }, [taskMap, rawMap, slotIndex, heldBy, zone])
   // Where the planning list covers the calendar: tap a list task, then a time (plan-list-tap-to-place D1–D4).
   const tap = useTapPlace(!agenda, !!placing, (id) => {
@@ -289,7 +289,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // (arrows move the ghost, Enter places, Esc cancels), then focus goes back to the list:
   // to the next task after Enter, to the same one after Esc.
   planActions.current = {
-    onPointerDown: (e, id) => dragStart(e, { taskId: id, kind: 'move' }),
+    onPointerDown: (e, id, from) => { fromPanel.current = from === 'panel' ? id : null; dragStart(e, { taskId: id, kind: 'move' }) },
     onPlace: (id) => {
       const task = taskMap.get(id)
       if (!task || task.completed_at || previewing) return
