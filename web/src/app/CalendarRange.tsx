@@ -6,7 +6,7 @@
 // field for how many days (fork: calendar-range-menu).
 import { useCalendarGo } from './calendar/scope'
 import { t, msg, translatedList } from '../lib/i18n'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { composing } from '../lib/composeKey'
 import { resettable } from '../lib/moduleState'
 import { DAYS_SHOWN, daysShown } from '../lib/calendarMode'
@@ -23,12 +23,10 @@ const MODES: { mode: CalendarRangeMode; label: string }[] = translatedList([
   { mode: 'plan', label: msg('Plan') },
 ], 'label')
 
-// Days chosen from a view that is not a time grid: the Days view mounts anew, and opens its menu on the count.
+// Days chosen from another view: the menu closes with the switch and opens again on the count once
+// Days shows, so it takes a fresh history entry for Back (the switch replaced the one it had).
 let countRequested = false
 resettable('calendarRange', () => { countRequested = false })
-
-/** The views drawn by the same time grid as Days: switching among them keeps the menu open. */
-const GRID = new Set<CalendarRangeMode>(['day', 'week', 'days'])
 
 export function CalendarRangeSwitch({ mode, date }: { mode: CalendarRangeMode; date?: string }) {
   const [open, setOpen] = useState(() => { const r = countRequested && mode === 'days'; if (r) countRequested = false; return r })
@@ -36,6 +34,10 @@ export function CalendarRangeSwitch({ mode, date }: { mode: CalendarRangeMode; d
   const go = useCalendarGo()
   const desktop = useMediaQuery(DESKTOP_HEADER_QUERY)
   const count = daysShown.use()
+  // Days chosen again while shown: the count field mounts anew, so it takes focus again.
+  const [asked, setAsked] = useState(0)
+  // Day and Week keep this switch mounted when Days takes over: it opens here instead of on mount.
+  useEffect(() => { if (countRequested && mode === 'days') { countRequested = false; setOpen(true) } }, [mode])
   const name = mode === 'days' ? t('{n} days', { n: count }) : MODES.find((m) => m.mode === mode)?.label
   // Its own menu: the page header's tail (Help, the overflow) stays with the page's More menu.
   return (
@@ -46,9 +48,13 @@ export function CalendarRangeSwitch({ mode, date }: { mode: CalendarRangeMode; d
       {(close) => <>
         {MODES.map((m) => (
           <div key={m.mode}>
-            <MenuItem label={m.label} checked={mode === m.mode} radio keepOpen={m.mode === 'days'} data-calendar-range-item={m.mode}
-              onSelect={() => { if (m.mode === mode) return; if (m.mode === 'days' && !GRID.has(mode)) countRequested = true; go(m.mode, date) }} />
-            {m.mode === 'days' && mode === 'days' && <DaysCount count={count} onDone={close} />}
+            <MenuItem label={m.label} checked={mode === m.mode} radio keepOpen={m.mode === 'days' && mode === 'days'} data-calendar-range-item={m.mode}
+              onSelect={() => {
+                if (m.mode === mode) { if (mode === 'days') setAsked((n) => n + 1); return }
+                if (m.mode === 'days') countRequested = true
+                go(m.mode, date)
+              }} />
+            {m.mode === 'days' && mode === 'days' && <DaysCount key={asked} count={count} onDone={close} />}
           </div>
         ))}
       </>}

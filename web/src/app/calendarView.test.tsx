@@ -463,4 +463,30 @@ describe('the range menu (fork: calendar-range-menu)', () => {
     await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field again')
     await r.unmount()
   })
+  it('choosing Days again while shown puts focus back on the count', async () => {
+    navigate({ view: 'days', date: '2026-10-14' })
+    const r = await render(<Routed />)
+    await click(rangeTrigger(r.container))
+    await waitFor(() => !!document.querySelector('[data-days-count]'), 'the count field')
+    const days = document.querySelector<HTMLElement>('[data-calendar-range-item="days"]')!
+    days.focus()
+    await click(days)
+    await waitFor(() => document.activeElement === document.querySelector('[data-days-count]'), 'the count field, focused again')
+    await r.unmount()
+  })
+  it('with touch, Back after choosing Days from Week closes the menu and stays on Days', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
+    try {
+      navigate({ view: 'week', date: '2026-10-14' })
+      const r = await render(<Routed />)
+      await pickRange('Days', r.container)
+      await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field')
+      await waitFor(() => ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0, 'a Back entry for the menu')
+      await act(async () => history.back())
+      await waitFor(() => !document.querySelector('[data-days-count]'), 'the menu closed')
+      await flush()
+      expect(location.pathname).toBe('/days/2026-10-14')
+      await r.unmount()
+    } finally { vi.unstubAllGlobals() }
+  })
 })
