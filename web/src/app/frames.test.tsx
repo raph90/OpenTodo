@@ -168,6 +168,26 @@ describe('plan from this frame', () => {
     await r.unmount()
   })
 
+  it('a task hidden by the Show menu still takes its time in the frame', async () => {
+    const { calendarHidden } = await import('../lib/calendarShow')
+    const deep = await createLabel({ name: 'deep' })
+    await createFrame({ ...base, source: `label:${deep}` })
+    await createTask({ title: 'Stand-up', due: { date: DAY, time: '09:00' }, estimate_minutes: 30, recurrence: 'every day' })
+    const id = await createTask({ title: 'Write the essay', labels: [deep], estimate_minutes: 45 })
+    const r = await render(<><Calendar /><PanelHost /></>)
+    await act(async () => { calendarHidden.set(new Set(['repeating'])) })
+    await openFrame()
+    await click(q('[data-frame-plan]')!)
+    await waitFor(() => planList()?.querySelector(`[data-tray-task="${id}"]`) != null, 'the list')
+    const item = planList()!.querySelector<HTMLElement>(`[data-tray-task="${id}"]`)!
+    item.focus()
+    await key(item, 's')
+    const at = () => header().textContent!.match(/at (\d\d:\d\d)/)?.[1]
+    await waitFor(() => at() === '09:30', 'placing at 09:30, after the hidden stand-up')
+    await act(async () => { calendarHidden.set(new Set()) })
+    await r.unmount()
+  })
+
   it('falls back to the usual proposal when nothing fits, and writes nothing before Enter', async () => {
     await createFrame(base)
     await createTask({ title: 'Fills it', due: { date: DAY, time: '09:00' }, estimate_minutes: 120 })
