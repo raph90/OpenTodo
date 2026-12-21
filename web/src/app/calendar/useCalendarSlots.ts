@@ -7,30 +7,55 @@ import { formatTime as toHHMM } from '../../lib/calendar'
 import type { DayData } from '../../lib/calendarDays'
 import { dueFromView } from '../../lib/dates'
 import { useHabitInstances } from '../../lib/localData'
-import { addTaskToSlot, isSlotKey, moveSlot, resizeSlot, slotsByDate, takeOutOfSlot, useSlots, type SlotView } from '../../lib/slots'
+import { addTaskToSlot, isSlotKey, slotCapacity, moveSlot, resizeSlot, slotsByDate, takeOutOfSlot, useSlots, type SlotView } from '../../lib/slots'
+import type { CalendarShow } from '../../lib/calendarShow'
 import type { Due, Task } from '../../lib/types'
 import type { DropTarget } from '../calendarDrag'
 import { newSlotOn, runSlot } from './slotActions'
 
-/** The shown days' slots by date, and today's slot intervals for re-planning. */
-export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<string, Task>, today: string, loaded = true) {
+/**
+ * The shown days' slots by date, and today's slot intervals for re-planning. `show` (the Show
+ * menu, fork: calendar-show-filter) hides every slot, or the rows of hidden kinds inside one;
+ * re-planning still steps around every slot, shown or not.
+ */
+export function useSlotViews(dates: readonly string[], taskMap: ReadonlyMap<string, Task>, today: string, loaded = true, show?: Pick<CalendarShow, 'slots' | 'drawn'>) {
   const rows = useSlots()
   // The habit instances put in a slot count in its progress (habit-times D4).
   const records = useHabitInstances()
   // A slot waits for the tasks it shows: before they are read it would say "0 of 0 done" (state-fixes).
-  const slotViews = useMemo(() => (loaded ? slotsByDate(rows, dates, taskMap, records) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, records, loaded])
-  const obstacles = useMemo(() => (slotViews.get(today) ?? []).map((v) => ({ start: v.start, end: v.end })), [slotViews, today])
-  return { slotViews, obstacles }
+  const all = useMemo(() => (loaded ? slotsByDate(rows, dates, taskMap, records) : slotsByDate([], dates, taskMap)), [rows, dates, taskMap, records, loaded])
+  // Slots hidden: none drawn, their date-only tasks in the day lane as any. Rows of a hidden kind leave the slot's checklist.
+  const slotViews = useMemo(() => {
+    if (!show) return all
+    if (!show.slots) return slotsByDate([], dates, taskMap)
+    return new Map([...all].map(([date, views]) => [date, views.map((v) => ({ ...v, open: [...show.drawn(v.open)], done: [...show.drawn(v.done)] }))]))
+  }, [all, show, dates, taskMap])
+  const obstacles = useMemo(() => (all.get(today) ?? []).map((v) => ({ start: v.start, end: v.end })), [all, today])
+  return { slotViews, obstacles, allSlots: all }
 }
 
-/** Every shown slot by `slot:<id>`, and the slot that shows each task. */
-export function useSlotIndex(days: readonly DayData[]) {
+/** The days with every slot's load, so hiding slots or their tasks never frees the time they reserve. */
+export function withSlotLoad(days: DayData[], all: ReadonlyMap<string, SlotView[]>): DayData[] {
+  return days.map((d) => {
+    const views = all.get(d.date) ?? []
+    // A habit drawn as a block only because slots are hidden is still inside its slot's time.
+    const slotHeld = new Set([...d.projected].filter(([, x]) => x.projection.habit && views.some((v) => x.block.start >= v.start && x.block.start < v.end)).map(([id]) => id))
+    return { ...d, slotLoad: slotCapacity(views), slotHeld }
+  })
+}
+
+/**
+ * Every slot by `slot:<id>`, and the slot that holds each task, from the slots as stored, not as
+ * the Show menu draws them: a move takes a slot's hidden tasks along, and a hidden slot's task
+ * leaves it when dragged to a time.
+ */
+export function useSlotIndex(all: ReadonlyMap<string, SlotView[]>) {
   return useMemo(() => {
-    const slotIndex = new Map(days.flatMap((d) => [...d.slots.entries()]))
+    const slotIndex = new Map([...all.values()].flat().map((v) => [v.key, v] as const))
     const heldBy = new Map<string, SlotView>()
     for (const v of slotIndex.values()) for (const tk of [...v.open, ...v.done]) heldBy.set(tk.id, v)
     return { slotIndex, heldBy }
-  }, [days])
+  }, [all])
 }
 
 /**

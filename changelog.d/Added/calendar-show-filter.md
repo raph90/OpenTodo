@@ -1,0 +1,1 @@
+- The calendar's Day and Week have a **Show** menu beside Calendars to hide tasks, repeating items, habits, calendar events, slots or frames.

@@ -105,6 +105,22 @@ describe('a slot on the grid', () => {
     await r.unmount()
   })
 
+  it('a selected slot hidden by the Show menu does not move with the arrows (fork: calendar-show-filter)', async () => {
+    const { calendarHidden } = await import('../lib/calendarShow')
+    const { id } = await slotWith(1)
+    const r = await render(<Calendar />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    const header = q(`[data-slot="${id}"] [data-slot-name]`)!.parentElement!
+    await click(header)
+    await waitFor(() => q(`[data-slot="${id}"]`)!.className.includes('ring-accent'), 'selected')
+    await act(async () => { calendarHidden.set(new Set(['slots'])) })
+    await waitFor(() => !q(`[data-slot="${id}"]`), 'hidden')
+    await key(q('[data-calendar-scroller]')!, 'ArrowDown')
+    await key(q('[data-calendar-scroller]')!, 'ArrowDown')
+    expect((await db.slots.get(id))?.start).toBe('16:00')
+    await r.unmount()
+  })
+
   it('"Complete from the grid with the keyboard": arrows move between rows, Space completes, Enter opens', async () => {
     const { ids } = await slotWith(10)
     const r = await render(<Calendar />)
@@ -179,7 +195,7 @@ describe('a slot on the grid', () => {
     vi.setSystemTime(new Date(2026, 9, 14, 10, 7))
     const r = await render(<Calendar />)
     await waitFor(() => !!q('[data-drop-day]'), 'the day')
-    const more = q<HTMLButtonElement>('[data-page-header] [aria-label="More"]') ?? qa('[data-page-header] button').find((b) => b.getAttribute('aria-haspopup') === 'menu')!
+    const more = q<HTMLButtonElement>('[data-page-header] [aria-label="More actions"]')!
     await click(more)
     await waitFor(() => !!q('[data-new-slot]'), 'the item')
     await click(q('[data-new-slot]')!)
@@ -187,6 +203,23 @@ describe('a slot on the grid', () => {
     const [s] = await db.slots.toArray()
     expect(s).toMatchObject({ date: DAY, start: '10:15', minutes: 30 })
     await waitFor(() => !!q('[data-slot-title]'), 'the title field')
+    await r.unmount()
+  })
+
+  it('New slot goes around a repeating occurrence hidden by Show', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 10, 7))
+    const { calendarHidden } = await import('../lib/calendarShow')
+    await createTask({ title: 'Stand-up', due: { date: '2026-10-13', time: '10:15' }, estimate_minutes: 30, recurrence: 'every day' })
+    calendarHidden.set(new Set(['repeating']))
+    const r = await render(<Calendar />)
+    await waitFor(() => !!q('[data-drop-day]'), 'the day')
+    await click(q<HTMLButtonElement>('[data-page-header] [aria-label="More actions"]')!)
+    await waitFor(() => !!q('[data-new-slot]'), 'the item')
+    await click(q('[data-new-slot]')!)
+    await waitFor(async () => (await db.slots.count()) === 1, 'created')
+    const [s] = await db.slots.toArray()
+    expect(s).toMatchObject({ date: DAY, start: '10:45' })
+    calendarHidden.set(new Set())
     await r.unmount()
   })
 })

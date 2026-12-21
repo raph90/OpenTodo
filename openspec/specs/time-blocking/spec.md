@@ -636,6 +636,17 @@ Today's page menu SHALL offer **Plan from a list**, which SHALL open the calenda
 - **WHEN** the owner drags "Call Ana" from the list onto Today's Evening heading
 - **THEN** Call Ana is planned for this evening
 
+### Requirement: Show menu on the calendar grid
+Day, Week and Days SHALL offer a **Show** menu beside the Calendars menu, with a checkbox for each of **Tasks**, **Repeating items**, **Habits**, **Calendar events**, **Slots** and **Frames**, all checked by default; below 768 px they SHALL be items of the page's menu. A habit SHALL include its check-ins, placements and projected occurrences; a repeating item SHALL be a repeating task that is not a habit, its occurrences and its projected occurrences; a task SHALL be any other task. Calendar events SHALL be the "Show calendar events" switch and SHALL be listed only while a calendar is connected. Unchecking a kind SHALL remove its blocks, lane rows and bands from the grid at once; unchecking Slots SHALL draw no slot, and a slot's tasks SHALL then show as the date's other tasks do. The choices SHALL be kept on the device and never synced. The button SHALL read as on while anything is hidden.
+
+#### Scenario: Hide habits and repeating items
+- **WHEN** the owner unchecks Habits and Repeating items on Week
+- **THEN** Gym and its projected days, and the weekly Bins, leave the grid, and one-off tasks, events, slots and frames stay
+
+#### Scenario: Hide slots
+- **WHEN** the owner unchecks Slots
+- **THEN** the Admin slot is gone and its task File receipts shows in the day's lane
+
 ### Requirement: Days range
 The Calendar destination SHALL offer a **Days** range, between Week and Month in its range switch (and its menu below 768 px), reachable at `/days[/YYYY-MM-DD]`. Days SHALL show the Day and Week time grid, with each column named by its weekday and date, for a number of consecutive days starting on the anchor day (today when the address carries no date). The number SHALL be 2 to 7, 3 by default, chosen in the page's menu as "Days shown: N", kept on the device and never synced; a stored value outside 2 to 7 SHALL read as 3. Previous and Next SHALL move by that number of days. Switching to or from Days SHALL keep the anchor day, and the sidebar's Calendar item SHALL open Days when it was the last mode used on the device. Everything that works on Week's grid SHALL work on Days's.
 
