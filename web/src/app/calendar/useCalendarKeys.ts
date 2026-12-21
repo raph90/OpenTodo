@@ -46,7 +46,7 @@ export function useQueuedEdit() {
 }
 
 export interface CalendarKeyContext {
-  mode: 'day' | 'week'
+  mode: 'day' | 'week' | 'days'
   /** Days the range keys move: 1 for Day, 7 for Week, 3 for the phone's Week grid (#2724). */
   span?: number
   anchor: string
