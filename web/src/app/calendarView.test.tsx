@@ -421,6 +421,12 @@ describe('Days (fork: calendar-n-days)', () => {
     expect(columns(r.container)).toEqual(['2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'])
     expect(localStorage.getItem('ot.calendar.days')).toBe('5')
     expect(r.container.querySelector('[aria-label="Next days"]')).not.toBeNull()
+    // Seven days still start at the anchor, not the week's first day.
+    await click(r.container.querySelector('[data-page-actions] [aria-label="More actions"]')!)
+    await waitFor(() => document.querySelector('[data-days-shown="7"]') !== null, 'the Days shown items')
+    await click(document.querySelector('[data-days-shown="7"]')!)
+    await waitFor(() => columns(r.container).length === 7, 'seven columns')
+    expect(columns(r.container)[0]).toBe('2026-10-14')
     await r.unmount()
   })
 })

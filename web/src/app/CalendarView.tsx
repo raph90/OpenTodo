@@ -130,7 +130,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const prefs = useGridPrefs()
   // Below 640 px the Week is an agenda grouped by day, or a three-day grid chosen on this device (#2724).
   const wide = useWide(), phone = mode === 'week' && !wide, phoneGrid = phone && !!prefs.phoneWeekGrid, agenda = phone && !phoneGrid
-  const shownDays = daysShown.use(), span = mode === 'day' ? 1 : mode === 'days' ? shownDays : phoneGrid ? PHONE_WEEK_DAYS : 7, dates = useMemo(() => (span < 7 ? daysFrom(anchor, span) : weekDates(anchor, resolved.weekStart)), [span, anchor, resolved.weekStart])
+  const shownDays = daysShown.use(), span = mode === 'day' ? 1 : mode === 'days' ? shownDays : phoneGrid ? PHONE_WEEK_DAYS : 7, dates = useMemo(() => (mode === 'days' || span < 7 ? daysFrom(anchor, span) : weekDates(anchor, resolved.weekStart)), [mode, span, anchor, resolved.weekStart])
   const showCompleted = useCalendarShowCompleted()
 
   const projects = useLiveProjects()
