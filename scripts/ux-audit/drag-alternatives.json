@@ -77,6 +77,9 @@
    { "file": "web/src/app/calendar/tapPlace.tsx", "contains": "Tap a time to plan {title}" },
    { "file": "web/src/app/calendar/SectorGroups.tsx", "contains": "actions()?.onPlace(task.id)" }
   ] },
+  { "id": "subtask-to-calendar", "what": "A subtask in the task panel beside the calendar: drag onto a day or time.", "alternatives": [
+   { "file": "web/src/app/task-detail/WhenControl.tsx", "contains": "data-when-segment={id}" }
+  ] },
   { "id": "month-task", "what": "A task in the month view: drag to another day.", "alternatives": [
    { "file": "web/src/app/task-detail/WhenControl.tsx", "contains": "data-when-segment={id}" }
   ] },
