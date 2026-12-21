@@ -105,3 +105,14 @@ describe('the picker in the planning list', () => {
     await again.unmount()
   })
 })
+
+describe('a source past the limit (goal-plan-sources)', () => {
+  it('keep applies before the limit, so a full source still offers what it may take', () => {
+    const planned = Array.from({ length: 250 }, (_, i) => task({ id: `p${i}`, title: `On the plan ${i}`, project_id: 'fit', plan_goal_id: 'g', due: { date: '2026-10-20' } } as Partial<Task>))
+    // Last in the source's order (a later due date), so the limit alone would drop it.
+    const free = task({ id: 'free', title: 'Book a PT session', project_id: 'fit', due: { date: '2026-12-31' } })
+    const d = { projects: [{ id: 'fit', name: 'Fitness', archived: false, deleted_at: null } as unknown as Project], labels: [], views: [], tasks: [...planned, free], today: '2026-10-14' }
+    const source = { key: 'project:fit', kind: 'project' as const, label: 'Fitness' }
+    expect(planSourceTasks(source, d, (x) => x.plan_goal_id !== 'g').map((x) => x.id)).toEqual(['free'])
+  })
+})

@@ -67,11 +67,12 @@ export function resolveSource(key: string, sources: readonly PlanSource[]): Plan
 /**
  * The open tasks of a source, sorted by due date then priority (a view keeps its own
  * order), at most `PLAN_LIST_LIMIT`. Completed, deleted and archived-project tasks never
- * appear, whatever a view's options say.
+ * appear, whatever a view's options say; nor does a task `keep` refuses.
  */
-export function planSourceTasks(source: PlanSource, d: PlanSourceData & { tasks: readonly Task[]; today: string; ctx?: ViewContext }): Task[] {
+export function planSourceTasks(source: PlanSource, d: PlanSourceData & { tasks: readonly Task[]; today: string; ctx?: ViewContext }, keep?: (task: Task) => boolean): Task[] {
   const archived = archivedIds(d.projects)
-  const usable = (task: Task) => !task.completed_at && !task.deleted_at && listed(task, archived)
+  // `keep` (a goal plan's own rule) applies before the limit, so a full source still offers what it may take.
+  const usable = (task: Task) => !task.completed_at && !task.deleted_at && listed(task, archived) && (!keep || keep(task))
   if (source.kind === 'view') {
     const view = d.views.find((v) => `view:${v.id}` === source.key)
     const r = view && d.ctx ? runView(view, d.ctx) : null

@@ -7735,8 +7735,7 @@
     "web/src/app/menus/flowMenu.ts"
   ],
   "Find a habit, activity or task…": [
-    "web/src/app/goals/GoalPlan.tsx",
-    "web/src/app/goals/GoalPlanPanel.tsx"
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "Find a label…": [
     "web/src/app/LabelsView.tsx",
@@ -7766,7 +7765,8 @@
   "Find a project, label or view…": [
     "web/src/app/Sidebar.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
-    "web/src/app/calendar/PlanPanel.tsx"
+    "web/src/app/calendar/PlanPanel.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "Find a project…": [
     "web/src/app/ProjectPickerField.tsx",
@@ -7851,6 +7851,9 @@
     "web/src/app/Sidebar.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/palette/registry.ts"
+  ],
+  "Find in {source}…": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "Find notes": [
     "web/src/lib/rules/sentence.ts"
@@ -10240,6 +10243,7 @@
     "web/src/app/calendar/PlanPanel.tsx",
     "web/src/app/calendar/QueryFilterForm.tsx",
     "web/src/app/desk/FormBuilder.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/notes/NoteBulkActions.tsx",
     "web/src/app/notes/NoteEditor.tsx",
@@ -10758,7 +10762,8 @@
   ],
   "Lists": [
     "web/src/app/CaldavPanel.tsx",
-    "web/src/app/calendar/PlanPanel.tsx"
+    "web/src/app/calendar/PlanPanel.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "Lists and logic": [
     "web/src/lib/rules/sentence.ts"
@@ -13675,6 +13680,9 @@
   "Nothing to do next.": [
     "web/src/app/method/MethodListView.tsx"
   ],
+  "Nothing to plan here.": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
+  ],
   "Nothing to re-plan": [
     "web/src/app/calendar/useReplanPreview.ts"
   ],
@@ -15364,7 +15372,8 @@
   ],
   "Plan from": [
     "web/src/app/calendar/FramesDialog.tsx",
-    "web/src/app/calendar/PlanPanel.tsx"
+    "web/src/app/calendar/PlanPanel.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "Plan from a list": [
     "web/src/app/CalendarView.tsx",
@@ -15894,6 +15903,7 @@
     "web/src/app/calendar/FramesDialog.tsx",
     "web/src/app/calendar/PlanPanel.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/palette/entries.ts",
     "web/src/app/review/StatsView.tsx",
@@ -17702,6 +17712,7 @@
     "web/src/app/ViewsView.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
     "web/src/app/calendar/PlanPanel.tsx",
+    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/routines/wordPicker.tsx"
   ],
   "Saved with its conditions and display options, in the sidebar under Views.": [
@@ -20180,7 +20191,6 @@
     "web/src/app/assistant/blocks/TasksBlock.tsx",
     "web/src/app/display/DisplayColumn.tsx",
     "web/src/app/goals/GoalPlan.tsx",
-    "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/palette/entries.ts",
     "web/src/app/review/StatsView.tsx",
