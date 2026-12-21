@@ -155,14 +155,13 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const show = useCalendarShow(taskMap) // the Show menu (fork: calendar-show-filter)
   const { slotViews, obstacles, allSlots } = useSlotViews(dates, taskMap, today, loaded, show), deadlines = useMemo(() => show.deadlines(dated), [show, dated])
   const { projections, hue: projectionHue, own } = useCalendarProjections({ raw: rawTasks, viewed: taskMap, projects, keeps: chrome.keeps, reminderInstances: true, hueOf: chrome.color.hueOf, today, from, to, zone, own: { drawn, shown } })
-  const days = useMemo(() => withSlotLoad(calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections),
-    // A habit, or a day record of one (a check-in), joins the slot its time falls in (fork: habits-in-slots).
-    (task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit)), allSlots), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, taskMap, show, allSlots])
+  const inHabit = useCallback((task: Task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit), [taskMap]) // a habit or its day record joins the slot its time falls in (fork: habits-in-slots)
+  const days = useMemo(() => withSlotLoad(calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections), inHabit), allSlots), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, inHabit, show, allSlots])
   const { slotIndex, heldBy } = useSlotIndex(allSlots)
   const taskOrder = useMemo(() => calendarOrder(days), [days])
   const frameRows = useFrames() // Frames (calendar-frames): background bands of the shown days, never part of the order or capacity.
   const frames = useMemo(() => framesByDate(show.frames ? frameRows : [], dates), [frameRows, dates, show.frames])
-  const inFrame = useCallback((task: Task) => frameFit(task, days), [days])
+  const inFrame = useCallback((task: Task) => frameFit(task, calendarDays(dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit)), [dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit]) // every task, hidden or not: a frame plan never double-books
   // Busy event minutes per day, when this device counts meetings (meeting-aware-capacity).
   const meetings = useMemo(() => meetingsByDay(dates, feeds.visibleEvents, {
     count: prefs.countEvents, eventsShown: feeds.eventsShown, subscriptions: feeds.subs.length, win: feeds.win, online, zone,
