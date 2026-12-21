@@ -1,0 +1,1 @@
+- A habit checked in, skipped or failed on another device now moves to Done today (or Skipped / Failed) as soon as it syncs, instead of staying in its part of the day with a filled circle.

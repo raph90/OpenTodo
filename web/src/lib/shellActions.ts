@@ -14,6 +14,7 @@
 // run, which saves the task with that id (android-quick-add-notification D4); the
 // visible app only ever prefills. A task's address with `complete`, `/task/<id>?complete`
 // (complete-link: an NFC tag, a shortcut), asks in the visible app whether to complete it.
+import { settledHere } from './habitTouched'
 import { localDueOf, logicalDay } from './dates'
 import { db } from './db'
 import { completeTask } from './ops'
@@ -115,7 +116,9 @@ export async function applyReminderAction(id: string, action: ReminderAction, no
     // or, on a habit made of instances, the instance its reminder serves (habit-times D3).
     if (task.habit) {
       const today = logicalDay(now)
-      const result = await (await import('./habitInstanceActions')).checkInFromReminder(task.id, id, { today, now, firedAt: at })
+      // A check-in made here: the habit stays where it is listed until the list opens again.
+      const { checkInFromReminder } = await import('./habitInstanceActions')
+      const result = await settledHere(task.id, () => checkInFromReminder(task.id, id, { today, now, firedAt: at }))
       if (result?.entry) await (await import('./habitReadingActions')).offerReadings(task.id, result.entry.id, today)
     } else await completeTask(task.id, { now })
   }
