@@ -14,6 +14,7 @@ import { useTimeSectors } from '../../lib/sectorPrefs'
 import { PlanRow, SectorGroups } from './SectorGroups'
 import { readString, writeString } from '../../lib/deviceStorage'
 import { useTapToPlace } from './tapPlace'
+import { calendarPlanActions, type PlanActions } from './planActions'
 
 const KIND_ICON: Record<PlanSourceKind, IconName> = { list: 'inbox', project: 'folder', label: 'tag', view: 'filter' }
 const LIST_ICON: Record<string, IconName> = { inbox: 'inbox', nodate: 'calendar-days', overdue: 'hourglass', [SECTORS_SOURCE]: 'calendar-range', [ACTIVITIES_SOURCE]: 'activity' }
@@ -21,34 +22,14 @@ const iconOf = (s: PlanSource): IconName => (s.kind === 'list' ? LIST_ICON[s.key
 
 export const PLAN_PANEL = 'calendar-plan'
 
-export interface PlanActions {
-  onPointerDown: (e: React.PointerEvent, id: string) => void
-  onPlace: (id: string) => void
-  onOpen: (id: string) => void
-  /** A tap on a list task where the list covers the calendar (plan-list-tap-to-place D1); absent elsewhere. */
-  onTap?: (id: string) => void
-  /** Escape while a task from the list is being placed: cancel the placement, not the list (GitHub issue 352). */
-  onEscape?: () => boolean
-}
-
-/**
- * The calendar view on screen registers its actions while mounted, so the open list
- * keeps working when the user switches Day, Week, Month or Plan (GitHub issue 350): the
- * panel outlives the view that opened it.
- */
-let mounted: React.RefObject<PlanActions> | null = null
-export function usePlanActions(actions: React.RefObject<PlanActions>): void {
-  useEffect(() => {
-    mounted = actions
-    return () => { if (mounted === actions) mounted = null }
-  }, [actions])
-}
-const current = (): PlanActions | null => mounted?.current ?? null
+export type { PlanActions } from './planActions'
+export { usePlanActions } from './planActions'
+const current = calendarPlanActions
 /** An activity's row hands its drag id to the view, so a drop schedules it (fork: plan-activities) instead of moving it. */
 const asActivity = (): PlanActions | null => {
   const a = current()
   if (!a) return null
-  return { ...a, onPointerDown: (e, id) => a.onPointerDown(e, activityDragId(id)), onPlace: (id) => a.onPlace(activityDragId(id)), onTap: a.onTap && ((id) => a.onTap!(activityDragId(id))) }
+  return { ...a, onPointerDown: (e, id, from) => a.onPointerDown(e, activityDragId(id), from), onPlace: (id) => a.onPlace(activityDragId(id)), onTap: a.onTap && ((id) => a.onTap!(activityDragId(id))) }
 }
 
 /**

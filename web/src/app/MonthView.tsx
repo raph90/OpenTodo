@@ -203,13 +203,14 @@ export function MonthView({ date }: { date?: string }) {
   }, [reveal])
 
   /** Dropped on a day: same time and zone, new date (one due edit, with Undo); a task from the planning list may have no date yet. */
-  const dropOn = useCallback((id: string, d: string) => {
+  // `keep`: a subtask dragged from the task panel; the panel stays on its parent.
+  const dropOn = useCallback((id: string, d: string, keep = false) => {
     // An activity from the list becomes a task on that day (fork: plan-activities).
     if (commitActivityDrop(id, { type: 'lane', date: d }, String, { onDone: setSelectedId })) return setFocused(d)
     const task = viewedMap.get(id)
     if (!task || task.completed_at || task.due?.date === d) return
     act(setDueWithUndo(id, dueFromView(rawMap.get(id)?.due, { date: d, ...(task.due?.time ? { time: task.due.time } : {}) })))
-    setSelectedId(id)
+    if (!keep) setSelectedId(id)
     setFocused(d)
   }, [viewedMap, rawMap])
 
@@ -217,10 +218,10 @@ export function MonthView({ date }: { date?: string }) {
   const planActions = useRef<PlanActions>({ onPointerDown: () => {}, onPlace: () => {}, onOpen: () => {} })
   usePlanActions(planActions)
   planActions.current = {
-    onPointerDown: (e, id) => {
+    onPointerDown: (e, id, from) => {
       const task = viewTaskOf(id, rawMap, activityMap)
       if (!task || !editable(task) || e.button !== 0) return
-      beginDrag(e, { label: task.title, onDrop: (key) => { if (key.startsWith('day:')) dropOn(id, key.slice(4)) } })
+      beginDrag(e, { label: task.title, onDrop: (key) => { if (key.startsWith('day:')) dropOn(id, key.slice(4), from === 'panel') } })
     },
     onPlace: (id) => { const task = viewTaskOf(id, rawMap, activityMap); if (task && editable(task)) dropOn(id, focused) },
     onOpen: (id) => setPanelTaskId(id),

@@ -163,24 +163,25 @@ export function PlanView({ date }: { date?: string }) {
   }, [show])
 
   /** Dropped on a day: same time and zone, new date (one due edit, with Undo); a span moves by the distance from the column it was taken from (multi-day-tasks D3). */
-  const dropOn = useCallback((id: string, d: string, from?: string) => {
+  // `keep`: a subtask dragged from the task panel; the panel stays on its parent.
+  const dropOn = useCallback((id: string, d: string, from?: string, keep = false) => {
     // An activity from the list becomes a task on that day (fork: plan-activities).
     if (commitActivityDrop(id, { type: 'lane', date: d }, String, { onDone: setSelectedId })) return setFocused(d)
     const task = viewedMap.get(id)
     const raw = rawMap.get(id)
     if (task && raw && from && spanOf(task) && !task.completed_at) {
       const patch = moveSpanPatch(raw, daysBetweenISO(from, d))
-      if (patch && from !== d) { act(spanWithUndo(id, patch)); setSelectedId(id); setFocused(d) }
+      if (patch && from !== d) { act(spanWithUndo(id, patch)); if (!keep) setSelectedId(id); setFocused(d) }
       return
     }
     if (!task || task.completed_at || task.due?.date === d) return
     act(setDueWithUndo(id, dueFromView(rawMap.get(id)?.due, { date: d, ...(task.due?.time ? { time: task.due.time } : {}) })))
-    setSelectedId(id)
+    if (!keep) setSelectedId(id)
     setFocused(d)
   }, [viewedMap, rawMap])
-  const startDrag = useCallback((task: Task, e: React.PointerEvent, from?: string) => {
+  const startDrag = useCallback((task: Task, e: React.PointerEvent, from?: string, keep = false) => {
     if (e.button !== 0 || !editable(task)) return
-    beginDrag(e, { label: task.title || t('Untitled'), onDrop: (key) => { if (key.startsWith('day:')) dropOn(task.id, key.slice(4), from) } })
+    beginDrag(e, { label: task.title || t('Untitled'), onDrop: (key) => { if (key.startsWith('day:')) dropOn(task.id, key.slice(4), from, keep) } })
   }, [editable, dropOn])
 
   const selectedTask = selectedId && order.includes(selectedId) ? rawMap.get(selectedId) : undefined
@@ -224,7 +225,7 @@ export function PlanView({ date }: { date?: string }) {
   const planActions = useRef<PlanActions>({ onPointerDown: () => {}, onPlace: () => {}, onOpen: () => {} })
   usePlanActions(planActions)
   planActions.current = {
-    onPointerDown: (e, id) => { const task = viewTaskOf(id, rawMap, activityMap); if (task) startDrag({ ...task, id }, e) },
+    onPointerDown: (e, id, from) => { const task = viewTaskOf(id, rawMap, activityMap); if (task) startDrag({ ...task, id }, e, undefined, from === 'panel') },
     onPlace: (id) => { const task = viewTaskOf(id, rawMap, activityMap); if (task && editable(task)) dropOn(id, focused) },
     onOpen: (id) => setPanelTaskId(id),
   }
