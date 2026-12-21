@@ -63,6 +63,14 @@ describe('scheduling an activity', () => {
     expect(await links(id)).toEqual([expect.objectContaining({ target_kind: 'activity', target_id: walk })])
   })
 
+  it('two schedulings into one slot at once both stay in it', async () => {
+    await fresh()
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    const slot = await createSlot({ title: 'Outside', date: '2026-10-14', start: '07:00', minutes: 60 })
+    const [a, b] = (await Promise.all([scheduleActivity(walk, null, { slotId: slot.id }), scheduleActivity(walk, null, { slotId: slot.id })])) as Scheduled[]
+    expect(((await db.slots.get(slot.id))?.task_ids ?? []).sort()).toEqual([a.id, b.id].sort())
+  })
+
   it('a task created done with its activity logs a serving (Log a win with &name)', async () => {
     await fresh()
     const walk = await createActivity({ title: 'Walk', serving: 2, unit: 'km' })

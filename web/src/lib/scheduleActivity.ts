@@ -8,6 +8,7 @@ import { t } from './i18n'
 import { getDeviceId, planTask, type Change } from './ops'
 import { applyBatch } from './undo'
 import { MAX_SLOT_TASKS } from './slots'
+import { withSlotLock } from './slotLock'
 import type { Due } from './types'
 
 /** A planning-list row's drag id for an activity: kept apart from a task's, so a drop never moves the activity itself. */
@@ -28,7 +29,12 @@ export interface Scheduled {
  * with `slotId`, due on the slot's day and listed in it, in the same step. Null when the activity
  * or the slot is gone; the slot's reason when it is full.
  */
-export async function scheduleActivity(activityId: string, due: Due | null, extra: { day_part?: 'morning' | 'afternoon' | null; evening?: boolean; slotId?: string } = {}): Promise<Scheduled | { error: string } | null> {
+export function scheduleActivity(activityId: string, due: Due | null, extra: { day_part?: 'morning' | 'afternoon' | null; evening?: boolean; slotId?: string } = {}): Promise<Scheduled | { error: string } | null> {
+  // Into a slot, the read, the capacity check and the write run one at a time.
+  return extra.slotId ? withSlotLock(() => scheduleNow(activityId, due, extra)) : scheduleNow(activityId, due, extra)
+}
+
+async function scheduleNow(activityId: string, due: Due | null, extra: { day_part?: 'morning' | 'afternoon' | null; evening?: boolean; slotId?: string }): Promise<Scheduled | { error: string } | null> {
   const { slotId, ...fields } = extra
   const [activity, slot] = await Promise.all([db.tasks.get(activityId), slotId ? db.slots.get(slotId) : undefined])
   if (!activity || activity.deleted_at || !activity.habit_activity) return null
