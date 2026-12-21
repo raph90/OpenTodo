@@ -1151,6 +1151,9 @@
     "web/src/app/habits/CheckInNote.tsx",
     "web/src/app/task-list/ListChrome.tsx"
   ],
+  "Add a note…": [
+    "web/src/app/calendar/SlotDialog.tsx"
+  ],
   "Add a picture": [
     "web/src/app/profile/ProfileSection.tsx"
   ],
@@ -3959,6 +3962,7 @@
   "Clear": [
     "web/src/app/OlderVersionsDialog.tsx",
     "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/quickadd/LineDatePicker.tsx",
     "web/src/app/task-detail/FacetEditor.tsx",
@@ -13401,6 +13405,7 @@
     "web/src/app/RelayConfirm.tsx",
     "web/src/app/ShareCapture.tsx",
     "web/src/app/TrashView.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/notes/NoteEditor.tsx",
@@ -14510,6 +14515,9 @@
   ],
   "Open since {date}": [
     "web/src/app/review/CarryOver.tsx"
+  ],
+  "Open slot": [
+    "web/src/app/calendar/SlotDetails.tsx"
   ],
   "Open task": [
     "web/src/app/assistant/blocks/ActivityBlock.tsx",
@@ -16803,6 +16811,9 @@
   "Reorder tasks in project lists, boards, the Inbox, Today and Upcoming, and projects in the sidebar; drop on the middle of a row to nest it; Esc cancels": [
     "web/src/lib/shortcuts.ts"
   ],
+  "Reordered {slot}": [
+    "web/src/lib/slots.ts"
+  ],
   "Repeat": [
     "web/src/app/RemindersField.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
@@ -18048,6 +18059,7 @@
   ],
   "Select {title}": [
     "web/src/app/TaskRow.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/phone/components/PhoneRow.tsx"
   ],
   "Select, then edit the title": [
@@ -20241,6 +20253,7 @@
   "Tasks in {title}": [
     "web/src/app/calendar/SlotBlock.tsx",
     "web/src/app/calendar/SlotDetails.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/calendar/WeekAgenda.tsx"
   ],
   "Tasks must be in one shared project": [
@@ -23674,6 +23687,7 @@
     "web/src/app/calendar/SidebarSchedule.tsx",
     "web/src/app/calendar/SlotBlock.tsx",
     "web/src/app/calendar/SlotDetails.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
     "web/src/app/calendar/projections.tsx",
@@ -28921,6 +28935,9 @@
   ],
   "{n, plural, one {Day reopened, # task back in Today} other {Day reopened, # tasks back in Today}}": [
     "web/src/lib/review.ts"
+  ],
+  "{n, plural, one {Edit # task} other {Edit # tasks}}": [
+    "web/src/app/calendar/SlotDialog.tsx"
   ],
   "{n, plural, one {Fill # choice first} other {Fill # choices first}}": [
     "web/src/app/routines/Starters.tsx"
