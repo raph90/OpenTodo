@@ -10,7 +10,7 @@ import { createGoal } from '../../lib/goalActions'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { unplan } from '../../lib/goalPlanActions'
-import { click, render, waitFor } from '../../ui/test-utils'
+import { click, render, type, waitFor } from '../../ui/test-utils'
 import { GoalPage } from './GoalPage'
 
 beforeEach(async () => {
@@ -90,3 +90,25 @@ it('Add to plan chooses its source like the Calendar: Habits first, then a proje
   expect(rows()).toEqual(['Book a PT session'])
   await page.unmount()
 })
+
+it('Find reaches a task past the source\'s first 200, and hides the rest (goal-plan-sources)', async () => {
+  const { GoalPlanPanel } = await import('./GoalPlanPanel')
+  const { createProject } = await import('../../lib/ops')
+  const today = logicalToday()
+  const fitness = await createProject({ name: 'Fitness' })
+  // 210 errands due first, so the PT session sorts past the limit.
+  for (let i = 0; i < 210; i++) await createTask({ title: `Errand ${i}`, project_id: fitness, due: { date: today } })
+  await createTask({ title: 'Book a PT session', project_id: fitness, due: { date: addDaysISO(today, 20) } })
+  const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
+  const page = await render(<GoalPlanPanel goalId={id} />)
+  const rows = () => [...document.querySelectorAll('[data-plan-source-row]')].map((r) => r.textContent)
+  await click(q('[data-plan-source]')!)
+  await waitFor(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent?.includes('Fitness')), 'Fitness offered')
+  await click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('Fitness'))!)
+  await waitFor(() => rows().length === 200, 'the first 200')
+  expect(rows()).not.toContain('Book a PT session')
+  await type(q('input[type="search"]')!, 'PT session')
+  await waitFor(() => rows().length === 1, 'one match')
+  expect(rows()).toEqual(['Book a PT session'])
+  await page.unmount()
+}, 60_000)

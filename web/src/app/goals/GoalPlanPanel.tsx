@@ -59,9 +59,9 @@ export function GoalPlanPanel({ goalId }: { goalId: string }) {
     }
     // The find field filters before the source's limit, so it reaches every task the source holds.
     const q = query.trim()
-    return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId) && (!q || !!match(x.title, q))).map(taskRow)
+    return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow)
   }, [chosen, tasks, goalId, projects, labels, views, today, ctx, query])
-  const shown = query.trim() ? rows.filter((s) => match(s.title, query)) : rows
+  const shown = query.trim() ? rows.filter((s) => match(query, s.title).tier > 0) : rows
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
   const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)
   const days = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
