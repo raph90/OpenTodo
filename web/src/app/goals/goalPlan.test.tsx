@@ -107,7 +107,7 @@ it('Find reaches a task past the source\'s first 200, and hides the rest (goal-p
   await click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('Fitness'))!)
   await waitFor(() => rows().length === 200, 'the first 200')
   expect(rows()).not.toContain('Book a PT session')
-  await type(q('input[type="search"]')!, 'PT session')
+  await type(document.querySelector<HTMLInputElement>('input[type="search"]')!, 'PT session')
   await waitFor(() => rows().length === 1, 'one match')
   expect(rows()).toEqual(['Book a PT session'])
   await page.unmount()
