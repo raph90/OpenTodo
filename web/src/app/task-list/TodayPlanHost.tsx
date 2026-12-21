@@ -29,18 +29,21 @@ export async function planToday(id: string, part?: DayPart | null): Promise<void
  * (the sidebar's projects, labels and Inbox, whose rows offer one only to those who may add).
  * Any other target is not Today: nothing happens.
  */
-export async function dropOnToday(id: string, key: string): Promise<void> {
+export async function dropOnToday(id: string, key: string, inToday = false): Promise<void> {
   if (key.startsWith('drop:part:')) {
     const part = key.slice('drop:part:'.length)
     if (PARTS.has(part)) return planToday(id, part === 'none' ? null : part as DayPart)
   }
-  if (key === 'drop:today' || key.startsWith('today-group:')) return planToday(id)
+  // A row of Today's list (`task:<id>`) is Today too, while the release is inside its list.
+  if (key === 'drop:today' || key.startsWith('today-group:') || (inToday && key.startsWith('task:'))) return planToday(id)
   if (key.startsWith('drop:')) {
     const { dropUndoable } = await import('../../lib/undoActions')
     const r = await dropUndoable(key.slice('drop:'.length), [id])
     if (r?.entry) showUndoToast(r.label, r.entry.id)
   }
 }
+
+const inToday = (x: number, y: number) => !!document.elementFromPoint?.(x, y)?.closest('[data-main-scroller]')
 
 /** After a task left the list, focus the one beside it (or the list's first), so s plans the next. */
 function focusAfter(id: string): () => void {
@@ -73,9 +76,9 @@ export default function TodayPlanHost() {
       beginDrag(e, {
         label: (e.currentTarget as HTMLElement | null)?.textContent ?? '',
         taskDrops: true,
-        onDrop: (key) => act(dropOnToday(id, key)),
+        onDrop: (key, x, y) => act(dropOnToday(id, key, inToday(x, y))),
         // A release over Today's list, with no heading or group under it, plans for today.
-        onMiss: (x, y) => { if (document.elementFromPoint?.(x, y)?.closest('[data-main-scroller]')) act(planToday(id)) },
+        onMiss: (x, y) => { if (inToday(x, y)) act(planToday(id)) },
       })
     },
     onPlace: place,

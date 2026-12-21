@@ -91,6 +91,11 @@ describe('where a task from the list lands on Today', () => {
     // A sidebar project row without a task drop (a viewer's project) gives only `project:<id>`: not Today.
     await dropOnToday(id, 'project:p-read-only')
     expect((await db.tasks.get(id))?.due).toEqual({ date: '2026-10-20' })
+    // A row of Today's list counts as Today only while the release is inside the list.
+    await dropOnToday(id, 'task:other')
+    expect((await db.tasks.get(id))?.due).toEqual({ date: '2026-10-20' })
+    await dropOnToday(id, 'task:other', true)
+    expect((await db.tasks.get(id))?.due).toEqual({ date: '2026-10-14' })
     await dropOnToday(id, 'drop:part:evening')
     expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2026-10-14' }, evening: true })
   })
