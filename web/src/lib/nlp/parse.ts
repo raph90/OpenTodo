@@ -3,7 +3,7 @@
 // the dismissed spans. No network, no clock reads, no randomness.
 import type { Due, Priority } from '../types'
 import { addDaysISO } from '../dateParts'
-import { matchDuration, matchEnergy, matchLabel, matchMember, matchPriority, matchProject, matchSpent, memberQuery, projectMiss, type MemberRef, type ProjectRef } from './attributes'
+import { matchDuration, matchEnergy, matchActivityRef, matchLabel, matchMember, matchPriority, matchProject, matchSpent, memberQuery, projectMiss, type ActivityRef, type MemberRef, type ProjectRef } from './attributes'
 import { compatibleRule, firstOccurrence } from '../recurrence'
 import { matchByTimeAt, matchDateAt, matchDeadlineAt, matchStartAt, matchTimeAt, ordinalOutOfRangeAt, partWordAt, sectorPhraseAt, wordsAt, type DateContext, type DateMatch, type TimeMatch } from './dates'
 import { resolvePhrase, type SectorWord } from '../sectors'
@@ -13,7 +13,7 @@ import { findLinks, keptLinks, type LinkHit } from './links'
 import { stripSpans, tokenize, type Span, type Token } from './tokenize'
 import { vocabulariesFor, type DayMonthOrder } from './vocab'
 
-export type AttributeKind = 'due' | 'deadline' | 'start' | 'someday' | 'sector' | 'evening' | 'daypart' | 'project' | 'label' | 'priority' | 'estimate' | 'spent' | 'recurrence' | 'reminder' | 'energy' | 'link' | 'assignee'
+export type AttributeKind = 'due' | 'deadline' | 'start' | 'someday' | 'sector' | 'evening' | 'daypart' | 'project' | 'label' | 'priority' | 'estimate' | 'spent' | 'recurrence' | 'reminder' | 'energy' | 'link' | 'assignee' | 'activity'
 
 /** One recognised attribute; drives a preview chip. `spans` are removed from the title. */
 export interface Chip {
@@ -21,8 +21,8 @@ export interface Chip {
   /** Stable within one parse: kind plus the first span start. */
   key: string
   spans: Span[]
-  /** Resolved value: Due, deadline date, project id, label name, priority, minutes, true (evening), the part (daypart), the canonical rule, a reminder, the energy, the URL (link) or the member (assignee). */
-  value: Due | string | number | boolean | ReminderPhrase | MemberRef
+  /** Resolved value: Due, deadline date, project id, label name, priority, minutes, true (evening), the part (daypart), the canonical rule, a reminder, the energy, the URL (link), the member (assignee) or the activity. */
+  value: Due | string | number | boolean | ReminderPhrase | MemberRef | ActivityRef
 }
 
 export interface ParseContext {
@@ -60,6 +60,8 @@ export interface ParseContext {
   projectId?: string | null
   /** The people the field may assign, per project, only for the projects it offers (quick-add-assignee D2). */
   members?: readonly MemberRef[]
+  /** The activities an `&name` no member answers to may schedule (fork: plan-activities). */
+  activities?: readonly ActivityRef[]
 }
 
 export interface ParseResult {
@@ -97,6 +99,8 @@ export interface ParseResult {
   links: string[]
   /** The member an `&name` named in the line's target project (quick-add-assignee), or null. */
   assigneeId: string | null
+  /** The activity an `&name` named when no member did (fork: plan-activities), or null. */
+  activityId: string | null
   /** One chip per attribute in line order (one per label and per reminder). */
   chips: Chip[]
   /** `#tokens` that name no project, or several, in line order; they stay in the title. */
@@ -196,16 +200,19 @@ function datedWordAt(line: string, tokens: readonly Token[], i: number, dctx: Da
  * field's) is the assignee (quick-add-assignee D3); a name no member answers to stays
  * text and is added to `unmatched` (D4).
  */
-function resolveAssignee(people: readonly { q: string; span: Span }[], target: string | null | undefined, members: readonly MemberRef[] | undefined, unmatched: Unmatched[]) {
+function resolveAssignee(people: readonly { q: string; span: Span }[], target: string | null | undefined, members: readonly MemberRef[] | undefined, unmatched: Unmatched[], activities?: readonly ActivityRef[]) {
   let assignee: { member: MemberRef; span: Span } | null = null
+  // A name no member answers to may name an activity: the first one is scheduled (fork: plan-activities).
+  let activity: { ref: ActivityRef; span: Span } | null = null
   for (const p of people) {
     const m = matchMember(p.q, target, members)
-    if (!m) continue
-    if ('member' in m) assignee ??= { member: m.member, span: p.span }
-    else unmatched.push({ span: p.span, ...m, of: 'member' })
+    if (m && 'member' in m) { assignee ??= { member: m.member, span: p.span }; continue }
+    const a: ActivityRef | null = activity ? null : matchActivityRef(p.q, activities)
+    if (a) activity = { ref: a, span: p.span }
+    else if (m) unmatched.push({ span: p.span, ...m, of: 'member' })
   }
   unmatched.sort((a, b) => a.span.start - b.span.start)
-  return assignee
+  return { assignee, activity }
 }
 
 export function parse(line: string, ctx: ParseContext): ParseResult {
@@ -405,7 +412,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
 
   const due = lineDue(date, time, recurrence, deadline?.value, ctx)
 
-  const assignee = resolveAssignee(people, project?.id ?? ctx.projectId, ctx.members, unmatched)
+  const { assignee, activity } = resolveAssignee(people, project?.id ?? ctx.projectId, ctx.members, unmatched, ctx.activities)
   const chips: Chip[] = []
   const chip = (kind: AttributeKind, spans: Span[], value: Chip['value']) =>
     chips.push({ kind, key: `${kind}:${spans[0].start}`, spans, value })
@@ -427,6 +434,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
   // The spent chip shares the token's span: dismissing either keeps the whole token as text.
   if (estimate && spent !== null) chip('spent', [estimate.span], spent)
   if (assignee) chip('assignee', [assignee.span], assignee.member)
+  if (activity) chip('activity', [activity.span], activity.ref)
   const kept = keptLinks(line, chips.flatMap((c) => c.spans), quoteSpans, links)
   for (const l of kept) chip('link', [l.span], l.url)
   chips.sort((a, b) => a.spans[0].start - b.spans[0].start)
@@ -452,6 +460,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
     reminders: reminders.map((r) => r.value),
     links: kept.map((l) => l.url),
     assigneeId: assignee?.member.id ?? null,
+    activityId: activity?.ref.id ?? null,
     chips,
     unmatched,
   }

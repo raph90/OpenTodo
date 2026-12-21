@@ -8,10 +8,10 @@ import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { dayPartsOn } from '../lib/dayParts'
 import { timeSectorsOn } from '../lib/sectorNames'
 import { energyLevelsOn } from '../lib/energy'
-import { useMembershipMap, useUserPrefsRow } from '../lib/localData'
+import { useActivityRefs, useMembershipMap, useUserPrefsRow } from '../lib/localData'
 import { createLabel, LabelExistsError } from '../lib/labels'
 import {
-  chipAtCaret, type Chip, dismissChip, type LabelRef, loadQuickAddSettings, type MemberRef, onQuickAddSettingsChange, parse,
+  chipAtCaret, type Chip, dismissChip, type ActivityRef, type LabelRef, loadQuickAddSettings, type MemberRef, onQuickAddSettingsChange, parse,
   type ParseContext, type ProjectRef, type QuickAddInput, type QuickAddSettings, rebaseDismissed, resolveDayMonthOrder, resolveLanguages, type Span, toTaskInput,
 } from '../lib/nlp'
 import { useDictation } from './useDictation'
@@ -123,7 +123,8 @@ export function useAssignable(projects: readonly ProjectRef[]): MemberRef[] {
 }
 
 /** The parse options of a line typed now (a time alone on `day` when given), or null while parsing is off. */
-export function useParseContext(settings: QuickAddSettings, projects: readonly ProjectRef[], projectId: string | null, members: readonly MemberRef[], day?: string): () => Omit<ParseContext, 'dismissed'> | null {
+const NO_ACTIVITIES: ActivityRef[] = []
+export function useParseContext(settings: QuickAddSettings, projects: readonly ProjectRef[], projectId: string | null, members: readonly MemberRef[], day?: string, activities: readonly ActivityRef[] = NO_ACTIVITIES): () => Omit<ParseContext, 'dismissed'> | null {
   // The user's date format fills the automatic numeric order, and their first day of
   // the week decides "next week" (date-time-preferences D5, D6).
   const { prefs: dtPrefs, resolved } = useDateTimeFormat()
@@ -153,10 +154,12 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
       // `&name` assigns a member of the line's project, else of the field's (quick-add-assignee).
       projectId,
       members,
+      // An `&name` no member answers to may name an activity (fork: plan-activities).
+      activities,
       // The calendar's Add a task on <day>: a time alone falls on that day (#3116).
       ...(day ? { day } : {}),
     }
-  }, [settings, projects, dtPrefs, resolved, dayParts, energy, sectors, signedIn, projectId, members, day])
+  }, [settings, projects, dtPrefs, resolved, dayParts, energy, sectors, signedIn, projectId, members, day, activities])
 }
 
 /**
@@ -239,7 +242,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   const [settings, setSettings] = useState(loadQuickAddSettings)
   useEffect(() => onQuickAddSettingsChange(() => setSettings(loadQuickAddSettings())), [])
   const members = useAssignable(projects)
-  const context = useParseContext(settings, projects, projectId, members, day)
+  const context = useParseContext(settings, projects, projectId, members, day, useActivityRefs(value.includes('&'))) // `&name` may also schedule an activity (fork: plan-activities)
   const { parsed, refused } = useMemo(() => parseLine(value, context(), dismissed, !!logDone), [value, dismissed, context, logDone])
   const chips = useMemo(() => parsed?.chips ?? [], [parsed])
   const emptyTitle = parsed !== null && parsed.title === ''

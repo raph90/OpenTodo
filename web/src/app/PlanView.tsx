@@ -4,6 +4,8 @@
 // recurring tasks. A pure projection of local rows like Day, Week and Month; moving
 // a task, by drag onto a day or with the arrows, is one due edit that keeps its time
 // and zone. Projections and events are read-only and written nowhere. Works offline.
+import { commitActivityDrop } from './calendar/activityDrop'
+import { activityOfDrag } from '../lib/scheduleActivity'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
 import { Button, Dialog, MenuItem, MenuSeparator, NumberInput, PageBody, Skeleton, Tooltip, useWide } from '../ui'
@@ -162,6 +164,8 @@ export function PlanView({ date }: { date?: string }) {
 
   /** Dropped on a day: same time and zone, new date (one due edit, with Undo); a span moves by the distance from the column it was taken from (multi-day-tasks D3). */
   const dropOn = useCallback((id: string, d: string, from?: string) => {
+    // An activity from the list becomes a task on that day (fork: plan-activities).
+    if (commitActivityDrop(id, { type: 'lane', date: d }, String, { onDone: setSelectedId })) return setFocused(d)
     const task = viewedMap.get(id)
     const raw = rawMap.get(id)
     if (task && raw && from && spanOf(task) && !task.completed_at) {
@@ -220,8 +224,8 @@ export function PlanView({ date }: { date?: string }) {
   const planActions = useRef<PlanActions>({ onPointerDown: () => {}, onPlace: () => {}, onOpen: () => {} })
   usePlanActions(planActions)
   planActions.current = {
-    onPointerDown: (e, id) => { const task = rawMap.get(id); if (task) startDrag(task, e) },
-    onPlace: (id) => { const task = rawMap.get(id); if (task && editable(task)) dropOn(id, focused) },
+    onPointerDown: (e, id) => { const task = rawMap.get(activityOfDrag(id) ?? id); if (task) startDrag({ ...task, id }, e) },
+    onPlace: (id) => { const task = rawMap.get(activityOfDrag(id) ?? id); if (task && editable(task)) dropOn(id, focused) },
     onOpen: (id) => setPanelTaskId(id),
   }
   const { planOpen, togglePlan } = usePlanPanel()

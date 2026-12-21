@@ -7,15 +7,16 @@ import { useLabels } from '../../lib/localData'
 import { Button, ComboboxPanel, EmptyState, hueFor, Icon, Kbd, Popover, useMediaQuery, type IconName } from '../../ui'
 import { closePanel, openPanel, panelOccupant, panelPage, SPLIT_QUERY, usePanelOccupantKey, watchPanelTaskId } from '../panel'
 import { PanelFrame } from '../PanelFrame'
+import { activityDragId } from '../../lib/scheduleActivity'
 import { useViewData } from '../useViews'
-import { planSources, planSourceTasks, readTray, resolveSource, saveTray, SECTORS_SOURCE, type PlanSource, type PlanSourceKind } from './planSource'
+import { planSources, planSourceTasks, readTray, resolveSource, saveTray, ACTIVITIES_SOURCE, SECTORS_SOURCE, type PlanSource, type PlanSourceKind } from './planSource'
 import { useTimeSectors } from '../../lib/sectorPrefs'
 import { PlanRow, SectorGroups } from './SectorGroups'
 import { readString, writeString } from '../../lib/deviceStorage'
 import { useTapToPlace } from './tapPlace'
 
 const KIND_ICON: Record<PlanSourceKind, IconName> = { list: 'inbox', project: 'folder', label: 'tag', view: 'filter' }
-const LIST_ICON: Record<string, IconName> = { inbox: 'inbox', nodate: 'calendar-days', overdue: 'hourglass', [SECTORS_SOURCE]: 'calendar-range' }
+const LIST_ICON: Record<string, IconName> = { inbox: 'inbox', nodate: 'calendar-days', overdue: 'hourglass', [SECTORS_SOURCE]: 'calendar-range', [ACTIVITIES_SOURCE]: 'activity' }
 const iconOf = (s: PlanSource): IconName => (s.kind === 'list' ? LIST_ICON[s.key] ?? 'inbox' : KIND_ICON[s.kind])
 
 export const PLAN_PANEL = 'calendar-plan'
@@ -43,6 +44,12 @@ export function usePlanActions(actions: React.RefObject<PlanActions>): void {
   }, [actions])
 }
 const current = (): PlanActions | null => mounted?.current ?? null
+/** An activity's row hands its drag id to the view, so a drop schedules it (fork: plan-activities) instead of moving it. */
+const asActivity = (): PlanActions | null => {
+  const a = current()
+  if (!a) return null
+  return { ...a, onPointerDown: (e, id) => a.onPointerDown(e, activityDragId(id)), onPlace: (id) => a.onPlace(activityDragId(id)), onTap: a.onTap && ((id) => a.onTap!(activityDragId(id))) }
+}
 
 /**
  * The calendar's half of the page the list draws into where the list and the grid share
@@ -153,6 +160,7 @@ export function PlanPanel() {
   useEffect(() => () => { frameTarget.set(null); frameSourceRequest.set(null) }, [])
   const target = frameTarget.use()
   const host = usePlanSplitHost()
+  const activities = chosen.key === ACTIVITIES_SOURCE
   const frame = (
     <PanelFrame title={t('Plan')} testId="calendar-plan" inline={!!host} onClose={closePlan} onEscape={() => current()?.onEscape?.() ?? false}
       actions={(
@@ -194,8 +202,8 @@ export function PlanPanel() {
       {chosen.key === SECTORS_SOURCE ? <SectorGroups tasks={tasks} projects={projects} sections={ctx.sections ?? []} today={ctx.today} actions={current} /> : (
         <ul className="space-y-0.5" aria-label={t('Tasks to plan')}>
           {/* The empty-state pattern with the sentence the panel needs (ux-audit-three-widths F2, F13). */}
-          {list.length === 0 && <li><EmptyState compact title={t('Every task of these days is placed.')} /></li>}
-          {list.map((task) => <li key={task.id}><PlanRow task={task} actions={current} /></li>)}
+          {list.length === 0 && <li><EmptyState compact title={activities ? t('No activities yet.') : t('Every task of these days is placed.')} /></li>}
+          {list.map((task) => <li key={task.id}><PlanRow task={task} actions={activities ? asActivity : current} /></li>)}
         </ul>
       )}
     </PanelFrame>

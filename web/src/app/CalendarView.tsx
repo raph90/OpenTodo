@@ -49,6 +49,8 @@ import { useCalendarGo } from './calendar/scope'
 import type { AddGestures, HueOf } from './calendar/DayColumn'
 import { CalendarCompletedToggle } from './calendar/CalendarCompletedToggle'
 import { CalendarScaleItems } from './calendar/CalendarScaleItems'
+import { commitActivityDrop } from './calendar/activityDrop'
+import { activityOfDrag } from '../lib/scheduleActivity'
 import { commitSlotDrop, newSlotFor, useSlotIndex, useSlotViews } from './calendar/useCalendarSlots'
 import { CalendarStatus } from './calendar/CalendarStatus'
 import { useCalendarFeeds } from './calendar/useCalendarFeeds'
@@ -184,8 +186,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   /** The planning-list task being placed with the keys, to give focus back to the list after. */
   const placeFrom = useRef<PlaceFrom | null>(null)
   const commit = useCallback((taskId: string, target: DropTarget) => {
-    const task = taskMap.get(taskId)
-    if (task?.completed_at) return
+    if (commitActivityDrop(taskId, target, toHHMM, { slotDate: (id) => slotIndex.get(`slot:${id}`)?.slot.date ?? undefined, onDone: setSelectedId })) return // fork: plan-activities
+    const task = taskMap.get(taskId); if (task?.completed_at) return
     const stored = rawMap.get(taskId)?.due
     // Slots (calendar-slots D3, D5): a slot moved or resized, a task dropped on one, a row dragged out.
     if (commitSlotDrop(taskId, target, { slotIndex, heldBy, task, stored, zone })) {
@@ -291,7 +293,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   planActions.current = {
     onPointerDown: (e, id) => dragStart(e, { taskId: id, kind: 'move' }),
     onPlace: (id) => {
-      const task = taskMap.get(id)
+      const activity = rawMap.get(activityOfDrag(id) ?? ''), task = taskMap.get(id) ?? (activity && { ...activity, id, due: null }) // an activity is placed as a new task (fork: plan-activities)
       if (!task || task.completed_at || previewing) return
       const row = document.querySelector(`[data-tray-task="${id}"]`)?.closest('li')
       const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('[data-tray-task]')?.dataset.trayTask ?? null

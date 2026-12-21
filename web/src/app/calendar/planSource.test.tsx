@@ -43,7 +43,7 @@ describe('planSources and planSourceTasks', () => {
 
   it('offers the lists, live projects, labels and list views, and falls back to the Inbox', () => {
     const s = planSources({ projects, labels, views })
-    expect(s.map((x) => x.key)).toEqual(['inbox', 'nodate', 'overdue', 'project:p1', 'label:l1', 'view:v1'])
+    expect(s.map((x) => x.key)).toEqual(['inbox', 'nodate', 'overdue', 'activities', 'project:p1', 'label:l1', 'view:v1'])
     expect(resolveSource('label:l2', s).key).toBe('inbox')
     expect(resolveSource('label:l1', s).label).toBe('week')
   })

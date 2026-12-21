@@ -3,6 +3,8 @@
 // Moving a task, by drag onto a day or with the arrows, is one due edit that keeps
 // its time and zone; `q` adds a task due on the focused day. Works offline. A device
 // may stack 2, 3 or 6 months (year-view D1); a phone always shows one. Loads on first use.
+import { commitActivityDrop } from './calendar/activityDrop'
+import { activityOfDrag } from '../lib/scheduleActivity'
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, EmptyState, MenuItem, MenuSeparator, PageBody, useMediaQuery } from '../ui'
 import { calendarTasks, eventsByDay, nudgeDue, type DayEvents, type EventBlock } from '../lib/calendar'
@@ -202,6 +204,8 @@ export function MonthView({ date }: { date?: string }) {
 
   /** Dropped on a day: same time and zone, new date (one due edit, with Undo); a task from the planning list may have no date yet. */
   const dropOn = useCallback((id: string, d: string) => {
+    // An activity from the list becomes a task on that day (fork: plan-activities).
+    if (commitActivityDrop(id, { type: 'lane', date: d }, String, { onDone: setSelectedId })) return setFocused(d)
     const task = viewedMap.get(id)
     if (!task || task.completed_at || task.due?.date === d) return
     act(setDueWithUndo(id, dueFromView(rawMap.get(id)?.due, { date: d, ...(task.due?.time ? { time: task.due.time } : {}) })))
@@ -214,11 +218,11 @@ export function MonthView({ date }: { date?: string }) {
   usePlanActions(planActions)
   planActions.current = {
     onPointerDown: (e, id) => {
-      const task = rawMap.get(id)
+      const task = rawMap.get(activityOfDrag(id) ?? id)
       if (!task || !editable(task) || e.button !== 0) return
       beginDrag(e, { label: task.title, onDrop: (key) => { if (key.startsWith('day:')) dropOn(id, key.slice(4)) } })
     },
-    onPlace: (id) => { const task = rawMap.get(id); if (task && editable(task)) dropOn(id, focused) },
+    onPlace: (id) => { const task = rawMap.get(activityOfDrag(id) ?? id); if (task && editable(task)) dropOn(id, focused) },
     onOpen: (id) => setPanelTaskId(id),
   }
   const { planOpen, togglePlan } = usePlanPanel()

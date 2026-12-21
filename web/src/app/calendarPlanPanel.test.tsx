@@ -162,6 +162,46 @@ describe('the planning list across the Calendar', () => {
   })
 })
 
+// Activities in the list (fork: plan-activities): placing one makes a task that logs it, the activity stays.
+describe('activities in the planning list', () => {
+  const scheduled = async () => (await db.tasks.toArray()).find((x) => x.title === 'Walk' && !x.habit && !x.deleted_at)
+
+  it('day: s and Enter on an activity schedule a new task at that time, linked to it', async () => {
+    const { createActivity } = await import('../lib/activityActions')
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    localStorage.setItem('opentodo.calendar.tray', 'activities')
+    const r = await render(<><Calendar /><PanelHost /></>)
+    await openPlanList()
+    const item = () => planList()!.querySelector<HTMLElement>(`[data-tray-task="${walk}"]`)
+    await waitFor(() => item() !== null, 'the activity in the list')
+    item()!.focus()
+    await key(item()!, 's')
+    const at = () => header().textContent!.match(/at (\d\d:\d\d)/)?.[1]
+    await waitFor(() => !!at(), 'placing')
+    const time = at()!
+    await key(document.activeElement!, 'Enter')
+    await waitFor(async () => !!(await scheduled()), 'the task made')
+    const task = (await scheduled())!
+    expect(task.due).toEqual({ date: '2026-10-14', time })
+    expect((await db.effects.toArray()).some((e) => e.source_id === task.id && e.target_id === walk)).toBe(true)
+    expect((await getTask(walk))?.due ?? null).toBeNull()
+    await r.unmount()
+  })
+
+  it('month: s on an activity schedules it on the focused day', async () => {
+    const { createActivity } = await import('../lib/activityActions')
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    localStorage.setItem('opentodo.calendar.tray', 'activities')
+    navigate({ view: 'month' }, { replace: true })
+    const r = await render(<><Calendar /><PanelHost /></>)
+    await openPlanList()
+    await waitFor(() => planList()?.querySelector(`[data-tray-task="${walk}"]`) != null, 'the activity')
+    await key(planList()!.querySelector<HTMLElement>(`[data-tray-task="${walk}"]`)!, 's')
+    await waitFor(async () => (await scheduled())?.due?.date === '2026-10-14', 'scheduled on the day')
+    await r.unmount()
+  })
+})
+
 // Whether the list is open is remembered on the device (GitHub issue 384, plan-list-remembered).
 describe('the planning list is remembered', () => {
   const original = window.matchMedia

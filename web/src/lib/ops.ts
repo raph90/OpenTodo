@@ -27,7 +27,7 @@ import { byteLength, MAX_PLAINTEXT_BYTES } from './crypto'
 import { encryptionSnapshot, isContentField } from './e2ee'
 import type { Membership, RowEncryption } from './types'
 import { t } from './i18n'
-import { uuid } from './ids'
+import { nameId, uuid } from './ids'
 import { lineageRows } from './lineageRows'
 import { keepProjectWorkspace, keepWorkspaceFor, workspaceFields, type KeepWorkspace } from './workspaces'
 import { resettable } from './moduleState'
@@ -909,6 +909,8 @@ export type NewTaskInput = {
   recurrence?: string | null
   /** Assignee account id (task-assignment); only sent when set. */
   assignee_id?: string | null
+  /** An activity the task logs when completed (fork: plan-activities, quick add's `&name`). */
+  activity_id?: string | null
   /** Section of `project_id` (board-view); only sent when set. */
   section_id?: string | null
   /** Where the task came from (task-origin); only sent when set. */
@@ -1006,6 +1008,13 @@ export async function planCompanions(input: NewTaskInput, planned: { id: string;
   const me = input.spent_minutes || input.links?.length ? await currentUserId() : null
   // Links typed in the line (quick-add-links D2): link attachments, not the origin again.
   changes.push(...linkChanges(id, input.links, me, { origin: input.origin?.url, now: now.getTime(), id: uuid }))
+  // The activity the line named (fork: plan-activities): the link a task's Activity picker makes.
+  if (input.activity_id) {
+    const user = (await currentUserId()) ?? ''
+    changes.push({ entity: 'effect', entityId: nameId('task-activity', `${user}:${id}`), patch: {
+      source_kind: 'task', source_id: id, target_kind: 'activity', target_id: input.activity_id, created_at: now.getTime(), deleted_at: null,
+    } })
+  }
   if (me && input.spent_minutes) {
     const end = now.getTime()
     changes.push({ entity: 'time_entry', entityId: uuid(), patch: {

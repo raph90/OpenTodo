@@ -2,6 +2,7 @@
 // change plan-list-sources): the Inbox, tasks without a date, earlier tasks, a project,
 // a label or a saved view. The choice is a per-device key ("label:<id>", "view:<id>"),
 // remembered like the project choice was; a source that is gone reads as the Inbox.
+import { isListedActivity } from '../../lib/activities'
 import { localDueOf } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { inboxTasks } from '../../lib/inbox'
@@ -41,6 +42,8 @@ export interface PlanSourceData {
 
 /** The Time sectors source (time-sectors D5): grouped by sector, offered while the switch is on. */
 export const SECTORS_SOURCE = 'sectors'
+/** The Activities source (fork: plan-activities): each one dropped becomes a task that logs it. */
+export const ACTIVITIES_SOURCE = 'activities'
 
 /**
  * Every source the picker offers: the lists (with Time sectors while `sectors` is on),
@@ -53,6 +56,7 @@ export function planSources({ projects, labels, views }: PlanSourceData, opts: {
     { key: 'nodate', kind: 'list', label: t('No date') },
     { key: 'overdue', kind: 'list', label: t('Earlier') },
     ...(opts.sectors ? [{ key: SECTORS_SOURCE, kind: 'list', label: t('Time sectors') } as PlanSource] : []),
+    { key: ACTIVITIES_SOURCE, kind: 'list', label: t('Activities') },
     ...projects.filter((p) => !p.archived && !p.deleted_at).map((p): PlanSource => ({ key: `project:${p.id}`, kind: 'project', label: p.name, color: p.color })),
     ...labels.filter((l) => !l.deleted_at).map((l): PlanSource => ({ key: `label:${l.id}`, kind: 'label', label: l.name, color: l.color })),
     ...views.filter((v) => !v.deleted_at && !isDashboard(v)).map((v): PlanSource => ({ key: `view:${v.id}`, kind: 'view', label: v.name })),
@@ -78,6 +82,7 @@ export function planSourceTasks(source: PlanSource, d: PlanSourceData & { tasks:
     const r = view && d.ctx ? runView(view, d.ctx) : null
     return r?.ok ? r.tasks.filter(usable).slice(0, PLAN_LIST_LIMIT) : []
   }
+  if (source.key === ACTIVITIES_SOURCE) return d.tasks.filter(isListedActivity).sort((a, b) => a.title.localeCompare(b.title)).slice(0, PLAN_LIST_LIMIT)
   const open = d.tasks.filter(usable)
   let out: Task[]
   if (source.key === 'nodate') out = open.filter((task) => !task.due)

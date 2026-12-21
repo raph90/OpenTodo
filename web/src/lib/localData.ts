@@ -356,6 +356,19 @@ const NO_GOAL_LINKS: GoalLink[] = []
 const NO_GOAL_ENTRIES: GoalMetricEntry[] = []
 const NO_MEASURES: Measure[] = []
 
+const NO_ACTIVITY_REFS: { id: string; name: string }[] = []
+/**
+ * The activities quick add's `&name` may schedule (fork: plan-activities), read only while `on`
+ * (the line has an `&`), so an ordinary line never scans the tasks for them.
+ */
+export function useActivityRefs(on: boolean): { id: string; name: string }[] {
+  return useLiveQuery(async () => {
+    if (!on) return NO_ACTIVITY_REFS
+    const { isListedActivity } = await import('./activities')
+    return (await db.tasks.filter(isListedActivity).toArray()).map((a) => ({ id: a.id, name: a.title }))
+  }, [on], NO_ACTIVITY_REFS)
+}
+
 /** Every goal row on the device, deleted ones too (the goal screens filter them). */
 export function useGoalRows(): Goal[] {
   return useLiveQuery(() => db.goals.toArray(), [], NO_GOALS)

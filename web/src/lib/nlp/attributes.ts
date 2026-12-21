@@ -214,6 +214,25 @@ function memberKeys(m: MemberRef): string[] {
   return keys.filter(Boolean)
 }
 
+/** An activity an `&name` may schedule (fork: plan-activities). */
+export interface ActivityRef {
+  id: string
+  name: string
+}
+
+/**
+ * Resolve a folded `&name` query among the activities (fork: plan-activities): the one whose
+ * name or first word is the query, else the one whose name starts with it; null otherwise.
+ */
+export function matchActivityRef(q: string | null, activities: readonly ActivityRef[] = []): ActivityRef | null {
+  if (!q || !activities.length) return null
+  const keys = (a: ActivityRef) => [foldName(a.name), foldName(a.name.trim().split(/\s+/)[0] ?? '')].filter(Boolean)
+  const exact = activities.filter((a) => keys(a).includes(q))
+  if (exact.length === 1) return exact[0]
+  const prefix = activities.filter((a) => foldName(a.name).startsWith(q))
+  return !exact.length && prefix.length === 1 ? prefix[0] : null
+}
+
 /** What an `&name` token resolved to: the member, or why it named none (the preview says it). */
 export type MemberMatch = { member: MemberRef } | { reason: 'none' } | { reason: 'ambiguous'; count: number }
 
