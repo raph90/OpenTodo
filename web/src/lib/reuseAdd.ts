@@ -6,7 +6,8 @@ import { db } from './db'
 import { applyBatch } from './undo'
 import { toProposed } from './bulk'
 import { getDeviceId, mutate, type Change, type NewTaskInput } from './ops'
-import { canEditTasks, membershipMap, roleOf } from './sharing'
+import { canEditTasks, currentUserId, membershipMap, roleOf } from './sharing'
+import { taskActivityEdit } from './activityLinks'
 import { positionAtEnd } from './ordering'
 import { duplicateLosers, findMatch, isReusable, sortsIntoAisles, type ReuseMatch } from './reusable'
 import { AISLE_ICONS, aisleForTitle, aisleName, loadVocabularies, missingAisles, sectionForAisle, type Aisle } from './aisles'
@@ -43,6 +44,12 @@ export async function reopenItem(task: Task, input: NewTaskInput): Promise<Assis
   if (input.estimate_minutes) patch.estimate_minutes = input.estimate_minutes
   await getDeviceId()
   const changes: Change[] = [{ entity: 'task', entityId: task.id, patch }]
+  // The activity the line named (fork: plan-activities) links the reopened item, in place of the one it had.
+  if (input.activity_id) {
+    const user = (await currentUserId()) ?? ''
+    const links = (await db.effects.where('source_id').equals(task.id).toArray()).filter((e) => e.target_kind === 'activity' && !e.deleted_at)
+    if (!links.some((e) => e.target_id === input.activity_id)) changes.push(taskActivityEdit(task.id, input.activity_id, user, links[0]?.id))
+  }
   return applyBatch(await toProposed(changes, await membershipMap()), { source: 'action', label: t('{title} is back on the list', { title: task.title }) })
 }
 
