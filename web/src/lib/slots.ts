@@ -359,7 +359,12 @@ export async function resizeSlot(slot: Slot, minutes: number): Promise<SlotResul
 
 /** Takes a task out of a slot, optionally giving it a time, as one undoable batch. */
 export async function takeOutOfSlot(slot: Slot, taskId: string, due?: Due | null): Promise<SlotResult> {
-  return run(takeOutChanges(slot, taskId, due))
+  // Under the slot lock, from the list as stored now: a removal never restores or drops another write's task.
+  return withSlotLock(async () => {
+    const current = await db.slots.get(slot.id)
+    if (!current || current.deleted_at) return { entry: null, label: '' }
+    return run(takeOutChanges(current, taskId, due))
+  })
 }
 
 /** Renames or recolours a slot as one undoable batch. */

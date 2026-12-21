@@ -82,6 +82,30 @@ describe('scheduling an activity', () => {
     expect(((await db.slots.get(slot.id))?.task_ids ?? []).sort()).toEqual([a.id, bins, post].sort())
   })
 
+  it('a removal while an activity is scheduled into the same slot: the new one stays, the removed one goes', async () => {
+    await fresh()
+    const { addTaskToSlot, takeOutOfSlot } = await import('./slots')
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    const slot = await createSlot({ title: 'Outside', date: '2026-10-14', start: '07:00', minutes: 60 })
+    const bins = await createTask({ title: 'Bins', due: { date: '2026-10-14' }, estimate_minutes: 5 })
+    await addTaskToSlot(slot.id, bins)
+    const stale = (await db.slots.get(slot.id))!
+    const [a] = (await Promise.all([scheduleActivity(walk, null, { slotId: slot.id }), takeOutOfSlot(stale, bins)])) as [Scheduled, unknown]
+    expect((await db.slots.get(slot.id))?.task_ids).toEqual([a.id])
+  })
+
+  it('stamps a slot write after the newest clock another tab of this device persisted', async () => {
+    await fresh()
+    const { HLC_META, hlcLast } = await import('./hlc')
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    const slot = await createSlot({ title: 'Outside', date: '2026-10-14', start: '07:00', minutes: 60 })
+    const ahead = hlcLast() + 60_000
+    await db.meta.put({ key: HLC_META, value: ahead })
+    await scheduleActivity(walk, null, { slotId: slot.id })
+    const sent = (await db.outbox.toArray()).filter((o) => o.entity === 'slot' && o.field === 'task_ids')
+    expect(Math.max(...sent.map((o) => o.ts))).toBeGreaterThan(ahead)
+  })
+
   it('a task created done with its activity logs a serving (Log a win with &name)', async () => {
     await fresh()
     const walk = await createActivity({ title: 'Walk', serving: 2, unit: 'km' })
