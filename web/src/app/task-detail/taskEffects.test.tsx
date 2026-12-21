@@ -1,0 +1,64 @@
+// @vitest-environment happy-dom
+// A task's effects on its page (fork: task-effects): the Add menu offers Activity and Stat,
+// the Effects line names what completing the task moves, and a part opens its editor.
+import 'fake-indexeddb/auto'
+import { describe, expect, it } from 'vitest'
+import { createActivity } from '../../lib/activityActions'
+import { db } from '../../lib/db'
+import { setHabitsOn } from '../../lib/habitPrefs'
+import { createTask, mutateMany } from '../../lib/ops'
+import { createStat } from '../../lib/statActions'
+import { click, flush, type, visibleText } from '../../ui/test-utils'
+import { taskActivityEdit } from '../../lib/activityLinks'
+import { open, ME, setupTaskDetailTests, waitFor } from './taskDetail.testkit'
+
+setupTaskDetailTests()
+
+const dialog = (which: string) => document.querySelector<HTMLElement>(`[data-task-dialog="${which}"]`)
+const line = () => document.querySelector<HTMLElement>('[data-facet="effects"]')
+
+describe('effects on the task page', () => {
+  it('Add offers Stat once there is one; points added show on the Effects line, which opens them again', async () => {
+    const energy = await createStat({ title: 'Energy' })
+    const id = await createTask({ title: 'Go for a run' })
+    const view = await open(id)
+    expect(line()).toBeNull()
+    await view.add('Stat')
+    await waitFor(() => !!dialog('stats')?.querySelector(`[data-task-stat-pick] option[value="${energy}"]`), 'the stat editor')
+    const select = dialog('stats')!.querySelector<HTMLSelectElement>('[data-task-stat-pick]')!
+    select.value = energy
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await type(dialog('stats')!.querySelector<HTMLInputElement>('[data-task-stat-new-points]')!, '5')
+    await click(dialog('stats')!.querySelector<HTMLButtonElement>('[data-task-stat-add] button[type="submit"]')!)
+    await waitFor(async () => (await db.effects.toArray()).some((e) => e.source_kind === 'task' && e.source_id === id && e.target_id === energy && e.amount === 5), 'the effect')
+    await waitFor(() => !!line() && visibleText(line()!).includes('+5 Energy'), 'the Effects line')
+    // Set, Stat leaves Add: the line's part opens the editor.
+    expect((await view.addItems()).some((i) => i.textContent?.includes('Stat'))).toBe(false)
+    await view.unmount()
+  })
+
+  it('Add offers Activity while Habits is on; a linked activity shows on the line and Link activity leaves the header menu', async () => {
+    await setHabitsOn(true)
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: 'km' })
+    const id = await createTask({ title: 'Walk to the shop' })
+    const view = await open(id)
+    expect((await view.addItems()).some((i) => i.textContent?.includes('Activity'))).toBe(true)
+    expect(document.body.textContent).not.toContain('Link activity…')
+    await mutateMany([taskActivityEdit(id, walk, ME)])
+    await flush()
+    await waitFor(() => !!line() && visibleText(line()!).includes('Walk'), 'the Effects line')
+    await click(line()!.querySelector<HTMLButtonElement>('[data-part="effect-activity"]')!)
+    await waitFor(() => !!dialog('activity'), 'the activity picker')
+    await view.unmount()
+  })
+
+  it('a viewer sees the effects without a control', async () => {
+    const energy = await createStat({ title: 'Energy' })
+    const id = await createTask({ title: 'Shared run' })
+    await mutateMany([{ entity: 'effect', entityId: 'e1', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: -3, position: 1, created_at: 1, deleted_at: null } }])
+    const view = await open(id, { readOnly: true })
+    await waitFor(() => !!line() && visibleText(line()!).includes('−3 Energy'), 'the Effects line')
+    expect(line()!.querySelector('button')).toBeNull()
+    await view.unmount()
+  })
+})

@@ -25,6 +25,7 @@ import { onTaskDialog, takeTaskDialog, type TaskDialog } from './taskDialogs'
 
 const HistoryTab = lazy(() => import('./HistoryTab').then((m) => ({ default: m.HistoryTab })))
 const TimeTab = lazy(() => import('./TimeTab').then((m) => ({ default: m.TimeTab })))
+const TaskStatEffects = lazy(() => import('./TaskStatEffects').then((m) => ({ default: m.TaskStatEffects })))
 
 export const TIMELINE_KEY = 'ot.taskTimeline'
 /** The remembered tab of the four-tab area this replaces (task-panel-timeline D6). */
@@ -249,6 +250,13 @@ export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, pag
       {dialog?.which === 'activity' && !readOnly && (
         <Dialog title={t('Link activity')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="activity">
           <TaskActivityPicker taskId={task.id} userId={userId ?? ''} close={() => setDialog(null)} />
+        </Dialog>
+      )}
+      {dialog?.which === 'stats' && !readOnly && (
+        <Dialog title={t('Stats')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="stats">
+          <Suspense fallback={<Skeleton shape="line" count={2} />}>
+            <TaskStatEffects task={task} />
+          </Suspense>
         </Dialog>
       )}
       {dialog?.which === 'history' && (

@@ -22,6 +22,9 @@ import { isZoned, zoneCity } from '../../lib/dates'
 import { ComboboxPanel, ErrorText, Icon, type IconName, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
 import { AssigneeEditor } from './AssigneeEditor'
 import { RotationLine } from './RotationLine'
+import { EffectsLine } from './EffectsLine'
+import { activityLinkOf, statEffectsOf } from './taskEffects'
+import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { EstimateField } from '../EstimateField'
 import { LabelChip, LabelPicker } from '../LabelPicker'
@@ -37,7 +40,7 @@ import type { Optional } from './usePropertyEditing'
 import { t } from '../../lib/i18n'
 import { act, reportActionError } from '../actionError'
 import { energyLevelsOn, energyOf, setTaskEnergy } from '../../lib/energy'
-import { useUserPrefsRow } from '../../lib/localData'
+import { useEffectRows, useStatRows, useUserPrefsRow } from '../../lib/localData'
 import { estimateUndoable, eveningUndoable, priorityUndoable } from '../../lib/undoActions'
 import { assigneeWithUndo, sectionMoveWithUndo } from '../undoable'
 import { EnergyChoice } from './EnergyChoice'
@@ -184,6 +187,7 @@ export function Facets(props: PropertiesProps) {
       {line('how', 'flag', t('How'), facets.how)}
       {facets.labels.length > 0 && line('labels', 'tag', t('Labels'), facets.labels)}
       {facets.who.length > 0 && line('who', 'users', t('Who'), facets.who)}
+      <EffectsLine task={task} readOnly={readOnly} />
       <RotationLine task={task} userId={userId} />
       <LocationPreview shown={shownLocation} />
       {!readOnly && <AddMenu task={task} userId={userId} m={m} />}
@@ -312,7 +316,11 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
   const energyOn = energyLevelsOn(useUserPrefsRow())
   // A location is offered only while the current workspace has Locations on (workspace-feature-switches D4).
   const locationsOn = useFeature('locations')
-  type Offer = { id: Optional; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
+  // What completing it moves (fork: task-effects): an activity while Habits is on, for a task that is not a habit; a stat once there is one.
+  const effects = useEffectRows()
+  const activityOn = useHabitsEnabled() && !task.habit && !task.completed_at && !activityLinkOf(task, effects)
+  const statsOn = useStatRows().some((s) => !s.deleted_at) && !statEffectsOf(task, effects).length
+  type Offer = { id: Optional | 'activity' | 'stat'; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
   const groups: { title: string; offers: Offer[] }[] = [
     { title: t('Where'), offers: [
       { id: 'section', label: t('Section'), icon: 'kanban', when: offerSection },
@@ -335,8 +343,12 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
       { id: 'assignee', label: solo ? t('Show in Assigned to me') : t('Assignee'), icon: 'user-check', shortcut: solo ? undefined : keysOf('list.assign'), when: !!userId, run: solo && userId ? () => act(assigneeWithUndo(task.id, userId)) : undefined },
       { id: 'blocked-by', label: t('Blocked by'), icon: 'lock', shortcut: keysOf('list.blocked-by') },
     ] },
+    { title: t('Effects'), offers: [
+      { id: 'activity', label: t('Activity'), icon: 'activity', when: activityOn, run: () => requestAnimationFrame(() => showTaskDialog(task.id, 'activity')) },
+      { id: 'stat', label: t('Stat'), icon: 'trending-up', when: statsOn, run: () => requestAnimationFrame(() => showTaskDialog(task.id, 'stats')) },
+    ] },
   ]
-  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && !ed.visible(o.id)) })).filter((g) => g.offers.length > 0)
+  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && !(OPTIONAL.has(o.id) && ed.visible(o.id as Optional))) })).filter((g) => g.offers.length > 0)
   return (
     <div className="ps-7" data-add-property>
       <Menu kind="menu" label={t('Add a property')} title={t('Add')} width="sm:w-64" align="start"
@@ -344,7 +356,7 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
         triggerClassName="inline-flex min-h-8 items-center rounded-control px-1 text-muted pointer-coarse:min-h-11 hover:bg-sunken hover:text-default dark:hover:bg-raised">
         {shown.map((g) => (
           <MenuGroup key={g.title} label={g.title}>
-            {g.offers.map((o) => <MenuItem key={o.id} label={o.label} icon={o.icon} shortcut={o.shortcut} onSelect={() => (o.run ? o.run() : ed.reveal(o.id))} />)}
+            {g.offers.map((o) => <MenuItem key={o.id} label={o.label} icon={o.icon} shortcut={o.shortcut} onSelect={() => (o.run ? o.run() : ed.reveal(o.id as Optional))} />)}
           </MenuGroup>
         ))}
         {shown.length > 0 && <MenuSeparator />}

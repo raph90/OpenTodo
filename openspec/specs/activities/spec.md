@@ -318,3 +318,14 @@ Activities SHALL offer Log a one-off, which takes a name, a day no later than to
 #### Scenario: A wedding
 - **WHEN** the owner logs a one-off "Wedding" yesterday with Mood −6
 - **THEN** yesterday's totals list Wedding, Mood's breakdown shows "Wedding −6", and Wedding is not in the Activities list, the chip row or Mood's Effects
+
+### Requirement: A task's effects on its page
+A task page SHALL show an Effects line when completing the task logs an activity or moves a stat. The line SHALL name the activity and each stat with its points. Activating a part SHALL open its editor: the activity picker, or the task's stats with their points, Remove and Add. The task page's Add menu SHALL offer Activity while Habits is on, for a task that is not a habit and has no activity, and Stat while a stat exists and the task moves none. A repeating task's occurrence SHALL show and edit the effects of its series. A viewer SHALL see the line without a control.
+
+#### Scenario: Points for a stat from the task
+- **WHEN** a person chooses Add → Stat on a task, picks Energy and enters 5
+- **THEN** the task's Effects line reads "+5 Energy", and Add no longer offers Stat
+
+#### Scenario: Linking an activity from Add
+- **WHEN** Habits is on and a person chooses Add → Activity and picks Walk
+- **THEN** the Effects line names Walk, and its part opens the picker again

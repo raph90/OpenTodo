@@ -1,0 +1,1 @@
+- A task page shows what completing the task moves: an **Effects** line names its activity and its stats with their points. **Add → Activity** and **Add → Stat** set them, and **Link activity…** moved out of the task's menu into Add.
