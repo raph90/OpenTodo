@@ -48,3 +48,16 @@ export const daysShown = createStoredValue<number>('ot.calendar.days', {
   parse: parseDaysShown,
   serialize: (n) => (n === 3 ? null : String(n)),
 }, { crossTab: true })
+
+/** The narrowest a Days column gets (rem): a wider grid scrolls sideways (fork: calendar-n-days). */
+export const DAYS_COLUMN_REM = 4.5
+/** Whether `n` Days columns outgrow a 390 px phone (about 24 rem after the hour gutter), so the grid scrolls instead of swiping. */
+export function daysScroll(n: number): boolean {
+  return n * DAYS_COLUMN_REM + 3 > 24
+}
+
+/** The grid's width: Week's seven columns keep 56 rem, Days' columns at least DAYS_COLUMN_REM each; the rest fill the view. */
+export function gridWidth(mode: CalendarMode, columns: number): string | undefined {
+  if (columns === 7 && (mode === 'week' || mode === 'days')) return 'max(100%, 56rem)'
+  return mode === 'days' ? `max(100%, ${columns * DAYS_COLUMN_REM + 3}rem)` : undefined
+}
