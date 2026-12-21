@@ -24,6 +24,7 @@ export const ROUTE_SCREENS: Record<Route['view'], string | null> = {
   anytime: 'anytime',
   day: 'calendar',
   week: 'calendar',
+  days: 'calendar',
   month: 'calendar',
   quarter: 'calendar',
   plan: 'calendar',

@@ -28,7 +28,7 @@ import { CalendarRangeSwitch } from './CalendarRange'
 import { placement as placementSignal } from './signals'
 import { useWide } from '../ui'
 import { setPanelTaskId, usePanelTaskId } from './panel'
-import { rememberCalendarMode } from '../lib/calendarMode'
+import { DAYS_SHOWN, daysShown, rememberCalendarMode } from '../lib/calendarMode'
 import { useToday, useViewerZone } from './useViews'
 import { NO_TASKS } from '../lib/liveTasks'
 import { useCalendarLiveTasks } from '../lib/allWorkspaces'
@@ -121,7 +121,7 @@ function usePlacement(dates: string[], today: string, prefs: GridPrefs, date: st
   return { placing, setPlacing, startPlacing }
 }
 
-export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: string }) {
+export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; date?: string }) {
   const today = useToday()
   const nowMinutes = useNowMinutes()
   const anchor = date ?? today
@@ -130,7 +130,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const prefs = useGridPrefs()
   // Below 640 px the Week is an agenda grouped by day, or a three-day grid chosen on this device (#2724).
   const wide = useWide(), phone = mode === 'week' && !wide, phoneGrid = phone && !!prefs.phoneWeekGrid, agenda = phone && !phoneGrid
-  const span = mode === 'day' ? 1 : phoneGrid ? PHONE_WEEK_DAYS : 7, dates = useMemo(() => (span < 7 ? daysFrom(anchor, span) : weekDates(anchor, resolved.weekStart)), [span, anchor, resolved.weekStart])
+  const shownDays = daysShown.use(), span = mode === 'day' ? 1 : mode === 'days' ? shownDays : phoneGrid ? PHONE_WEEK_DAYS : 7, dates = useMemo(() => (span < 7 ? daysFrom(anchor, span) : weekDates(anchor, resolved.weekStart)), [span, anchor, resolved.weekStart])
   const showCompleted = useCalendarShowCompleted()
 
   const projects = useLiveProjects()
@@ -307,7 +307,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // A task's right-click menu, as in a list (calendar-task-menu); a lifted drag keeps the right-click.
   const taskMenu = useCalendarTaskMenu(useCallback((id: string) => rawMap.has(id), [rawMap]), setOpenId, !!drag)
   const step = (dir: 1 | -1) => goTo(addDaysISO(anchor, span * dir))
-  const swipeHandlers = useSwipeDays(phoneGrid, !!drag || !!placing, step)
+  const swipeHandlers = useSwipeDays(phoneGrid || (mode === 'days' && !wide), !!drag || !!placing, step)
   const { color: { hueOf } } = chrome, gestures: AddGestures | undefined = previewing ? undefined : chrome.add
 
   const status = previewing && desktopHead
@@ -320,7 +320,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const meta = chrome.chip ? <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2">{chrome.chip}{status}</span> : status
   const overflow = <>
     <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} menu />
-    <CalendarCompletedToggle shown={showCompleted} />{!agenda && <CalendarScaleItems scale={zoom.scale} zoomTo={zoom.zoomTo} />}
+    <CalendarCompletedToggle shown={showCompleted} />{!agenda && <CalendarScaleItems scale={zoom.scale} zoomTo={zoom.zoomTo} />}{mode === 'days' && <DaysShownItems count={span} />}
     <MenuItem label={planOpen ? t('Hide the planning list') : t('Plan from a list')} icon="list" description={t('Drag tasks onto a time, or press s on one')} onSelect={() => chrome.plan(planOpen, togglePlan)} />
     {rp.missed > 0 && !previewing && <MenuItem label={t('Re-plan the rest of the day')} icon="calendar-clock" data-replan-item onSelect={rp.start} />}
     <MenuItem label={t('Frames…')} icon="rows-2" description={t('Shade the hours you keep for one kind of work')} data-frames-item onSelect={() => requestFrames()} />
@@ -331,9 +331,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const rangeActions = <>
             <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} />
             <span className="flex items-center" role="group" aria-label={t('Range')}>
-              <Button variant="ghost" size="sm" icon="chevron-left" aria-label={mode === 'day' ? t('Previous day') : phoneGrid ? t('Previous days') : t('Previous week')} onClick={() => step(-1)} />
+              <Button variant="ghost" size="sm" icon="chevron-left" aria-label={mode === 'day' ? t('Previous day') : phoneGrid || mode === 'days' ? t('Previous days') : t('Previous week')} onClick={() => step(-1)} />
               <Button variant="ghost" size="sm" onClick={() => goTo(today)}>{t('Today')}</Button>
-              <Button variant="ghost" size="sm" icon="chevron-right" aria-label={mode === 'day' ? t('Next day') : phoneGrid ? t('Next days') : t('Next week')} onClick={() => step(1)} />
+              <Button variant="ghost" size="sm" icon="chevron-right" aria-label={mode === 'day' ? t('Next day') : phoneGrid || mode === 'days' ? t('Next days') : t('Next week')} onClick={() => step(1)} />
             </span>
             <CalendarRangeSwitch mode={mode} date={date} />
   </>
@@ -347,7 +347,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
         <div ref={scroller} className="add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
-          style={{ touchAction: !agenda ? 'pan-x pan-y' : undefined }} data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'week' ? t('Week calendar') : t('Day calendar')} {...swipeHandlers}>
+          style={{ touchAction: !agenda ? 'pan-x pan-y' : undefined }} data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'day' ? t('Day calendar') : t('Week calendar')} {...swipeHandlers}>
           {agenda ? (
             <WeekAgenda days={days} today={today} frames={frames} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} selectedId={selectedId} subMap={feeds.subMap} zone={zone}
               onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} />
@@ -417,6 +417,11 @@ function previewProps(rp: ReplanPreviewState, taskMap: Map<string, Task>, today:
   }
 }
 
+/** "Days shown" in the page's menu (fork: calendar-n-days): Days shows 2 to 7 days from the anchor, a device choice as Month's months shown. */
+function DaysShownItems({ count }: { count: number }) {
+  return <>{DAYS_SHOWN.map((n) => <MenuItem key={n} label={t('Days shown: {n}', { n })} icon="calendar-days" checked={count === n} data-days-shown={n} onSelect={() => daysShown.set(n)} />)}</>
+}
+
 function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, frames, taskMap, rawMap, hueOf, projectionHue, deadlines, hidden, gestures, subMap, zone, selectedId, expanded, setExpanded, drag, dragTask, dragSlot, placing, placingTask, replanFor, onTapTime, onSelect, onOpen, onDragStart, events, eventCommands }: {
   /** Changeable events by block id, and their queued changes by event id (calendar-event-edits). */
   events: Map<string, GridEvent>
@@ -425,7 +430,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
   rawMap: Map<string, Task>
   /** The slot being dragged or resized (calendar-slots D5). */
   dragSlot?: SlotView
-  mode: 'day' | 'week'
+  mode: 'day' | 'week' | 'days'
   days: DayData[]
   today: string
   nowMinutes: number
@@ -497,7 +502,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
     if (editable(task)) startExtend(e, rawMap.get(task.id) ?? task, (patch) => { act(spanWithUndo(task.id, patch)); onSelect(task.id) })
   }
   const header = (d: DayData, part: 'all' | 'head' | 'body') => (
-    <DayHeader key={d.date} part={part} day={d} today={today} tasks={shown} meetings={meetings?.get(d.date) ?? null} prefs={prefs} showName={mode === 'week'} selectedId={selectedId} subMap={subMap} zone={zone}
+    <DayHeader key={d.date} part={part} day={d} today={today} tasks={shown} meetings={meetings?.get(d.date) ?? null} prefs={prefs} showName={mode !== 'day'} selectedId={selectedId} subMap={subMap} zone={zone}
       laneTarget={drag?.target?.type === 'lane' && drag.target.date === d.date} onSelect={onSelect} onOpen={onOpen}
       onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move' })} hueOf={hueOf} projectionHue={projectionHue}
       deadlines={deadlines.get(d.date)} hidden={hidden.get(d.date) ?? 0} gestures={gestures}

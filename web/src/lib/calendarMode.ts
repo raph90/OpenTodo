@@ -6,12 +6,12 @@
 // Month's "Months shown" (year-view D1) is a device choice beside it, never synced.
 import { createStoredValue, readEnum, writeString } from './deviceStorage'
 
-export type CalendarMode = 'day' | 'week' | 'month' | 'quarter' | 'plan'
+export type CalendarMode = 'day' | 'week' | 'days' | 'month' | 'quarter' | 'plan'
 
 const KEY = 'ot.calendar.mode'
 
 export function readCalendarMode(): CalendarMode {
-  const mode = readEnum<CalendarMode | 'year'>(KEY, ['day', 'week', 'month', 'quarter', 'plan', 'year'], 'day')
+  const mode = readEnum<CalendarMode | 'year'>(KEY, ['day', 'week', 'days', 'month', 'quarter', 'plan', 'year'], 'day')
   return mode === 'year' ? 'month' : mode
 }
 
@@ -32,4 +32,19 @@ export function parseMonthsShown(raw: string | null): MonthsShown {
 export const monthsShown = createStoredValue<MonthsShown>('ot.calendar.months', {
   parse: parseMonthsShown,
   serialize: (n) => (n === 1 ? null : String(n)),
+}, { crossTab: true })
+
+/** Days's columns (fork: calendar-n-days): 2 to 7 consecutive days from the anchor, 3 by default. */
+export const DAYS_SHOWN: readonly number[] = [2, 3, 4, 5, 6, 7]
+
+/** The value stored under `ot.calendar.days`, 3 for anything else. */
+export function parseDaysShown(raw: string | null): number {
+  const n = Number(raw)
+  return DAYS_SHOWN.includes(n) ? n : 3
+}
+
+/** The days Days shows on this device, read from storage on each use (other tabs follow); never synced. */
+export const daysShown = createStoredValue<number>('ot.calendar.days', {
+  parse: parseDaysShown,
+  serialize: (n) => (n === 3 ? null : String(n)),
 }, { crossTab: true })
