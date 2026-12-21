@@ -4834,6 +4834,9 @@
   "Could not save the note: {reason}": [
     "web/src/app/NotesEditor.tsx"
   ],
+  "Couldn't save the note.": [
+    "web/src/app/calendar/SlotDialog.tsx"
+  ],
   "Count": [
     "web/src/lib/rules/sentence.ts",
     "web/src/lib/settingsCopy.ts"

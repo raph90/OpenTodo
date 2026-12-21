@@ -151,6 +151,27 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('a note that fails to save stays in the field with the error, and closing leaves the dialog open', async () => {
+    const { id } = await slot()
+    const slots = await import('../../lib/slots')
+    const spy = vi.spyOn(slots, 'editSlot').mockRejectedValue(new Error('Storage is full.'))
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await key(document.activeElement ?? document.body, 'Escape')
+    await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+    expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+    expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    spy.mockRestore()
+    await r.unmount()
+  })
+
   it('Open slot in its popover opens it too', async () => {
     const { id } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)

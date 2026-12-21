@@ -1,7 +1,7 @@
 // A slot opened whole (fork: slot-dialog): double-click a slot, or Open slot in its popover. Its
 // note, every task in its order, and the task chosen beside them. Ticked tasks take the
 // list's bulk menu; a row is dragged, moved from its handle, or moved with Alt+↑/↓.
-import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { DAY_MINUTES } from '../../lib/calendar'
 import { composing } from '../../lib/composeKey'
 import { t } from '../../lib/i18n'
@@ -11,10 +11,10 @@ import { editSlot, MAX_SLOT_NOTE, reorderSlot, slotCount, slotName, type SlotVie
 import type { SlotHabit } from '../../lib/calendarDays'
 import type { Task } from '../../lib/types'
 import { undoBatch } from '../../lib/undo'
-import { Button, Dialog, Icon, MoveHandle, Textarea } from '../../ui'
+import { Button, Dialog, ErrorText, Icon, MoveHandle, Textarea } from '../../ui'
 import { act } from '../actionError'
 import { BulkActionsMenu } from '../bulk/BulkActions'
-import { bulkToast, useBulkToast } from '../bulk/toastStore'
+import { bulkToast, showUndoToast, useBulkToast } from '../bulk/toastStore'
 import { useTaskDetailData } from '../PanelHost'
 import { formatTime } from './grid'
 import { openProjection } from './projections'
@@ -66,14 +66,30 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // A viewer's task is shown but never ticked: the bulk menu only takes tasks this person may edit.
   const picked = rows.filter((x) => ticked.has(x.id) && !readOnly(x)).map((x) => x.id)
   const tick = (id: string, on: boolean) => setTicked((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
-  const saveNote = () => {
-    if (draft === null) return
+  // A failed save keeps the text in the field and says so here (the page's toast sits under the modal);
+  // closing waits for the save and stays open if it failed, so the text can be retried or copied.
+  const [noteError, setNoteError] = useState<string | null>(null)
+  const pending = useRef<Promise<boolean> | null>(null)
+  const saveNote = (): Promise<boolean> => {
+    if (draft === null || draft.trim() === live) { setDraft(null); return pending.current ?? Promise.resolve(true) }
+    const text = draft
     setDraft(null)
-    if (draft.trim() === live) return
-    setSaving(draft)
-    void runSlot(editSlot(view.slot, { note: draft })).then((ok) => { if (!ok) setSaving(null) })
+    setSaving(text)
+    setNoteError(null)
+    const p = editSlot(view.slot, { note: text }).then((r) => {
+      if (r.error) throw new Error(r.error)
+      if (r.entry) showUndoToast(r.label, r.entry.id)
+      return true
+    }).catch((err: unknown) => {
+      setSaving(null)
+      setDraft((d) => d ?? text)
+      setNoteError(err instanceof Error && err.message ? err.message : t("Couldn't save the note."))
+      return false
+    }).finally(() => { if (pending.current === p) pending.current = null })
+    pending.current = p
+    return p
   }
-  const close = () => { saveNote(); onClose() }
+  const close = (then?: () => void) => { void saveNote().then((ok) => { if (ok) { onClose(); then?.() } }) }
   const reorder = (order: string[]) => { if (order.some((id, i) => id !== ids[i])) void runSlot(reorderSlot(view.slot.id, order)) }
   const step = (id: string, delta: -1 | 1) => {
     const i = ids.indexOf(id), j = i + delta
@@ -103,9 +119,9 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
     setDropAt(null)
   }
   // A related task outside the slot (a subtask, the parent) opens as the calendar opens tasks.
-  const open = (id: string) => { if (ids.includes(id)) setShown(id); else { close(); onOpenTask(id) } }
+  const open = (id: string) => { if (ids.includes(id)) setShown(id); else close(() => onOpenTask(id)) }
   return (
-    <Dialog title={name} onClose={close} size="xl" data-slot-dialog={view.slot.id}>
+    <Dialog title={name} onClose={() => close()} size="xl" data-slot-dialog={view.slot.id}>
       {/* The calendar's own pointer and double-click handlers stay outside (the dialog is a portal of the slot). */}
       <div className="grid gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <div className="min-w-0 space-y-3">
@@ -113,7 +129,8 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
             {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view)}</span>
           </p>
           <Textarea value={draft ?? saving ?? live} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
-            onChange={(e) => setDraft(e.target.value)} onBlur={saveNote} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveNote() } }} />
+            onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveNote()} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
+          {noteError && <ErrorText data-slot-note-error>{noteError}</ErrorText>}
           {undo && (
             <div className="flex items-center gap-2 text-meta" key={undo.key}>
               <span role="status" className="min-w-0 flex-1 truncate text-muted">{undo.label}</span>
@@ -159,7 +176,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
                   <li key={h.id} data-slot-dialog-habit={h.id} className="flex min-h-8 items-center gap-1.5 rounded-control px-1 hover:bg-hover">
                     <Icon name={done ? 'check' : 'repeat'} size="sm" className="shrink-0 text-faint" />
                     <button type="button" className={`min-w-0 flex-1 truncate text-start text-body outline-none focus-visible:underline ${done ? 'text-muted line-through' : 'text-default'}`}
-                      onClick={() => { close(); if (p) openProjection(p); else if (task) onOpenTask(task.series_id ?? task.id) }}>{title}</button>
+                      onClick={() => close(() => { if (p) openProjection(p); else if (task) onOpenTask(task.series_id ?? task.id) })}>{title}</button>
                   </li>
                 )
               })}

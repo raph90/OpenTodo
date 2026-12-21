@@ -30,7 +30,7 @@ export function SlotDetails({ view, editTitle = false, onOpenTask, onDone, onOpe
         <Input ref={input} value={title} placeholder={t('Slot')} aria-label={t('Slot name')} maxLength={200} autoFocus={editTitle} data-slot-title
           onChange={(e) => setTitle(e.target.value)} onBlur={save} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save(); onDone() } }} />
         <p className="text-meta text-muted tabular-nums">{formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view)}</span></p>
-        {view.slot.note ? <p className="whitespace-pre-wrap text-meta text-default" data-slot-note-text>{view.slot.note}</p> : null}
+        {view.slot.note ? <p className="whitespace-pre-wrap wrap-anywhere text-meta text-default" data-slot-note-text>{view.slot.note}</p> : null}
       </div>
       {rows.length === 0
         ? <p className="text-meta text-faint">{t('Drag small tasks here, or press s on a task and Shift+Enter over the slot.')}</p>
