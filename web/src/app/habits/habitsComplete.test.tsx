@@ -2,6 +2,7 @@
 // The desktop side of habits-complete (tasks 2.1 to 2.3): today's progress, taking a
 // check-in back from the row, the page and Today's strip, Skip this day, the year
 // and Remind me in the form.
+import { touchHabit } from './touchedHere'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
@@ -163,7 +164,8 @@ describe('Today\'s strip', () => {
     const r = await render(<TaskListView route={{ view: 'today' }} />)
     const ring = () => document.querySelector<HTMLElement>(`[data-strip-chip="${read}"] [data-strip-check]`)
     await waitFor(() => !!ring(), 'the card')
-    // Kept while Today is open, the card stays to be taken back (fork: habits-done-today).
+    // Kept here while Today is open, the card stays to be taken back (fork: habits-done-today).
+    touchHabit(read)
     await completeTask(read, { today: '2026-11-11' })
     await waitFor(() => ring()?.getAttribute('aria-pressed') === 'true', 'kept')
     await click(ring()!)

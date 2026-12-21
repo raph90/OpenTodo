@@ -5,6 +5,7 @@
 // instead, prefilled with the step, as Add N does, so two devices offline add up.
 import { useState, type FormEvent } from 'react'
 import { changeAmount } from '../../lib/habitActions'
+import { touchHabit } from './touchedHere'
 import { useHabitReadingFields } from '../../lib/habitReadingActions'
 import { uuid } from '../../lib/ids'
 import { parseMeasure } from '../../lib/measures'
@@ -55,6 +56,7 @@ export function AmountDialog({ seriesId, date, add = false, onClose }: { seriesI
     }
     setBusy(true)
     try {
+      touchHabit(seriesId)
       const r = await changeAmount(seriesId, add ? { add: n } : { exact: n }, { date, readings: { submission, values } })
       if (r?.entry) showUndoToast(r.label, r.entry.id)
       onClose()
