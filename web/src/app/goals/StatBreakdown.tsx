@@ -36,15 +36,60 @@ function moved(b: PeriodBreakdown): boolean {
   return b.parts.some((p) => Math.round(p.points)) || !!b.other || !!Math.round(b.drift) || !!Math.round(b.change)
 }
 
-export function StatBreakdown({ view, stats, effects, sources, today }: {
+/** The period a stat's page shows (stat-page-periods): its unit and range, chosen once for the chart, breakdown and members. */
+export interface StatPeriod {
+  unit: PeriodUnit
+  range: PeriodRange
+  setUnit: (u: PeriodUnit) => void
+  setRange: (r: PeriodRange) => void
+}
+
+/**
+ * The page's period: a week to start, the current one unless nothing at all moved in
+ * it, then the week of the latest points.
+ */
+export function useStatPeriod(view: StatView, stats: readonly StatView[], effects: readonly Effect[], today: string): StatPeriod {
+  const [unit, setUnitRaw] = useState<PeriodUnit>('week')
+  const [range, setRange] = useState(() => {
+    const now = periodOf('week', today)
+    const views = new Map(stats.map((v) => [v.stat.id, v]))
+    const byEffect = new Map(effects.map((e) => [e.id, e]))
+    if (moved(rangeBreakdown(view, views, byEffect, now, today))) return now
+    const latest = [...view.parts.keys()].filter((d) => d < now.start).sort().at(-1)
+    return latest ? periodOf('week', latest) : now
+  })
+  const setUnit = (u: PeriodUnit) => { setUnitRaw(u); setRange(periodOf(u, range.end < today ? range.end : today)) }
+  return { unit, range, setUnit, setRange }
+}
+
+/** Day, Week or Month, and the steps back and forth between periods. */
+export function StatPeriodControl({ period, first, today }: { period: StatPeriod; first: string; today: string }) {
+  const { unit, range, setUnit, setRange } = period
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2" data-stat-period={unit}>
+      <div className="me-auto flex items-center gap-1" data-period-step>
+        <Button size="sm" variant="ghost" icon="chevron-left" aria-label={t('Previous')} disabled={range.start <= first}
+          onClick={() => setRange(stepPeriod(unit, range, -1))} data-period-prev />
+        <span className="min-w-24 text-center text-body font-medium text-default" data-period-name>{periodName(unit, range, today)}</span>
+        <Button size="sm" variant="ghost" icon="chevron-right" aria-label={t('Next')} disabled={range.end >= today}
+          onClick={() => setRange(stepPeriod(unit, range, 1))} data-period-next />
+      </div>
+      <SegmentedControl label={t('Period')} value={unit} onChange={setUnit}
+        options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }, { id: 'month', label: t('Month') }]} />
+    </div>
+  )
+}
+
+export function StatBreakdown({ view, stats, effects, sources, today, period }: {
   view: StatView
   stats: readonly StatView[]
   /** Every effect: a part names its source even after its effect is removed. */
   effects: readonly Effect[]
   sources: EffectSources
   today: string
+  period: StatPeriod
 }) {
-  const [unit, setUnit] = useState<PeriodUnit>('week')
+  const { unit, range } = period
   const views = useMemo(() => new Map(stats.map((v) => [v.stat.id, v])), [stats])
   const byEffect = useMemo(() => new Map(effects.map((e) => [e.id, e])), [effects])
   // Each range is worked out once per render: the month view asks for the same days and weeks
@@ -56,15 +101,7 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
     if (!b) cache.set(key, (b = rangeBreakdown(view, views, byEffect, r, today)))
     return b
   }
-  // A current week with nothing at all, not even fading, opens on the week of the latest points.
-  const [range, setRange] = useState(() => {
-    const now = periodOf('week', today)
-    if (moved(of(now))) return now
-    const latest = [...view.parts.keys()].filter((d) => d < now.start).sort().at(-1)
-    return latest ? periodOf('week', latest) : now
-  })
   const b = of(range)
-  const first = view.levels[0]?.date ?? today
   const name: Namer = (p) => ({
     source: p.kind === 'measure' ? measureInfo(p.source, sources)?.title ?? t('Deleted') : sourceName({ source_kind: p.kind, source_id: p.source }, sources),
     // A habit's, label's or project's points say what earned them: done, tiny, failed, late.
@@ -95,19 +132,8 @@ export function StatBreakdown({ view, stats, effects, sources, today }: {
 
   return (
     <section className="mb-6 max-w-2xl" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 id="stat-breakdown" className="me-auto text-meta font-medium text-muted">{t('Breakdown')}</h2>
-        <SegmentedControl label={t('Period')} value={unit} onChange={(u) => { setUnit(u); setRange(periodOf(u, range.end < today ? range.end : today)) }}
-          options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }, { id: 'month', label: t('Month') }]} />
-      </div>
+      <h2 id="stat-breakdown" className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
       <div className="surface-card p-2 sm:p-3">
-        <div className="mb-1 flex items-center gap-1" data-period-step>
-          <Button size="sm" variant="ghost" icon="chevron-left" aria-label={t('Previous')} disabled={range.start <= first}
-            onClick={() => setRange(stepPeriod(unit, range, -1))} data-period-prev />
-          <span className="min-w-24 text-center text-body font-medium text-default" data-period-name>{periodName(unit, range, today)}</span>
-          <Button size="sm" variant="ghost" icon="chevron-right" aria-label={t('Next')} disabled={range.end >= today}
-            onClick={() => setRange(stepPeriod(unit, range, 1))} data-period-next />
-        </div>
         {unit === 'day' ? <Parts b={b} name={name} total /> : (
           <>
             {unit === 'week' ? days(range).map(day) : (() => {

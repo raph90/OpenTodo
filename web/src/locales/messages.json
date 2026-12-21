@@ -28050,6 +28050,9 @@
   "{date}: {n} completed": [
     "web/src/app/review/StatsView.tsx"
   ],
+  "{date}: {value}": [
+    "web/src/app/goals/GoalChart.tsx"
+  ],
   "{days, plural, one {Back in # day} other {Back in # days}}": [
     "web/src/lib/resurfaceOps.ts"
   ],
