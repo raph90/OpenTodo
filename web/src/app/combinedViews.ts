@@ -3,7 +3,7 @@
 import type { Route } from './router'
 
 /** The views All workspaces combines (all-workspaces D2): Today, Upcoming and the Calendar pages. */
-export const COMBINED_VIEWS: ReadonlySet<Route['view']> = new Set(['today', 'upcoming', 'day', 'week', 'month', 'quarter', 'plan'])
+export const COMBINED_VIEWS: ReadonlySet<Route['view']> = new Set(['today', 'upcoming', 'day', 'week', 'days', 'month', 'quarter', 'plan'])
 
 /**
  * Views that belong to no workspace (Settings, Help, sign-in and invitation pages):

@@ -100,6 +100,10 @@ describe('entry points', () => {
     const ctx = { route: { view: 'day' }, user: null, today: DAY, list: null, filterQuery: null, query: '', vimEnabled: false, showShortcuts: () => {}, focusQuickAdd: () => false } as PaletteContext
     expect(commands(ctx).some((c) => c.id === 'replan:day')).toBe(false)
     expect(commands({ ...ctx, missedBlocks: 2 }).find((c) => c.id === 'replan:day')?.label).toBe('Re-plan the rest of the day')
+    // On Days the command opens the preview in place (fork: calendar-n-days).
+    navigate({ view: 'days' }, { replace: true })
+    commands({ ...ctx, route: { view: 'days' }, missedBlocks: 2 }).find((c) => c.id === 'replan:day')!.run()
+    expect(location.pathname).toBe('/days')
     await r.unmount()
   })
 

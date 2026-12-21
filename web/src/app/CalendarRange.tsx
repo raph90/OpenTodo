@@ -8,11 +8,12 @@ import { useCalendarGo } from './calendar/scope'
 import { t, msg, translatedList } from '../lib/i18n'
 import { DESKTOP_HEADER_QUERY, Icon, Menu, MenuItem, useMediaQuery } from '../ui'
 
-export type CalendarRangeMode = 'day' | 'week' | 'month' | 'quarter' | 'plan'
+export type CalendarRangeMode = 'day' | 'week' | 'days' | 'month' | 'quarter' | 'plan'
 
 const MODES: { mode: CalendarRangeMode; label: string }[] = translatedList([
   { mode: 'day', label: msg('Day') },
   { mode: 'week', label: msg('Week') },
+  { mode: 'days', label: msg('Days') },
   { mode: 'month', label: msg('Month') },
   { mode: 'quarter', label: msg('Quarter') },
   { mode: 'plan', label: msg('Plan') },
