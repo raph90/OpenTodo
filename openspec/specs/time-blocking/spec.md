@@ -625,6 +625,17 @@ While a task, a slot or an event is dragged, resized or placed on the Day or Wee
 - **WHEN** the user drags a one-hour block to 14:00
 - **THEN** the ghost reads "14:00–15:00" and the title, without a length
 
+### Requirement: Subtasks drag from the task panel onto the calendar
+While a Day, Week, Month or Plan calendar is on screen and a task is open in the side panel beside it, each open subtask in the panel's Subtasks list SHALL drag onto a time or a day of the calendar as a task of the planning list does, and the drop SHALL schedule that subtask the same way. A click on the subtask SHALL still open it, and its reorder handle SHALL still reorder. A completed subtask, and every subtask when the person cannot edit the task, SHALL not drag. Without a calendar on screen, subtasks SHALL not drag out of the panel.
+
+#### Scenario: Book the van at two
+- **WHEN** "Move flat" is open beside the Day calendar and the owner drags its subtask "Book the van" onto 14:00
+- **THEN** "Book the van" is due that day at 14:00 and its block shows there
+
+#### Scenario: No calendar
+- **WHEN** "Move flat" is open from Today
+- **THEN** its subtasks do not drag out of the panel
+
 ### Requirement: Show menu on the calendar grid
 Day, Week and Days SHALL offer a **Show** menu beside the Calendars menu, with a checkbox for each of **Tasks**, **Repeating items**, **Habits**, **Calendar events**, **Slots** and **Frames**, all checked by default; below 768 px they SHALL be items of the page's menu. A habit SHALL include its check-ins, placements and projected occurrences; a repeating item SHALL be a repeating task that is not a habit, its occurrences and its projected occurrences; a task SHALL be any other task. Calendar events SHALL be the "Show calendar events" switch and SHALL be listed only while a calendar is connected. Unchecking a kind SHALL remove its blocks, lane rows and bands from the grid at once; unchecking Slots SHALL draw no slot, and a slot's tasks SHALL then show as the date's other tasks do. The choices SHALL be kept on the device and never synced. The button SHALL read as on while anything is hidden.
 

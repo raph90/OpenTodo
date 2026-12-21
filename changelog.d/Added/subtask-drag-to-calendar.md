@@ -1,0 +1,1 @@
+- Beside the calendar, a task's subtasks in the side panel drag onto a time or a day to schedule them.

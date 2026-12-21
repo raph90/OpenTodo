@@ -183,14 +183,14 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   useEffect(() => rememberCalendarMode(mode), [mode])
 
   /** The planning-list task being placed with the keys, to give focus back to the list after. */
-  const placeFrom = useRef<PlaceFrom | null>(null)
+  const placeFrom = useRef<PlaceFrom | null>(null), fromPanel = useRef<string | null>(null)
   const commit = useCallback((taskId: string, target: DropTarget) => {
     const task = taskMap.get(taskId)
     if (task?.completed_at) return
     const stored = rawMap.get(taskId)?.due
     // Slots (calendar-slots D3, D5): a slot moved or resized, a task dropped on one, a row dragged out.
     if (commitSlotDrop(taskId, target, { slotIndex, heldBy, task, stored, zone })) {
-      if (target.type !== 'into-slot') setSelectedId(taskId)
+      if (target.type !== 'into-slot' && fromPanel.current !== taskId) setSelectedId(taskId); fromPanel.current = null
       return
     }
     if (!task) return
@@ -208,7 +208,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
     } else if (target.estimate !== task.estimate_minutes) {
       act(estimateWithUndo(taskId, target.estimate))
     }
-    setSelectedId(taskId)
+    if (fromPanel.current === taskId) fromPanel.current = null; else setSelectedId(taskId) // from the panel: it stays on the parent
   }, [taskMap, rawMap, slotIndex, heldBy, zone])
   // Where the planning list covers the calendar: tap a list task, then a time (plan-list-tap-to-place D1–D4).
   const tap = useTapPlace(!agenda, !!placing, (id) => {
@@ -226,7 +226,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
     else if (!commitProjectionDrop(id, target, toHHMM, setSelectedId)) commit(id, target)
   } })
   const startDrag = useCallback<typeof start>((event, info) => {
-    if (!taskMap.get(info.taskId)?.completed_at) start(event, info)
+    fromPanel.current = null; if (!taskMap.get(info.taskId)?.completed_at) start(event, info) // every drag starts without the panel's origin
   }, [taskMap, start])
   // The planning list lives in the shell's panel slot (time-blocking, app-shell): its
   // actions read the latest handlers through this ref.
@@ -290,9 +290,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   // (arrows move the ghost, Enter places, Esc cancels), then focus goes back to the list:
   // to the next task after Enter, to the same one after Esc.
   planActions.current = {
-    onPointerDown: (e, id) => dragStart(e, { taskId: id, kind: 'move' }),
+    onPointerDown: (e, id, from) => { dragStart(e, { taskId: id, kind: 'move' }); fromPanel.current = from === 'panel' ? id : null },
     onPlace: (id) => {
-      const task = taskMap.get(id)
+      fromPanel.current = null; const task = taskMap.get(id) // `s` from the list: no panel origin
       if (!task || task.completed_at || previewing) return
       const row = document.querySelector(`[data-tray-task="${id}"]`)?.closest('li')
       const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('[data-tray-task]')?.dataset.trayTask ?? null
