@@ -8,6 +8,7 @@
 // has its add line, each open subtask has a handle that moves it (subtask-panel-order).
 // An open subtask shows its do date and its labels after its title, in the list row's
 // words and tones (subtask-row-facts, GitHub issue #2791).
+import { calendarPlanActions } from '../calendar/planActions'
 import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { createSubtask } from '../../lib/ops'
 import type { Task } from '../../lib/types'
@@ -63,6 +64,7 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
   const today = logicalToday()
   // Two open subtasks or more can change places, where the task itself can still be worked on.
   const order = useSubtaskOrder(task, items)
+  const onCalendar = !readOnly && calendarPlanActions() !== null
   const movable = add && !readOnly && !task.completed_at && items.filter((c) => !c.completed_at).length > 1
   const setInOrder = async (on: boolean) => {
     const r = await flowUndoable('task', task.id, on ? 'sequential' : '', on ? t('Subtasks one at a time') : t('Subtasks in any order'))
@@ -112,7 +114,10 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
                 {c.completed_at && <Icon name="check" size={10} />}
               </span>
             </button>
-            <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
+            {/* Beside a calendar, an open subtask drags onto a time as the planning list's tasks do. */}
+            <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}${onCalendar && !c.completed_at ? ' cursor-grab select-none' : ''}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}
+              data-drag-id={onCalendar && !c.completed_at ? 'subtask-to-calendar' : undefined}
+              onPointerDown={readOnly || c.completed_at ? undefined : (e) => calendarPlanActions()?.onPointerDown(e, c.id)}>
               {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
             </button>
             {chips.length > 0 && <span className="flex min-w-0 shrink items-center max-md:hidden" data-subtask-labels><LabelChips labels={chips} max={1} /></span>}
