@@ -155,6 +155,15 @@ describe('subtasks of a task beside the calendar', () => {
     expect(scrim.style.pointerEvents).toBe('none')
     await act(async () => { window.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })) })
     expect(scrim.style.pointerEvents).toBe('')
+    // On release, the drop's own pointerup handlers still hit-test through the scrim; it returns after them.
+    await act(async () => { row()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 2, pointerType: 'touch', clientX: 50, clientY: 50 })) })
+    let atRelease = ''
+    const seen = () => { atRelease = scrim.style.pointerEvents }
+    window.addEventListener('pointerup', seen)
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2 })) })
+    window.removeEventListener('pointerup', seen)
+    expect(atRelease).toBe('none')
+    await waitFor(() => scrim.style.pointerEvents === '', 'the scrim back after the release')
     scrim.remove()
     await r.unmount()
   })

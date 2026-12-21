@@ -58,10 +58,13 @@ function scrimThrough(): void {
   for (const el of scrims) el.style.pointerEvents = 'none'
   const restore = () => {
     for (const el of scrims) el.style.pointerEvents = ''
-    window.removeEventListener('pointerup', restore, true)
+    window.removeEventListener('pointerup', release, true)
     window.removeEventListener('pointercancel', restore, true)
   }
-  window.addEventListener('pointerup', restore, true)
+  // On release, after the drop's own pointerup handlers: Month and Plan hit-test the release point
+  // through the scrim. A cancel restores at once.
+  const release = () => { window.setTimeout(restore, 0) }
+  window.addEventListener('pointerup', release, true)
   window.addEventListener('pointercancel', restore, true)
 }
 export function Subtasks({ task, items, progress, readOnly, boxed = false, add = true, calendarDrag = false, onToggle, onOpen }: SubtasksProps) {
