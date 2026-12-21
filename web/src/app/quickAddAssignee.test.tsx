@@ -94,4 +94,21 @@ describe('& in quick add', () => {
     expect(added[0]).toHaveProperty('activity_id')
     await r.unmount()
   })
+
+  it('an &name alone sent before the activities are read adds nothing and stays in the field', async () => {
+    await createActivity({ title: 'Walk', unit: '', serving: 1 })
+    const added: unknown[] = []
+    const r = await render(<QuickAdd placeholder="Add a task" projects={projects} projectId="p-home" onAdd={async (i) => { added.push(i) }} />)
+    const input = r.container.querySelector('textarea')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, '&walk')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      r.container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    // The activity read settles: the chip shows, and still nothing was added.
+    await waitFor(() => !!r.container.querySelector('[data-chip="activity"]') || added.length > 0, 'the read')
+    expect(added).toEqual([])
+    expect(input.value).toBe('&walk')
+    await r.unmount()
+  })
 })

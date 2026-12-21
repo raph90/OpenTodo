@@ -329,8 +329,8 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   async function add(open: boolean, title?: string) { // `title`: a picked ticked item (reusable-suggest) in place of the typed title, tokens kept
     const line = value.trim()
     if (!line || (parsed && !parsed.title && !title)) return // only attributes typed so far; wait for a title
-    const reading = withActivities(parsed, value, context(), dismissed, !!logDone) // an `&name` sent before the activities were read is read again with them
-    const description = notesField.notes?.trim()
+    const snapshot = await withActivities(parsed, value, context(), dismissed, !!logDone), description = notesField.notes?.trim() // read again with the activities before the field clears
+    if ((snapshot && !snapshot.title && !title) || valueRef.current !== value) return // then only attributes: wait for a title; typing meanwhile stays
     const send = pasted.take() // the pasted files go with the task (quick-add-files D1)
     // Clear first so the next entry can be typed while labels are being created.
     valueRef.current = ''
@@ -339,7 +339,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
     setHighlight(null)
     if (notesField.notes !== null) notesField.close()
     // Unknown @names become labels first (one op each), then the task references their ids.
-    const snapshot = await reading, typed: QuickAddInput = snapshot ? await toTaskInput(snapshot, { labels, createLabel: createLabelByName }) : { title: line }
+    const typed: QuickAddInput = snapshot ? await toTaskInput(snapshot, { labels, createLabel: createLabelByName }) : { title: line }
     const parsedInput = title ? { ...typed, title } : typed
     const input = description ? { ...parsedInput, description } : parsedInput
     await send(input, (i) => (open && onAddAndOpen ? onAddAndOpen(i) : onAdd(i)), () => { if (!valueRef.current) change(value) })
