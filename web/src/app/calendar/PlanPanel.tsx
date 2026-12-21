@@ -14,6 +14,7 @@ import { useTimeSectors } from '../../lib/sectorPrefs'
 import { PlanRow, SectorGroups } from './SectorGroups'
 import { readPlanOpen, savePlanOpen } from './planOpen'
 import { useTapToPlace } from './tapPlace'
+import { calendarPlanActions } from './planActions'
 
 const KIND_ICON: Record<PlanSourceKind, IconName> = { list: 'inbox', project: 'folder', label: 'tag', view: 'filter' }
 const LIST_ICON: Record<string, IconName> = { inbox: 'inbox', nodate: 'calendar-days', overdue: 'hourglass', [SECTORS_SOURCE]: 'calendar-range' }
@@ -21,29 +22,9 @@ const iconOf = (s: PlanSource): IconName => (s.kind === 'list' ? LIST_ICON[s.key
 
 export const PLAN_PANEL = 'calendar-plan'
 
-export interface PlanActions {
-  onPointerDown: (e: React.PointerEvent, id: string) => void
-  onPlace: (id: string) => void
-  onOpen: (id: string) => void
-  /** A tap on a list task where the list covers the calendar (plan-list-tap-to-place D1); absent elsewhere. */
-  onTap?: (id: string) => void
-  /** Escape while a task from the list is being placed: cancel the placement, not the list (GitHub issue 352). */
-  onEscape?: () => boolean
-}
-
-/**
- * The calendar view on screen registers its actions while mounted, so the open list
- * keeps working when the user switches Day, Week, Month or Plan (GitHub issue 350): the
- * panel outlives the view that opened it.
- */
-let mounted: React.RefObject<PlanActions> | null = null
-export function usePlanActions(actions: React.RefObject<PlanActions>): void {
-  useEffect(() => {
-    mounted = actions
-    return () => { if (mounted === actions) mounted = null }
-  }, [actions])
-}
-const current = (): PlanActions | null => mounted?.current ?? null
+export type { PlanActions } from './planActions'
+export { usePlanActions } from './planActions'
+const current = calendarPlanActions
 
 /**
  * The calendar's half of the page the list draws into where the list and the grid share
