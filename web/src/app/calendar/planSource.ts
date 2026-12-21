@@ -73,7 +73,7 @@ export function resolveSource(key: string, sources: readonly PlanSource[]): Plan
  * order), at most `PLAN_LIST_LIMIT`. Completed, deleted and archived-project tasks never
  * appear, whatever a view's options say; nor does a task `keep` refuses.
  */
-export function planSourceTasks(source: PlanSource, d: PlanSourceData & { tasks: readonly Task[]; today: string; ctx?: ViewContext }, keep?: (task: Task) => boolean): Task[] {
+export function planSourceTasks(source: PlanSource, d: PlanSourceData & { tasks: readonly Task[]; today: string; ctx?: ViewContext; activities?: readonly Task[] }, keep?: (task: Task) => boolean): Task[] {
   const archived = archivedIds(d.projects)
   // `keep` (a goal plan's own rule) applies before the limit, so a full source still offers what it may take.
   const usable = (task: Task) => !task.completed_at && !task.deleted_at && listed(task, archived) && (!keep || keep(task))
@@ -82,7 +82,7 @@ export function planSourceTasks(source: PlanSource, d: PlanSourceData & { tasks:
     const r = view && d.ctx ? runView(view, d.ctx) : null
     return r?.ok ? r.tasks.filter(usable).slice(0, PLAN_LIST_LIMIT) : []
   }
-  if (source.key === ACTIVITIES_SOURCE) return d.tasks.filter(isListedActivity).sort((a, b) => a.title.localeCompare(b.title)).slice(0, PLAN_LIST_LIMIT)
+  if (source.key === ACTIVITIES_SOURCE) return [...(d.activities ?? d.tasks.filter(isListedActivity))].sort((a, b) => a.title.localeCompare(b.title)).slice(0, PLAN_LIST_LIMIT)
   const open = d.tasks.filter(usable)
   let out: Task[]
   if (source.key === 'nodate') out = open.filter((task) => !task.due)

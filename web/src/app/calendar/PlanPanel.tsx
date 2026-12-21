@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { formatShort, formatTime } from '../../lib/dates'
 import { clockOf, frameSourceRequest, frameTarget } from '../../lib/frames'
 import { t } from '../../lib/i18n'
-import { useLabels } from '../../lib/localData'
+import { useActivityMap, useLabels } from '../../lib/localData'
 import { Button, ComboboxPanel, EmptyState, hueFor, Icon, Kbd, Popover, useMediaQuery, type IconName } from '../../ui'
 import { closePanel, openPanel, panelOccupant, panelPage, SPLIT_QUERY, usePanelOccupantKey, watchPanelTaskId } from '../panel'
 import { PanelFrame } from '../PanelFrame'
@@ -145,7 +145,9 @@ export function PlanPanel() {
   const sectors = useTimeSectors()
   const sources = useMemo(() => planSources({ projects, labels, views }, { sectors }), [projects, labels, views, sectors])
   const chosen = resolveSource(source, sources)
-  const list = useMemo(() => planSourceTasks(chosen, { projects, labels, views, tasks, today: ctx.today, ctx }), [chosen, projects, labels, views, tasks, ctx])
+  // Activities are the account's: the list offers them from every workspace (fork: plan-activities).
+  const activityMap = useActivityMap()
+  const list = useMemo(() => planSourceTasks(chosen, { projects, labels, views, tasks, today: ctx.today, ctx, activities: [...activityMap.values()] }), [chosen, projects, labels, views, tasks, ctx, activityMap])
   const group: Record<PlanSourceKind, string> = { list: t('Lists'), project: t('Projects'), label: t('Labels'), view: t('Saved views') }
   // Plan from this frame (calendar-frames D4): the frame's source when it exists, the
   // current one otherwise; the frame's occurrence is the placement target while open.

@@ -20,6 +20,13 @@ describe('the & token and activities', () => {
     expect(matchActivityRef('swim', activities)).toBeNull()
   })
 
+  it('a name several members answer to stays ambiguous, not an activity', () => {
+    const team: MemberRef[] = [{ projectId: 'p-flat', id: 'u-sam', name: 'Sam Lee' }, { projectId: 'p-flat', id: 'u-samira', name: 'Samira Haddad' }]
+    const r = parse('Book the boat #Flat &sa', ctx({ members: team, activities: [{ id: 'a-sail', name: 'Sailing' }] }))
+    expect(r.activityId).toBeNull()
+    expect(r.unmatched.map((u) => u.reason)).toEqual(['ambiguous'])
+  })
+
   it('sets the activity, out of the title, like + sets the estimate', async () => {
     const r = parse('Run by the river &morning +45m tomorrow', ctx())
     expect(r.title).toBe('Run by the river')

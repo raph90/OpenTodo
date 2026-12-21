@@ -29,9 +29,9 @@ export function commitActivityDrop(dragId: string, target: DropTarget, hhmm: (mi
  * The task a drag or a placement shows for `id`: the task itself, or for an activity from the list
  * the activity as an undated task under its drag id, so the ghost, the label and the tap bar name it.
  */
-export function viewTaskOf(id: string, tasks: ReadonlyMap<string, Task>, raw: ReadonlyMap<string, Task>): Task | undefined {
+export function viewTaskOf(id: string, tasks: ReadonlyMap<string, Task>, activities: ReadonlyMap<string, Task>): Task | undefined {
   const own = tasks.get(id)
   if (own) return own
-  const activity = raw.get(activityOfDrag(id) ?? '')
+  const activity = activities.get(activityOfDrag(id) ?? '')
   return activity && { ...activity, id, due: null }
 }

@@ -17,7 +17,7 @@ import { CalendarsToggle } from './calendar/CalendarsToggle'
 import { addDaysISO, dueFromView, formatDate, formatShort, viewedTask } from '../lib/dates'
 import { formatMinutes } from '../lib/duration'
 import { getTask, readGridPrefs, useCalendarShowCompleted, useGridPrefs, useLiveProjects } from '../lib/liveData'
-import { saveGridPrefs } from '../lib/localData'
+import { saveGridPrefs, useActivityMap } from '../lib/localData'
 import type { CalendarSubscription, EventCommand, Task } from '../lib/types'
 import { isEventDrag, useCalendarDrag, type DragState, type DropTarget } from './calendarDrag'
 import { useCalendarEvents } from './calendar/eventActions'
@@ -142,7 +142,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // are converted here and edits are converted back with dueFromView.
   const zone = useViewerZone()
   const allTasks = useMemo(() => rawTasks.map((tk) => viewedTask(tk, zone)), [rawTasks, zone])
-  const rawMap = useMemo(() => new Map(rawTasks.map((item) => [item.id, item])), [rawTasks])
+  const rawMap = useMemo(() => new Map(rawTasks.map((item) => [item.id, item])), [rawTasks]), activityMap = useActivityMap()
   const taskMap = useMemo(() => new Map(allTasks.map((task) => [task.id, task])), [allTasks])
   const chrome = useCalendarChrome(allTasks, projects, { projections: true }) // Colour by, the filter, the project scope, adding with the pointer (calendar-clarity)
   const shown = useMemo(() => calendarTasks(allTasks, projects, dates[0], dates[dates.length - 1], showCompleted), [allTasks, projects, dates, showCompleted])
@@ -278,14 +278,14 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     ? formatDate(anchor, 'heading', resolved)
     : `${formatShort(dates[0])} – ${formatShort(dates[dates.length - 1])}`
   const projected = drag && projections.find((p) => p.habit && p.id === drag.taskId)
-  const dragTask = drag ? viewTaskOf(projected?.seriesId ?? drag.taskId, taskMap, rawMap) : undefined
+  const dragTask = drag ? viewTaskOf(projected?.seriesId ?? drag.taskId, taskMap, activityMap) : undefined
   const dragSlot = drag ? slotIndex.get(drag.taskId) : undefined
   // Placing over a slot: Shift+Enter adds the task to it (calendar-slots D7).
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
   /** New slot (calendar-slots "Create slots"): the focused day, the next free quarter hour, 30 minutes. */
   const newSlotHere = () => act(newSlotFor({ selectedDate: selectedId ? (selectedPlacement?.date ?? taskMap.get(selectedId)?.due?.date ?? slotIndex.get(selectedId)?.slot.date) : null,
     dates, days, today, nowMinutes, startHour: prefs.startHour, zone }))
-  const placingTask = placing ? viewTaskOf(placing.taskId, taskMap, rawMap) : undefined
+  const placingTask = placing ? viewTaskOf(placing.taskId, taskMap, activityMap) : undefined
 
   // `s` on a task in the planning list (GitHub issue 352): the grid takes the keys
   // (arrows move the ghost, Enter places, Esc cancels), then focus goes back to the list:
@@ -293,7 +293,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   planActions.current = {
     onPointerDown: (e, id) => dragStart(e, { taskId: id, kind: 'move' }),
     onPlace: (id) => {
-      const task = viewTaskOf(id, taskMap, rawMap) // an activity is placed as a new task (fork: plan-activities)
+      const task = viewTaskOf(id, taskMap, activityMap) // an activity is placed as a new task (fork: plan-activities)
       if (!task || task.completed_at || previewing) return
       const row = document.querySelector(`[data-tray-task="${activityOfDrag(id) ?? id}"]`)?.closest('li')
       const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('[data-tray-task]')?.dataset.trayTask ?? null

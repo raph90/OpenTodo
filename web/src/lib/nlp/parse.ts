@@ -207,7 +207,8 @@ function resolveAssignee(people: readonly { q: string; span: Span }[], target: s
   for (const p of people) {
     const m = matchMember(p.q, target, members)
     if (m && 'member' in m) { assignee ??= { member: m.member, span: p.span }; continue }
-    const a: ActivityRef | null = activity ? null : matchActivityRef(p.q, activities)
+    // A name several members answer to stays ambiguous: it never falls through to an activity.
+    const a: ActivityRef | null = activity || (m && m.reason === 'ambiguous') ? null : matchActivityRef(p.q, activities)
     if (a) activity = { ref: a, span: p.span }
     else if (m) unmatched.push({ span: p.span, ...m, of: 'member' })
   }
