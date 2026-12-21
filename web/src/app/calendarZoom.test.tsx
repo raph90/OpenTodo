@@ -478,6 +478,16 @@ describe('zooming the time grid', () => {
     await r.unmount()
   })
 
+  it('zoomed in, a short block is drawn its own length, not the 25 minutes of the least zoom', async () => {
+    await setMeta(GRID_PREFS_META_KEY, { hourHeight: 144 })
+    const id = await createTask({ title: 'Pick up the bag', due: { date: DATE, time: '12:30' }, estimate_minutes: 15 })
+    const r = await render(<CalendarView mode="day" date={DATE} />)
+    await waitFor(() => hourPx(r.container) === 144 && r.container.querySelector(`[data-block="${id}"]`) !== null, 'the block')
+    // 2.4 px a minute: 15 minutes are 36 px, where the old 25-minute floor drew 60.
+    expect(r.container.querySelector<HTMLElement>(`[data-block="${id}"]`)!.style.height).toBe('36px')
+    await r.unmount()
+  })
+
   it('Zoom in and Zoom out in the ⋯ menu, without a gesture', async () => {
     const r = await render(<CalendarView mode="day" date={DATE} />)
     await waitFor(() => !!r.container.querySelector('[data-page-header] button[aria-label="More actions"]') && r.container.querySelectorAll('[data-hour-label]').length > 1, 'the page header')
