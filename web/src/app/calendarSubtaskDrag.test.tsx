@@ -87,6 +87,27 @@ describe('subtasks of a task beside the calendar', () => {
     await r.unmount()
   })
 
+  it('narrowed below 48 rem, the panel is a sheet over an inert calendar: subtasks stop dragging', async () => {
+    let width = 1280
+    const changes = new Set<() => void>()
+    window.matchMedia = ((q: string) => ({
+      get matches() { return /pointer:\s*fine/.test(q) ? true : /pointer:\s*coarse/.test(q) ? false : /min-height/.test(q) ? true : /max-width/.test(q) ? false : minWidthPx(q) <= width },
+      media: q, onchange: null, addEventListener(_: string, f: () => void) { changes.add(f) }, removeEventListener(_: string, f: () => void) { changes.delete(f) }, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    await setTaskOpen('panel')
+    history.replaceState(null, '', `/day/${DAY}`)
+    const parent = await createTask({ title: 'Move flat', due: { date: DAY, time: '09:00' }, estimate_minutes: 30 })
+    const sub = await createTask({ title: 'Book the van', parent_id: parent, estimate_minutes: 15 })
+    const r = await render(<><CalendarView mode="day" /><PanelHost user={{ id: 'me' }} /></>)
+    await waitFor(() => !!r.container.querySelector(`[data-block="${parent}"]`), 'the grid')
+    await act(async () => { openTaskPanel(parent) })
+    const handle = () => document.querySelector(`[data-subtask-row="${sub}"] [data-drag-id="subtask-to-calendar"]`)
+    await waitFor(() => !!handle(), 'the subtask drags beside the calendar')
+    await act(async () => { width = 700; for (const f of [...changes]) f() })
+    await waitFor(() => !!document.querySelector(`[data-detail-variant="panel"] [data-subtask-row="${sub}"]`) && !handle(), 'the sheet: no drag')
+    await r.unmount()
+  })
+
   for (const [name, View, cell] of [['Month', () => <MonthView date={DAY} />, 'data-month-day'], ['Plan', () => <PlanView date={DAY} />, 'data-plan-day']] as const) {
     it(`${name}: a subtask dropped on a day is due then, and the panel stays on the parent`, async () => {
       await setTaskOpen('panel')
