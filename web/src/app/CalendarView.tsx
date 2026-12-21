@@ -253,7 +253,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
 
   useCalendarKeys({
     mode, span, anchor, today, nowMinutes, prefs, days, order, taskMap, selectedId, selectedPlacement, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(),
-    placing, setPlacing, expanded, setExpanded, commit, startPlacing, goTo, follow, slots: slotIndex, events, commitEvent,
+    placing, setPlacing, expanded, setExpanded, commit, startPlacing, goTo, follow, slots: show.slots ? slotIndex : undefined, events, commitEvent,
     replan: previewing ? { apply: rp.apply, cancel: rp.cancel } : null,
     // `q` adds on the focused day without a time (calendar-clarity D2).
     onQuickAdd: (d) => chrome.add.add({ date: d }),

@@ -105,6 +105,22 @@ describe('a slot on the grid', () => {
     await r.unmount()
   })
 
+  it('a selected slot hidden by the Show menu does not move with the arrows (fork: calendar-show-filter)', async () => {
+    const { calendarHidden } = await import('../lib/calendarShow')
+    const { id } = await slotWith(1)
+    const r = await render(<Calendar />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    const header = q(`[data-slot="${id}"] [data-slot-name]`)!.parentElement!
+    await click(header)
+    await waitFor(() => q(`[data-slot="${id}"]`)!.className.includes('ring-accent'), 'selected')
+    await act(async () => { calendarHidden.set(new Set(['slots'])) })
+    await waitFor(() => !q(`[data-slot="${id}"]`), 'hidden')
+    await key(q('[data-calendar-scroller]')!, 'ArrowDown')
+    await key(q('[data-calendar-scroller]')!, 'ArrowDown')
+    expect((await db.slots.get(id))?.start).toBe('16:00')
+    await r.unmount()
+  })
+
   it('"Complete from the grid with the keyboard": arrows move between rows, Space completes, Enter opens', async () => {
     const { ids } = await slotWith(10)
     const r = await render(<Calendar />)
