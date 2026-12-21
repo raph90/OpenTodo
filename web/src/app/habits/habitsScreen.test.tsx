@@ -128,6 +128,21 @@ describe('the Habits screen', () => {
     await r.unmount()
   })
 
+  it("a habit checked in by an activity logged here with its chip stays in place (fork: habits-synced-settle)", async () => {
+    const { createActivity } = await import('../../lib/activityActions')
+    const { mutateMany } = await import('../../lib/ops')
+    const walk = await habit('Walk', 'every day', '2026-11-11')
+    await habit('Read', 'every day', '2026-11-11')
+    const steps = await createActivity({ title: 'Steps', serving: 1, unit: '' })
+    await mutateMany([{ entity: 'effect', entityId: 'link', patch: { source_kind: 'habit', source_id: walk, target_kind: 'activity', target_id: steps, trigger: 'check_in', created_at: 1 } }])
+    const r = await render(<HabitsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`) && !!document.querySelector('[data-activity-log]'), 'the rows and the chip')
+    await click(document.querySelector<HTMLElement>('[data-activity-log]')!)
+    await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"] [data-check-in][data-kept]`), 'kept by the activity')
+    expect(document.querySelector('[data-habit-group="done"]')).toBeNull()
+    await r.unmount()
+  })
+
   it('a habit whose earlier day was set here still moves when today is kept on another device', async () => {
     const walk = await habit('Walk', 'every day', '2026-11-11')
     await habit('Read', 'every day', '2026-11-11')
