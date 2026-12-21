@@ -62,6 +62,10 @@ type Fetcher struct {
 	now     func() time.Time
 }
 
+// SetClock sets the clock the stored window is read from (the server's, so a
+// test that freezes time keeps its fixtures inside the window).
+func (f *Fetcher) SetClock(now func() time.Time) { f.now = now }
+
 // NewFetcher builds a fetcher on the shared outbound policy: the private-network
 // rule of webhooks (allowPrivate), three checked redirects, a 20 s timeout.
 func NewFetcher(allowPrivate func(context.Context) bool, version string) *Fetcher {
