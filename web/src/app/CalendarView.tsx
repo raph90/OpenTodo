@@ -187,7 +187,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   /** The planning-list task being placed with the keys, to give focus back to the list after. */
   const placeFrom = useRef<PlaceFrom | null>(null), fromPanel = useRef<string | null>(null)
   const commit = useCallback((taskId: string, target: DropTarget) => {
-    if (commitActivityDrop(taskId, target, toHHMM, { onDone: setSelectedId })) return // fork: plan-activities
+    if (commitActivityDrop(taskId, target, toHHMM, { onDone: setSelectedId })) { if (placeFrom.current?.id === taskId) placeFrom.current.placed = true; return } // fork: plan-activities; focus moves on to the next row
     const task = taskMap.get(taskId); if (task?.completed_at) return
     const stored = rawMap.get(taskId)?.due
     // Slots (calendar-slots D3, D5): a slot moved or resized, a task dropped on one, a row dragged out.

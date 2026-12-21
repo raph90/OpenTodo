@@ -77,4 +77,21 @@ describe('& in quick add', () => {
     expect(input.value).not.toContain('&Alex')
     await r.unmount()
   })
+
+  it('an &name sent before the activities are read still links the activity', async () => {
+    await createActivity({ title: 'Walk', unit: '', serving: 1 })
+    const added: Record<string, unknown>[] = []
+    const r = await render(<QuickAdd placeholder="Add a task" projects={projects} projectId="p-home" onAdd={async (i) => { added.push(i as never) }} />)
+    const input = r.container.querySelector('textarea')!
+    // Typed and sent in one go: the field has not read the activities yet.
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Exercise &walk')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      r.container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await waitFor(() => added.length === 1, 'the add')
+    expect(added[0]).toMatchObject({ title: 'Exercise' })
+    expect(added[0]).toHaveProperty('activity_id')
+    await r.unmount()
+  })
 })

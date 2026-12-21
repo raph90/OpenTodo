@@ -89,6 +89,14 @@ function parseLine(value: string, ctx: Omit<ParseContext, 'dismissed'> | null, d
   return { parsed: parse(value, { ...ctx, dismissed: refuse.reduce(dismissChip, dismissed) }), refused: true }
 }
 
+/** The parse to save: an `&name` sent before the field read the activities (a fast paste) is read again with them (fork: plan-activities). */
+async function withActivities(parsed: Parsed, value: string, ctx: Omit<ParseContext, 'dismissed'> | null, dismissed: Span[], logDone: boolean): Promise<Parsed> {
+  if (!parsed || !ctx || !value.includes('&') || ctx.activities?.length) return parsed
+  const activities = await activityRefs()
+  return activities.length ? parseLine(value, { ...ctx, activities }, dismissed, logDone).parsed ?? parsed : parsed
+}
+type Parsed = ReturnType<typeof parseLine>['parsed']
+
 /** Quick add in a list: the understood chips and the title as it will be saved. */
 function LinePreview({ title, emptyTitle, ...chips }: ParseChipsProps & { title?: string; emptyTitle: boolean }) {
   return (
@@ -321,7 +329,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   async function add(open: boolean, title?: string) { // `title`: a picked ticked item (reusable-suggest) in place of the typed title, tokens kept
     const line = value.trim()
     if (!line || (parsed && !parsed.title && !title)) return // only attributes typed so far; wait for a title
-    const snapshot = parsed
+    const reading = withActivities(parsed, value, context(), dismissed, !!logDone) // an `&name` sent before the activities were read is read again with them
     const description = notesField.notes?.trim()
     const send = pasted.take() // the pasted files go with the task (quick-add-files D1)
     // Clear first so the next entry can be typed while labels are being created.
@@ -331,7 +339,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
     setHighlight(null)
     if (notesField.notes !== null) notesField.close()
     // Unknown @names become labels first (one op each), then the task references their ids.
-    const typed: QuickAddInput = snapshot ? await toTaskInput(snapshot, { labels, createLabel: createLabelByName }) : { title: line }
+    const snapshot = await reading, typed: QuickAddInput = snapshot ? await toTaskInput(snapshot, { labels, createLabel: createLabelByName }) : { title: line }
     const parsedInput = title ? { ...typed, title } : typed
     const input = description ? { ...parsedInput, description } : parsedInput
     await send(input, (i) => (open && onAddAndOpen ? onAddAndOpen(i) : onAdd(i)), () => { if (!valueRef.current) change(value) })

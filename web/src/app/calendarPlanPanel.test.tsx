@@ -188,6 +188,24 @@ describe('activities in the planning list', () => {
     await r.unmount()
   })
 
+  it('day: s and Enter on the first activity move focus on to the next one', async () => {
+    const { createActivity } = await import('../lib/activityActions')
+    const read = await createActivity({ title: 'Read', serving: 1, unit: '' })
+    const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
+    localStorage.setItem('opentodo.calendar.tray', 'activities')
+    const r = await render(<><Calendar /><PanelHost /></>)
+    await openPlanList()
+    const rows = () => [...planList()!.querySelectorAll<HTMLElement>('[data-tray-task]')].map((x) => x.dataset.trayTask)
+    await waitFor(() => rows().length === 2, 'both activities')
+    const first = rows()[0] === read ? read : walk, second = first === read ? walk : read
+    planList()!.querySelector<HTMLElement>(`[data-tray-task="${first}"]`)!.focus()
+    await key(document.activeElement!, 's')
+    await waitFor(() => header().textContent!.includes('Placing'), 'placing')
+    await key(document.activeElement!, 'Enter')
+    await waitFor(() => (document.activeElement as HTMLElement | null)?.dataset.trayTask === second, 'focus on the next activity')
+    await r.unmount()
+  })
+
   it('day: Escape after s on the second activity gives focus back to that activity', async () => {
     const { createActivity } = await import('../lib/activityActions')
     await createActivity({ title: 'Read', serving: 1, unit: '' })
