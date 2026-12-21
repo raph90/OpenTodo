@@ -12,6 +12,7 @@ import { uuid } from './ids'
 import { getDeviceId, mutateMany, planTask, trackingStops, type Change } from './ops'
 import { t } from './i18n'
 import { withTallyLock } from './tallyLock'
+import { touchHabit } from './habitTouched'
 import type { Effect, HabitTally, Task } from './types'
 
 export interface ActivityInput {
@@ -76,8 +77,19 @@ async function logActivityNow(id: string, how: AmountChange | undefined, opts: {
   const label = 'add' in change
     ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
     : t('{title}: {amount}', { title: activity.title, amount: amountText(plan.total, unit) })
-  if ('add' in change) plan.changes.push(...await checkLinkedHabits(id, opts.date ?? today, today, opts.now ?? Date.now(), ACTIVITY_CHECK_IN + plan.changes[0].entityId))
-  return applyChanges(plan.changes, label, { linksPlanned: true })
+  const settled = new Set<string>()
+  if ('add' in change) plan.changes.push(...await checkLinkedHabits(id, opts.date ?? today, today, opts.now ?? Date.now(), ACTIVITY_CHECK_IN + plan.changes[0].entityId, undefined, undefined, settled))
+  if ((opts.date ?? today) !== today) return applyChanges(plan.changes, label, { linksPlanned: true })
+  // A habit this checks in today was settled here: its open list keeps it in place (fork: habits-synced-settle).
+  const ends = [...settled].map(touchHabit)
+  try {
+    const r = await applyChanges(plan.changes, label, { linksPlanned: true })
+    for (const end of ends) end(!!r?.entry)
+    return r
+  } catch (err) {
+    for (const end of ends) end(false)
+    throw err
+  }
 }
 
 type EntryEdit = { date: string; amount: number; note: string }

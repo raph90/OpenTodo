@@ -113,7 +113,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   // that card stays, to take back or add a note to, until Today opens again (fork: habits-done-today).
   const opts = useHabitOptions()
   const strip = useMemo(() => stripHabits(tasks, today, opts).filter((h) => taskOn(h.task, 'habits')), [tasks, today, opts, taskOn])
-  const seen = useSeenOpen(useMemo(() => strip.filter((h) => !h.kept && !h.skipped).map((h) => h.task.id), [strip]))
+  const seen = useSeenOpen(useMemo(() => strip.filter((h) => !h.kept && !h.skipped).map((h) => h.task.id), [strip]), today)
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; rem: number }>({ width: 0, rem: 16 })
   // A narrow list is one deck (today-habit-deck D1): a habit kept, skipped or failed today stays in it, behind the ones due, until the day ends.
