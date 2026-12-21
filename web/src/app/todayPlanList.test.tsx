@@ -112,6 +112,31 @@ describe('where a task from the list lands on Today', () => {
     expect((await db.tasks.get(id))?.due?.date).toBe('2026-10-14')
   })
 
+  it('dropped on Any time, a task due today at 09:00 leaves Morning: its time goes in the same batch', async () => {
+    const { dropOnToday } = await import('./task-list/TodayPlanHost')
+    const id = await createTask({ title: 'Call Ana', due: { date: '2026-10-14', time: '09:00' } })
+    await dropOnToday(id, 'drop:part:none')
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2026-10-14' }, day_part: null, evening: false })
+    expect((await db.tasks.get(id))?.due?.time).toBeUndefined()
+  })
+
+  it('at 800 px, where the list covers Today, a tap plans the task', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: minWidthPx(q) <= 800, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    try {
+      const id = await createTask({ title: 'Renew passport' })
+      const r = await render(<><TaskListView route={{ view: 'today' }} /><PanelHost /></>)
+      await openList()
+      const row = () => planList()!.querySelector<HTMLElement>(`[data-tray-task="${id}"]`)
+      await waitFor(() => row() !== null, 'the Inbox task')
+      await click(row()!)
+      await waitFor(async () => (await db.tasks.get(id))?.due?.date === '2026-10-14', 'planned by a tap')
+      await r.unmount()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('a sidebar drop that writes nothing still says why', async () => {
     const { dropOnToday } = await import('./task-list/TodayPlanHost')
     const { bulkToast } = await import('./bulk/toastStore')

@@ -1,18 +1,18 @@
 // Plan from a list on Today (fork: today-plan-list): while Today is shown, the planning list's
 // tasks drag onto Today (or a part of the day's heading) to plan them for today, or are planned
-// with s or Enter (on a phone, with a tap); the list opens again when it was left open. Only
+// with s or Enter (with a tap where the list covers Today); the list opens again when it was left open. Only
 // tasks the person may edit move. Loaded lazily by Today.
 import { useMemo, useRef } from 'react'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
-import { openTaskPanel } from '../panel'
+import { openTaskPanel, SPLIT_QUERY } from '../panel'
 import { usePlanActions, usePlanPanel, type PlanActions } from '../calendar/PlanPanel'
 import { beginDrag } from '../../lib/dnd'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { getTask, useMembershipMap } from '../../lib/localData'
 import type { Task } from '../../lib/types'
 import { canEditTasks, roleOf } from '../../lib/sharing'
-import { DESKTOP_HEADER_QUERY, useMediaQuery } from '../../ui'
+import { useMediaQuery } from '../../ui'
 import type { DayPart } from '../../lib/dayParts'
 
 const PARTS = new Set(['morning', 'afternoon', 'evening', 'none'])
@@ -68,7 +68,8 @@ export default function TodayPlanHost() {
   const tasks = useLiveTasks()
   const memberMap = useMembershipMap()
   const byId = useMemo(() => new Map((tasks ?? []).map((task) => [task.id, task])), [tasks])
-  const phone = !useMediaQuery(DESKTOP_HEADER_QUERY)
+  // Where the list covers Today (below the split width, as tapPlace.tsx), a tap plans.
+  const covered = !useMediaQuery(SPLIT_QUERY)
   const may = (task: Task | undefined) => !!task && !task.completed_at && canEditTasks(roleOf(task.project_id, memberMap))
   const editable = (id: string) => may(byId.get(id))
   const place = (id: string) => {
@@ -90,8 +91,8 @@ export default function TodayPlanHost() {
     },
     onPlace: place,
     onOpen: (id) => openTaskPanel(id),
-    // On a phone the list covers Today: a tap plans the task for today.
-    onTap: phone ? place : undefined,
+    // Where the list covers Today: a tap plans the task for today.
+    onTap: covered ? place : undefined,
   }
   usePlanActions(actions)
   return null

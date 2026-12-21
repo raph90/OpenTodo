@@ -594,11 +594,14 @@ export async function todayPlanUndoable(ids: readonly string[], part?: DayPart |
   const { tasks, all } = await readTicked(ids)
   const changes = planDayDrop(tasks, today, today)
   if (part !== undefined) {
-    const fields = dayPartFields(part)
+    // A heading drop places as Do on does: a part and a time are exclusive, so a timed task
+    // dropped on Any time (or a part) leaves its time-inferred group.
     for (const task of tasks) {
       const own = changes.find((c) => c.entityId === task.id)
+      const due = (own?.patch as Partial<Task> | undefined)?.due ?? task.due
+      const fields = doOnPatch({ due }, { part }) ?? dayPartFields(part)
       if (own) own.patch = { ...own.patch, ...fields }
-      else if (dayPartOf(task) !== part) changes.push({ entity: 'task', entityId: task.id, patch: { ...fields } })
+      else if (dayPartOf(task) !== part || !!due?.time) changes.push({ entity: 'task', entityId: task.id, patch: { ...fields } })
     }
   }
   if (!changes.length) return { entry: null, label: '' }
