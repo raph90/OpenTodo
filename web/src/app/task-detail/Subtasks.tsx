@@ -45,6 +45,23 @@ export interface SubtasksProps {
   onOpen?: (id: string) => void
 }
 
+
+/**
+ * A floating task panel's scrim covers the calendar (touch tablets): while a subtask is dragged out
+ * of the panel, the scrim lets the drag find the grid below, until the press ends or is cancelled.
+ */
+function scrimThrough(): void {
+  const scrims = [...document.querySelectorAll<HTMLElement>('[data-panel-scrim]')]
+  if (!scrims.length) return
+  for (const el of scrims) el.style.pointerEvents = 'none'
+  const restore = () => {
+    for (const el of scrims) el.style.pointerEvents = ''
+    window.removeEventListener('pointerup', restore, true)
+    window.removeEventListener('pointercancel', restore, true)
+  }
+  window.addEventListener('pointerup', restore, true)
+  window.addEventListener('pointercancel', restore, true)
+}
 export function Subtasks({ task, items, progress, readOnly, boxed = false, add = true, onToggle, onOpen }: SubtasksProps) {
   // 32 px rows (44 px on a coarse pointer), no border, no background of their own.
   const row = `group flex min-h-8 items-center gap-2 rounded-control pointer-coarse:min-h-11 hover:bg-sunken dark:hover:bg-raised ${boxed ? 'mx-1 px-2' : 'px-1'}`
@@ -116,7 +133,7 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
             </button>
             {/* Beside a calendar, an open subtask drags onto a time as the planning list's tasks do. */}
             {onCalendar && !c.completed_at ? (
-              <span data-drag-id="subtask-to-calendar" className="flex min-w-0 flex-1 cursor-grab select-none" onPointerDown={(e) => calendarPlanActions()?.onPointerDown(e, c.id)}>
+              <span data-drag-id="subtask-to-calendar" className="flex min-w-0 flex-1 cursor-grab select-none" onPointerDown={(e) => { scrimThrough(); calendarPlanActions()?.onPointerDown(e, c.id) }}>
                 <button type="button" className={`min-w-0 flex-1 truncate cursor-grab text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
               {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
             </button>
