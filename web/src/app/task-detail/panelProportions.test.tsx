@@ -31,6 +31,27 @@ describe('panel proportions', () => {
     await unmount()
   })
 
+  it.each([
+    ['a short title, open', 'Paint', false],
+    ['a two-line title, open', 'Email cutting board company about the warped board and the replacement they promised', false],
+    ['a done task, no Start focus', 'Paint', true],
+  ])('%s: Start focus, the menu and Close stand in a box of the title\'s first line, as the checkbox does', async (_, title, done) => {
+    const id = await createTask({ title })
+    if (done) await db.tasks.update(id, { completed_at: Date.now() })
+    const { container, unmount } = await open(id)
+    await waitFor(() => !!container.querySelector('[data-overlay-close]'))
+    const box = container.querySelector('[data-panel-actions]')!
+    expect(box.className).toMatch(/\bh-6\b/)
+    expect(box.className).toContain('self-start')
+    expect(box.className).toContain('items-center')
+    // Every header button is inside it, so none hangs from the top of the row below the line's centre.
+    const buttons = [...box.parentElement!.querySelectorAll(':scope > button, :scope > [data-panel-focus]')]
+    expect(buttons).toEqual([])
+    expect(box.querySelector('[data-overlay-close]')).not.toBeNull()
+    expect(!!box.querySelector('[data-panel-focus]')).toBe(!done)
+    await unmount()
+  })
+
   it('Touch: the circle\'s 44 px target starts at the top of the title\'s first line, the circle stays centred on that line (phone-task-page-targets)', async () => {
     const id = await createTask({ title: 'Paint' })
     const { container, unmount } = await open(id)
