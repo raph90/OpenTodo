@@ -41,8 +41,10 @@ describe('hidden slots', () => {
     const slot = await createSlot({ title: 'Admin', date: DAY, start: '13:00', minutes: 60 })
     const held = await createTask({ title: 'File receipts', due: { date: DAY, time: '13:00' }, estimate_minutes: 15 })
     await addTaskToSlot(slot.id, held)
-    const task = (await db.tasks.get(held))!
-    const taskMap = new Map<string, Task>([[held, task]])
+    // A task without an estimate: the slot covers its time, hidden or not.
+    const loose = await createTask({ title: 'Sort post', due: { date: DAY, time: '13:00' } })
+    await addTaskToSlot(slot.id, loose)
+    const taskMap = new Map<string, Task>([[held, (await db.tasks.get(held))!], [loose, (await db.tasks.get(loose))!]])
     for (const hidden of ['tasks', 'slots']) {
       const show = calendarShow(parseHidden(hidden), () => undefined)
       let index: ReturnType<typeof useSlotIndex> | null = null
@@ -55,12 +57,12 @@ describe('hidden slots', () => {
       const r = await render(<Index />)
       await waitFor(() => (index?.slotIndex.size ?? 0) === 1, `the index with ${hidden} hidden`)
       // Drawn without the task (or the slot), but a move of the slot takes the task along, and the task still knows its slot.
-      expect(index!.slotIndex.get(`slot:${slot.id}`)!.open.map((x) => x.id)).toEqual([held])
+      expect(index!.slotIndex.get(`slot:${slot.id}`)!.open.map((x) => x.id).sort()).toEqual([held, loose].sort())
       expect(index!.heldBy.get(held)?.slot.id).toBe(slot.id)
       expect((views!.slotViews.get(DAY) ?? []).flatMap((v) => v.open)).toEqual([])
       // The day still counts the whole hour the slot reserves.
       const [day] = withSlotLoad([{ date: DAY, slots: new Map() } as never], views!.allSlots)
-      expect(day.slotLoad).toEqual({ extra: 45, covered: 0 })
+      expect(day.slotLoad).toEqual({ extra: 45, covered: 1 })
       await r.unmount()
     }
   })
