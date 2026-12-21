@@ -206,3 +206,35 @@ describe('useConfirm', () => {
     await r.unmount()
   })
 })
+
+describe('a submenu', () => {
+  const subGroups = (calls: string[]): ActionGroup[] => [{ items: [
+    { kind: 'submenu', id: 'date', label: 'Date', icon: 'calendar-days', items: [
+      { kind: 'action', id: 'tomorrow', label: 'Tomorrow', icon: 'calendar-days', onSelect: () => { calls.push('tomorrow') } },
+    ] },
+  ] }]
+
+  it('a choice in it closes the whole menu, not only the submenu', async () => {
+    const calls: string[] = []
+    const r = await render(<ActionMenu label="Menu for thing" groups={subGroups(calls)} />)
+    await click(r.container.querySelector('button')!)
+    await waitFor(() => items().length > 0, 'the open menu')
+    await click(items().find((i) => i.textContent?.includes('Date'))!)
+    await waitFor(() => items().some((i) => i.textContent?.includes('Tomorrow')), 'the submenu')
+    await click(items().find((i) => i.textContent?.includes('Tomorrow'))!)
+    expect(calls).toEqual(['tomorrow'])
+    await waitFor(() => items().length === 0, 'the menu closed')
+    await r.unmount()
+  })
+
+  it('Escape in it goes back to the items', async () => {
+    const r = await render(<ActionMenu label="Menu for thing" groups={subGroups([])} />)
+    await click(r.container.querySelector('button')!)
+    await waitFor(() => items().length > 0, 'the open menu')
+    await click(items().find((i) => i.textContent?.includes('Date'))!)
+    await waitFor(() => items().some((i) => i.textContent?.includes('Tomorrow')), 'the submenu')
+    await key(document.activeElement ?? document, 'Escape')
+    await waitFor(() => items().some((i) => i.textContent?.includes('Date')) && !items().some((i) => i.textContent?.includes('Tomorrow')), 'back to the items')
+    await r.unmount()
+  })
+})
