@@ -2,6 +2,7 @@
 // A task's effects on its page (fork: task-effects): the Add menu offers Activity and Stat,
 // the Effects line names what completing the task moves, and a part opens its editor.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { describe, expect, it } from 'vitest'
 import { createActivity } from '../../lib/activityActions'
 import { db } from '../../lib/db'
@@ -178,6 +179,39 @@ describe('effects on the task page', () => {
     await key(document.activeElement ?? document.body, 'Escape')
     await waitFor(() => !dialog('effects'), 'closed')
     await waitFor(() => document.activeElement === document.querySelector('[data-add-property] button[aria-haspopup]'), 'focus on Add')
+    await view.unmount()
+  })
+
+  it('a points edit saves on blur and on Enter, the Effects line follows, and zero or text puts the points back', async () => {
+    await setGoalsOn(true)
+    const energy = await createStat({ title: 'Energy' })
+    const id = await createTask({ title: 'Walk' })
+    await mutateMany([{ entity: 'effect', entityId: 'e7', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 5, cap: null, position: 1, created_at: 1, deleted_at: null } }])
+    const view = await open(id)
+    await waitFor(() => !!line(), 'the line')
+    await click(line()!.querySelector<HTMLElement>('[data-part-id], button')!)
+    const points = () => dialog('effects')?.querySelector<HTMLInputElement>('[data-task-stat-points="e7"]') ?? null
+    await waitFor(() => !!points(), 'the points field')
+    const amount = async () => (await db.effects.get('e7'))?.amount
+    // Blur saves.
+    points()!.focus()
+    await type(points()!, '-2')
+    await act(async () => { points()!.blur() })
+    await waitFor(async () => (await amount()) === -2, 'saved on blur')
+    await waitFor(() => visibleText(line()!).includes('−2 Energy') || visibleText(line()!).includes('-2 Energy'), 'the line follows')
+    // Enter saves.
+    points()!.focus()
+    await type(points()!, '7')
+    await key(points()!, 'Enter')
+    await waitFor(async () => (await amount()) === 7, 'saved on Enter')
+    // Zero and text are not points: the field shows the saved points again.
+    for (const bad of ['0', 'abc']) {
+      await type(points()!, bad)
+      await key(points()!, 'Enter')
+      await flush()
+      expect(points()!.value).toBe('7')
+      expect(await amount()).toBe(7)
+    }
     await view.unmount()
   })
 
