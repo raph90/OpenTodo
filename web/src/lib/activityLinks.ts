@@ -172,7 +172,8 @@ export function reviewedCheckIns(changes: ProposedChange[]): CheckInDays {
 
 export type TaskScope = (task: Task) => boolean
 
-export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), allowed?: TaskScope) {
+/** `settled`, when given, collects the habits this settles. */
+export async function checkLinkedHabits(activity: string, date: string, today: string, now: number, device: string, seen = new Set<string>(), allowed?: TaskScope, settled?: Set<string>) {
   const changes: Change[] = []
   for (const id of await checkInTargets(activity)) {
     if (seen.has(id)) continue
@@ -191,6 +192,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
     const kept = done(rows.find((r) => r.id === day))
     const goal = habitGoal(series)
     if (kept && (!goal || !device.startsWith(ACTIVITY_CHECK_IN))) continue
+    const before = changes.length
     if (goal) {
       const tallies = await db.habitTallies.where('series_id').anyOf(rows.filter((r) => !r.series_id).map((r) => r.id)).toArray()
       const plan = planAmount(series, rows, tallies, date, { exact: goal }, device, now, today)
@@ -206,6 +208,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
         }
       }
     }
+    if (changes.length > before) settled?.add(id)
   }
   return changes
 }
