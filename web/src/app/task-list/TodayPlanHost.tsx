@@ -1,12 +1,18 @@
 // Plan from a list on Today (fork: today-plan-list): while Today is shown, the planning list's
 // tasks drag onto Today (or a part of the day's heading) to plan them for today, or are planned
-// with s or Enter; the list opens again when it was left open. Loaded lazily by Today.
-import { useRef } from 'react'
+// with s or Enter (on a phone, with a tap); the list opens again when it was left open. Only
+// tasks the person may edit move. Loaded lazily by Today.
+import { useMemo, useRef } from 'react'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { openTaskPanel } from '../panel'
 import { usePlanActions, usePlanPanel, type PlanActions } from '../calendar/PlanPanel'
 import { beginDrag } from '../../lib/dnd'
+import { useLiveTasks } from '../../lib/liveTasks'
+import { getTask, useMembershipMap } from '../../lib/localData'
+import type { Task } from '../../lib/types'
+import { canEditTasks, roleOf } from '../../lib/sharing'
+import { DESKTOP_HEADER_QUERY, useMediaQuery } from '../../ui'
 import type { DayPart } from '../../lib/dayParts'
 
 const PARTS = new Set(['morning', 'afternoon', 'evening', 'none'])
@@ -18,25 +24,52 @@ export async function planToday(id: string, part?: DayPart | null): Promise<void
   if (r.entry || r.label) showUndoToast(r.label, r.entry?.id ?? null)
 }
 
-/** Where a drag from the list landed: a part heading, another target of the page or sidebar, or Today itself. */
+/**
+ * Where a drag from the list landed: a part heading, a group of Today, or another task target
+ * (the sidebar's projects, labels and Inbox, whose rows offer one only to those who may add).
+ * Any other target is not Today: nothing happens.
+ */
 export async function dropOnToday(id: string, key: string): Promise<void> {
   if (key.startsWith('drop:part:')) {
     const part = key.slice('drop:part:'.length)
     if (PARTS.has(part)) return planToday(id, part === 'none' ? null : part as DayPart)
   }
-  if (key.startsWith('drop:') && key !== 'drop:today') {
+  if (key === 'drop:today' || key.startsWith('today-group:')) return planToday(id)
+  if (key.startsWith('drop:')) {
     const { dropUndoable } = await import('../../lib/undoActions')
     const r = await dropUndoable(key.slice('drop:'.length), [id])
     if (r?.entry) showUndoToast(r.label, r.entry.id)
-    return
   }
-  return planToday(id)
+}
+
+/** After a task left the list, focus the one beside it (or the list's first), so s plans the next. */
+function focusAfter(id: string): () => void {
+  const list = () => document.querySelector('[data-panel-frame="calendar-plan"]')
+  const row = list()?.querySelector(`[data-tray-task="${id}"]`)?.closest('li')
+  const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('[data-tray-task]')?.dataset.trayTask ?? null
+  return () => requestAnimationFrame(() => {
+    const at = (key: string | null) => (key ? list()?.querySelector<HTMLElement>(`[data-tray-task="${key}"]`) : null)
+    ;(at(next) ?? at(id) ?? list()?.querySelector<HTMLElement>('[data-tray-task]'))?.focus({ preventScroll: true })
+  })
 }
 
 export default function TodayPlanHost() {
   usePlanPanel()
-  const actions = useRef<PlanActions>({
+  const tasks = useLiveTasks()
+  const memberMap = useMembershipMap()
+  const byId = useMemo(() => new Map((tasks ?? []).map((task) => [task.id, task])), [tasks])
+  const phone = !useMediaQuery(DESKTOP_HEADER_QUERY)
+  const may = (task: Task | undefined) => !!task && !task.completed_at && canEditTasks(roleOf(task.project_id, memberMap))
+  const editable = (id: string) => may(byId.get(id))
+  const place = (id: string) => {
+    const back = focusAfter(id)
+    // Read the task when the live list has not caught up yet, so an early s still plans it.
+    act((async () => { if (may(byId.get(id) ?? await getTask(id))) await planToday(id).then(back) })())
+  }
+  const actions = useRef<PlanActions>({ onPointerDown: () => {}, onPlace: () => {}, onOpen: () => {} })
+  actions.current = {
     onPointerDown: (e, id) => {
+      if (!editable(id)) return
       beginDrag(e, {
         label: (e.currentTarget as HTMLElement | null)?.textContent ?? '',
         taskDrops: true,
@@ -45,9 +78,11 @@ export default function TodayPlanHost() {
         onMiss: (x, y) => { if (document.elementFromPoint?.(x, y)?.closest('[data-main-scroller]')) act(planToday(id)) },
       })
     },
-    onPlace: (id) => act(planToday(id)),
+    onPlace: place,
     onOpen: (id) => openTaskPanel(id),
-  })
+    // On a phone the list covers Today: a tap plans the task for today.
+    onTap: phone ? place : undefined,
+  }
   usePlanActions(actions)
   return null
 }

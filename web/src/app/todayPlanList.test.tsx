@@ -30,6 +30,13 @@ afterEach(() => {
 })
 
 const planList = () => document.querySelector('[data-panel-frame="calendar-plan"]')
+async function openList() {
+  await waitFor(() => !!document.querySelector('[data-page-header] button[aria-label="More actions"]'), 'the page header')
+  await click(document.querySelector<HTMLElement>('[data-page-header] button[aria-label="More actions"]')!)
+  await waitFor(() => !!document.querySelector('[data-today-plan]'), "Today's menu")
+  await click(document.querySelector<HTMLElement>('[data-today-plan]')!)
+  await waitFor(() => planList() !== null, 'the planning list')
+}
 
 describe('Plan from a list on Today', () => {
   it("opens from Today's menu and plans a task for today with s", async () => {
@@ -46,5 +53,30 @@ describe('Plan from a list on Today', () => {
     await key(row()!, 's')
     await waitFor(async () => (await db.tasks.get(id))?.due?.date === '2026-10-14', 'planned for today')
     await r.unmount()
+  })
+
+  it('after s, focus moves to the next task of the list, ready for another s', async () => {
+    const first = await createTask({ title: 'Renew passport' })
+    const second = await createTask({ title: 'Call the plumber' })
+    const r = await render(<><TaskListView route={{ view: 'today' }} /><PanelHost /></>)
+    await openList()
+    const row = (id: string) => planList()!.querySelector<HTMLElement>(`[data-tray-task="${id}"]`)
+    await waitFor(() => !!row(first) && !!row(second), 'both tasks')
+    row(first)!.focus()
+    await key(row(first)!, 's')
+    await waitFor(() => (document.activeElement as HTMLElement | null)?.dataset.trayTask === second, 'focus on the next task')
+    await r.unmount()
+  })
+})
+
+describe('where a task from the list lands on Today', () => {
+  it('a part heading, a group or a task target acts; any other target does nothing', async () => {
+    const { dropOnToday } = await import('./task-list/TodayPlanHost')
+    const id = await createTask({ title: 'Call Ana', due: { date: '2026-10-20' } })
+    // A sidebar project row without a task drop (a viewer's project) gives only `project:<id>`: not Today.
+    await dropOnToday(id, 'project:p-read-only')
+    expect((await db.tasks.get(id))?.due).toEqual({ date: '2026-10-20' })
+    await dropOnToday(id, 'drop:part:evening')
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2026-10-14' }, evening: true })
   })
 })
