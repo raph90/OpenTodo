@@ -74,6 +74,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Item cards on dashboards | Add stats, goals, measures, projects and activities alongside saved task views | Review their current values without switching pages | Fork proposal `dashboard-item-panels` |
 | Days range on the calendar | A Days range between Week and Month shows 2 to 7 days from the anchor (3 by default, "Days shown" in the page menu, per device) | Day is too narrow and Week too wide for a few days' planning | Fork proposal `calendar-n-days` |
 | Task panel header buttons on the first line | Start focus, ⋯ and Close are centred on the title's first line, as the checkbox is | They sat 8 px below it | Fix (fork) |
+| Calendar range menu | The range is one menu at every width ("Week", "5 days"); choosing Days there takes the number of days, 2 to 7 | Six buttons side by side, and the count hidden in the page menu | Fork proposal `calendar-range-menu` |
 | Short calendar blocks keep their length when zoomed in | A block's least height is one title line (20 px), never more than 25 minutes | Zoomed in, a 15-minute task was drawn 25 minutes tall | Fix (fork) |
 | REST activity links | Batch occurrence changes and checklist resets with their linked logs | Keep the original completion day without touching manual entries | Fork proposal `activity-links-six` |
 | Overdue habits | Check in on the activity date | Keep the tally and occurrence on the same day | Fork proposal `activity-links-six` |

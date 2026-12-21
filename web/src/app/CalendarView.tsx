@@ -28,7 +28,7 @@ import { CalendarRangeSwitch } from './CalendarRange'
 import { placement as placementSignal } from './signals'
 import { useWide } from '../ui'
 import { setPanelTaskId, usePanelTaskId } from './panel'
-import { DAYS_SHOWN, gridWidth, daysShown, rememberCalendarMode } from '../lib/calendarMode'
+import { gridWidth, daysShown, rememberCalendarMode } from '../lib/calendarMode'
 import { useToday, useViewerZone } from './useViews'
 import { NO_TASKS } from '../lib/liveTasks'
 import { useCalendarLiveTasks } from '../lib/allWorkspaces'
@@ -320,7 +320,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const meta = chrome.chip ? <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2">{chrome.chip}{status}</span> : status
   const overflow = <>
     <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} menu />
-    <CalendarCompletedToggle shown={showCompleted} />{!agenda && <CalendarScaleItems scale={zoom.scale} zoomTo={zoom.zoomTo} />}{mode === 'days' && <DaysShownItems count={span} />}
+    <CalendarCompletedToggle shown={showCompleted} />{!agenda && <CalendarScaleItems scale={zoom.scale} zoomTo={zoom.zoomTo} />}
     <MenuItem label={planOpen ? t('Hide the planning list') : t('Plan from a list')} icon="list" description={t('Drag tasks onto a time, or press s on one')} onSelect={() => chrome.plan(planOpen, togglePlan)} />
     {rp.missed > 0 && !previewing && <MenuItem label={t('Re-plan the rest of the day')} icon="calendar-clock" data-replan-item onSelect={rp.start} />}
     <MenuItem label={t('Frames…')} icon="rows-2" description={t('Shade the hours you keep for one kind of work')} data-frames-item onSelect={() => requestFrames()} />
@@ -415,11 +415,6 @@ function previewProps(rp: ReplanPreviewState, taskMap: Map<string, Task>, today:
     proposal: rp.proposal!, taskMap, today, choice: rp.choice, onChoice: rp.setChoice,
     calendarsUnavailable: rp.calendarsUnavailable, onApply: rp.apply, onCancel: rp.cancel,
   }
-}
-
-/** "Days shown" in the page's menu (fork: calendar-n-days): Days shows 2 to 7 days from the anchor, a device choice as Month's months shown. */
-function DaysShownItems({ count }: { count: number }) {
-  return <>{DAYS_SHOWN.map((n) => <MenuItem key={n} label={t('Days shown: {n}', { n })} icon="calendar-days" checked={count === n} data-days-shown={n} onSelect={() => daysShown.set(n)} />)}</>
 }
 
 function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, frames, taskMap, rawMap, hueOf, projectionHue, deadlines, hidden, gestures, subMap, zone, selectedId, expanded, setExpanded, drag, dragTask, dragSlot, placing, placingTask, replanFor, onTapTime, onSelect, onOpen, onDragStart, events, eventCommands }: {

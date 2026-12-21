@@ -14,6 +14,7 @@ import { resetPanel } from './panel'
 import { openedTask, resetTaskPage } from './taskPage.testkit'
 import { navigate, parseRoute, routePath, useRoute } from './router'
 import { monthsShown } from '../lib/calendarMode'
+import { pickRange, rangeMode } from './calendarRange.testkit'
 
 beforeEach(async () => {
   resetTaskPage()
@@ -48,9 +49,8 @@ describe('month route', () => {
     await waitFor(() => localStorage.getItem('ot.calendar.mode') === 'month', 'the remembered mode')
     expect(localStorage.getItem('ot.calendar.mode')).toBe('month')
     expect(parseRoute('/calendar')).toEqual({ view: 'month' })
-    const sw = r.container.querySelector('[role="group"][aria-label="Calendar range"]')!
-    expect(sw.querySelector('[aria-pressed="true"]')!.textContent).toBe('Month')
-    await click([...sw.querySelectorAll('button')].find((b) => b.textContent === 'Day')!)
+    expect(rangeMode(r.container)).toBe('month')
+    await pickRange('Day', r.container)
     expect(location.pathname).toBe('/day/2026-11-18')
     await r.unmount()
   })

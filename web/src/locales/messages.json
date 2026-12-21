@@ -5408,9 +5408,6 @@
   "Days of the week": [
     "web/src/app/habits/HabitForm.tsx"
   ],
-  "Days shown: {n}": [
-    "web/src/app/CalendarView.tsx"
-  ],
   "Days since a habit or activity": [
     "web/src/app/goals/MeasureForm.tsx"
   ],
@@ -13773,6 +13770,7 @@
     "web/src/lib/rules/sentence.ts"
   ],
   "Number of days": [
+    "web/src/app/CalendarRange.tsx",
     "web/src/app/PlanView.tsx",
     "web/src/app/filter/ConditionEditor.tsx"
   ],
@@ -28288,6 +28286,9 @@
     "web/src/app/calendar/CapacityLine.tsx",
     "web/src/lib/plan.ts"
   ],
+  "{min}–{max}": [
+    "web/src/app/CalendarRange.tsx"
+  ],
   "{mode, select, encrypt {Encrypting} other {Decrypting}} your {what, select, files {files: {done} of {total} files} other {data: {done} of {total}}}…": [
     "web/src/app/EncryptionPanel.tsx"
   ],
@@ -29353,6 +29354,7 @@
     "web/src/app/OAuthClients.tsx"
   ],
   "{n} days": [
+    "web/src/app/CalendarRange.tsx",
     "web/src/app/PlanView.tsx"
   ],
   "{n} days ago": [

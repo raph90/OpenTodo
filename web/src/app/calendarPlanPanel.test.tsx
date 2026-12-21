@@ -19,6 +19,7 @@ import { PlanView } from './PlanView'
 import { closePanelIfStale, panelOccupant, resetPanel, setPanelTaskId } from './panel'
 import { PanelHost } from './PanelHost'
 import { navigate, useRoute } from './router'
+import { pickRange } from './calendarRange.testkit'
 
 /** The part of the shell that matters here: the route picks the view, and every route change drops a stale panel. */
 function Calendar() {
@@ -51,7 +52,7 @@ afterEach(() => {
 const planList = () => document.querySelector('[data-panel-frame="calendar-plan"]')
 const header = () => document.querySelector('[data-page-header]')!
 const button = (label: string) => header().querySelector<HTMLElement>(`button[aria-label="${label}"]`)!
-const rangeButton = (label: string) => [...header().querySelectorAll<HTMLElement>('[aria-label="Calendar range"] button')].find((b) => b.textContent === label)!
+
 
 async function openPlanList() {
   await waitFor(() => !!document.querySelector('[data-page-header] button[aria-label="More actions"]'), 'the page header')
@@ -70,12 +71,12 @@ describe('the planning list across the Calendar', () => {
     for (const step of [
       () => click(button('Next day')),
       () => click(button('Previous day')),
-      () => click(rangeButton('Week')),
+      () => pickRange('Week', header()),
       () => click(button('Next week')),
-      () => click(rangeButton('Month')),
+      () => pickRange('Month', header()),
       () => click(button('Next month')),
-      () => click(rangeButton('Plan')),
-      () => click(rangeButton('Day')),
+      () => pickRange('Plan', header()),
+      () => pickRange('Day', header()),
     ]) {
       await step()
       await flush()
@@ -100,7 +101,7 @@ describe('the planning list across the Calendar', () => {
     const id = await createTask({ title: 'Renew passport' })
     const r = await render(<><Calendar /><PanelHost /></>)
     await openPlanList()
-    await click(rangeButton('Month'))
+    await pickRange('Month', header())
     await waitFor(() => !!document.querySelector('[data-calendar-page="month"]'), 'the month')
     await waitFor(() => planList()?.querySelector('[data-tray-task]') !== null)
     await key(planList()!.querySelector<HTMLElement>('[data-tray-task]')!, 's')
