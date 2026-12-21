@@ -204,6 +204,20 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
     el?.scrollIntoView?.({ block: 'nearest' })
   }, [focusComposer])
 
+  /** Closes the open dialog. If what opened it went with the change (Effects from a stat that was then
+   *  removed), focus goes to the task's Add, unless it was moved somewhere on purpose. */
+  const closeDialog = () => {
+    const trigger = dialog?.trigger
+    setDialog(null)
+    const root = section.current?.closest('[data-detail-for]')
+    window.setTimeout(() => {
+      if (trigger?.isConnected && trigger !== document.body) return
+      const now = document.activeElement
+      if (now && now !== document.body) return
+      root?.querySelector<HTMLElement>('[data-add-property] button[aria-haspopup]')?.focus()
+    }, 50)
+  }
+
   const created = activity.runs.some((r) => r.events.some((ev) => ev.kind === 'created'))
   const layout = (threads: Thread[], thread: (entry: Thread) => ReactNode) => {
     if (filter === 'comments') {
@@ -250,14 +264,14 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
         <CommentsTab ref={composerRef} task={task} userId={userId} focusComment={focusComment} composerHost={composerHost} expand={focusComposer} layout={layout} />
       </div>
       {dialog?.which === 'activity' && !readOnly && (
-        <Dialog title={t('Link activity')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="activity">
-          <TaskActivityPicker taskId={task.id} userId={userId ?? ''} close={() => setDialog(null)} />
+        <Dialog title={t('Link activity')} onClose={closeDialog} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="activity">
+          <TaskActivityPicker taskId={task.id} userId={userId ?? ''} close={closeDialog} />
         </Dialog>
       )}
       {dialog?.which === 'effects' && !readOnly && !effectsLocked && (
-        <Dialog title={t('Effects')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="effects">
+        <Dialog title={t('Effects')} onClose={closeDialog} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="effects">
           <Suspense fallback={<Skeleton shape="line" count={2} />}>
-            <TaskEffects task={task} userId={userId ?? ''} close={() => setDialog(null)} />
+            <TaskEffects task={task} userId={userId ?? ''} close={closeDialog} />
           </Suspense>
         </Dialog>
       )}

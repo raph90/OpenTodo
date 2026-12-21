@@ -162,6 +162,25 @@ describe('effects on the task page', () => {
     await view.unmount()
   })
 
+  it('closing Effects after removing its only stat puts focus on Add', async () => {
+    await setGoalsOn(true)
+    const energy = await createStat({ title: 'Energy' })
+    const id = await createTask({ title: 'Walk' })
+    await mutateMany([{ entity: 'effect', entityId: 'e5', patch: { source_kind: 'task', source_id: id, target_kind: 'stat', target_id: energy, trigger: '', amount: 2, position: 1, created_at: 1, deleted_at: null } }])
+    const view = await open(id)
+    await waitFor(() => !!line(), 'the line')
+    const opener = line()!.querySelector<HTMLElement>('[data-part-id], button')!
+    opener.focus()
+    await click(opener)
+    await waitFor(() => !!dialog('effects')?.querySelector('[data-task-stat="e5"]'), 'the effect row')
+    await click(dialog('effects')!.querySelector<HTMLButtonElement>('[data-task-stat="e5"] button[aria-label^="Remove"]')!)
+    await waitFor(() => !line(), 'the line goes')
+    await key(document.activeElement ?? document.body, 'Escape')
+    await waitFor(() => !dialog('effects'), 'closed')
+    await waitFor(() => document.activeElement === document.querySelector('[data-add-property] button[aria-haspopup]'), 'focus on Add')
+    await view.unmount()
+  })
+
   it('under This and following the effects read as text, and Add offers none', async () => {
     await setGoalsOn(true)
     const { render: draw } = await import('../../ui/test-utils')
