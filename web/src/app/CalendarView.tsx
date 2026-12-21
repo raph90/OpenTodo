@@ -14,6 +14,8 @@ import { clampSlotMinutes, slotAt, slotKey, slotName, type SlotView } from '../l
 import { calendarDays, calendarOrder, type DayData } from '../lib/calendarDays'
 import { useOnline } from '../lib/online'
 import { CalendarsToggle } from './calendar/CalendarsToggle'
+import { CalendarShowMenu } from './calendar/CalendarShowMenu'
+import { useCalendarShow } from './calendar/useCalendarShow'
 import { addDaysISO, dueFromView, formatDate, formatShort, viewedTask } from '../lib/dates'
 import { formatMinutes } from '../lib/duration'
 import { getTask, readGridPrefs, useCalendarShowCompleted, useGridPrefs, useLiveProjects } from '../lib/liveData'
@@ -49,7 +51,7 @@ import { useCalendarGo } from './calendar/scope'
 import type { AddGestures, HueOf } from './calendar/DayColumn'
 import { CalendarCompletedToggle } from './calendar/CalendarCompletedToggle'
 import { CalendarScaleItems } from './calendar/CalendarScaleItems'
-import { commitSlotDrop, newSlotFor, useSlotIndex, useSlotViews } from './calendar/useCalendarSlots'
+import { commitSlotDrop, newSlotFor, useSlotIndex, useSlotViews, withSlotLoad } from './calendar/useCalendarSlots'
 import { CalendarStatus } from './calendar/CalendarStatus'
 import { useCalendarFeeds } from './calendar/useCalendarFeeds'
 import { meetingsByDay, type DayMeetings } from './calendar/meetingCapacity'
@@ -144,30 +146,29 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const taskMap = useMemo(() => new Map(allTasks.map((task) => [task.id, task])), [allTasks])
   const chrome = useCalendarChrome(allTasks, projects, { projections: true }) // Colour by, the filter, the project scope, adding with the pointer (calendar-clarity)
   const shown = useMemo(() => calendarTasks(allTasks, projects, dates[0], dates[dates.length - 1], showCompleted), [allTasks, projects, dates, showCompleted])
-  const { drawn, hidden, deadlines } = useDrawn(chrome, shown, allTasks, projects, dates[0], dates[dates.length - 1]) // capacity counts `shown`, the grid draws `drawn` (D4)
+  const { drawn, hidden, deadlines: dated } = useDrawn(chrome, shown, allTasks, projects, dates[0], dates[dates.length - 1]) // capacity counts `shown`, the grid draws `drawn` (D4)
 
   const from = dates[0], to = dates[dates.length - 1]
   const feeds = useCalendarFeeds(from, to)
   const online = useOnline()
   // Slots (calendar-slots): one block per slot with the tasks it shows, which are not drawn again.
-  const { slotViews, obstacles } = useSlotViews(dates, taskMap, today, loaded)
+  const show = useCalendarShow(taskMap) // the Show menu (fork: calendar-show-filter)
+  const { slotViews, obstacles, allSlots } = useSlotViews(dates, taskMap, today, loaded, show), deadlines = useMemo(() => show.deadlines(dated), [show, dated])
   const { projections, hue: projectionHue, own } = useCalendarProjections({ raw: rawTasks, viewed: taskMap, projects, keeps: chrome.keeps, reminderInstances: true, hueOf: chrome.color.hueOf, today, from, to, zone, own: { drawn, shown } })
-  const days = useMemo(() => calendarDays(dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections,
-    // A habit, or a day record of one (a check-in), joins the slot its time falls in (fork: habits-in-slots).
-    (task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit)), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, taskMap])
-  const { slotIndex, heldBy } = useSlotIndex(days)
+  const inHabit = useCallback((task: Task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit), [taskMap]) // a habit or its day record joins the slot its time falls in (fork: habits-in-slots)
+  const days = useMemo(() => withSlotLoad(calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections), inHabit), allSlots), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, inHabit, show, allSlots])
+  const { slotIndex, heldBy } = useSlotIndex(allSlots)
   const taskOrder = useMemo(() => calendarOrder(days), [days])
-  // Frames (calendar-frames): background bands of the shown days, never part of the order or capacity.
-  const frameRows = useFrames()
-  const frames = useMemo(() => framesByDate(frameRows, dates), [frameRows, dates])
-  const inFrame = useCallback((task: Task) => frameFit(task, days), [days])
+  const frameRows = useFrames() // Frames (calendar-frames): background bands of the shown days, never part of the order or capacity.
+  const frames = useMemo(() => framesByDate(show.frames ? frameRows : [], dates), [frameRows, dates, show.frames])
+  const inFrame = useCallback((task: Task) => frameFit(task, calendarDays(dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit)), [dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit]) // every task, hidden or not: a frame plan never double-books
   // Busy event minutes per day, when this device counts meetings (meeting-aware-capacity).
   const meetings = useMemo(() => meetingsByDay(dates, feeds.visibleEvents, {
     count: prefs.countEvents, eventsShown: feeds.eventsShown, subscriptions: feeds.subs.length, win: feeds.win, online, zone,
   }), [dates, feeds.visibleEvents, prefs.countEvents, feeds.eventsShown, feeds.subs.length, feeds.win, online, zone])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const placements = useMemo(() => new Map(own.drawn.flatMap(({ placement }) => placement ? [[placement.id, placement] as const] : [])), [own.drawn])
+  const placements = useMemo(() => new Map(show.drawn(own.drawn).flatMap(({ placement }) => placement ? [[placement.id, placement] as const] : [])), [own.drawn, show]) // drawn only: a hidden habit is no keyboard target
   const selectedPlacement = selectedId ? placements.get(selectedId) : undefined
   useCalendarSidePanel(selectedPlacement?.seriesId ?? (selectedId && taskMap.has(selectedId) ? selectedId : null))
   // Changeable events of connected calendars join the selection order (calendar-event-edits D7).
@@ -251,7 +252,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
 
   useCalendarKeys({
     mode, span, anchor, today, nowMinutes, prefs, days, order, taskMap, selectedId, selectedPlacement, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(),
-    placing, setPlacing, expanded, setExpanded, commit, startPlacing, goTo, follow, slots: slotIndex, events, commitEvent,
+    placing, setPlacing, expanded, setExpanded, commit, startPlacing, goTo, follow, slots: show.slots ? slotIndex : undefined, events, commitEvent,
     replan: previewing ? { apply: rp.apply, cancel: rp.cancel } : null,
     // `q` adds on the focused day without a time (calendar-clarity D2).
     onQuickAdd: (d) => chrome.add.add({ date: d }),
@@ -282,7 +283,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
   /** New slot (calendar-slots "Create slots"): the focused day, the next free quarter hour, 30 minutes. */
   const newSlotHere = () => act(newSlotFor({ selectedDate: selectedId ? (selectedPlacement?.date ?? taskMap.get(selectedId)?.due?.date ?? slotIndex.get(selectedId)?.slot.date) : null,
-    dates, days, today, nowMinutes, startHour: prefs.startHour, zone }))
+    dates, days: calendarDays(dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit), today, nowMinutes, startHour: prefs.startHour, zone })) // around hidden items too
   const placingTask = placing ? taskMap.get(placing.taskId) : undefined
 
   // `s` on a task in the planning list (GitHub issue 352): the grid takes the keys
@@ -319,7 +320,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
       : <CalendarStatus placing={tap.tapping ? null : placing /* the tap bar says it (phone-split-planning D3) */} placingTask={placingTask} placingSlot={placingSlot ? slotName(placingSlot.slot) : undefined} status={feeds.status} online={online} fetchedAt={feeds.win?.fetchedAt} subs={feeds.subs} />
   const meta = chrome.chip ? <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2">{chrome.chip}{status}</span> : status
   const overflow = <>
-    <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} menu />
+    <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} menu /><CalendarShowMenu eventsShown={feeds.eventsShown} calendars={feeds.subs.length > 0} menu />
     <CalendarCompletedToggle shown={showCompleted} />{!agenda && <CalendarScaleItems scale={zoom.scale} zoomTo={zoom.zoomTo} />}{mode === 'days' && <DaysShownItems count={span} />}
     <MenuItem label={planOpen ? t('Hide the planning list') : t('Plan from a list')} icon="list" description={t('Drag tasks onto a time, or press s on one')} onSelect={() => chrome.plan(planOpen, togglePlan)} />
     {rp.missed > 0 && !previewing && <MenuItem label={t('Re-plan the rest of the day')} icon="calendar-clock" data-replan-item onSelect={rp.start} />}
@@ -329,7 +330,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
     {chrome.overflow}
   </>
   const rangeActions = <>
-            <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} />
+            <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} /><CalendarShowMenu eventsShown={feeds.eventsShown} calendars={feeds.subs.length > 0} />
             <span className="flex items-center" role="group" aria-label={t('Range')}>
               <Button variant="ghost" size="sm" icon="chevron-left" aria-label={mode === 'day' ? t('Previous day') : phoneGrid || mode === 'days' ? t('Previous days') : t('Previous week')} onClick={() => step(-1)} />
               <Button variant="ghost" size="sm" onClick={() => goTo(today)}>{t('Today')}</Button>
