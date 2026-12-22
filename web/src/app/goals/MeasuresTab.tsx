@@ -5,8 +5,10 @@
 import { Sparkline } from '../Sparkline'
 import { addDaysISO } from '../../lib/dates'
 import { categoryGroups, sortByName } from '../../lib/categoryGroups'
-import { useLabels } from '../../lib/localData'
-import { categoryOptions } from '../CategoryMenu'
+import { useLabels, useTrackerSections } from '../../lib/localData'
+import { sectionGroups } from '../../lib/trackerSections'
+import { AddTrackerSection, TrackerSectionHeader } from '../TrackerSections'
+import { categoryOptions, useGrouping } from '../CategoryMenu'
 import { createStoredValue } from '../../lib/deviceStorage'
 import { currentLocale, t } from '../../lib/i18n'
 import { openHelp } from '../../lib/helpRequest'
@@ -79,7 +81,8 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
 }) {
   const live = measures.filter((m) => !m.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
   const labels = useLabels()
-  const grouped = categoryOptions.measures.group.use() === 'category'
+  const grouping = useGrouping('measures')
+  const sections = useTrackerSections('measures')
   const order = categoryOptions.measures.order.use()
   const rows: RowData[] = sortByName(live, order).map((m) => ({ id: m.id, labels: m.labels, title: m.title, icon: m.icon, measure: { ...m, ...shownAs(m) }, readings: measureReadings(m.id, goals, entries) }))
   // Habit numbers show only when a goal reads one (D6).
@@ -106,7 +109,16 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
   const list = (items: RowData[]) => <ul className="mb-6 space-y-2">{items.map((r) => <MeasureRow key={r.id} row={r} today={today} weeks={weeks} />)}</ul>
   return (
     <div data-measures-list>
-      {grouped ? categoryGroups(rows, labels).map(({ label, items }) => {
+      {grouping === 'section' ? <>
+        {sectionGroups(rows.map((r) => ({ ...r, tracker_section_id: live.find((m) => m.id === r.id)?.tracker_section_id ?? null })), sections).map(({ section, items }, i, all) => {
+          const title = section?.name ?? t('No section')
+          return <section key={section?.id ?? 'none'} aria-label={title}>
+            <TrackerSectionHeader section={section} title={title} count={items.length} first={i === 0} last={!!section && all[i + 1]?.section == null} />
+            {items.length > 0 && list(items)}
+          </section>
+        })}
+        <AddTrackerSection tab="measures" />
+      </> : grouping === 'category' ? categoryGroups(rows, labels).map(({ label, items }) => {
         const title = label?.name ?? t('No label')
         return <section key={label?.id ?? 'none'} aria-label={title}>
           <ListGroupHeader title={title} count={items.length} />

@@ -15,6 +15,7 @@ import { loadHelp } from '../../../lib/help'
 import { useHelpRequest } from '../../../lib/helpRequest'
 import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
 import { createLabel } from '../../../lib/labels'
+import { createTrackerSection, setTrackerSection } from '../../../lib/trackerSections'
 import { createTask, mutate, resetDeviceId } from '../../../lib/ops'
 import { addStatEffect, addStatHold, createStat, deleteStat } from '../../../lib/statActions'
 import type { User } from '../../../lib/types'
@@ -23,6 +24,7 @@ import { GoalForm } from '../../goals/GoalForm'
 import { commands, type PaletteContext } from '../../palette/registry'
 import HabitsScreen, { storedHabitsTab } from '../HabitsScreen'
 import { ActivityForm } from './ActivityForm'
+import { categoryOptions } from '../../CategoryMenu'
 import LogActivityHost from './LogActivityHost'
 
 const today = '2026-12-16'
@@ -610,5 +612,53 @@ it("a table row shows labels from any workspace, reads its trend, and keeps the 
     .map((th) => Number(/w-\[([\d.]+)rem\]/.exec(th.className)?.[1] ?? 0)).reduce((a, b) => a + b, 0)
   expect(rem).toBeLessThanOrEqual(48)
   expect(document.querySelector('[data-activities-table] thead th:nth-child(7)')!.className).toContain('@min-[60rem]/activities:table-cell')
+  await r.unmount()
+})
+
+it('groups by section once one exists: empty sections show, Add section and the section menu work (tracker-sections)', async () => {
+  categoryOptions.activities.group.set('auto')
+  const food = await createTrackerSection('activities', 'Food')
+  await createTrackerSection('activities', 'Sport')
+  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
+  const water = await createActivity({ title: 'Water', serving: 1, unit: '' })
+  await setTrackerSection('activities', choc, food)
+  const r = await render(<HabitsScreen tab="activities" />)
+  const groups = () => [...document.querySelectorAll<HTMLElement>('[data-activity-group]')].map((g) => g.getAttribute('aria-label'))
+  await waitFor(() => groups().length === 3, 'grouped by section without asking')
+  expect(groups()).toEqual(['Food', 'Sport', 'No section'])
+  expect(q('[data-activity-group][aria-label="Food"]')!.querySelector(`[data-activity-row="${choc}"]`)).not.toBeNull()
+  expect(q('[data-activity-group][aria-label="Sport"]')!.querySelector('[data-activity-row]')).toBeNull()
+  expect(q('[data-activity-group][aria-label="No section"]')!.querySelector(`[data-activity-row="${water}"]`)).not.toBeNull()
+  // Add section: a name, then Enter.
+  await click(q('[data-add-tracker-section]')!)
+  await type(q<HTMLInputElement>('[data-tracker-section-name]')!, 'Drinks')
+  await key(q('[data-tracker-section-name]')!, 'Enter')
+  await waitFor(() => groups().includes('Drinks'), 'the new section')
+  expect(groups()).toEqual(['Food', 'Sport', 'Drinks', 'No section'])
+  // Its menu moves it up, and deletes a section, its activities moving to No section.
+  await click(q('button[aria-label="Section menu for Drinks"]')!)
+  await click(q('[data-menu-label="Move up"]')!)
+  await waitFor(() => groups()[1] === 'Drinks', 'moved up')
+  await click(q('button[aria-label="Section menu for Food"]')!)
+  await click(q('[data-menu-label="Delete section"]')!)
+  await waitFor(() => !groups().includes('Food'), 'deleted')
+  expect(q('[data-activity-group][aria-label="No section"]')!.querySelector(`[data-activity-row="${choc}"]`)).not.toBeNull()
+  // The menu says how it is grouped, and Ungrouped stays chosen.
+  await click(q('button[aria-label="More actions"]')!)
+  expect(q('[data-menu-label="Group by section"]')!.getAttribute('aria-checked')).toBe('true')
+  await click(q('[data-menu-label="Ungrouped"]')!)
+  await waitFor(() => groups().length === 0, 'ungrouped')
+  await r.unmount()
+})
+
+it("an activity's form puts it in a section (tracker-sections)", async () => {
+  const food = await createTrackerSection('activities', 'Food')
+  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
+  const r = await render(<ActivityForm activity={(await db.tasks.get(choc))!} onClose={() => {}} />)
+  await waitFor(() => !!q('[data-tracker-section-field]'), 'the Section field')
+  const field = q<HTMLSelectElement>('[data-tracker-section-field]')!
+  await act(async () => { field.value = food; field.dispatchEvent(new Event('change', { bubbles: true })) })
+  await click(q('[data-activity-save]')!)
+  await waitFor(async () => (await db.tasks.get(choc))?.tracker_section_id === food, 'saved')
   await r.unmount()
 })
