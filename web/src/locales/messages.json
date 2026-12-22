@@ -14965,6 +14965,9 @@
     "web/src/app/ProjectHeader.tsx",
     "web/src/app/projectLine.ts"
   ],
+  "Outside the parent project's dates": [
+    "web/src/app/TaskListView.tsx"
+  ],
   "Over 1 h": [
     "web/src/lib/filters.ts"
   ],
@@ -22773,6 +22776,15 @@
     "web/src/lib/shortcuts.ts"
   ],
   "Timeline: move the selected task’s deadline one day (from the due date when it has none)": [
+    "web/src/lib/shortcuts.ts"
+  ],
+  "Timeline: open the selected sub-project": [
+    "web/src/lib/shortcuts.ts"
+  ],
+  "Timeline: select the next row, sub-projects included": [
+    "web/src/lib/shortcuts.ts"
+  ],
+  "Timeline: select the previous row, sub-projects included": [
     "web/src/lib/shortcuts.ts"
   ],
   "Timeline: show the next week (or four)": [

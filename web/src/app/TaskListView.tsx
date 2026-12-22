@@ -12,7 +12,7 @@ import { GoalTrackerStrip } from './goals/GoalTrackers'
 const UpNextLead = lazy(() => import('./today/UpNext'))
 import { CloseDayRow } from './CloseDayRow'
 import { Suspense, useMemo, useRef, type CSSProperties } from 'react'
-import { roadmapEditor, roadmapRows } from '../lib/projectDates'
+import { datesClash, roadmapEditor, roadmapRows } from '../lib/projectDates'
 import { navigate } from './router'
 import type { TimelineGroup } from './TimelineView'
 import { lazy, preloadable } from '../lib/lazy'
@@ -90,10 +90,15 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
   const roadmap = useMemo(() => {
     const subs = timeline && currentProject ? roadmapRows(currentProject.id, m.projects) : []
     if (!subs.length) return null
-    const group: TimelineGroup = { key: 'subprojects', heading: t('Sub-projects'), unit: 'projects', rows: subs.map((task) => ({ task, depth: 0 })) }
+    // The parent's dates draw behind the bars; a sub-project sync left outside them is flagged, never moved.
+    const band = currentProject!.start_date || currentProject!.deadline ? { from: currentProject!.start_date || null, to: currentProject!.deadline || null } : undefined
+    const outside = t("Outside the parent project's dates")
+    const clashes = (id: string) => { const p = m.projectMap.get(id); return !!p && datesClash(p, m.projects) }
+    const group: TimelineGroup = { key: 'subprojects', heading: t('Sub-projects'), unit: 'projects', band,
+      rows: subs.map((task) => ({ task, depth: 0, flag: clashes(task.id) ? outside : undefined })) }
     // Each sub-project's dates follow its own role (PR #162 review), not the parent's task permission.
     return { group, editor: roadmapEditor(new Set(subs.map((r) => r.id)), (id) => canEditProject(roleOf(id, m.memberMap))) }
-  }, [timeline, currentProject, m.projects, m.memberMap])
+  }, [timeline, currentProject, m.projects, m.projectMap, m.memberMap])
   const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, m.slotsOff, route.view) // timed habits and events among Today's tasks (fork: today-timeline)
   const fine = useFinePointer()
   const renderRow = useRowRenderer({

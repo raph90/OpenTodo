@@ -48,9 +48,12 @@ export interface TimelineGroup {
   heading: string | null
   /** A project's section group (`section:<id>`, "No section" without one): its heading offers "+". */
   section?: Section | null
-  rows: { task: Task; depth: number }[]
+  /** `flag`: why the row is marked (project-dates: a sub-project outside its parent's dates, as sync kept it). */
+  rows: { task: Task; depth: number; flag?: string }[]
   /** What the rows are, for the heading's count: tasks unless said (project-dates: a project's sub-projects). */
   unit?: 'projects'
+  /** A range drawn behind every row (project-dates: the parent's dates); a missing end runs to the axis' edge. */
+  band?: { from: string | null; to: string | null }
 }
 
 /**
@@ -75,6 +78,7 @@ export interface TimelineAdd {
 interface Line {
   task: Task
   depth: number
+  flag?: string
   span: Span | null
   /** Task rows and group bars drawn above this line, for the arrows. */
   rowsAbove: number
@@ -184,8 +188,8 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
       if (g.heading) headsAbove++
       for (const r of g.rows) {
         const span = spanOf(r.task, today, zone)
-        if (!span) { later.push({ task: r.task, depth: 0, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
-        const line = { task: r.task, depth: r.depth, span, rowsAbove: rowsAbove++, headsAbove }
+        if (!span) { later.push({ task: r.task, depth: 0, flag: r.flag, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
+        const line = { task: r.task, depth: r.depth, flag: r.flag, span, rowsAbove: rowsAbove++, headsAbove }
         mine.push(line)
         all.push(line)
       }
@@ -200,7 +204,6 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const arrows = useMemo(() => edges(lines.filter((l) => l.span).map((l) => l.task))
     .map((e) => ({ ...e, a: lineOf.get(e.from)!, b: lineOf.get(e.to)! })), [lines, lineOf])
   const headCount = sections.filter((s) => s.heading).length + (unscheduled.length ? 1 : 0)
-  const rowCount = lines.length + headCount
   const scheduled = lines.length - unscheduled.length
   /** The middle of a line's bar, from the top of the rows. */
   const barY = (l: Line) => l.headsAbove * ROW_PX + l.rowsAbove * rowPx + mid
@@ -300,7 +303,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     }
     const place = !l.span ? (e: React.PointerEvent) => startDrag(e, l.task, 'place') : undefined
     const row = { role: 'row', 'aria-selected': selected, 'data-timeline-row': l.task.id, 'data-blocked': blocked || undefined }
-    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{title}</>
+    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{l.flag && <span data-row-flag title={l.flag} className="me-1 inline text-danger"><Icon name="circle-alert" size="xs" className="inline" /><span className="sr-only">{l.flag}</span></span>}{title}</>
     if (stacked) {
       // The whole row is the name's button, under the bar; the name's text stays at the
       // grid's left edge while the days scroll, and covers the today line where they meet.
@@ -364,7 +367,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const headerRows = 1
   return (
     <div data-timeline dir="ltr" className="relative min-w-0">
-      <div ref={scroller} role="grid" aria-label={t('Project timeline')} aria-rowcount={rowCount + headerRows} tabIndex={0} data-scroll-x
+      <div ref={scroller} role="grid" aria-label={t('Project timeline')} aria-rowcount={lines.length + headCount + headerRows} tabIndex={0} data-scroll-x
         className="@container relative max-w-full overflow-x-auto rounded-card border border-default outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus">
         <div className="relative" style={{ width: `calc(${names} + ${width}px)` }}>
           {/* Axis */}
@@ -374,6 +377,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
               <AxisColumns columns={ax.columns} zoom={zoom} px={px} from={ax.from} today={today} />
             </div>
           </div>
+          <ParentBand band={groups.find((g) => g.band)?.band} x={x} px={px} width={width} top={axisPx} left={names} />
           {/* Day columns: the drop targets, under the rows. */}
           <div className="pointer-events-auto absolute bottom-0 flex" style={{ top: axisPx, left: names, width }} aria-hidden>
             {days.map((d) => (
@@ -469,6 +473,16 @@ export function notePlacement(barLeft: number, barRight: number, width: number, 
   if (todayX !== null && left < todayX + 4 && left + width > todayX - 4) left = todayX + 8
   if (left + width > axisEnd) left = Math.max(0, barLeft - 8 - width)
   return left
+}
+
+/** The parent's dates behind the rows (project-dates): a shaded range with dashed ends. */
+function ParentBand({ band, x, px, width, top, left }: { band?: { from: string | null; to: string | null }; x: (iso: string) => number; px: number; width: number; top: number; left: string }) {
+  if (!band) return null
+  const from = band.from ? Math.max(0, x(band.from)) : 0
+  const to = band.to ? Math.min(width, x(band.to) + px) : width
+  if (to <= from) return null
+  return <div data-parent-band aria-hidden className={`pointer-events-none absolute bottom-0 bg-sunken border-dashed border-strong ${band.from && from > 0 ? 'border-s' : ''} ${band.to && to < width ? 'border-e' : ''}`}
+    style={{ top, left: `calc(${left} + ${from}px)`, width: to - from }} />
 }
 
 /**

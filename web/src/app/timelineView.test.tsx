@@ -335,6 +335,20 @@ describe('roadmap (project-dates)', () => {
     await r.unmount()
   })
 
+  it("draws the parent's dates behind the bars and flags a sub-project sync left outside them (project-dates)", async () => {
+    const { p, site, ads } = await launch()
+    // As if two offline devices each kept the rule: Ads ends after its parent.
+    await db.projects.update(ads, { start_date: '2026-12-01', deadline: '2027-01-15' })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelector(`[data-bar="${ads}"]`) !== null, 'the bars')
+    expect(r.container.querySelector('[data-parent-band]')).not.toBeNull()
+    expect(r.container.querySelector(`[data-timeline-row="${ads}"] [data-row-flag]`)!.textContent).toBe("Outside the parent project's dates")
+    expect(r.container.querySelector(`[data-timeline-row="${site}"] [data-row-flag]`)).toBeNull()
+    // Kept, never changed.
+    expect((await db.projects.get(ads))!.deadline).toBe('2027-01-15')
+    await r.unmount()
+  })
+
   it("a sub-project's dates follow its own role, not the parent's (PR #162 review)", async () => {
     const { p, site } = await launch()
     await db.memberships.put({ projectId: site, role: 'editor', ownerId: 'someone', members: [] })
