@@ -80,7 +80,7 @@ export function StatPeriodControl({ period, first, today }: { period: StatPeriod
   )
 }
 
-export function StatBreakdown({ view, stats, effects, sources, today, period }: {
+export function StatBreakdown({ view, stats, effects, sources, today, period, heading = true }: {
   view: StatView
   stats: readonly StatView[]
   /** Every effect: a part names its source even after its effect is removed. */
@@ -88,6 +88,8 @@ export function StatBreakdown({ view, stats, effects, sources, today, period }: 
   sources: EffectSources
   today: string
   period: StatPeriod
+  /** False inside a composite's unfolded member: the card alone, named for its stat (stat-parts-unfold). */
+  heading?: boolean
 }) {
   const { unit, range } = period
   const views = useMemo(() => new Map(stats.map((v) => [v.stat.id, v])), [stats])
@@ -130,10 +132,8 @@ export function StatBreakdown({ view, stats, effects, sources, today, period }: 
     return n + x.parts.reduce((m, p) => m + Math.round(p.points), 0) + Math.round(x.other)
   }, 0)
 
-  return (
-    <section className="mb-6 max-w-2xl" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
-      <h2 id="stat-breakdown" className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
-      <div className="surface-card p-2 sm:p-3">
+  const card = (
+      <div className="surface-card p-2 sm:p-3" {...(heading ? {} : { role: 'group', 'aria-label': t('Breakdown of {name}', { name: view.stat.title }), 'data-member-breakdown': view.stat.id })}>
         {unit === 'day' ? <Parts b={b} name={name} total /> : (
           <>
             {unit === 'week' ? days(range).map(day) : (() => {
@@ -151,6 +151,13 @@ export function StatBreakdown({ view, stats, effects, sources, today, period }: 
           </>
         )}
       </div>
+  )
+  // The reading column holds with or without the heading.
+  if (!heading) return <div className="max-w-2xl">{card}</div>
+  return (
+    <section className="mb-6 max-w-2xl" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
+      <h2 id="stat-breakdown" className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
+      {card}
     </section>
   )
 }
