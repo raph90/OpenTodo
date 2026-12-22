@@ -263,6 +263,13 @@ describe('a slot opened whole', () => {
     await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
     await waitFor(() => !!q('[data-slot-dialog-habit] [data-slot-habit-actions]'), 'the actions button')
     expect(q('[data-slot-dialog-habit] [data-slot-habit-actions]')!.getAttribute('aria-label')).toBe('Actions for Stretch')
+    // Escape gives focus back to the button that opened the menu.
+    const button = q<HTMLButtonElement>('[data-slot-dialog-habit] [data-slot-habit-actions]')!
+    button.focus()
+    await click(button)
+    await waitFor(() => !!q('[data-occurrence-action="open"]'), 'the menu')
+    await key(document.activeElement ?? document, 'Escape')
+    await waitFor(() => !q('[data-occurrence-action="open"]') && document.activeElement === q('[data-slot-dialog-habit] [data-slot-habit-actions]'), 'focus back on the button')
     const note = q<HTMLTextAreaElement>('[data-slot-note]')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')

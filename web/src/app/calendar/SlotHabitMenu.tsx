@@ -38,12 +38,12 @@ export function SlotHabitMenu({ h, onOpen, children }: { h: SlotHabit; onOpen?: 
   return h.kind === 'task' ? <TaskMenu h={h} task={h.task} onOpen={onOpen}>{children}</TaskMenu> : <ProjectionMenu h={h} p={h.projection} onOpen={onOpen}>{children}</ProjectionMenu>
 }
 
-function ActionsButton({ title, openAt }: { title: string; openAt: (x: number, y: number) => void }) {
+function ActionsButton({ title, openAt }: { title: string; openAt: (x: number, y: number, from?: HTMLElement) => void }) {
   return (
     <button type="button" aria-label={t('Actions for {title}', { title })} data-slot-habit-actions
       className="touch-target inline-flex shrink-0 items-center justify-center rounded-chip text-muted outline-none hover:text-strong focus-visible:ring-2 focus-visible:ring-focus"
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openAt(r.left, r.bottom) }}>
+      onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openAt(r.left, r.bottom, e.currentTarget) }}>
       <Icon name="ellipsis" size="xs" />
     </button>
   )
