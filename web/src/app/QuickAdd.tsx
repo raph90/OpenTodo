@@ -8,10 +8,10 @@ import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { dayPartsOn } from '../lib/dayParts'
 import { timeSectorsOn } from '../lib/sectorNames'
 import { energyLevelsOn } from '../lib/energy'
-import { useMembershipMap, useUserPrefsRow } from '../lib/localData'
+import { activityRefs, useActivityRefs, useMembershipMap, useUserPrefsRow } from '../lib/localData'
 import { createLabel, LabelExistsError } from '../lib/labels'
 import {
-  chipAtCaret, type Chip, dismissChip, type LabelRef, loadQuickAddSettings, type MemberRef, onQuickAddSettingsChange, parse,
+  chipAtCaret, type Chip, dismissChip, type ActivityRef, type LabelRef, loadQuickAddSettings, type MemberRef, onQuickAddSettingsChange, parse,
   type ParseContext, type ProjectRef, type QuickAddInput, type QuickAddSettings, rebaseDismissed, resolveDayMonthOrder, resolveLanguages, type Span, toTaskInput,
 } from '../lib/nlp'
 import { useDictation } from './useDictation'
@@ -68,8 +68,10 @@ export async function createLabelByName(name: string): Promise<string> {
  */
 export async function pastedInputs(lines: readonly string[], context: Omit<ParseContext, 'dismissed'> | null, labels: readonly LabelRef[] = []): Promise<QuickAddInput[]> {
   const out: QuickAddInput[] = []
+  // The field reads activities only while its own line has an `&`: pasted lines read them here (fork: plan-activities).
+  const activities = context && !context.activities?.length && lines.some((l) => l.includes('&')) ? await activityRefs() : context?.activities
   for (const line of lines) {
-    const parsed = context ? parse(line, { ...context, dismissed: [] }) : null
+    const parsed = context ? parse(line, { ...context, activities, dismissed: [] }) : null
     out.push(parsed && parsed.title ? await toTaskInput(parsed, { labels, createLabel: createLabelByName }) : { title: line })
   }
   return out
@@ -86,6 +88,14 @@ function parseLine(value: string, ctx: Omit<ParseContext, 'dismissed'> | null, d
   if (!refuse.length) return { parsed: first, refused: false }
   return { parsed: parse(value, { ...ctx, dismissed: refuse.reduce(dismissChip, dismissed) }), refused: true }
 }
+
+/** The parse to save: an `&name` sent before the field read the activities (a fast paste) is read again with them (fork: plan-activities). */
+async function withActivities(parsed: Parsed, value: string, ctx: Omit<ParseContext, 'dismissed'> | null, dismissed: Span[], logDone: boolean): Promise<Parsed> {
+  if (!parsed || !ctx || !value.includes('&') || ctx.activities?.length) return parsed
+  const activities = await activityRefs()
+  return activities.length ? parseLine(value, { ...ctx, activities }, dismissed, logDone).parsed ?? parsed : parsed
+}
+type Parsed = ReturnType<typeof parseLine>['parsed']
 
 /** Quick add in a list: the understood chips and the title as it will be saved. */
 function LinePreview({ title, emptyTitle, ...chips }: ParseChipsProps & { title?: string; emptyTitle: boolean }) {
@@ -122,8 +132,17 @@ export function useAssignable(projects: readonly ProjectRef[]): MemberRef[] {
   return useMemo(() => projects.flatMap((p) => memberships.get(p.id)?.members.map((m) => ({ projectId: p.id, id: m.userId, name: m.name, email: m.email })) ?? []), [projects, memberships])
 }
 
+/** The spans of a parse's activity chips, the same array for the same chips (fork: plan-activities). */
+const spansOf = new WeakMap<readonly Chip[], Span[]>()
+function activitySpans(chips: readonly Chip[]): Span[] {
+  let spans = spansOf.get(chips)
+  if (!spans) spansOf.set(chips, (spans = chips.filter((c) => c.kind === 'activity').flatMap((c) => c.spans)))
+  return spans
+}
+
 /** The parse options of a line typed now (a time alone on `day` when given), or null while parsing is off. */
-export function useParseContext(settings: QuickAddSettings, projects: readonly ProjectRef[], projectId: string | null, members: readonly MemberRef[], day?: string): () => Omit<ParseContext, 'dismissed'> | null {
+const NO_ACTIVITIES: ActivityRef[] = []
+export function useParseContext(settings: QuickAddSettings, projects: readonly ProjectRef[], projectId: string | null, members: readonly MemberRef[], day?: string, activities: readonly ActivityRef[] = NO_ACTIVITIES): () => Omit<ParseContext, 'dismissed'> | null {
   // The user's date format fills the automatic numeric order, and their first day of
   // the week decides "next week" (date-time-preferences D5, D6).
   const { prefs: dtPrefs, resolved } = useDateTimeFormat()
@@ -153,10 +172,12 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
       // `&name` assigns a member of the line's project, else of the field's (quick-add-assignee).
       projectId,
       members,
+      // An `&name` no member answers to may name an activity (fork: plan-activities).
+      activities,
       // The calendar's Add a task on <day>: a time alone falls on that day (#3116).
       ...(day ? { day } : {}),
     }
-  }, [settings, projects, dtPrefs, resolved, dayParts, energy, sectors, signedIn, projectId, members, day])
+  }, [settings, projects, dtPrefs, resolved, dayParts, energy, sectors, signedIn, projectId, members, day, activities])
 }
 
 /**
@@ -239,7 +260,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   const [settings, setSettings] = useState(loadQuickAddSettings)
   useEffect(() => onQuickAddSettingsChange(() => setSettings(loadQuickAddSettings())), [])
   const members = useAssignable(projects)
-  const context = useParseContext(settings, projects, projectId, members, day)
+  const context = useParseContext(settings, projects, projectId, members, day, useActivityRefs(value.includes('&'))) // `&name` may also schedule an activity (fork: plan-activities)
   const { parsed, refused } = useMemo(() => parseLine(value, context(), dismissed, !!logDone), [value, dismissed, context, logDone])
   const chips = useMemo(() => parsed?.chips ?? [], [parsed])
   const emptyTitle = parsed !== null && parsed.title === ''
@@ -263,7 +284,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   // `#` and `@` suggestions (smart-title-tokens D1): a listbox under the field for the token at the caret.
   const energyOn = energyLevelsOn(useUserPrefsRow())
   const target = parsed?.projectId ?? projectId, people = useMemo(() => members.filter((m) => m.projectId === target), [members, target]) // `&` suggests the line's project's members, else the field's (quick-add-assignee D5)
-  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, enabled: settings.enabled, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
+  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, quiet: activitySpans(chips), enabled: settings.enabled, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
     choices: choices && { items: choices.items, onPick: (choice) => { change(''); setDismissed([]); choices.onPick(choice) } } })
   // Unmatched #tokens are explained once the caret has left them (natural-language-capture "Unmatched tokens are explained").
   const misses = (parsed?.unmatched ?? []).filter((m) => !suggest.open || caretOutside(inputRef.current, m.span))
@@ -308,8 +329,8 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   async function add(open: boolean, title?: string) { // `title`: a picked ticked item (reusable-suggest) in place of the typed title, tokens kept
     const line = value.trim()
     if (!line || (parsed && !parsed.title && !title)) return // only attributes typed so far; wait for a title
-    const snapshot = parsed
-    const description = notesField.notes?.trim()
+    const snapshot = await withActivities(parsed, value, context(), dismissed, !!logDone), description = notesField.notes?.trim() // read again with the activities before the field clears
+    if ((snapshot && !snapshot.title && !title) || valueRef.current !== value) return // then only attributes: wait for a title; typing meanwhile stays
     const send = pasted.take() // the pasted files go with the task (quick-add-files D1)
     // Clear first so the next entry can be typed while labels are being created.
     valueRef.current = ''

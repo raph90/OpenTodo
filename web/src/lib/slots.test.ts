@@ -3,6 +3,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dayLoad } from './calendar'
+import { refreshViewerZone } from './dates'
+import { platform } from './platform'
 import { calendarDays } from './calendarDays'
 import { db, useDatabase } from './db'
 import { instanceId } from './habitInstances'
@@ -140,6 +142,64 @@ describe('writes with one Undo', () => {
   beforeEach(() => {
     useDatabase(`slots-${Date.now()}-${n++}`)
     resetDeviceId()
+  })
+
+  it("moving a slot takes along a task due on its day in the viewer's zone, though its stored date is the next day", async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    try {
+      const id = await createTask({ title: 'Call the bank', due: { date: '2026-11-05', time: '00:30', tz: 'UTC' } })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+      await db.slots.update(sid, { task_ids: [id] })
+      const s = (await db.slots.get(sid))!
+      const view = slotsOnDate([s], WED, new Map([[id, { ...(await db.tasks.get(id))!, due: { date: WED, time: '19:30' } }]]))[0]
+      await moveSlot(view, '2026-11-12', 960)
+      expect((await db.tasks.get(id))!.due).toEqual({ date: '2026-11-12' })
+    } finally { vi.restoreAllMocks(); refreshViewerZone() }
+  })
+
+  it('moving a slot leaves a listed subtask kept open under a completed parent where it is', async () => {
+    const parent = await createTask({ title: 'Move house', due: { date: WED } })
+    const child = await createTask({ title: 'Book the van', parent_id: parent, due: { date: WED } })
+    await db.tasks.update(parent, { completed_at: Date.now() })
+    const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+    await db.slots.update(sid, { task_ids: [child] })
+    const view = slotsOnDate([(await db.slots.get(sid))!], WED, new Map())[0]
+    await moveSlot(view, '2026-11-12', 960)
+    expect((await db.slots.get(sid))!.date).toBe('2026-11-12')
+    expect((await db.tasks.get(child))!.due).toEqual({ date: WED })
+  })
+
+  it('moving a slot in Work leaves a listed task of another workspace where it is', async () => {
+    const { switchTo } = await import('./workspaces')
+    const ws = (id: string, extra = {}) => ({ id, name: id, icon: '', color: '', default: false, role: 'owner', ownerId: 'me', ...extra })
+    await db.workspaces.bulkPut([ws('w-p', { default: true }), ws('w-work')] as never)
+    await db.projects.bulkPut([{ id: 'site', name: 'Site', workspace_id: 'w-work', position: 1, created_at: 1, deleted_at: null }, { id: 'home', name: 'Home', workspace_id: 'w-p', position: 2, created_at: 1, deleted_at: null }] as never)
+    await switchTo('w-work')
+    const inWork = await createTask({ title: 'Send the invoice', project_id: 'site', due: { date: WED } })
+    const personal = await createTask({ title: 'Book the dentist', project_id: 'home', due: { date: WED } })
+    const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+    await db.slots.update(sid, { task_ids: [inWork, personal] })
+    {
+      const s = (await db.slots.get(sid))!
+      const view = slotsOnDate([s], WED, new Map([[inWork, (await db.tasks.get(inWork))!]]))[0]
+      await moveSlot(view, '2026-11-12', 960)
+      expect((await db.tasks.get(inWork))!.due).toEqual({ date: '2026-11-12' })
+      expect((await db.tasks.get(personal))!.due).toEqual({ date: WED })
+    }
+  })
+
+  it('moving a slot moves only the tasks it shows: a task the day\'s earlier slot also lists stays', async () => {
+    const id = await createTask({ title: 'Reply to Marco', due: { date: WED } })
+    const { id: early } = await createSlot({ date: WED, start: '09:00', minutes: 45, title: 'Morning' })
+    const { id: late } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+    await db.slots.update(early, { task_ids: [id] })
+    await db.slots.update(late, { task_ids: [id] })
+    const lateSlot = (await db.slots.get(late))!
+    const view = slotsOnDate([(await db.slots.get(early))!, lateSlot], WED, new Map([[id, (await db.tasks.get(id))!]])).find((v) => v.slot.id === late)!
+    await moveSlot({ ...view, open: [(await db.tasks.get(id))!] }, '2026-11-12', 960)
+    expect((await db.slots.get(late))!.date).toBe('2026-11-12')
+    expect((await db.tasks.get(id))!.due).toEqual({ date: WED })
   })
 
   it('a Someday task, or one starting later, starts when placed in a slot, and the same Undo parks it again', async () => {

@@ -7,6 +7,7 @@ import { db } from '../lib/db'
 import { createTask, resetDeviceId } from '../lib/ops'
 import { click, key, minWidthPx, render, waitFor } from '../ui/test-utils'
 import { PLAN_OPEN_KEY } from './calendar/planOpen'
+import { saveTray, ACTIVITIES_SOURCE } from './calendar/planSource'
 import { PanelHost } from './PanelHost'
 import { resetPanel } from './panel'
 import { navigate } from './router'
@@ -53,6 +54,17 @@ describe('Plan from a list on Today', () => {
     await waitFor(() => row() !== null, 'the Inbox task')
     await key(row()!, 's')
     await waitFor(async () => (await db.tasks.get(id))?.due?.date === '2026-10-14', 'planned for today')
+    await r.unmount()
+  })
+
+  it('beside Today the list offers no Activities source: one chosen in the calendar reads as the Inbox', async () => {
+    saveTray(ACTIVITIES_SOURCE)
+    const r = await render(<><TaskListView route={{ view: 'today' }} /><PanelHost /></>)
+    await openList()
+    expect(planList()!.querySelector('[data-plan-source]')!.getAttribute('data-plan-source')).toBe('inbox')
+    await click(planList()!.querySelector<HTMLElement>('[data-plan-source]')!)
+    await waitFor(() => document.body.textContent!.includes('No date'), 'the source picker')
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).not.toContain('Activities')
     await r.unmount()
   })
 

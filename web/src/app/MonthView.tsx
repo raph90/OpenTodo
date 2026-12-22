@@ -3,12 +3,15 @@
 // Moving a task, by drag onto a day or with the arrows, is one due edit that keeps
 // its time and zone; `q` adds a task due on the focused day. Works offline. A device
 // may stack 2, 3 or 6 months (year-view D1); a phone always shows one. Loads on first use.
+import { commitActivityDrop } from './calendar/activityDrop'
+import { viewTaskOf } from './calendar/activityDrop'
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, EmptyState, MenuItem, MenuSeparator, PageBody, useMediaQuery } from '../ui'
 import { calendarTasks, eventsByDay, nudgeDue, type DayEvents, type EventBlock } from '../lib/calendar'
 import { MONTHS_SHOWN, monthsShown, rememberCalendarMode } from '../lib/calendarMode'
 import { addDaysISO, dueFromView, viewedTask, formatDateParts, formatDateRange, monthName } from '../lib/dates'
 import { getTask, useMembershipMap, useProjects } from '../lib/localData'
+import { useActivityMap } from '../lib/activityMap'
 import { beginDrag } from '../lib/dnd'
 import { addMonthsISO, stackedMonths, visibleRows } from '../lib/month'
 import { calendarEditUndoable } from '../lib/undoActions'
@@ -145,7 +148,7 @@ export function MonthView({ date }: { date?: string }) {
   // Slots count once toward a cell's capacity (calendar-slots D6); Month lists their tasks as usual.
   const slotRows = useSlots()
   const slotViews = useMemo(() => slotsByDate(slotRows, days, viewedMap), [slotRows, days, viewedMap])
-  const rawMap = useMemo(() => new Map(rawTasks.map((task) => [task.id, task])), [rawTasks])
+  const rawMap = useMemo(() => new Map(rawTasks.map((task) => [task.id, task])), [rawTasks]), activityMap = useActivityMap()
   const canEdit = useCallback((task: Task) => canEditTasks(roleOf(task.project_id, memberMap)), [memberMap])
   const editable = useCallback((task: Task) => !task.completed_at && canEdit(task), [canEdit])
   // The shown weeks' events are rows of their cells (calendar-events-all-views); they
@@ -203,6 +206,8 @@ export function MonthView({ date }: { date?: string }) {
   /** Dropped on a day: same time and zone, new date (one due edit, with Undo); a task from the planning list may have no date yet. */
   // `keep`: a subtask dragged from the task panel; the panel stays on its parent.
   const dropOn = useCallback((id: string, d: string, keep = false) => {
+    // An activity from the list becomes a task on that day (fork: plan-activities).
+    if (commitActivityDrop(id, { type: 'lane', date: d }, String, { onDone: setSelectedId })) return setFocused(d)
     const task = viewedMap.get(id)
     if (!task || task.completed_at || task.due?.date === d) return
     act(setDueWithUndo(id, dueFromView(rawMap.get(id)?.due, { date: d, ...(task.due?.time ? { time: task.due.time } : {}) })))
@@ -215,11 +220,11 @@ export function MonthView({ date }: { date?: string }) {
   usePlanActions(planActions)
   planActions.current = {
     onPointerDown: (e, id, from) => {
-      const task = rawMap.get(id)
+      const task = viewTaskOf(id, rawMap, activityMap)
       if (!task || !editable(task) || e.button !== 0) return
       beginDrag(e, { label: task.title, onDrop: (key) => { if (key.startsWith('day:')) dropOn(id, key.slice(4), from === 'panel') } })
     },
-    onPlace: (id) => { const task = rawMap.get(id); if (task && editable(task)) dropOn(id, focused) },
+    onPlace: (id) => { const task = viewTaskOf(id, rawMap, activityMap); if (task && editable(task)) dropOn(id, focused) },
     onOpen: (id) => setPanelTaskId(id),
   }
   const { planOpen, togglePlan } = usePlanPanel()

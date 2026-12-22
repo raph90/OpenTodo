@@ -49,7 +49,8 @@ export function GoalPlanPanel({ goalId }: { goalId: string }) {
   const sources = useMemo<ListSource[]>(() => [
     { key: HABITS, kind: 'list', label: t('Habits') },
     { key: ACTIVITIES, kind: 'list', label: t('Activities') },
-    ...calendarSources({ projects, labels, views }),
+    // The plan's own Activities source comes first; the calendar's is the same list.
+    ...calendarSources({ projects, labels, views }).filter((s) => s.key !== ACTIVITIES),
   ], [projects, labels, views])
   const chosen = resolveSource(key, sources)
   const rows = useMemo<SourceRow[]>(() => {

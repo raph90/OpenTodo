@@ -56,17 +56,18 @@ export async function addManyToList<T extends NewTaskInput>(inputs: readonly T[]
   const fresh: T[] = []
   const reopen = new Map<string, Task>()
   const open = new Set<string>()
+  const activities = new Map<string, string>() // the activity each reopened item's line named
   for (const input of inputs) {
     const match = await reuseMatchFor(input)
     if (!match) fresh.push(await placeInAisle(input))
     else if (match.state === 'open') open.add(match.task.id)
-    else reopen.set(match.task.id, match.task)
+    else { reopen.set(match.task.id, match.task); if (input.activity_id) activities.set(match.task.id, input.activity_id) }
   }
   if (!reopen.size && !open.size) {
     await createMany(fresh)
     return
   }
-  const entry = await reopenItems([...reopen.values()])
+  const entry = await reopenItems([...reopen.values()], activities)
   if (fresh.length) await createMany(fresh)
   showBulkToast(t('{reopened, plural, one {# back on the list} other {# back on the list}}, {open, plural, one {# already there} other {# already there}}, {added, plural, one {# added} other {# added}}', {
     reopened: reopen.size, open: open.size, added: fresh.length,

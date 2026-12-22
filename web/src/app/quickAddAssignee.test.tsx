@@ -5,6 +5,7 @@
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createActivity } from '../lib/activityActions'
 import { db } from '../lib/db'
 import { flush, render, type, waitFor } from '../ui/test-utils'
 import { QuickAdd } from './QuickAdd'
@@ -58,6 +59,56 @@ describe('& in quick add', () => {
     await act(async () => { r.container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     await waitFor(() => added.length === 1, 'the add')
     expect(added[0]).toEqual({ title: 'Call &xavier' })
+    await r.unmount()
+  })
+
+  it('an &name read as an activity offers no member, so Enter keeps the activity', async () => {
+    await db.memberships.put({ projectId: 'p-flat', role: 'owner', ownerId: 'u-me', members: [member('u-me', 'Alex Walker', 'alex@example.com'), member('u-van', 'Vanessa Rossi', 'vanessa@example.com')] })
+    await createActivity({ title: 'Walk', unit: '', serving: 1 })
+    const added: Record<string, unknown>[] = []
+    const r = await render(<QuickAdd placeholder="Add a task" projects={projects} projectId="p-flat" onAdd={async (i) => { added.push(i as never) }} />)
+    const input = r.container.querySelector('textarea')!
+    await typeAtEnd(input, 'Exercise &walk')
+    await waitFor(() => !!r.container.querySelector('[data-chip="activity"]'), 'the activity chip')
+    expect(options()).toEqual([])
+    await key(input, 'Enter')
+    await waitFor(() => added.length === 1, 'the add')
+    expect(added[0]).not.toHaveProperty('assignee_id')
+    expect(input.value).not.toContain('&Alex')
+    await r.unmount()
+  })
+
+  it('an &name sent before the activities are read still links the activity', async () => {
+    await createActivity({ title: 'Walk', unit: '', serving: 1 })
+    const added: Record<string, unknown>[] = []
+    const r = await render(<QuickAdd placeholder="Add a task" projects={projects} projectId="p-home" onAdd={async (i) => { added.push(i as never) }} />)
+    const input = r.container.querySelector('textarea')!
+    // Typed and sent in one go: the field has not read the activities yet.
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Exercise &walk')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      r.container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await waitFor(() => added.length === 1, 'the add')
+    expect(added[0]).toMatchObject({ title: 'Exercise' })
+    expect(added[0]).toHaveProperty('activity_id')
+    await r.unmount()
+  })
+
+  it('an &name alone sent before the activities are read adds nothing and stays in the field', async () => {
+    await createActivity({ title: 'Walk', unit: '', serving: 1 })
+    const added: unknown[] = []
+    const r = await render(<QuickAdd placeholder="Add a task" projects={projects} projectId="p-home" onAdd={async (i) => { added.push(i) }} />)
+    const input = r.container.querySelector('textarea')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, '&walk')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      r.container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    // The activity read settles: the chip shows, and still nothing was added.
+    await waitFor(() => !!r.container.querySelector('[data-chip="activity"]') || added.length > 0, 'the read')
+    expect(added).toEqual([])
+    expect(input.value).toBe('&walk')
     await r.unmount()
   })
 })

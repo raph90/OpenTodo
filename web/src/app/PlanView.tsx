@@ -4,6 +4,8 @@
 // recurring tasks. A pure projection of local rows like Day, Week and Month; moving
 // a task, by drag onto a day or with the arrows, is one due edit that keeps its time
 // and zone. Projections and events are read-only and written nowhere. Works offline.
+import { commitActivityDrop } from './calendar/activityDrop'
+import { viewTaskOf } from './calendar/activityDrop'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
 import { Button, Dialog, MenuItem, MenuSeparator, NumberInput, PageBody, Skeleton, Tooltip, useWide } from '../ui'
@@ -14,6 +16,7 @@ import { rememberCalendarMode } from '../lib/calendarMode'
 import { addDaysISO, daysBetweenISO, dueFromView, formatShort, viewedTask, formatDateParts } from '../lib/dates'
 import { beginDrag } from '../lib/dnd'
 import { getTask, saveGridPrefs, useMembershipMap } from '../lib/localData'
+import { useActivityMap } from '../lib/activityMap'
 import { useCalendarShowCompleted, useGridPrefs, useLiveProjects } from '../lib/liveData'
 import { NO_TASKS } from '../lib/liveTasks'
 import { useCalendarLiveTasks } from '../lib/allWorkspaces'
@@ -114,7 +117,7 @@ export function PlanView({ date }: { date?: string }) {
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   const memberMap = useMembershipMap()
   const viewedMap = useMemo(() => new Map(viewed.map((task) => [task.id, task])), [viewed])
-  const rawMap = useMemo(() => new Map(rawTasks.map((task) => [task.id, task])), [rawTasks])
+  const rawMap = useMemo(() => new Map(rawTasks.map((task) => [task.id, task])), [rawTasks]), activityMap = useActivityMap()
   const canEdit = useCallback((task: Task) => canEditTasks(roleOf(task.project_id, memberMap)), [memberMap])
   const editable = useCallback((task: Task) => !task.completed_at && canEdit(task), [canEdit])
   /** Selection order: the span's task rows column by column; projected and event rows never take part. */
@@ -163,6 +166,8 @@ export function PlanView({ date }: { date?: string }) {
   /** Dropped on a day: same time and zone, new date (one due edit, with Undo); a span moves by the distance from the column it was taken from (multi-day-tasks D3). */
   // `keep`: a subtask dragged from the task panel; the panel stays on its parent.
   const dropOn = useCallback((id: string, d: string, from?: string, keep = false) => {
+    // An activity from the list becomes a task on that day (fork: plan-activities).
+    if (commitActivityDrop(id, { type: 'lane', date: d }, String, { onDone: setSelectedId })) return setFocused(d)
     const task = viewedMap.get(id)
     const raw = rawMap.get(id)
     if (task && raw && from && spanOf(task) && !task.completed_at) {
@@ -221,8 +226,8 @@ export function PlanView({ date }: { date?: string }) {
   const planActions = useRef<PlanActions>({ onPointerDown: () => {}, onPlace: () => {}, onOpen: () => {} })
   usePlanActions(planActions)
   planActions.current = {
-    onPointerDown: (e, id, from) => { const task = rawMap.get(id); if (task) startDrag(task, e, undefined, from === 'panel') },
-    onPlace: (id) => { const task = rawMap.get(id); if (task && editable(task)) dropOn(id, focused) },
+    onPointerDown: (e, id, from) => { const task = viewTaskOf(id, rawMap, activityMap); if (task) startDrag({ ...task, id }, e, undefined, from === 'panel') },
+    onPlace: (id) => { const task = viewTaskOf(id, rawMap, activityMap); if (task && editable(task)) dropOn(id, focused) },
     onOpen: (id) => setPanelTaskId(id),
   }
   const { planOpen, togglePlan } = usePlanPanel()

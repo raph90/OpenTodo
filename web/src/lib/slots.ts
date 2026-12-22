@@ -4,6 +4,7 @@
 // it shows are derived here (D2) and every action is one undoable batch of
 // ordinary field edits (D3, D5). No field is added to tasks: a slotted task is an
 // ordinary task due on the slot's day without a time.
+import { withSlotLock } from './slotLock'
 import { useMemo } from 'react'
 import type { ProposedChange } from './assistantTypes'
 import type { SlotHabit } from './calendarDays'
@@ -328,16 +329,22 @@ async function run(batch: SlotBatch): Promise<SlotResult> {
 
 /** Adds a task to a slot as one undoable batch (design D3), or answers why not. */
 export async function addTaskToSlot(slotId: string, taskId: string, zone?: string): Promise<SlotResult> {
-  const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
-  if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(await refuseTakenDate(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)), task.id))
+  // One slot-list write at a time, with activity schedulings too (lib/slotLock).
+  return withSlotLock(async () => {
+    const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
+    if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
+    return run(await refuseTakenDate(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)), task.id))
+  })
 }
 
 /** Places a task in a slot's list before another (or at its end) as one undoable batch (fork: today-slot-rows D5). */
 export async function placeTaskInSlot(slotId: string, taskId: string, before: string | null, zone?: string): Promise<SlotResult> {
-  const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
-  if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(await refuseTakenDate(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before), task.id))
+  // One slot-list write at a time, with activity schedulings too (lib/slotLock).
+  return withSlotLock(async () => {
+    const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
+    if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
+    return run(await refuseTakenDate(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before), task.id))
+  })
 }
 
 /**
@@ -364,19 +371,22 @@ export async function takeOutOfSlotById(slotId: string, taskId: string): Promise
  * or a time it does not have that day.
  */
 export async function addInstanceToSlot(slotId: string, seriesId: string, time: string): Promise<SlotResult> {
-  const [slot, series, slots] = await Promise.all([db.slots.get(slotId), db.tasks.get(seriesId), db.slots.toArray()])
-  if (!slot || slot.deleted_at || !slot.date || !series || series.deleted_at) return { entry: null, label: '' }
-  const reminders = (await db.reminders.where('task_id').equals(seriesId).toArray()).filter((r) => !r.deleted_at)
-  const times = habitTimesOf(series, reminders)
-  const target = hasInstances(series, times)
-    ? dayInstances(seriesId, slot.date, times, await db.habitInstances.where('series_id').equals(seriesId).toArray()).find((i) => i.time === time)
-    : undefined
-  if (!target) return { entry: null, label: '' }
-  // The slot-list write of adding a task; dated on the slot's day already, it writes no task change.
-  const added = addChanges(slot, { id: target.id, due: { date: slot.date } }, { date: slot.date }, slots, true)
-  if ('error' in added) return added
-  const record: ProposedChange[] = !target.record || target.record.deleted_at ? [{ ...planInstance(target, seriesId, slot.date, {}, Date.now()), create: !target.record }] : []
-  return run({ changes: [...record, ...added.changes], label: added.label })
+  // One slot-list write at a time, with activity schedulings too (lib/slotLock).
+  return withSlotLock(async () => {
+    const [slot, series, slots] = await Promise.all([db.slots.get(slotId), db.tasks.get(seriesId), db.slots.toArray()])
+    if (!slot || slot.deleted_at || !slot.date || !series || series.deleted_at) return { entry: null, label: '' }
+    const reminders = (await db.reminders.where('task_id').equals(seriesId).toArray()).filter((r) => !r.deleted_at)
+    const times = habitTimesOf(series, reminders)
+    const target = hasInstances(series, times)
+      ? dayInstances(seriesId, slot.date, times, await db.habitInstances.where('series_id').equals(seriesId).toArray()).find((i) => i.time === time)
+      : undefined
+    if (!target) return { entry: null, label: '' }
+    // The slot-list write of adding a task; dated on the slot's day already, it writes no task change.
+    const added = addChanges(slot, { id: target.id, due: { date: slot.date } }, { date: slot.date }, slots, true)
+    if ('error' in added) return added
+    const record: ProposedChange[] = !target.record || target.record.deleted_at ? [{ ...planInstance(target, seriesId, slot.date, {}, Date.now()), create: !target.record }] : []
+    return run({ changes: [...record, ...added.changes], label: added.label })
+  })
 }
 
 /** Takes a habit instance out of a slot (habit-times D4); its record stays, the instance goes back to its time. */
@@ -387,7 +397,24 @@ export async function takeInstanceOutOfSlot(slotId: string, id: string): Promise
 
 /** Moves a slot (and its tasks' dates) as one undoable batch. */
 export async function moveSlot(view: SlotView, date: string, start: number): Promise<SlotResult> {
-  return run(moveChanges(view, date, start, await membershipMap()))
+  // Under the slot lock, from the slot and its tasks as stored now: a task a scheduling listed a moment
+  // ago moves with it, and a move never reads a date another write changed (lib/slotLock).
+  return withSlotLock(async () => {
+    const slot = await db.slots.get(view.slot.id)
+    if (!slot || slot.deleted_at || !slot.date) return { entry: null, label: '' }
+    // The day's slots as the calendar draws them: a task listed in two belongs to the first created.
+    const day = (await db.slots.where('date').equals(slot.date).toArray())
+    const ids = [...new Set(day.flatMap((x) => x.task_ids ?? []))]
+    // Only tasks the calendar may show (its workspace, not in the Trash): a listed task of another
+    // workspace keeps its date; one just put in the slot within it moves along.
+    const read = (await db.tasks.bulkGet(ids)).filter((x): x is Task => !!x)
+    const stored = new Map((await (await import('./allWorkspaces')).inCalendarScope(read)).map((x) => [x.id, x]))
+    // Which slot holds a task is read in the viewer's zone, as the calendar reads it; the move writes from the stored task.
+    const local = new Map([...stored].map(([id, x]) => [id, x.due ? { ...x, due: localDueOf(x.due) } : x]))
+    const now = slotsOnDate(day, slot.date, local).find((v) => v.slot.id === slot.id)
+    const own = (xs: readonly Task[] = []) => xs.map((x) => stored.get(x.id)!)
+    return run(moveChanges({ ...view, slot, open: own(now?.open), done: own(now?.done) }, date, start, await membershipMap()))
+  })
 }
 
 /** Changes a slot's length (15-minute steps) as one undoable batch. */
@@ -399,7 +426,12 @@ export async function resizeSlot(slot: Slot, minutes: number): Promise<SlotResul
 
 /** Takes a task out of a slot, optionally giving it a time, as one undoable batch. */
 export async function takeOutOfSlot(slot: Slot, taskId: string, due?: Due | null): Promise<SlotResult> {
-  return run(takeOutChanges(slot, taskId, due))
+  // Under the slot lock, from the list as stored now: a removal never restores or drops another write's task.
+  return withSlotLock(async () => {
+    const current = await db.slots.get(slot.id)
+    if (!current || current.deleted_at) return { entry: null, label: '' }
+    return run(takeOutChanges(current, taskId, due))
+  })
 }
 
 /** Renames or recolours a slot as one undoable batch. */

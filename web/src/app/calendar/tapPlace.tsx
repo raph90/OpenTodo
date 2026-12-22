@@ -3,6 +3,7 @@
 // placement, a tap on an empty time places the task there, and this bar names the task
 // with Cancel; the list stays in its half throughout (phone-split-planning D3). From
 // 900 px nothing here runs.
+import { activityOfDrag } from '../../lib/scheduleActivity'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { t } from '../../lib/i18n'
 import { Button, useMediaQuery } from '../../ui'
@@ -47,7 +48,8 @@ export function usePlacementReturn(placing: unknown, placeFrom: RefObject<PlaceF
     placeFrom.current = null
     if (from.tap) end.current()
     const list = document.querySelector('[data-panel-frame="calendar-plan"]')
-    const item = (id: string | null) => (id ? list?.querySelector<HTMLElement>(`[data-tray-task="${id}"]`) : null)
+    // A row is named by its task or activity, a placement by its drag id (fork: plan-activities).
+    const item = (id: string | null) => (id ? list?.querySelector<HTMLElement>(`[data-tray-task="${activityOfDrag(id) ?? id}"]`) : null)
     const back = (from.placed ? item(from.next) ?? item(from.id) : item(from.id)) ?? list?.querySelector<HTMLElement>('[data-tray-task]') ?? scroller.current
     back?.focus({ preventScroll: true })
   }, [placing, placeFrom, scroller])
