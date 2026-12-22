@@ -69,7 +69,7 @@ func (r *Registry) planCreateProject(ctx context.Context, c Caller, a args, over
 	if err := a.projectDateArgs(patch); err != nil {
 		return Plan{}, err
 	}
-	if err := snap.checkProjectDates("", nil, patch); err != nil {
+	if err := r.checkProjectDates(ctx, snap, "", nil, patch); err != nil {
 		return Plan{}, err
 	}
 	if err := checkPatch("", "project", id, patch); err != nil {

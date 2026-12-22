@@ -1,0 +1,83 @@
+package projectdates
+
+import (
+	"context"
+	"encoding/json"
+
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+)
+
+// Store reads projects whoever can see them: the rule holds across accounts,
+// so a private sub-project of a shared parent, or one kept away from
+// assistants, still bounds its parent (opsync.Service).
+type Store interface {
+	ProjectDates(ctx context.Context, id string) (opsync.Entity, error)
+	ProjectChildren(ctx context.Context, parentID string) ([]opsync.Entity, error)
+}
+
+// Seen is a project as the caller sees it, with any changes planned in the
+// same request, or false when the caller cannot see it.
+type Seen func(id string) (opsync.Entity, bool)
+
+// Gather finds a project's parent and, with children, its live sub-projects for
+// Check. Each comes from the caller's view when it is there (so planned changes
+// count), else from the store, unnamed. extra lists sub-projects the caller's
+// view holds that the store does not yet (made in the same request).
+func Gather(ctx context.Context, st Store, seen Seen, id, parentID string, children bool, extra []opsync.Entity) (*Child, []Child, error) {
+	var parent *Child
+	if parentID != "" {
+		if p, ok := seen(parentID); ok {
+			if !p.Deleted() {
+				parent = &Child{Name: nameOf(p), Dates: Of(p)}
+			}
+		} else if p, err := st.ProjectDates(ctx, parentID); err != nil {
+			return nil, nil, err
+		} else if p != nil {
+			parent = &Child{Hidden: true, Dates: Of(p)}
+		}
+	}
+	if !children || id == "" {
+		return parent, nil, nil
+	}
+	rows, err := st.ProjectChildren(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []Child
+	done := map[string]bool{}
+	add := func(c opsync.Entity, hidden bool) {
+		cid := idOf(c)
+		if done[cid] {
+			return
+		}
+		done[cid] = true
+		if hidden {
+			out = append(out, Child{Hidden: true, Dates: Of(c)})
+		} else if !c.Deleted() && idOf(map[string]json.RawMessage{"id": c["parent_id"]}) == id {
+			out = append(out, Child{Name: nameOf(c), Dates: Of(c)})
+		}
+	}
+	for _, r := range rows {
+		if c, ok := seen(idOf(r)); ok {
+			add(c, false)
+		} else {
+			add(r, true)
+		}
+	}
+	for _, c := range extra {
+		add(c, false)
+	}
+	return parent, out, nil
+}
+
+func idOf(e map[string]json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(e["id"], &s)
+	return s
+}
+
+func nameOf(e map[string]json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(e["name"], &s)
+	return s
+}

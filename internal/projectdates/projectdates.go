@@ -63,21 +63,29 @@ func (d Dates) String() string {
 // Child is a sub-project as the rule sees it.
 type Child struct {
 	Name string
+	// Hidden: the caller cannot see this sub-project, so a refusal does not name it.
+	Hidden bool
 	Dates
 }
 
 // Check returns why own cannot be written ("" when it can): its start after its
 // deadline, its dates outside parent's (nil for a top-level or unknown parent),
 // or a child's dates outside its own.
-func Check(own Dates, parent *Dates, children []Child) string {
+func Check(own Dates, parent *Child, children []Child) string {
 	if own.Start != "" && own.Deadline != "" && own.Start > own.Deadline {
 		return "start_date must be on or before deadline"
 	}
-	if parent != nil && !own.Inside(*parent) {
-		return fmt.Sprintf("the dates must sit inside the parent project's (%s)", parent)
+	if parent != nil && !own.Inside(parent.Dates) {
+		if parent.Hidden {
+			return "the dates must sit inside the parent project's"
+		}
+		return fmt.Sprintf("the dates must sit inside the parent project's (%s)", parent.Dates)
 	}
 	for _, c := range children {
 		if !c.Inside(own) {
+			if c.Hidden {
+				return "the dates must hold a sub-project you cannot see"
+			}
 			return fmt.Sprintf("the dates must hold the sub-project %q (%s)", c.Name, c.Dates)
 		}
 	}

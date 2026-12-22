@@ -163,7 +163,7 @@ func (s *Server) handleAgentWrite(w http.ResponseWriter, r *http.Request, u *aut
 	case agentCreateTask:
 		calls, refusal = agentCreateTaskCalls(body)
 	case agentCreateProject:
-		calls, refusal = agentSimpleCall("create_project", "project", body, map[string]bool{"name": true, "color": true, "parent_id": true}, map[string]string{"archived": "false"}, nil)
+		calls, refusal = agentSimpleCall("create_project", "project", body, map[string]bool{"name": true, "color": true, "parent_id": true, "start_date": true, "deadline": true}, map[string]string{"archived": "false"}, nil)
 	case agentCreateLabel:
 		calls, refusal = agentSimpleCall("create_label", "label", body, map[string]bool{"name": true, "color": true, "workspace_id": true}, nil, nil)
 	case agentCreateComment:

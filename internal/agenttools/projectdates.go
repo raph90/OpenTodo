@@ -1,7 +1,10 @@
 package agenttools
 
 import (
+	"context"
 	"encoding/json"
+
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 
 	"github.com/OpenTodoApp/opentodo/internal/projectdates"
 )
@@ -32,8 +35,10 @@ func (a args) projectDateArgs(patch map[string]json.RawMessage) error {
 
 // checkProjectDates applies the project-dates rule to a project about to be
 // written (id "" for a new one): its dates and parent after the patch, and its
-// live sub-projects.
-func (s *snapshot) checkProjectDates(id string, existing, patch map[string]json.RawMessage) error {
+// live sub-projects. The snapshot (with this request's planned changes) names
+// what the caller sees; the store adds the parent and sub-projects it does not
+// (kept away from assistants, or private to someone else), checked but unnamed.
+func (r *Registry) checkProjectDates(ctx context.Context, s *snapshot, id string, existing, patch map[string]json.RawMessage) error {
 	_, hasStart := patch["start_date"]
 	_, hasDeadline := patch["deadline"]
 	_, hasParent := patch["parent_id"]
@@ -51,24 +56,15 @@ func (s *snapshot) checkProjectDates(id string, existing, patch map[string]json.
 	if hasParent {
 		parentRaw = patch["parent_id"]
 	}
-	var parent *projectdates.Dates
 	var pid string
 	_ = json.Unmarshal(parentRaw, &pid)
-	if p, ok := s.projects[pid]; ok && pid != "" && !p.Deleted() {
-		d := projectdates.Of(p)
-		parent = &d
+	seen := func(id string) (opsync.Entity, bool) {
+		p, ok := s.projects[id]
+		return p, ok
 	}
-	var children []projectdates.Child
-	if id != "" && (hasStart || hasDeadline) {
-		for _, c := range s.projects {
-			var cp string
-			_ = json.Unmarshal(c["parent_id"], &cp)
-			if cp == id && !c.Deleted() {
-				var name string
-				_ = json.Unmarshal(c["name"], &name)
-				children = append(children, projectdates.Child{Name: name, Dates: projectdates.Of(c)})
-			}
-		}
+	parent, children, err := projectdates.Gather(ctx, r.sync, seen, id, pid, id != "" && (hasStart || hasDeadline), s.projList)
+	if err != nil {
+		return err
 	}
 	if msg := projectdates.Check(own, parent, children); msg != "" {
 		return argErr("start_date, deadline: " + msg)

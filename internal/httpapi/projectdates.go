@@ -29,31 +29,22 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 	if !hasParent && existing != nil {
 		parentID = idOf(existing["parent_id"])
 	}
-	var parent *projectdates.Dates
-	if parentID != "" {
-		p, err := s.sync.Get(ctx, uid, "project", parentID)
-		if err != nil {
-			return "", err
+	// The parent and every sub-project count, also those uid cannot see (a private
+	// sub-project of a shared parent): they are checked, never named.
+	var getErr error
+	seen := func(id string) (opsync.Entity, bool) {
+		e, err := s.sync.Get(ctx, uid, "project", id)
+		if err != nil && getErr == nil {
+			getErr = err
 		}
-		if p != nil && !p.Deleted() {
-			d := projectdates.Of(p)
-			parent = &d
-		}
+		return e, e != nil
 	}
-	var children []projectdates.Child
-	if existing != nil && (hasStart || hasDeadline) {
-		all, err := s.sync.List(ctx, uid, "project", false)
-		if err != nil {
-			return "", err
-		}
-		id := idOf(existing["id"])
-		for _, c := range all {
-			if idOf(c["parent_id"]) == id && !c.Deleted() {
-				var name string
-				_ = json.Unmarshal(c["name"], &name)
-				children = append(children, projectdates.Child{Name: name, Dates: projectdates.Of(c)})
-			}
-		}
+	parent, children, err := projectdates.Gather(ctx, s.sync, seen, idOf(existing["id"]), parentID, existing != nil && (hasStart || hasDeadline), nil)
+	if err == nil {
+		err = getErr
+	}
+	if err != nil {
+		return "", err
 	}
 	if msg := projectdates.Check(own, parent, children); msg != "" {
 		return "project " + msg, nil

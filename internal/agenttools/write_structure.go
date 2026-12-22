@@ -273,7 +273,7 @@ func (r *Registry) planUpdateProject(ctx context.Context, c Caller, a args, over
 	if len(patch) == 0 {
 		return Plan{}, argErr("nothing to change: give name, color, icon, parent_id, position, workspace_id, flow_mode, status, reusable, aisles, no_next_action, start_date, deadline, description or append_description")
 	}
-	if err := snap.checkProjectDates(id, p, patch); err != nil {
+	if err := r.checkProjectDates(ctx, snap, id, p, patch); err != nil {
 		return Plan{}, err
 	}
 	role := snap.role(id)
