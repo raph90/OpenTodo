@@ -72,7 +72,7 @@ it('keeps habit numbers separate from sorted categories and remembers the choice
   const page = await render(<GoalsScreen tab="measures" />)
   await waitFor(() => rows().length === 4, 'default list')
   expect(rows()).toEqual([weight, distance, savings, 'habit:gym:strength'])
-  for (const choice of ['Group by category', 'A–Z']) {
+  for (const choice of ['Group by label', 'A–Z']) {
     await click(q('button[aria-label="More actions"]')!)
     await click(q(`[data-menu-label="${choice}"]`)!)
   }
@@ -82,7 +82,7 @@ it('keeps habit numbers separate from sorted categories and remembers the choice
   await waitFor(() => rows().length === 5, 'saved preferences')
   expect(rows()).toEqual([distance, weight, distance, savings, 'habit:gym:strength'])
   expect([...document.querySelectorAll('[data-measures-list] section')].map((s) => s.getAttribute('aria-label')))
-    .toEqual(['Health', 'Sport', 'Uncategorised', 'From habits'])
+    .toEqual(['Health', 'Sport', 'No label', 'From habits'])
   await again.unmount()
 })
 

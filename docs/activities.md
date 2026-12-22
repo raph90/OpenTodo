@@ -31,7 +31,7 @@ On the task, choose **Add → Activity**; the task’s **Effects** line then nam
 
 ## Log one
 
-Add labels in the editor. **More actions** sorts by name or groups by label or stat. **Uncategorised** or **No stat** comes last. Each activity appears once per daily summary, even across groups. This device remembers your choices.
+Add labels in the editor. **More actions** sorts by name or groups by label or stat. **No label** or **No stat** comes last. Each activity appears once per daily summary, even across groups. This device remembers your choices.
 
 - Tap an activity to open its page without logging.
 - Tap **+** to log the usual amount. Tap **Undo** to remove it.
