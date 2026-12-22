@@ -23,6 +23,7 @@ import { canEditTask, membershipMap } from './sharing'
 import type { Due, HabitInstance, Membership, Slot, Task } from './types'
 import { applyBatch } from './undo'
 import { withoutKept } from './subtasks'
+import { seriesDateRefusal } from './seriesDates'
 
 /** The most tasks one slot lists (design D1). */
 export const MAX_SLOT_TASKS = 20
@@ -294,14 +295,25 @@ async function run(batch: SlotBatch): Promise<SlotResult> {
 export async function addTaskToSlot(slotId: string, taskId: string, zone?: string): Promise<SlotResult> {
   const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
   if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)))
+  return run(await refuseTakenDate(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)), task.id))
 }
 
 /** Places a task in a slot's list before another (or at its end) as one undoable batch (fork: today-slot-rows D5). */
 export async function placeTaskInSlot(slotId: string, taskId: string, before: string | null, zone?: string): Promise<SlotResult> {
   const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
   if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before))
+  return run(await refuseTakenDate(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before), task.id))
+}
+
+/**
+ * A placement that would date a repeating task onto one of its done, skipped or moved
+ * occurrences is refused before either the task or the slot is written (series-dates).
+ */
+async function refuseTakenDate(batch: SlotBatch, taskId: string): Promise<SlotBatch> {
+  if ('error' in batch) return batch
+  const due = batch.changes.find((c) => c.entity === 'task' && c.entityId === taskId && 'due' in c.patch)?.patch.due as Due | undefined
+  const refused = due ? await seriesDateRefusal(taskId, due) : null
+  return refused ? { error: refused } : batch
 }
 
 /** Takes a task out of the slot with id `slotId`, keeping its date (fork: today-slot-rows D5). */

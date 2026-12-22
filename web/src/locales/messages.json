@@ -6251,6 +6251,9 @@
   "Drag <strong>Add to OpenTodo</strong> to your bookmarks bar, then click it on any page.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Drag a task onto Today, or focus one and press {key}.": [
+    "web/src/app/calendar/PlanPanel.tsx"
+  ],
   "Drag a task onto a time, or focus one and press {key}.": [
     "web/src/app/calendar/PlanPanel.tsx"
   ],
@@ -9033,7 +9036,8 @@
   "Hide the planning list": [
     "web/src/app/CalendarView.tsx",
     "web/src/app/MonthView.tsx",
-    "web/src/app/PlanView.tsx"
+    "web/src/app/PlanView.tsx",
+    "web/src/app/task-list/TodayPlan.tsx"
   ],
   "Hide the skill suggestions": [
     "web/src/app/assistant/AssistantComposer.tsx"
@@ -15391,7 +15395,8 @@
   "Plan from a list": [
     "web/src/app/CalendarView.tsx",
     "web/src/app/MonthView.tsx",
-    "web/src/app/PlanView.tsx"
+    "web/src/app/PlanView.tsx",
+    "web/src/app/task-list/TodayPlan.tsx"
   ],
   "Plan from this frame": [
     "web/src/app/calendar/FrameBand.tsx"
