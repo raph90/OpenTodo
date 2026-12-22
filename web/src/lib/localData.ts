@@ -390,7 +390,7 @@ export function useGoalMetricEntryRows(): GoalMetricEntry[] {
 const NO_TRACKER_SECTIONS: TrackerSection[] = []
 /** The live sections of the Activities or Measures tab, in order (tracker-sections D1). */
 export function useTrackerSections(tab: 'activities' | 'measures'): TrackerSection[] {
-  return useLiveQuery(async () => (await db.trackerSections.orderBy('position').toArray()).filter((s) => !s.deleted_at && s.tab === tab), [tab], NO_TRACKER_SECTIONS)
+  return useLiveQuery(async () => (await db.trackerSections.toArray()).filter((s) => !s.deleted_at && s.tab === tab).sort(compareByPosition), [tab], NO_TRACKER_SECTIONS)
 }
 
 const NO_STATS: Stat[] = []

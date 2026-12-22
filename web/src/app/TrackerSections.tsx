@@ -10,11 +10,14 @@ import { ActionMenu, Button, Field, ListGroupHeader, Select, type ActionGroup } 
 import { act } from './actionError'
 import { showUndoToast } from './bulk/toastStore'
 
+/** The server's limit on a section's name (tracker_section.name, kinds.go kObjectiveTitle). */
+export const SECTION_NAME_MAX = 140
+
 function NameInput({ initial, label, onDone }: { initial: string; label: string; onDone: (name: string | null) => void }) {
   const [name, setName] = useState(initial)
   const done = () => onDone(name.trim() || null)
   return (
-    <input className="ui-input max-w-xs py-0.5 text-body font-semibold" autoFocus aria-label={label} value={name}
+    <input className="ui-input max-w-xs py-0.5 text-body font-semibold" autoFocus aria-label={label} value={name} maxLength={SECTION_NAME_MAX}
       onChange={(e) => setName(e.target.value)} onBlur={done}
       onKeyDown={(e) => {
         if (composing(e)) return
@@ -32,7 +35,8 @@ export function TrackerSectionHeader({ section, title, count, first, last, class
   const [menuOpen, setMenuOpen] = useState(false)
   const groups: ActionGroup[] = section ? [
     { items: [
-      { kind: 'action', id: 'rename', label: t('Rename'), icon: 'pencil', onSelect: () => setRenaming(true) },
+      // The phone's sheet lets go of the page first, so the name field can take focus.
+      { kind: 'action', id: 'rename', label: t('Rename'), icon: 'pencil', closeBeforeSelect: true, onSelect: () => setRenaming(true) },
       { kind: 'action', id: 'up', label: t('Move up'), icon: 'arrow-up', disabled: first, onSelect: () => act(moveTrackerSection(section.id, -1)) },
       { kind: 'action', id: 'down', label: t('Move down'), icon: 'arrow-down', disabled: last, onSelect: () => act(moveTrackerSection(section.id, 1)) },
     ] },

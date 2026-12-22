@@ -4,6 +4,7 @@
 import { applyBatch } from './undo'
 import { toProposed } from './bulk'
 import { db } from './db'
+import { planStep } from './ordering'
 import { getDeviceId, mutateMany } from './ops'
 import { uuid } from './ids'
 import { t } from './i18n'
@@ -13,28 +14,30 @@ export type TrackerTab = 'activities' | 'measures'
 const ITEM = { activities: 'task', measures: 'measure' } as const
 
 /** Adds a section at the end of the tab's list; returns its id. */
+/** The server takes at most 140 characters of a name (tracker_section.name): longer is cut here, not refused at sync. */
+const clip = (name: string) => [...name.trim()].slice(0, 140).join('')
+
 export async function createTrackerSection(tab: TrackerTab, name: string, now = Date.now()): Promise<string> {
   const id = uuid()
   const last = (await db.trackerSections.toArray()).filter((s) => !s.deleted_at && s.tab === tab).reduce((m, s) => Math.max(m, s.position), 0)
-  await mutateMany([{ entity: 'tracker_section', entityId: id, patch: { name: name.trim(), tab, position: Math.max(last + 1, now), created_at: now, deleted_at: null } }])
+  await mutateMany([{ entity: 'tracker_section', entityId: id, patch: { name: clip(name), tab, position: Math.max(last + 1, now), created_at: now, deleted_at: null } }])
   return id
 }
 
 export function renameTrackerSection(id: string, name: string): Promise<void> {
-  return mutateMany([{ entity: 'tracker_section', entityId: id, patch: { name: name.trim() } }])
+  return mutateMany([{ entity: 'tracker_section', entityId: id, patch: { name: clip(name) } }])
 }
 
-/** Moves a section one place up or down the tab's list, swapping positions with its neighbour. */
+/**
+ * Moves a section one place up or down the tab's list, as a project's sections move (planStep): sections
+ * at the same place (made offline on two devices) get places of their own in the same batch.
+ */
 export async function moveTrackerSection(id: string, by: -1 | 1): Promise<void> {
-  const all = await db.trackerSections.get(id)
-  if (!all) return
-  const list = (await db.trackerSections.orderBy('position').toArray()).filter((s) => !s.deleted_at && s.tab === all.tab)
-  const i = list.findIndex((s) => s.id === id), j = i + by
-  if (i < 0 || j < 0 || j >= list.length) return
-  await mutateMany([
-    { entity: 'tracker_section', entityId: list[i].id, patch: { position: list[j].position } },
-    { entity: 'tracker_section', entityId: list[j].id, patch: { position: list[i].position } },
-  ])
+  const s = await db.trackerSections.get(id)
+  if (!s) return
+  const list = (await db.trackerSections.toArray()).filter((x) => !x.deleted_at && x.tab === s.tab)
+  const plan = planStep(list, id, by)
+  if (plan) await mutateMany(plan.map((c) => ({ entity: 'tracker_section' as const, entityId: c.id, patch: { position: c.position } })))
 }
 
 /** Deletes a section with Undo: its items move to No section in the same batch. Returns the undo entry's id. */

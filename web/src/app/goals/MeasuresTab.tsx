@@ -95,7 +95,8 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
       readings: habitNumberSeries(parsed, tasks, today, habitOpts, addDaysISO(today, -7 * weeks)) })
   }
 
-  if (rows.length === 0 && habitRows.length === 0) {
+  // Grouped by section, the sections and Add section stay even with no measure in them.
+  if (rows.length === 0 && habitRows.length === 0 && grouping !== 'section') {
     return (
       <EmptyState title={t('Track a number over time, such as your weight or savings.')}
         control={(

@@ -7,6 +7,7 @@ import { createMeasure } from './measureActions'
 import { getDeviceId, resetDeviceId } from './ops'
 import { createTrackerSection, deleteTrackerSection, moveTrackerSection, renameTrackerSection, sectionGroups, setTrackerSection } from './trackerSections'
 import { undoBatch } from './undo'
+import { compareByPosition } from './ordering'
 
 let n = 0
 beforeEach(async () => {
@@ -56,4 +57,17 @@ describe('tracker sections', () => {
     expect((await db.tasks.get(choc))!.tracker_section_id).toBe(s)
     expect((await live('activities')).map((x) => x.id)).toEqual([s])
   })
+})
+
+it('moves a section past one at the same place, and cuts a name at 140 characters (tracker-sections)', async () => {
+  const a = await createTrackerSection('activities', 'A', 100)
+  const b = await createTrackerSection('activities', 'B', 100)
+  // Made offline on two devices: both at the same place.
+  await db.trackerSections.update(b, { position: (await db.trackerSections.get(a))!.position })
+  const order = async () => (await db.trackerSections.toArray()).filter((s) => !s.deleted_at).sort(compareByPosition).map((s) => s.id)
+  const before = await order()
+  await moveTrackerSection(before[1], -1)
+  expect(await order()).toEqual([before[1], before[0]])
+  await renameTrackerSection(a, 'x'.repeat(200))
+  expect((await db.trackerSections.get(a))!.name).toHaveLength(140)
 })

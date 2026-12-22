@@ -176,7 +176,8 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const tracking = useFeature('time-tracking')
   const running = useRunningEntry()
   const rows = (items: Task[], ranked = false) => <ActivitiesTable tracking={!!tracking}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
-  if (model.activities.length === 0) {
+  // Grouped by section, the sections and Add section stay even with no activity in them.
+  if (model.activities.length === 0 && grouped !== 'section') {
     // A one-off logged today or yesterday still shows, and corrects, under the empty state.
     return (
       <>

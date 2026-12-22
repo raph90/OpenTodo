@@ -654,3 +654,14 @@ it("an activity's form puts it in a section (tracker-sections)", async () => {
   await waitFor(async () => (await db.tasks.get(choc))?.tracker_section_id === food, 'saved')
   await r.unmount()
 })
+
+it('keeps its sections and Add section with no activity yet, and a name stops at 140 characters (tracker-sections)', async () => {
+  categoryOptions.activities.group.set('auto')
+  await createTrackerSection('activities', 'Morning')
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activity-group][aria-label="Morning"]'), 'the empty section')
+  expect(q('[data-add-tracker-section]')).not.toBeNull()
+  await click(q('[data-add-tracker-section]')!)
+  expect(q<HTMLInputElement>('[data-tracker-section-name]')!.maxLength).toBe(140)
+  await r.unmount()
+})
