@@ -352,9 +352,12 @@ export async function moveSlot(view: SlotView, date: string, start: number): Pro
   return withSlotLock(async () => {
     const slot = await db.slots.get(view.slot.id)
     if (!slot || slot.deleted_at || !slot.date) return { entry: null, label: '' }
-    const listed = (await db.tasks.bulkGet(slot.task_ids ?? [])).filter((x): x is Task => !!x && !x.deleted_at)
-    const shown = listed.filter((x) => !x.due || localDueOf(x.due)?.date === slot.date)
-    return run(moveChanges({ ...view, slot, open: shown, done: [] }, date, start, await membershipMap()))
+    // The day's slots as the calendar draws them: a task listed in two belongs to the first created.
+    const day = (await db.slots.where('date').equals(slot.date).toArray())
+    const ids = [...new Set(day.flatMap((x) => x.task_ids ?? []))]
+    const tasks = new Map((await db.tasks.bulkGet(ids)).filter((x): x is Task => !!x).map((x) => [x.id, x]))
+    const now = slotsOnDate(day, slot.date, tasks).find((v) => v.slot.id === slot.id)
+    return run(moveChanges({ ...view, slot, open: now?.open ?? [], done: now?.done ?? [] }, date, start, await membershipMap()))
   })
 }
 

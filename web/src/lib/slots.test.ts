@@ -142,6 +142,19 @@ describe('writes with one Undo', () => {
     resetDeviceId()
   })
 
+  it('moving a slot moves only the tasks it shows: a task the day\'s earlier slot also lists stays', async () => {
+    const id = await createTask({ title: 'Reply to Marco', due: { date: WED } })
+    const { id: early } = await createSlot({ date: WED, start: '09:00', minutes: 45, title: 'Morning' })
+    const { id: late } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+    await db.slots.update(early, { task_ids: [id] })
+    await db.slots.update(late, { task_ids: [id] })
+    const lateSlot = (await db.slots.get(late))!
+    const view = slotsOnDate([(await db.slots.get(early))!, lateSlot], WED, new Map([[id, (await db.tasks.get(id))!]])).find((v) => v.slot.id === late)!
+    await moveSlot({ ...view, open: [(await db.tasks.get(id))!] }, '2026-11-12', 960)
+    expect((await db.slots.get(late))!.date).toBe('2026-11-12')
+    expect((await db.tasks.get(id))!.due).toEqual({ date: WED })
+  })
+
   it('"Drop a small task": dated without a time, listed, and one Undo restores both', async () => {
     const id = await createTask({ title: 'Reply to Marco', due: { date: '2026-11-06', time: '10:00' } })
     const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
