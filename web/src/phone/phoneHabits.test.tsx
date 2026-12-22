@@ -192,4 +192,15 @@ describe('Skipped / Failed on a phone', () => {
     expect(group('settled')!.querySelector(`[data-phone-habit="${read}"]`)).toBeNull()
     await r.unmount()
   })
+
+  it('lists no activities, only habits (habits-no-activity-chips)', async () => {
+    const { createActivity } = await import('../lib/activityActions')
+    const read = await habit('Read', 'every day', '2026-11-11')
+    await createActivity({ title: 'Coffee', unit: '', serving: 1 })
+    const r = await open()
+    await waitFor(() => !!ring(read), 'the habit')
+    expect(document.querySelector('[data-activity-chips], [data-activity-chip]')).toBeNull()
+    expect(document.querySelector('[data-phone-habits]')!.textContent).not.toContain('Coffee')
+    await r.unmount()
+  })
 })
