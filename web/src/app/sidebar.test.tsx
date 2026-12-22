@@ -660,6 +660,9 @@ describe('tree defaults and bulk toggles (sidebar-groups 2.2)', () => {
     // The hidden count's slot widens on hover and focus to hold both the + and the menu.
     const css = (await import('../index.css?raw')).default.replace(/\s+/g, ' ')
     expect(css).toContain('.ui-swap-row:has(.ui-row-add):is(:hover, :focus-within) .ui-swap-count { min-width: 3.5rem; }')
+    // The trail makes room for the + only while it shows, never at rest (the current project's trail).
+    expect(css).toContain('.ui-room-row:has(.ui-row-add):is(:hover, :focus-within) .ui-room-trail { padding-inline-end: calc(3.75rem - 2px); }')
+    expect(css).not.toContain('.ui-room-row:has(.ui-row-add) .ui-room-trail')
     await r.unmount()
   })
 

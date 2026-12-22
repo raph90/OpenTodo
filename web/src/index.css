@@ -2081,7 +2081,8 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
 @media (hover: hover) and (pointer: fine) {
   .ui-row-add { position: absolute; inset-inline-end: 1.875rem; top: 50%; translate: 0 -50%; display: flex; align-items: center; justify-content: center; min-block-size: 1.5rem; min-inline-size: 1.5rem; opacity: 0; }
   :is(.ui-room-row, .ui-swap-row):is(:hover, :focus-within) .ui-row-add { opacity: 1; }
-  .ui-room-row:has(.ui-row-add) .ui-room-trail { padding-inline-end: calc(3.75rem - 2px); }
+  /* Only while the + shows: at rest the current project's trail keeps its usual room. */
+  .ui-room-row:has(.ui-row-add):is(:hover, :focus-within) .ui-room-trail { padding-inline-end: calc(3.75rem - 2px); }
   .ui-swap-row:is(:hover, :focus-within) .ui-row-add { background-color: var(--color-hover); }
   /* Every count on: the hidden count's slot widens to hold the + and the menu, so the shared mark before it stays clear. */
   .ui-swap-row:has(.ui-row-add):is(:hover, :focus-within) .ui-swap-count { min-width: 3.5rem; }
