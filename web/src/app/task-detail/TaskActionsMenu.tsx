@@ -72,10 +72,7 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink, 
         disabled={!m.online} onSelect={() => m.setPageDialog(true)} data-publish-page />}
       {/* Make it a habit (habits-home D9): while Habits is on, for a task that is not one yet. */}
       {habits && !readOnly && !done && !task.deleted_at && !task.habit && !task.series_id && (
-        <>
-          <MenuItem label={t('Link activity…')} icon="link" onSelect={() => requestAnimationFrame(() => showTaskDialog(task.id, 'activity'))} />
-          <MenuItem label={t('Make it a habit')} icon="leaf" onSelect={() => openHabitForm({ taskId: task.id })} data-make-habit />
-        </>
+        <MenuItem label={t('Make it a habit')} icon="leaf" onSelect={() => openHabitForm({ taskId: task.id })} data-make-habit />
       )}
       {!readOnly && <MenuItem label={t('Duplicate')} icon="copy" shortcut={keysOf('list.duplicate')} onSelect={() => void duplicateTask(task.id).then((id) => onOpen?.(id))} />}
       {/* The phone page's Attach chip holds both (phone-ease D6). */}

@@ -1076,7 +1076,9 @@
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/menus/useProjectMenu.tsx",
     "web/src/app/task-detail/TaskActivityPicker.tsx",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",
+    "web/src/app/task-detail/useTaskEffects.ts",
     "web/src/lib/assistantBlocks.ts"
   ],
   "Activity and amount": [
@@ -1110,6 +1112,7 @@
     "web/src/app/task-detail/AttachmentsRow.tsx",
     "web/src/app/task-detail/BillingGroup.tsx",
     "web/src/app/task-detail/Facets.tsx",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx",
     "web/src/app/themes/AddThemeSheet.tsx"
   ],
   "Add OAuth app…": [
@@ -3810,6 +3813,9 @@
   "Choose a stat, measure or goal…": [
     "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
+  "Choose a stat…": [
+    "web/src/app/task-detail/TaskEffectsEditor.tsx"
+  ],
   "Choose a task": [
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/focus/FocusView.tsx"
@@ -5758,7 +5764,8 @@
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/habits/activities/effectText.ts",
-    "web/src/app/task-detail/TaskActivityPicker.tsx"
+    "web/src/app/task-detail/TaskActivityPicker.tsx",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx"
   ],
   "Deleted / restored": [
     "web/src/lib/activity.ts"
@@ -6620,7 +6627,11 @@
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
   "Effects": [
-    "web/src/app/goals/StatPage.tsx"
+    "web/src/app/goals/StatPage.tsx",
+    "web/src/app/task-detail/EffectsLine.tsx",
+    "web/src/app/task-detail/Facets.tsx",
+    "web/src/app/task-detail/TaskTimeline.tsx",
+    "web/src/app/task-detail/useTaskFacts.tsx"
   ],
   "Effort": [
     "web/src/app/goals/StatForm.tsx"
@@ -10668,9 +10679,6 @@
   ],
   "Link activity": [
     "web/src/app/task-detail/TaskTimeline.tsx"
-  ],
-  "Link activity…": [
-    "web/src/app/task-detail/TaskActionsMenu.tsx"
   ],
   "Link address": [
     "web/src/app/LinkDialog.tsx",
@@ -15473,7 +15481,11 @@
     "web/src/app/AuthScreen.tsx"
   ],
   "Points": [
-    "web/src/app/goals/StatEffectsEditor.tsx"
+    "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx"
+  ],
+  "Points when done": [
+    "web/src/app/task-detail/TaskEffectsEditor.tsx"
   ],
   "Policy for this server": [
     "web/src/lib/settingsCopy.ts"
@@ -16673,6 +16685,7 @@
     "web/src/app/task-detail/AttachmentsRow.tsx",
     "web/src/app/task-detail/RotationEditor.tsx",
     "web/src/app/task-detail/TaskActivityPicker.tsx",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx",
     "web/src/app/task-list/ListFilter.tsx"
   ],
   "Remove {name} from {group}": [
@@ -19609,7 +19622,9 @@
     "web/src/app/focus/FocusView.tsx"
   ],
   "Stat": [
-    "web/src/app/goals/StatPage.tsx"
+    "web/src/app/goals/StatPage.tsx",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx",
+    "web/src/app/task-detail/useTaskEffects.ts"
   ],
   "Stat not found": [
     "web/src/app/goals/StatPage.tsx"
@@ -19634,7 +19649,8 @@
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx",
-    "web/src/app/goals/goalsTabs.ts"
+    "web/src/app/goals/goalsTabs.ts",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx"
   ],
   "Status": [
     "web/src/app/RuleEditor.tsx",
@@ -23477,6 +23493,7 @@
     "web/src/app/routines/RoutinesInboxCard.tsx",
     "web/src/app/surfaces/listParts.ts",
     "web/src/app/surfaces/quickAddView.ts",
+    "web/src/app/task-detail/TaskEffectsEditor.tsx",
     "web/src/app/themes/ThemeEditor.tsx"
   ],
   "Undo import": [
@@ -23761,6 +23778,7 @@
     "web/src/app/task-detail/TaskPageView.tsx",
     "web/src/app/task-detail/TaskPath.tsx",
     "web/src/app/task-detail/subtaskOrder.ts",
+    "web/src/app/task-detail/useTaskEffects.ts",
     "web/src/app/task-detail/useTaskFacts.tsx",
     "web/src/app/task-list/InlineEditor.tsx",
     "web/src/app/task-list/ListChrome.tsx",
@@ -25767,7 +25785,8 @@
     "web/src/lib/crypto.ts"
   ],
   "cap {cap}": [
-    "web/src/app/goals/StatEffectsEditor.tsx"
+    "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/task-detail/useTaskEffects.ts"
   ],
   "carried over": [
     "web/src/app/task-detail/SectorChoice.tsx"

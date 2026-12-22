@@ -6,7 +6,7 @@ import { openTaskPanel } from '../panel'
 import { resettable } from '../../lib/moduleState'
 import { onTaskOpening } from '../taskOpenHooks'
 
-export type TaskDialog = 'history' | 'time' | 'activity'
+export type TaskDialog = 'history' | 'time' | 'activity' | 'effects'
 
 /** A listener says whether it took the request (it shows that task). */
 const listeners = new Set<(id: string, dialog: TaskDialog) => boolean>()
