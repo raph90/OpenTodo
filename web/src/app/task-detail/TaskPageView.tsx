@@ -132,7 +132,7 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
         {/* The aside spans the column's full height, so its divider does; the facts inside it stay pinned. */}
         <aside aria-label={t('Facts')} className="min-w-0 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:border-s lg:border-soft lg:ps-8 max-lg:rounded-card max-lg:border max-lg:border-default md:max-lg:p-3 max-md:overflow-hidden" data-task-facts>
           <div className="lg:sticky lg:top-(--panel-header-h) lg:pt-4">
-            <TaskFacts task={task} userId={userId} readOnly={readOnly} projects={projects} labelMap={labelMap}
+            <TaskFacts task={task} userId={userId} readOnly={readOnly} effectsLocked={locked} projects={projects} labelMap={labelMap}
               parent={m.parent ?? undefined} childCount={m.children.length} onOpen={onOpen} attachTo={locked ? undefined : task.id} />
           </div>
         </aside>
@@ -149,7 +149,7 @@ export function TaskPageView({ taskId, userId, readOnly: viewer, projects, label
           {/* When a repeating task was done (completion-history). */}
           <CompletionHistory task={task} />
           <AttachmentsRow taskId={task.id} userId={userId} role={roleOf(task.project_id, m.memberships ?? new Map())} dropTarget={root} />
-          <TaskTimeline task={task} userId={userId} readOnly={readOnly} onOpen={onOpen} composerHost={footer} page />
+          <TaskTimeline task={task} userId={userId} readOnly={readOnly} effectsLocked={locked} onOpen={onOpen} composerHost={footer} page />
           {/* Above the sticky tab bar (z 5), under the page header (z 10): pinned over the thread, the
               composer covers the tab bar scrolling under it instead of being cut by it (GitHub issue 1939). */}
           <div ref={setFooter} data-panel-footer className="sticky bottom-0 z-6 bg-surface pb-3 pt-2 empty:hidden" />

@@ -17,7 +17,7 @@ const TONE: Record<string, string> = {
 }
 
 export interface FacetLineProps {
-  facet: FacetId
+  facet: FacetId | 'effects'
   icon: IconName
   /** The facet's name: the line's accessible name and the start of each part's. */
   name: string

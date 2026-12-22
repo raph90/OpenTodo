@@ -166,7 +166,7 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
           <TaskRelations m={m} onOpen={onOpen} readOnly={viewer} />
           {/* The properties first and the notes in full after the attachments, so long notes
               never push the facts out of view (task-panel-notes-below, GitHub issue 444). */}
-          <Facets task={task} userId={userId} readOnly={readOnly} projects={projects} labelMap={labelMap}
+          <Facets task={task} userId={userId} readOnly={readOnly} effectsLocked={locked} projects={projects} labelMap={labelMap}
             parent={m.parent ?? undefined} childCount={m.children.length} onOpen={onOpen} />
           {/* Custom field values of the task's project (custom-fields). */}
           <FieldsGroup task={task} readOnly={locked} />
@@ -180,7 +180,7 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
           {/* An import's origin without a link, quietly at the foot (import-origin-quiet D1); Remove origin is in the header menu. */}
           {originAtFoot(originOf(task)) && <p className="text-meta text-faint" data-origin-foot>{originText(originOf(task)!)}</p>}
         </div>
-        <TaskTimeline task={task} userId={userId} readOnly={readOnly} onOpen={onOpen} composerHost={footer} />
+        <TaskTimeline task={task} userId={userId} readOnly={readOnly} effectsLocked={locked} onOpen={onOpen} composerHost={footer} />
       </div>
       <div ref={setFooter} data-panel-footer className="shrink-0 border-t border-default bg-surface px-4 py-3 empty:hidden" />
       {m.pageDialog && <Suspense fallback={null}><TaskPageDialog task={task} status={m.pageStatus ?? null} onClose={() => m.setPageDialog(false)} /></Suspense>}
