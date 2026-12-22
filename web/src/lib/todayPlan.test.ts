@@ -75,6 +75,26 @@ describe('planning a task for today from the list', () => {
     expect(await db.tasks.get(id)).toMatchObject({ evening: false })
   })
 
+  it('a multi-day task keeps its span when planned for today, and Undo puts it back', async () => {
+    await fresh()
+    const id = await createTask({ title: 'Conference', start: '2026-11-20', due: { date: '2026-11-22' }, span: true })
+    const r = await todayPlanUndoable([id], undefined, TODAY)
+    expect(await db.tasks.get(id)).toMatchObject({ start: TODAY, due: { date: '2026-11-13' }, span: true })
+    await undoBatch(r.entry!.id)
+    expect(await db.tasks.get(id)).toMatchObject({ start: '2026-11-20', due: { date: '2026-11-22' } })
+  })
+
+  it('a task only taken out of a slot by Any time still counts in the toast', async () => {
+    await fresh()
+    const { createSlot } = await import('./slots')
+    const id = await createTask({ title: 'Reply to Sam', due: { date: TODAY } })
+    const { id: sid } = await createSlot({ date: TODAY, start: '09:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(sid, { task_ids: [id] })
+    const r = await todayPlanUndoable([id], null, TODAY)
+    expect(r.label).toBe('Scheduled for today')
+    expect((await db.slots.get(sid))!.task_ids).toEqual([])
+  })
+
   it('a task already today only moves to the part', async () => {
     await fresh()
     const id = await createTask({ title: 'Stretch', due: { date: TODAY } })
