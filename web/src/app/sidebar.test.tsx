@@ -646,6 +646,23 @@ describe('tree defaults and bulk toggles (sidebar-groups 2.2)', () => {
     await r.unmount()
   })
 
+  it("every count on: a shared project's + gets room beside its menu, clear of the shared mark (sidebar-add-subproject)", async () => {
+    const pid = await createProject({ name: 'Work' })
+    await createTask({ title: 'A', project_id: pid })
+    await db.memberships.put({ projectId: pid, scope: `project:${pid}`, role: 'admin', members: [] } as unknown as Membership)
+    const { setSidebarCounts } = await import('../lib/appearance')
+    await setSidebarCounts('all')
+    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
+    await waitFor(() => !!r.container.querySelector(`[data-project-row="${pid}"] [data-shared-mark]`), 'the shared mark')
+    const li = r.container.querySelector(`[data-project-row="${pid}"]`)!
+    expect(li.classList.contains('ui-swap-row')).toBe(true)
+    expect(li.querySelector(`[data-add-subproject="${pid}"]`)).not.toBeNull()
+    // The hidden count's slot widens on hover and focus to hold both the + and the menu.
+    const css = (await import('../index.css?raw')).default.replace(/\s+/g, ' ')
+    expect(css).toContain('.ui-swap-row:has(.ui-row-add):is(:hover, :focus-within) .ui-swap-count { min-width: 3.5rem; }')
+    await r.unmount()
+  })
+
   it('a device that already stored a collapse state keeps it', async () => {
     const ids = await seedTree()
     await setCollapsedProjects(new Set([ids.Home]))

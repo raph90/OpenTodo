@@ -177,6 +177,30 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     await r.unmount()
   })
 
+  it("a sub-project draft survives its row being folded away and back (sidebar-add-subproject)", async () => {
+    const work = await createProject({ name: 'Work' })
+    const clients = await createProject({ name: 'Clients', parent_id: work })
+    const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+    await waitFor(() => !!r.container.querySelector('button[aria-label="Expand Work"], button[aria-label="Collapse Work"]'), 'Work')
+    const expand = r.container.querySelector<HTMLElement>('button[aria-label="Expand Work"]')
+    if (expand) await click(expand)
+    await waitFor(() => !!r.container.querySelector(`[data-add-subproject="${clients}"]`), "Clients' +")
+    await click(r.container.querySelector<HTMLElement>(`[data-add-subproject="${clients}"]`)!)
+    const field = () => r.container.querySelector<HTMLInputElement>('form[data-new-project-form] input[placeholder="Project name"]')
+    await waitFor(() => !!field(), 'the form')
+    await type(field()!, 'Acme')
+    // Folding Work hides Clients, the form's row: the form moves to the end, the draft kept.
+    await click(r.container.querySelector<HTMLElement>('button[aria-label="Collapse Work"]')!)
+    await waitFor(() => !r.container.querySelector(`[data-project-row="${clients}"]`), 'Clients folded away')
+    expect(field()!.value).toBe('Acme')
+    await click(r.container.querySelector<HTMLElement>('button[aria-label="Expand Work"]')!)
+    await waitFor(() => !!r.container.querySelector(`[data-project-row="${clients}"]`), 'Clients back')
+    expect(r.container.querySelector(`[data-project-row="${clients}"]`)!.nextElementSibling?.contains(field())).toBe(true)
+    expect(field()!.value).toBe('Acme')
+    expect(r.container.querySelector('form[data-new-project-form] button[aria-label="Parent project: Work › Clients"]')).not.toBeNull()
+    await r.unmount()
+  })
+
   it('keeps the name and the Parent project field in the form that comes into view, the name focused', async () => {
     phone()
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)

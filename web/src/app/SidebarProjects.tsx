@@ -70,12 +70,18 @@ export function useRevealProject(route: Route) {
   }, [route])
 }
 
+export interface ProjectDraft { name: string; color?: string; icon: string | null }
+const EMPTY_DRAFT: ProjectDraft = { name: '', icon: null }
+
 /** The tree's open edits (New project, a rename), held by the Sidebar so a trip to the Notes space keeps them. */
 export function useProjectEdits() {
   const [adding, setAdding] = useState(false)
   const [parentId, setParentId] = useState('')
   const [renamingProject, setRenamingProject] = useState<string | null>(null)
-  return { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject }
+  // The form's draft, kept above wherever the form is drawn: hiding its row (a fold, Find) or changing
+  // its parent moves the form without losing what was typed (sidebar-add-subproject).
+  const [draft, setDraft] = useState<ProjectDraft>(EMPTY_DRAFT)
+  return { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft }
 }
 
 /** The Projects group: the project tree, with its drag, keyboard moves, inline rename and New project form. */
@@ -84,7 +90,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   byProject: ReadonlyMap<string, number>; unread: ReadonlyMap<string, number>; find: SidebarFind; edits: ReturnType<typeof useProjectEdits>
   open: boolean; onToggle: () => void; onOpen: () => void; countsAll: boolean; countMode: 'always' | 'hover'
 }) {
-  const { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject } = edits
+  const { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft } = edits
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   // Manual ordering (OpenSpec `manual-ordering`): a project's position is a project
   // field, so only its owner or an admin may move it (project-sharing roles).
@@ -95,6 +101,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   const [anchor, setAnchor] = useState('')
   function startAdding() {
     setAnchor('')
+    setDraft(EMPTY_DRAFT)
     setParentId('') // Top level: nested only by picking a parent (new-project-top-level, #1759)
     onOpen()
     setAdding(true)
@@ -102,6 +109,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   // A sub-project from a row's "+" or its menu (sidebar-add-subproject): the form opens, the parent set and open.
   function startSubproject(id: string) {
     setAnchor(id)
+    setDraft(EMPTY_DRAFT)
     setParentId(id)
     void toggleCollapsedProject(id, false)
     onOpen()
@@ -264,14 +272,14 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
             {/* A sub-project's form sits under its parent's row (sidebar-add-subproject). */}
             {adding && !collapsed && anchor === n.id && (
               <li role="none" style={{ paddingInlineStart: `${(levels + 1) * INDENT_REM}rem` }}>
-                <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />
+                <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} draft={draft} onDraft={setDraft} onDone={() => setAdding(false)} />
               </li>
             )}
             </Fragment>
           )
         })}
       </ul>
-      {adding && !collapsed && !shownRows.some((n) => n.id === anchor) && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />}
+      {adding && !collapsed && !shownRows.some((n) => n.id === anchor) && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} draft={draft} onDraft={setDraft} onDone={() => setAdding(false)} />}
       {projects.length === 0 && !adding && !collapsed && <p className="px-2 py-1 text-meta text-faint">{t('No projects yet.')}</p>}
     </SidebarGroup>
   )
@@ -334,10 +342,13 @@ function ProjectNameEditor({ project, drawer, onDone }: { project: Project; draw
  * this effect, in the same pass as the tap, so a phone still opens its keyboard), the
  * field takes focus and the whole form, buttons included, scrolls into view.
  */
-function NewProjectForm({ projects, parentId, onParent, onDone }: { projects: Project[]; parentId: string; onParent: (id: string) => void; onDone: () => void }) {
-  const [name, setName] = useState('')
-  const [color, setColor] = useState<string>()
-  const [icon, setIcon] = useState<string | null>(null)
+function NewProjectForm({ projects, parentId, onParent, draft, onDraft, onDone }: {
+  projects: Project[]; parentId: string; onParent: (id: string) => void; draft: ProjectDraft; onDraft: (d: ProjectDraft) => void; onDone: () => void
+}) {
+  const { name, color, icon } = draft
+  const setName = (v: string) => onDraft({ ...draft, name: v })
+  const setColor = (v: string | undefined) => onDraft({ ...draft, color: v })
+  const setIcon = (v: string | null) => onDraft({ ...draft, icon: v })
   const form = useRef<HTMLFormElement>(null)
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => {

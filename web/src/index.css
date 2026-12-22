@@ -2083,6 +2083,8 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
   :is(.ui-room-row, .ui-swap-row):is(:hover, :focus-within) .ui-row-add { opacity: 1; }
   .ui-room-row:has(.ui-row-add) .ui-room-trail { padding-inline-end: calc(3.75rem - 2px); }
   .ui-swap-row:is(:hover, :focus-within) .ui-row-add { background-color: var(--color-hover); }
+  /* Every count on: the hidden count's slot widens to hold the + and the menu, so the shared mark before it stays clear. */
+  .ui-swap-row:has(.ui-row-add):is(:hover, :focus-within) .ui-swap-count { min-width: 3.5rem; }
 }
 /* On touch a sidebar row's name has the room (touch-sidebar-names, GitHub issue 1380): the
    row's menu button takes none. It stands at the end of the row, not painted and not in a
