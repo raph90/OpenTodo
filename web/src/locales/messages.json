@@ -1060,7 +1060,6 @@
     "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/HabitsScreen.tsx",
-    "web/src/app/habits/activities/ActivityChips.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
