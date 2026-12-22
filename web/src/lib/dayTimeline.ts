@@ -57,20 +57,23 @@ export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>,
     // A habit made of instances: an entry per pending one at its time, keyed by its set time (habit-times D6).
     const pending = instances?.pendingOf?.(task)
     if (pending) {
-      for (const p of pending) out.push({ kind: 'habit', key: `habit:${task.id}@${p.time}`, time: p.at, part, kept: false, task, instanceTime: p.time })
+      for (const p of pending) out.push({ kind: 'habit', key: `habit:${task.id}@${p.time}`, time: p.at, part: p.at !== p.time ? null : part, kept: false, task, instanceTime: p.time })
       continue
     }
     // Several reminder times: an entry at each, less those already done (fork: habit-reminder-instances).
     const times = instances ? [...instances.timesOf(task)].sort() : []
     if (times.length >= 2) {
       const done = Math.max(0, Math.floor(instances!.doneOf(task)))
-      for (const at of times.slice(done)) out.push({ kind: 'habit', key: `habit:${task.id}@${at}`, time: instances?.moved?.(task.id, at) ?? at, part, kept: false, task })
+      for (const at of times.slice(done)) {
+        const to = instances?.moved?.(task.id, at) ?? at
+        out.push({ kind: 'habit', key: `habit:${task.id}@${at}`, time: to, part: to !== at ? null : part, kept: false, task })
+      }
       continue
     }
-    // An untimed habit placed today stands at its placed time (today-habit-deck D3).
-    const placed = time ? null : instances?.moved?.(task.id, '') || null
-    const at = time ? (instances?.moved ? instances.moved(task.id, time) : time) : placed
-    // Placed today, it sits in the part of its placed time; its own part stays for other days.
+    // An untimed habit placed today stands at its placed time (today-habit-deck D3); a timed one moved today at its new time.
+    const at = time ? (instances?.moved ? instances.moved(task.id, time) : time) : instances?.moved?.(task.id, '') || null
+    // Placed or moved today, it sits in the part of its new time, timed or not; its own part stays for other days (habit-place-part).
+    const placed = !!at && at !== time
     if (at || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time: at, part: placed ? null : part, kept: kept.has(task.id), task })
   }
   return out
