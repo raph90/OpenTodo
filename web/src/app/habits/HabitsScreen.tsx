@@ -11,7 +11,6 @@ import { Button, EmptyState, Icon, IconButton, type IconName, ListGroupHeader, M
 import { habitsTabOf, storedHabitsTab, type HabitsTab } from './habitsTab'
 import { ActivitiesTab } from './activities/ActivitiesTab'
 import { CategoryMenu } from '../CategoryMenu'
-import { ActivityChips } from './activities/ActivityChips'
 import { ActivityForm } from './activities/ActivityForm'
 import { OneOffDialog } from './activities/OneOffDialog'
 import { ActivityPage } from './activities/ActivityPage'
@@ -122,7 +121,6 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
             <Button variant="primary" size="sm" icon="plus" onClick={() => openHabitForm()} data-new-habit>{t('New habit')}</Button>
           </div>
         )} />
-      <ActivityChips tasks={activities.activities} today={today} />
       {model.count === 0 && model.graduated.length === 0 && (
         <section className="py-8" data-habit-starters>
           <div className="mb-6 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
