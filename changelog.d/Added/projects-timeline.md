@@ -1,0 +1,1 @@
+- **Show as timeline** on the Projects page draws every project as a bar from start to deadline, and a goal's plan shows the deadlines of the projects it is linked to.

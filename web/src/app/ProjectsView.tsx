@@ -21,6 +21,8 @@ import { ArchivedProjectsSection } from './ArchivedProjects'
 import { NamePrompt } from './NamePrompt'
 import { useProjectBulk } from './projectBulk'
 import { ProjectsTable, type ProjectsSort } from './ProjectsTable'
+import { ProjectsTimeline } from './ProjectsTimeline'
+import { createStoredValue, jsonCodec } from '../lib/deviceStorage'
 import { navigate } from './router'
 import { openedByLaunch } from './startView'
 import { requestTemplateDialog } from './TemplateDialogHost'
@@ -37,7 +39,11 @@ function sortedTree(roots: ProjectNode[], cmp: (a: ProjectNode, b: ProjectNode) 
   return roots.map((n) => ({ ...n, children: sortedTree(n.children, cmp) })).sort(cmp)
 }
 
+/** Table or Timeline: how this device shows the Projects page (projects-timeline). */
+const layout = createStoredValue<'table' | 'timeline'>('ot.projects-layout', jsonCodec<'table' | 'timeline'>('table', (v) => (v === 'timeline' || v === 'table' ? v : null)))
+
 export function ProjectsView({ archived }: { archived?: boolean }) {
+  const shape = layout.use()
   const all = useProjects()
   const loaded = useProjectsLoaded() !== undefined
   const projects = useMemo(() => visibleProjects(all), [all])
@@ -114,6 +120,9 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
         </> : <IconButton icon="plus" size="sm" label={t('New project')} className="touch-target" onClick={() => setCreating(true)} />}
         overflow={<>
           {!desktop && <MenuItem label={t('From a template…')} icon="copy" onSelect={requestTemplateDialog} />}
+          {shape === 'table'
+            ? <MenuItem label={t('Show as timeline')} icon="calendar-range" onSelect={() => layout.set('timeline')} />
+            : <MenuItem label={t('Show as table')} icon="list" onSelect={() => layout.set('table')} />}
           <MenuItem label={t('Collapse all')} icon="chevrons-down-up" onSelect={() => setFolded(new Set(tree.nodes.keys()))} />
           <MenuItem label={t('Expand all')} icon="chevrons-up-down" onSelect={() => setFolded(new Set())} />
           {(tab === 'active' ? projects.length : archivedCount) > 0 && <>{bulk.selectItem}{bulk.selectAllItem}</>}
@@ -135,7 +144,8 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
           </div>
           {/* Until the projects are read, the skeleton (motion-polish D2). */}
           {!loaded && <Skeleton shape="row" count={5} label={t('Loading the list…')} />}
-          {loaded && projects.length > 0 && <ProjectsTable rows={rows} summaries={summaries} memberships={memberMap} dimmed={dimmed}
+          {loaded && projects.length > 0 && shape === 'timeline' && <ProjectsTimeline rows={rows} projects={projects} memberships={memberMap} today={today} zone={zone} />}
+          {loaded && projects.length > 0 && shape === 'table' && <ProjectsTable rows={rows} summaries={summaries} memberships={memberMap} dimmed={dimmed}
             folded={folded} foldable={!found} onFold={fold} sort={sort} onSort={onSort} today={today} now={now}
             canMove={(n) => !sort && canEditProject(roleOf(n.id, memberMap))} edges={(n) => siblingEdges(tree, n)}
             tick={activeBulk.tickOf} onSelectKey={activeBulk.onKey} />}

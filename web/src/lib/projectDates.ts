@@ -10,7 +10,7 @@ import { request } from './api'
 import { membershipMap } from './sharing'
 import { withProjectDatesLock } from './projectDatesLock'
 import { apply, type UndoableResult } from './undoActions'
-import type { Project, Task } from './types'
+import type { GoalLink, Project, Task } from './types'
 
 export interface ProjectDates { start: string; deadline: string }
 
@@ -105,10 +105,11 @@ export async function setProjectDates(id: string, dates: ProjectDates): Promise<
 export function roadmapRows(parentId: string, projects: readonly Project[]): Task[] {
   return projects.filter((p) => p.parent_id === parentId && !p.deleted_at && !p.archived)
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((p) => roadmapRow(p))
+    .map((p) => projectRow(p))
 }
 
-function roadmapRow(p: Project): Task {
+/** A project as a timeline row: a task's shape with its start and deadline. */
+export function projectRow(p: Project): Task {
   return { id: p.id, title: p.name, start: p.start_date ?? null, deadline: p.deadline ?? null, due: null, blocked_by: [] } as unknown as Task
 }
 
@@ -118,7 +119,7 @@ export const roadmapEditor = (ids: ReadonlySet<string>, canEdit: (id: string) =>
   canEdit,
   read: async (id: string) => {
     const p = await db.projects.get(id)
-    return p && !p.deleted_at ? roadmapRow(p) : undefined
+    return p && !p.deleted_at ? projectRow(p) : undefined
   },
   write: async (id: string, patch: Partial<Pick<Task, 'due' | 'start' | 'deadline'>>): Promise<UndoableResult> => {
     const p = await db.projects.get(id)
@@ -131,3 +132,31 @@ export const roadmapEditor = (ids: ReadonlySet<string>, canEdit: (id: string) =>
     return setProjectDates(id, dates)
   },
 })
+
+/** A project deadline on a goal's plan (projects-timeline): the project, its name, its day. */
+export interface PlanDeadline { id: string; name: string; date: string }
+
+/**
+ * The deadlines of the projects a goal is linked to, and of their sub-projects, by day: shown on the
+ * goal's plan in the week they fall, so the plan is drawn against them.
+ */
+export function goalDeadlines(goalId: string, links: readonly Pick<GoalLink, 'goal_id' | 'target_kind' | 'target_id' | 'deleted_at'>[], projects: readonly Project[]): Map<string, PlanDeadline[]> {
+  const live = projects.filter((p) => !p.deleted_at && !p.archived)
+  const kids = new Map<string, Project[]>()
+  for (const p of live) if (p.parent_id) kids.set(p.parent_id, [...(kids.get(p.parent_id) ?? []), p])
+  const seen = new Set<string>()
+  const out = new Map<string, PlanDeadline[]>()
+  const visit = (p: Project) => {
+    if (seen.has(p.id)) return
+    seen.add(p.id)
+    if (p.deadline) out.set(p.deadline, [...(out.get(p.deadline) ?? []), { id: p.id, name: p.name, date: p.deadline }])
+    for (const c of kids.get(p.id) ?? []) visit(c)
+  }
+  const byId = new Map(live.map((p) => [p.id, p]))
+  for (const l of links) {
+    if (l.goal_id !== goalId || l.deleted_at || l.target_kind !== 'project' || !l.target_id) continue
+    const p = byId.get(l.target_id)
+    if (p) visit(p)
+  }
+  return out
+}

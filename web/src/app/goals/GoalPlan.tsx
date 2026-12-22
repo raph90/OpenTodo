@@ -11,7 +11,9 @@ import { completePlanned, movePlanned, planOnDay, unplan, type PlanSource } from
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { parseAway } from '../../lib/away'
-import { useUserPrefsRow } from '../../lib/localData'
+import { useGoalLinkRows, useProjects, useUserPrefsRow } from '../../lib/localData'
+import { goalDeadlines, type PlanDeadline } from '../../lib/projectDates'
+import { navigate } from '../router'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
 import type { Goal, Task } from '../../lib/types'
 import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover } from '../../ui'
@@ -128,6 +130,9 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   const current = weekStartOf(today)
   const [open, toggle] = useOpenWeeks(goal.id, current)
   const sources = useMemo(() => planSources(sourceTasks, goal.id), [sourceTasks, goal.id])
+  const links = useGoalLinkRows()
+  const projects = useProjects()
+  const deadlines = useMemo(() => goalDeadlines(goal.id, links, projects), [goal.id, links, projects])
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
   const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} />
@@ -140,7 +145,10 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       {plan.weeks.map((w) => (
         <WeekGroup key={w.start} week={w} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
           {w.days.map((d) => (
-            <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0}>{d.items.map(row)}</PlanDay>
+            <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0 && !deadlines.has(d.date)}>
+              {deadlines.get(d.date)?.map((x) => <DeadlineRow key={x.id} deadline={x} />)}
+              {d.items.map(row)}
+            </PlanDay>
           ))}
         </WeekGroup>
       ))}
@@ -149,6 +157,19 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       {plan.noDay.length > 0 && <ListGroupHeader title={t('No day')} bar />}
       {plan.noDay.length > 0 && <ul data-plan-no-day>{plan.noDay.map(row)}</ul>}
     </section>
+  )
+}
+
+/** A linked project's deadline on its day: a marker the plan is drawn against, opening the project. */
+function DeadlineRow({ deadline }: { deadline: PlanDeadline }) {
+  return (
+    <li className="flex min-h-8 items-center" data-plan-deadline={deadline.id}>
+      <button type="button" className="flex min-w-0 items-center gap-2 rounded-control px-1 text-meta text-muted hover:bg-hover"
+        onClick={() => navigate({ view: 'project', id: deadline.id })}>
+        <Icon name="flag" size="xs" className="text-danger" />
+        <span className="min-w-0 truncate">{t('{name} is due', { name: deadline.name })}</span>
+      </button>
+    </li>
   )
 }
 

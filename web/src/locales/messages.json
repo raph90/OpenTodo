@@ -14967,6 +14967,7 @@
     "web/src/app/projectLine.ts"
   ],
   "Outside the parent project's dates": [
+    "web/src/app/ProjectsTimeline.tsx",
     "web/src/app/TaskListView.tsx"
   ],
   "Over 1 h": [
@@ -18693,7 +18694,11 @@
     "web/src/app/connections/ConnectionsDialog.tsx"
   ],
   "Show as table": [
+    "web/src/app/ProjectsView.tsx",
     "web/src/app/review/charts.tsx"
+  ],
+  "Show as timeline": [
+    "web/src/app/ProjectsView.tsx"
   ],
   "Show briefing": [
     "web/src/app/task-list/ListMenu.tsx"
@@ -29304,6 +29309,9 @@
   ],
   "{name} is deactivated.": [
     "web/src/app/UsersPanel.tsx"
+  ],
+  "{name} is due": [
+    "web/src/app/goals/GoalPlan.tsx"
   ],
   "{name} is empty": [
     "web/src/app/filter/conditionText.ts"
