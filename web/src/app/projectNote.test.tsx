@@ -118,7 +118,8 @@ describe('project note', () => {
     await fire(field, new PointerEvent('pointerdown', { bubbles: true, button: 2 }))
     await act(async () => { field.focus() })
     await fire(field, new PointerEvent('pointerup', { bubbles: true, button: 2 }))
-    await new Promise((r) => setTimeout(r, 20))
+    // Let the deferred focus decision run (a frame), then it must still be editing.
+    await act(async () => { await new Promise(requestAnimationFrame) })
     expect(editing()).toBe(true)
     await act(async () => { next.focus() })
     await waitFor(() => !editing(), 'Tab on after the right-click ends editing')
