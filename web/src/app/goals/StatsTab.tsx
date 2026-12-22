@@ -26,10 +26,10 @@ export function bandName(band: Band): string {
 
 const whole = (v: number) => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 0 }).format(v)
 
-/** "+4", "−2"; null when it rounds to nothing. */
+/** "+4", "−0.6", to tenths like the breakdown under it (stat-no-other); null when it rounds to nothing. */
 export function changeText(change: number): string | null {
-  const r = Math.round(change)
-  return r === 0 ? null : `${r > 0 ? '+' : '−'}${whole(Math.abs(r))}`
+  const r = Math.round(change * 10) / 10
+  return r === 0 ? null : `${r > 0 ? '+' : '−'}${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(Math.abs(r))}`
 }
 
 export function StatMark({ stat }: { stat: StatView['stat'] }) {

@@ -18,6 +18,7 @@ import { mutate, mutateMany, resetDeviceId } from '../../lib/ops'
 import { platform } from '../../lib/platform'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
+import { changeText } from './StatsTab'
 import * as stats from '../../lib/statViews'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
@@ -1074,5 +1075,46 @@ it('lists every action that moved a stat, however small, and no Other: the rows 
   const num = (el: Element | null) => Number((el?.textContent ?? '0').replace('−', '-'))
   const drift = num(q('[data-period-drift] span:last-child'))
   expect(Math.round((0.9 + drift) * 10) / 10).toBe(num(q('[data-period-change] span:last-child')))
+  await r.unmount()
+})
+
+it('keeps an action whose share rounds to nothing (stat-no-other)', async () => {
+  const fitness = await createStat({ title: 'Fitness', baseline: 60 })
+  for (const title of ['Stretch', 'Walk']) {
+    const a = await createActivity({ title, unit: '', serving: 1 })
+    await addStatEffect(fitness, { kind: 'activity', id: a }, { trigger: '', amount: 0.04 })
+    await logActivity(a, undefined, {})
+  }
+  const r = await render(<GoalsScreen tab="stats" stat={fitness} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  await click(within(document.body).getByRole('radio', { name: 'Day' }))
+  await waitFor(() => document.querySelectorAll('[data-period-part]').length === 2, 'a row for each action')
+  // 0.08 in all shows as 0.1: one row takes the tenth, the other keeps its place at 0.
+  const values = [...document.querySelectorAll('[data-period-part] .tabular-nums')].map((el) => el.textContent).sort()
+  expect(values).toEqual(['+0.1', '0'])
+  await r.unmount()
+})
+
+it('the Stats tab shows a change to tenths, like the breakdown it opens to (stat-no-other)', () => {
+  expect(changeText(0.9)).toBe('+0.9')
+  expect(changeText(-0.44)).toBe('−0.4')
+  expect(changeText(4)).toBe('+4')
+  expect(changeText(0.04)).toBeNull()
+})
+
+it('a composite names a member that started in the period, not as drift (stat-no-other)', async () => {
+  const month = Date.now() - 40 * 86_400_000
+  const old = await createStat({ title: 'Sleep', baseline: 50 }, month)
+  const fresh = await createStat({ title: 'Diet', baseline: 80 })
+  const health = await createStat({ title: 'Health', kind: 'composite' }, month)
+  await addStatMember(health, old, 1)
+  await addStatMember(health, fresh, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!within(document.body).queryByRole('button', { name: 'What moved Health' }), 'the row')
+  await click(within(document.body).getByRole('button', { name: 'What moved Health' }))
+  await waitFor(() => !!q('[data-stat-breakdown]'), 'the breakdown')
+  const line = q('[data-stat-breakdown]')!.textContent!
+  expect(line).not.toContain('Drift')
+  expect(line).toMatch(/^New members \+\d/)
   await r.unmount()
 })

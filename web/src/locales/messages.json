@@ -12323,6 +12323,9 @@
     "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/goals/MeasuresTab.tsx"
   ],
+  "New members {points}": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "New name for {name}": [
     "web/src/app/SecurityPanel.tsx"
   ],

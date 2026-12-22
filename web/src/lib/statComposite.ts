@@ -39,7 +39,11 @@ export function compositeLevels(members: readonly { weight: number; levels: read
 
 /** `trigger`: what fired a habit's, label's or project's points (done, tiny, missed, overdue), so each reads apart. */
 export interface Contribution { source: string; kind: string; stat: string; count: number; points: number; trigger?: string }
-export interface Breakdown { parts: Contribution[]; drift: number; other: number; change: number }
+export interface Breakdown {
+  parts: Contribution[]; drift: number; other: number; change: number
+  /** A composite's change from members gaining or losing a reading in the period, not from any action or fading (stat-no-other). */
+  joined?: number
+}
 
 // Keep fractions through nested composites. Round only for display.
 export function breakdown(change: number, parts: Contribution[], drift: number): Breakdown {

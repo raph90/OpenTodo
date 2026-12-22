@@ -62,7 +62,11 @@ function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatV
     drift += scale * (view.breakdown?.drift ?? 0)
   }
   const spark = levels.filter((l) => l.date > before).map((l) => l.level)
-  return { stat, levels, parts: new Map(), effects: links, members: members.map((m) => m.link), breakdown: breakdown(change, parts, drift),
+  // What the members' own changes do not explain: a member starting (or ending) its readings in the period.
+  const joined = change - parts.reduce((n, p) => n + p.points, 0) - drift
+  const b = breakdown(change, parts, drift)
+  if (Math.abs(joined) >= 0.005) b.joined = joined
+  return { stat, levels, parts: new Map(), effects: links, members: members.map((m) => m.link), breakdown: b,
     summary: { level, change, band: level === null ? null : bandOf(level, stat), spark, drift, moved: [] } }
 }
 

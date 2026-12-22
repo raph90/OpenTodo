@@ -434,7 +434,7 @@ For a period of 1, 4 or 12 weeks, every stat SHALL give one breakdown of its cha
 - Each member's breakdown SHALL be scaled by the member's share of the weights, then merged by action.
 - In the assistant's summary and `ot stats`, rounding leftovers SHALL form a part named "other", and the parts and the drift SHALL add up to the change, rounded to whole points.
 
-In the app, every part SHALL show its own points to tenths, however small, and no part named Other SHALL show: the shown parts and Fading SHALL add up exactly to the change to tenths, each shown value within a tenth of its own, the rounding left over going to the rows it moves least.
+In the app, every part SHALL show its own points to tenths, however small, and no part named Other SHALL show: the shown parts and Fading SHALL add up exactly to the change to tenths, each shown value within a tenth of its own, the rounding left over going to the rows it moves least. A part SHALL keep its row even when its share rounds to nothing. A composite's change that its members' parts and drift do not explain (a member starting or ending its readings in the period) SHALL show as New members, not as drift. The change on a stat's row of the Stats tab SHALL show to tenths too.
 
 Each part SHALL name its action, how many times it happened (when more than once) and the stat it moved. The breakdown SHALL show:
 - in an opened row of the Stats tab;

@@ -45,9 +45,9 @@ function periodName(unit: PeriodUnit, range: PeriodRange, today: string): string
 type Part = PeriodBreakdown['parts'][number]
 type Namer = (p: Part) => { source: string; outcome: string; member?: string }
 
-/** Whether a period had an action to list. */
+/** Whether a period had an action to list, however small (stat-no-other). */
 function acted(b: PeriodBreakdown): boolean {
-  return b.parts.some((p) => tenth(p.points))
+  return b.parts.some((p) => p.points)
 }
 
 /** Whether a period shows anything: a part, fading or a change. */
@@ -184,8 +184,9 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
  * `value` is what a part shows and `drift` what Fading shows, to tenths, so the rows add up to the change.
  */
 function Parts({ b, name, value, drift, total = false }: { b: PeriodBreakdown; name: Namer; value: (p: Part) => number; drift?: number; total?: boolean }) {
-  const rows = b.parts.map((p) => ({ key: partKey(p), count: p.count, points: value(p), ...name(p) }))
-    .filter((r) => r.points).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))
+  // Every action keeps its row, even one whose share rounds to nothing.
+  const rows = b.parts.filter((p) => p.points).map((p) => ({ key: partKey(p), count: p.count, points: value(p), raw: p.points, ...name(p) }))
+    .sort((x, y) => Math.abs(y.raw) - Math.abs(x.raw))
   // A total that repeats the one line above it says nothing.
   const lines = rows.length + (drift ? 1 : 0)
   return (

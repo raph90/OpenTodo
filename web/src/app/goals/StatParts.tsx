@@ -25,14 +25,18 @@ export function BreakdownLine({ view, sources, expanded }: Props & { expanded?: 
   const b = view.breakdown
   if (!b) return null
   // Every action to tenths, adding up with the drift to the change (stat-no-other): nothing left over to call Other.
-  const shown = apportion([...b.parts.map((p) => p.points), b.drift], Math.round(b.change * 10) / 10)
+  const joined = b.joined ?? 0
+  const shown = apportion([...b.parts.map((p) => p.points), b.drift, joined], Math.round(b.change * 10) / 10)
+  const joinedShown = shown.pop()!
   const drift = shown.pop()!
-  const lines = b.parts.map((p, i) => ({ p, points: shown[i] })).filter((x) => x.points).map(({ p, points }) => {
+  // Every action keeps its place, even one whose share rounds to nothing.
+  const lines = b.parts.map((p, i) => ({ p, points: shown[i] || (p.points < 0 ? -0 : 0) })).filter((x) => x.p.points).map(({ p, points }) => {
     const name = p.kind === 'measure' ? measureInfo(p.source, sources)?.title ?? t('Deleted') : sourceName({ source_kind: p.kind, source_id: p.source }, sources)
     const member = p.stat !== view.stat.id && sources.stats?.find((s) => s.id === p.stat)
     return name + (p.count > 1 ? ` ×${p.count}` : '') + (member ? ' (' + member.title + ')' : '') + ' ' + signed(points)
   })
   if (drift) lines.push(t('Drift {points}', { points: signed(drift) }))
+  if (joinedShown) lines.push(t('New members {points}', { points: signed(joinedShown) }))
   if (expanded && !lines.length) lines.push(view.summary.level === null ? t('No reading') : t('No change'))
   return lines.length ? <p className="mb-3 text-meta text-muted" data-stat-breakdown>{lines.join(' · ')}</p> : null
 }
