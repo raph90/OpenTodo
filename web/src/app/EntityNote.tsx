@@ -67,7 +67,8 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
     let decide: ReturnType<typeof setTimeout> | undefined
     // The click or press that opened the editor is still on its way up when this runs: not leaving.
     const since = performance.now()
-    const down = () => { pressing = true; own.current.press = false }
+    // Only a primary press waits for its click: a right-click ends with pointerup or auxclick instead.
+    const down = (e: PointerEvent) => { if (e.button !== 0) return; pressing = true; own.current.press = false }
     const up = () => { pressing = false }
     const click = (e: MouseEvent) => {
       pressing = false

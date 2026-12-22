@@ -102,6 +102,15 @@ describe('project note', () => {
     await fire(document.body, new PointerEvent('pointerdown', { bubbles: true }))
     await fire(document.body, new PointerEvent('pointercancel', { bubbles: true }))
     expect(editing()).toBe(true)
+    // A right-click on the note (its context menu dismissed), then Tab to a control outside: leaving.
+    const away = document.createElement('button')
+    document.body.append(away)
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerdown', { bubbles: true, button: 2 }))
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerup', { bubbles: true, button: 2 }))
+    await act(async () => { away.focus() })
+    await waitFor(() => !editing(), 'Tab out after a right-click ends editing')
+    away.remove()
+    await open()
     // Focus going to an unrelated dialog that stops focus events at its root (the command palette): leaving.
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
