@@ -1858,6 +1858,7 @@
                       "effects": [],
                       "icon": "",
                       "id": "00000000-0000-4000-8000-000000000017",
+                      "section_id": null,
                       "serving": 20,
                       "today": 45,
                       "untrusted_text": {
@@ -27871,6 +27872,7 @@
                       "format": "number",
                       "id": "00000000-0000-4000-8000-000000000014",
                       "kind": "read",
+                      "section_id": null,
                       "untrusted_text": {
                         "title": "Body weight",
                         "unit": "kg"
@@ -28144,6 +28146,7 @@
                     "format": "number",
                     "id": "00000000-0000-4000-8000-000000000014",
                     "kind": "read",
+                    "section_id": null,
                     "untrusted_text": {
                       "title": "Body weight",
                       "unit": "kg"
@@ -60925,7 +60928,7 @@
       "name": "Maps"
     },
     {
-      "description": "A measure (OpenSpec `measures`, see [the guide](https://open-todo.app/docs/measures/)) is a number you track: `read` (the latest reading counts), `counted` (a running sum) or `automatic` (OpenTodo records one reading a day from your tasks). Measures are created, edited and deleted through the generic `/api/v1/measures` collection; the routes above give values as every device computes them and record readings. A measure is `{id, untrusted_text: {title, unit}, kind, format, direction, value, display, change_7d}` plus `source`, `scope` and `scope_id` for an automatic one, and `habit_number: true` for a habit's number. A reading is `{id, date, value, mode?, created_at, untrusted_text?: {note}}`; `mode` `set` sets a counted measure's value, and a counted reading without it is an amount added. An automatic measure refuses readings (400 naming `measure`), and a day after today is refused (400 naming `date`).",
+      "description": "A measure (OpenSpec `measures`, see [the guide](https://open-todo.app/docs/measures/)) is a number you track: `read` (the latest reading counts), `counted` (a running sum) or `automatic` (OpenTodo records one reading a day from your tasks). Measures are created, edited and deleted through the generic `/api/v1/measures` collection, and their sections, shared with activities, through `/api/v1/tracker_sections` (`{name, tab: activities|measures, position}`; a measure or activity names one in `tracker_section_id`); the routes above give values as every device computes them and record readings. A measure is `{id, untrusted_text: {title, unit}, kind, format, direction, value, display, change_7d}` plus `source`, `scope` and `scope_id` for an automatic one, and `habit_number: true` for a habit's number. A reading is `{id, date, value, mode?, created_at, untrusted_text?: {note}}`; `mode` `set` sets a counted measure's value, and a counted reading without it is an amount added. An automatic measure refuses readings (400 naming `measure`), and a day after today is refused (400 naming `date`).",
       "externalDocs": {
         "url": "https://open-todo.app/docs/api/#measures"
       },
