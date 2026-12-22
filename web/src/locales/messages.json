@@ -8744,9 +8744,6 @@
     "web/src/app/views/DisplayOptionsBody.tsx",
     "web/src/lib/shortcuts.ts"
   ],
-  "Group by category": [
-    "web/src/app/CategoryMenu.tsx"
-  ],
   "Group by day part": [
     "web/src/lib/settingsCopy.ts"
   ],
@@ -8755,6 +8752,9 @@
   ],
   "Group by due date": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "Group by label": [
+    "web/src/app/CategoryMenu.tsx"
   ],
   "Group by label (in a project, a saved view, Today or the Inbox)": [
     "web/src/lib/shortcuts.ts"
@@ -12783,6 +12783,8 @@
     "web/src/app/goals/GoalCalculation.tsx"
   ],
   "No label": [
+    "web/src/app/goals/MeasuresTab.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/lib/dashboard.ts",
     "web/src/lib/views.ts"
   ],
@@ -23492,10 +23494,6 @@
   ],
   "Unavailable offline": [
     "web/src/app/rules/RuleFields.tsx"
-  ],
-  "Uncategorised": [
-    "web/src/app/goals/MeasuresTab.tsx",
-    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Under 30 min": [
     "web/src/lib/filters.ts"
