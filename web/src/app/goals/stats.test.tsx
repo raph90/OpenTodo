@@ -1090,3 +1090,29 @@ it("a deep chain of parts stops indenting after three levels (stat-parts-unfold)
   expect(chain.map(indented)).toEqual([true, true, true, false])
   await r.unmount()
 })
+
+it("a composite's radar keeps a part without a reading, at the centre (stat-radar)", async () => {
+  const a = await createStat({ title: 'Sleep', baseline: 60 })
+  const b = await createStat({ title: 'Food', baseline: 60 })
+  const unread = await createStat({ title: 'Balance', kind: 'measured' })
+  const c = await createStat({ title: 'Health', kind: 'composite' })
+  for (const p of [a, b, unread]) await addStatMember(c, p, 1)
+  const r = await render(<GoalsScreen tab="stats" stat={c} />)
+  await waitFor(() => document.querySelectorAll('[data-stat-radar] [data-radar-stat]').length === 3, 'three spokes')
+  const spoke = q(`[data-radar-spoke="${unread}"]`)!
+  expect([spoke.getAttribute('x2'), spoke.getAttribute('y2')].map(Number)).toEqual([0, 0])
+  await r.unmount()
+})
+
+it('a dense radar names its stats in a legend under it; past 12, the rest are counted (stat-radar)', async () => {
+  const ids = []
+  for (let i = 0; i < 13; i++) ids.push(await createStat({ title: `A rather long stat name number ${i + 1}`, baseline: 50 }))
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-radar-legend] [data-radar-stat]').length === 12, 'the legend')
+  // Around the radar: scores only, not buttons, so nothing overlaps a tap target.
+  expect(document.querySelectorAll('[data-stat-radar] > div [data-radar-stat]')).toHaveLength(0)
+  expect(document.querySelectorAll('[data-radar-score]')).toHaveLength(12)
+  expect(q('[data-radar-score]')!.getAttribute('aria-hidden')).toBe('true')
+  expect(q('[data-stat-radar]')!.textContent).toContain('1 more stat in the list')
+  await r.unmount()
+})

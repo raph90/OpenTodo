@@ -4,6 +4,9 @@
 /** The most spokes a radar draws; the rest are named under it. */
 export const RADAR_MAX = 12
 
+/** The most spokes named around the radar; past it the names move to a legend. */
+export const RADAR_LABELLED = 6
+
 export interface RadarPoint {
   /** Unit-circle position of the spoke's end, x right and y down, the first spoke straight up. */
   x: number

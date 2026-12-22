@@ -113,8 +113,8 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
         {/* A new period is a new chart: its keyboard cursor starts on the period's last point. */}
         <GoalChart key={`${window.start}/${window.end}`} chart={chart} />
       </section>}
-      {/* A composite's parts at a glance (stat-radar). */}
-      {stat.kind === 'composite' && <StatRadar views={(view.members ?? view.effects).map((e) => stats.find((v) => v.stat.id === e.source_id)).filter((v) => !!v)} label={t('Parts at a glance')} />}
+      {/* A composite's parts at a glance (stat-radar): the Made of links, a part without a reading at the centre. */}
+      {stat.kind === 'composite' && <StatRadar views={view.effects.map((e) => stats.find((v) => v.stat.id === e.source_id)).filter((v) => !!v)} label={t('Parts at a glance')} />}
       {/* A composite reads through its members' changes, not a breakdown of theirs. */}
       {stat.kind === 'composite'
         ? <Members view={view} stats={stats} sources={sources} effects={allEffects} period={period} today={today} />
