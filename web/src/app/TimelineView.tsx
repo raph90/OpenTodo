@@ -18,7 +18,7 @@ import type { Label, Project, Section, Task } from '../lib/types'
 import { requestQuickAddSheet } from './QuickAddSheet'
 import { SectionQuickAdd } from './Sections'
 import { useDateTimeFormat } from './DateTimePrefsProvider'
-import { useShortcutScope } from './shortcuts'
+import { isActivationTarget, useShortcutScope } from './shortcuts'
 import { t } from '../lib/i18n'
 import { act, reportActionError } from './actionError'
 import { useTimelineZoom } from './timelineZoom'
@@ -299,13 +299,13 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     const title = l.task.title || t('Untitled')
     const name = {
       type: 'button' as const, tabIndex: -1,
-      'aria-label': blockers.length ? t('{title}, waits for {blockers}', { title, blockers: blockers.join(', ') }) : title,
+      'aria-label': [blockers.length ? t('{title}, waits for {blockers}', { title, blockers: blockers.join(', ') }) : title, l.flag].filter(Boolean).join(', '),
       // A tap opens the task, as a row of the list does; with a mouse a click selects and a double click opens.
       onClick: () => (coarse ? onOpen : onSelect)(l.task.id), onDoubleClick: () => onOpen(l.task.id),
     }
     const place = !l.span ? (e: React.PointerEvent) => startDrag(e, l.task, 'place') : undefined
     const row = { role: 'row', 'aria-selected': selected, 'data-timeline-row': l.task.id, 'data-blocked': blocked || undefined }
-    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{l.flag && <span data-row-flag title={l.flag} className="me-1 inline text-danger"><Icon name="circle-alert" size="xs" className="inline" /><span className="sr-only">{l.flag}</span></span>}{title}</>
+    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{l.flag && <span data-row-flag aria-hidden title={l.flag} className="me-1 inline text-danger"><Icon name="circle-alert" size="xs" className="inline" /></span>}{title}</>
     if (stacked) {
       // The whole row is the name's button, under the bar; the name's text stays at the
       // grid's left edge while the days scroll, and covers the today line where they meet.
@@ -501,7 +501,8 @@ function roadmapKeys(editor: TimelineEditor | undefined, order: readonly string[
   return {
     'timeline.down': () => step(1),
     'timeline.up': () => step(-1),
-    'timeline.open': () => (selectedId && editor?.owns(selectedId) ? onOpen(selectedId) : false),
+    // A focused control (Earlier, a menu) takes its own Enter (PR #162 review), as list.open leaves it.
+    'timeline.open': (e: KeyboardEvent) => (selectedId && editor?.owns(selectedId) && !isActivationTarget(e.target) ? onOpen(selectedId) : false),
   }
 }
 

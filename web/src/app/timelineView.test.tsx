@@ -329,6 +329,12 @@ describe('roadmap (project-dates)', () => {
     await key(document.body, 'k')
     await key(document.body, 'k')
     await waitFor(() => selected() === site, 'back up')
+    // Enter on a focused control is the control's (PR #162 review).
+    const later = r.container.querySelector<HTMLButtonElement>('[data-timeline-range] button[aria-label="Later"]')!
+    later.focus()
+    await key(later, 'Enter')
+    await flush()
+    expect(location.pathname).not.toBe(`/project/${site}`)
     await key(document.body, 'Enter')
     await waitFor(() => location.pathname === `/project/${site}`, 'the sub-project opened')
     expect(panelTaskId()).not.toBe(site)
@@ -357,7 +363,9 @@ describe('roadmap (project-dates)', () => {
     const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
     await waitFor(() => r.container.querySelector(`[data-bar="${ads}"]`) !== null, 'the bars')
     expect(r.container.querySelector('[data-parent-band]')).not.toBeNull()
-    expect(r.container.querySelector(`[data-timeline-row="${ads}"] [data-row-flag]`)!.textContent).toBe("Outside the parent project's dates")
+    expect(r.container.querySelector(`[data-timeline-row="${ads}"] [data-row-flag]`)).not.toBeNull()
+    // Heard with the name (PR #162 review): the row's button says it.
+    expect(r.container.querySelector(`[data-timeline-row="${ads}"] [role="rowheader"] button`)!.getAttribute('aria-label')).toBe("Ads, Outside the parent project's dates")
     expect(r.container.querySelector(`[data-timeline-row="${site}"] [data-row-flag]`)).toBeNull()
     // Kept, never changed.
     expect((await db.projects.get(ads))!.deadline).toBe('2027-01-15')
