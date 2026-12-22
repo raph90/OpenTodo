@@ -992,3 +992,43 @@ it('Day, Week and Month set the chart\'s span, and the arrows step it (stat-page
   expect(dates().at(-1)).toBe('2026-01-31')
   await r.unmount()
 })
+
+it('the Stats tab shows a radar of the core stats, each spoke coloured by its score; a name opens its stat (stat-radar)', async () => {
+  const ids = []
+  for (const [title, baseline] of [['Sleep', 90], ['Food', 50], ['Focus', 20]] as const) ids.push(await createStat({ title, baseline }))
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-stat-radar] [data-radar-stat]').length === 3, 'three spokes')
+  expect([...document.querySelectorAll('[data-radar-spoke]')].map((l) => l.getAttribute('data-radar-spoke')).sort()).toEqual([...ids].sort())
+  const spoke = (id: string) => q(`[data-radar-spoke="${id}"]`)!.getAttribute('stroke')
+  expect(spoke(ids[2])).toBe('var(--ot-hue-red-solid)')
+  expect(spoke(ids[0])).toContain('--ot-hue-green-solid')
+  const open = q<HTMLElement>(`[data-radar-stat="${ids[1]}"]`)!
+  expect(open.getAttribute('aria-label')).toContain('Food')
+  await click(open)
+  expect(location.pathname).toBe(`/goals/stats/${ids[1]}`)
+  await r.unmount()
+})
+
+it('two stats draw no radar (stat-radar)', async () => {
+  await createStat({ title: 'Sleep', baseline: 90 })
+  const b = await createStat({ title: 'Food', baseline: 50 })
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q(`[data-stat-row="${b}"]`), 'the list')
+  expect(q('[data-stat-radar]')).toBeNull()
+  await r.unmount()
+})
+
+it("a composite's page shows a radar of its parts (stat-radar)", async () => {
+  const parts = []
+  for (const title of ['Sleep', 'Food', 'Moves']) parts.push(await createStat({ title, baseline: 60 }))
+  const c = await createStat({ title: 'Health', kind: 'composite' })
+  for (const p of parts) await addStatMember(c, p, 1)
+  const r = await render(<GoalsScreen tab="stats" stat={c} />)
+  await waitFor(() => document.querySelectorAll('[data-stat-radar] [data-radar-stat]').length === 3, 'the parts radar')
+  // In the order of the Made of list.
+  await waitFor(() => document.querySelectorAll('[data-member]').length === 3, 'the parts list')
+  expect([...document.querySelectorAll('[data-radar-stat]')].map((b) => b.getAttribute('data-radar-stat')))
+    .toEqual([...document.querySelectorAll('[data-member]')].map((m) => m.getAttribute('data-member')))
+  expect([...document.querySelectorAll('[data-radar-stat]')].map((b) => b.getAttribute('data-radar-stat')).sort()).toEqual([...parts].sort())
+  await r.unmount()
+})

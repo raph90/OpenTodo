@@ -2,6 +2,7 @@
 // the owner's order with its level, band, change over the period and a sparkline.
 // A row opens the stat's page.
 import { useState } from 'react'
+import { StatRadar } from './StatRadar'
 import { createStoredValue, jsonCodec } from '../../lib/deviceStorage'
 import { BreakdownLine } from './StatParts'
 import type { EffectSources } from './StatEffectsEditor'
@@ -197,6 +198,8 @@ export function StatsTab({ stats, weeks, onNew, sources, sortByScore = false }: 
   }
   const { roots, children } = hierarchy(stats, sortByScore)
   return <>
+    {/* Every core stat at a glance (stat-radar). */}
+    <StatRadar views={roots} label={t('Core stats at a glance')} />
     {chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}
     <h2 className="mb-2 text-body font-medium text-default">{t('Core stats')}</h2>
     <ul className="space-y-2" data-stats-list>
