@@ -76,6 +76,12 @@ var Schema = map[string]map[string]Field{
 		// requests, its forms take new ones. Owner and admins write it; REST refuses it
 		// while desks.enabled is off or the account is end-to-end encrypted. Not content.
 		"desk": {Kind: kBool, Default: `false`},
+		// Optional start date and deadline (project-dates D1): floating dates. A
+		// sub-project's dates sit inside its parent's; REST and the app refuse an
+		// edit that breaks it, sync keeps what arrives and the roadmap flags it. Not
+		// content; additive.
+		"start_date": {Kind: kDate, Default: `null`},
+		"deadline":   {Kind: kDate, Default: `null`},
 	},
 	"task": {
 		"title":        {Kind: kString, Default: `""`, Content: true},

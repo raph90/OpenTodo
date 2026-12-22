@@ -1,0 +1,39 @@
+// "Dates…" in a project's menu (project-dates): its optional start date and deadline.
+// The rule (a sub-project's dates sit inside its parent's) refuses here, saying why.
+import { useState, type FormEvent } from 'react'
+import { t } from '../lib/i18n'
+import { datesOf, setProjectDates } from '../lib/projectDates'
+import type { Project } from '../lib/types'
+import { Button, Dialog, DialogFooter, Field, Input } from '../ui'
+
+export function ProjectDatesDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+  const [dates, setDates] = useState(datesOf(project))
+  const [error, setError] = useState<string>()
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    try {
+      await setProjectDates(project.id, dates)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  return (
+    <Dialog title={t('Dates of {name}', { name: project.name })} onClose={onClose} testId="project-dates">
+      <form className="space-y-4" onSubmit={(e) => void submit(e)} data-project-dates-form>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('Start date')}>
+            <Input type="date" value={dates.start} onChange={(e) => { setDates({ ...dates, start: e.target.value }); setError(undefined) }} data-project-start />
+          </Field>
+          <Field label={t('Deadline')} error={error}>
+            <Input type="date" value={dates.deadline} onChange={(e) => { setDates({ ...dates, deadline: e.target.value }); setError(undefined) }} data-project-deadline />
+          </Field>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>{t('Cancel')}</Button>
+          <Button type="submit" variant="primary" data-project-dates-save>{t('Save')}</Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
+  )
+}

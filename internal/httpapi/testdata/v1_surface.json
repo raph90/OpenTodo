@@ -2856,6 +2856,7 @@
         "billable": "bool",
         "color": "string",
         "created_at": "number",
+        "deadline": "date",
         "deleted_at": "nullable_number",
         "description": "string",
         "desk": "bool",
@@ -2868,6 +2869,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
       },
@@ -3328,11 +3330,13 @@
       "arguments": {
         "client_request_id": "string?",
         "color": "string?",
+        "deadline": "string|null?",
         "flow_mode": "string?",
         "icon": "string|null?",
         "id": "string?",
         "name": "string",
         "parent_id": "string?",
+        "start_date": "string|null?",
         "workspace_id": "string|null?"
       },
       "kind": "write"
@@ -4018,6 +4022,7 @@
         "aisles": "boolean?",
         "append_description": "string?",
         "color": "string?",
+        "deadline": "string|null?",
         "description": "string?",
         "flow_mode": "string?",
         "icon": "string|null?",
@@ -4027,6 +4032,7 @@
         "parent_id": "string|null?",
         "position": "number?",
         "reusable": "boolean?",
+        "start_date": "string|null?",
         "status": "string?",
         "workspace_id": "string|null?"
       },
@@ -4365,6 +4371,7 @@
       "billable": "bool",
       "color": "string",
       "created_at": "number",
+      "deadline": "date",
       "deleted_at": "nullable_number",
       "description": "string",
       "desk": "bool",
@@ -4376,6 +4383,7 @@
       "parent_id": "nullable_string",
       "position": "number",
       "reusable": "bool",
+      "start_date": "date",
       "status": "string",
       "workspace_id": "nullable_string"
     },
@@ -7240,6 +7248,7 @@
         "projects[].body_version": "string",
         "projects[].color": "string",
         "projects[].created_at": "number",
+        "projects[].deadline": "date",
         "projects[].deleted_at": "nullable_number",
         "projects[].description": "string",
         "projects[].desk": "bool",
@@ -7252,6 +7261,7 @@
         "projects[].parent_id": "nullable_string",
         "projects[].position": "number",
         "projects[].reusable": "bool",
+        "projects[].start_date": "date",
         "projects[].status": "string",
         "projects[].workspace_id": "nullable_string"
       }
@@ -7265,6 +7275,7 @@
         "body_version": "string",
         "color": "string",
         "created_at": "number",
+        "deadline": "date",
         "deleted_at": "nullable_number",
         "description": "string",
         "desk": "bool",
@@ -7277,6 +7288,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
       }
@@ -9608,6 +9620,7 @@
         "billable": "bool?",
         "color": "string?",
         "created_at": "number?",
+        "deadline": "date?",
         "deleted_at": "nullable_number?",
         "description": "string?",
         "desk": "bool?",
@@ -9619,6 +9632,7 @@
         "parent_id": "nullable_string?",
         "position": "number?",
         "reusable": "bool?",
+        "start_date": "date?",
         "status": "string?",
         "workspace_id": "nullable_string?"
       },
@@ -9629,6 +9643,7 @@
         "body_version": "string",
         "color": "string",
         "created_at": "number",
+        "deadline": "date",
         "deleted_at": "nullable_number",
         "description": "string",
         "desk": "bool",
@@ -9641,6 +9656,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
       }
@@ -12455,6 +12471,7 @@
         "billable": "bool?",
         "color": "string?",
         "created_at": "number?",
+        "deadline": "date?",
         "deleted_at": "nullable_number?",
         "description": "string?",
         "desk": "bool?",
@@ -12466,6 +12483,7 @@
         "parent_id": "nullable_string?",
         "position": "number?",
         "reusable": "bool?",
+        "start_date": "date?",
         "status": "string?",
         "workspace_id": "nullable_string?"
       },
@@ -12476,6 +12494,7 @@
         "body_version": "string",
         "color": "string",
         "created_at": "number",
+        "deadline": "date",
         "deleted_at": "nullable_number",
         "description": "string",
         "desk": "bool",
@@ -12488,6 +12507,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
       }

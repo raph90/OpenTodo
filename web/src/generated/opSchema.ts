@@ -81,6 +81,14 @@ export interface ProjectFields {
    * while desks.enabled is off or the account is end-to-end encrypted. Not content.
    */
   desk?: boolean
+  /**
+   * Optional start date and deadline (project-dates D1): floating dates. A
+   * sub-project's dates sit inside its parent's; REST and the app refuse an
+   * edit that breaks it, sync keeps what arrives and the roadmap flags it. Not
+   * content; additive.
+   */
+  start_date?: string | null
+  deadline?: string | null
 }
 
 /**
@@ -1850,7 +1858,7 @@ export interface HabitInstanceFields {
 /** The row a field op creates when its entity is new: one key per op field, a family (`fields.<id>`) in one key named after its prefix. */
 export const OP_DEFAULTS = {
   project: {
-    name: '', color: '#64748b', position: 0, archived: false, parent_id: null, created_at: 0, deleted_at: null, icon: null, description: '', notes_doc: '', workspace_id: null, flow_mode: '', status: '', reusable: false, aisles: false, no_next_action: false, billable: false, desk: false,
+    name: '', color: '#64748b', position: 0, archived: false, parent_id: null, created_at: 0, deleted_at: null, icon: null, description: '', notes_doc: '', workspace_id: null, flow_mode: '', status: '', reusable: false, aisles: false, no_next_action: false, billable: false, desk: false, start_date: null, deadline: null,
   } satisfies Omit<Project, 'id' | '_clock'>,
   task: {
     title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, start_time: null, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, failed: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_icon: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_activity: false, habit_one_off: false, plan_goal_id: null, habit_value: null, habit_times: [], habit_ask: false, tiny: false, reopen_subtasks: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},

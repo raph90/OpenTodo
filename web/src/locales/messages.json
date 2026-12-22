@@ -3348,6 +3348,7 @@
     "web/src/app/PasswordSection.tsx",
     "web/src/app/PendingInvitations.tsx",
     "web/src/app/PlanView.tsx",
+    "web/src/app/ProjectDatesDialog.tsx",
     "web/src/app/ReauthDialogView.tsx",
     "web/src/app/RemindersField.tsx",
     "web/src/app/RestoreSection.tsx",
@@ -5351,6 +5352,12 @@
   "Dates and times, {project}, {label}, {p1}–{p4} and {estimate}; \"quotes\" keep text as is.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Dates of {name}": [
+    "web/src/app/ProjectDatesDialog.tsx"
+  ],
+  "Dates…": [
+    "web/src/app/menus/projectMenu.tsx"
+  ],
   "Date…": [
     "web/src/app/review/SectorReview.tsx"
   ],
@@ -5446,6 +5453,7 @@
   ],
   "Deadline": [
     "web/src/app/ParseChips.tsx",
+    "web/src/app/ProjectDatesDialog.tsx",
     "web/src/app/assistant/ItemEditor.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/calendar/DeadlineMarker.tsx",
@@ -6370,7 +6378,8 @@
     "web/src/app/TriageView.tsx",
     "web/src/app/away/AwayDialog.tsx",
     "web/src/app/focus/FocusParts.tsx",
-    "web/src/lib/assistant.ts"
+    "web/src/lib/assistant.ts",
+    "web/src/lib/projectDates.ts"
   ],
   "Due {from} → {to}": [
     "web/src/lib/assistant.ts"
@@ -8294,6 +8303,9 @@
   ],
   "From this server · Server default": [
     "web/src/app/ThemeRow.tsx"
+  ],
+  "From {date}": [
+    "web/src/lib/projectDates.ts"
   ],
   "From {date} on: a change here starts a new repeating task from this date; earlier occurrences stay as they are.": [
     "web/src/app/task-detail/OccurrenceScope.tsx"
@@ -14945,6 +14957,9 @@
   "Outlook was not connected: {reason}": [
     "web/src/app/CalendarSyncPanel.tsx"
   ],
+  "Outside its parent’s dates": [
+    "web/src/app/ProjectHeader.tsx"
+  ],
   "Over 1 h": [
     "web/src/lib/filters.ts"
   ],
@@ -17644,6 +17659,7 @@
     "web/src/app/NamePrompt.tsx",
     "web/src/app/NotificationChannelEditor.tsx",
     "web/src/app/PlanView.tsx",
+    "web/src/app/ProjectDatesDialog.tsx",
     "web/src/app/RemindersField.tsx",
     "web/src/app/RuleEditor.tsx",
     "web/src/app/SavedViewView.tsx",
@@ -19501,6 +19517,7 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Start date": [
+    "web/src/app/ProjectDatesDialog.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/task-detail/WhenControl.tsx"
@@ -20776,6 +20793,12 @@
   "The database kept before that restore is removed from the server for good: <span>{deleting}</span>.": [
     "web/src/app/RestoreSection.tsx"
   ],
+  "The dates must hold the sub-project {name}: {range}.": [
+    "web/src/lib/projectDates.ts"
+  ],
+  "The dates must sit inside the parent project’s: {range}.": [
+    "web/src/lib/projectDates.ts"
+  ],
   "The demo could not be reached. Check your connection and try again.": [
     "web/src/lib/demo.ts"
   ],
@@ -21498,6 +21521,9 @@
   ],
   "The speech service’s limit was reached. The text so far is in the field; try again in a minute.": [
     "web/src/lib/voice/ramble.ts"
+  ],
+  "The start must be on or before the deadline.": [
+    "web/src/lib/projectDates.ts"
   ],
   "The start must be on or before the due date.": [
     "web/src/app/task-detail/WhenControl.tsx"

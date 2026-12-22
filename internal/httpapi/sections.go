@@ -85,7 +85,10 @@ func (s *Server) checkSections(ctx context.Context, uid, entity string, body map
 		if msg := checkProjectStatus(body); msg != "" {
 			return msg, nil
 		}
-		return checkFlowMode(entity, body), nil
+		if msg := checkFlowMode(entity, body); msg != "" {
+			return msg, nil
+		}
+		return s.checkProjectDates(ctx, uid, body, existing)
 	case "section":
 		if msg := checkFlowMode(entity, body); msg != "" {
 			return msg, nil

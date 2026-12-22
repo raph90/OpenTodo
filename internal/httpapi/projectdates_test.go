@@ -1,0 +1,65 @@
+package httpapi
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestProjectDatesREST (OpenSpec change project-dates): projects take an
+// optional start date and deadline; REST refuses a start after the deadline,
+// a sub-project outside its parent's dates (on create, patch and move), and a
+// parent's new dates that leave out a sub-project. An undated parent, or side,
+// sets no bound.
+func TestProjectDatesREST(t *testing.T) {
+	e := ownerEnv(t)
+	create := func(body map[string]any) string {
+		t.Helper()
+		resp, out := e.do("POST", "/api/v1/projects", body)
+		e.mustStatus(resp, 201, out)
+		return out["id"].(string)
+	}
+	refused := func(method, path string, body map[string]any, word string) {
+		t.Helper()
+		resp, out := e.do(method, path, body)
+		e.mustStatus(resp, 400, out)
+		if errCode(out) != "invalid_input" || !strings.Contains(errMessage(out), word) {
+			t.Fatalf("%s %s %v: %v", method, path, body, out)
+		}
+	}
+
+	launch := create(map[string]any{"name": "Launch", "start_date": "2027-01-01", "deadline": "2027-03-31"})
+	resp, out := e.do("GET", "/api/v1/projects/"+launch, nil)
+	e.mustStatus(resp, 200, out)
+	if out["start_date"] != "2027-01-01" || out["deadline"] != "2027-03-31" {
+		t.Fatalf("dates not returned: %v", out)
+	}
+	refused("PATCH", "/api/v1/projects/"+launch, map[string]any{"start_date": "2027-04-01"}, "on or before")
+
+	// A sub-project inside fits; outside is refused on create.
+	site := create(map[string]any{"name": "Site", "parent_id": launch, "start_date": "2027-01-10", "deadline": "2027-02-28"})
+	refused("POST", "/api/v1/projects", map[string]any{"name": "Late", "parent_id": launch, "deadline": "2027-04-15"}, "2027-01-01 to 2027-03-31")
+	// And on patch.
+	refused("PATCH", "/api/v1/projects/"+site, map[string]any{"start_date": "2026-12-20"}, "parent")
+	// The parent cannot shrink past its sub-project.
+	refused("PATCH", "/api/v1/projects/"+launch, map[string]any{"deadline": "2027-02-01"}, `"Site"`)
+	resp, out = e.do("PATCH", "/api/v1/projects/"+launch, map[string]any{"deadline": "2027-02-28"})
+	e.mustStatus(resp, 200, out)
+
+	// Moving a dated project under a parent it does not fit is refused.
+	later := create(map[string]any{"name": "Later", "start_date": "2027-06-01"})
+	refused("PATCH", "/api/v1/projects/"+later, map[string]any{"parent_id": launch}, "parent")
+
+	// An undated parent sets no bound; nor does an undated side.
+	open := create(map[string]any{"name": "Open"})
+	create(map[string]any{"name": "Anything", "parent_id": open, "start_date": "2020-01-01", "deadline": "2030-01-01"})
+	half := create(map[string]any{"name": "Half", "start_date": "2027-01-01"})
+	create(map[string]any{"name": "Long", "parent_id": half, "start_date": "2027-02-01", "deadline": "2029-01-01"})
+	refused("POST", "/api/v1/projects", map[string]any{"name": "Early", "parent_id": half, "deadline": "2026-12-01"}, "parent")
+
+	// Clearing dates is always allowed.
+	resp, out = e.do("PATCH", "/api/v1/projects/"+site, map[string]any{"start_date": nil, "deadline": nil})
+	e.mustStatus(resp, 200, out)
+	if out["start_date"] != nil || out["deadline"] != nil {
+		t.Fatalf("cleared dates = %v", out)
+	}
+}
