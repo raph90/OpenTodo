@@ -374,6 +374,35 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(row._e2ee?.raw?.note).toBeUndefined()
   })
 
+  it("a slot note's first upload from an encrypted account is sealed", async () => {
+    await on('first-note')
+    await enableEncryption(PASS, FAST)
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { prepareOutgoing } = await import('./e2eeSync')
+    const { id } = await createSlot({ date: '2026-11-04', start: '09:00', minutes: 30, title: 'Admin' })
+    await saveSlotNote(id, 'Ring the solicitor')
+    const queued = (await db.outbox.toArray()).filter((o) => o.entity === 'slot' && o.field === 'note')
+    expect(queued).toHaveLength(1)
+    const [sent] = await prepareOutgoing(queued)
+    expect(typeof sent.value === 'string' && isEnvelope(sent.value)).toBe(true)
+    expect(String(sent.value)).not.toContain('solicitor')
+  })
+
+  it('an older tab, which would upload slot notes as plaintext, loses the database when this version opens it', async () => {
+    const name = `e2ee-coverage-${run}-older-tab`
+    const older = await new Promise<IDBDatabase>((done, fail) => {
+      const req = indexedDB.open(name, 41 * 10)
+      req.onsuccess = () => done(req.result)
+      req.onerror = () => fail(req.error)
+    })
+    let closed = false
+    older.onversionchange = () => { closed = true; older.close() }
+    useDatabase(name)
+    await db.open()
+    expect(closed).toBe(true)
+    expect(db.verno).toBeGreaterThanOrEqual(42)
+  })
+
   it('a decoded note whose text looks like an envelope is left alone by a second repair pass', async () => {
     await on('A')
     await enableEncryption(PASS, FAST)

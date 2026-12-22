@@ -125,12 +125,15 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
     return applyChanges(changes, t('Moved to {time}', { time: to }))
   }
   const back = to === time
-  // Moved to a time on the grid, an instance put in a slot leaves it, in the same Undo.
-  const unslot = (await db.slots.where('date').equals(today).toArray())
-    .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(target.id))
-    .map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((id) => id !== target.id) } }))
-  const changes = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now), ...unslot]
-  return applyChanges(changes, t('Moved to {time}', { time: to }))
+  const moved = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
+  // Moved to a time on the grid, an instance put in a slot leaves it, in the same Undo: the lists
+  // read and written in one transaction, so a sync between them never restores or drops an entry.
+  return db.transaction('rw', db.tables, async () => {
+    const unslot = (await db.slots.where('date').equals(today).toArray())
+      .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(target.id))
+      .map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((id) => id !== target.id) } }))
+    return applyChanges([...moved, ...unslot], t('Moved to {time}', { time: to }))
+  })
 }
 
 /**

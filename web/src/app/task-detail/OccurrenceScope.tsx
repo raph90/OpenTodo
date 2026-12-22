@@ -30,6 +30,7 @@ import { showUndoToast } from '../bulk/toastStore'
 import { setPanelTaskId, usePanelProjection } from '../panel'
 import { setFollowing, useFollowing, useOccurrenceView } from './occurrenceView'
 import type { TaskDetailModel } from './useTaskDetail'
+import { useDetailLeave, useDetailScope } from './detailScope'
 
 const MoveOccurrenceDialog = lazy(() => import('../calendar/occurrenceMenu').then((m) => ({ default: m.MoveOccurrenceDialog })))
 
@@ -41,6 +42,8 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
   const date = useOccurrenceView(task)
   const following = useFollowing(task)
   const projected = usePanelProjection(task?.id)
+  const embedded = useDetailScope() === 'slot'
+  const leave = useDetailLeave()
   const isSeries = !!task && !!seriesRule(task)
   const record = !!task && !isSeries && isOccurrenceRecord(task)
   const seriesId = isSeries ? task!.id : record ? task!.series_id ?? '' : task?.id ?? ''
@@ -79,7 +82,9 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
   const lineage = <Continues task={task} rows={rows} />
   if (!isSeries && !record) return lineage
   const scope: Scope = following ? 'following' : record || date ? 'this' : 'all'
-  const change = (next: Scope) => {
+  // In the slot dialog an occurrence edit belongs to the panel: the slot saves and closes, then the panel opens on it.
+  const change = (next: Scope) => (embedded && next !== scope ? leave(() => switchTo(next)) : switchTo(next))
+  const switchTo = (next: Scope) => {
     const target = isSeries ? task.id : task.series_id
     const at = record ? recordDate(task) : projected ?? task.due?.date ?? logicalToday()
     if (next === 'following' && target && at) {

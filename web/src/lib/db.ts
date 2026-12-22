@@ -289,6 +289,9 @@ class OpenTodoDB extends Dexie {
     this.version(39).stores({ measures: 'id, position', goalMetricEntries: 'id, goal_id, date, measure_id' }) // v39 (measures): the synced `measure` entity; readings by measure.
     this.version(40).stores({ effects: 'id, source_id, target_id' }) // v40 (activities): what logging an activity moves.
     this.version(41).stores({ stats: 'id, position' }) // v41 (stats): what to maintain.
+    // v42 (slot-dialog): no new store. Slot notes are content now, sealed at upload; an older tab, which
+    // would upload them as plaintext, closes its connection on this upgrade (watchVersionChange).
+    this.version(42).stores({})
   }
 }
 

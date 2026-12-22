@@ -224,7 +224,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
         <div className="min-h-64 min-w-0 overflow-hidden rounded-card border border-default" data-slot-dialog-task>
           {shownTask && (
             <TaskDetail key={shownTask.id} taskId={shownTask.id} initial={shownTask} userId={me ?? undefined} readOnly={readOnly(shownTask)}
-              projects={projects} labelMap={labelMap} onClose={() => setShown(null)} onOpen={open} onLeave={(go) => close(go)} variant="dialog" />
+              projects={projects} labelMap={labelMap} onClose={() => setShown(null)} onOpen={open} onLeave={(go) => close(go)} variant="dialog" embedded />
           )}
         </div>
       </div>

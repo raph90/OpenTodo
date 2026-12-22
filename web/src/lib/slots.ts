@@ -295,6 +295,19 @@ export function takeOutChanges(slot: Slot, taskId: string, due?: Due | null): Sl
 /** The result of a slot action: the undo entry and its toast text, or the refusal. */
 export type SlotResult = { entry: AssistantUndo | null; label: string; error?: undefined } | { error: string; entry?: undefined; label?: undefined }
 
+/**
+ * A slot-list edit computed from the slot as stored and written, with its Undo, in one
+ * transaction: a sync landing between the read and the write never drops or restores an entry.
+ */
+async function runFresh(slotId: string, compute: (slot: Slot) => SlotBatch | Promise<SlotBatch>): Promise<SlotResult> {
+  await getDeviceId()
+  return db.transaction('rw', db.tables, async () => {
+    const slot = await db.slots.get(slotId)
+    if (!slot || slot.deleted_at) return { entry: null, label: '' }
+    return run(await compute(slot))
+  })
+}
+
 async function run(batch: SlotBatch): Promise<SlotResult> {
   if ('error' in batch) return { error: batch.error }
   if (!batch.changes.length) return { entry: null, label: '' }
@@ -386,24 +399,28 @@ export function moveBefore(order: readonly string[], id: string, before: string 
 }
 
 /** Moves `id` one place up or down among the `visible` tasks of the slot, against the order stored now (fork: slot-dialog). */
-export async function stepInSlot(slotId: string, id: string, delta: -1 | 1, visible: readonly string[]): Promise<SlotResult> {
+export function stepInSlot(slotId: string, id: string, delta: -1 | 1, visible: readonly string[]): Promise<SlotResult> {
   const shown = new Set(visible)
-  const order = ((await db.slots.get(slotId))?.task_ids ?? []).filter((x) => shown.has(x))
-  const i = order.indexOf(id), j = i + delta
-  if (i < 0 || j < 0 || j >= order.length) return { entry: null, label: '' }
-  return reorderSlot(slotId, moveBefore(order, id, delta < 0 ? order[j] : order[j + 1] ?? null))
+  return runFresh(slotId, (slot) => {
+    const order = (slot.task_ids ?? []).filter((x) => shown.has(x))
+    const i = order.indexOf(id), j = i + delta
+    if (i < 0 || j < 0 || j >= order.length) return { changes: [], label: '' }
+    return reorderChanges(slot, moveBefore(order, id, delta < 0 ? order[j] : order[j + 1] ?? null))
+  })
 }
 
-export async function reorderSlot(slotId: string, visible: readonly string[]): Promise<SlotResult> {
-  const slot = await db.slots.get(slotId)
-  if (!slot || slot.deleted_at) return { entry: null, label: '' }
+export function reorderSlot(slotId: string, visible: readonly string[]): Promise<SlotResult> {
+  return runFresh(slotId, (slot) => reorderChanges(slot, visible))
+}
+
+function reorderChanges(slot: Slot, visible: readonly string[]): SlotBatch {
   const list = slot.task_ids ?? []
   const want = visible.filter((id) => list.includes(id))
   const named = new Set(want)
   let k = 0
   const next = list.map((id) => (named.has(id) ? want[k++] : id))
-  if (next.every((id, i) => id === list[i])) return { entry: null, label: '' }
-  return run({ changes: [{ entity: 'slot', entityId: slot.id, patch: { task_ids: next } }], label: t('Reordered {slot}', { slot: slotName(slot) }) })
+  if (next.every((id, i) => id === list[i])) return { changes: [], label: '' }
+  return { changes: [{ entity: 'slot', entityId: slot.id, patch: { task_ids: next } }], label: t('Reordered {slot}', { slot: slotName(slot) }) }
 }
 
 export async function editSlot(slot: Slot, patch: { title?: string; color?: string; note?: string }): Promise<SlotResult> {

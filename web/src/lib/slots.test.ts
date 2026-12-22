@@ -1,7 +1,7 @@
 // OpenSpec change calendar-slots, task 2.1: the tasks a slot shows (D2), the add,
 // move, take-out and delete batches (D3, D5) and the capacity contribution (D6).
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dayLoad } from './calendar'
 import { calendarDays } from './calendarDays'
 import { db, useDatabase } from './db'
@@ -274,6 +274,34 @@ describe('habit instances in a slot (habit-times D4)', () => {
       await stepInSlot(sid, 'a', 1, ['a', 'b', 'c'])
       await stepInSlot(sid, 'a', 1, ['a', 'b', 'c'])
       expect((await db.slots.get(sid))!.task_ids).toEqual(['b', 'c', 'a'])
+    })
+
+    it('on a phone with reminders, an instance moved out of its slot still republishes the reminders after the write', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const publish = await import('./shellPublish')
+      const spy = vi.spyOn(publish, 'publishReminders').mockResolvedValue(undefined as never)
+      const { platform } = await import('./platform')
+      const shellSpy = vi.spyOn(platform, 'shell').mockReturnValue({ bridge: 1, platform: 'ios', app: '1.5.0', capabilities: ['reminders'] } as never)
+      try {
+        const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+        await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+        const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+        await addInstanceToSlot(sid, h, '09:00')
+        const r = await moveInstance(h, '09:00', '11:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+        expect(r?.entry).toBeTruthy()
+        expect((await db.slots.get(sid))!.task_ids).toEqual([])
+        await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+      } finally { shellSpy.mockRestore(); spy.mockRestore() }
+    })
+
+    it('a reorder never drops a task a sync adds while it is being written', async () => {
+      const { reorderSlot } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      await db.slots.update(sid, { task_ids: ['a', 'b', 'c'] })
+      const reorder = reorderSlot(sid, ['b', 'a', 'c'])
+      const synced = db.slots.update(sid, { task_ids: ['a', 'b', 'c', 'd'] })
+      await Promise.all([reorder, synced])
+      expect((await db.slots.get(sid))!.task_ids).toContain('d')
     })
 
     it('a habit without instances, or a time it does not have, is not slotted', async () => {

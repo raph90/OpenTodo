@@ -351,6 +351,30 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('This occurrence on a repeating task beside saves the note, closes the slot and opens the occurrence in the panel', async () => {
+    const t1 = await createTask({ title: 'Water the plants', due: { date: DAY }, recurrence: 'every week', estimate_minutes: 5 })
+    const { id } = await createSlot({ date: DAY, start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [t1] })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-dialog-task] [data-scope-control]'), 'the scope control')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const thisOne = qa('[data-slot-dialog-task] [data-scope-control] button, [data-slot-dialog-task] [data-scope-control] [role="radio"]').find((b) => b.textContent?.includes('This occurrence'))!
+    await click(thisOne)
+    await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'the slot closed')
+    expect((await db.slots.get(id))!.note).toBe('Bring the folder')
+    // Opened as the calendar opens a task here (its page, or the panel where one docks), on that occurrence.
+    const { panelTaskId } = await import('../panel')
+    const route = currentRoute() as { view: string; id?: string }
+    expect(panelTaskId() ?? (route.view === 'task' ? route.id : null)).toBe(t1)
+    await r.unmount()
+  })
+
   it('counts the habits it lists, each once', async () => {
     const { id } = await slot()
     const { updateTask } = await import('../../lib/ops')

@@ -185,10 +185,10 @@ describe('AttachmentsRow', () => {
   it("the same task open in the panel and the slot dialog: a link request reaches only the detail that asked", async () => {
     const v = await render(<>
       <div data-pane="panel"><AttachmentsRow taskId={task} userId="me" role="owner" /></div>
-      <div data-pane="dialog"><DetailScope value="dialog"><AttachmentsRow taskId={task} userId="me" role="owner" /></DetailScope></div>
+      <div data-pane="dialog"><DetailScope value={{ name: 'slot', leave: (go) => go() }}><AttachmentsRow taskId={task} userId="me" role="owner" /></DetailScope></div>
     </>)
     await flush()
-    await act(async () => { requestAttach(task, 'link', 'dialog') })
+    await act(async () => { requestAttach(task, 'link', 'slot') })
     await flush()
     expect(v.container.querySelector('[data-pane="dialog"] form input')).toBeTruthy()
     expect(v.container.querySelector('[data-pane="panel"] form input')).toBeNull()
@@ -199,7 +199,7 @@ describe('AttachmentsRow', () => {
     const { openTaskPanel, usePanelProjection } = await import('../panel')
     openTaskPanel(task, '2026-12-30')
     const Seen = () => <span data-seen>{usePanelProjection(task) ?? 'none'}</span>
-    const v = await render(<><div data-pane="panel"><Seen /></div><div data-pane="dialog"><DetailScope value="dialog"><Seen /></DetailScope></div></>)
+    const v = await render(<><div data-pane="panel"><Seen /></div><div data-pane="dialog"><DetailScope value={{ name: 'slot', leave: (go) => go() }}><Seen /></DetailScope></div></>)
     expect(v.container.querySelector('[data-pane="panel"] [data-seen]')!.textContent).toBe('2026-12-30')
     expect(v.container.querySelector('[data-pane="dialog"] [data-seen]')!.textContent).toBe('none')
     await v.unmount()
