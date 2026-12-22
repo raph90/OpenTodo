@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { todayISO } from '../lib/dates'
 import { db } from '../lib/db'
 import { setFavourite } from '../lib/favourites'
+import { setGoalsOn } from '../lib/goalPrefs'
 import { setHabitsOn } from '../lib/habitPrefs'
 import { createNote } from '../lib/noteOps'
 import { completeTask, createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
@@ -346,6 +347,39 @@ describe('the Habits space (habits-space D4, D5)', () => {
     await waitFor(() => !!habitRow(r.container, read), 'the rows')
     expect(fetch).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
+    await r.unmount()
+  })
+})
+
+describe('Habits, Activities and Stats as entries (sidebar-habits-stats)', () => {
+  const entries = (el: Element | null) => [...(el?.querySelectorAll<HTMLElement>('[data-destination]') ?? [])].map((e) => e.textContent?.trim())
+
+  it('the Tasks sidebar has a Habits and stats group; each is one click away, also from the Habits and Goals spaces', async () => {
+    await setHabitsOn(true)
+    await setGoalsOn(true)
+    const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
+    const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
+    await waitFor(() => entries(group()).length === 3, 'the group')
+    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats'])
+    await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][2])
+    expect(location.pathname).toBe('/goals/stats')
+    // In the Habits space, Stats sits under Habits and Activities; in the Goals space, Habits and Activities under its own.
+    await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
+    await waitFor(() => entries(r.container.querySelector('[data-sidebar-primary]')).join() === 'Habits,Activities,Stats', 'Stats in the Habits space')
+    await r.rerender(<Sidebar route={{ view: 'goals', tab: 'stats' }} user={user} />)
+    await waitFor(() => entries(r.container.querySelector('[data-sidebar-goals] nav')).join().endsWith('Habits,Activities'), 'Habits in the Goals space')
+    await r.unmount()
+  })
+
+  it('folds and remembers it on the device; with Habits and Goals off there is no group', async () => {
+    await setHabitsOn(true)
+    const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
+    const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
+    await waitFor(() => entries(group()).join() === 'Habits,Activities', 'Habits only, without Goals')
+    await click(group()!.querySelector<HTMLElement>('button[aria-expanded]')!)
+    expect(localStorage.getItem('ot.sidebar.group.habits')).toBe('0')
+    await setHabitsOn(false)
+    await waitFor(() => !group(), 'no group with both off')
     await r.unmount()
   })
 })

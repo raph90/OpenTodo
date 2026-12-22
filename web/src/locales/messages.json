@@ -8872,6 +8872,9 @@
     "web/src/phone/screens/PhoneHabits.tsx",
     "web/src/phone/screens/PhoneProjects.tsx"
   ],
+  "Habits and stats": [
+    "web/src/app/Sidebar.tsx"
+  ],
   "Habits count completed days or periods. Today is still open.": [
     "web/src/app/goals/GoalCalculation.tsx"
   ],
@@ -19665,6 +19668,7 @@
   ],
   "Stats": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/Sidebar.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx",

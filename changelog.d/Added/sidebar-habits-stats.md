@@ -1,0 +1,1 @@
+- **Habits and stats in the sidebar.** Habits, Activities and Stats are one click away from the Tasks sidebar, in a foldable Habits and stats group, and from each other's space, without switching space first.
