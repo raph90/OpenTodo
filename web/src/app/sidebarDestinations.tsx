@@ -15,6 +15,7 @@ import { SHORTCUTS } from '../lib/shortcuts'
 import { FEATURES, type FeatureId } from '../lib/features'
 import type { Review, UserPrefs } from '../lib/types'
 import { navigateFromSidebar, type Route } from './router'
+import { selectGoalsTab } from './goals/goalsTabs'
 import { ROUTE_FEATURES } from './screens'
 import { COMBINED_VIEWS } from './combinedViews'
 import { taskDrop } from './taskDrop'
@@ -48,6 +49,12 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   // Promoted destinations (appearance preferences, synced): read with the rest of the row.
   const appearance = useMemo(() => readAppearance(prefsRow), [prefsRow])
   // A `tip` on a destination (the Review entry's rhythm text, weekly-review "Rhythm markers") is its tooltip.
+  // A Goals-space tab goes through selectGoalsTab, which remembers it once the move happens (PR #149 review).
+  const openRoute = (r: Route) => {
+    if (r.view === 'goals' && r.tab) { selectGoalsTab(r.tab, navigateFromSidebar); return }
+    if (r.view === 'habits') storedHabitsTab.set(r.tab ?? 'habits')
+    navigateFromSidebar(r)
+  }
   const item = (r: Route, label: string, icon: IconName, count?: number, badge?: ReactNode, tip?: string) => {
     // Day, Week, Month, Quarter and Plan are one Calendar destination (ux-overhaul, planner-view).
     const calendar = (v: string) => v === 'day' || v === 'week' || v === 'days' || v === 'month' || v === 'quarter' || v === 'plan'
@@ -56,7 +63,7 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
     const active = calendar(r.view) ? calendar(route.view) : r.view === 'views' ? VIEWS_PAGES.has(route.view) : r.view === 'anytime' || r.view === 'stats' ? route.view === r.view : r.view === 'habits' ? route.view === 'habits' && !(r.tab === undefined && route.id) && habitsTabOf(route, habitsTab, phone) === (r.tab ?? 'habits') : r.view === 'notes' && route.view === 'notes' ? (r.day ? route.day === r.day : r.resurface ? !!route.resurface : !route.day && !route.resurface && !!r.graph === !!route.graph) : JSON.stringify(r) === JSON.stringify(route)
     // With "Show shortcut hints" on, the destination prints its `g` key (keyboard-shortcuts "Hints preference").
     const go = hints && !collapsed && badge == null ? GO_KEYS[r.view] : undefined
-    const node = <SidebarItem key={label} icon={icon} label={label} count={count} countLabel={openTasksLabel(count)} badge={go ? <Kbd k={go} only data-go-hint /> : badge} active={active} collapsed={collapsed} onClick={() => { if (r.view === 'habits') storedHabitsTab.set(r.tab ?? 'habits'); navigateFromSidebar(r) }} data-destination={r.view} aria-description={tip && badge == null ? tip : undefined} {...(r.view === 'inbox' ? INBOX_DROP : r.view === 'today' ? TODAY_DROP : r.view === 'anytime' ? ANYTIME_DROP : {})} />
+    const node = <SidebarItem key={label} icon={icon} label={label} count={count} countLabel={openTasksLabel(count)} badge={go ? <Kbd k={go} only data-go-hint /> : badge} active={active} collapsed={collapsed} onClick={() => openRoute(r)} data-destination={r.view} aria-description={tip && badge == null ? tip : undefined} {...(r.view === 'inbox' ? INBOX_DROP : r.view === 'today' ? TODAY_DROP : r.view === 'anytime' ? ANYTIME_DROP : {})} />
     // Every destination with a `g` sequence names it in its tooltip (precision-shell D4).
     const goKey = GO_KEYS[r.view]
     return (tip || goKey) && !collapsed ? <Tooltip key={label} label={tip ?? t('Go to {page}', { page: label })} shortcut={goKey} side="right">{node}</Tooltip> : node

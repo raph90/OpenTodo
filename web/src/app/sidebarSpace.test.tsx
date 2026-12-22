@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // The sidebar's spaces (OpenSpec changes notes-space and habits-space, app-shell "Sidebar spaces").
 import 'fake-indexeddb/auto'
+import { preferredGoalsTab, rememberGoalsTab } from '../lib/goalsTab'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { todayISO } from '../lib/dates'
 import { db } from '../lib/db'
@@ -361,8 +362,11 @@ describe('Habits, Activities and Stats as entries (sidebar-habits-stats)', () =>
     const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
     await waitFor(() => entries(group()).length === 3, 'the group')
     expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats'])
+    rememberGoalsTab('measures')
     await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][2])
     expect(location.pathname).toBe('/goals/stats')
+    // The Goals space opens on Stats next time (PR #149 review).
+    expect(preferredGoalsTab()).toBe('stats')
     // In the Habits space, Stats sits under Habits and Activities; in the Goals space, Habits and Activities under its own.
     await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
     await waitFor(() => entries(r.container.querySelector('[data-sidebar-primary]')).join() === 'Habits,Activities,Stats', 'Stats in the Habits space')
