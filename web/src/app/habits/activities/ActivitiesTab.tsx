@@ -216,7 +216,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const groups = grouped === 'stat'
     ? model.statGroups().map(({ stat, activities }) => ({ id: stat?.id, title: stat?.title ?? t('No stat'), activities }))
     : grouped === 'category' ? categoryGroups(model.activities, labels).map(({ label, items }) => ({
-        id: label?.id, title: label?.name ?? t('Uncategorised'), activities: items,
+        id: label?.id, title: label?.name ?? t('No label'), activities: items,
       })) : null
   return (
     <div data-activities-list>
