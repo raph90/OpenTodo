@@ -59,12 +59,12 @@ describe('planMonths (goal-plan-months)', () => {
 
   it('sums each month over its weeks, unequal counts included; a week crossing months counts in the month it starts in', () => {
     const weeks = [
-      week(1, '2027-01-18', '2027-01-24', 1, 1),
-      // Crosses into February: counted in January.
-      week(2, '2027-01-25', '2027-01-31', 2, 3),
-      week(3, '2027-02-01', '2027-02-07', 1, 4),
-      week(4, '2027-02-08', '2027-02-14', 0, 0),
-      week(5, '2027-03-01', '2027-03-07', 0, 0),
+      week(1, '2027-01-21', '2027-01-27', 1, 1),
+      // January 28 to February 3 crosses into February: counted in January, the month it starts in.
+      week(2, '2027-01-28', '2027-02-03', 2, 3),
+      week(3, '2027-02-04', '2027-02-10', 1, 4),
+      week(4, '2027-02-11', '2027-02-17', 0, 0),
+      week(5, '2027-03-04', '2027-03-10', 0, 0),
     ]
     const months = planMonths(weeks)
     expect(months.map((m) => [m.month, m.weeks.map((w) => w.n), m.kept, m.counted, m.score])).toEqual([

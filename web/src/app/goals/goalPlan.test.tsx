@@ -130,11 +130,17 @@ it('a plan over more than one month has a heading per month above its weeks; wit
   expect(months.map((m) => m.dataset.planMonth)).toEqual([...months.map((m) => m.dataset.planMonth)].sort())
   // Nothing planned yet: no month has a score to show.
   expect(q('[data-plan-month-score]')).toBeNull()
+  // Headings nest: Plan h2, months h3, weeks h4.
+  expect(q('[data-goal-plan] h2')?.textContent).toContain('Plan')
+  expect(months.every((m) => m.tagName === 'H3')).toBe(true)
+  expect(weeks.every((w) => w.querySelector('h4') && !w.querySelector('h2, h3'))).toBe(true)
   await page.unmount()
   // A plan of one week has no month heading.
   const short = await createGoal({ title: 'This week', start_date: today, target_date: today })
   const again = await render(<GoalPage id={short} />)
   await waitFor(() => document.querySelectorAll('[data-plan-week]').length === 1, 'one week')
   expect(q('[data-plan-month]')).toBeNull()
+  // Without months, weeks sit straight under Plan: h3.
+  expect(q('[data-plan-week] h3')).not.toBeNull()
   await again.unmount()
 })

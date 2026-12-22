@@ -142,16 +142,16 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       {plan.weeks.map((w) => (
         <Fragment key={w.start}>
           {months.length > 1 && months.find((m) => m.weeks[0] === w) && <MonthHeader month={months.find((m) => m.weeks[0] === w)!} />}
-          <WeekGroup week={w} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
+          <WeekGroup week={w} level={months.length > 1 ? 4 : 3} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
             {w.days.map((d) => (
               <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0}>{d.items.map(row)}</PlanDay>
             ))}
           </WeekGroup>
         </Fragment>
       ))}
-      {plan.after.length > 0 && <ListGroupHeader title={t('After the end date')} bar />}
+      {plan.after.length > 0 && <ListGroupHeader title={t('After the end date')} bar level={3} />}
       {plan.after.length > 0 && <ul data-plan-after>{plan.after.map(row)}</ul>}
-      {plan.noDay.length > 0 && <ListGroupHeader title={t('No day')} bar />}
+      {plan.noDay.length > 0 && <ListGroupHeader title={t('No day')} bar level={3} />}
       {plan.noDay.length > 0 && <ul data-plan-no-day>{plan.noDay.map(row)}</ul>}
     </section>
   )
@@ -168,7 +168,7 @@ function MonthHeader({ month: m }: { month: PlanMonth }) {
   )
 }
 
-function WeekGroup({ week, open, onToggle, future, children }: { week: PlanWeek; open: boolean; onToggle: () => void; future: boolean; children: React.ReactNode }) {
+function WeekGroup({ week, open, onToggle, future, level, children }: { week: PlanWeek; open: boolean; onToggle: () => void; future: boolean; level: 3 | 4; children: React.ReactNode }) {
   const planned = week.days.reduce((n, d) => n + d.items.length, 0)
   const range = formatDateRange(week.start, week.end, { day: 'numeric', month: 'short' })
   const detail = future && week.counted === 0
@@ -176,7 +176,7 @@ function WeekGroup({ week, open, onToggle, future, children }: { week: PlanWeek;
     : week.score === null ? range : t('{range} · {kept} of {counted} · {score}', { range, kept: week.kept, counted: week.counted, score: planScoreText(week.score) })
   return (
     <div data-plan-week={week.start}>
-      <ListGroupHeader title={t('Week {n}', { n: week.n })} detail={detail} bar collapsed={!open} onToggle={onToggle} />
+      <ListGroupHeader title={t('Week {n}', { n: week.n })} detail={detail} bar level={level} collapsed={!open} onToggle={onToggle} />
       {open && <ul className="mb-2">{children}</ul>}
     </div>
   )

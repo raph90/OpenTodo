@@ -48,7 +48,7 @@ export interface ListGroupHeaderProps {
    */
   detail?: ReactNode
   /** Heading level inside the page; h2 under a page title. */
-  level?: 2 | 3
+  level?: 2 | 3 | 4
   /** Marks the header's element for tests and drop targets. */
   testId?: string
   className?: string
@@ -72,7 +72,7 @@ export const GroupBarContext = createContext(true)
 export function ListGroupHeader({ title, icon, count, countLabel, kind = 'generated', collapsed, onToggle, actions, actionsAlwaysVisible = false, note, detail, level = 2, testId, className = '', bar: ownBar, hue }: ListGroupHeaderProps) {
   const filled = use(GroupBarContext)
   const bar = ownBar ?? filled
-  const H = level === 2 ? 'h2' : 'h3'
+  const H = level === 2 ? 'h2' : level === 3 ? 'h3' : 'h4'
   // A bar (or a tinted header) stands over a list's rows and follows their columns.
   const columns = bar || !!hue
   const collapsible = onToggle !== undefined
