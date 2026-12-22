@@ -28,6 +28,8 @@ export interface ScopeFrame {
   paused?: () => boolean
   /** Consulted before every other frame, whatever its scope (the former capturing listeners). */
   capture?: boolean
+  /** A modal that stops keys before the window and hands them on with `dispatchFor` (the slot dialog's task). */
+  owner?: string
 }
 
 const DEPTH: Record<ShortcutScope, number> = { vim: 8, editor: 7, panel: 6, board: 5, timeline: 5, list: 4, calendar: 4, view: 3, global: 2 }
@@ -232,7 +234,7 @@ function resolve(e: KeyboardEvent, key: string, active: ScopeFrame[], pend: Chor
 }
 
 /** Resolves one key press; returns whether a shortcut ran (or a prefix was armed). */
-export function dispatch(e: KeyboardEvent): boolean {
+export function dispatch(e: KeyboardEvent, owner?: string): boolean {
   if (MODIFIERS.has(e.key) || composing(e)) return false
   // A control that already handled the key (a routine editor's own Ctrl+Z, an editor's
   // keymap) calls preventDefault; the dispatcher then stands back so one press is one action.
@@ -240,7 +242,7 @@ export function dispatch(e: KeyboardEvent): boolean {
   const pend = pending
   const typing = isTypingTarget(e.target)
   const dialog = dialogOpen()
-  const active = sortedFrames()
+  const active = owner === undefined ? sortedFrames() : sortedFrames().filter((f) => f.owner === owner)
   // `any` hooks of capturing frames (the Vim machine, "any key dismisses") see the key first.
   for (const frame of active) {
     if (!frame.capture || !frame.any || !focusInside(frame)) continue
@@ -278,6 +280,14 @@ export function runShortcut(id: string): boolean {
     return true
   }
   return false
+}
+
+/**
+ * A key a modal stopped before the window listener (every Dialog does), handed on by that modal: it
+ * resolves as at the window, among the frames `owner` registered only, so nothing behind the modal acts.
+ */
+export function dispatchFor(e: KeyboardEvent, owner: string): boolean {
+  return dispatch(e, owner)
 }
 
 /** One way to finish the pending sequence: the entry and the chord that completes it. */

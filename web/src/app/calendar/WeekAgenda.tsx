@@ -1,12 +1,13 @@
 import { tapTask } from './tapTask'
 import { use, useState } from 'react'
-import type { DayData, HabitPlacement } from '../../lib/calendarDays'
+import type { DayData, HabitPlacement, SlotHabit } from '../../lib/calendarDays'
+import { SlotHabitMenu, slotHabitRow } from './SlotHabitMenu'
 import { CalendarTaskItem, PlacementItem } from './habitBlock'
 import { formatDateParts } from '../../lib/dates'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import type { PlacedFrame } from '../../lib/frames'
-import { slotCount, slotName, type SlotView } from '../../lib/slots'
+import { slotCount, slotName, slotProgress, type SlotView } from '../../lib/slots'
 import type { CalendarSubscription, Task } from '../../lib/types'
 import { Button, hueFor, Icon, type HueName } from '../../ui'
 import { act } from '../actionError'
@@ -20,6 +21,10 @@ import { ProjectedItem } from './projections'
 import { EventRow } from '../CalendarEvents'
 import { CalendarRowDrawContext } from '../task-list/rowDraw'
 import { useCalendarLoading } from './calendarLoading'
+import { useOpenSlotDialog } from './SlotDialogHost'
+import { useMembershipMap } from '../../lib/localData'
+
+const NO_HABITS: readonly SlotHabit[] = []
 
 /**
  * The Week below 640 px: the days listed vertically, each with its unscheduled tasks and its timed blocks in time order; no seven-column grid. The
@@ -93,7 +98,7 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
         // Each frame heading goes before the first timed task that starts at or after its start.
         const timed = [...dayFrames.map((f) => ({ at: f.start, order: 0, node: <FrameHeading key={`frame:${f.frame.id}`} occ={f} /> })),
           ...blocks.map(({ b, t: item }) => ({ at: b.start, order: 1, node: row(item, formatTime(b.start), d.date < today, d.date, undefined, d.blocks.get(b.id)?.placement) })),
-          ...[...d.slots.values()].map((v) => ({ at: v.start, order: 1, node: <AgendaSlot key={v.key} view={v} past={d.date < today} onOpen={onOpen} /> })),
+          ...[...d.slots.values()].map((v) => ({ at: v.start, order: 1, node: <AgendaSlot key={v.key} view={v} habits={d.slotHabits.get(v.key) ?? NO_HABITS} past={d.date < today} onOpen={onOpen} /> })),
           ...[...d.events.values()].map((b) => ({ at: b.start, order: 2, node: <li key={b.id}><EventRow ev={b.event} start={b.start} end={b.end} sub={subMap?.get(b.event.subscriptionId)} zone={zone} variant="agenda" /></li> }))]
           .sort((a, b) => a.at - b.at || a.order - b.order)
         return (
@@ -133,9 +138,14 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
  * A slot on the phone's week agenda (calendar-slots D10): one row "Admin · 16:00–16:45 ·
  * 2 of 5" that expands in place to its checklist.
  */
-function AgendaSlot({ view, past, onOpen }: { view: SlotView; past: boolean; onOpen: (id: string) => void }) {
+function AgendaSlot({ view, habits, past, onOpen }: { view: SlotView; habits: readonly SlotHabit[]; past: boolean; onOpen: (id: string) => void }) {
   const [open, setOpen] = useState(false)
+  // Its note and bulk editor: the calendar's slot dialog (fork: slot-dialog).
+  const openWhole = useOpenSlotDialog()
   const rows = [...view.open, ...view.done]
+  // Its habits count and are listed after its tasks, each with its block's menu (fork: slot-dialog).
+  // The header counts as the slot and its dialog do (stored instances included); the rows shown decide the empty line.
+  const progress = slotProgress(view, habits), total = rows.length + habits.length
   const name = slotName(view.slot)
   return (
     <li data-agenda-slot={view.slot.id}>
@@ -143,12 +153,15 @@ function AgendaSlot({ view, past, onOpen }: { view: SlotView; past: boolean; onO
         className={`ui-block flex min-h-11 w-full items-center gap-2 px-2 py-1 text-start text-body ${past ? 'ui-block--past' : ''}`} data-hue={hueFor(view.slot.color)}>
         <span className="w-14 shrink-0 text-meta tabular-nums">{formatTime(view.start)}</span>
         <Icon name="layers" size="xs" className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{name} · <span className="tabular-nums">{formatTime(view.start)}–{formatTime(view.end)}</span> · <span className={view.overfull ? 'text-warning' : ''}>{view.overfull ? slotCount(view) : t('{done} of {total}', { done: view.done.length, total: rows.length })}</span></span>
+        <span className="min-w-0 flex-1 truncate">{name} · <span className="tabular-nums">{formatTime(view.start)}–{formatTime(view.end)}</span> · <span className={view.overfull ? 'text-warning' : ''}>{view.overfull ? slotCount(view) : t('{done} of {total}', progress)}</span></span>
         <Icon name="chevron-down" size="xs" className={`shrink-0 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <ul className="ms-16 mt-0.5 space-y-0.5" aria-label={t('Tasks in {title}', { title: name })}>
-          {rows.length === 0 && <li className="px-1 text-meta text-faint">{t('No tasks yet.')}</li>}
+          {openWhole && (
+            <li><Button variant="secondary" size="sm" icon="layers" data-agenda-slot-open className="touch-target" onClick={() => openWhole(view.key)}>{t('Open slot')}</Button></li>
+          )}
+          {total === 0 && <li className="px-1 text-meta text-faint">{t('No tasks yet.')}</li>}
           {rows.map((task) => (
             <li key={task.id} data-agenda-slot-task={task.id} className="flex min-h-11 items-center gap-2 text-body max-md:items-start">
               <button type="button" role="checkbox" aria-checked={!!task.completed_at} aria-label={task.title || t('Untitled')}
@@ -160,8 +173,27 @@ function AgendaSlot({ view, past, onOpen }: { view: SlotView; past: boolean; onO
               {task.estimate_minutes ? <span className="shrink-0 text-hint tabular-nums text-muted max-md:mt-3.5">{formatMinutes(task.estimate_minutes)}</span> : null}
             </li>
           ))}
+          {habits.map((h) => <AgendaSlotHabit key={h.id} h={h} date={view.slot.date} onOpen={onOpen} />)}
         </ul>
       )}
     </li>
+  )
+}
+
+function AgendaSlotHabit({ h, date, onOpen }: { h: SlotHabit; date: string | null; onOpen: (id: string) => void }) {
+  const { done, skipped, check, title, open } = slotHabitRow(h, onOpen, date, useMembershipMap())
+  return (
+    <SlotHabitMenu h={h}>{(menu) => (
+      <li data-agenda-slot-habit={h.id} className="flex min-h-11 items-center gap-2 text-body max-md:items-start" onContextMenu={menu.onContextMenu} onKeyDown={menu.onKeyDown}>
+        <button type="button" role="checkbox" aria-checked={done} aria-label={title} disabled={!check}
+          className="touch-target inline-flex shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          onClick={() => check?.()}>
+          <Icon name={done ? 'check' : 'repeat'} size="sm" />
+        </button>
+        <button type="button" className={`min-h-11 min-w-0 flex-1 text-start ${done || skipped ? 'text-faint line-through' : ''}`} onClick={open}><span className="title-phone">{title}</span></button>
+        <span className="shrink-0 text-hint tabular-nums text-muted max-md:mt-3.5">{formatTime(h.start)}</span>
+        {menu.button}
+      </li>
+    )}</SlotHabitMenu>
   )
 }

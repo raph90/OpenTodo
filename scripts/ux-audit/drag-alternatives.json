@@ -128,6 +128,9 @@
   { "id": "frame", "what": "A frame in the Frames dialog: reorder.", "alternatives": [
    { "file": "web/src/app/calendar/FramesDialog.tsx", "contains": "<MoveHandle" }
   ] },
+  { "id": "slot-dialog-task", "what": "A task in a slot's dialog: reorder the slot.", "alternatives": [
+   { "file": "web/src/app/calendar/SlotDialog.tsx", "contains": "<MoveHandle" }
+  ] },
   { "id": "objective", "what": "An objective card: reorder within its period.", "alternatives": [
    { "file": "web/src/app/objectives/ObjectiveCards.tsx", "contains": "<MoveHandle" }
   ] },

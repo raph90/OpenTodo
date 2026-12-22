@@ -128,12 +128,13 @@ export function openTaskInList(task: Pick<Task, 'id' | 'project_id'>): void {
 
 export type ConnectionKind = 'note' | 'task' | 'project'
 
-type DialogProps = { kind: ConnectionKind; id: string; onClose: () => void }
-const connections = createStore<{ kind: ConnectionKind; id: string; Dialog: ComponentType<DialogProps> } | null>('connectionsRequest', null)
+/** `leave`: runs a step that leaves the page once the opener lets go (the slot dialog saves its note first). */
+type DialogProps = { kind: ConnectionKind; id: string; onClose: () => void; leave?: (go: () => void) => void }
+const connections = createStore<{ kind: ConnectionKind; id: string; leave?: (go: () => void) => void; Dialog: ComponentType<DialogProps> } | null>('connectionsRequest', null)
 
 /** Loads the dialog's chunk, then asks the Shell to show it (no Suspense round, which React reveals only after 300 ms). */
-export function openConnections(kind: ConnectionKind, id: string): void {
-  void import('./connections/ConnectionsDialog').then((m) => connections.set({ kind, id, Dialog: m.default }))
+export function openConnections(kind: ConnectionKind, id: string, leave?: (go: () => void) => void): void {
+  void import('./connections/ConnectionsDialog').then((m) => connections.set({ kind, id, leave, Dialog: m.default }))
 }
 
 export const closeConnections = (): void => connections.set(null)

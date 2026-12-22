@@ -6,7 +6,8 @@
 // Acting on it (series-exceptions D4): its menu (right-click, long press, Shift+F10,
 // the menu key) and, for those who may edit the series, a drag that moves this
 // occurrence alone. The menu loads on first use.
-import { Suspense, useCallback, useMemo, useState } from 'react'
+import { Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { refocus } from './refocus'
 import { lazy } from '../../lib/lazy'
 import { formatDate, formatTime as formatWallTime } from '../../lib/dates'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
@@ -238,16 +239,21 @@ const movable = (p: Projection): boolean => (!!p.actionable || !!p.movableRemind
  * One of today's habit instances follows the habit block instead (fork habit-calendar-menu,
  * ruling R12): a finger's long press drags it, a still hold opens its menu where the finger lifts.
  */
-export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void) {
+export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void, onOpen?: () => void) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const back = useRef<HTMLElement | null>(null)
   const habit = !!p.instance && !!p.actionable
   const handlers = {
+    /** Opens the menu at a point (a row's actions button); `from`, the button that opened it, gets focus back. */
+    openAt: (x: number, y: number, from?: HTMLElement) => { back.current = from ?? null; setAt({ x, y }) },
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setAt({ x: e.clientX, y: e.clientY }) },
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
       if (!((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu')) return
       e.preventDefault()
       e.stopPropagation()
       const r = e.currentTarget.getBoundingClientRect()
+      // The element that had focus (a row's button), not the row the key bubbled to.
+      back.current = e.target instanceof HTMLElement ? e.target : e.currentTarget
       setAt({ x: r.left, y: r.bottom })
     },
     onPointerUp: habit ? (e: React.PointerEvent) => { if (stillHold(e)) setAt({ x: e.clientX, y: e.clientY }) } : undefined,
@@ -269,7 +275,7 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
   }
   // One of today's habit instances (habit-times D6): the habit's menu on that instance.
   const Menu = p.instance && p.actionable ? InstanceBlockMenu : OccurrenceMenu
-  const menu = at ? <Suspense fallback={null}><Menu p={p} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
+  const menu = at ? <Suspense fallback={null}><Menu p={p} x={at.x} y={at.y} onClose={() => { setAt(null); refocus(back.current) }} onOpen={onOpen} /></Suspense> : null
   return { handlers, menu }
 }
 

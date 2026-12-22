@@ -3,6 +3,7 @@
 import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
+import { refreshHabitReminders } from './undo'
 import { completesDay, dayInstances, instanceId, nextPending, placeTarget, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, planMovedReminder, remindBeforeOf } from './habitTimes'
 import type { Change } from './ops'
@@ -14,6 +15,8 @@ import { pieceFor } from './habits'
 import { habitCheckDay } from './habitDay'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
+import { withSlotLock } from './slotLock'
+import { hlcSeed } from './hlc'
 
 type Opts = { today?: string; now?: number }
 
@@ -108,7 +111,18 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   // Ignore obsolete keys, just as the calendar does when displaying a move.
   const current = separate ? s.list : dayInstances(seriesId, today, scheduled, s.records.filter((r) => scheduled.includes(r.time)))
   const target = current.find((i) => i.time === time)
-  if (!target || target.state !== 'pending' || target.at === to) return null
+  if (!target || target.state !== 'pending') return null
+  if (target.at === to) {
+    // Already at that time: dropped there out of a slot, it only leaves the slot (an undoable step).
+    if (!separate) return null
+    return withSlotLock(() => db.transaction('rw', db.tables, async () => {
+      // Read again under the lock: checked in or moved meanwhile (another device), it stays as it is.
+      const f = await freshPending(seriesId, today, time)
+      if (!f || f.target.at !== to) return null
+      const unslot = await unslotChanges(today, f.target.id, to)
+      return unslot.length ? applyChanges(unslot, t('Moved to {time}', { time: to })) : null
+    }))
+  }
   if (!separate) {
     // One check-in, possibly several reminders. Move only this firing. The relative
     // offset stays intact so reminderFollowUps restores the schedule on rollover.
@@ -125,8 +139,44 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
     return applyChanges(changes, t('Moved to {time}', { time: to }))
   }
   const back = to === time
-  const changes = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
-  return applyChanges(changes, t('Moved to {time}', { time: to }))
+  // Moved to a time on the grid, an instance put in a slot leaves it, in the same Undo: the lists
+  // read and written in one transaction, so a sync between them never restores or drops an entry.
+  // The move, the slot edit and the Undo entry commit together; the phone's reminders are published
+  // after (a native call inside would let the transaction commit before the Undo entry is written).
+  // The instance is read again under the lock: checked in or moved meanwhile, nothing is written.
+  // Under the slot lock as adds to a slot are: one that read the list before this removal never writes it back.
+  const out = await withSlotLock(() => db.transaction('rw', db.tables, async () => {
+    const f = await freshPending(seriesId, today, time)
+    // Moved meanwhile (another device): that newer time stands.
+    if (!f || f.target.at !== target.at) return null
+    const moved = [planInstance(f.target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, f.target, back ? null : to, f.s.series, f.s.reminders, now)]
+    return { moved, r: await applyChanges([...moved, ...await unslotChanges(today, f.target.id, to)], t('Moved to {time}', { time: to }), { publishLater: true }) }
+  }))
+  if (!out) return null
+  await refreshHabitReminders(out.moved)
+  return out.r
+}
+
+/** Today's instance of `seriesId` at `time`, read as stored now, if it is still pending (separate instances only). */
+async function freshPending(seriesId: string, today: string, time: string) {
+  const s = await load(seriesId, today)
+  if (!s || !s.series.habit || s.series.completed_at || s.series.deleted_at || !hasInstances(s.series, s.times)) return null
+  const target = s.list.find((i) => i.time === time)
+  return target && target.state === 'pending' ? { s, target } : null
+}
+
+/** The slot edits that take instance `id` out of the day's slots, read as stored (inside the caller's write transaction). */
+async function unslotChanges(today: string, id: string, to: string) {
+  // A drop that stays inside a slot's time keeps it there; one outside it leaves.
+  const at = minutesOf(to)
+  const leave = (await db.slots.where('date').equals(today).toArray())
+    .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(id) && !(minutesOf(x.start) <= at && at < minutesOf(x.start) + (x.minutes ?? 0)))
+  // Stamped after the lists and the instance stored now, whatever this tab's clock has seen: another tab's
+  // newer order never outranks the removal, nor a newer record the move.
+  for (const x of leave) hlcSeed(x._clock?.task_ids?.ts ?? 0)
+  const rec = await db.habitInstances.get(id)
+  for (const f of ['moved_to', 'outcome', 'deleted_at'] as const) hlcSeed(rec?._clock?.[f]?.ts ?? 0)
+  return leave.map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((y) => y !== id) } }))
 }
 
 /**

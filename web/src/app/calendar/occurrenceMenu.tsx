@@ -48,7 +48,7 @@ function useCanAct(p: Projection): { canAct: boolean; amount: boolean } {
   return { canAct: !p.afterCompletion && !p.recorded && !!series && canEditTasks(roleOf(series.project_id, memberships)), amount: !!series && habitGoal(series) > 0 }
 }
 
-export default function OccurrenceMenu({ p, x, y, onClose }: { p: Projection; x: number; y: number; onClose: () => void }) {
+export default function OccurrenceMenu({ p, x, y, onClose, onOpen }: { p: Projection; x: number; y: number; onClose: () => void; onOpen?: () => void }) {
   const { canAct, amount } = useCanAct(p)
   const [moving, setMoving] = useState(false)
   return (
@@ -60,7 +60,7 @@ export default function OccurrenceMenu({ p, x, y, onClose }: { p: Projection; x:
           onOpenChange={(open) => { if (!open) onClose() }}>
           {/* A capped series says so where a long press reads it (phone-control-facts): a tap never opens the tooltip. */}
           <MenuGroup label={p.capped ? t('Showing the next {n} occurrences', { n: MAX_PROJECTIONS }) : undefined}>
-            <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => setPanelTaskId(p.seriesId, p.occurrence)} />
+            <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => (onOpen ? onOpen() : setPanelTaskId(p.seriesId, p.occurrence))} />
             {canAct && (
               <>
                 {!amount && <MenuItem label={t('Complete this occurrence')} icon="check" data-occurrence-action="complete" onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'complete' }))} />}

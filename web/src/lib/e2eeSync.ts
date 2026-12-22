@@ -15,12 +15,12 @@ import {
   decryptValue, isEnvelope, isV2, stampOf,
 } from './crypto'
 import { sealText, WRITE_V2 } from './e2eeEnvelope'
-import { wins } from './hlc'
+import { hlcSeed, wins } from './hlc'
 import { isDocField } from './docfields'
 import { writesOwnRow } from './authored'
 import { db, entityTables, getMeta, setMeta, tableOf, type EntityRow } from './db'
 import {
-  CONTENT_FIELDS, contentFromString, contentToString, currentKey, isContentField, isEnabled, isRecordMissing, K_DISCARD, keepSealed, personalProjects, publishEncryption, seedSealedProjects, recordOlderVersions, refreshFromServer, syncBlocked, UNDECRYPTABLE,
+  CONTENT_FIELDS, contentFromString, contentToString, currentKey, encryptionSnapshot, isContentField, isEnabled, isRecordMissing, K_DISCARD, onEncryptionChange, keepSealed, personalProjects, publishEncryption, seedSealedProjects, recordOlderVersions, refreshFromServer, syncBlocked, UNDECRYPTABLE,
   type OlderVersion,
 } from './e2ee'
 import { getDeviceId, mutateMany, mutationTables, readField, APPEND_PREFIX, FIELD_VALUE_PREFIX, type Change } from './ops'
@@ -100,6 +100,22 @@ function plaintextOf(op: Op): string | null {
 }
 
 /**
+ * Text that only looks like an envelope (pasted, or a note about encryption): a content value this
+ * device does not hold as ciphertext it could not read (`_e2ee.raw`) is the person's own, and is
+ * sealed like any text, so another device reads the text back instead of trying to open it.
+ */
+async function authoredEnvelope(op: Op & { text?: true }, me: string): Promise<string | null> {
+  if (!isContentField(op.entity, op.field) || !isEnvelope(op.value)) return null
+  const row = (await tableOf(op.entity).get(op.entityId)) as EntityRow | undefined
+  if ((row?._e2ee as RowEncryption | undefined)?.raw?.[op.field] === op.value) return null
+  // Queued at another device's clock without this version's text mark: ciphertext an older app's re-seed
+  // carries (queued after a server restore, before the upgrade read its cache). Sent as it is, whether or not
+  // this key opens it, never sealed again as text.
+  if (!op.text && op.device !== me) return null
+  return contentToString(op.entity, op.field, op.value) || null
+}
+
+/**
  * Encrypt the content fields of an outgoing batch for an encrypted account.
  * Empty strings and null stay as they are (their emptiness is visible anyway);
  * an envelope this device could not decrypt is passed through unchanged.
@@ -107,11 +123,11 @@ function plaintextOf(op: Op): string | null {
  * the server lost the key record (encryption-state-integrity): nothing is
  * uploaded until the user restores the record or turns encryption off here.
  */
-export async function prepareOutgoing(ops: (Op & { seal?: true })[]): Promise<Op[]> {
-  // The import's local mark never goes on the wire.
-  const wire = (o: Op & { seal?: true }): Op => {
-    if (!('seal' in o)) return o
-    const { seal: _seal, ...rest } = o
+export async function prepareOutgoing(ops: (Op & { seal?: true; text?: true })[]): Promise<Op[]> {
+  // The local marks (the import's, the re-seed's) never go on the wire.
+  const wire = (o: Op & { seal?: true; text?: true }): Op => {
+    if (!('seal' in o) && !('text' in o)) return o
+    const { seal: _seal, text: _text, ...rest } = o
     return rest
   }
   if (!(await isEnabled())) return ops.map(wire)
@@ -121,10 +137,11 @@ export async function prepareOutgoing(ops: (Op & { seal?: true })[]): Promise<Op
   const key = await currentKey()
   if (!key || (await isRecordMissing())) throw new LockedError()
   const personal = await personalResolver(ops)
+  const me = await getDeviceId()
   const out: Op[] = []
   const held = new Set<string>()
   for (const op of ops) {
-    const text = plaintextOf(op)
+    const text = plaintextOf(op) ?? (await authoredEnvelope(op, me))
     if (text === null) {
       // A project this device creates in the person's own scope is held as personal (D2).
       if (op.entity === 'project' && op.field === 'created_at' && (await personal('project', op.entityId))) held.add(op.entityId)
@@ -344,12 +361,15 @@ export async function markSent(original: Op[], sent: Op[]): Promise<void> {
       const c = row?._clock?.[op.field]
       if (!row || !c || c.ts !== op.ts || c.device !== op.device) continue
       const value = byId.get(op.id)?.value
+      // The same envelope the row still holds as its value (an older app's queued re-seed, sent as it is
+      // before the cache was read): the row is not read yet, so no current mark; the repair still reads it.
+      if (isEnvelope(value) && !row._e2ee?.raw?.[op.field] && readField(row, op.field) === value) continue
       const kind: Wire = isEnvelope(value) ? (row._e2ee?.raw?.[op.field] ? 'x' : 'c') : 'p'
       const v2 = { ...row._e2ee?.v2 }
       if (isV2(value)) v2[op.field] = true
       else delete v2[op.field]
       const { v2: _held, ...rest } = row._e2ee ?? {}
-      const e2ee: RowEncryption = { ...rest, wire: { ...row._e2ee?.wire, [op.field]: kind }, ...(Object.keys(v2).length ? { v2 } : {}) }
+      const e2ee: RowEncryption = { ...rest, wire: { ...row._e2ee?.wire, [op.field]: kind }, at: { ...row._e2ee?.at, [op.field]: `${op.ts}:${op.device}` }, ...(Object.keys(v2).length ? { v2 } : {}) }
       await table.put({ ...row, _e2ee: e2ee })
     }
   })
@@ -422,7 +442,16 @@ export const MIGRATION_ORDER: readonly Entity[] = [
   'project', 'label', 'section', 'view', 'field', 'task', 'comment', 'attachment', 'objective',
   'note', 'time_entry', 'rule', 'frame', 'slot', 'place', 'review', 'memory', 'user_prefs', 'form', 'goal', 'goal_metric_entry', 'measure', 'stat', 'habit_tally',
 ]
-/** The kinds the last complete run of the job on this device covered (catchUpEncryption). */
+/**
+ * Content fields added to a kind the job already covered (`entity.field`): a run that recorded
+ * only the kind predates them, so it does not cover them (fork: slot-dialog). A new content
+ * field of a kind in MIGRATION_ORDER goes here, or accounts that already encrypt keep its
+ * existing values in plaintext.
+ */
+export const LATE_FIELDS: readonly string[] = ['slot.note']
+/** What a complete run covers: every kind, and every late field by name. */
+export const MIGRATION_COVERAGE: readonly string[] = [...MIGRATION_ORDER, ...LATE_FIELDS]
+/** What the last complete run of the job on this device covered (catchUpEncryption). */
 const K_COVERED = 'e2ee.covered'
 /** The content fields a link attachment carries; the server fixes url and mime at creation. */
 const LINK_FIELDS = ['task_id', 'author_id', 'comment_id', 'name', 'mime', 'size', 'sha256', 'url', 'encrypted', 'created_at']
@@ -431,6 +460,8 @@ export const MIGRATION_BATCH = 200
 
 interface MigrationState {
   mode: 'encrypt' | 'decrypt'
+  /** The late fields this job knew when it started: a job an older app started covers its kinds only. */
+  late?: readonly string[]
   /** Index into MIGRATION_ORDER and the last entity id done there. */
   entity: number
   lastId: string
@@ -447,11 +478,15 @@ const SCAN_PAGE = 500
  * from `after`, so each batch of the job reads about its own rows, not the whole
  * table again (large-list-performance).
  */
-async function pending(entity: Entity, mode: MigrationState['mode'], after: string, me: string, limit = Infinity): Promise<{ id: string; patch: Record<string, unknown> }[]> {
+type Pending = { id: string; patch: Record<string, unknown>; clocks?: Record<string, string> }
+/** A field's clock as one comparable string (its time and device), or '' without one. */
+const clockOf = (row: EntityRow, f: string): string => { const c = row._clock?.[f]; return c ? `${c.ts}:${c.device}` : '' }
+
+async function pending(entity: Entity, mode: MigrationState['mode'], after: string, me: string, limit = Infinity): Promise<Pending[]> {
   const fields = CONTENT_FIELDS[entity] ?? []
   const target: Wire = mode === 'encrypt' ? 'c' : 'p'
   const personal = await personalResolver([])
-  const out: { id: string; patch: Record<string, unknown> }[] = []
+  const out: Pending[] = []
   const consider = async (row: EntityRow): Promise<void> => {
     // Only the author writes a comment, attachment or time entry.
     if (!writesOwnRow(entity, row, me)) return
@@ -465,7 +500,7 @@ async function pending(entity: Entity, mode: MigrationState['mode'], after: stri
       if (await personal(entity, row.id)) out.push({ id: row.id, patch: Object.fromEntries(LINK_FIELDS.map((f) => [f, row[f] ?? null])) })
       return
     }
-    const patch: Record<string, unknown> = {}
+    const patch: Record<string, unknown> = {}, clocks: Record<string, string> = {}
     // A task's custom field values are content too (custom-fields D4): one entry each.
     // So are pending appends (notes-overview D13).
     const keys = entity === 'task' ? [...fields, ...Object.keys((row.fields ?? {}) as object).map((id) => FIELD_VALUE_PREFIX + id)] : [...fields]
@@ -473,13 +508,16 @@ async function pending(entity: Entity, mode: MigrationState['mode'], after: stri
     for (const f of keys) {
       const v = readField(row, f)
       if (!contentToString(entity, f, v) || row._e2ee?.raw?.[f]) continue
-      if (row._e2ee?.wire?.[f] === target) continue
+      // A late field's marker counts only at the field's own clock: an older app may have cached a newer
+      // plaintext value under a marker left from before (fork: slot-dialog).
+      if (row._e2ee?.wire?.[f] === target && (!LATE_FIELDS.includes(`${entity}.${f}`) || String(row._e2ee?.at?.[f] ?? '') === clockOf(row, f))) continue
       patch[f] = v
+      clocks[f] = clockOf(row, f)
     }
     if (Object.keys(patch).length === 0) return
     // The encrypt job only ever encrypts: it never writes a value back as
     // plaintext while the account encrypts (personal-stays-sealed D6).
-    if (await personal(entity, row.id as string)) out.push({ id: row.id as string, patch })
+    if (await personal(entity, row.id as string)) out.push({ id: row.id as string, patch, clocks })
   }
   const page = Number.isFinite(limit) ? Math.max(1, limit) : SCAN_PAGE
   let cursor = after
@@ -526,7 +564,7 @@ export async function startMigration(mode: MigrationState['mode'], opts: { failA
   // was being turned on or off) ends first; this job then runs in full.
   await runs.get(db.name)?.catch(() => undefined)
   const me = (await getMeta<string>('userId', '')) ?? ''
-  const state: MigrationState = { mode, entity: 0, lastId: '', done: 0, total: await countPending(mode, me) }
+  const state: MigrationState = { mode, late: LATE_FIELDS, entity: 0, lastId: '', done: 0, total: await countPending(mode, me) }
   await setMeta(K_MIGRATION, state)
   await runMigration(opts)
 }
@@ -550,6 +588,10 @@ export function runMigration(opts: { failAfterBatches?: number } = {}): Promise<
 async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
   let state = await getMeta<MigrationState | null>(K_MIGRATION, null)
   if (!state) return false
+  // A late field an older app cached as ciphertext is read first, so either direction rewrites its value;
+  // while the device is locked that cannot happen, so the job waits (it resumes after unlocking).
+  if (!(await currentKey())) return false
+  await repairLateFields()
   const me = (await getMeta<string>('userId', '')) ?? ''
   await getDeviceId()
   let batches = 0
@@ -566,7 +608,25 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
     const next: MigrationState = { ...state, lastId: list[list.length - 1].id, done: state.done + list.length }
     await db.transaction('rw', mutationTables(), async () => {
       if (entity === 'attachment') await replaceLinks(list, state!.mode)
-      else await mutateMany(list.map((r) => ({ entity, entityId: r.id, patch: r.patch })))
+      else {
+        // Re-read under the write: a value edited since \`pending\` read it is newer and stays (it went
+        // out as an edit of its own, in the account's form); only what still holds the old value is rewritten.
+        const rows = await tableOf(entity).bulkGet(list.map((r) => r.id)) as (EntityRow | undefined)[]
+        const fresh = list.flatMap((r, i) => {
+          const cur = rows[i]
+          if (!cur) return []
+          // The same value is not enough: a newer one can read the same ("[Cannot decrypt]"). The field's
+          // clock must be the one read, and a value kept unreadable since (its ciphertext retained) is never
+          // rewritten; an unreadable mark left from an older value (its clock moved on) does not count.
+          const unreadable = (f: string) => !!cur._e2ee?.raw?.[f] || (cur._e2ee?.wire?.[f] === 'x' && String(cur._e2ee?.at?.[f] ?? '') === clockOf(cur, f))
+          const patch = Object.fromEntries(Object.entries(r.patch).filter(([f, v]) => JSON.stringify(readField(cur, f)) === JSON.stringify(v)
+            && (r.clocks === undefined || clockOf(cur, f) === r.clocks[f]) && !unreadable(f)))
+          // Stamped after the fields it rewrites, whatever this tab's clock has seen: the rewrite must win.
+          for (const f of Object.keys(patch)) hlcSeed(cur._clock?.[f]?.ts ?? 0)
+          return Object.keys(patch).length ? [{ entity, entityId: r.id, patch }] : []
+        })
+        if (fresh.length) await mutateMany(fresh)
+      }
       await db.meta.put({ key: K_MIGRATION, value: next })
     })
     state = next
@@ -575,10 +635,88 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
   }
   await db.transaction('rw', db.meta, async () => {
     await db.meta.delete(K_MIGRATION)
-    await db.meta.put({ key: K_COVERED, value: [...MIGRATION_ORDER] })
+    // A job an older app started (no `late`) passed rows without their late fields: the catch-up still runs for them.
+    await db.meta.put({ key: K_COVERED, value: [...MIGRATION_ORDER, ...LATE_FIELDS.filter((f) => state!.late?.includes(f))] })
   })
   publishEncryption({ migration: null })
   return true
+}
+
+/**
+ * An app older than a late field stored that field's ciphertext as text (it did not know the field
+ * was content). Read each such value with the key, as an incoming op is read (its stored clock is
+ * its binding), and keep it locally with its wire mark: no new edit (fork: slot-dialog).
+ */
+export async function repairLateFields(): Promise<number> {
+  const key = await currentKey()
+  if (!key) return 0
+  const me = await getDeviceId()
+  let n = 0
+  for (const late of LATE_FIELDS) {
+    const [entity, field] = late.split('.') as [Entity, string]
+    const table = tableOf(entity)
+    // Only a field without a current wire mark: an older app never set one, or wrote a newer value and left
+    // the old mark (its clock moved on); a decoded note that looks like an envelope has a current one.
+    const marked = (r: EntityRow) => { const e = r._e2ee as RowEncryption | undefined; const c = r._clock?.[field]; return !!e?.wire?.[field] && !!c && e.at?.[field] === `${c.ts}:${c.device}` }
+    // Text typed on this device is the person's own, whatever it looks like: it takes the normal encryption path.
+    const own = (r: EntityRow) => r._clock?.[field]?.device === me
+    // Also one kept unreadable before (its ciphertext retained): this key may be the one that opens it now.
+    const kept = (r: EntityRow) => isEnvelope((r._e2ee as RowEncryption | undefined)?.raw?.[field])
+    const rows = await table.filter((r) => (isEnvelope((r as Record<string, unknown>)[field]) && !marked(r as EntityRow) && !own(r as EntityRow)) || kept(r as EntityRow)).toArray()
+    for (const row of rows) {
+      const r = row as EntityRow & Record<string, unknown>
+      const retained = kept(r)
+      const raw = (retained ? (r._e2ee as RowEncryption).raw![field] : r[field]) as string
+      const clock = r._clock?.[field]
+      // Whether it authenticated, apart from its text: a note that reads "[Cannot decrypt]" is still a note.
+      let value: unknown = null, read = false
+      try {
+        if (clock) { value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts)); read = true }
+      } catch { read = false }
+      // Not opened by this key: ciphertext under another key, or (rarely) text that only looks sealed. It
+      // takes the path of an unreadable value from sync: kept as it is in `raw`, sent back unchanged and never
+      // rewritten as text, until a key that opens it is here.
+      // Written against the row as it is now: a newer value (or clock) in the meantime wins, and
+      // only this field's encryption marks change.
+      // Kept unreadable and still not opened: nothing to change.
+      if (retained && !read) continue
+      const wrote = await db.transaction('rw', table, async () => {
+        const cur = (await table.get(r.id)) as (EntityRow & Record<string, unknown>) | undefined
+        const now = cur?._clock?.[field]
+        if (!cur || now?.ts !== clock?.ts || now?.device !== clock?.device) return false
+        // The same clock, and still the same ciphertext (retained, or the value the row holds).
+        if (retained ? (cur._e2ee as RowEncryption | undefined)?.raw?.[field] !== raw : cur[field] !== raw || marked(cur)) return false
+        const enc = (cur._e2ee ?? {}) as RowEncryption
+        const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
+        if (isV2(raw)) v2[field] = true
+        else delete v2[field]
+        wire[field] = read ? 'c' : 'x'
+        if (read) delete kept[field]
+        else kept[field] = raw
+        const at = { ...enc.at, ...(clock ? { [field]: `${clock.ts}:${clock.device}` } : {}) }
+        await table.update(r.id, { [field]: read ? value : UNDECRYPTABLE, _e2ee: { ...enc, wire, raw: kept, at, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
+        return true
+      })
+      if (wrote) n++
+    }
+  }
+  return n
+}
+
+/**
+ * Reads, on this device, what an older app cached sealed (repairLateFields) each time the key becomes
+ * available: on opening, offline too, and after unlocking, whatever the server job's coverage says
+ * (fork: slot-dialog). Returns the unsubscribe.
+ */
+export function repairLateFieldsWhenUnlocked(): () => void {
+  let was = false
+  const check = () => {
+    const { unlocked } = encryptionSnapshot()
+    if (unlocked && !was) void repairLateFields().catch(() => undefined)
+    was = unlocked
+  }
+  check()
+  return onEncryptionChange(check)
 }
 
 /**
@@ -596,10 +734,12 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
  * matches and nothing runs again. Returns whether changes were queued.
  */
 export async function catchUpEncryption(): Promise<boolean> {
+  // A job that waited while the device was locked resumes once the key is back.
+  if (await getMeta<MigrationState | null>(K_MIGRATION, null)) return (await currentKey()) ? runMigration() : false
   const covered = await getMeta<string[] | null>(K_COVERED, null)
-  if (covered && MIGRATION_ORDER.every((e) => covered.includes(e))) return false
-  if (await getMeta<MigrationState | null>(K_MIGRATION, null)) return false
+  if (covered && MIGRATION_COVERAGE.every((e) => covered.includes(e))) return false
   if (!(await currentKey())) return false
+  await repairLateFields()
   let mode: MigrationState['mode']
   if (await isEnabled()) {
     if (await isRecordMissing()) return false

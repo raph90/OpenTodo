@@ -76,6 +76,19 @@ describe('the dialog', () => {
     await r.unmount()
   })
 
+  it('a projected occurrence opened in the dialog edits that occurrence, not the series', async () => {
+    await setTaskOpen('dialog')
+    const { openTaskPanel } = await import('./panel')
+    const id = await createTask({ title: 'Water the plants', due: { date: logicalToday() }, recurrence: 'every week' })
+    const r = await render(<><TaskListView route={{ view: 'today' }} /><PanelHost user={{ id: 'me' }} /></>)
+    await waitFor(() => document.querySelectorAll('li[data-task-id]').length === 1, 'the row')
+    const later = (await import('../lib/dateParts')).addDaysISO(logicalToday(), 7)
+    await act(async () => { openTaskPanel(id, later) })
+    await waitFor(() => shown() === id, 'the task in the dialog')
+    await waitFor(() => dialog()?.querySelector('[data-occurrence-scope]')?.getAttribute('data-occurrence-scope') === 'this', 'This occurrence')
+    await r.unmount()
+  })
+
   it('closes on a click outside the card', async () => {
     const { a, r } = await today()
     await click(row('Order the tiles').querySelector('[data-row-open]')!)

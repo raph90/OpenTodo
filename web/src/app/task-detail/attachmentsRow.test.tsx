@@ -12,6 +12,7 @@ import { click, flush, key, render, spokenText, visibleText, waitFor } from '../
 import { hideBulkToast } from '../bulk/toastStore'
 import { TaskRow } from '../TaskRow'
 import { requestAttach } from './attachRequest'
+import { DetailScope } from './detailScope'
 import { AddFactMenu } from './AddFactMenu'
 import { AttachmentsRow, CommentAttachments, typeLabel } from './AttachmentsRow'
 import { pastedName } from '../../lib/pastedFiles'
@@ -179,6 +180,29 @@ describe('AttachmentsRow', () => {
     await act(async () => { requestAttach(task, 'link') })
     await flush()
     expect(v.container.querySelector('form input')).toBeTruthy()
+  })
+
+  it("the same task open in the panel and the slot dialog: a link request reaches only the detail that asked", async () => {
+    const v = await render(<>
+      <div data-pane="panel"><AttachmentsRow taskId={task} userId="me" role="owner" /></div>
+      <div data-pane="dialog"><DetailScope value={{ name: 'slot', leave: (go) => go() }}><AttachmentsRow taskId={task} userId="me" role="owner" /></DetailScope></div>
+    </>)
+    await flush()
+    await act(async () => { requestAttach(task, 'link', 'slot') })
+    await flush()
+    expect(v.container.querySelector('[data-pane="dialog"] form input')).toBeTruthy()
+    expect(v.container.querySelector('[data-pane="panel"] form input')).toBeNull()
+    await v.unmount()
+  })
+
+  it('a detail inside the slot dialog shows the task itself, not the occurrence the panel was opened on', async () => {
+    const { openTaskPanel, usePanelProjection } = await import('../panel')
+    openTaskPanel(task, '2026-12-30')
+    const Seen = () => <span data-seen>{usePanelProjection(task) ?? 'none'}</span>
+    const v = await render(<><div data-pane="panel"><Seen /></div><div data-pane="dialog"><DetailScope value={{ name: 'slot', leave: (go) => go() }}><Seen /></DetailScope></div></>)
+    expect(v.container.querySelector('[data-pane="panel"] [data-seen]')!.textContent).toBe('2026-12-30')
+    expect(v.container.querySelector('[data-pane="dialog"] [data-seen]')!.textContent).toBe('none')
+    await v.unmount()
   })
 
   it('Add offers a link on a task without attachments (issue #342, task-facts-set-only)', async () => {

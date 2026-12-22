@@ -5,8 +5,10 @@
 // ordinary field edits (D3, D5). No field is added to tasks: a slotted task is an
 // ordinary task due on the slot's day without a time.
 import { withSlotLock } from './slotLock'
+import { hlcSeed } from './hlc'
 import { useMemo } from 'react'
 import type { ProposedChange } from './assistantTypes'
+import type { SlotHabit } from './calendarDays'
 import { DAY_MINUTES, SLOT_MINUTES } from './calendar'
 import { db, type AssistantUndo } from './db'
 import { formatMinutes } from './duration'
@@ -74,6 +76,8 @@ export interface SlotView {
   instanceIds: string[]
   /** The listed instances with a record of the slot's day, and how many of them are done (D4: counted when checked in). */
   instances: { done: number; total: number }
+  /** Those instances one by one: the slot's count adds the ones its drawn habits do not show (fork: slot-dialog). */
+  instanceRecords: { id: string; done: boolean }[]
 }
 
 /**
@@ -94,6 +98,7 @@ export function slotsOnDate(slots: readonly Slot[], date: string, tasks: Readonl
     const done: Task[] = []
     const instanceIds: string[] = []
     const instances = { done: 0, total: 0 }
+    const instanceRecords: { id: string; done: boolean }[] = []
     for (const id of slot.task_ids ?? []) {
       const task = tasks.get(id)
       if (claimed.has(id)) continue
@@ -102,8 +107,10 @@ export function slotsOnDate(slots: readonly Slot[], date: string, tasks: Readonl
         instanceIds.push(id)
         const record = recordOf?.get(id)
         if (record) {
+          const done = record.outcome === 'done' || record.outcome === 'tiny'
           instances.total++
-          if (record.outcome === 'done' || record.outcome === 'tiny') instances.done++
+          if (done) instances.done++
+          instanceRecords.push({ id, done })
         }
         continue
       }
@@ -114,7 +121,7 @@ export function slotsOnDate(slots: readonly Slot[], date: string, tasks: Readonl
     const start = clockMinutes(slot.start)!
     const minutes = Math.max(1, slot.minutes || DEFAULT_SLOT_MINUTES)
     const estimate = open.reduce((sum, task) => sum + (task.estimate_minutes || 0), 0)
-    out.push({ key: slotKey(slot.id), slot, start, end: Math.min(DAY_MINUTES, start + minutes), open, done, estimate, counted: Math.max(minutes, estimate), overfull: estimate > minutes, instanceIds, instances })
+    out.push({ key: slotKey(slot.id), slot, start, end: Math.min(DAY_MINUTES, start + minutes), open, done, estimate, counted: Math.max(minutes, estimate), overfull: estimate > minutes, instanceIds, instances, instanceRecords })
   }
   return out
 }
@@ -153,9 +160,25 @@ export function slotCapacity(views: readonly SlotView[] | undefined): { extra: n
 }
 
 /** "2 of 5 done", or "50m in 45m" when the estimates exceed the length (design D6). */
-export function slotCount(view: SlotView): string {
+export function slotCount(view: SlotView, habits?: readonly SlotHabit[]): string {
   if (view.overfull) return t('{estimate} in {length}', { estimate: formatMinutes(view.estimate), length: formatMinutes(view.end - view.start) })
-  return t('{done} of {total} done', { done: view.done.length + view.instances.done, total: view.open.length + view.done.length + view.instances.total })
+  return t('{done} of {total} done', slotProgress(view, habits))
+}
+
+/**
+ * How much of a slot is done: its tasks, the habits drawn in it (fork: habits-in-slots), and each
+ * instance put in it that none of them is, once; without drawn habits, its stored instances.
+ */
+export function slotProgress(view: SlotView, habits?: readonly SlotHabit[]): { done: number; total: number } {
+  const shown = new Set(habits?.flatMap((h) => (h.instance ? [h.instance] : [])))
+  const extra = view.instanceRecords?.filter((r) => !shown.has(r.id)) ?? []
+  const habit = habits ? { done: habits.filter(slotHabitDone).length + extra.filter((r) => r.done).length, total: habits.length + extra.length } : view.instances
+  return { done: view.done.length + habit.done, total: view.open.length + view.done.length + habit.total }
+}
+
+/** A habit in a slot is done once checked in (a skip is not done). */
+export function slotHabitDone(h: SlotHabit): boolean {
+  return h.kind === 'projection' ? !!h.projection.done : !!h.task.completed_at && !h.task.skipped
 }
 
 /** The slot of `date` whose time holds `minutes` (a placement's start, design D7), or null. */
@@ -284,6 +307,23 @@ export function takeOutChanges(slot: Slot, taskId: string, due?: Due | null): Sl
 /** The result of a slot action: the undo entry and its toast text, or the refusal. */
 export type SlotResult = { entry: AssistantUndo | null; label: string; error?: undefined } | { error: string; entry?: undefined; label?: undefined }
 
+/**
+ * A slot-list edit computed from the slot as stored and written, with its Undo, in one
+ * transaction: a sync landing between the read and the write never drops or restores an entry.
+ */
+async function runFresh(slotId: string, compute: (slot: Slot) => SlotBatch | Promise<SlotBatch>): Promise<SlotResult> {
+  await getDeviceId()
+  // Under the slot lock too: an add reads the list before its write, and would otherwise write back
+  // the order it read over this one (fork: slot-dialog).
+  return withSlotLock(() => db.transaction('rw', db.tables, async () => {
+    const slot = await db.slots.get(slotId)
+    if (!slot || slot.deleted_at) return { entry: null, label: '' }
+    // Stamped after the order stored now: another tab's newer order never outranks this one.
+    hlcSeed(slot._clock?.task_ids?.ts ?? 0)
+    return run(await compute(slot))
+  }))
+}
+
 async function run(batch: SlotBatch): Promise<SlotResult> {
   if ('error' in batch) return { error: batch.error }
   if (!batch.changes.length) return { entry: null, label: '' }
@@ -400,12 +440,95 @@ export async function takeOutOfSlot(slot: Slot, taskId: string, due?: Due | null
 }
 
 /** Renames or recolours a slot as one undoable batch. */
-export async function editSlot(slot: Slot, patch: { title?: string; color?: string }): Promise<SlotResult> {
+/** The longest slot note kept (fork: slot-dialog), in code points as the server counts them. */
+export const MAX_SLOT_NOTE = 4000
+
+/** A note cut to MAX_SLOT_NOTE code points: never inside a surrogate pair, and the server's count. */
+export function clipSlotNote(note: string): string {
+  const points = [...note]
+  return points.length > MAX_SLOT_NOTE ? points.slice(0, MAX_SLOT_NOTE).join('') : note
+}
+
+/**
+ * Puts the tasks a person sees in a slot in the order `visible` gives, as one undoable step
+ * (fork: slot-dialog). Reads the slot as stored now: the ids it holds that `visible` does not
+ * name (hidden from this viewer, or added since) keep their places; ids gone since are skipped.
+ */
+/** `order` with `id` moved to just before `before` (null: the end). */
+export function moveBefore(order: readonly string[], id: string, before: string | null): string[] {
+  if (before === id) return [...order] // dropped just after the row above: where it already is
+  const rest = order.filter((x) => x !== id)
+  const i = before ? rest.indexOf(before) : -1
+  return i < 0 ? [...rest, id] : [...rest.slice(0, i), id, ...rest.slice(i)]
+}
+
+/** Moves `id` one place up or down among the `visible` tasks of the slot, against the order stored now (fork: slot-dialog). */
+export function stepInSlot(slotId: string, id: string, delta: -1 | 1, visible: readonly string[]): Promise<SlotResult> {
+  const shown = new Set(visible)
+  return runFresh(slotId, (slot) => {
+    const order = (slot.task_ids ?? []).filter((x) => shown.has(x))
+    const i = order.indexOf(id), j = i + delta
+    if (i < 0 || j < 0 || j >= order.length) return { changes: [], label: '' }
+    return reorderChanges(slot, moveBefore(order, id, delta < 0 ? order[j] : order[j + 1] ?? null))
+  })
+}
+
+/**
+ * A dragged row dropped beside `target` (after it, or before), applied to the slot's order as stored
+ * now among the `visible` rows: a reorder synced meanwhile stays, and hidden rows keep their places.
+ */
+export function dropInSlot(slotId: string, id: string, target: string, after: boolean, visible: readonly string[]): Promise<SlotResult> {
+  const shown = new Set(visible)
+  return runFresh(slotId, (slot) => {
+    const order = (slot.task_ids ?? []).filter((x) => shown.has(x))
+    if (!order.includes(id) || !order.includes(target) || id === target) return { changes: [], label: '' }
+    const before = after ? order[order.indexOf(target) + 1] ?? null : target
+    return reorderChanges(slot, moveBefore(order, id, before))
+  })
+}
+
+function reorderChanges(slot: Slot, visible: readonly string[]): SlotBatch {
+  const list = slot.task_ids ?? []
+  const want = visible.filter((id) => list.includes(id))
+  const named = new Set(want)
+  let k = 0
+  const next = list.map((id) => (named.has(id) ? want[k++] : id))
+  if (next.every((id, i) => id === list[i])) return { changes: [], label: '' }
+  return { changes: [{ entity: 'slot', entityId: slot.id, patch: { task_ids: next } }], label: t('Reordered {slot}', { slot: slotName(slot) }) }
+}
+
+export async function editSlot(slot: Slot, patch: { title?: string; color?: string; note?: string }): Promise<SlotResult> {
   const clean: Record<string, unknown> = {}
+  if (patch.note !== undefined && clipSlotNote(patch.note.trim()) !== (slot.note ?? '')) clean.note = clipSlotNote(patch.note.trim())
   if (patch.title !== undefined && patch.title.trim().slice(0, MAX_SLOT_TITLE) !== slot.title) clean.title = patch.title.trim().slice(0, MAX_SLOT_TITLE)
   if (patch.color !== undefined && patch.color !== slot.color) clean.color = patch.color
   if (!Object.keys(clean).length) return { entry: null, label: '' }
   return run({ changes: [{ entity: 'slot', entityId: slot.id, patch: clean }], label: t('Slot changed') })
+}
+
+// Note saves of one slot, one after another (fork: slot-dialog): each compares with the note the
+// one before it stored, so a clear typed before the live note caught up is never taken for no change.
+const noteSaves = new Map<string, Promise<unknown>>()
+
+/** Saves a slot's note after the slot's earlier note saves, against the stored note. */
+export function saveSlotNote(id: string, note: string): Promise<SlotResult & { clock?: number }> {
+  const next = (noteSaves.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    await getDeviceId()
+    // The read, the write, its Undo entry and the clock returned in one transaction: a note synced
+    // meanwhile lands before or after all of them, never between.
+    return db.transaction('rw', db.tables, async () => {
+      const slot = await db.slots.get(id)
+      if (!slot || slot.deleted_at) throw new Error(t('This slot is gone.'))
+      // Stamped after the note stored now: another tab's newer save or sync never outranks this one.
+      hlcSeed(slot._clock?.note?.ts ?? 0)
+      const r = await editSlot(slot, { note })
+      // The note's clock as stored: a later synced note reaches it or passes it.
+      return { ...r, clock: (await db.slots.get(id))?._clock?.note?.ts }
+    })
+  })
+  noteSaves.set(id, next)
+  void next.catch(() => {}).finally(() => { if (noteSaves.get(id) === next) noteSaves.delete(id) })
+  return next
 }
 
 /** Deletes a slot (a tombstone) as one undoable batch; its tasks keep their date without a time. */

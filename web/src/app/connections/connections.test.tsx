@@ -117,6 +117,21 @@ describe('Connections', () => {
     await r.unmount()
   })
 
+  it("Open in graph leaves through the opener's leave: held, the page stays (the slot dialog saves its note first)", async () => {
+    const ids = await trip()
+    const { currentRoute, navigate } = await import('../router')
+    navigate({ view: 'day', date: '2026-10-14' }, { replace: true })
+    const leave = vi.fn((_next: () => void) => {})
+    const r = await render(<ConnectionsDialog kind="note" id={ids.trip} onClose={() => {}} leave={leave} />)
+    await waitFor(() => !!document.querySelector('[data-connections-open-graph]'), 'Open in graph', 5000)
+    await click(document.querySelector<HTMLElement>('[data-connections-open-graph]')!)
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(currentRoute().view).toBe('day')
+    leave.mock.calls[0][0]()
+    expect(currentRoute().view).toBe('notes')
+    await r.unmount()
+  })
+
   it('a click centres on a node and a click on the centre opens it; Escape closes', async () => {
     const ids = await trip()
     const onClose = vi.fn()
@@ -130,6 +145,21 @@ describe('Connections', () => {
     onClose.mockClear()
     await key(node(`note:${ids.packing}`)!, 'Escape')
     expect(onClose).toHaveBeenCalled()
+    await r.unmount()
+  })
+
+  it("a List row opens through the opener's leave: held, nothing opens until it goes on", async () => {
+    const ids = await trip()
+    const leave = vi.fn((_next: () => void) => {})
+    const r = await render(<ConnectionsDialog kind="note" id={ids.trip} onClose={() => {}} leave={leave} />)
+    await waitFor(() => !!graph(), 'the graph', 5000)
+    await click(document.querySelector('[data-segment="list"]')!)
+    await waitFor(() => rows('links').length > 0, 'the list')
+    await click(document.querySelector<HTMLElement>(`[data-connections-list="links"] [data-linked-ref="task:${ids.ferry}"]`)!)
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(opened).toEqual([])
+    leave.mock.calls[0][0]()
+    expect(opened).toEqual([{ source: 'task', id: ids.ferry }])
     await r.unmount()
   })
 

@@ -22,6 +22,7 @@ import { RunItem, useActivityRuns } from './ActivityTab'
 import { CommentsTab } from './CommentsTab'
 import { TaskActivityPicker } from './TaskActivityPicker'
 import { onTaskDialog, takeTaskDialog, type TaskDialog } from './taskDialogs'
+import { useDetailScope } from './detailScope'
 
 const HistoryTab = lazy(() => import('./HistoryTab').then((m) => ({ default: m.HistoryTab })))
 const TimeTab = lazy(() => import('./TimeTab').then((m) => ({ default: m.TimeTab })))
@@ -180,21 +181,29 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
     if (asked) show(asked)
   }, [task.id, show])
   useEffect(() => onTaskDialog((id, which) => {
-    if (id !== shownId.current) return
+    if (id !== shownId.current) return false
     takeTaskDialog(id)
     show(which)
+    return true
   }), [show])
   // No Time entries while the current workspace has Time tracking off (workspace-feature-switches D4).
   useEffect(() => { if (!tracking && dialog?.which === 'time') setDialog(null) }, [tracking, dialog])
 
   // Shift+C (outside text fields) closes a dialog, shows the timeline's end and focuses the composer (`panel.comment`).
   // It fires over the task's own dialogs only: another one (a confirmation, Spotlight's sheet) keeps the key.
+  // In the slot dialog's embedded detail the key acts while focus is inside that detail (the slot is its
+  // own modal there, so the check for another dialog does not apply); the panel's frame keeps out of it.
+  const detail = useDetailScope()
+  const openDialog = useRef<TaskDialog | null>(null)
+  openDialog.current = dialog?.which ?? null
   useShortcutScope('panel', { 'panel.comment': () => {
-    const other = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((el) => !el.closest('[data-task-dialog]') && !el.querySelector('[data-task-dialog]') && !el.hasAttribute('data-spotlight'))
-    if (other) return
+    if (detail !== 'slot') {
+      const other = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((el) => !el.closest('[data-task-dialog]') && !el.querySelector('[data-task-dialog]') && !el.hasAttribute('data-spotlight'))
+      if (other) return false
+    }
     setDialog(null)
     setFocusComposer((n) => n + 1)
-  } })
+  } }, detail === 'slot' ? { owner: 'slot-dialog', within: () => slotRoot(section.current, openDialog.current) } : {})
   useEffect(() => {
     if (!focusComposer || !section.current) return
     const scroller = scrollerOf(section.current)
@@ -297,4 +306,10 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
       )}
     </section>
   )
+}
+
+/** The slot's task, or the dialog of its own open over it (Version history, Time entries) while focus is there. */
+function slotRoot(section: HTMLElement | null, open: TaskDialog | null): Element | null {
+  const own = open ? document.querySelector(`[data-task-dialog="${open}"]`) : null
+  return own?.contains(document.activeElement) ? own : section?.closest('[data-slot-dialog-task]') ?? null
 }

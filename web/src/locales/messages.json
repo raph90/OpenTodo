@@ -1031,6 +1031,9 @@
   "Actions for {tasks}": [
     "web/src/app/bulk/BulkActions.tsx"
   ],
+  "Actions for {title}": [
+    "web/src/app/calendar/SlotHabitMenu.tsx"
+  ],
   "Active": [
     "web/src/app/ProjectsView.tsx",
     "web/src/app/UsersPanel.tsx",
@@ -1157,6 +1160,9 @@
   "Add a note": [
     "web/src/app/habits/CheckInNote.tsx",
     "web/src/app/task-list/ListChrome.tsx"
+  ],
+  "Add a note…": [
+    "web/src/app/calendar/SlotDialog.tsx"
   ],
   "Add a picture": [
     "web/src/app/profile/ProfileSection.tsx"
@@ -3970,6 +3976,7 @@
   "Clear": [
     "web/src/app/OlderVersionsDialog.tsx",
     "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/quickadd/LineDatePicker.tsx",
     "web/src/app/task-detail/FacetEditor.tsx",
@@ -4840,6 +4847,9 @@
   ],
   "Could not save the note: {reason}": [
     "web/src/app/NotesEditor.tsx"
+  ],
+  "Couldn't save the note.": [
+    "web/src/app/calendar/SlotDialog.tsx"
   ],
   "Count": [
     "web/src/lib/rules/sentence.ts",
@@ -6022,6 +6032,9 @@
     "web/src/app/routines/RoutineEditor.tsx",
     "web/src/app/themes/ThemeEditor.tsx",
     "web/src/ui/patterns/SaveBar.tsx"
+  ],
+  "Discard changes": [
+    "web/src/app/calendar/SlotDialog.tsx"
   ],
   "Discard it": [
     "web/src/app/notes/VoiceNoteDialog.tsx"
@@ -8864,6 +8877,9 @@
   ],
   "Habits has its own space in the sidebar.": [
     "web/src/app/FeaturesSettings.tsx"
+  ],
+  "Habits in {title}": [
+    "web/src/app/calendar/SlotDialog.tsx"
   ],
   "Habits is off": [
     "web/src/app/habits/HabitsScreen.tsx"
@@ -11914,6 +11930,7 @@
     "web/src/app/LabelsView.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx"
   ],
   "Move {name} (Alt+Up or Alt+Down)": [
@@ -13424,6 +13441,7 @@
     "web/src/app/RelayConfirm.tsx",
     "web/src/app/ShareCapture.tsx",
     "web/src/app/TrashView.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/notes/NoteEditor.tsx",
@@ -14534,6 +14552,10 @@
   ],
   "Open since {date}": [
     "web/src/app/review/CarryOver.tsx"
+  ],
+  "Open slot": [
+    "web/src/app/calendar/SlotDetails.tsx",
+    "web/src/app/calendar/WeekAgenda.tsx"
   ],
   "Open task": [
     "web/src/app/assistant/blocks/ActivityBlock.tsx",
@@ -16833,6 +16855,9 @@
   "Reorder tasks in project lists, boards, the Inbox, Today and Upcoming, and projects in the sidebar; drop on the middle of a row to nest it; Esc cancels": [
     "web/src/lib/shortcuts.ts"
   ],
+  "Reordered {slot}": [
+    "web/src/lib/slots.ts"
+  ],
   "Repeat": [
     "web/src/app/RemindersField.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
@@ -18084,6 +18109,7 @@
   ],
   "Select {title}": [
     "web/src/app/TaskRow.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/phone/components/PhoneRow.tsx"
   ],
   "Select, then edit the title": [
@@ -20285,6 +20311,7 @@
   "Tasks in {title}": [
     "web/src/app/calendar/SlotBlock.tsx",
     "web/src/app/calendar/SlotDetails.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/calendar/WeekAgenda.tsx"
   ],
   "Tasks must be in one shared project": [
@@ -22441,6 +22468,9 @@
   "This site may show notifications.": [
     "web/src/lib/push.ts"
   ],
+  "This slot is gone.": [
+    "web/src/lib/slots.ts"
+  ],
   "This starter is not in this version.": [
     "web/src/app/routines/Starters.tsx"
   ],
@@ -23470,6 +23500,7 @@
     "web/src/app/calendar/EventEditor.tsx",
     "web/src/app/calendar/HideEvent.tsx",
     "web/src/app/calendar/HideEventActions.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/calendar/eventActions.ts",
     "web/src/app/focus/startFocus.ts",
     "web/src/app/goals/StatEffectsEditor.tsx",
@@ -23719,6 +23750,8 @@
     "web/src/app/calendar/SidebarSchedule.tsx",
     "web/src/app/calendar/SlotBlock.tsx",
     "web/src/app/calendar/SlotDetails.tsx",
+    "web/src/app/calendar/SlotDialog.tsx",
+    "web/src/app/calendar/SlotHabitMenu.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
     "web/src/app/calendar/projections.tsx",
@@ -28972,6 +29005,9 @@
   ],
   "{n, plural, one {Day reopened, # task back in Today} other {Day reopened, # tasks back in Today}}": [
     "web/src/lib/review.ts"
+  ],
+  "{n, plural, one {Edit # task} other {Edit # tasks}}": [
+    "web/src/app/calendar/SlotDialog.tsx"
   ],
   "{n, plural, one {Fill # choice first} other {Fill # choices first}}": [
     "web/src/app/routines/Starters.tsx"

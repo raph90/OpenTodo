@@ -106,11 +106,16 @@ export const Composer = forwardRef<HTMLElement | null, ComposerProps>(function C
   // The composer has no error line of its own: a rejected send shows as a toast.
   const { busy, act } = useAction({ onError: reportActionError, describe: () => null })
   const area = useRef<HTMLTextAreaElement | null>(null)
-  // Focus goes to the editor once it is there, else to the plain field.
+  const root = useRef<HTMLDivElement | null>(null)
+  // Focus goes to the editor once it is there, else to the plain field; asked for while the editor loads,
+  // it follows to the editor when the plain field gives way, unless focus has gone somewhere else since.
+  const focusAsked = useRef(false)
+  const takeFocus = () => { const was = focusAsked.current; focusAsked.current = false; const a = document.activeElement; return was && (!a || a === document.body) }
   useImperativeHandle(ref, () => ({
-    focus: () => (richField.current ? richField.current.focus() : area.current?.focus()),
-    scrollIntoView: (o?: ScrollIntoViewOptions) => (area.current ?? document.getElementById(id))?.scrollIntoView?.(o),
-  }) as unknown as HTMLElement, [id])
+    focus: () => { if (richField.current) richField.current.focus(); else { focusAsked.current = !!rich; area.current?.focus() } },
+    // Its own element, never one found by id: another composer can be mounted beside it.
+    scrollIntoView: (o?: ScrollIntoViewOptions) => (area.current ?? root.current)?.scrollIntoView?.(o),
+  }) as unknown as HTMLElement, [rich])
   const at = members.length ? mentionAt(body, caret) : null
   const options = at && !closed ? mentionCandidates(members, at.query, me) : []
   const listId = `${id}-mentions`
@@ -287,13 +292,13 @@ export const Composer = forwardRef<HTMLElement | null, ComposerProps>(function C
     </>
   )
   return (
-    <div className="relative" data-composer>
+    <div ref={root} className="relative" data-composer>
       <ComposerFrame tools={tools} end={end} below={fileList || undefined}
         send={{ label: submitLabel, onSend: () => void submit(), disabled: !canSend, busy, shortcut: `${key}+Enter` }}>
         {rich ? (
           <Suspense fallback={plain}>
             <RichComposerField id={id} value={body} members={members} me={me} label={label} placeholder={placeholder} describedBy={`${id}-hint`}
-              autoFocus={autoFocus || (!!area.current && document.activeElement === area.current)} taskId={taskId ?? null} fieldRef={richField} toolbar={formatting.open}
+              autoFocus={autoFocus || (!!area.current && document.activeElement === area.current)} taskId={taskId ?? null} takeFocus={takeFocus} fieldRef={richField} toolbar={formatting.open}
               onChange={(next, ids) => { richMentions.current = ids; setBody(next) }}
               onSubmit={() => void submit()}
               onEscape={() => { if (onCancel) onCancel(); else (document.activeElement as HTMLElement | null)?.blur() }}

@@ -4,7 +4,7 @@
 // rest. The rows are task rows for the keyboard (arrows move, Space completes,
 // Enter opens) and can be dragged out; the body moves the slot and its lower
 // edge changes its length. The title or the count opens the slot's popover.
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, Suspense, useEffect, useRef, useState } from 'react'
 import { DAY_MINUTES, minBlockHeight } from '../../lib/calendar'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
@@ -19,8 +19,13 @@ import { act } from '../actionError'
 import { formatTime, resizeZone } from './grid'
 import { useGridScale } from './gridScale'
 import { SlotDetails } from './SlotDetails'
-import { openProjection } from './projections'
+import { SlotHabitMenu, slotHabitRow } from './SlotHabitMenu'
+import { useOpenSlotDialog } from './SlotDialogHost'
+import { lazy } from '../../lib/lazy'
+
+const SlotDialog = lazy(() => import('./SlotDialog').then((m) => ({ default: m.SlotDialog })))
 import { clickOpens } from './tapTask'
+import { useMembershipMap } from '../../lib/localData'
 
 type DragStart = ReturnType<typeof useCalendarDrag>['start']
 
@@ -46,6 +51,11 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
   const pxPerMin = useGridScale()
   const [open, setOpen] = useState(false)
   const [editTitle, setEditTitle] = useState(false)
+  // The slot opened whole (fork: slot-dialog).
+  const [whole, setWhole] = useState(false)
+  // The calendar's one dialog when it hosts one (SlotDialogHost); a slot drawn alone opens its own.
+  const host = useOpenSlotDialog()
+  const openWhole = () => (host ? host(view.key) : setWhole(true))
   const anchor = useRef<HTMLButtonElement>(null)
   const rowsRef = useRef<HTMLUListElement>(null)
   const [active, setActive] = useState(0)
@@ -68,7 +78,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
   const more = total - fitsAll
   const name = slotName(view.slot)
   const times = `${formatTime(view.start)}–${formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)}`
-  const count = slotCount(view)
+  const count = slotCount(view, habits)
 
   const focusRow = (i: number) => {
     const els = rowsRef.current?.querySelectorAll<HTMLElement>('[data-slot-row]')
@@ -102,6 +112,8 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
         else onDragStart(e, { taskId: view.key, kind: 'move', grabOffset: e.clientY - rect.top })
       }}
       onClick={(e) => { if (e.target === e.currentTarget) onSelect(view.key) }}
+      // Only inside the block itself: React bubbles a double-click from the popover's portal (a word picked in the name).
+      onDoubleClick={(e) => { const at = e.target as Element; if (e.currentTarget.contains(at) && !at.closest('[data-slot-row], [data-slot-habit]')) { setOpen(false); openWhole() } }}
       className={`ui-block absolute z-raised flex cursor-grab touch-manipulation flex-col overflow-hidden px-1 ${past ? 'ui-block--past' : ''} ${selected ? 'ring-2 ring-accent' : ''} ${dropTarget ? 'ring-2 ring-accent ring-offset-1' : ''} ${dragging ? 'opacity-40' : ''}`} // tone-lint-allow: the dragged slot's ghost
       style={{ top, height, insetInlineStart: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)` }}
     >
@@ -123,7 +135,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
             <SlotRow key={task.id} task={task} tabIndex={i === Math.min(active, fits - 1) ? 0 : -1} onKeyDown={(e) => rowKey(e, task, i)}
               onFocus={() => setActive(i)} onOpen={onOpen} onDragStart={onDragStart} />
           ))}
-          {habits.slice(0, habitFits).map((h) => <SlotHabitRow key={h.id} h={h} onOpen={onOpen} onDragStart={onDragStart} />)}
+          {habits.slice(0, habitFits).map((h) => <SlotHabitRow key={h.id} h={h} date={view.slot.date} onOpen={onOpen} onDragStart={onDragStart} />)}
         </ul>
       )}
       {/* Only where a row fits: a short slot opens its full list from the title. */}
@@ -136,8 +148,10 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
       )}
       <div data-slot-resize aria-hidden className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize touch-none hover:bg-accent/30" />
       <Popover open={open} onClose={() => { setOpen(false); setEditTitle(false) }} anchor={anchor} label={name} align="start" width="sm:w-80" className="p-3">
-        <SlotDetails view={view} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }} />
+        <SlotDetails view={view} habits={habits} editTitle={editTitle} onOpenTask={(id) => { setOpen(false); onOpen(id) }} onDone={() => { setOpen(false); setEditTitle(false) }}
+          onOpenSlot={() => { setOpen(false); openWhole() }} />
       </Popover>
+      {whole && !host && <Suspense fallback={null}><SlotDialog view={view} habits={habits} onClose={() => setWhole(false)} onOpenTask={onOpen} /></Suspense>}
     </div>
   )
 }
@@ -149,16 +163,8 @@ const NO_HABITS: readonly SlotHabit[] = []
  * (an instance, that instance); a check-in, a skip or another day reads as it stands. Dragging it
  * moves it as its block would, so dropped outside the slot's time it leaves the slot.
  */
-function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: string) => void; onDragStart: DragStart }) {
-  const p = h.kind === 'projection' ? h.projection : null
-  const task = h.kind === 'task' ? h.task : null
-  const done = p ? !!p.done : !!task?.completed_at && !task.skipped
-  const skipped = p ? !!p.skipped : !!task?.skipped
-  // Today's series task, or one of today's instances still pending.
-  const check = task ? (task.habit && !task.completed_at ? () => act(import('../habits/habitUndo').then((m) => m.checkInWithUndo(task.id, false))) : null)
-    : p?.instance && p.actionable && !done && !skipped ? () => act(import('../habits/habitUndo').then((m) => m.checkInInstanceWithUndo(p.instance!.seriesId, p.instance!.time))) : null
-  const title = (p ? p.title : task?.title) || t('Untitled')
-  const open = () => (p ? openProjection(p) : onOpen(task!.series_id ?? task!.id))
+function SlotHabitRow({ h, date, onOpen, onDragStart }: { h: SlotHabit; date: string | null; onOpen: (id: string) => void; onDragStart: DragStart }) {
+  const { p, task, done, skipped, check, title, open } = slotHabitRow(h, onOpen, date, useMembershipMap())
   // A drag moves it as its block does: today's habit task, an instance on its day, another occurrence to its day.
   const drag = (e: React.PointerEvent) => {
     e.stopPropagation()
@@ -167,9 +173,9 @@ function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: s
     else if (p && p.actionable !== false) onDragStart(e, { taskId: p.id, habitDate: p.instance || p.movableReminder ? p.date : undefined, kind: 'move' })
   }
   return (
-    <li>
+    <li><SlotHabitMenu h={h}>{(menu) => (
       <div data-drag-id="calendar-block" data-slot-habit={h.id} data-cal-id={h.id} data-done={done || undefined} data-skipped={skipped || undefined}
-        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag}
+        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag} onContextMenu={menu.onContextMenu} onKeyDown={menu.onKeyDown}
         onClick={(e) => { if (clickOpens(e)) open() }} onDoubleClick={open}>
         <button type="button" data-slot-habit-check aria-label={check ? t('Check in {title}', { title }) : title} disabled={!check} aria-pressed={done}
           className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-focus ${done ? 'border-transparent bg-hue-solid text-on-accent' : 'border-current'} ${check ? 'cursor-pointer' : 'cursor-default'}`}
@@ -179,8 +185,9 @@ function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: s
         <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); open() }}
           className={`min-w-0 flex-1 truncate rounded-chip text-start outline-none focus-visible:ring-2 focus-visible:ring-focus ${done || skipped ? 'text-faint line-through' : ''}`}>{title}</button>
         <span className="shrink-0 text-hint tabular-nums">{formatTime(h.start)}</span>
+        <span className="pointer-fine:hidden">{menu.button}</span>
       </div>
-    </li>
+    )}</SlotHabitMenu></li>
   )
 }
 

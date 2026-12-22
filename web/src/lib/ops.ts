@@ -226,7 +226,8 @@ export async function applyOps(
         if (info || enc?.raw?.[op.field]) {
           const wire = { ...enc?.wire }
           const raw = { ...enc?.raw }
-          if (info) wire[op.field] = info.kind
+          const at = { ...enc?.at }
+          if (info) { wire[op.field] = info.kind; at[op.field] = `${op.ts}:${op.device}` }
           if (info?.raw) raw[op.field] = info.raw
           else delete raw[op.field]
           // The server holds this value as v2 (e2ee-rollback D4): a v1 value
@@ -234,7 +235,7 @@ export async function applyOps(
           const v2 = { ...enc?.v2 }
           if (info?.v2) v2[op.field] = true
           else delete v2[op.field]
-          row._e2ee = { wire, raw, ...(Object.keys(v2).length ? { v2 } : {}) }
+          row._e2ee = { wire, raw, ...(Object.keys(v2).length ? { v2 } : {}), ...(Object.keys(at).length ? { at } : {}) }
         }
       }
       rows.set(`${entity}:${entityId}`, row)
@@ -415,6 +416,11 @@ export interface MutateOptions {
   linksPlanned?: boolean
   /** When to push the batch: 'deferred' only for the note editor's timed save (default 'now'). */
   push?: PushTiming
+  /**
+   * Whether the panel's edit scopes were held when the edit began (fork: slot-dialog): read before the
+   * edit's first await, so closing the slot dialog while it saves never lets it take them. Not written.
+   */
+  heldScopes?: boolean
   /** The batch is an encrypted import's content: its ops leave the device only sealed (encrypted-reimport D4). */
   seal?: boolean
   /**
@@ -1284,13 +1290,18 @@ function fullPatch(task: Task | undefined, patch: Partial<Omit<Task, 'id' | '_cl
 }
 
 /** Whether the next edit of task `id` splits the series (This and following, series-split D6). */
-export function editRedirected(id: string): boolean {
-  return redirect?.id === id
+export function editRedirected(id: string, held = editScopesHeld()): boolean {
+  return !held && redirect?.id === id
 }
 
 /** Whether Also past ones is chosen for the series `id` (series-past-edits). */
-export function pastScopeActive(id: string): boolean {
-  return pastScope?.id === id
+export function pastScopeActive(id: string, held = editScopesHeld()): boolean {
+  return !held && pastScope?.id === id
+}
+
+/** Whether the panel's edit scopes are held now (an embedded detail is open); read it before an edit's first await. */
+export function editScopesHeld(): boolean {
+  return scopesHeld > 0
 }
 
 /**
@@ -1306,7 +1317,9 @@ export async function planTaskEdit(id: string, patch: Partial<Omit<Task, 'id' | 
 }
 
 export async function updateTask(id: string, patch: Partial<Omit<Task, 'id' | '_clock'>>, opts?: MutateOptions): Promise<string> {
-  const redirect = takeRedirect(id)
+  const held = opts?.heldScopes ?? editScopesHeld()
+  if (opts?.heldScopes === undefined) opts = { ...opts, heldScopes: held }
+  const redirect = takeRedirect(id, held)
   if (redirect) return (await redirect(patch)) ?? id
   patch = fullPatch(await db.tasks.get(id), patch)
   if ('project_id' in patch) {
@@ -1335,9 +1348,19 @@ export function setPastScope(next: PastScope | null): void {
   pastScope = next
 }
 
+// While a detail embedded in a modal (the slot dialog) is open, the side panel's edit scopes (This and
+// following, Also past ones) are held: an edit made there never takes them (fork: slot-dialog).
+let scopesHeld = 0
+/** Holds the panel's edit scopes until the returned function is called. */
+export function holdPanelEditScopes(): () => void {
+  scopesHeld++
+  let done = false
+  return () => { if (!done) { done = true; scopesHeld-- } }
+}
+
 /** Write an edit of `task`; under Also past ones with its past writes, as one undoable batch. */
 async function commitEdit(task: Task | undefined, patch: Record<string, unknown>, changes: Change[], opts?: MutateOptions): Promise<void> {
-  const past = task && pastScope?.id === task.id ? pastScope : null
+  const past = task && !(opts?.heldScopes ?? editScopesHeld()) && pastScope?.id === task.id ? pastScope : null
   if (past && task) {
     const { commitWithPast } = await import('./seriesPastActions')
     if (await commitWithPast(task, patch, changes, past.committed)) return
@@ -1346,8 +1369,9 @@ async function commitEdit(task: Task | undefined, patch: Record<string, unknown>
 }
 
 /** Save a note (the note editor); a series' note under Also past ones also reaches the past records that held its previous text (D3). */
-export async function saveNote(entity: Entity, id: string, patch: Record<string, unknown>, opts: MutateOptions = {}): Promise<void> {
-  const before = entity === 'task' && pastScope?.id === id ? await db.tasks.get(id) : undefined
+/** `ownScope`: the editor is not the panel's (the slot's embedded detail), so Also past ones never applies, even on its closing save. */
+export async function saveNote(entity: Entity, id: string, patch: Record<string, unknown>, opts: MutateOptions = {}, ownScope = false): Promise<void> {
+  const before = entity === 'task' && !ownScope && pastScopeActive(id) ? await db.tasks.get(id) : undefined
   await mutate(entity, id, patch, opts)
   if (before) await (await import('./seriesPastActions')).carryNotePast(before)
 }
@@ -1367,8 +1391,8 @@ export function redirectNextEdit(id: string, run: EditRedirect): () => void {
   return () => { if (redirect === mine) redirect = null }
 }
 
-function takeRedirect(id: string): EditRedirect | null {
-  if (redirect?.id !== id) return null
+function takeRedirect(id: string, held = editScopesHeld()): EditRedirect | null {
+  if (held || redirect?.id !== id) return null
   const { run } = redirect
   redirect = null
   return run
@@ -1558,13 +1582,14 @@ export async function detachOccurrence(id: string, opts: { now?: number; today?:
  * task that gets a rule without a due date is given its first occurrence from today.
  */
 export async function setRecurrence(
-  id: string, input: string | null, opts: { today?: string } = {},
+  id: string, input: string | null, opts: { today?: string; heldScopes?: boolean } = {},
 ): Promise<{ ok: true; rule: string | null } | { ok: false; error: string }> {
+  const held = opts.heldScopes ?? editScopesHeld()
   const task = await db.tasks.get(id)
   if (!task) return { ok: false, error: 'task not found' }
   const parsedInput = input?.trim() ? parseRule(input) : null
   if (parsedInput?.ok === false) return { ok: false, error: parsedInput.error }
-  const redirect = takeRedirect(id)
+  const redirect = takeRedirect(id, held)
   if (redirect) {
     await redirect({ recurrence: parsedInput?.canonical ?? null })
     return { ok: true, rule: parsedInput?.canonical ?? null }
@@ -1573,7 +1598,7 @@ export async function setRecurrence(
   if (!plan.ok) return plan
   // Stopping is a plain write; a new rule follows the panel's scope (Also past ones).
   if (plan.patch && plan.rule === null) await mutate('task', id, plan.patch)
-  else if (plan.patch) await commitEdit(task, plan.patch, [{ entity: 'task', entityId: id, patch: plan.patch }])
+  else if (plan.patch) await commitEdit(task, plan.patch, [{ entity: 'task', entityId: id, patch: plan.patch }], { heldScopes: held })
   return { ok: true, rule: plan.rule }
 }
 

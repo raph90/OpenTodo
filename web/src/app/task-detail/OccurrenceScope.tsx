@@ -30,6 +30,7 @@ import { showUndoToast } from '../bulk/toastStore'
 import { setPanelTaskId, usePanelProjection } from '../panel'
 import { setFollowing, useFollowing, useOccurrenceView } from './occurrenceView'
 import type { TaskDetailModel } from './useTaskDetail'
+import { useDetailLeave, useDetailScope, useDetailOpen } from './detailScope'
 
 const MoveOccurrenceDialog = lazy(() => import('../calendar/occurrenceMenu').then((m) => ({ default: m.MoveOccurrenceDialog })))
 
@@ -41,6 +42,8 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
   const date = useOccurrenceView(task)
   const following = useFollowing(task)
   const projected = usePanelProjection(task?.id)
+  const embedded = useDetailScope() === 'slot'
+  const leave = useDetailLeave()
   const isSeries = !!task && !!seriesRule(task)
   const record = !!task && !isSeries && isOccurrenceRecord(task)
   const seriesId = isSeries ? task!.id : record ? task!.series_id ?? '' : task?.id ?? ''
@@ -55,15 +58,16 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
   // Also past ones (series-all-scope D1): offered on All occurrences of a series with a past, for an editor; held per series.
   const [pastFor, setPastFor] = useState<string | null>(null)
   const onAll = isSeries && !following && !date
-  const offerPast = useMemo(() => !readOnly && onAll && !!task && !task.habit && hasPast(task, rows), [readOnly, onAll, task, rows])
+  // Not in the slot's embedded detail: an occurrence or past-scope edit belongs to the panel's (it hands off).
+  const offerPast = useMemo(() => !embedded && !readOnly && onAll && !!task && !task.habit && hasPast(task, rows), [embedded, readOnly, onAll, task, rows])
   const pastOn = offerPast && pastFor === task?.id
   useEffect(() => {
     if (!pastOn || !task) return
     setPastScope({ id: task.id, committed: (label, entryId) => showUndoToast(label, entryId) })
     return () => setPastScope(null)
   }, [pastOn, task])
-  // Leaving the panel leaves This and following.
-  useEffect(() => () => setFollowing(null), [])
+  // Leaving the panel leaves This and following; the slot's embedded detail never holds it, so leaves it alone.
+  useEffect(() => (embedded ? undefined : () => setFollowing(null)), [embedded])
   useEffect(() => {
     if (!following || !task) return
     return redirectNextEdit(task.id, async (patch) => {
@@ -79,7 +83,9 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
   const lineage = <Continues task={task} rows={rows} />
   if (!isSeries && !record) return lineage
   const scope: Scope = following ? 'following' : record || date ? 'this' : 'all'
-  const change = (next: Scope) => {
+  // In the slot dialog an occurrence edit belongs to the panel: the slot saves and closes, then the panel opens on it.
+  const change = (next: Scope) => (embedded && next !== scope ? leave(() => switchTo(next)) : switchTo(next))
+  const switchTo = (next: Scope) => {
     const target = isSeries ? task.id : task.series_id
     const at = record ? recordDate(task) : projected ?? task.due?.date ?? logicalToday()
     if (next === 'following' && target && at) {
@@ -126,11 +132,13 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
 
 /** "Continues Study from 14 Oct" and "Continues as Study from 14 Oct": the neighbouring pieces of a split series (series-split D6). */
 function Continues({ task, rows }: { task: Task; rows: readonly Task[] }) {
+  // In the slot's embedded detail the other task opens through the slot (it saves its note first).
+  const open = useDetailOpen()
   const before = task.split_from ? rows.find((r) => r.id === task.split_from!.series && !r.deleted_at) : undefined
   const after = rows.filter((r) => r.split_from?.series === task.id && !r.deleted_at && !r.series_id)
   if (!before && after.length === 0) return null
   const link = (to: Task, label: string, key: string) => (
-    <button key={key} type="button" className="touch-target flex items-center gap-1 text-start text-meta text-faint hover:text-default" data-continues={key} onClick={() => setPanelTaskId(to.id)}>
+    <button key={key} type="button" className="touch-target flex items-center gap-1 text-start text-meta text-faint hover:text-default" data-continues={key} onClick={() => (open ? open(to.id) : setPanelTaskId(to.id))}>
       <Icon name="repeat" />{label}
     </button>
   )

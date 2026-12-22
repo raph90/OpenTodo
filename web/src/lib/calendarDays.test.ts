@@ -44,7 +44,7 @@ describe('calendarDays', () => {
 
 // fork: habits-in-slots: a habit whose time falls in a slot is a row of that slot, not a block.
 describe('habits in slots', () => {
-  const slot = { key: 'slot:s1', slot: { id: 's1', date: MON }, start: 9 * 60, end: 11 * 60, open: [], done: [], estimate: 0, counted: 120, overfull: false, instanceIds: [], instances: { done: 0, total: 0 } } as unknown as SlotView
+  const slot = { key: 'slot:s1', slot: { id: 's1', date: MON }, start: 9 * 60, end: 11 * 60, open: [], done: [], estimate: 0, counted: 120, overfull: false, instanceIds: [], instances: { done: 0, total: 0 }, instanceRecords: [] } as unknown as SlotView
   const slots = new Map([[MON, [slot]]])
   const proj = (id: string, time: string, habit = true): Projection => ({ id, seriesId: 's', date: MON, occurrence: MON, title: id, time, estimate_minutes: 15, priority: 4, position: 0, project_id: null, ...(habit ? { habit: true as const } : {}) })
 
@@ -64,5 +64,19 @@ describe('habits in slots', () => {
     const [mon] = calendarDays([MON], [record], [], undefined, slots, [], (x) => x.series_id === 'h')
     expect(mon.slotHabits.get('slot:s1')!.map((x) => x.id)).toEqual(['rec'])
     expect(mon.blocks.has('rec')).toBe(false)
+  })
+
+  it('an instance put in a slot is that slot\'s whatever its time, and the count has it once', async () => {
+    const { instanceId } = await import('./habitInstances')
+    const { slotCount } = await import('./slots')
+    const iid = instanceId('gym', MON, '07:00')
+    const put = { ...slot, key: 'slot:s2', slot: { id: 's2', date: MON }, start: 16 * 60, end: 17 * 60, instanceIds: [iid], instances: { done: 1, total: 1 }, instanceRecords: [{ id: iid, done: true }] } as unknown as SlotView
+    const early: Projection = { ...proj('gym-early', '07:00'), seriesId: 'gym', instance: { seriesId: 'gym', date: MON, time: '07:00', state: 'done' }, done: true } as Projection
+    const [mon] = calendarDays([MON], [], [], undefined, new Map([[MON, [slot, put]]]), [early])
+    const listed = mon.slotHabits.get('slot:s2')!
+    expect(listed.map((x) => x.id)).toEqual(['gym-early'])
+    expect(slotCount(put, listed)).toBe('1 of 1 done')
+    // A slot that draws none of its instances still counts them.
+    expect(slotCount(put, [])).toBe('1 of 1 done')
   })
 })

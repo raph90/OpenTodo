@@ -9,6 +9,7 @@ import { layoutDay, MAX_LANES, type DayLayout } from './layout'
 import { compareByPosition } from './ordering'
 import { isProjectionId, type Projection } from './occurrences'
 import { heldTaskIds, type SlotView } from './slots'
+import { instanceId } from './habitInstances'
 import type { CalendarEvent, Task } from './types'
 import { daysBetweenISO } from './dates'
 import { spanCovers, spanOf, type Span } from './span'
@@ -49,7 +50,8 @@ export interface DayData {
 }
 
 /** A habit shown in a slot: today's habit task, or a projection (an instance, a later day's occurrence). */
-export type SlotHabit = { kind: 'task'; id: string; task: Task; start: number } | { kind: 'projection'; id: string; projection: Projection; start: number }
+/** `instance`: the habit instance's id, when it has one: a slot lists instances by it (habit-times D4). */
+export type SlotHabit = ({ kind: 'task'; id: string; task: CalendarTask; start: number } | { kind: 'projection'; id: string; projection: Projection; start: number }) & { instance?: string }
 
 /** A span task, or a projected occurrence of a span series, on one of its days. */
 export type DaySpan = { kind: 'task'; id: string; task: Task; span: Span } | { kind: 'projected'; id: string; projection: Projection; span: Span }
@@ -89,8 +91,9 @@ export function calendarDays(dates: readonly string[], shown: readonly CalendarT
     // The slot whose time holds a habit's start (fork: habits-in-slots), the earliest-starting on an overlap.
     const holder = (start: number) => views.filter((v) => start >= v.start && start < v.end).sort((a, b) => a.start - b.start)[0]
     const slotHabits = new Map<string, SlotHabit[]>()
-    const joinSlot = (start: number, entry: (start: number) => SlotHabit): boolean => {
-      const v = holder(start)
+    // An instance put in a slot (Put in) belongs to that slot whatever its time; the others to the slot their time falls in.
+    const joinSlot = (start: number, entry: (start: number) => SlotHabit, instance?: string): boolean => {
+      const v = (instance ? views.find((x) => x.instanceIds.includes(instance)) : undefined) ?? holder(start)
       if (!v) return false
       const list = slotHabits.get(v.key)
       if (list) list.push(entry(start))
@@ -100,7 +103,8 @@ export function calendarDays(dates: readonly string[], shown: readonly CalendarT
     for (const task of shown) {
       if (task.due?.date !== d || held.has(task.id) || spanIds.has(task.id)) continue
       const b = blockFor(task)
-      if (b && habitOf(task) && joinSlot(b.start, (start) => ({ kind: 'task', id: task.id, task, start }))) continue
+      const placed = task.placement?.id
+      if (b && habitOf(task) && joinSlot(b.start, (start) => ({ kind: 'task', id: task.id, task, start, ...(placed ? { instance: placed } : {}) }), placed)) continue
       if (b) blocks.set(task.id, task.placement ? { ...b, placement: task.placement } : b)
       else lane.push(task)
     }
@@ -112,7 +116,8 @@ export function calendarDays(dates: readonly string[], shown: readonly CalendarT
     for (const p of projections) {
       if (p.date !== d || spanIds.has(p.id)) continue
       const block = blockFor({ id: p.id, due: { date: p.date, ...(p.time ? { time: p.time } : {}) }, estimate_minutes: p.estimate_minutes })
-      if (block && p.habit && joinSlot(block.start, (start) => ({ kind: 'projection', id: p.id, projection: p, start }))) continue
+      const inst = p.instance ? instanceId(p.instance.seriesId, p.instance.date, p.instance.time) : undefined
+      if (block && p.habit && joinSlot(block.start, (start) => ({ kind: 'projection', id: p.id, projection: p, start, ...(inst ? { instance: inst } : {}) }), inst)) continue
       if (block) projected.set(p.id, { block, projection: p })
       else laneProjected.push(p)
     }

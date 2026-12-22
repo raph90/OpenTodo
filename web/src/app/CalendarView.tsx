@@ -45,6 +45,7 @@ import { PlanSplit, usePlanActions, usePlanPanel, type PlanActions } from './cal
 import { TapPlaceBar, usePlacementReturn, useTapPlace, type PlaceFrom } from './calendar/tapPlace'
 import { useCalendarKeys } from './calendar/useCalendarKeys'
 import { WeekAgenda } from './calendar/WeekAgenda'
+import { SlotDialogHost } from './calendar/SlotDialogHost'
 import { useSwipeDays } from './calendar/swipeDays'
 import { requestFrames } from './calendar/framesRequest'
 import { CalendarPageHeader, useCalendarChrome, useCalendarSidePanel, useDrawn } from './calendar/useCalendarChrome'
@@ -62,6 +63,7 @@ import { useNowMinutes } from './calendar/useNowMinutes'
 import { useReplanPreview, type ReplanPreviewState } from './calendar/useReplanPreview'
 import type { ProjectionHue, ReplanGhosts } from './calendar/DayColumn'
 import { commitHabitDrop, commitProjectionDrop, useCalendarProjections } from './calendar/projections'
+import { KeptSlotDay } from './calendar/keptSlotDay'
 import { useCalendarTaskMenu } from './calendar/taskMenu'
 import { bandLayout, startExtend, uniqueSpans, usePreloadSpanDrag, useSpanEditable } from './calendar/spanModel'
 import { ALL_DAY_CAP, useAllDayExpanded } from './calendar/allDayExpanded'
@@ -161,6 +163,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const inHabit = useCallback((task: Task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit), [taskMap]) // a habit or its day record joins the slot its time falls in (fork: habits-in-slots)
   const days = useMemo(() => withSlotLoad(calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections), inHabit), allSlots), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, inHabit, show, allSlots])
   const { slotIndex, heldBy } = useSlotIndex(allSlots)
+  const [keptDate, setKeptDate] = useState<string | null>(null), [keptDay, setKeptDay] = useState<DayData | undefined>(undefined) // the open slot's day once the grid no longer shows it (fork: slot-dialog)
   const taskOrder = useMemo(() => calendarOrder(days), [days])
   const frameRows = useFrames() // Frames (calendar-frames): background bands of the shown days, never part of the order or capacity.
   const frames = useMemo(() => framesByDate(show.frames ? frameRows : [], dates), [frameRows, dates, show.frames])
@@ -347,7 +350,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
         {taskMenu.element}
         <CalendarPageHeader chrome={chrome} title={title} meta={meta} actions={rangeActions} overflow={overflow} />
         {/* Below 900 px the open planning list shares the space under the header with the grid (phone-split-planning D2). */}
-        <PlanSplit gridShown={!agenda}>
+        <SlotDialogHost days={days} kept={keptDate && !dates.includes(keptDate) ? keptDay : undefined} onKeep={setKeptDate} onOpenTask={open}>{keptDate && !dates.includes(keptDate) && <KeptSlotDay date={keptDate} inputs={{ allTasks, rawTasks, taskMap, projects, chrome, show, showCompleted, today, zone, loaded, inHabit }} onDay={setKeptDay} />}<PlanSplit gridShown={!agenda}>
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
         <div ref={scroller} className="add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
@@ -363,7 +366,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
           )}
         </div>
         {tap.tapping && placingTask && <TapPlaceBar title={placingTask.title} onCancel={() => setPlacing(null)} />}
-        </PlanSplit>
+        </PlanSplit></SlotDialogHost>
 
       {previewing && !desktopHead && <Suspense fallback={null}><ReplanPreview variant="sheet" {...previewProps(rp, taskMap, today)} /></Suspense>}
 

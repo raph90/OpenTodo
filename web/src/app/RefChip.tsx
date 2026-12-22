@@ -13,9 +13,22 @@ import { navigate } from './router'
 type RefKind = 'task' | 'note' | 'project'
 
 /** Opens the target of an internal link in place (note-links D7): a task's panel or page, a project, a note. */
+// While a modal holds a task detail (the slot dialog), a link inside it opens through that modal:
+// a task of its own is selected there; anything else waits for it to close (its note saved first).
+type RefOpener = (kind: RefKind, id: string, go: () => void) => void
+let opener: RefOpener | null = null
+export function setRefOpener(fn: RefOpener): () => void {
+  opener = fn
+  return () => { if (opener === fn) opener = null }
+}
+
 export function openRef(kind: RefKind, id: string): void {
-  if (kind === 'task') openTaskPanel(id)
-  else navigate(kind === 'note' ? { view: 'notes', id } : { view: 'project', id })
+  const go = () => {
+    if (kind === 'task') openTaskPanel(id)
+    else navigate(kind === 'note' ? { view: 'notes', id } : { view: 'project', id })
+  }
+  if (opener) opener(kind, id, go)
+  else go()
 }
 
 const REF_ICON: Record<RefKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder' }

@@ -1,7 +1,8 @@
 // A habit's own block on the calendar (fork: habit-calendar-menu): its menu at a
 // right-click, Shift+F10, the menu key or a finger's still long press (calendar-open-fixes);
 // a tap or double-click opens the habit. A long press that moves drags.
-import { Suspense, useState, type ReactNode } from 'react'
+import { Suspense, useRef, useState, type ReactNode } from 'react'
+import { refocus } from './refocus'
 import { lazy } from '../../lib/lazy'
 import { resettable } from '../../lib/moduleState'
 import type { Task } from '../../lib/types'
@@ -29,8 +30,9 @@ export function PlacementItem({ task, placement, children }: {
 }
 
 /** The gestures of a habit's block; none for another task or a completed habit. */
-export function useHabitBlockMenu(task: Task, placement?: HabitPlacement) {
+export function useHabitBlockMenu(task: Task, placement?: HabitPlacement, onOpen?: () => void) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const back = useRef<HTMLElement | null>(null)
   if (!task.habit || task.completed_at) return { handlers: null, menu: null }
   const handlers = {
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setAt({ x: e.clientX, y: e.clientY }) },
@@ -39,12 +41,14 @@ export function useHabitBlockMenu(task: Task, placement?: HabitPlacement) {
       e.preventDefault()
       e.stopPropagation()
       const r = e.currentTarget.getBoundingClientRect()
+      // The element that had focus (a row's button), not the row the key bubbled to.
+      back.current = e.target instanceof HTMLElement ? e.target : e.currentTarget
       setAt({ x: r.left, y: r.bottom })
     },
-    /** A finger's still long press (stillHold) opens the menu where it lifts. */
-    openAt: (x: number, y: number) => setAt({ x, y }),
+    /** A finger's still long press (stillHold) opens the menu where it lifts; `from`, the button that opened it, gets focus back. */
+    openAt: (x: number, y: number, from?: HTMLElement) => { back.current = from ?? null; setAt({ x, y }) },
   }
-  const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} placement={placement} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
+  const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} placement={placement} x={at.x} y={at.y} onClose={() => { setAt(null); refocus(back.current) }} onOpen={onOpen} /></Suspense> : null
   return { handlers, menu }
 }
 

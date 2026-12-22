@@ -34,6 +34,7 @@ import { moveToNewProjectWithUndo } from '../undoable'
 import { navigate } from '../router'
 import { createStore } from '../../lib/store'
 import { startFocusOn } from '../focus/startFocus'
+import { useDetailLeave } from '../task-detail/detailScope'
 import { blockedByFocus, deadlineFocus } from '../signals'
 
 import { t } from '../../lib/i18n'
@@ -131,7 +132,9 @@ interface Data { tasks: Task[]; labels: Label[]; projects: Project[]; sections: 
   everyProject?: Project[]
   /** The current workspace has Time tracking and Focus off (workspace-feature-switches D4): no Start tracking or Start focus. */
   trackingOff?: boolean
-  focusOff?: boolean }
+  focusOff?: boolean
+  /** Runs a step that leaves the page (Start focus) once the host lets go: the slot dialog saves its note first (fork: slot-dialog). */
+  leave?: (go: () => void) => void }
 
 /**
  * Start or Stop tracking for one task (time-tracking D5): Stop while its entry runs,
@@ -149,9 +152,9 @@ export function trackingItem(task: Task | undefined, runningTask: string | null 
  * Start focus for one open task the user may edit (focus-everywhere D2): opens
  * the Focus screen on it with a session running (Countdown asks for the length).
  */
-export function focusItem(task: Task | undefined, memberships: Map<string, Membership>): ActionGroup['items'] {
+export function focusItem(task: Task | undefined, memberships: Map<string, Membership>, leave: (go: () => void) => void = (go) => go()): ActionGroup['items'] {
   if (!task || task.deleted_at || task.completed_at || roleOf(task.project_id, memberships) === 'viewer') return []
-  return [{ kind: 'action', id: 'focus', label: t('Start focus'), icon: 'clock', onSelect: () => act(startFocusOn(task.id)) }]
+  return [{ kind: 'action', id: 'focus', label: t('Start focus'), icon: 'clock', onSelect: () => leave(() => act(startFocusOn(task.id))) }]
 }
 
 /**
@@ -326,7 +329,7 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
   ] : []
   return [
     ...(swipeTwins ? [{ items: [complete, { kind: 'action', id: 'schedule', label: t('Schedule…'), icon: 'calendar-days', onSelect: a.schedule } as ActionItem] }] : []),
-    ...(n === 1 ? [{ items: [...whyItem(a.why), ...slotItem(d.tasks[0], d.slot), ...todayFocusItem(d.tasks[0], d.focus), ...(d.trackingOff ? [] : trackingItem(d.tasks[0], d.runningTask, d.memberships)), ...(d.focusOff ? [] : focusItem(d.tasks[0], d.memberships)), ...makeHabitItem(d.tasks[0], d)] }] : []),
+    ...(n === 1 ? [{ items: [...whyItem(a.why), ...slotItem(d.tasks[0], d.slot), ...todayFocusItem(d.tasks[0], d.focus), ...(d.trackingOff ? [] : trackingItem(d.tasks[0], d.runningTask, d.memberships)), ...(d.focusOff ? [] : focusItem(d.tasks[0], d.memberships, d.leave)), ...makeHabitItem(d.tasks[0], d)] }] : []),
     ...(swipeTwins ? [] : [{ items: [complete] }]),
     ...(editItems.length ? [{ items: editItems }] : []),
     // Beside a row its own Priority and Schedule buttons already offer these.
@@ -429,6 +432,7 @@ function useReorderEdges(id: string, reorder: ListReorder | null) {
 
 /** Live data the menu needs, read while it is mounted. */
 function useBulkData(ids: readonly string[]): Data {
+  const leave = useDetailLeave()
   const key = ids.join(',')
   // Tagged with the selection it was read for: until the read for this selection lands,
   // the menu has no tasks (and marks no common label) rather than an earlier selection's.
@@ -458,15 +462,19 @@ function useBulkData(ids: readonly string[]): Data {
   // The one task's items (focus, tracking, slot, Energy, Day part) and the Labels item's
   // reason come from these reads: a menu shown before them grows under the pointer.
   const ready = read?.key === key && labelsLoaded && memberMap !== undefined && prefs !== undefined && review !== undefined
-  return { tasks, subtasks, labels, projects, everyProject, workspaces, sections, memberships, runningTask, dayParts, energy, habits, slot, focus, ready, trackingOff: !onForTasks(of, tasks, 'time-tracking', on('time-tracking')), focusOff: !onForTasks(of, tasks, 'focus', on('focus')) }
+  return { tasks, subtasks, labels, projects, everyProject, workspaces, sections, memberships, runningTask, dayParts, energy, habits, slot, focus, ready, trackingOff: !onForTasks(of, tasks, 'time-tracking', on('time-tracking')), focusOff: !onForTasks(of, tasks, 'focus', on('focus')), leave }
 }
 
 /**
  * The Actions menu for `ids`. `startPicker` opens it straight into a picker
  * ("labels" for `L`, "assign" for Shift+A on a selection).
  */
-export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClassName, triggerProps, startPicker = null, anchor, editTitle, openDetails, showDetails, expandedId }: RowMenuItems & {
+export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClassName, triggerProps, startPicker = null, anchor, namedByContent, editTitle, openDetails, showDetails, expandedId, noSchedule }: RowMenuItems & {
   ids: readonly string[]
+  /** No touch Schedule… shortcut: where no row schedule sheet is mounted (the slot dialog); Date › Pick a date… still schedules. */
+  noSchedule?: boolean
+  /** A text trigger that names itself ("Edit 2 tasks"): no aria-label over it. */
+  namedByContent?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
   trigger?: React.ReactNode
@@ -500,21 +508,21 @@ export function BulkActionsMenu({ ids, open, onOpenChange, trigger, triggerClass
       })
     },
     pickDate: () => bulkDialog.set({ kind: 'date', ids }),
-    schedule: touch && ids.length === 1 ? () => openRowSchedule(ids[0]) : undefined,
+    schedule: touch && !noSchedule && ids.length === 1 ? () => openRowSchedule(ids[0]) : undefined,
     editTitle,
     openDetails,
     showDetails,
     expandedId,
     reorder,
     why,
-  }, besideRow), [ids, data, besideRow, touch, reorder, why, editTitle, openDetails, showDetails, expandedId])
+  }, besideRow), [ids, data, besideRow, touch, noSchedule, reorder, why, editTitle, openDetails, showDetails, expandedId])
   // One task on a phone: the sheet is named and headed by the task, not by "1 task" (phone-delight D4).
   const preview = useContext(RowPreviewContext)
   const only = preview && ids.length === 1 && data.tasks.length === 1 ? data.tasks[0] : null
   return (
     <ActionMenu label={only ? t('Actions for {tasks}', { tasks: only.title }) : t('Actions for {tasks}', { tasks: tasksWord(n) })} title={only ? only.title : tasksWord(n)}
       header={only && preview ? preview(only) : undefined} groups={groups} open={open} pending={!settled && !data.ready} onOpenChange={onOpenChange}
-      trigger={trigger} triggerClassName={triggerClassName} triggerProps={triggerProps} startPicker={startPicker} width="sm:w-72" anchor={anchor} />
+      trigger={trigger} triggerClassName={triggerClassName} triggerProps={triggerProps} startPicker={startPicker} width="sm:w-72" anchor={anchor} namedByContent={namedByContent} />
   )
 }
 

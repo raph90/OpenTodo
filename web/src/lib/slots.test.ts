@@ -327,6 +327,222 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect((await db.habitInstances.get(id))!.outcome).toBe('open')
     })
 
+    it('an instance moved to a time on the grid leaves its slot, and one Undo puts it back', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const r = await moveInstance(h, '09:00', '11:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+      expect((await db.habitInstances.get(id))!.moved_to).toBe('11:00')
+      await undoBatch(r!.entry!.id)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+      expect((await db.habitInstances.get(id))!.moved_to ?? null).toBeNull()
+    })
+
+    it('an instance dropped out of its slot onto its own time leaves the slot, as one Undo', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const r = await moveInstance(h, '09:00', '09:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+      await undoBatch(r!.entry!.id)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+      // Not in a slot, the same time is no step at all.
+      await takeInstanceOutOfSlot(sid, id)
+      expect(await moveInstance(h, '09:00', '09:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })).toBeNull()
+    })
+
+    it('an instance checked in elsewhere just before a move is written stays checked in and in its slot', async () => {
+      const { moveInstance, checkInInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      for (const to of ['10:00', '09:00']) {
+        // The check-in lands after the move has read the instance, before its transaction.
+        const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
+        let once = true
+        const spy = vi.spyOn(db, 'transaction').mockImplementation((async (...a: unknown[]) => {
+          if (once) { once = false; spy.mockRestore(); await checkInInstance(h, '09:00', false, o) }
+          return real(...a)
+        }) as never)
+        try { expect(await moveInstance(h, '09:00', to, o)).toBeNull() } finally { spy.mockRestore() }
+        expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+        const rec = (await db.habitInstances.where('series_id').equals(h).toArray()).find((x) => x.date === WED && x.time === '09:00')!
+        expect(rec).toMatchObject({ outcome: 'done', moved_to: null })
+        await db.habitInstances.update(rec.id, { outcome: 'open', completed_at: null } as never)
+      }
+    })
+
+    it('a slotted instance moved to a time inside its slot stays in it; outside, it leaves', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      await moveInstance(h, '09:00', '16:30', o)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+      await moveInstance(h, '09:00', '10:00', o)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+    })
+
+    it('a move that takes an instance out while an add to the slot is under way: the add never puts it back', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const c = await createTask({ title: 'C', due: { date: WED } })
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      const sharing = await import('./sharing')
+      const real = sharing.membershipMap
+      let move: Promise<unknown> = Promise.resolve()
+      const lock = await import('./slotLock')
+      const realLock = lock.withSlotLock
+      let lockAsked = () => {}
+      const lockSpy = vi.spyOn(lock, 'withSlotLock').mockImplementation((task) => { const p = realLock(task); lockAsked(); return p })
+      const spy = vi.spyOn(sharing, 'membershipMap').mockImplementationOnce(async () => {
+        // Either it waits for the slot lock the add holds, or (without one) it runs to the end.
+        const asked = new Promise<void>((res) => { lockAsked = res })
+        move = moveInstance(h, '09:00', '10:00', o)
+        await Promise.race([move, asked])
+        return real()
+      })
+      try {
+        await addTaskToSlot(sid, c)
+        await move
+      } finally { spy.mockRestore(); lockSpy.mockRestore() }
+      const ids = (await db.slots.get(sid))!.task_ids!
+      expect(ids).not.toContain(id)
+      expect(ids).toContain(c)
+    })
+
+    it("a move out of a slot whose order another tab stamped later still takes the instance out", async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const later = Date.now() + 60_000
+      const row = (await db.slots.get(sid))!
+      await db.slots.update(sid, { _clock: { ...row._clock, task_ids: { ts: later, device: 'other-tab' } } } as never)
+      await moveInstance(h, '09:00', '10:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+      const now = (await db.slots.get(sid))!
+      expect(now.task_ids).not.toContain(id)
+      expect(now._clock!.task_ids!.ts).toBeGreaterThan(later)
+    })
+
+    it('a move from another device that lands before this one is written stands', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      // The other device's move, as sync writes it: the record, not through this device's slot lock.
+      await moveInstance(h, '09:00', '16:15', o)
+      const synced = (await db.habitInstances.where('series_id').equals(h).toArray()).find((x) => x.date === WED && x.time === '09:00')!
+      await db.habitInstances.update(synced.id, { moved_to: null })
+      const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
+      let once = true
+      const spy = vi.spyOn(db, 'transaction').mockImplementation((async (...a: unknown[]) => {
+        if (once) { once = false; spy.mockRestore(); await db.habitInstances.put(synced) }
+        return real(...a)
+      }) as never)
+      try { expect(await moveInstance(h, '09:00', '11:00', o)).toBeNull() } finally { spy.mockRestore() }
+      const rec = (await db.habitInstances.where('series_id').equals(h).toArray()).find((x) => x.date === WED && x.time === '09:00')!
+      expect(rec.moved_to).toBe('16:15')
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+    })
+
+    it('a drag applies only its own move to the stored order: a reorder synced meanwhile stays', async () => {
+      const { dropInSlot } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      await db.slots.update(sid, { task_ids: ['a', 'b', 'c', 'd'] })
+      const rendered = ['a', 'b', 'c', 'd']
+      await db.slots.update(sid, { task_ids: ['a', 'c', 'b', 'd'] }) // synced from another device
+      await dropInSlot(sid, 'd', 'a', false, rendered)
+      expect((await db.slots.get(sid))!.task_ids).toEqual(['d', 'a', 'c', 'b'])
+      await dropInSlot(sid, 'a', 'b', true, rendered)
+      expect((await db.slots.get(sid))!.task_ids).toEqual(['d', 'c', 'b', 'a'])
+    })
+
+    it('two quick steps down move a task two places, each against the order the last one stored', async () => {
+      const { stepInSlot } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      await db.slots.update(sid, { task_ids: ['a', 'b', 'c'] })
+      await stepInSlot(sid, 'a', 1, ['a', 'b', 'c'])
+      await stepInSlot(sid, 'a', 1, ['a', 'b', 'c'])
+      expect((await db.slots.get(sid))!.task_ids).toEqual(['b', 'c', 'a'])
+    })
+
+    it('on a phone with reminders, an instance moved out of its slot still republishes the reminders after the write', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const publish = await import('./shellPublish')
+      const Dexie = (await import('dexie')).default
+      const at: { inTx: boolean; undo: number }[] = []
+      const spy = vi.spyOn(publish, 'publishReminders').mockImplementation((async () => { at.push({ inTx: !!Dexie.currentTransaction, undo: await db.assistantUndo.count() }) }) as never)
+      const { platform } = await import('./platform')
+      const shellSpy = vi.spyOn(platform, 'shell').mockReturnValue({ bridge: 1, platform: 'ios', app: '1.5.0', capabilities: ['reminders'] } as never)
+      try {
+        const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+        await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+        const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+        await addInstanceToSlot(sid, h, '09:00')
+        const r = await moveInstance(h, '09:00', '11:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+        expect(r?.entry).toBeTruthy()
+        expect((await db.slots.get(sid))!.task_ids).toEqual([])
+        await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+        // Published once the move, the slot edit and the Undo entry have committed, outside the transaction.
+        expect(at.at(-1)).toEqual({ inTx: false, undo: await db.assistantUndo.count() })
+      } finally { shellSpy.mockRestore(); spy.mockRestore() }
+    })
+
+    it('a note synced while one is being saved is never overwritten by its Undo', async () => {
+      const { saveSlotNote } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const Dexie = (await import('dexie')).default
+      const realGet = db.slots.get.bind(db.slots)
+      let reads = 0, synced: Promise<unknown> = Promise.resolve()
+      // The newer note lands as the save reads the clock it records for Undo.
+      const spy = vi.spyOn(db.slots, 'get').mockImplementation((async (...args: Parameters<typeof realGet>) => {
+        const out = await realGet(...args)
+        if (++reads === 2) {
+          synced = Dexie.ignoreTransaction(() => db.slots.update(sid, { note: 'Synced', _clock: { note: { ts: Date.now() + 60_000, device: 'other' } } } as never))
+          if (!Dexie.currentTransaction) await synced
+        }
+        return out
+      }) as never)
+      let r
+      try { r = await saveSlotNote(sid, 'Mine'); await synced } finally { spy.mockRestore() }
+      expect((await db.slots.get(sid))!.note).toBe('Synced')
+      if (r?.entry) await undoBatch(r.entry.id)
+      expect((await db.slots.get(sid))!.note).toBe('Synced')
+    })
+
+    it('a reorder never drops a task a sync adds while it is being written', async () => {
+      const { dropInSlot } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      await db.slots.update(sid, { task_ids: ['a', 'b', 'c'] })
+      const reorder = dropInSlot(sid, 'b', 'a', false, ['a', 'b', 'c'])
+      const synced = db.slots.update(sid, { task_ids: ['a', 'b', 'c', 'd'] })
+      await Promise.all([reorder, synced])
+      expect((await db.slots.get(sid))!.task_ids).toContain('d')
+    })
+
     it('a habit without instances, or a time it does not have, is not slotted', async () => {
       const h = await createTask({ title: 'Read', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
       await updateTask(h, { habit: true })
@@ -336,5 +552,192 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect((await addInstanceToSlot(sid, h, '12:00')).entry).toBeNull()
       expect((await db.slots.get(sid))!.task_ids).toEqual([])
     })
+  })
+})
+
+describe('dropInSlot (fork: slot-dialog)', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+    resetDeviceId()
+  })
+
+  it('moves the dragged id among the shown ones, keeping hidden and newer ones where they stand', async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: ['a', 'hidden', 'b'] })
+    await dropInSlot(id, 'b', 'a', false, ['a', 'b'])
+    expect((await db.slots.get(id))?.task_ids).toEqual(['b', 'hidden', 'a'])
+    // An id added since the dialog drew keeps its place; a drop on one removed since does nothing.
+    await db.slots.update(id, { task_ids: ['b', 'hidden', 'a', 'new'] })
+    await dropInSlot(id, 'a', 'gone', false, ['gone', 'a', 'b'])
+    expect((await db.slots.get(id))?.task_ids).toEqual(['b', 'hidden', 'a', 'new'])
+    await dropInSlot(id, 'a', 'b', false, ['a', 'b'])
+    expect((await db.slots.get(id))?.task_ids).toEqual(['a', 'hidden', 'b', 'new'])
+  })
+
+  it('a note is limited in code points as the server counts them: 4,000 emoji are kept whole, never split in a pair', async () => {
+    const { createSlot, saveSlotNote, clipSlotNote, MAX_SLOT_NOTE } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const full = '🌴'.repeat(MAX_SLOT_NOTE)
+    await saveSlotNote(id, full)
+    expect((await db.slots.get(id))!.note).toBe(full)
+    const over = clipSlotNote(full + '🌴')
+    expect([...over].length).toBe(MAX_SLOT_NOTE)
+    expect(over).toBe(full)
+  })
+
+  it("a note saved after another tab's later-stamped save still lands, stamped after it", async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const later = Date.now() + 60_000
+    const row = (await db.slots.get(id))!
+    await db.slots.update(id, { note: 'From the other tab', _clock: { ...row._clock, note: { ts: later, device: 'other-tab' } } } as never)
+    const r = await saveSlotNote(id, 'Bring the folder')
+    expect((await db.slots.get(id))!.note).toBe('Bring the folder')
+    expect(r.clock!).toBeGreaterThan(later)
+  })
+
+  it("an Undo of a note save stamped ahead of this tab's clock still puts the old note back", async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { undoBatch } = await import('./undo')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await saveSlotNote(id, 'Before')
+    const r = await saveSlotNote(id, 'Bring the folder')
+    // The save's clock is ahead of this tab's (written by another tab whose clock runs ahead).
+    const ahead = { ts: Date.now() + 60_000, device: 'other-tab' }
+    const row = (await db.slots.get(id))!
+    await db.slots.update(id, { _clock: { ...row._clock, note: ahead } } as never)
+    const entry = (await db.assistantUndo.get(r.entry!.id))!
+    await db.assistantUndo.update(entry.id, { clocks: entry.clocks.map((c) => (c.field === 'note' ? { ...c, ...ahead } : c)) })
+    const res = await undoBatch(entry.id)
+    expect(res.skipped).toEqual([])
+    expect((await db.slots.get(id))!.note).toBe('Before')
+    expect((await db.slots.get(id))!._clock!.note!.ts).toBeGreaterThan(ahead.ts)
+  })
+
+  it('a note synced just after an Undo commits is not taken for its own: Redo skips it', async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { undoBatch, redoBatch } = await import('./undo')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const r = await saveSlotNote(id, 'Bring the folder')
+    const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
+    let synced = false
+    // The first transaction Undo opens to write: once it commits, another device's newer note lands.
+    const spy = vi.spyOn(db, 'transaction').mockImplementation(((...args: unknown[]) => {
+      if (synced) return real(...args)
+      synced = true
+      return real(...args).then(async (v) => {
+        const clock = (await db.slots.get(id))!._clock
+        await db.slots.update(id, { note: 'From the phone', _clock: { ...clock, note: { ts: clock!.note!.ts + 1, device: 'phone' } } } as never)
+        return v
+      })
+    }) as never)
+    try { await undoBatch(r.entry!.id) } finally { spy.mockRestore() }
+    expect((await db.slots.get(id))!.note).toBe('From the phone')
+    const res = await redoBatch(r.entry!.id)
+    expect((await db.slots.get(id))!.note).toBe('From the phone')
+    expect(res.skipped.length).toBe(1)
+  })
+
+  it('an Undo of a note save keeps a note synced between its check and its write', async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { undoBatch } = await import('./undo')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const r = await saveSlotNote(id, 'Bring the folder')
+    const clock = (await db.slots.get(id))!._clock
+    const real = db.transaction.bind(db)
+    let synced = false
+    // The first transaction Undo opens to write: just before it, another device's newer note lands.
+    const spy = vi.spyOn(db, 'transaction').mockImplementation(((...args: unknown[]) => {
+      if (!synced) {
+        synced = true
+        return db.slots.update(id, { note: 'From the phone', _clock: { ...clock, note: { ts: clock.note!.ts + 1, device: 'phone' } } } as never)
+          .then(() => (real as (...a: unknown[]) => unknown)(...args))
+      }
+      return (real as (...a: unknown[]) => unknown)(...args)
+    }) as never)
+    let res
+    try { res = await undoBatch(r.entry!.id) } finally { spy.mockRestore() }
+    expect((await db.slots.get(id))!.note).toBe('From the phone')
+    expect(res.skipped.length).toBe(1)
+  })
+
+  it("a reorder after another tab's later-stamped order still lands, stamped after it", async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const later = Date.now() + 60_000
+    const row = (await db.slots.get(id))!
+    await db.slots.update(id, { task_ids: ['a', 'b'], _clock: { ...row._clock, task_ids: { ts: later, device: 'other-tab' } } } as never)
+    await dropInSlot(id, 'b', 'a', false, ['a', 'b'])
+    const now = (await db.slots.get(id))!
+    expect(now.task_ids).toEqual(['b', 'a'])
+    expect(now._clock!.task_ids!.ts).toBeGreaterThan(later)
+  })
+
+  it("an Undo of a reorder while an add has read the list: what it reports is what the list holds", async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
+    const { undoBatch } = await import('./undo')
+    const a = await createTask({ title: 'A', due: { date: '2026-10-14' } })
+    const b = await createTask({ title: 'B', due: { date: '2026-10-14' } })
+    const c = await createTask({ title: 'C', due: { date: '2026-10-14' } })
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [a, b] })
+    const r = await dropInSlot(id, b, a, false, [a, b])
+    const sharing = await import('./sharing')
+    const real = sharing.membershipMap
+    let undo: Promise<{ skipped: string[] }> = Promise.resolve({ skipped: [] })
+    const lock = await import('./slotLock')
+    const realLock = lock.withSlotLock
+    let lockAsked = () => {}
+    const lockSpy = vi.spyOn(lock, 'withSlotLock').mockImplementation((task) => { const p = realLock(task); lockAsked(); return p })
+    const spy = vi.spyOn(sharing, 'membershipMap').mockImplementationOnce(async () => {
+      // Either it waits for the slot lock the add holds, or (without one) it runs to the end.
+      const asked = new Promise<void>((res) => { lockAsked = res })
+      undo = undoBatch(r.entry!.id)
+      await Promise.race([undo, asked])
+      return real()
+    })
+    let res: { skipped: string[] }
+    try {
+      await addTaskToSlot(id, c)
+      res = await undo
+    } finally { spy.mockRestore(); lockSpy.mockRestore() }
+    const ids = (await db.slots.get(id))!.task_ids!
+    expect(ids).toContain(c)
+    // Restored (A before B), or kept as the add left it and named as skipped: never "undone" over a stale list.
+    if (res.skipped.length === 0) expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b))
+    else expect(ids.indexOf(b)).toBeLessThan(ids.indexOf(a))
+  })
+
+  it('a reorder and an add at once both stand: neither writes back the list it read over the other', async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
+    const a = await createTask({ title: 'A', due: { date: '2026-10-14' } })
+    const b = await createTask({ title: 'B', due: { date: '2026-10-14' } })
+    const c = await createTask({ title: 'C', due: { date: '2026-10-14' } })
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [a, b] })
+    // The reorder starts while the add has read the list and has not written it yet.
+    const sharing = await import('./sharing')
+    const real = sharing.membershipMap
+    let drop: Promise<unknown> = Promise.resolve()
+    const lock = await import('./slotLock')
+      const realLock = lock.withSlotLock
+      let lockAsked = () => {}
+      const lockSpy = vi.spyOn(lock, 'withSlotLock').mockImplementation((task) => { const p = realLock(task); lockAsked(); return p })
+      const spy = vi.spyOn(sharing, 'membershipMap').mockImplementationOnce(async () => {
+      // Either it waits for the slot lock the add holds, or (without one) it runs to the end.
+      const asked = new Promise<void>((res) => { lockAsked = res })
+      drop = dropInSlot(id, b, a, false, [a, b])
+      await Promise.race([drop, asked])
+      return real()
+    })
+    try {
+      await addTaskToSlot(id, c)
+      await drop
+    } finally { spy.mockRestore(); lockSpy.mockRestore() }
+    const ids = (await db.slots.get(id))!.task_ids!
+    expect(ids.indexOf(b)).toBeLessThan(ids.indexOf(a))
+    expect(ids).toContain(c)
   })
 })

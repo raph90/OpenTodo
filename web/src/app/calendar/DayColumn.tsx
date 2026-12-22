@@ -31,6 +31,7 @@ import type { Projection } from '../../lib/occurrences'
 import type { DayMeetings } from './meetingCapacity'
 import { formatTime, resizeZone, type Preview } from './grid'
 import { gridHeight, useGridScale } from './gridScale'
+import { useOpenSlotDialog } from './SlotDialogHost'
 
 type DragStart = ReturnType<typeof useCalendarDrag>['start']
 /** The hue of a task under the device's Colour by (calendar-clarity D3). */
@@ -502,6 +503,7 @@ function OverflowStack({ o, day, isToday, taskMap, selectedId, expanded, setExpa
   onDragStart: DragStart
 }) {
   const pxm = useGridScale()
+  const openSlot = useOpenSlotDialog()
   const key = `${day.date}:${o.start}`
   const open = expanded === key
   return (
@@ -534,9 +536,11 @@ function OverflowStack({ o, day, isToday, taskMap, selectedId, expanded, setExpa
             const sv = day.slots.get(id)
             if (sv) {
               return (
-                <li key={id} data-overflow-slot={sv.slot.id} className="flex gap-1 truncate px-1 py-0.5 text-meta">
-                  <span className="text-hint tabular-nums text-muted">{formatTime(sv.start)}</span>
-                  <span className="truncate">{slotName(sv.slot)} · {slotCount(sv)}</span>
+                <li key={id} data-overflow-slot={sv.slot.id}>
+                  <button type="button" disabled={!openSlot} onClick={() => openSlot?.(sv.key)} className="flex w-full gap-1 truncate rounded-chip px-1 py-0.5 text-start text-meta outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus">
+                    <span className="text-hint tabular-nums text-muted">{formatTime(sv.start)}</span>
+                    <span className="truncate">{slotName(sv.slot)} · {slotCount(sv, day.slotHabits.get(sv.key))}</span>
+                  </button>
                 </li>
               )
             }

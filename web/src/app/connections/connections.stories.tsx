@@ -41,7 +41,7 @@ function Scene({ items, pairs, centre }: { items: GraphItem[]; pairs: [string, s
             <ConnectionsGraph layout={picture} label={label} moved={false} focusKey={null} onFocused={() => {}} onCentre={() => {}} onOpen={() => {}} />
           </div>
         )
-        : <ConnectionsList focus={false} onFocused={() => {}} onCentre={() => {}} onClose={() => {}} links={refsOf(n.ring1.slice(0, Math.ceil(n.ring1.length / 2)))} from={refsOf(n.ring1.slice(Math.ceil(n.ring1.length / 2)))} />}
+        : <ConnectionsList focus={false} onFocused={() => {}} onCentre={() => {}} onOpen={() => {}} links={refsOf(n.ring1.slice(0, Math.ceil(n.ring1.length / 2)))} from={refsOf(n.ring1.slice(Math.ceil(n.ring1.length / 2)))} />}
     </ConnectionsFrame>
   )
 }
@@ -94,7 +94,7 @@ function ListScene() {
   const [view, setView] = useState<View>('list')
   return (
     <ConnectionsFrame kind="note" title="Trip to Lisbon" label={t('Connections of {title}', { title: 'Trip to Lisbon' })} view={view} onView={setView} onClose={() => {}}>
-      <ConnectionsList focus={false} onFocused={() => {}} onCentre={() => {}} onClose={() => {}}
+      <ConnectionsList focus={false} onFocused={() => {}} onCentre={() => {}} onOpen={() => {}}
         links={[ref('task', 'ferry', 'Book the ferry to Cacilhas', 'Next: ', 'Book the ferry to Cacilhas', ' before Friday.'), ref('task', 'tickets', 'Buy museum tickets', '', 'Buy museum tickets', ' for the Gulbenkian')]}
         from={[ref('note', 'packing', 'Packing list', 'For the ', 'Trip to Lisbon', ': light jacket, sandals.'), ref('project', 'holidays', 'Holidays', 'This year: ', 'Trip to Lisbon', ' in May.')]} />
     </ConnectionsFrame>

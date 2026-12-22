@@ -9,6 +9,7 @@ import { ACTIVITY_CHECK_IN } from './habits'
 import { activityRestore } from './habitAmounts'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
+import { withSlotLock } from './slotLock'
 import { withTallyLock } from './tallyLock'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
@@ -18,6 +19,7 @@ import { withSectorClears } from './sectorWrites'
 import type { ProposedChange } from './assistantTypes'
 import type { Entity } from './types'
 import { occurrenceId, uuid } from './ids'
+import { hlcSeed } from './hlc'
 
 export const UNDO_KEEP = 20
 
@@ -31,11 +33,13 @@ export interface BatchOptions {
   label?: string
   /** `assistant` writes with device assistant:<device-id>. */
   origin?: 'assistant'
+  /** The caller publishes the phone's reminders itself once its own transaction commits (no native call inside it). */
+  publishLater?: boolean
 }
 
 // Replace notifications before suspension during the publisher's debounce.
 // Undo of a new instance writes only its deletion. The publisher retries failures.
-async function refreshHabitReminders(batch: Change[]) {
+export async function refreshHabitReminders(batch: Change[]) {
   if (!has('reminders')) return
   if (batch.some((c) => c.entity === 'habit_instance' || (c.entity === 'task' && 'skipped' in c.patch))) {
     await import('./shellPublish').then((m) => m.publishReminders()).catch(() => undefined)
@@ -108,7 +112,7 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   const held = inboxShown() ? await holdScheduled(changes, await deviceFor()) : null
   const creates = opts.source === 'assistant' ? changes.filter((c) => c.create) : undefined
   await mutateMany(batch, { origin: opts.origin, linksPlanned: true, creates })
-  await refreshHabitReminders(batch)
+  if (!opts.publishLater) await refreshHabitReminders(batch)
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
@@ -501,6 +505,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     set.add(stamp(ck))
   }
   const sharedDays = new Set<string>()
+  // The clock each reverted field held when it was checked: checked again where the reversal is written.
+  const checked = new Map<string, string>()
   const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
   const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
   // Only additions own a contribution. A correction changes its count and undoes normally.
@@ -626,6 +632,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
           skippedHere = true
           continue
         }
+        checked.set(clockKey(inv.entity, inv.entityId, f), stamp(ck))
         // Undo the direct edit before the advance; Redo in reverse order.
         // Keep both steps for peers, but write only the final value.
         if (other && !!inv.direct === !!entry.undone_at) {
@@ -669,18 +676,45 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const [series, record] = await db.tasks.bulkGet([t.series_id, day])
       if (series) revive.patch.activity_restore = activityRestore(series, record, batch)
     }
-    await mutateMany(batch, assistant ? { origin: 'assistant', restore: true } : { restore: true })
-    await refreshHabitReminders(batch)
+    // Checked again in the transaction that writes it: a field a sync changed since its check (a newer
+    // note, a newer order) keeps that value, and is named as skipped.
     const fresh = new Map<string, FieldClock>()
-    for (const c of back) {
-      const r = (await tableOf(c.entity as Entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
-      for (const f of Object.keys(c.patch)) {
-        const ck = r?._clock?.[f]
-        if (!ck) continue
-        clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device, ...(c.direct ? { direct: true } : {}) })
-        fresh.set(clockKey(c.entity, c.entityId, f), ck)
+    batch = await db.transaction('rw', db.tables, async () => {
+      const kept: Change[] = []
+      for (const c of batch) {
+        const row = (await tableOf(c.entity).get(c.entityId)) as (Record<string, unknown> & { _clock?: Record<string, FieldClock> }) | undefined
+        const moved = Object.keys(c.patch).filter((f) => {
+          const was = checked.get(clockKey(c.entity, c.entityId, f))
+          const ck = row?._clock?.[f]
+          return was !== undefined && (!ck || stamp(ck) !== was)
+        })
+        if (moved.length) {
+          skipped.push(String(row?.title ?? row?.name ?? `a ${c.entity}`))
+          // Every entry of the row (a direct edit and its advance can both hold the field).
+          for (const b of back) if (b.entity === c.entity && b.entityId === c.entityId) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !moved.includes(f)))
+        }
+        const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !moved.includes(f)))
+        // Stamped after what it reverts, whatever this tab's clock has seen (another tab's clock ahead).
+        for (const f of Object.keys(patch)) hlcSeed(row?._clock?.[f]?.ts ?? 0)
+        if (Object.keys(patch).length) kept.push({ ...c, patch })
       }
-    }
+      if (kept.length) await mutateMany(kept, assistant ? { origin: 'assistant', restore: true } : { restore: true })
+      back = back.filter((b) => Object.keys(b.patch).length > 0)
+      // The clocks this reversal wrote, read before the transaction ends: a sync just after it is never
+      // taken for this reversal's own (Redo skips it instead).
+      for (const c of back) {
+        const r = (await tableOf(c.entity as Entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
+        for (const f of Object.keys(c.patch)) {
+          const ck = r?._clock?.[f]
+          if (!ck) continue
+          clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device, ...(c.direct ? { direct: true } : {}) })
+          fresh.set(clockKey(c.entity, c.entityId, f), ck)
+        }
+      }
+      return kept
+    })
+    // Published after the write commits.
+    await refreshHabitReminders(batch)
     // The opposite direction, stored for the next reversal, expects each field at the clock
     // this reversal just set: that is its pre-batch clock.
     for (const b of back) {
@@ -710,9 +744,11 @@ async function runsAnother(entry: Record<string, unknown>): Promise<boolean> {
 let chain: Promise<unknown> = Promise.resolve()
 function serialize<T>(fn: () => Promise<T>): Promise<T> {
   // A reversal may write a tally: it takes the tally lock too, so a log in between
-  // cannot write back a count read before it (PR #80 review). Logs never wait on
-  // this queue, so the two locks are always taken in this order.
-  const locked = () => withTallyLock(fn)
+  // cannot write back a count read before it (PR #80 review). It may write a slot's list:
+  // it takes the slot lock first, so an add that read the list cannot write it back over
+  // the reversal (fork: slot-dialog). Logs and slot edits never wait on this queue, and no
+  // slot edit takes the tally lock, so the locks are always taken in this order: slot, tally.
+  const locked = () => withSlotLock(() => withTallyLock(fn))
   const run = chain.then(locked, locked)
   chain = run.catch(() => undefined)
   return run

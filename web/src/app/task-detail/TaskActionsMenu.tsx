@@ -21,6 +21,7 @@ import { openConnections, useConnected } from '../signals'
 import type { TaskDetailModel } from './useTaskDetail'
 import type { TaskPathCrumb } from './TaskPath'
 import { duplicateTask } from '../../lib/duplicate'
+import { useDetailScope } from './detailScope'
 
 /**
  * The phone page's stepping (phone-calm D2): the place in the list and the two steps, and whether this
@@ -28,9 +29,10 @@ import { duplicateTask } from '../../lib/duplicate'
  */
 export interface TaskMenuStep { position: string; hasPrev: boolean; hasNext: boolean; onStep: (step: 1 | -1) => void; arrows: boolean; onArrows: (on: boolean) => void }
 
-export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }: {
-  m: TaskDetailModel; page: boolean; readOnly: boolean; onOpen?: (id: string) => void; step?: TaskMenuStep; projectLink?: TaskPathCrumb
+export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink, onLeave = (go) => go() }: {
+  m: TaskDetailModel; page: boolean; readOnly: boolean; onOpen?: (id: string) => void; step?: TaskMenuStep; projectLink?: TaskPathCrumb; onLeave?: (go: () => void) => void
 }) {
+  const scope = useDetailScope()
   const { task, parent, series } = m
   const connected = useConnected('task', task?.id)
   const habits = useHabitsEnabled()
@@ -46,9 +48,9 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }
       {step && <MenuItem label={t('Arrows in the bar')} checked={step.arrows} description={step.arrows ? step.position : undefined} onSelect={() => step.onArrows(!step.arrows)} data-task-bar-arrows />}
       <MenuItem label={t('Copy link')} icon="link" onSelect={m.copyLink} />
       <MenuItem label={t('Help')} icon="circle-help" description={t('The guide to the task page')} onSelect={() => openHelp('task-panel')} />
-      {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => navigate({ view: 'task', id: task.id })} />}
+      {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => onLeave(() => navigate({ view: 'task', id: task.id }))} />}
       {/* What links with the task (notes-graph D3), offered while something does. */}
-      {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id)} data-show-connections />}
+      {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id, onLeave)} data-show-connections />}
       {projectLink && <MenuItem label={t('Open project')} icon="folder" description={projectLink.label} onSelect={() => {
         // Let the menu release its history marker before Back reads the task's entry.
         requestAnimationFrame(() => {
@@ -62,7 +64,7 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }
       <MenuItem label={t('Version history')} icon="history" onSelect={() => requestAnimationFrame(() => showTaskDialog(task.id, 'history'))} data-open-history />
       {tracking && <MenuItem label={t('Time entries')} icon="timer" onSelect={() => requestAnimationFrame(() => showTaskDialog(task.id, 'time'))} data-open-time />}
       {!readOnly && <TrackMenuItem task={task} />}
-      {!readOnly && !done && !task.deleted_at && <MenuItem label={t('Focus on this task')} icon="clock" description={t('One task, a timer, a break when you need one')} onSelect={() => act(startFocusOn(task.id))} />}
+      {!readOnly && !done && !task.deleted_at && <MenuItem label={t('Focus on this task')} icon="clock" description={t('One task, a timer, a break when you need one')} onSelect={() => onLeave(() => act(startFocusOn(task.id)))} />}
       {/* Today's focus is personal (phone-touch-focus): viewers too. */}
       <FocusMenuItem task={task} />
       {m.canPublish && <MenuItem label={m.pageStatus ? t('Task page…') : t('Publish task page…')} icon="globe"
@@ -74,8 +76,8 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink }
       )}
       {!readOnly && <MenuItem label={t('Duplicate')} icon="copy" shortcut={keysOf('list.duplicate')} onSelect={() => void duplicateTask(task.id).then((id) => onOpen?.(id))} />}
       {/* The phone page's Attach chip holds both (phone-ease D6). */}
-      {!readOnly && !step && <MenuItem label={t('Attach')} icon="paperclip" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(task.id)} />}
-      {!readOnly && !step && <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(task.id, 'link')} />}
+      {!readOnly && !step && <MenuItem label={t('Attach')} icon="paperclip" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(task.id, 'files', scope)} />}
+      {!readOnly && !step && <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(task.id, 'link', scope)} />}
       {/* The origin's Remove lives here; its row opens the source (task-panel-facets). */}
       {!readOnly && task.origin && <MenuItem label={t('Remove origin')} icon="x" onSelect={() => act(originRemovedUndoable(task.id))} />}
       {/* The assistant's skills on this task (assistant-skills, assistant-in-context), while it is available. */}

@@ -6,6 +6,7 @@ import { forgetActivity, markLongPull, withDeferredActivity } from './activity'
 import { api, ApiError } from './api'
 import { writesOwnRow } from './authored'
 import { isTransientNetworkError, RequestTimeoutError } from './http'
+import { isEnvelope } from './crypto'
 import { bumpLocalEpoch, db, entityTables, getMeta, localEpoch, setMeta, tableOf, type OutboxOp } from './db'
 import { ensureFeedBaselines } from './feed'
 import { CLOCK_OFFSET_META, hlcObserveServerTime, hlcOffset } from './hlc'
@@ -24,7 +25,7 @@ import { refreshEvents } from './calendarFeeds'
 import { ENTITIES, type Clock, type Op, type RowEncryption, type SyncResponse, type SyncState } from './types'
 import { isEnabled, loadEncryptionState, refreshFromServer, syncBlocked } from './e2ee'
 import { HELD_RETRY_MS, heldCount, holdOps, limitMessage, UNKNOWN_FIELD_REASON, requeueHeld, splitRejected } from './limits'
-import { catchUpEncryption, decryptIncoming, holdSealedIncoming, LockedError, markSent, normalizeOnSight, prepareOutgoing, reconcileMode, runMigration } from './e2eeSync'
+import { catchUpEncryption, decryptIncoming, holdSealedIncoming, LockedError, markSent, normalizeOnSight, prepareOutgoing, reconcileMode, runMigration, repairLateFields } from './e2eeSync'
 import { t } from './i18n'
 import { uuid } from './ids'
 import { onTestTeardown } from './testTeardown'
@@ -631,9 +632,12 @@ export async function reseedAfterRestore(generation: string): Promise<number> {
   // clear resets the marker and the generation, so no reseed runs after it.
   const owner = ((await db.meta.get('userId'))?.value ?? null) as string | null
   if (syncAccount !== null && owner !== syncAccount) throw new AccountMismatchError()
+  // What an older app cached sealed as text is read first (fork: slot-dialog): otherwise the re-seed would
+  // queue that ciphertext as the note, and the upload would seal it again as if it were the text.
+  await repairLateFields()
   let emitted = 0
   await db.transaction('rw', [...entityTables(), db.outbox, db.meta], async () => {
-    let chunk: Op[] = []
+    let chunk: OutboxOp[] = []
     const flush = async () => {
       if (chunk.length === 0) return
       await db.outbox.bulkAdd(chunk)
@@ -660,7 +664,9 @@ export async function reseedAfterRestore(generation: string): Promise<number> {
           if (field.startsWith('reactions.') && field !== `reactions.${me}`) continue
           // uploaded_at is the server's word (attachments D3); a device never sends it.
           if (entity === 'attachment' && field === 'uploaded_at') continue
-          chunk.push({ id: uuid(), entity, entityId: row.id as string, field, value: raw[field] ?? value, ts: c.ts, device: c.device })
+          // Text that looks like an envelope is marked as text: the upload seals it, never takes it for ciphertext.
+          const text = !(field in raw) && isEnvelope(value) ? { text: true as const } : {}
+          chunk.push({ id: uuid(), entity, entityId: row.id as string, field, value: raw[field] ?? value, ts: c.ts, device: c.device, ...text })
           if (chunk.length >= RESEED_CHUNK) await flush()
         }
       }

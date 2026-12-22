@@ -131,7 +131,7 @@ describe('labels and tracked time', () => {
     await waitFor(() => lineText(container, 'how').includes('tracked'), 'the tracked part')
     expect(lineText(container, 'how')).toMatch(/P2\s*·\s*2h\s*·\s*35m tracked/)
     const asked: string[] = []
-    const stop = onTaskDialog((task, dialog) => asked.push(`${task}:${dialog}`))
+    const stop = onTaskDialog((task, dialog) => { asked.push(`${task}:${dialog}`); return true })
     await click(valueButton('tracked'))
     stop()
     expect(asked).toEqual([`${id}:time`])

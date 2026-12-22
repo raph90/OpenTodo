@@ -13,6 +13,12 @@ export interface OutboxOp extends Op {
    * content that may only leave this device sealed. Local only, never sent.
    */
   seal?: true
+  /**
+   * Queued by this version with a value that is the person's text, though it looks like an envelope (a
+   * restore's re-seed of a decoded note, fork: slot-dialog): sealed as text, never sent as ciphertext.
+   * Local only, never sent. An op without it at another device's clock may be ciphertext an older app queued.
+   */
+  text?: true
 }
 
 /**
@@ -289,6 +295,9 @@ class OpenTodoDB extends Dexie {
     this.version(39).stores({ measures: 'id, position', goalMetricEntries: 'id, goal_id, date, measure_id' }) // v39 (measures): the synced `measure` entity; readings by measure.
     this.version(40).stores({ effects: 'id, source_id, target_id' }) // v40 (activities): what logging an activity moves.
     this.version(41).stores({ stats: 'id, position' }) // v41 (stats): what to maintain.
+    // v42 (slot-dialog): no new store. Slot notes are content now, sealed at upload; an older tab, which
+    // would upload them as plaintext, closes its connection on this upgrade (watchVersionChange).
+    this.version(42).stores({})
   }
 }
 

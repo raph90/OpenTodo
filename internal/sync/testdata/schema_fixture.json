@@ -328,6 +328,7 @@
       "date",
       "deleted_at",
       "minutes",
+      "note",
       "start",
       "task_ids",
       "title"
@@ -656,6 +657,7 @@
       "name"
     ],
     "slot": [
+      "note",
       "title"
     ],
     "stat": [

@@ -30,6 +30,7 @@ import { t } from '../../lib/i18n'
 import { messageOf } from '../../lib/errorText'
 import { useAction } from '../../lib/useAction'
 import { useResetOnChange } from '../../lib/useResetOnChange'
+import { useDetailScope } from './detailScope'
 
 /** One empty list for comments without files, so their live query is not restarted on every render. */
 const NO_ATTACHMENTS: Attachment[] = []
@@ -144,6 +145,8 @@ export const CommentsView = forwardRef<HTMLElement | null, CommentsViewProps>(fu
   const focusComposer = () => requestAnimationFrame(() => (typeof composerRef === 'object' ? composerRef?.current : null)?.focus())
   useEffect(() => { if (expand) { setOpen(true); focusComposer() } }, [expand]) // eslint-disable-line react-hooks/exhaustive-deps -- reacts to the request only
   const resting = !!composerHost && !open && !replyTarget
+  // One id per mounted composer: the slot dialog's task can sit beside the panel's (fork: slot-dialog).
+  const composerId = useDetailScope() === 'slot' ? 'slot-comment-composer' : 'comment-composer'
 
   const startReply = (id: string) => {
     setOpen(true)
@@ -262,7 +265,7 @@ export const CommentsView = forwardRef<HTMLElement | null, CommentsViewProps>(fu
           <IconButton icon="x" size="sm" label={t('Cancel reply')} onClick={() => setReplyTo(null)} />
         </div>
       )}
-      <Composer ref={composerRef} id="comment-composer" rich={richComposer} draftTaskId={taskId} members={members} me={me}
+      <Composer ref={composerRef} id={composerId} rich={richComposer} draftTaskId={taskId} members={members} me={me}
         submitLabel={toRequester ? t('Send to the requester') : replyTarget ? t('Reply') : t('Comment')}
         label={toRequester ? t('Write to the requester') : request ? t('Write an internal note') : replyTarget ? t('Write a reply') : t('Write a comment')} attach={canAttach}
         taskId={taskId} onSubmit={(body, mentions, files, extras) => onCreate(body, mentions, replyTarget?.id ?? null, files, toRequester ? { ...extras, public: true } : extras)

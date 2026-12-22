@@ -12,6 +12,8 @@ import type { CalendarShow } from '../../lib/calendarShow'
 import type { Due, Task } from '../../lib/types'
 import type { DropTarget } from '../calendarDrag'
 import { newSlotOn, runSlot } from './slotActions'
+import { instanceId } from '../../lib/habitInstances'
+import type { Projection } from '../../lib/occurrences'
 
 /**
  * The shown days' slots by date, and today's slot intervals for re-planning. `show` (the Show
@@ -39,7 +41,10 @@ export function withSlotLoad(days: DayData[], all: ReadonlyMap<string, SlotView[
   return days.map((d) => {
     const views = all.get(d.date) ?? []
     // A habit drawn as a block only because slots are hidden is still inside its slot's time.
-    const slotHeld = new Set([...d.projected].filter(([, x]) => x.projection.habit && views.some((v) => x.block.start >= v.start && x.block.start < v.end)).map(([id]) => id))
+    // As the drawn slots take them (calendarDays): an instance put in a slot is its slot's whatever its time.
+    const listed = new Set(views.flatMap((v) => v.instanceIds))
+    const inSlot = (p: Projection, start: number) => (p.instance && listed.has(instanceId(p.instance.seriesId, p.instance.date, p.instance.time))) || views.some((v) => start >= v.start && start < v.end)
+    const slotHeld = new Set([...d.projected].filter(([, x]) => x.projection.habit && inSlot(x.projection, x.block.start)).map(([id]) => id))
     return { ...d, slotLoad: slotCapacity(views), slotHeld }
   })
 }

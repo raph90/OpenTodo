@@ -21,7 +21,7 @@ var ContentFields = map[string][]string{
 	"time_entry":        {"note"},
 	"rule":              {"name"},
 	"frame":             {"title"},
-	"slot":              {"title"},
+	"slot":              {"title", "note"},
 	"place":             {"name", "address", "geo"},
 	"user_prefs":        {"priority_name_1", "priority_name_2", "priority_name_3", "priority_name_4", "app_link_schemes", "quick_queries", "billing_snippets"},
 	"objective":         {"title"},

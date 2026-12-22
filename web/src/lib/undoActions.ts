@@ -10,7 +10,7 @@ import { formatDate, logicalToday } from './dates'
 import { planSkip, seriesRule } from './recurring'
 import { duePatch, refusedSeries, seriesDateRefusal, withNotMoved } from './seriesDates'
 import { lineageRows } from './lineageRows'
-import { editRedirected, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, pastScopeActive, planProject, planRecurrence, planReminders, planTask, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, withStartTime, type Change } from './ops'
+import { editRedirected, editScopesHeld, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, pastScopeActive, planProject, planRecurrence, planReminders, planTask, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, withStartTime, type Change } from './ops'
 import type { ReminderPhrase } from './nlp'
 import { assignableIn, currentUserId, memberName, membershipMap } from './sharing'
 import type { FilterContext } from './filter'
@@ -116,8 +116,8 @@ function changedFields<T extends Partial<Task>>(task: Task, patch: T): T {
 }
 
 /** Whether the series edit `patch` (as updateTask writes it) also writes past records under Also past ones. */
-async function reachesPast(task: Task, patch: Record<string, unknown>): Promise<boolean> {
-  if (!pastScopeActive(task.id)) return false
+async function reachesPast(task: Task, patch: Record<string, unknown>, held: boolean): Promise<boolean> {
+  if (!pastScopeActive(task.id, held)) return false
   const [{ planPast }, { lineageRows }] = await Promise.all([import('./seriesPast'), import('./lineageRows')])
   return planPast(task, patch, await lineageRows(task.id)).length > 0
 }
@@ -130,12 +130,12 @@ async function reachesPast(task: Task, patch: Record<string, unknown>): Promise<
  * splits the series and has no Undo) and an Also past ones edit that writes past records (which
  * records its own step) go through updateTask as before.
  */
-async function seriesEditUndoable(id: string, patch: Partial<Task>, label: string): Promise<UndoableResult> {
+async function seriesEditUndoable(id: string, patch: Partial<Task>, label: string, held: boolean): Promise<UndoableResult> {
   const none = { entry: null, label: '' }
   const task = await db.tasks.get(id)
-  const planned = task && !editRedirected(id) ? await planTaskEdit(id, patch) : null
-  if (!task || !planned || await reachesPast(task, planned[0].patch)) {
-    await updateTask(id, patch)
+  const planned = task && !editRedirected(id, held) ? await planTaskEdit(id, patch) : null
+  if (!task || !planned || await reachesPast(task, planned[0].patch, held)) {
+    await updateTask(id, patch, { heldScopes: held })
     return none
   }
   const changed = changedFields(task, patch)
@@ -151,11 +151,12 @@ async function seriesEditUndoable(id: string, patch: Partial<Task>, label: strin
  * rule that Also past ones writes to past records, go through setRecurrence as before.
  */
 export async function recurrenceUndoable(id: string, input: string | null, opts: { today?: string } = {}): ReturnType<typeof setRecurrence> {
+  const held = editScopesHeld()
   const task = await db.tasks.get(id)
-  if (!task || editRedirected(id)) return setRecurrence(id, input, opts)
+  if (!task || editRedirected(id, held)) return setRecurrence(id, input, { ...opts, heldScopes: held })
   const plan = planRecurrence(task, input, opts)
   if (!plan.ok) return plan
-  if (plan.patch && plan.rule !== null && await reachesPast(task, plan.patch)) return setRecurrence(id, input, opts)
+  if (plan.patch && plan.rule !== null && await reachesPast(task, plan.patch, held)) return setRecurrence(id, input, { ...opts, heldScopes: held })
   if (plan.patch) await apply([{ entity: 'task', entityId: id, patch: plan.patch }], t('Task updated'))
   return { ok: true, rule: plan.rule }
 }
@@ -166,13 +167,17 @@ export async function recurrenceUndoable(id: string, input: string | null, opts:
  * already at that value is left out and nothing at all records nothing. A repeating task's edit
  * carries to its series as one step (seriesEditUndoable).
  */
-async function plainEditUndoable(id: string, patch: Partial<Task>, label: string): Promise<UndoableResult> {
+/**
+ * `held`: whether the panel's edit scopes were held as the edit began (fork: slot-dialog), read by
+ * each entry point before its first await, so closing the slot dialog while it saves changes nothing.
+ */
+async function plainEditUndoable(id: string, patch: Partial<Task>, label: string, held = editScopesHeld()): Promise<UndoableResult> {
   const task = await db.tasks.get(id)
   if (!task) {
-    await updateTask(id, patch)
+    await updateTask(id, patch, { heldScopes: held })
     return { entry: null, label: '' }
   }
-  if (task.recurrence) return seriesEditUndoable(id, patch, label)
+  if (task.recurrence) return seriesEditUndoable(id, patch, label, held)
   const changed = changedFields(task, patch)
   if (!Object.keys(changed).length) return { entry: null, label: '' }
   return apply([{ entity: 'task', entityId: id, patch: changed }], label)
@@ -207,9 +212,10 @@ export async function originsRemovedUndoable(ids: readonly string[]): Promise<Un
  * (seriesEditUndoable).
  */
 export async function calendarEditUndoable(id: string, patch: Partial<Task>): Promise<UndoableResult> {
+  const held = editScopesHeld()
   const task = await db.tasks.get(id)
   if (!task) {
-    await updateTask(id, patch)
+    await updateTask(id, patch, { heldScopes: held })
     return { entry: null, label: '' }
   }
   const changed = changedFields(task, patch)
@@ -218,7 +224,7 @@ export async function calendarEditUndoable(id: string, patch: Partial<Task>): Pr
   const label = Object.keys(changed).length === 1 && minutes !== undefined
     ? (minutes ? t('Estimate {to} min', { to: String(minutes) }) : t('Estimate removed'))
     : t('Rescheduled')
-  if (task.recurrence) return seriesEditUndoable(id, patch, label)
+  if (task.recurrence) return seriesEditUndoable(id, patch, label, held)
   if (!Object.keys(changed).length) return { entry: null, label: '' }
   if (changed.due && !('start' in patch) && task.start === 'someday') changed.start = null
   return apply([{ entity: 'task', entityId: id, patch: withStartTime(task, changed) }], label)
@@ -228,8 +234,9 @@ export async function calendarEditUndoable(id: string, patch: Partial<Task>): Pr
 export async function titleUndoable(id: string, title: string): Promise<UndoableResult> {
   // Each title clipped to 50 characters, as the assistant names the same change.
   const clip = (s: string) => (s.length > 50 ? s.slice(0, 49) + '…' : s)
+  const held = editScopesHeld()
   const from = (await db.tasks.get(id))?.title ?? ''
-  return plainEditUndoable(id, { title }, t('Renamed “{from}” → “{to}”', { from: clip(from), to: clip(title) }))
+  return plainEditUndoable(id, { title }, t('Renamed “{from}” → “{to}”', { from: clip(from), to: clip(title) }), held)
 }
 
 /**
@@ -312,11 +319,12 @@ export function estimateUndoable(id: string, minutes: number | null): Promise<Un
  * A repeating task is written as before, through updateTask.
  */
 export async function priorityUndoable(id: string, priority: Task['priority']): Promise<void> {
+  const held = editScopesHeld()
   const task = await db.tasks.get(id)
   if (!task) return
   // A series' edit carries to its open records and follows the panel's scope (undo-series-edits).
   if (task.recurrence) {
-    await seriesEditUndoable(id, { priority }, bulkLabel({ kind: 'priority', priority }, 1))
+    await seriesEditUndoable(id, { priority }, bulkLabel({ kind: 'priority', priority }, 1), held)
     return
   }
   // The one row, not readTicked's whole table: a key press stays cheap on a large account.
@@ -334,7 +342,10 @@ export function deadlineUndoable(id: string, deadline: string | null): Promise<U
  * change undo-assignee). The step is named with the member's name, or "you" for the person.
  */
 export async function assigneeUndoable(id: string, assignee: string | null): Promise<UndoableResult> {
-  return plainEditUndoable(id, { assignee_id: assignee }, await assigneeLabel(assignee, await membershipMap()))
+  // The scope is captured before the first await; the label is awaited here, so a failed lookup rejects this promise.
+  const held = editScopesHeld()
+  const label = await assigneeLabel(assignee, await membershipMap())
+  return plainEditUndoable(id, { assignee_id: assignee }, label, held)
 }
 
 async function assigneeLabel(assignee: string | null, memberships: Map<string, Membership>): Promise<string> {
@@ -799,13 +810,14 @@ export async function requestStatusUndoable(ids: readonly string[], status: Requ
  * so the change carries to its series and follows the panel's scope.
  */
 export async function eveningUndoable(id: string, evening: boolean): Promise<void> {
+  const held = editScopesHeld()
   const part: DayPart | null = evening ? 'evening' : null
   const fields = dayPartFields(part)
   const task = await db.tasks.get(id)
   if (!task) return
   const same = dayPartOf(task) === part && (task.day_part ?? null) === fields.day_part
   if (task.recurrence) {
-    await seriesEditUndoable(id, fields, movedTo(part))
+    await seriesEditUndoable(id, fields, movedTo(part), held)
     return
   }
   if (same) return

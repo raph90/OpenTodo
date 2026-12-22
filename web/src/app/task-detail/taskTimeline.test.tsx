@@ -272,6 +272,43 @@ describe('Shift+C', () => {
     await v.unmount()
   })
 
+  it("in the slot dialog's embedded detail (a modal), Shift+C focuses that detail's composer; in its text fields it is text", async () => {
+    const { DetailScope } = await import('./detailScope')
+    const id = await createTask({ title: 'A' })
+    const task = await load(id)
+    const v = await render(
+      <>
+      <section data-panel-copy><TaskTimeline task={task} userId="me" readOnly={false} /></section>
+      <div role="dialog" aria-modal="true" data-slot-dialog="s1">
+        <textarea data-slot-note />
+        <div data-slot-dialog-task>
+          <DetailScope value={{ name: 'slot', leave: (go) => go() }}><button type="button" data-inside>Title</button><TaskTimeline task={task} userId="me" readOnly={false} /></DetailScope>
+        </div>
+      </div>
+      </>,
+    )
+    await waitFor(() => v.container.querySelectorAll('[data-timeline-bar]').length === 2, 'both timelines')
+    const note = v.container.querySelector<HTMLTextAreaElement>('[data-slot-note]')!
+    note.focus()
+    await key(note, 'C', { shiftKey: true })
+    expect(document.activeElement).toBe(note)
+    const inside = v.container.querySelector<HTMLElement>('[data-inside]')!
+    // With Single-key shortcuts off it is no shortcut there either.
+    const { setSingleKeys } = await import('../shortcuts/singleKeys')
+    setSingleKeys(false)
+    try {
+      inside.focus()
+      await key(inside, 'C', { shiftKey: true })
+      expect(document.activeElement).toBe(inside)
+    } finally { setSingleKeys(true) }
+    await key(inside, 'C', { shiftKey: true })
+    // The panel's copy of the task is open beside it: each composer has its own id, and the slot's is focused.
+    await waitFor(() => document.activeElement?.id === 'slot-comment-composer' && !!document.activeElement.closest('[data-slot-dialog-task]'), 'the composer focused')
+    const ids = [...document.querySelectorAll('[id$="comment-composer"]')].map((el) => el.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    await v.unmount()
+  })
+
   it('Shortcut to the composer: Version history open, Shift+C closes it and focuses the composer', async () => {
     const id = await createTask({ title: 'A' })
     const v = await render(<TaskTimeline task={await load(id)} userId="me" readOnly={false} />)

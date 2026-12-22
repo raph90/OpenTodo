@@ -16,6 +16,7 @@ import { taskOpening } from './taskOpenHooks'
 import { resettable } from '../lib/moduleState'
 import { captureFocus } from '../ui'
 import { readString, writeString } from '../lib/deviceStorage'
+import { useDetailScope } from './task-detail/detailScope'
 
 export type PanelOccupant =
   | { kind: 'task'; id: string; path: string }
@@ -324,7 +325,9 @@ export function watchPanelTaskId(fn: (id: string | null, was: string | null) => 
 
 /** The projected date the task `id` was opened from, if it was opened from a projection. */
 export function usePanelProjection(id: string | undefined): string | null {
-  return useSyncExternalStore(subscribe, () => (id && projection?.id === id ? projection.date : null), () => null)
+  // A detail embedded elsewhere (the slot dialog) shows the task itself, never the panel's occurrence.
+  const own = useDetailScope() === 'panel'
+  return useSyncExternalStore(subscribe, () => (own && id && projection?.id === id ? projection.date : null), () => null)
 }
 
 /** The split page's empty pane, following `setTaskSplit`. */

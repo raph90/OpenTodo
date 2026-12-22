@@ -7,6 +7,7 @@ import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import { SLOT_DEFAULTS } from '../../lib/ops'
 import { deleteSlot, editSlot, slotCount, slotName, takeOutOfSlot, type SlotView } from '../../lib/slots'
+import type { SlotHabit } from '../../lib/calendarDays'
 import { Button, Icon, Input } from '../../ui'
 import { act } from '../actionError'
 import { WorkspaceColours } from '../NewWorkspaceDialog'
@@ -16,7 +17,7 @@ import { runSlot } from './slotActions'
 import { composing } from '../../lib/composeKey'
 
 /** The slot's popover: its title (editable), time, the full checklist, colour and Delete. */
-export function SlotDetails({ view, editTitle = false, onOpenTask, onDone }: { view: SlotView; editTitle?: boolean; onOpenTask: (id: string) => void; onDone: () => void }) {
+export function SlotDetails({ view, habits, editTitle = false, onOpenTask, onDone, onOpenSlot }: { view: SlotView; habits?: readonly SlotHabit[]; editTitle?: boolean; onOpenTask: (id: string) => void; onDone: () => void; onOpenSlot?: () => void }) {
   const [title, setTitle] = useState(view.slot.title)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -29,7 +30,8 @@ export function SlotDetails({ view, editTitle = false, onOpenTask, onDone }: { v
       <div className="space-y-1">
         <Input ref={input} value={title} placeholder={t('Slot')} aria-label={t('Slot name')} maxLength={200} autoFocus={editTitle} data-slot-title
           onChange={(e) => setTitle(e.target.value)} onBlur={save} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save(); onDone() } }} />
-        <p className="text-meta text-muted tabular-nums">{formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view)}</span></p>
+        <p className="text-meta text-muted tabular-nums">{formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view, habits)}</span></p>
+        {view.slot.note ? <p className="whitespace-pre-wrap wrap-anywhere text-meta text-default" data-slot-note-text>{view.slot.note}</p> : null}
       </div>
       {rows.length === 0
         ? <p className="text-meta text-faint">{t('Drag small tasks here, or press s on a task and Shift+Enter over the slot.')}</p>
@@ -52,6 +54,8 @@ export function SlotDetails({ view, editTitle = false, onOpenTask, onDone }: { v
           </ul>
         )}
       <WorkspaceColours value={view.slot.color} onPick={(hex) => void runSlot(editSlot(view.slot, { color: hex || SLOT_DEFAULTS.color }))} />
+      {/* The whole slot, with its note and the task beside (fork: slot-dialog); a double-click opens it too. */}
+      {onOpenSlot && <Button variant="secondary" size="sm" icon="layers" data-slot-open onClick={onOpenSlot}>{t('Open slot')}</Button>}
       <Button variant="ghost" icon="trash-2" data-slot-delete onClick={() => { onDone(); void runSlot(deleteSlot(view.slot)) }}>{t('Delete slot')}</Button>
     </div>
   )

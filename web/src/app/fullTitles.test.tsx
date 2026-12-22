@@ -82,7 +82,8 @@ describe('preference', () => {
     expect(noteRow).toMatch(/user-text title-phone min-w-0 text-body/)
     expect(row).toContain("${large ? 'title-phone' : 'order-first basis-full truncate'}")
     expect(monthRow).toContain("${list ? 'title-phone' : 'truncate'}")
-    expect(weekAgenda.match(/title-phone(?!-row)/g)).toHaveLength(2)
+    // A block's title, a slot's task and a slot's habit (fork: slot-dialog).
+    expect(weekAgenda.match(/title-phone(?!-row)/g)).toHaveLength(3)
     expect(closeDay).toContain('wrap="phone"')
     expect(closeDay).toMatch(/user-text title-phone min-w-0 flex-1 text-body/)
     expect(carryOver).toContain('wrap="phone"')

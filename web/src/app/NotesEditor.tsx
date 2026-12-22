@@ -25,6 +25,7 @@ import { foldNote, mutateMany, saveNote, type Change, type PushTiming } from '..
 import { activeBody, activeBodyName, decodeDoc, docBytes, encodeDoc, MAX_DOC_CHARS, renderMarkdown, toModel, WARN_DOC_CHARS } from '../lib/richtext'
 import { appLinkStops, applyBody, createState, insertBlocks, linkHrefAt, linkSpaceKey, pastedText, pmToModel, remoteKey, schema, writeBody, type EditorHooks } from '../lib/richtextEditor'
 import { pushPendingNotes } from '../lib/sync'
+import { useDetailScope } from './task-detail/detailScope'
 import { useMe } from '../lib/timeEntries'
 import type { Suggest } from '../lib/editorSuggest'
 import { suggestKey } from '../lib/editorSuggest'
@@ -392,13 +393,13 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
     return patch
   }
   // 'now' when the editor is left (blur, hide, unload, unmount): also pushes an earlier timed save.
-  const flush = useRef<(push: PushTiming) => void>(() => {})
+  const ownScope = useDetailScope() !== 'panel', flush = useRef<(push: PushTiming) => void>(() => {}) // ownScope: the slot's detail never takes Also past ones
   flush.current = (push) => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
     if (!dirty.current || !ydoc.current) return void (push === 'now' && pushPendingNotes())
     dirty.current = false
-    saveNote(entity, taskId, notePatch(), { push }).then(
+    saveNote(entity, taskId, notePatch(), { push }, ownScope).then(
       () => setError(null),
       (err) => setError(err instanceof DocTooLargeError ? err.message : t('Could not save the note: {reason}', { reason: messageOf(err) })),
     )

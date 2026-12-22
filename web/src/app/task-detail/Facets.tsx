@@ -48,6 +48,7 @@ import { requesterOf, requestStatusName, requestStatusOf } from '../../lib/reque
 import { useTaskTracked } from '../../lib/timeEntries'
 import { trackedOver, trackedText } from '../../lib/time'
 import { showTaskDialog } from './taskDialogs'
+import { useDetailScope } from './detailScope'
 
 export const PRIORITIES: { p: Priority; cls: string }[] = [
   // Priority colours come from the p1–p4 tokens (borders, 3:1); the labels use the
@@ -314,6 +315,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
 
 /** The Add menu (task-panel-facets D5): what is not set, grouped by facet, then Attach. */
 function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: string; m: PropertiesModel; effectsLocked: boolean }) {
+  const scope = useDetailScope()
   const { solo, offerSection, editing: ed } = m
   // Energy is offered only while the account has Energy levels on (task-energy D3).
   const energyOn = energyLevelsOn(useUserPrefsRow())
@@ -358,8 +360,8 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
           </MenuGroup>
         ))}
         {shown.length > 0 && <MenuSeparator />}
-        <MenuItem label={t('Choose files…')} icon="paperclip" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(task.id)} />
-        <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(task.id, 'link')} />
+        <MenuItem label={t('Choose files…')} icon="paperclip" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(task.id, 'files', scope)} />
+        <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(task.id, 'link', scope)} />
       </Menu>
     </div>
   )

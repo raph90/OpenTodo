@@ -8,6 +8,7 @@ import { t } from '../../lib/i18n'
 import { keysOf } from '../../lib/shortcuts'
 import { Icon, type IconName, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
 import { requestAttach } from './attachRequest'
+import { useDetailScope } from './detailScope'
 
 export interface FactOffer { id: string; label: string; icon: IconName }
 
@@ -26,6 +27,7 @@ export function AddFactMenu({ groups, onPick, attachTo, trigger, triggerClassNam
   /** The button's name, when the trigger shows other words than "Add": it must contain them. */
   label?: string
 }) {
+  const scope = useDetailScope()
   const shown = groups.filter((g) => g.offers.length > 0)
   if (!shown.length && !attachTo) return null
   return (
@@ -40,8 +42,8 @@ export function AddFactMenu({ groups, onPick, attachTo, trigger, triggerClassNam
         ))}
         {attachTo && <>
           {shown.length > 0 && <MenuSeparator />}
-          <MenuItem label={t('Choose files…')} icon="upload" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(attachTo)} />
-          <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(attachTo, 'link')} />
+          <MenuItem label={t('Choose files…')} icon="upload" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(attachTo, 'files', scope)} />
+          <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(attachTo, 'link', scope)} />
         </>}
       </Menu>
     </div>
