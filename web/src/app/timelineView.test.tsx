@@ -274,6 +274,47 @@ describe('timeline', () => {
   })
 })
 
+describe('roadmap (project-dates)', () => {
+  async function launch() {
+    const p = await timeline()
+    await db.projects.update(p, { start_date: '2026-11-01', deadline: '2026-12-31' })
+    const site = await createProject({ name: 'Site', parent_id: p })
+    await db.projects.update(site, { start_date: '2026-11-05', deadline: '2026-11-20' })
+    const ads = await createProject({ name: 'Ads', parent_id: p })
+    return { p, site, ads }
+  }
+
+  it('draws a sub-project as a bar under Sub-projects, an undated one as Unscheduled, and opens one on Enter', async () => {
+    const { p, site, ads } = await launch()
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelector(`[data-bar="${site}"]`) !== null, 'the sub-project bar')
+    expect(r.container.querySelector('[data-timeline-group="subprojects"]')!.textContent).toMatch(/^Sub-projects/)
+    expect(r.container.querySelector(`[data-bar="${ads}"]`)).toBeNull()
+    expect(r.container.querySelector(`[data-timeline-row="${ads}"]`)).not.toBeNull()
+    // The plain sub-project list gives way to the bars.
+    expect(r.container.querySelector('[data-sub-projects]')).toBeNull()
+    await r.unmount()
+  })
+
+  it('moves a sub-project with the arrows through the dates rule, and refuses a move past its parent', async () => {
+    const { p, site } = await launch()
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelector(`[data-bar="${site}"]`) !== null, 'the sub-project bar')
+    await click(r.container.querySelector<HTMLElement>(`[data-timeline-row="${site}"] [role="rowheader"] button`)!)
+    await waitFor(() => r.container.querySelector(`[data-timeline-row="${site}"]`)?.getAttribute('aria-selected') === 'true', 'selected')
+    await key(document.body, 'ArrowRight')
+    await waitFor(async () => (await db.projects.get(site))!.start_date === '2026-11-06', 'moved a day')
+    expect((await db.projects.get(site))!.deadline).toBe('2026-11-21')
+    // Its deadline past the parent's is refused: the dates stay.
+    await db.projects.update(site, { deadline: '2026-12-31' })
+    await key(document.body, 'ArrowRight', { shiftKey: true })
+    await flush()
+    await waitFor(async () => (await db.projects.get(site))!.deadline === '2026-12-31', 'kept')
+    expect((await db.projects.get(site))!.deadline).toBe('2026-12-31')
+    await r.unmount()
+  })
+})
+
 describe('on a phone and on touch (phone-timeline-rows)', () => {
   /** matchMedia for a window of `width` px with a coarse pointer or a mouse. */
   const device = (width: number, coarse: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({

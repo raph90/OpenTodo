@@ -52,7 +52,7 @@ Sub-projects work like folders: "Work" can hold "Q4 launch", whose page links ba
 
 ## Dates
 
-**Dates…** in a project's menu sets an optional start and deadline. A sub-project's dates must sit inside its parent's (an undated parent sets no bound); others are refused, and ones synced that way show **Outside its parent's dates**.
+**Dates…** in a project's menu sets an optional start and deadline. A sub-project's dates must sit inside its parent's; synced ones that don't show **Outside its parent's dates**. The **Timeline** layout shows sub-projects as bars you can drag.
 
 ## Duplicate a project or task
 

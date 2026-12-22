@@ -19890,6 +19890,7 @@
   ],
   "Sub-projects": [
     "web/src/app/SubProjects.tsx",
+    "web/src/app/TaskListView.tsx",
     "web/src/lib/listGroups.ts"
   ],
   "Sub-projects: {names}": [
@@ -28831,6 +28832,9 @@
   ],
   "{n, plural, one {# step} other {# steps}}": [
     "web/src/app/assistant/AssistantPanelBody.tsx"
+  ],
+  "{n, plural, one {# sub-project} other {# sub-projects}}": [
+    "web/src/app/TimelineView.tsx"
   ],
   "{n, plural, one {# subtask added} other {# subtasks added}}": [
     "web/src/lib/pasteTasks.ts"

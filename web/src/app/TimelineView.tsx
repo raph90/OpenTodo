@@ -49,6 +49,18 @@ export interface TimelineGroup {
   /** A project's section group (`section:<id>`, "No section" without one): its heading offers "+". */
   section?: Section | null
   rows: { task: Task; depth: number }[]
+  /** What the rows are, for the heading's count: tasks unless said (project-dates: a project's sub-projects). */
+  unit?: 'projects'
+}
+
+/**
+ * Rows the timeline does not write as tasks (project-dates: a project's sub-projects, shaped as
+ * tasks with a start and a deadline): their date edits go here instead, and may refuse with an error.
+ */
+export interface TimelineEditor {
+  owns: (id: string) => boolean
+  read: (id: string) => Promise<Task | undefined>
+  write: (id: string, patch: Partial<Pick<Task, 'due' | 'start' | 'deadline'>>) => Promise<void>
 }
 
 /** What a section heading's "+" adds into (timeline-add-task): the project and the quick add's pickers. */
@@ -122,7 +134,7 @@ function edgeScrollX(grid: () => HTMLElement | null, inset: () => number): { at:
   }
 }
 
-export function TimelineView({ groups, today, zone, editable, selectedId, onSelect, onOpen, byId, hue, add }: {
+export function TimelineView({ groups, today, zone, editable, selectedId, onSelect, onOpen, byId, hue, add, editor }: {
   groups: readonly TimelineGroup[]
   today: string
   zone?: string
@@ -136,6 +148,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   hue?: string
   /** Set when the user may add tasks: each section heading gets the list's "+" (timeline-add-task). */
   add?: TimelineAdd
+  editor?: TimelineEditor
 }) {
   const { resolved } = useDateTimeFormat()
   const zoom = useTimelineZoom()
@@ -162,7 +175,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const { sections, unscheduled, lines } = useMemo(() => {
     let rowsAbove = 0, headsAbove = 0
     const all: Line[] = []
-    const sections: { key: string; heading: string | null; section?: Section | null; lines: Line[] }[] = []
+    const sections: { key: string; heading: string | null; section?: Section | null; unit?: 'projects'; lines: Line[] }[] = []
     const later: Line[] = []
     for (const g of groups) {
       const mine: Line[] = []
@@ -174,7 +187,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
         mine.push(line)
         all.push(line)
       }
-      if (mine.length) sections.push({ key: g.key, heading: g.heading, section: g.section, lines: mine })
+      if (mine.length) sections.push({ key: g.key, heading: g.heading, section: g.section, unit: g.unit, lines: mine })
       else if (g.heading) headsAbove--
     }
     if (later.length) headsAbove++
@@ -205,20 +218,23 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   }, [ax.from, px, today])
 
   const write = useCallback((id: string, patch: Partial<Task>) => {
-    if (Object.keys(patch).length) act(calendarEditWithUndo(id, patch))
-  }, [])
+    if (!Object.keys(patch).length) return
+    act(editor?.owns(id) ? editor.write(id, patch) : calendarEditWithUndo(id, patch))
+  }, [editor])
   // Keyboard edits run one after another on the freshest row, so three quick
   // presses move a task three days even before the view has re-rendered.
   const queue = useRef<Promise<void>>(Promise.resolve())
   const edit = useCallback((id: string, fn: (tk: Task) => Partial<Task> | null) => {
     queue.current = queue.current.then(async () => {
-      const item = await getTask(id)
+      const own = editor?.owns(id)
+      const item = own ? await editor!.read(id) : await getTask(id)
       if (!item || item.deleted_at) return
       const patch = fn(item)
+      if (!patch || !Object.keys(patch).length) return
       // One step of undo history, no toast, as for the other single keyboard edits (undo-calendar-moves).
-      if (patch && Object.keys(patch).length) await calendarEditUndoable(id, patch)
+      await (own ? editor!.write(id, patch) : calendarEditUndoable(id, patch))
     }).catch(reportActionError)
-  }, [])
+  }, [editor])
 
   // Keyboard date moves on the selected row, as the `timeline` scope of the
   // shortcut registry (keyboard-shortcuts "One shortcut registry with scopes"):
@@ -314,11 +330,11 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
 
   // A section heading is the list's group bar (D5): sentence case, the name and its number of rows,
   // and a section's "+" as in the list: a quick add under it on a desktop, the add sheet on a phone (timeline-add-task).
-  const heading = (key: string, text: string, count: number, section?: Section | null) => (
+  const heading = (key: string, text: string, count: number, section?: Section | null, unit?: 'projects') => (
     <div key={`h:${key}`} role="row" data-timeline-group={key} className="flex border-b border-default bg-raised" style={{ height: ROW_PX }}>
       <div role="rowheader" className={`sticky inset-s-0 z-raised flex shrink-0 items-center gap-1.5 bg-raised px-2 ${stacked ? 'max-w-[100cqw]' : 'w-[40vw] max-w-64 border-e border-default sm:w-64'}`}>
         <span className="min-w-0 truncate text-meta font-medium text-default">{text}</span>
-        <span className="text-meta tabular-nums text-faint" data-group-count><ReadAs label={t('{n, plural, one {# open task} other {# open tasks}}', { n: count })}>{count}</ReadAs></span>
+        <span className="text-meta tabular-nums text-faint" data-group-count><ReadAs label={unit === 'projects' ? t('{n, plural, one {# sub-project} other {# sub-projects}}', { n: count }) : t('{n, plural, one {# open task} other {# open tasks}}', { n: count })}>{count}</ReadAs></span>
         {add && key.startsWith('section:') && (
           <IconButton icon="plus" size="sm" className="ms-auto" label={t('Add a task to {title}', { title: text })} data-timeline-add={key} onClick={(e) => {
             if (stacked && requestQuickAddSheet({ projectId: add.project.id, sectionId: section?.id ?? null, sectionName: text, trigger: e.currentTarget })) return
@@ -362,7 +378,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
           </div>
           {/* Rows */}
           <div className={`relative ${dragging ? 'pointer-events-none' : ''}`}>
-            {sections.map((s) => [s.heading ? heading(s.key, s.heading, s.lines.length, s.section) : null, addRow(s), ...s.lines.map(label)])}
+            {sections.map((s) => [s.heading ? heading(s.key, s.heading, s.lines.length, s.section, s.unit) : null, addRow(s), ...s.lines.map(label)])}
             {unscheduled.length > 0 && [heading('unscheduled', t('Unscheduled'), unscheduled.length), ...unscheduled.map(label)]}
             {lines.length === 0 && <p className="px-3 py-6 text-meta text-faint">{t('No open tasks in this project.')}</p>}
           </div>
