@@ -355,7 +355,10 @@ export async function moveSlot(view: SlotView, date: string, start: number): Pro
     // The day's slots as the calendar draws them: a task listed in two belongs to the first created.
     const day = (await db.slots.where('date').equals(slot.date).toArray())
     const ids = [...new Set(day.flatMap((x) => x.task_ids ?? []))]
-    const stored = new Map((await db.tasks.bulkGet(ids)).filter((x): x is Task => !!x).map((x) => [x.id, x]))
+    // Only tasks the calendar may show (its workspace, not in the Trash): a listed task of another
+    // workspace keeps its date; one just put in the slot within it moves along.
+    const read = (await db.tasks.bulkGet(ids)).filter((x): x is Task => !!x)
+    const stored = new Map((await (await import('./allWorkspaces')).inCalendarScope(read)).map((x) => [x.id, x]))
     // Which slot holds a task is read in the viewer's zone, as the calendar reads it; the move writes from the stored task.
     const local = new Map([...stored].map(([id, x]) => [id, x.due ? { ...x, due: localDueOf(x.due) } : x]))
     const now = slotsOnDate(day, slot.date, local).find((v) => v.slot.id === slot.id)

@@ -361,14 +361,6 @@ const NO_ACTIVITY_REFS: { id: string; name: string }[] = []
  * The activities quick add's `&name` may schedule (fork: plan-activities), read only while `on`
  * (the line has an `&`), so an ordinary line never scans the tasks for them.
  */
-const NO_ACTIVITIES = new Map<string, Task>()
-/** Every listed activity by id, across workspaces: activities are the account's, not a workspace's (fork: plan-activities). */
-export function useActivityMap(): ReadonlyMap<string, Task> {
-  return useLiveQuery(async () => {
-    const { isListedActivity } = await import('./activities')
-    return new Map((await db.tasks.filter(isListedActivity).toArray()).map((a) => [a.id, a]))
-  }, [], NO_ACTIVITIES)
-}
 
 export function useActivityRefs(on: boolean): { id: string; name: string }[] {
   return useLiveQuery(() => (on ? activityRefs() : NO_ACTIVITY_REFS), [on], NO_ACTIVITY_REFS)

@@ -158,6 +158,25 @@ describe('writes with one Undo', () => {
     } finally { vi.restoreAllMocks(); refreshViewerZone() }
   })
 
+  it('moving a slot in Work leaves a listed task of another workspace where it is', async () => {
+    const { switchTo } = await import('./workspaces')
+    const ws = (id: string, extra = {}) => ({ id, name: id, icon: '', color: '', default: false, role: 'owner', ownerId: 'me', ...extra })
+    await db.workspaces.bulkPut([ws('w-p', { default: true }), ws('w-work')] as never)
+    await db.projects.bulkPut([{ id: 'site', name: 'Site', workspace_id: 'w-work', position: 1, created_at: 1, deleted_at: null }, { id: 'home', name: 'Home', workspace_id: 'w-p', position: 2, created_at: 1, deleted_at: null }] as never)
+    await switchTo('w-work')
+    const inWork = await createTask({ title: 'Send the invoice', project_id: 'site', due: { date: WED } })
+    const personal = await createTask({ title: 'Book the dentist', project_id: 'home', due: { date: WED } })
+    const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+    await db.slots.update(sid, { task_ids: [inWork, personal] })
+    {
+      const s = (await db.slots.get(sid))!
+      const view = slotsOnDate([s], WED, new Map([[inWork, (await db.tasks.get(inWork))!]]))[0]
+      await moveSlot(view, '2026-11-12', 960)
+      expect((await db.tasks.get(inWork))!.due).toEqual({ date: '2026-11-12' })
+      expect((await db.tasks.get(personal))!.due).toEqual({ date: WED })
+    }
+  })
+
   it('moving a slot moves only the tasks it shows: a task the day\'s earlier slot also lists stays', async () => {
     const id = await createTask({ title: 'Reply to Marco', due: { date: WED } })
     const { id: early } = await createSlot({ date: WED, start: '09:00', minutes: 45, title: 'Morning' })
