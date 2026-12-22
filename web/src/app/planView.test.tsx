@@ -16,6 +16,7 @@ import { resetPanel } from './panel'
 import { openedTask, resetTaskPage } from './taskPage.testkit'
 import { PlanView } from './PlanView'
 import { parseRoute, routePath } from './router'
+import { pickRange, rangeMode } from './calendarRange.testkit'
 
 beforeEach(async () => {
   resetTaskPage()
@@ -76,13 +77,12 @@ describe('plan route and mode', () => {
     await waitFor(() => localStorage.getItem('ot.calendar.mode') === 'plan', 'the remembered mode')
     expect(localStorage.getItem('ot.calendar.mode')).toBe('plan')
     expect(parseRoute('/calendar')).toEqual({ view: 'plan' })
-    const sw = r.container.querySelector('[role="group"][aria-label="Calendar range"]')!
-    expect(sw.querySelector('[aria-pressed="true"]')!.textContent).toBe('Plan')
-    await click([...sw.querySelectorAll('button')].find((b) => b.textContent === 'Day')!)
+    expect(rangeMode(r.container)).toBe('plan')
+    await pickRange('Day', r.container)
     expect(location.pathname).toBe('/day/2026-11-05')
     await r.unmount()
     const w = await render(<CalendarRangeSwitch mode="week" date="2026-11-18" />)
-    await click([...w.container.querySelectorAll('button')].find((b) => b.textContent === 'Plan')!)
+    await pickRange('Plan', w.container)
     expect(location.pathname).toBe('/plan/2026-11-18')
     await w.unmount()
   })
