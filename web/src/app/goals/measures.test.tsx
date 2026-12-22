@@ -354,3 +354,15 @@ it('Group by section lists the sections in order, empty ones too; Add section ma
   expect(sections()).toEqual(['Body', 'Money', 'Mind', 'No section'])
   await r.unmount()
 })
+
+it('grouped by section, a tab with no measure keeps Add section and its empty sections (tracker-sections)', async () => {
+  categoryOptions.measures.group.set('section')
+  const r = await render(<GoalsScreen tab="measures" />)
+  await waitFor(() => !!q('[data-add-tracker-section]'), 'Add section on a fresh tab')
+  await click(q('[data-add-tracker-section]')!)
+  await type(q<HTMLInputElement>('[data-tracker-section-name]')!, 'Body')
+  await key(q('[data-tracker-section-name]')!, 'Enter')
+  await waitFor(() => !!q('[data-tracker-section] [data-tracker-section-name], [data-tracker-section]') && document.body.textContent!.includes('Body'), 'the empty section')
+  await r.unmount()
+  categoryOptions.measures.group.set('auto')
+})

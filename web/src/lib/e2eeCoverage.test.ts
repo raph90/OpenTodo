@@ -135,6 +135,13 @@ describe('the re-write job covers every content kind', () => {
     expect(new Set(MIGRATION_ORDER).size).toBe(MIGRATION_ORDER.length)
   })
 
+  it('keeps every kind at its place: a saved checkpoint resumes by index, so new kinds only join the end', () => {
+    // The order as released; append a kind here when it joins the end of MIGRATION_ORDER.
+    const released = ['project', 'label', 'section', 'view', 'field', 'task', 'comment', 'attachment', 'objective',
+      'note', 'time_entry', 'rule', 'frame', 'slot', 'place', 'review', 'memory', 'user_prefs', 'form', 'goal', 'goal_metric_entry', 'measure', 'stat', 'habit_tally']
+    expect(MIGRATION_ORDER.slice(0, released.length)).toEqual(released)
+  })
+
   it('turning encryption on encrypts the existing text of every kind', async () => {
     await on('A')
     await seed()
