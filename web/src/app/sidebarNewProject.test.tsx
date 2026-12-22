@@ -177,6 +177,28 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     await r.unmount()
   })
 
+  it("a sub-project form keeps its row after a trip to Notes and back (sidebar-add-subproject)", async () => {
+    await createProject({ name: 'Work' })
+    const home = await createProject({ name: 'Home' })
+    const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+    await waitFor(() => !!r.container.querySelector(`[data-add-subproject="${home}"]`), "Home's +")
+    await click(r.container.querySelector<HTMLElement>(`[data-add-subproject="${home}"]`)!)
+    const name = () => r.container.querySelector<HTMLInputElement>('form[data-new-project-form] input[placeholder="Project name"]')
+    await waitFor(() => !!name(), 'the form')
+    await type(name()!, 'Garden')
+    const segment = (id: string) => r.container.querySelector<HTMLElement>(`[data-space-switch] [data-segment="${id}"]`)!
+    await click(segment('notes'))
+    await r.rerender(<aside data-sidebar><Sidebar route={{ view: 'notes' }} user={user} /></aside>)
+    await waitFor(() => !name(), 'Notes space')
+    await click(segment('tasks'))
+    await r.rerender(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+    await waitFor(() => !!name(), 'the form back')
+    expect(name()!.value).toBe('Garden')
+    // Still under Home, not at the end of the tree.
+    expect(r.container.querySelector(`[data-project-row="${home}"]`)!.nextElementSibling?.contains(name())).toBe(true)
+    await r.unmount()
+  })
+
   it("Find keeps focus while a sub-project draft's row is filtered away and back (sidebar-add-subproject)", async () => {
     await createProject({ name: 'Work' })
     const home = await createProject({ name: 'Home' })

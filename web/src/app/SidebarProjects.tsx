@@ -83,7 +83,9 @@ export function useProjectEdits() {
   const [draft, setDraft] = useState<ProjectDraft>(EMPTY_DRAFT)
   // Set by an explicit Add, used once by the form: moving the form (a fold, Find) does not take focus.
   const [focusForm, setFocusForm] = useState(false)
-  return { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm }
+  // The row the form opened under ('' for the end of the tree), kept with the draft across a trip to another space.
+  const [anchor, setAnchor] = useState('')
+  return { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm, anchor, setAnchor }
 }
 
 /** The Projects group: the project tree, with its drag, keyboard moves, inline rename and New project form. */
@@ -92,7 +94,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   byProject: ReadonlyMap<string, number>; unread: ReadonlyMap<string, number>; find: SidebarFind; edits: ReturnType<typeof useProjectEdits>
   open: boolean; onToggle: () => void; onOpen: () => void; countsAll: boolean; countMode: 'always' | 'hover'
 }) {
-  const { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm } = edits
+  const { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm, anchor, setAnchor } = edits
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   // Manual ordering (OpenSpec `manual-ordering`): a project's position is a project
   // field, so only its owner or an admin may move it (project-sharing roles).
@@ -100,7 +102,6 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   const { finding, found, rows, shownRows, isActiveMatch } = find
 
   // The row the form opened under: it stays there while Parent project changes, so the draft is kept.
-  const [anchor, setAnchor] = useState('')
   function startAdding() {
     setAnchor('')
     setDraft(EMPTY_DRAFT)
