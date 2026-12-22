@@ -1,1 +1,1 @@
-- **Sort stats by score.** Choose “Sort by score” from the Stats menu to see the highest scores first. Composites stay first, with their members ranked beneath them.
+- **Sort stats by score.** Choose “Sort by score” from the Stats menu to see the highest scores first, composites among the rest, each composite's members ranked beneath it.
