@@ -19,7 +19,7 @@ import { memberSet } from './rotation'
 import { descendants, isDescendant } from './tree'
 import { keepsOpenSubtasks } from './subtasks'
 import { GAP } from './ordering'
-import { ENTITIES, type Clock, type Attachment, type Comment, type Entity, type FieldDef, type Form, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Measure, type Stat, type Effect, type Label, type Op, type Origin, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type Note, type Slot, type TaskLocation, type ProjectPrefs, type Reminder, type Resurface, type Review, type Section, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View } from './types'
+import { ENTITIES, type Clock, type Attachment, type Comment, type Entity, type FieldDef, type Form, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Measure, type Stat, type TrackerSection, type Effect, type Label, type Op, type Origin, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type Note, type Slot, type TaskLocation, type ProjectPrefs, type Reminder, type Resurface, type Review, type Section, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View } from './types'
 import { recordActivity, type RecordInput } from './activity'
 import { isRequest } from './requests'
 import { DOC_FIELDS, DocTooLargeError, isDocField, loadRichText, MAX_DOC_CHARS, MAX_DOC_CHARS_ENCRYPTED, MAX_TEXT_VALUE, NOTE_ENTITIES, fitsTextValue, textValueBytes, type RichText } from './docfields'
@@ -120,6 +120,8 @@ export const MEASURE_DEFAULTS: Omit<Measure, 'id' | '_clock'> = OP_DEFAULTS.meas
 export const EFFECT_DEFAULTS: Omit<Effect, 'id' | '_clock'> = OP_DEFAULTS.effect
 /** A stat (stats D1): an effort stat at 50 that lasts weeks, with the default bands. */
 export const STAT_DEFAULTS: Omit<Stat, 'id' | '_clock'> = OP_DEFAULTS.stat
+/** A section of the Activities or Measures tab (tracker-sections D1). */
+export const TRACKER_SECTION_DEFAULTS: Omit<TrackerSection, 'id' | '_clock'> = OP_DEFAULTS.tracker_section
 /** A resurface row (notes-resurface D1): never decided on. */
 export const RESURFACE_DEFAULTS: Omit<Resurface, 'id' | '_clock'> = OP_DEFAULTS.resurface
 /** A request form (desk-forms D3): no fields until its ops arrive. */
@@ -129,7 +131,7 @@ export const DEFAULTS: Record<Entity, Record<string, unknown>> = {
   project: PROJECT_DEFAULTS, task: TASK_DEFAULTS, label: LABEL_DEFAULTS, view: VIEW_DEFAULTS, reminder: REMINDER_DEFAULTS, section: SECTION_DEFAULTS,
   comment: COMMENT_DEFAULTS, project_prefs: PROJECT_PREFS_DEFAULTS, user_prefs: USER_PREFS_DEFAULTS, attachment: ATTACHMENT_DEFAULTS, field: FIELD_DEFAULTS,
   review: REVIEW_DEFAULTS, time_entry: TIME_ENTRY_DEFAULTS, place: PLACE_DEFAULTS, rule: RULE_DEFAULTS, frame: FRAME_DEFAULTS, slot: SLOT_DEFAULTS, note: NOTE_DEFAULTS, theme: THEME_DEFAULTS, objective: OBJECTIVE_DEFAULTS, memory: MEMORY_DEFAULTS, habit_tally: HABIT_TALLY_DEFAULTS, habit_instance: HABIT_INSTANCE_DEFAULTS, form: FORM_DEFAULTS,
-  goal: GOAL_DEFAULTS, goal_link: GOAL_LINK_DEFAULTS, goal_metric_entry: GOAL_METRIC_ENTRY_DEFAULTS, measure: MEASURE_DEFAULTS, effect: EFFECT_DEFAULTS, stat: STAT_DEFAULTS, resurface: RESURFACE_DEFAULTS,
+  goal: GOAL_DEFAULTS, goal_link: GOAL_LINK_DEFAULTS, goal_metric_entry: GOAL_METRIC_ENTRY_DEFAULTS, measure: MEASURE_DEFAULTS, effect: EFFECT_DEFAULTS, stat: STAT_DEFAULTS, tracker_section: TRACKER_SECTION_DEFAULTS, resurface: RESURFACE_DEFAULTS,
 }
 
 /**

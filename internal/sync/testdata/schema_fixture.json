@@ -192,6 +192,7 @@
       "places",
       "position",
       "title",
+      "tracker_section_id",
       "unit"
     ],
     "memory": [
@@ -417,6 +418,7 @@
       "start_time",
       "tiny",
       "title",
+      "tracker_section_id",
       "workspace_id"
     ],
     "theme": [
@@ -437,6 +439,13 @@
       "started_at",
       "task_id",
       "user_id"
+    ],
+    "tracker_section": [
+      "created_at",
+      "deleted_at",
+      "name",
+      "position",
+      "tab"
     ],
     "user_prefs": [
       "add_position",
@@ -678,6 +687,9 @@
     ],
     "time_entry": [
       "note"
+    ],
+    "tracker_section": [
+      "name"
     ],
     "user_prefs": [
       "app_link_schemes",

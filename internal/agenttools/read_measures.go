@@ -144,7 +144,7 @@ func measureView(m opsync.Entity, rs []measures.Reading, today string) map[strin
 		places = 0
 	}
 	out := map[string]any{"id": m.String("id"), "untrusted_text": map[string]any{"title": measureText(m, "title"), "unit": unit}, "kind": kind, "format": format,
-		"direction": direction, "value": nil, "display": "", "change_7d": nil}
+		"direction": direction, "value": nil, "display": "", "change_7d": nil, "section_id": nullable(m.String("tracker_section_id"))}
 	if kind == measures.KindAutomatic {
 		out["source"], out["scope"], out["scope_id"] = m.String("auto_source"), m.String("auto_scope_kind"), m.String("auto_scope_id")
 	}

@@ -793,6 +793,13 @@
           "title": {
             "type": "string"
           },
+          "tracker_section_id": {
+            "description": "The measure's section on the Measures tab (tracker-sections D1), null for none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unit": {
             "type": "string"
           }
@@ -1641,12 +1648,51 @@
           "title": {
             "type": "string"
           },
+          "tracker_section_id": {
+            "description": "fork change tracker-sections D1: an activity's section on the Activities tab, a tracker_section id or null. Not content.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "workspace_id": {
             "description": "The workspace of a task without a project, or null for the default (OpenSpec change workspaces, design D2); a task with a project follows its project and this value is ignored there.",
             "type": [
               "string",
               "null"
             ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "TrackerSection": {
+        "description": "tracker_section: a named group of activities or measures (OpenSpec change tracker-sections, D1), ordered by position, kept while empty. Personal scope, unique id on the server; an item names it in tracker_section_id.",
+        "properties": {
+          "created_at": {
+            "type": "number"
+          },
+          "deleted_at": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The tracker section's id.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          },
+          "tab": {
+            "description": "\"activities\" or \"measures\": the list it belongs to.",
+            "type": "string"
           }
         },
         "required": [
@@ -27927,6 +27973,12 @@
                   "title": {
                     "type": "string"
                   },
+                  "tracker_section_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "unit": {
                     "type": "string"
                   }
@@ -28161,6 +28213,7 @@
                 "places": 1,
                 "position": 1,
                 "title": "Buy paint for the fence",
+                "tracker_section_id": "00000000-0000-4000-8000-000000000001",
                 "unit": "example"
               },
               "schema": {
@@ -28225,6 +28278,12 @@
                   "title": {
                     "type": "string"
                   },
+                  "tracker_section_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "unit": {
                     "type": "string"
                   }
@@ -28258,6 +28317,7 @@
                   "places": 1,
                   "position": 1,
                   "title": "Buy paint for the fence",
+                  "tracker_section_id": "00000000-0000-4000-8000-000000000001",
                   "unit": "example"
                 },
                 "schema": {
@@ -50157,6 +50217,12 @@
                   "title": {
                     "type": "string"
                   },
+                  "tracker_section_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "workspace_id": {
                     "type": [
                       "string",
@@ -50725,6 +50791,12 @@
                   },
                   "title": {
                     "type": "string"
+                  },
+                  "tracker_section_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "workspace_id": {
                     "type": [
@@ -54046,6 +54118,284 @@
         "summary": "Delete a token",
         "tags": [
           "Your account and credentials"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/tracker_sections": {
+      "get": {
+        "operationId": "getTrackerSections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "tracker_sections": [
+                    {
+                      "created_at": 1794906000000,
+                      "deleted_at": 1794906000000,
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "name": "Ada",
+                      "position": 1,
+                      "tab": "example"
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "tracker_sections": {
+                      "items": {
+                        "$ref": "#/components/schemas/TrackerSection"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "tracker_sections"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List tracker sections",
+        "tags": [
+          "Tracker sections"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "operationId": "postTrackerSections",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "name": "Ada",
+                "position": 1,
+                "tab": "example"
+              },
+              "schema": {
+                "properties": {
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "tab": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada",
+                  "position": 1,
+                  "tab": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerSection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a tracker section",
+        "tags": [
+          "Tracker sections"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/tracker_sections/{id}": {
+      "delete": {
+        "operationId": "deleteTrackerSectionsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a tracker section",
+        "tags": [
+          "Tracker sections"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "get": {
+        "operationId": "getTrackerSectionsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada",
+                  "position": 1,
+                  "tab": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerSection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get a tracker section",
+        "tags": [
+          "Tracker sections"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "patch": {
+        "operationId": "patchTrackerSectionsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "created_at": 1794906000000,
+                "deleted_at": 1794906000000,
+                "name": "Ada",
+                "position": 1,
+                "tab": "example"
+              },
+              "schema": {
+                "properties": {
+                  "created_at": {
+                    "type": "number"
+                  },
+                  "deleted_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "number"
+                  },
+                  "tab": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "created_at": 1794906000000,
+                  "deleted_at": 1794906000000,
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada",
+                  "position": 1,
+                  "tab": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerSection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update a tracker section",
+        "tags": [
+          "Tracker sections"
         ],
         "x-opentodo-policy": "signed-in"
       }
@@ -60643,6 +60993,13 @@
         "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
       },
       "name": "Tasks, projects and other synced data"
+    },
+    {
+      "description": "The Tracker sections routes.",
+      "externalDocs": {
+        "url": "https://open-todo.app/docs/api/#tracker-sections"
+      },
+      "name": "Tracker sections"
     },
     {
       "description": "A workspace is a separate room with its own projects, labels, views and people (OpenSpec `workspaces`, guide: [workspaces](https://open-todo.app/docs/workspaces/)). Every account has one default workspace (`\"default\": true`, named \"Personal\" until renamed), which cannot be deleted, left, transferred or given members (409 `default_workspace`). Projects, labels, views and tasks without a project carry `workspace_id` (null or absent = the default workspace; a task with a project follows its project); on a shared project only the owner may change it. Workspaces, members and groups are server data, never ops; every sync response carries `workspaces` (below).",

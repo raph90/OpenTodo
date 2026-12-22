@@ -222,6 +222,9 @@ var Schema = map[string]map[string]Field{
 		// fork change activity-one-off: an activity logged once, with its own
 		// effects, that no list, picker or search offers again. Not content.
 		"habit_one_off": {Kind: kBool, Default: `false`},
+		// fork change tracker-sections D1: an activity's section on the
+		// Activities tab, a tracker_section id or null. Not content.
+		"tracker_section_id": {Kind: kNullableString, Default: `null`},
 		// fork change goal-plans D1: the goal whose plan this task (or habit
 		// occurrence) is on; its day is the due date. Not content.
 		"plan_goal_id": {Kind: kNullableString, Default: `null`},
@@ -1224,8 +1227,10 @@ var Schema = map[string]map[string]Field{
 		"auto_target_id":  {Kind: kNullableString, Default: `null`},
 		"auto_match":      {Kind: kString, Default: `""`, Content: true},
 		"position":        {Kind: kNumber, Default: `0`},
-		"created_at":      {Kind: kNumber, Default: `0`},
-		"deleted_at":      {Kind: kNullableNumber, Default: `null`},
+		// The measure's section on the Measures tab (tracker-sections D1), null for none.
+		"tracker_section_id": {Kind: kNullableString, Default: `null`},
+		"created_at":         {Kind: kNumber, Default: `0`},
+		"deleted_at":         {Kind: kNullableNumber, Default: `null`},
 	},
 	// effect: what logging an activity moves (OpenSpec change activities, D3):
 	// amount per unit logged, added to a counted measure or counted towards an
@@ -1284,6 +1289,17 @@ var Schema = map[string]map[string]Field{
 		"floor":      {Kind: kNullableNumber, Default: `null`},
 		"zero":       {Kind: kNullableNumber, Default: `null`},
 		"hundred":    {Kind: kNullableNumber, Default: `null`},
+	},
+	// tracker_section: a named group of activities or measures (OpenSpec change
+	// tracker-sections, D1), ordered by position, kept while empty. Personal
+	// scope, unique id on the server; an item names it in tracker_section_id.
+	"tracker_section": {
+		"name": {Kind: kObjectiveTitle, Default: `""`, Content: true},
+		// "activities" or "measures": the list it belongs to.
+		"tab":        {Kind: kString, Default: `"activities"`},
+		"position":   {Kind: kNumber, Default: `0`},
+		"created_at": {Kind: kNumber, Default: `0`},
+		"deleted_at": {Kind: kNullableNumber, Default: `null`},
 	},
 	// memory: one fact the user told the in-app assistant to remember (OpenSpec
 	// change assistant-memory, design D1), such as "Does not work on Fridays".
