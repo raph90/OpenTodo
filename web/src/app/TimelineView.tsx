@@ -5,7 +5,7 @@
 // axis, the bars and the date edits, each one batch of ordinary field ops.
 // physical-file: a time axis drawn from computed left offsets, kept left to right in a dir="ltr" box (arabic-rtl D8).
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, DESKTOP_HEADER_QUERY, Icon, IconButton, ReadAs, useMediaQuery } from '../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, IconButton, ReadAs, Tooltip, useMediaQuery } from '../ui'
 import { addDaysISO, daysBetweenISO, formatDate, viewedTask, formatDateRange, monthName } from '../lib/dates'
 import { isBlocked } from '../lib/dependencies'
 import { getTask } from '../lib/localData'
@@ -305,7 +305,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     }
     const place = !l.span ? (e: React.PointerEvent) => startDrag(e, l.task, 'place') : undefined
     const row = { role: 'row', 'aria-selected': selected, 'data-timeline-row': l.task.id, 'data-blocked': blocked || undefined }
-    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{l.flag && <span data-row-flag aria-hidden title={l.flag} className="me-1 inline text-danger"><Icon name="circle-alert" size="xs" className="inline" /></span>}{title}</>
+    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{l.flag && <Tooltip label={l.flag}><span data-row-flag aria-hidden className="me-1 inline text-danger"><Icon name="circle-alert" size="xs" className="inline" /></span></Tooltip>}{title}</>
     if (stacked) {
       // The whole row is the name's button, under the bar; the name's text stays at the
       // grid's left edge while the days scroll, and covers the today line where they meet.
@@ -489,7 +489,7 @@ function ParentBand({ band, x, px, width, top, left }: { band?: { from: string |
 
 /**
  * With rows the list does not hold (a roadmap's sub-projects), the cursor walks the timeline's own
- * order and Enter opens what the row is (PR #162 review); without them the list's keys stand.
+ * order and Enter opens what the row is (PR 162 review); without them the list's keys stand.
  */
 function roadmapKeys(editor: TimelineEditor | undefined, order: readonly string[], selectedId: string | null | undefined, onSelect: (id: string) => void, onOpen: (id: string) => void) {
   const step = (dir: 1 | -1) => {
@@ -501,7 +501,7 @@ function roadmapKeys(editor: TimelineEditor | undefined, order: readonly string[
   return {
     'timeline.down': () => step(1),
     'timeline.up': () => step(-1),
-    // A focused control (Earlier, a menu) takes its own Enter (PR #162 review), as list.open leaves it.
+    // A focused control (Earlier, a menu) takes its own Enter (PR 162 review), as list.open leaves it.
     'timeline.open': (e: KeyboardEvent) => (selectedId && editor?.owns(selectedId) && !isActivationTarget(e.target) ? onOpen(selectedId) : false),
   }
 }
