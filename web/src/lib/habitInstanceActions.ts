@@ -3,6 +3,7 @@
 import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
+import { refreshHabitReminders } from './undo'
 import { completesDay, dayInstances, instanceId, nextPending, placeTarget, planInstance, timeReminderIndex, type DayInstance, type InstanceState } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, planMovedReminder, remindBeforeOf } from './habitTimes'
 import type { Change } from './ops'
@@ -136,7 +137,11 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   const moved = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
   // Moved to a time on the grid, an instance put in a slot leaves it, in the same Undo: the lists
   // read and written in one transaction, so a sync between them never restores or drops an entry.
-  return db.transaction('rw', db.tables, async () => applyChanges([...moved, ...await unslotChanges(today, target.id)], t('Moved to {time}', { time: to })))
+  // The move, the slot edit and the Undo entry commit together; the phone's reminders are published
+  // after (a native call inside would let the transaction commit before the Undo entry is written).
+  const r = await db.transaction('rw', db.tables, async () => applyChanges([...moved, ...await unslotChanges(today, target.id)], t('Moved to {time}', { time: to }), { publishLater: true }))
+  await refreshHabitReminders(moved)
+  return r
 }
 
 /** The slot edits that take instance `id` out of the day's slots, read as stored (inside the caller's write transaction). */

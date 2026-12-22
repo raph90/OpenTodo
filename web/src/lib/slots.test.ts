@@ -295,7 +295,9 @@ describe('habit instances in a slot (habit-times D4)', () => {
     it('on a phone with reminders, an instance moved out of its slot still republishes the reminders after the write', async () => {
       const { moveInstance } = await import('./habitInstanceActions')
       const publish = await import('./shellPublish')
-      const spy = vi.spyOn(publish, 'publishReminders').mockResolvedValue(undefined as never)
+      const Dexie = (await import('dexie')).default
+      const at: { inTx: boolean; undo: number }[] = []
+      const spy = vi.spyOn(publish, 'publishReminders').mockImplementation((async () => { at.push({ inTx: !!Dexie.currentTransaction, undo: await db.assistantUndo.count() }) }) as never)
       const { platform } = await import('./platform')
       const shellSpy = vi.spyOn(platform, 'shell').mockReturnValue({ bridge: 1, platform: 'ios', app: '1.5.0', capabilities: ['reminders'] } as never)
       try {
@@ -307,6 +309,8 @@ describe('habit instances in a slot (habit-times D4)', () => {
         expect(r?.entry).toBeTruthy()
         expect((await db.slots.get(sid))!.task_ids).toEqual([])
         await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+        // Published once the move, the slot edit and the Undo entry have committed, outside the transaction.
+        expect(at.at(-1)).toEqual({ inTx: false, undo: await db.assistantUndo.count() })
       } finally { shellSpy.mockRestore(); spy.mockRestore() }
     })
 

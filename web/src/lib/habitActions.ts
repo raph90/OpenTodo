@@ -317,7 +317,7 @@ export function proposedRule(task: Pick<Task, 'recurrence'> | null | undefined):
 
 // ---- the actions (one batch, one Undo) ----
 
-async function apply(changes: Change[], label: string, options: { linksPlanned?: boolean; tallyLocked?: boolean } = {}) {
+async function apply(changes: Change[], label: string, options: { linksPlanned?: boolean; tallyLocked?: boolean; publishLater?: boolean } = {}) {
   await getDeviceId()
   const proposed: ProposedChange[] = []
   for (const c of changes) {

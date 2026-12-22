@@ -31,11 +31,13 @@ export interface BatchOptions {
   label?: string
   /** `assistant` writes with device assistant:<device-id>. */
   origin?: 'assistant'
+  /** The caller publishes the phone's reminders itself once its own transaction commits (no native call inside it). */
+  publishLater?: boolean
 }
 
 // Replace notifications before suspension during the publisher's debounce.
 // Undo of a new instance writes only its deletion. The publisher retries failures.
-async function refreshHabitReminders(batch: Change[]) {
+export async function refreshHabitReminders(batch: Change[]) {
   if (!has('reminders')) return
   if (batch.some((c) => c.entity === 'habit_instance' || (c.entity === 'task' && 'skipped' in c.patch))) {
     await import('./shellPublish').then((m) => m.publishReminders()).catch(() => undefined)
@@ -108,7 +110,7 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   const held = inboxShown() ? await holdScheduled(changes, await deviceFor()) : null
   const creates = opts.source === 'assistant' ? changes.filter((c) => c.create) : undefined
   await mutateMany(batch, { origin: opts.origin, linksPlanned: true, creates })
-  await refreshHabitReminders(batch)
+  if (!opts.publishLater) await refreshHabitReminders(batch)
   if (unreadable) return null
   const clocks: AssistantUndo['clocks'] = []
   for (const c of [...changes, ...switched]) {
