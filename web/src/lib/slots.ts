@@ -440,8 +440,14 @@ export async function takeOutOfSlot(slot: Slot, taskId: string, due?: Due | null
 }
 
 /** Renames or recolours a slot as one undoable batch. */
-/** The longest slot note kept (fork: slot-dialog). */
+/** The longest slot note kept (fork: slot-dialog), in code points as the server counts them. */
 export const MAX_SLOT_NOTE = 4000
+
+/** A note cut to MAX_SLOT_NOTE code points: never inside a surrogate pair, and the server's count. */
+export function clipSlotNote(note: string): string {
+  const points = [...note]
+  return points.length > MAX_SLOT_NOTE ? points.slice(0, MAX_SLOT_NOTE).join('') : note
+}
 
 /**
  * Puts the tasks a person sees in a slot in the order `visible` gives, as one undoable step
@@ -493,7 +499,7 @@ function reorderChanges(slot: Slot, visible: readonly string[]): SlotBatch {
 
 export async function editSlot(slot: Slot, patch: { title?: string; color?: string; note?: string }): Promise<SlotResult> {
   const clean: Record<string, unknown> = {}
-  if (patch.note !== undefined && patch.note.trim().slice(0, MAX_SLOT_NOTE) !== (slot.note ?? '')) clean.note = patch.note.trim().slice(0, MAX_SLOT_NOTE)
+  if (patch.note !== undefined && clipSlotNote(patch.note.trim()) !== (slot.note ?? '')) clean.note = clipSlotNote(patch.note.trim())
   if (patch.title !== undefined && patch.title.trim().slice(0, MAX_SLOT_TITLE) !== slot.title) clean.title = patch.title.trim().slice(0, MAX_SLOT_TITLE)
   if (patch.color !== undefined && patch.color !== slot.color) clean.color = patch.color
   if (!Object.keys(clean).length) return { entry: null, label: '' }

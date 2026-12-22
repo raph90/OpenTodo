@@ -24,8 +24,8 @@ const MaxSlotMinutes = 1440
 
 // MaxSlotNote is the longest plaintext slot note (characters), as the dialog's
 // editor allows (fork: slot-dialog D1). A longer one could not be rewritten
-// sealed by an encrypted client. Ciphertext is opaque and only checked by the
-// value limit.
+// sealed by an encrypted client. An envelope (the stricter IsEnvelope, as the
+// browser tells one) is opaque and only checked by the value limit.
 const MaxSlotNote = 4000
 
 // checkSlot adds the slot rules to the kinds: at most MaxSlotTasks task ids,
@@ -36,7 +36,7 @@ func checkSlot(field string, raw json.RawMessage) error {
 	case "note":
 		var s string
 		_ = json.Unmarshal(raw, &s)
-		if !e2ee.IsCiphertext(s) && utf8.RuneCountInString(s) > MaxSlotNote {
+		if !e2ee.IsEnvelope(s) && utf8.RuneCountInString(s) > MaxSlotNote {
 			return fmt.Errorf("may be at most %d characters", MaxSlotNote)
 		}
 	case "task_ids":

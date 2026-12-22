@@ -576,6 +576,17 @@ describe('dropInSlot (fork: slot-dialog)', () => {
     expect((await db.slots.get(id))?.task_ids).toEqual(['a', 'hidden', 'b', 'new'])
   })
 
+  it('a note is limited in code points as the server counts them: 4,000 emoji are kept whole, never split in a pair', async () => {
+    const { createSlot, saveSlotNote, clipSlotNote, MAX_SLOT_NOTE } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const full = '🌴'.repeat(MAX_SLOT_NOTE)
+    await saveSlotNote(id, full)
+    expect((await db.slots.get(id))!.note).toBe(full)
+    const over = clipSlotNote(full + '🌴')
+    expect([...over].length).toBe(MAX_SLOT_NOTE)
+    expect(over).toBe(full)
+  })
+
   it("a note saved after another tab's later-stamped save still lands, stamped after it", async () => {
     const { createSlot, saveSlotNote } = await import('./slots')
     const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })

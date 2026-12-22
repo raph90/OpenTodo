@@ -7,7 +7,7 @@ import { composing } from '../../lib/composeKey'
 import { t } from '../../lib/i18n'
 import { lazy } from '../../lib/lazy'
 import { useMe } from '../../lib/sharing'
-import { dropInSlot, MAX_SLOT_NOTE, saveSlotNote, slotCount, stepInSlot, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
+import { clipSlotNote, dropInSlot, saveSlotNote, slotCount, stepInSlot, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
 import type { SlotHabit } from '../../lib/calendarDays'
 import type { Task } from '../../lib/types'
 import { undoBatch } from '../../lib/undo'
@@ -193,8 +193,8 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
           <p className="text-meta text-muted tabular-nums">
             {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view, habits)}</span>
           </p>
-          <Textarea value={draft ?? saving ?? live} readOnly={closing} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
-            onChange={(e) => { failed.current = null; setDraft(e.target.value) }} onBlur={(e) => {
+          <Textarea value={draft ?? saving ?? live} readOnly={closing} rows={3} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
+            onChange={(e) => { failed.current = null; setDraft(clipSlotNote(e.target.value)) }} onBlur={(e) => {
               // Towards Discard changes, or the failed text unedited, is no reason to save.
               if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.matches('[data-slot-note-discard]')) return
               if (draft === null || draft !== failed.current) void saveNote()

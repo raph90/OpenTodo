@@ -52,6 +52,8 @@ func TestSlotValidationRefuses(t *testing.T) {
 		{"minutes", `1441`},
 		{"date", `"2026-13-01"`},
 		{"note", string(must(json.Marshal(strings.Repeat("é", MaxSlotNote+1))))},
+		// Text that only starts like ciphertext is text: the limit applies.
+		{"note", string(must(json.Marshal("enc:" + strings.Repeat("é", MaxSlotNote))))},
 	}
 	for _, b := range bad {
 		if err := Validate(op("x", "slot", "sl1", b.field, b.value, 100, "A")); err == nil {
