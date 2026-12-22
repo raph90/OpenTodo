@@ -7,14 +7,15 @@ import { addStatMember, setStatMemberWeight } from '../../lib/statActions'
 import { wouldLoop } from '../../lib/statComposite'
 import { periodChange } from '../../lib/statPeriod'
 import type { Effect } from '../../lib/types'
-import { Button, Input, Select } from '../../ui'
+import { Button, Icon, Input, Select } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { readSigned } from '../habits/activities/readSigned'
 import { sourceName, type EffectSources } from './StatEffectsEditor'
 import { measureInfo } from './StatMeasure'
 import type { StatView } from './useStatsModel'
-import type { StatPeriod } from './StatBreakdown'
+import { StatBreakdown, type StatPeriod } from './StatBreakdown'
+import { navigate } from '../router'
 
 type Props = { view: StatView; sources: EffectSources }
 const signed = (n: number) => new Intl.NumberFormat(currentLocale(), { signDisplay: 'always', maximumFractionDigits: 0 }).format(Math.round(n))
@@ -84,6 +85,8 @@ export function scoreText(level: number | null | undefined) {
 export function Members({ view, stats, sources, effects, period, today }: Props & { stats: readonly StatView[]; effects: readonly Effect[]; period?: StatPeriod; today?: string }) {
   const [id, pick] = useState('')
   const [weight, edit] = useState('1')
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
+  const flip = (key: string) => setUnfolded((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n })
   const n = readSigned(weight)
   const links = view.effects
   const byId = new Map(stats.map((v) => [v.stat.id, v]))
@@ -94,9 +97,12 @@ export function Members({ view, stats, sources, effects, period, today }: Props 
     {links.map((e) => {
       const member = byId.get(e.source_id)
       const name = member?.stat.title ?? t('Deleted')
-      return <div key={e.id} className="flex items-center gap-3 text-body" data-member={e.source_id}>
-        <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="truncate">{name}</span>
+      const key = e.source_id
+      return <div key={e.id}>
+      <div className="flex items-center gap-3 text-body" data-member={e.source_id}>
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <FoldButton member={member} open={unfolded.has(key)} onFlip={() => flip(key)} />
+          <MemberName member={member} name={name} />
           <span className="shrink-0 tabular-nums">{scoreText(member?.summary.level)}</span>
         </span>
         {period && today && <MemberChange member={member} views={byId} period={period} today={today} />}
@@ -107,6 +113,9 @@ export function Members({ view, stats, sources, effects, period, today }: Props 
           else event.target.value = String(e.weight)
         }} />
         <Button size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name })} onClick={() => act(removeEffect(e.id).then((r) => { if (r) showUndoToast(r.label,r.entry.id) }))} />
+      </div>
+      {member && unfolded.has(key) && period && today &&
+        <Unfolded member={member} path={[view.stat.id, key]} views={byId} stats={stats} effects={effects} sources={sources} period={period} today={today} unfolded={unfolded} flip={flip} />}
       </div>
     })}
     <form className="flex gap-2" onSubmit={(event) => {
@@ -129,4 +138,63 @@ function MemberChange({ member, views, period, today }: { member: StatView | und
   const n = change === null ? 0 : Math.round(change)
   const text = new Intl.NumberFormat(currentLocale(), { signDisplay: 'exceptZero', maximumFractionDigits: 0 }).format(n).replace('-', '−')
   return <span className={`w-12 shrink-0 text-end tabular-nums ${n > 0 ? 'text-success' : n < 0 ? 'text-danger' : 'text-muted'}`} data-member-change={n}>{change === null || n === 0 ? '–' : text}</span>
+}
+
+/** A member's chevron (stat-parts-unfold): composites unfold to their members, other stats to their breakdown. */
+function FoldButton({ member, open, onFlip }: { member: StatView | undefined; open: boolean; onFlip: () => void }) {
+  if (!member) return <span className="w-8 shrink-0" aria-hidden />
+  return <button type="button" className="flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:bg-hover pointer-coarse:size-11"
+    aria-label={t('Parts of {name}', { name: member.stat.title })} aria-expanded={open} data-unfold-member={member.stat.id} onClick={onFlip}>
+    <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="rtl:-scale-x-100" />
+  </button>
+}
+
+/** A member's name opens its page. */
+function MemberName({ member, name }: { member: StatView | undefined; name: string }) {
+  if (!member) return <span className="truncate">{name}</span>
+  return <button type="button" className="min-w-0 truncate rounded-control text-start text-default hover:underline" data-open-member={member.stat.id}
+    onClick={() => navigate({ view: 'goals', tab: 'stats', stat: member.stat.id })}>{name}</button>
+}
+
+interface UnfoldProps {
+  path: readonly string[]
+  views: ReadonlyMap<string, StatView>
+  stats: readonly StatView[]
+  effects: readonly Effect[]
+  sources: EffectSources
+  period: StatPeriod
+  today: string
+  unfolded: ReadonlySet<string>
+  flip: (key: string) => void
+}
+
+/** What an unfolded member shows: a composite's own members, each unfolding in turn, or the breakdown of what moved it over the page's period. */
+function Unfolded({ member, ...props }: UnfoldProps & { member: StatView }) {
+  const { path, views, period, today, unfolded, flip } = props
+  if (member.stat.kind !== 'composite') {
+    return <div className="ms-9 mt-2" data-member-parts={member.stat.id}><StatBreakdown view={member} stats={props.stats} effects={props.effects} sources={props.sources} today={today} period={period} heading={false} /></div>
+  }
+  const links = member.effects
+  const sum = links.reduce((total, e) => total + (e.weight ?? 0), 0)
+  return <ul className="ms-9 mt-2 space-y-2 border-s border-soft ps-3" data-member-parts={member.stat.id}>
+    {links.map((e) => {
+      const child = views.get(e.source_id)
+      const name = child?.stat.title ?? t('Deleted')
+      const key = [...path, e.source_id].join('/')
+      // A member already above this one (a synced loop) does not unfold again.
+      const loops = path.includes(e.source_id)
+      return <li key={e.id}>
+        <div className="flex items-center gap-3 text-body" data-member={e.source_id}>
+          <span className="flex min-w-0 flex-1 items-center gap-1">
+            <FoldButton member={loops ? undefined : child} open={unfolded.has(key)} onFlip={() => flip(key)} />
+            <MemberName member={child} name={name} />
+            <span className="shrink-0 tabular-nums">{scoreText(child?.summary.level)}</span>
+          </span>
+          <MemberChange member={child} views={views} period={period} today={today} />
+          {sum > 0 && <span className="text-muted">{new Intl.NumberFormat(currentLocale(), { style: 'percent', maximumFractionDigits: 1 }).format((e.weight ?? 0) / sum)}</span>}
+        </div>
+        {child && !loops && unfolded.has(key) && <Unfolded {...props} member={child} path={[...path, e.source_id]} />}
+      </li>
+    })}
+  </ul>
 }
