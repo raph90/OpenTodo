@@ -16,7 +16,7 @@ None.
 
 ### Modified Capabilities
 
-- `stats`: Manage effort effects in a modal instead of inline.
+- `stats`: Manage effort effects in a modal instead of inline. Its delta also carries `stat-score-sort`'s ordering wording for both requirements it touches, so either change can archive first.
 
 ## Impact
 
