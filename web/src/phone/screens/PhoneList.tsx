@@ -33,6 +33,7 @@ import type { ListRoute } from '../../app/task-list/useListModel'
 import { useListScreen } from '../../app/task-list/useListScreen'
 import { UrgencyContext } from '../../app/useUrgency'
 import { t } from '../../lib/i18n'
+import { TodayPlanSlot } from '../../app/task-list/TodayPlan'
 import { PhoneChrome } from '../PhoneChrome'
 import { doneToday, glanceOf, TodayGlance } from '../components/TodayGlance'
 import { BarProgressContext } from '../chrome'
@@ -158,7 +159,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
 
           {upcomingCal.hasEvents && <UpcomingEventsNote status={upcomingCal.status} fetchedAt={upcomingCal.fetchedAt} />}
           {own.length > 0 && hiddenDone > 0 && showCompleted && <HiddenNote count={hiddenDone} onShow={showCompleted} />}
-          {route.view === 'today' && <CloseDayRow />}{route.view === 'inbox' && <RoutinesInboxSlot />}
+          {route.view === 'today' && <><CloseDayRow /><TodayPlanSlot /></>}{route.view === 'inbox' && <RoutinesInboxSlot />}
           {m.logbook && <LogbookMore total={m.logbook.total} limit={m.logbookLimit} onMore={() => m.setLogbookLimit((n) => n + LOGBOOK_PAGE)} />}
           {route.view === 'project' && m.projectEditable && <div className="mb-4"><AddSection projectId={route.id} layout="list" /></div>}
         </div>

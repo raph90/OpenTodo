@@ -9,11 +9,12 @@ import { Button, ComboboxPanel, EmptyState, hueFor, Icon, Kbd, Popover, useMedia
 import { closePanel, openPanel, panelOccupant, panelPage, SPLIT_QUERY, usePanelOccupantKey, watchPanelTaskId } from '../panel'
 import { PanelFrame } from '../PanelFrame'
 import { activityDragId } from '../../lib/scheduleActivity'
+import { useRoute } from '../router'
 import { useViewData } from '../useViews'
 import { planSources, planSourceTasks, readTray, resolveSource, saveTray, ACTIVITIES_SOURCE, SECTORS_SOURCE, type PlanSource, type PlanSourceKind } from './planSource'
 import { useTimeSectors } from '../../lib/sectorPrefs'
 import { PlanRow, SectorGroups } from './SectorGroups'
-import { readString, writeString } from '../../lib/deviceStorage'
+import { readPlanOpen, savePlanOpen } from './planOpen'
 import { useTapToPlace } from './tapPlace'
 import { calendarPlanActions, type PlanActions } from './planActions'
 
@@ -66,13 +67,7 @@ export function PlanSplit({ gridShown, children }: { gridShown: boolean; childre
 }
 
 /** Whether the planning list was left open on this device (plan-list-remembered D1). */
-export const PLAN_OPEN_KEY = 'opentodo.calendarPlan.open'
-function readPlanOpen(): boolean {
-  return readString(PLAN_OPEN_KEY) === '1'
-}
-function savePlanOpen(open: boolean): void {
-  writeString(PLAN_OPEN_KEY, open ? '1' : null) // storage unavailable: the list just is not remembered
-}
+export { PLAN_OPEN_KEY } from './planOpen'
 
 /** The user closed the list (its Close, Escape, the menu): remembered closed (D2). */
 function closePlan(): void {
@@ -104,6 +99,13 @@ export function usePlanPanel(): { planOpen: boolean; togglePlan: () => void } {
     openPlanPanel()
   }
   return { planOpen, togglePlan }
+}
+
+/** Opens the planning list, or closes it when it is open (Today's menu item, fork: today-plan-list). */
+export function togglePlanPanel(): void {
+  const o = panelOccupant()
+  if (o?.kind === 'custom' && o.key === PLAN_PANEL) closePlan()
+  else openPlanPanel()
 }
 
 /** Opens the planning list (remembered open), unless it is open already. */
@@ -145,6 +147,8 @@ export function PlanPanel() {
   const target = frameTarget.use()
   const host = usePlanSplitHost()
   const activities = chosen.key === ACTIVITIES_SOURCE
+  // Beside Today the list plans for today (fork: today-plan-list).
+  const onToday = useRoute().view === 'today'
   const frame = (
     <PanelFrame title={t('Plan')} testId="calendar-plan" inline={!!host} onClose={closePlan} onEscape={() => current()?.onEscape?.() ?? false}
       actions={(
@@ -176,7 +180,9 @@ export function PlanPanel() {
           </Popover>
         </>
       )}>
-      <p className="mb-2 text-meta text-faint" data-kbd-keep>{t.rich('Drag a task onto a time, or focus one and press {key}.', { key: <Kbd k="s" /> })}</p>
+      <p className="mb-2 text-meta text-faint" data-kbd-keep>{onToday
+        ? t.rich('Drag a task onto Today, or focus one and press {key}.', { key: <Kbd k="s" /> })
+        : t.rich('Drag a task onto a time, or focus one and press {key}.', { key: <Kbd k="s" /> })}</p>
       {target && (
         <p className="mb-2 flex items-center gap-1 text-meta text-muted" data-frame-target={target.frameId}>
           <span className="min-w-0 flex-1">{t('Placing into the frame on {date}, {from}–{to}', { date: formatShort(target.date), from: formatTime(clockOf(target.start)), to: formatTime(clockOf(target.end)) })}</span>
