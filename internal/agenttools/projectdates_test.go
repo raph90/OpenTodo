@@ -1,7 +1,9 @@
 package agenttools
 
 import (
+	"context"
 	"encoding/json"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 	"strings"
 	"testing"
 )
@@ -39,5 +41,39 @@ func TestProjectDatesTools(t *testing.T) {
 	raw, _ := json.Marshal(f.mustCall(Caller{UserID: "u1", Scope: "read"}, "list_projects", nil)["projects"])
 	if !strings.Contains(string(raw), `"start_date":"2027-01-10","deadline":"2030-01-01"`) {
 		t.Fatalf("projects = %s", raw)
+	}
+}
+
+// A date edit the caller's role refuses is forbidden whatever the hidden
+// parent's dates say (PR #159 review): the role is checked before the rule.
+func TestProjectDatesRoleBeforeRule(t *testing.T) {
+	f := newFixture(t)
+	f.put("u1", "project", "boss", map[string]any{"name": "Boss", "position": 1, "created_at": 1, "start_date": "2027-01-01", "deadline": "2027-03-31"})
+	f.put("u1", "project", "shared", map[string]any{"name": "Shared", "position": 2, "created_at": 1, "parent_id": "boss"})
+	shareWith(f, "shared", opsync.RoleViewer)
+	for _, day := range []string{"2027-02-01", "2027-05-01"} {
+		if _, err := f.call(agent("u2"), "update_project", map[string]any{"id": "shared", "deadline": day}); toolCode(err) != "forbidden" {
+			t.Fatalf("viewer's deadline %s: %v", day, err)
+		}
+	}
+}
+
+// A plan made outside the lock (a relayed write) is checked again against the
+// store as it is when the lock is taken.
+func TestRecheckProjectDatesSeesNewParentDates(t *testing.T) {
+	f := newFixture(t)
+	c := agent("u1")
+	f.put("u1", "project", "boss", map[string]any{"name": "Boss", "position": 1, "created_at": 1})
+	f.put("u1", "project", "kid", map[string]any{"name": "Kid", "position": 2, "created_at": 1, "parent_id": "boss"})
+	p, err := f.reg.Plan(context.Background(), c, "update_project", json.RawMessage(`{"id":"kid","deadline":"2027-05-01"}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.reg.recheckProjectDates(context.Background(), c, p.Changes); err != nil {
+		t.Fatalf("undated parent: %v", err)
+	}
+	f.put("u1", "project", "boss", map[string]any{"deadline": "2027-03-31"})
+	if err := f.reg.recheckProjectDates(context.Background(), c, p.Changes); !isArgErr(err) {
+		t.Fatalf("parent now due in March: %v", err)
 	}
 }

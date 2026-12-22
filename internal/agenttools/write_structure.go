@@ -273,14 +273,15 @@ func (r *Registry) planUpdateProject(ctx context.Context, c Caller, a args, over
 	if len(patch) == 0 {
 		return Plan{}, argErr("nothing to change: give name, color, icon, parent_id, position, workspace_id, flow_mode, status, reusable, aisles, no_next_action, start_date, deadline, description or append_description")
 	}
-	if err := r.checkProjectDates(ctx, snap, id, p, patch); err != nil {
-		return Plan{}, err
-	}
 	role := snap.role(id)
 	for f := range patch {
 		if !opsync.CanWrite(role, "project", f) {
 			return Plan{}, forbidden([]map[string]any{{"id": id, "reason": "forbidden", "role": role}})
 		}
+	}
+	// After the role check: a refused write reads no hidden dates (PR #159 review).
+	if err := r.checkProjectDates(ctx, snap, id, p, patch); err != nil {
+		return Plan{}, err
 	}
 	if err := checkPatch("", "project", id, patch); err != nil {
 		return Plan{}, err

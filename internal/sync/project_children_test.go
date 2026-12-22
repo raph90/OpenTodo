@@ -1,6 +1,9 @@
 package sync
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A deleted legacy copy of a sub-project in another account (the same id in two
 // scopes, written before entity-id-ownership) never hides a live copy: each
@@ -26,5 +29,29 @@ func TestProjectChildrenDecodesParentIDs(t *testing.T) {
 	kids, err := f.s.ProjectChildren(f.ctx, "alice", "parent")
 	if err != nil || len(kids) != 1 {
 		t.Fatalf("children = %v (%v)", kids, err)
+	}
+}
+
+// The sub-project lookup seeks the decoded-parent index (#159 review): it never
+// parses every project's parent_id in the instance.
+func TestProjectChildrenUsesDecodedParentIndex(t *testing.T) {
+	t.Parallel()
+	f := newSharing(t)
+	rows, err := f.s.DB().QueryContext(f.ctx, `EXPLAIN QUERY PLAN SELECT entity_id FROM scope_fields WHERE entity = 'project' AND field = 'parent_id' AND json_valid(value) AND json_extract(value, '$') = ?`, "parent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan += detail + "\n"
+	}
+	if !strings.Contains(plan, "scope_fields_project_parent_decoded") {
+		t.Fatalf("plan:\n%s", plan)
 	}
 }

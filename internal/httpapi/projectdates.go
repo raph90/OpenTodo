@@ -18,6 +18,28 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 	if !hasStart && !hasDeadline && !hasParent {
 		return "", nil
 	}
+	// Nothing hidden is read for a write that will be refused anyway (PR #159
+	// review): a date or parent field the caller's role cannot change is left to
+	// the write's own 403, and a parent the caller cannot see to validateParent's
+	// "not found", so neither answer depends on dates the caller cannot read.
+	if existing != nil {
+		_, _, role, err := s.sync.ProjectStatus(ctx, uid, idOf(existing["id"]))
+		if err != nil {
+			return "", err
+		}
+		for _, f := range []string{"start_date", "deadline", "parent_id"} {
+			if _, has := body[f]; has && !opsync.CanWrite(role, "project", f) {
+				return "", nil
+			}
+		}
+	}
+	if pid := idOf(body["parent_id"]); hasParent && pid != "" {
+		if p, err := s.sync.Get(ctx, uid, "project", pid); err != nil {
+			return "", err
+		} else if p == nil || p.Deleted() {
+			return "", nil
+		}
+	}
 	own := projectdates.Of(existing)
 	if hasStart {
 		own.Start = projectdates.Of(body).Start
