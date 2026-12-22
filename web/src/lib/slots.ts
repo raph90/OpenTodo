@@ -23,6 +23,7 @@ import { canEditTask, membershipMap } from './sharing'
 import type { Due, HabitInstance, Membership, Slot, Task } from './types'
 import { applyBatch } from './undo'
 import { withoutKept } from './subtasks'
+import { seriesDateRefusal } from './seriesDates'
 
 /** The most tasks one slot lists (design D1). */
 export const MAX_SLOT_TASKS = 20
@@ -212,7 +213,7 @@ export type SlotBatch = { changes: ProposedChange[]; label: string } | { error: 
  * that, and the task taken out of the day's other slots. `viewedDue` is the
  * task's due in the viewer's zone; `canEdit` whether the user may change it.
  */
-export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean): SlotBatch {
+export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'> & Partial<Pick<Task, 'start' | 'start_time'>>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean): SlotBatch {
   const list = slot.task_ids ?? []
   const listed = list.includes(task.id)
   if (!listed && list.length >= MAX_SLOT_TASKS) return { error: t('A slot holds up to {n} tasks.', { n: MAX_SLOT_TASKS }) }
@@ -220,7 +221,10 @@ export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue
   if (!dated && !canEdit) return { error: t("You can't change this task's date") }
   const changes: ProposedChange[] = []
   if (!listed) changes.push({ entity: 'slot', entityId: slot.id, patch: { task_ids: [...list, task.id] } })
-  if (!dated) changes.push({ entity: 'task', entityId: task.id, patch: { due: { date: slot.date } } })
+  // In a slot is planned for its day: a Someday task, or one starting later, starts now (as planning it for today).
+  const parked = canEdit && !!task.start && (task.start === 'someday' || task.start > slot.date!)
+  const patch: Partial<Task> = { ...(!dated ? { due: { date: slot.date! } } : {}), ...(parked ? { start: null, ...(task.start_time ? { start_time: null } : {}) } : {}) }
+  if (Object.keys(patch).length) changes.push({ entity: 'task', entityId: task.id, patch })
   for (const other of slots) {
     if (other.id === slot.id || other.deleted_at || other.date !== slot.date || !other.task_ids?.includes(task.id)) continue
     changes.push({ entity: 'slot', entityId: other.id, patch: { task_ids: other.task_ids.filter((id) => id !== task.id) } })
@@ -232,7 +236,7 @@ export function addChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue
  * Placing a task in a slot's list from Today or Upcoming (fork: today-slot-rows D5): as adding
  * it, but before `before` (at the end when null or not listed); a task already listed moves.
  */
-export function placeChanges(slot: Slot, task: Pick<Task, 'id' | 'due'>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean, before: string | null): SlotBatch {
+export function placeChanges(slot: Slot, task: Pick<Task, 'id' | 'due'> & Partial<Pick<Task, 'start' | 'start_time'>>, viewedDue: Due | null, slots: readonly Slot[], canEdit: boolean, before: string | null): SlotBatch {
   const added = addChanges(slot, task, viewedDue, slots, canEdit)
   if ('error' in added) return added
   const list = slot.task_ids ?? []
@@ -291,14 +295,25 @@ async function run(batch: SlotBatch): Promise<SlotResult> {
 export async function addTaskToSlot(slotId: string, taskId: string, zone?: string): Promise<SlotResult> {
   const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
   if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)))
+  return run(await refuseTakenDate(addChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships)), task.id))
 }
 
 /** Places a task in a slot's list before another (or at its end) as one undoable batch (fork: today-slot-rows D5). */
 export async function placeTaskInSlot(slotId: string, taskId: string, before: string | null, zone?: string): Promise<SlotResult> {
   const [slot, task, slots, memberships] = await Promise.all([db.slots.get(slotId), db.tasks.get(taskId), db.slots.toArray(), membershipMap()])
   if (!slot || slot.deleted_at || !slot.date || !task || task.deleted_at) return { entry: null, label: '' }
-  return run(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before))
+  return run(await refuseTakenDate(placeChanges(slot, task, localDueOf(task.due, zone), slots, canEditTask(task, memberships), before), task.id))
+}
+
+/**
+ * A placement that would date a repeating task onto one of its done, skipped or moved
+ * occurrences is refused before either the task or the slot is written (series-dates).
+ */
+async function refuseTakenDate(batch: SlotBatch, taskId: string): Promise<SlotBatch> {
+  if ('error' in batch) return batch
+  const due = batch.changes.find((c) => c.entity === 'task' && c.entityId === taskId && 'due' in c.patch)?.patch.due as Due | undefined
+  const refused = due ? await seriesDateRefusal(taskId, due) : null
+  return refused ? { error: refused } : batch
 }
 
 /** Takes a task out of the slot with id `slotId`, keeping its date (fork: today-slot-rows D5). */

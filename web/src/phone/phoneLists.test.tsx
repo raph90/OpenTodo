@@ -344,7 +344,7 @@ describe('the page menu of the phone list', () => {
   const DURATIONS = ['Over 1 h', 'Quick wins', 'Under 30 min', 'Unestimated']
   const MENUS: Record<string, string[]> = {
     'the Inbox': ['Display options', 'Help', 'Print…', 'Select tasks', ...DURATIONS],
-    Today: ['Away…', 'Show on a display', 'Display options', 'Help', 'Hide briefing', 'Print…', 'Select tasks', ...DURATIONS],
+    Today: ['Away…', 'Show on a display', 'Display options', 'Help', 'Hide briefing', 'Plan from a list', 'Print…', 'Select tasks', ...DURATIONS],
     // Where Filter… is offered the quick filters are its own first choices (menus-one-order).
     Upcoming: ['Show on a display', 'Display options', 'Filter…', 'Help', 'Hide briefing', 'Print…', 'Select tasks', 'Show repeating occurrencesFuture dates of repeating tasks, read-only', 'Start with TodayShow Today’s tasks before Tomorrow'],
     'a label': ['Appearance…', 'Delete label…', 'Display options', 'Help', 'Pin to sidebar', 'Print…', 'Rename', 'Select tasks'],

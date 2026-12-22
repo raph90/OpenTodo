@@ -9,7 +9,7 @@ import { instanceId } from './habitInstances'
 import { createTask, DEFAULTS, resetDeviceId, SLOT_DEFAULTS, updateTask } from './ops'
 import { planLoad } from './plan'
 import {
-  addChanges, addTaskToSlot, clampSlotMinutes, createSlot, deleteSlot, MAX_SLOT_TASKS, moveChanges, moveSlot, nextFreeStart, placeChanges, resizeSlot,
+  addChanges, addTaskToSlot, clampSlotMinutes, createSlot, deleteSlot, MAX_SLOT_TASKS, moveChanges, moveSlot, nextFreeStart, placeChanges, placeTaskInSlot, resizeSlot,
   addInstanceToSlot, slotAt, slotCapacity, slotCount, slotName, slotOf, slotsOnDate, takeInstanceOutOfSlot, takeOutOfSlot,
 } from './slots'
 import type { HabitInstance, Slot, Task } from './types'
@@ -140,6 +140,21 @@ describe('writes with one Undo', () => {
   beforeEach(() => {
     useDatabase(`slots-${Date.now()}-${n++}`)
     resetDeviceId()
+  })
+
+  it('a Someday task, or one starting later, starts when placed in a slot, and the same Undo parks it again', async () => {
+    const parked = await createTask({ title: 'Paint the shed', start: 'someday' })
+    const later = await createTask({ title: 'Renew passport', due: { date: WED }, start: '2026-11-20', start_time: '09:00' })
+    const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+    const a = await placeTaskInSlot(sid, parked, null)
+    const b = await placeTaskInSlot(sid, later, null)
+    expect(await db.tasks.get(parked)).toMatchObject({ start: null, due: { date: WED } })
+    expect(await db.tasks.get(later)).toMatchObject({ start: null, start_time: null, due: { date: WED } })
+    await undoBatch(b.entry!.id)
+    await undoBatch(a.entry!.id)
+    expect(await db.tasks.get(parked)).toMatchObject({ start: 'someday', due: null })
+    expect(await db.tasks.get(later)).toMatchObject({ start: '2026-11-20', start_time: '09:00' })
+    expect((await db.slots.get(sid))!.task_ids).toEqual([])
   })
 
   it('"Drop a small task": dated without a time, listed, and one Undo restores both', async () => {
