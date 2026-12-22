@@ -11,6 +11,8 @@ import { useEncryption } from '../../lib/e2ee'
 import { formatInstant } from '../../lib/dates'
 import { percentOf, projectProgressOf, shareOf, showsProgress } from '../../lib/progress'
 import { inMaintenance } from '../../lib/reviewCadence'
+import { datesClash, datesOf, datesText } from '../../lib/projectDates'
+import { useProjects } from '../../lib/localData'
 import { projectLine } from '../projectLine'
 import { t } from '../../lib/i18n'
 import { completedOpenKey, subProjectLead } from '../../lib/listGroups'
@@ -67,14 +69,15 @@ export function useListView(path: string): LiveList {
   const briefing = useDayBriefing(route)
   const routines = useInboxRoutines(list === 'inbox')
   const project = m.currentProject
+  const projects = useProjects()
   const sectioned = (list === 'project' && !!project) || list === 'inbox'
   // A project's line under its title, as the phone's header reads it (native-lists-polish D3); Public needs the server and stays web.
   const projectMeta = useMemo(() => {
     if (list !== 'project' || !project) return ''
     const share = showsProgress(project) ? shareOf(projectProgressOf(m.allTasks).get(project.id)) : null
     const members = m.memberMap.get(project.id)?.members.length
-    return projectLine({ percent: share === null ? null : percentOf(share), members, viewer: m.projectReadOnly, maintenance: inMaintenance(project) })
-  }, [list, project, m.allTasks, m.memberMap, m.projectReadOnly])
+    return projectLine({ percent: share === null ? null : percentOf(share), members, viewer: m.projectReadOnly, maintenance: inMaintenance(project), dates: datesText(datesOf(project)), clash: datesClash(project, projects) })
+  }, [list, project, projects, m.allTasks, m.memberMap, m.projectReadOnly])
   const foldCtx = useMemo(() => ({ view: route.view, collapsedGroups, summarised, sectioned }), [route.view, collapsedGroups, summarised, sectioned])
 
   const eventsFor = useMemo(() => {

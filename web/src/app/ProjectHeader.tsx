@@ -168,7 +168,7 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
   // members and the public links open from Share in the project menu, and 44 px controls
   // there would make the bar grow when the membership arrives. A narrow header's own row
   // shows the same text as its lead line, whole or not at all (tablet-header-room).
-  const phoneMeta = projectLine({ percent, members: membership?.members.length, viewer: role === 'viewer', maintenance: inMaintenance(project), isPublic })
+  const phoneMeta = projectLine({ percent, members: membership?.members.length, viewer: role === 'viewer', maintenance: inMaintenance(project), isPublic, dates, clash })
 
   return (
     <>

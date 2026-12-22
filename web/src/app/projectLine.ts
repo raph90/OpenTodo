@@ -3,11 +3,14 @@
 // and the native list's subtitle (native-lists-polish D3) read the same line.
 import { t } from '../lib/i18n'
 
-export function projectLine(p: { percent: number | null; members?: number; viewer: boolean; maintenance: boolean; isPublic?: boolean }): string {
+export function projectLine(p: { percent: number | null; members?: number; viewer: boolean; maintenance: boolean; isPublic?: boolean; dates?: string; clash?: boolean }): string {
   return [
     p.percent === null ? '' : t('{n}% done', { n: p.percent }),
     // The count by name; the person's own role matters only as Read-only (phone-ease D7).
     p.members === undefined ? '' : t('{n, plural, one {# member} other {# members}}', { n: p.members }),
+    // project-dates: the dates as words, and the flag for dates outside the parent's.
+    p.dates ?? '',
+    p.clash ? t('Outside its parent’s dates') : '',
     p.viewer ? t('Read-only') : '',
     p.maintenance ? t('In maintenance') : '',
     p.isPublic ? t('Public') : '',

@@ -14958,7 +14958,8 @@
     "web/src/app/CalendarSyncPanel.tsx"
   ],
   "Outside its parent’s dates": [
-    "web/src/app/ProjectHeader.tsx"
+    "web/src/app/ProjectHeader.tsx",
+    "web/src/app/projectLine.ts"
   ],
   "Over 1 h": [
     "web/src/lib/filters.ts"
