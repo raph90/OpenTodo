@@ -25,7 +25,7 @@ A measure has a unit (kg, km, £, steps; a currency symbol goes before the numbe
 
 Each measure shows its value, its change over the period and a small chart of it. The change is green when it moves the better way. Choose 1, 4 or 12 weeks in the page menu; this device remembers it, and which tab you last used.
 
-Add labels when creating or editing a measure. In **More actions**, sort by name or choose **Group by category**. Measures appear under each visible label or **Uncategorised**. Choose **Ungrouped** for one list. This device remembers your choices.
+Add labels when creating or editing a measure. In **More actions**, sort by name or choose **Group by label**. Measures appear under each visible label or **No label**. Choose **Ungrouped** for one list. This device remembers your choices.
 
 Your habits' numbers appear under **From habits** once a goal reads one: a habit's streak, strength, kept rate over 4 weeks, and its amount or value. OpenTodo computes them from your check-ins, so they have no input.
 
