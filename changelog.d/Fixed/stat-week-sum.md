@@ -1,0 +1,1 @@
+- **A stat's weeks add up.** In a stat's month, each week reads the sum of what it lists; the fading stays in the Fading row, so the weeks and Fading add up to the change.

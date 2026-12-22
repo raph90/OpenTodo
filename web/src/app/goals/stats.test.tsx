@@ -488,6 +488,32 @@ it('reads a week day by day and a month week by week, the older weeks folded', a
   await r.unmount()
 })
 
+it("a month's week reads the sum of the rows it opens to; its fading stays in Fading, and they add up to the change (stat-week-sum)", async () => {
+  const run = await createActivity({ title: 'Run', unit: '', serving: 1 })
+  const fitness = await createStat({ title: 'Fitness', baseline: 60 }, jan(5))
+  await addStatEffect(fitness, { kind: 'activity', id: run }, { trigger: '', amount: 8 })
+  for (const date of ['2026-01-06', '2026-01-13', '2026-01-14', '2026-01-27']) await logActivity(run, undefined, { date })
+  const r = await render(<GoalsScreen tab="stats" stat={fitness} />)
+  await waitFor(() => !!q('[data-period-day]'), 'the days')
+  await click(within(document.body).getByRole('radio', { name: 'Month' }))
+  await click(q('[data-period-prev]')!)
+  const num = (el: Element | null) => Number((el?.textContent ?? '0').replace('−', '-').replace(/[^\d+-]/g, '') || 0)
+  const weekEls = [...document.querySelectorAll<HTMLElement>('[data-period-week]')]
+  for (const w of weekEls) if (w.querySelector('[data-period-week-toggle]')!.getAttribute('aria-expanded') === 'false') await click(w.querySelector('[data-period-week-toggle]')!)
+  let weeks = 0
+  for (const w of [...document.querySelectorAll<HTMLElement>('[data-period-week]')]) {
+    const head = num(w.querySelector('[data-period-week-toggle] .tabular-nums'))
+    const rows = [...w.querySelectorAll('[data-period-part] .tabular-nums')].reduce((n, el) => n + num(el), 0)
+    expect(head).toBe(rows)
+    weeks += head
+  }
+  const fading = num(q('[data-period-drift] .tabular-nums'))
+  // The stat faded this month, so a week's change and its rows differ: the case this guards.
+  expect(fading).not.toBe(0)
+  expect(weeks + fading).toBe(num(q('[data-period-change] .tabular-nums')))
+  await r.unmount()
+})
+
 it('names a habit\'s outcome in the breakdown', async () => {
   const date = '2026-02-01'
   await mutate('task', 'walk', { title: 'Walk', habit: true, recurrence: 'every day', due: { date: '2026-02-02' }, created_at: Date.now() })
