@@ -46,7 +46,7 @@ On a stat's page, Day, Week or Month and the arrows SHALL sit above the chart an
 
 #### Scenario: A month by week
 - **WHEN** the owner chooses Month
-- **THEN** the latest week with points is open with its days and each earlier week shows only its name and change until opened
+- **THEN** the latest week with points is open with its days and each earlier week shows only its name and the sum of the rows it lists until opened
 
 #### Scenario: A week's figure is what it lists
 - **WHEN** a stat's month shows this week with two actions of +1 yesterday while the stat faded by 3 that week, and the week before with +22 of actions
