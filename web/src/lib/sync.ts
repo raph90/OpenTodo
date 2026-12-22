@@ -6,6 +6,7 @@ import { forgetActivity, markLongPull, withDeferredActivity } from './activity'
 import { api, ApiError } from './api'
 import { writesOwnRow } from './authored'
 import { isTransientNetworkError, RequestTimeoutError } from './http'
+import { isEnvelope } from './crypto'
 import { bumpLocalEpoch, db, entityTables, getMeta, localEpoch, setMeta, tableOf, type OutboxOp } from './db'
 import { ensureFeedBaselines } from './feed'
 import { CLOCK_OFFSET_META, hlcObserveServerTime, hlcOffset } from './hlc'
@@ -636,7 +637,7 @@ export async function reseedAfterRestore(generation: string): Promise<number> {
   await repairLateFields()
   let emitted = 0
   await db.transaction('rw', [...entityTables(), db.outbox, db.meta], async () => {
-    let chunk: Op[] = []
+    let chunk: OutboxOp[] = []
     const flush = async () => {
       if (chunk.length === 0) return
       await db.outbox.bulkAdd(chunk)
@@ -663,7 +664,9 @@ export async function reseedAfterRestore(generation: string): Promise<number> {
           if (field.startsWith('reactions.') && field !== `reactions.${me}`) continue
           // uploaded_at is the server's word (attachments D3); a device never sends it.
           if (entity === 'attachment' && field === 'uploaded_at') continue
-          chunk.push({ id: uuid(), entity, entityId: row.id as string, field, value: raw[field] ?? value, ts: c.ts, device: c.device })
+          // Text that looks like an envelope is marked as text: the upload seals it, never takes it for ciphertext.
+          const text = !(field in raw) && isEnvelope(value) ? { text: true as const } : {}
+          chunk.push({ id: uuid(), entity, entityId: row.id as string, field, value: raw[field] ?? value, ts: c.ts, device: c.device, ...text })
           if (chunk.length >= RESEED_CHUNK) await flush()
         }
       }

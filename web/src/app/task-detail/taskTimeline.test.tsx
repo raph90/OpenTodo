@@ -277,14 +277,17 @@ describe('Shift+C', () => {
     const id = await createTask({ title: 'A' })
     const task = await load(id)
     const v = await render(
+      <>
+      <section data-panel-copy><TaskTimeline task={task} userId="me" readOnly={false} /></section>
       <div role="dialog" aria-modal="true" data-slot-dialog="s1">
         <textarea data-slot-note />
         <div data-slot-dialog-task>
           <DetailScope value={{ name: 'slot', leave: (go) => go() }}><button type="button" data-inside>Title</button><TaskTimeline task={task} userId="me" readOnly={false} /></DetailScope>
         </div>
-      </div>,
+      </div>
+      </>,
     )
-    await waitFor(() => !!v.container.querySelector('[data-timeline-bar]'), 'the timeline')
+    await waitFor(() => v.container.querySelectorAll('[data-timeline-bar]').length === 2, 'both timelines')
     const note = v.container.querySelector<HTMLTextAreaElement>('[data-slot-note]')!
     note.focus()
     await key(note, 'C', { shiftKey: true })
@@ -299,7 +302,10 @@ describe('Shift+C', () => {
       expect(document.activeElement).toBe(inside)
     } finally { setSingleKeys(true) }
     await key(inside, 'C', { shiftKey: true })
-    await waitFor(() => document.activeElement?.id === 'comment-composer', 'the composer focused')
+    // The panel's copy of the task is open beside it: each composer has its own id, and the slot's is focused.
+    await waitFor(() => document.activeElement?.id === 'slot-comment-composer' && !!document.activeElement.closest('[data-slot-dialog-task]'), 'the composer focused')
+    const ids = [...document.querySelectorAll('[id$="comment-composer"]')].map((el) => el.id)
+    expect(new Set(ids).size).toBe(ids.length)
     await v.unmount()
   })
 

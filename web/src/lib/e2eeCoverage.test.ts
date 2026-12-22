@@ -265,6 +265,22 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_COVERAGE])
   })
 
+  it('a newer plaintext note over one that was unreadable, its old unreadable mark left behind, is still encrypted', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    await mutate('slot', 's17', { title: 'Admin', created_at: 1, deleted_at: null })
+    await syncNow()
+    const ts = Date.now() + 1000
+    await db.slots.update('s17', { note: 'Call the bank', _clock: { ...(await db.slots.get('s17'))!._clock, note: { ts, device: 'old' } }, _e2ee: { wire: { note: 'x' }, raw: {}, at: { note: `${ts - 5000}:other` } } } as never)
+    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    const mark = server.calls.length
+    await syncNow()
+    await syncNow()
+    const sent = server.calls.slice(mark).flatMap((c) => c.ops).filter((o) => o.entity === 'slot' && o.entityId === 's17' && o.field === 'note')
+    expect(sent.length).toBe(1)
+    expect(isEnvelope(sent[0].value)).toBe(true)
+  })
+
   it("a newer plaintext note an older app cached under the old sealed mark is still encrypted", async () => {
     await on('A')
     await enableEncryption(PASS, FAST)
@@ -491,6 +507,25 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(got.ops.find((o) => o.field === 'note')?.value).toBe('Ring the solicitor')
   })
 
+  it("a restore's re-seed of a decoded note whose text is itself a valid envelope sends that text, as another device reads it", async () => {
+    await on('reseed-literal')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const { reseedAfterRestore } = await import('./sync')
+    const { prepareOutgoing, decryptIncoming } = await import('./e2eeSync')
+    const literal = await encryptValue(key, 'slot', 's18', 'note', 'Inner')
+    const ts = Date.now() - 1000
+    // Decoded on arrival from another device (its mark current): the person's text is the envelope.
+    await db.slots.put({ id: 's18', title: 'Admin', note: literal, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'other' } }, _e2ee: { wire: { note: 'c' }, raw: {}, at: { note: `${ts}:other` } } } as never)
+    await db.outbox.clear()
+    await reseedAfterRestore('gen-literal')
+    const queued = (await db.outbox.toArray()).filter((o) => o.entity === 'slot' && o.entityId === 's18' && o.field === 'note')
+    const [sent] = await prepareOutgoing(queued)
+    expect('text' in sent).toBe(false)
+    const got = await decryptIncoming([sent])
+    expect(got.ops.find((o) => o.field === 'note')?.value).toBe(literal)
+  })
+
   it('a note typed here that looks sealed goes out sealed, and another device reads that text back', async () => {
     await on('pasted-envelope')
     await enableEncryption(PASS, FAST)
@@ -565,7 +600,7 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect((await db.slots.get('s9'))!.note).toBe('Tied note')
   })
 
-  it('a note typed here that looks sealed, or that the key does not open, is never replaced by the repair', async () => {
+  it('a note typed here that looks sealed is left as typed; one from elsewhere the key does not open is kept unreadable, never re-sent as text', async () => {
     await on('A')
     await enableEncryption(PASS, FAST)
     const key = (await currentKey())!
@@ -577,9 +612,18 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     // From elsewhere, and not opened by this key.
     const other = (await encryptValue(key, 'slot', 's11', 'note', 'Other')).replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))
     await db.slots.put({ id: 's11', title: 'Admin', note: other, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: 'old' } } } as never)
-    expect(await repairLateFields()).toBe(0)
+    expect(await repairLateFields()).toBe(1)
     expect((await db.slots.get('s10'))!.note).toBe(pasted)
-    expect((await db.slots.get('s11'))!.note).toBe(other)
+    // Ciphertext under another key, perhaps: its envelope kept as it is, and the migration leaves it alone.
+    const s11 = (await db.slots.get('s11'))!
+    expect(s11.note).toBe('[Cannot decrypt]')
+    expect(s11._e2ee?.raw?.note).toBe(other)
+    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    const mark = server.calls.length
+    await syncNow()
+    await syncNow()
+    const sent = server.calls.slice(mark).flatMap((c) => c.ops).filter((o) => o.entity === 'slot' && o.entityId === 's11' && o.field === 'note')
+    expect(sent.every((o) => o.value === other)).toBe(true)
   })
 
   it('a decoded note whose text looks like an envelope is left alone by a second repair pass', async () => {

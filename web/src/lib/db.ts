@@ -13,6 +13,12 @@ export interface OutboxOp extends Op {
    * content that may only leave this device sealed. Local only, never sent.
    */
   seal?: true
+  /**
+   * Queued by this version with a value that is the person's text, though it looks like an envelope (a
+   * restore's re-seed of a decoded note, fork: slot-dialog): sealed as text, never sent as ciphertext.
+   * Local only, never sent. An op without it at another device's clock may be ciphertext an older app queued.
+   */
+  text?: true
 }
 
 /**

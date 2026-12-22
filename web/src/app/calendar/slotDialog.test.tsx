@@ -434,14 +434,14 @@ describe('a slot opened whole', () => {
     const focusBtn = q<HTMLElement>('[data-slot-dialog-task] [data-panel-focus]')!
     focusBtn.focus()
     await key(focusBtn, 'C', { shiftKey: true })
-    await waitFor(() => document.activeElement?.id === 'comment-composer' && !!document.activeElement.closest('[data-slot-dialog-task]'), 'the composer focused')
+    await waitFor(() => document.activeElement?.id === 'slot-comment-composer' && !!document.activeElement.closest('[data-slot-dialog-task]'), 'the composer focused')
     const { showTaskDialog } = await import('../task-detail/taskDialogs')
     await act(async () => { showTaskDialog(ids[0], 'history') })
     await waitFor(() => !!document.querySelector('[data-task-dialog="history"]'), 'Version history')
     const history = document.querySelector<HTMLElement>('[data-task-dialog="history"] button')!
     history.focus()
     await key(history, 'C', { shiftKey: true })
-    await waitFor(() => !document.querySelector('[data-task-dialog="history"]') && document.activeElement?.id === 'comment-composer', 'closed, the composer focused')
+    await waitFor(() => !document.querySelector('[data-task-dialog="history"]') && document.activeElement?.id === 'slot-comment-composer', 'closed, the composer focused')
     await r.unmount()
   })
 

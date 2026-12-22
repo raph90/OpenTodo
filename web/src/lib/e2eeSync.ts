@@ -108,13 +108,13 @@ async function opens(key: CryptoKey, op: Op): Promise<boolean> {
  * device does not hold as ciphertext it could not read (`_e2ee.raw`) is the person's own, and is
  * sealed like any text, so another device reads the text back instead of trying to open it.
  */
-async function authoredEnvelope(op: Op, key: CryptoKey, me: string): Promise<string | null> {
+async function authoredEnvelope(op: Op & { text?: true }, key: CryptoKey, me: string): Promise<string | null> {
   if (!isContentField(op.entity, op.field) || !isEnvelope(op.value)) return null
   const row = (await tableOf(op.entity).get(op.entityId)) as EntityRow | undefined
   if ((row?._e2ee as RowEncryption | undefined)?.raw?.[op.field] === op.value) return null
   // Queued at another device's clock and opened by the key: ciphertext a re-seed carries (an older app queued
   // it after a server restore, before the upgrade read its cache), sent as it is, never sealed again as text.
-  if (op.device !== me && (await opens(key, op))) return null
+  if (!op.text && op.device !== me && (await opens(key, op))) return null
   return contentToString(op.entity, op.field, op.value) || null
 }
 
@@ -126,11 +126,11 @@ async function authoredEnvelope(op: Op, key: CryptoKey, me: string): Promise<str
  * the server lost the key record (encryption-state-integrity): nothing is
  * uploaded until the user restores the record or turns encryption off here.
  */
-export async function prepareOutgoing(ops: (Op & { seal?: true })[]): Promise<Op[]> {
-  // The import's local mark never goes on the wire.
-  const wire = (o: Op & { seal?: true }): Op => {
-    if (!('seal' in o)) return o
-    const { seal: _seal, ...rest } = o
+export async function prepareOutgoing(ops: (Op & { seal?: true; text?: true })[]): Promise<Op[]> {
+  // The local marks (the import's, the re-seed's) never go on the wire.
+  const wire = (o: Op & { seal?: true; text?: true }): Op => {
+    if (!('seal' in o) && !('text' in o)) return o
+    const { seal: _seal, text: _text, ...rest } = o
     return rest
   }
   if (!(await isEnabled())) return ops.map(wire)
@@ -616,9 +616,11 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
           const cur = rows[i]
           if (!cur) return []
           // The same value is not enough: a newer one can read the same ("[Cannot decrypt]"). The field's
-          // clock must be the one read, and a value marked unreadable since is never rewritten.
+          // clock must be the one read, and a value kept unreadable since (its ciphertext retained) is never
+          // rewritten; an unreadable mark left from an older value (its clock moved on) does not count.
+          const unreadable = (f: string) => !!cur._e2ee?.raw?.[f] || (cur._e2ee?.wire?.[f] === 'x' && String(cur._e2ee?.at?.[f] ?? '') === clockOf(cur, f))
           const patch = Object.fromEntries(Object.entries(r.patch).filter(([f, v]) => JSON.stringify(readField(cur, f)) === JSON.stringify(v)
-            && (r.clocks === undefined || clockOf(cur, f) === r.clocks[f]) && cur._e2ee?.wire?.[f] !== 'x' && !cur._e2ee?.raw?.[f]))
+            && (r.clocks === undefined || clockOf(cur, f) === r.clocks[f]) && !unreadable(f)))
           return Object.keys(patch).length ? [{ entity, entityId: r.id, patch }] : []
         })
         if (fresh.length) await mutateMany(fresh)
@@ -666,8 +668,9 @@ export async function repairLateFields(): Promise<number> {
       try {
         if (clock) { value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts)); read = true }
       } catch { read = false }
-      // Text that does not open with the key may be text that only looks sealed: it stays as it is.
-      if (!read) continue
+      // Not opened by this key: ciphertext under another key, or (rarely) text that only looks sealed. It
+      // takes the path of an unreadable value from sync: kept as it is in `raw`, sent back unchanged and never
+      // rewritten as text, until a key that opens it is here.
       // Written against the row as it is now: a newer value (or clock) in the meantime wins, and
       // only this field's encryption marks change.
       const wrote = await db.transaction('rw', table, async () => {
@@ -678,10 +681,11 @@ export async function repairLateFields(): Promise<number> {
         const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
         if (isV2(raw)) v2[field] = true
         else delete v2[field]
-        wire[field] = 'c'
-        delete kept[field]
+        wire[field] = read ? 'c' : 'x'
+        if (read) delete kept[field]
+        else kept[field] = raw
         const at = { ...enc.at, ...(clock ? { [field]: `${clock.ts}:${clock.device}` } : {}) }
-        await table.update(r.id, { [field]: value, _e2ee: { ...enc, wire, raw: kept, at, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
+        await table.update(r.id, { [field]: read ? value : UNDECRYPTABLE, _e2ee: { ...enc, wire, raw: kept, at, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
         return true
       })
       if (wrote) n++
