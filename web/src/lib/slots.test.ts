@@ -158,6 +158,18 @@ describe('writes with one Undo', () => {
     } finally { vi.restoreAllMocks(); refreshViewerZone() }
   })
 
+  it('moving a slot leaves a listed subtask kept open under a completed parent where it is', async () => {
+    const parent = await createTask({ title: 'Move house', due: { date: WED } })
+    const child = await createTask({ title: 'Book the van', parent_id: parent, due: { date: WED } })
+    await db.tasks.update(parent, { completed_at: Date.now() })
+    const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+    await db.slots.update(sid, { task_ids: [child] })
+    const view = slotsOnDate([(await db.slots.get(sid))!], WED, new Map())[0]
+    await moveSlot(view, '2026-11-12', 960)
+    expect((await db.slots.get(sid))!.date).toBe('2026-11-12')
+    expect((await db.tasks.get(child))!.due).toEqual({ date: WED })
+  })
+
   it('moving a slot in Work leaves a listed task of another workspace where it is', async () => {
     const { switchTo } = await import('./workspaces')
     const ws = (id: string, extra = {}) => ({ id, name: id, icon: '', color: '', default: false, role: 'owner', ownerId: 'me', ...extra })
