@@ -9,6 +9,7 @@ import { ACTIVITY_CHECK_IN } from './habits'
 import { activityRestore } from './habitAmounts'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
+import { withSlotLock } from './slotLock'
 import { withTallyLock } from './tallyLock'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
@@ -689,8 +690,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         })
         if (moved.length) {
           skipped.push(String(row?.title ?? row?.name ?? `a ${c.entity}`))
-          const b = back.find((x) => x.entity === c.entity && x.entityId === c.entityId)
-          if (b) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !moved.includes(f)))
+          // Every entry of the row (a direct edit and its advance can both hold the field).
+          for (const b of back) if (b.entity === c.entity && b.entityId === c.entityId) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !moved.includes(f)))
         }
         const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !moved.includes(f)))
         // Stamped after what it reverts, whatever this tab's clock has seen (another tab's clock ahead).
@@ -743,9 +744,11 @@ async function runsAnother(entry: Record<string, unknown>): Promise<boolean> {
 let chain: Promise<unknown> = Promise.resolve()
 function serialize<T>(fn: () => Promise<T>): Promise<T> {
   // A reversal may write a tally: it takes the tally lock too, so a log in between
-  // cannot write back a count read before it (PR #80 review). Logs never wait on
-  // this queue, so the two locks are always taken in this order.
-  const locked = () => withTallyLock(fn)
+  // cannot write back a count read before it (PR #80 review). It may write a slot's list:
+  // it takes the slot lock first, so an add that read the list cannot write it back over
+  // the reversal (fork: slot-dialog). Logs and slot edits never wait on this queue, and no
+  // slot edit takes the tally lock, so the locks are always taken in this order: slot, tally.
+  const locked = () => withSlotLock(() => withTallyLock(fn))
   const run = chain.then(locked, locked)
   chain = run.catch(() => undefined)
   return run

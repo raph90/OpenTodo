@@ -675,6 +675,41 @@ describe('dropInSlot (fork: slot-dialog)', () => {
     expect(now._clock!.task_ids!.ts).toBeGreaterThan(later)
   })
 
+  it("an Undo of a reorder while an add has read the list: what it reports is what the list holds", async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
+    const { undoBatch } = await import('./undo')
+    const a = await createTask({ title: 'A', due: { date: '2026-10-14' } })
+    const b = await createTask({ title: 'B', due: { date: '2026-10-14' } })
+    const c = await createTask({ title: 'C', due: { date: '2026-10-14' } })
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [a, b] })
+    const r = await dropInSlot(id, b, a, false, [a, b])
+    const sharing = await import('./sharing')
+    const real = sharing.membershipMap
+    let undo: Promise<{ skipped: string[] }> = Promise.resolve({ skipped: [] })
+    const lock = await import('./slotLock')
+    const realLock = lock.withSlotLock
+    let lockAsked = () => {}
+    const lockSpy = vi.spyOn(lock, 'withSlotLock').mockImplementation((task) => { const p = realLock(task); lockAsked(); return p })
+    const spy = vi.spyOn(sharing, 'membershipMap').mockImplementationOnce(async () => {
+      // Either it waits for the slot lock the add holds, or (without one) it runs to the end.
+      const asked = new Promise<void>((res) => { lockAsked = res })
+      undo = undoBatch(r.entry!.id)
+      await Promise.race([undo, asked])
+      return real()
+    })
+    let res: { skipped: string[] }
+    try {
+      await addTaskToSlot(id, c)
+      res = await undo
+    } finally { spy.mockRestore(); lockSpy.mockRestore() }
+    const ids = (await db.slots.get(id))!.task_ids!
+    expect(ids).toContain(c)
+    // Restored (A before B), or kept as the add left it and named as skipped: never "undone" over a stale list.
+    if (res.skipped.length === 0) expect(ids.indexOf(a)).toBeLessThan(ids.indexOf(b))
+    else expect(ids.indexOf(b)).toBeLessThan(ids.indexOf(a))
+  })
+
   it('a reorder and an add at once both stand: neither writes back the list it read over the other', async () => {
     const { createSlot, dropInSlot } = await import('./slots')
     const a = await createTask({ title: 'A', due: { date: '2026-10-14' } })
