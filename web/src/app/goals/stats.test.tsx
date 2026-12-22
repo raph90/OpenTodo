@@ -732,6 +732,9 @@ it('opens a self-linked composite with its members', async () => {
   const r = await render(<GoalsScreen tab="stats" stat={c} />)
   await waitFor(() => !!q(`[data-member="${a}"] [data-member-change]`), 'the member')
   expect(q(`[data-stat-page="${c}"]`)).toBeTruthy()
+  // Health listed under itself does not unfold into itself (stat-parts-unfold).
+  expect(q(`[data-member="${c}"]`)).not.toBeNull()
+  expect(q(`[data-unfold-member="${c}"]`)).toBeNull()
   await r.unmount()
 })
 
@@ -1012,11 +1015,37 @@ it("a composite's page unfolds its parts top down and opens a part by its name (
   await click(unfold(run)!)
   await waitFor(() => !!q(`[data-member-breakdown="${run}"]`), "Running's breakdown")
   expect(document.querySelectorAll('#stat-breakdown').length).toBe(0)
+  // The reading column holds without the heading.
+  expect(q(`[data-member-breakdown="${run}"]`)!.parentElement!.className).toContain('max-w-2xl')
   // Folding Fitness hides everything under it.
   await click(unfold(fit)!)
   await waitFor(() => !q(`[data-member-parts="${fit}"]`), 'folded')
   // The name opens the part's page.
   await click(q<HTMLElement>(`[data-open-member="${fit}"]`)!)
   expect(location.pathname).toBe(`/goals/stats/${fit}`)
+  await r.unmount()
+})
+
+it("a deep chain of parts stops indenting after three levels (stat-parts-unfold)", async () => {
+  const leaf = await createStat({ title: 'Steps', baseline: 50 })
+  let below = leaf
+  const chain: string[] = []
+  for (const title of ['D', 'C', 'B', 'A']) {
+    const c = await createStat({ title, kind: 'composite' })
+    await addStatMember(c, below, 1)
+    chain.unshift(c)
+    below = c
+  }
+  const top = await createStat({ title: 'Life', kind: 'composite' })
+  await addStatMember(top, chain[0], 1)
+  const r = await render(<GoalsScreen tab="stats" stat={top} />)
+  // Unfold A, B, C, D in turn.
+  for (const id of chain) {
+    await waitFor(() => !!q(`[data-unfold-member="${id}"]`), 'the chevron')
+    await click(q(`[data-unfold-member="${id}"]`)!)
+    await waitFor(() => !!q(`[data-member-parts="${id}"]`), 'unfolded')
+  }
+  const indented = (id: string) => q(`[data-member-parts="${id}"]`)!.className.includes('ms-9')
+  expect(chain.map(indented)).toEqual([true, true, true, false])
   await r.unmount()
 })

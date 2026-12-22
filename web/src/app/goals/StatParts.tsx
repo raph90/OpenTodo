@@ -101,7 +101,8 @@ export function Members({ view, stats, sources, effects, period, today }: Props 
       return <div key={e.id}>
       <div className="flex items-center gap-3 text-body" data-member={e.source_id}>
         <span className="flex min-w-0 flex-1 items-center gap-1">
-          <FoldButton member={member} open={unfolded.has(key)} onFlip={() => flip(key)} />
+          {/* A composite listing itself (a synced loop) does not unfold into itself. */}
+          <FoldButton member={e.source_id === view.stat.id ? undefined : member} open={unfolded.has(key)} onFlip={() => flip(key)} />
           <MemberName member={member} name={name} />
           <span className="shrink-0 tabular-nums">{scoreText(member?.summary.level)}</span>
         </span>
@@ -114,7 +115,7 @@ export function Members({ view, stats, sources, effects, period, today }: Props 
         }} />
         <Button size="sm" variant="ghost" icon="x" aria-label={t('Remove {name}', { name })} onClick={() => act(removeEffect(e.id).then((r) => { if (r) showUndoToast(r.label,r.entry.id) }))} />
       </div>
-      {member && unfolded.has(key) && period && today &&
+      {member && e.source_id !== view.stat.id && unfolded.has(key) && period && today &&
         <Unfolded member={member} path={[view.stat.id, key]} views={byId} stats={stats} effects={effects} sources={sources} period={period} today={today} unfolded={unfolded} flip={flip} />}
       </div>
     })}
@@ -171,12 +172,14 @@ interface UnfoldProps {
 /** What an unfolded member shows: a composite's own members, each unfolding in turn, or the breakdown of what moved it over the page's period. */
 function Unfolded({ member, ...props }: UnfoldProps & { member: StatView }) {
   const { path, views, period, today, unfolded, flip } = props
+  // Indented for the first three levels only, as on the Stats tab, so deep chains keep their width.
+  const indent = path.length <= 4
   if (member.stat.kind !== 'composite') {
-    return <div className="ms-9 mt-2" data-member-parts={member.stat.id}><StatBreakdown view={member} stats={props.stats} effects={props.effects} sources={props.sources} today={today} period={period} heading={false} /></div>
+    return <div className={`mt-2 ${indent ? 'ms-9' : ''}`} data-member-parts={member.stat.id}><StatBreakdown view={member} stats={props.stats} effects={props.effects} sources={props.sources} today={today} period={period} heading={false} /></div>
   }
   const links = member.effects
   const sum = links.reduce((total, e) => total + (e.weight ?? 0), 0)
-  return <ul className="ms-9 mt-2 space-y-2 border-s border-soft ps-3" data-member-parts={member.stat.id}>
+  return <ul className={`mt-2 space-y-2 ${indent ? 'ms-9 border-s border-soft ps-3' : ''}`} data-member-parts={member.stat.id}>
     {links.map((e) => {
       const child = views.get(e.source_id)
       const name = child?.stat.title ?? t('Deleted')

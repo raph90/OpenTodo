@@ -152,7 +152,8 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
         )}
       </div>
   )
-  if (!heading) return card
+  // The reading column holds with or without the heading.
+  if (!heading) return <div className="max-w-2xl">{card}</div>
   return (
     <section className="mb-6 max-w-2xl" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
       <h2 id="stat-breakdown" className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
