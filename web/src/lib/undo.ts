@@ -503,6 +503,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     set.add(stamp(ck))
   }
   const sharedDays = new Set<string>()
+  // The clock each reverted field held when it was checked: checked again where the reversal is written.
+  const checked = new Map<string, string>()
   const logs = src.inverse.filter((i) => i.entity === 'habit_tally')
   const tallies = logs.length ? await db.habitTallies.bulkGet(logs.map((i) => i.entityId)) : []
   // Only additions own a contribution. A correction changes its count and undoes normally.
@@ -628,6 +630,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
           skippedHere = true
           continue
         }
+        checked.set(clockKey(inv.entity, inv.entityId, f), stamp(ck))
         // Undo the direct edit before the advance; Redo in reverse order.
         // Keep both steps for peers, but write only the final value.
         if (other && !!inv.direct === !!entry.undone_at) {
@@ -671,7 +674,29 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const [series, record] = await db.tasks.bulkGet([t.series_id, day])
       if (series) revive.patch.activity_restore = activityRestore(series, record, batch)
     }
-    await mutateMany(batch, assistant ? { origin: 'assistant', restore: true } : { restore: true })
+    // Checked again in the transaction that writes it: a field a sync changed since its check (a newer
+    // note, a newer order) keeps that value, and is named as skipped.
+    batch = await db.transaction('rw', db.tables, async () => {
+      const kept: Change[] = []
+      for (const c of batch) {
+        const row = (await tableOf(c.entity).get(c.entityId)) as (Record<string, unknown> & { _clock?: Record<string, FieldClock> }) | undefined
+        const moved = Object.keys(c.patch).filter((f) => {
+          const was = checked.get(clockKey(c.entity, c.entityId, f))
+          const ck = row?._clock?.[f]
+          return was !== undefined && (!ck || stamp(ck) !== was)
+        })
+        if (moved.length) {
+          skipped.push(String(row?.title ?? row?.name ?? `a ${c.entity}`))
+          const b = back.find((x) => x.entity === c.entity && x.entityId === c.entityId)
+          if (b) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !moved.includes(f)))
+        }
+        const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !moved.includes(f)))
+        if (Object.keys(patch).length) kept.push({ ...c, patch })
+      }
+      if (kept.length) await mutateMany(kept, assistant ? { origin: 'assistant', restore: true } : { restore: true })
+      return kept
+    })
+    back = back.filter((b) => Object.keys(b.patch).length > 0)
     await refreshHabitReminders(batch)
     const fresh = new Map<string, FieldClock>()
     for (const c of back) {

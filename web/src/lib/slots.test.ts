@@ -587,6 +587,29 @@ describe('dropInSlot (fork: slot-dialog)', () => {
     expect(r.clock!).toBeGreaterThan(later)
   })
 
+  it('an Undo of a note save keeps a note synced between its check and its write', async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { undoBatch } = await import('./undo')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const r = await saveSlotNote(id, 'Bring the folder')
+    const clock = (await db.slots.get(id))!._clock
+    const real = db.transaction.bind(db)
+    let synced = false
+    // The first transaction Undo opens to write: just before it, another device's newer note lands.
+    const spy = vi.spyOn(db, 'transaction').mockImplementation(((...args: unknown[]) => {
+      if (!synced) {
+        synced = true
+        return db.slots.update(id, { note: 'From the phone', _clock: { ...clock, note: { ts: clock.note!.ts + 1, device: 'phone' } } } as never)
+          .then(() => (real as (...a: unknown[]) => unknown)(...args))
+      }
+      return (real as (...a: unknown[]) => unknown)(...args)
+    }) as never)
+    let res
+    try { res = await undoBatch(r.entry!.id) } finally { spy.mockRestore() }
+    expect((await db.slots.get(id))!.note).toBe('From the phone')
+    expect(res.skipped.length).toBe(1)
+  })
+
   it("a reorder after another tab's later-stamped order still lands, stamped after it", async () => {
     const { createSlot, dropInSlot } = await import('./slots')
     const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
