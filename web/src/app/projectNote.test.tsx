@@ -116,7 +116,10 @@ describe('project note', () => {
     await open()
     const box = note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!
     await fire(box, new PointerEvent('pointerdown', { bubbles: true }))
-    await fire(box, new MouseEvent('click', { bubbles: true, button: 0 }))
+    // An inner control takes focus during the press (Formatting): no mark left for the next focus.
+    const inner = note(r.container)!.querySelector<HTMLElement>('.formatting-toggle')!
+    await act(async () => { inner.focus() })
+    await fire(inner, new MouseEvent('click', { bubbles: true, button: 0 }))
     await flush()
     expect(editing()).toBe(true)
     const outside = document.createElement('button')

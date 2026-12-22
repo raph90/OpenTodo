@@ -82,6 +82,9 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
     // decided once React's handlers, the note's ownership among them, have run.
     let decideFocus: ReturnType<typeof setTimeout> | undefined
     const focus = () => {
+      // Each focus is judged on its own: the note's capture handler runs after this and marks it, so a
+      // focus inside during a press leaves no stale mark for the next one.
+      own.current.focus = false
       if (pressing) return
       clearTimeout(decideFocus)
       decideFocus = setTimeout(() => {
