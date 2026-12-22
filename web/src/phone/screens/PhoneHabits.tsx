@@ -17,7 +17,7 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Button, EmptyState, Icon, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, cardMeasureText, DayMark, DoneToday, Thread, HabitTile, tileTitle, TrendChange, useDoneSplit, ActivityChips, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, checkInInstanceWithUndo, checkInItems, checkStateOf, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, cardMeasureText, DayMark, DoneToday, Thread, HabitTile, tileTitle, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, checkInInstanceWithUndo, checkInItems, checkStateOf, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
 import { habitTrends } from '../../lib/trends'
@@ -142,7 +142,6 @@ export function PhoneHabits({ id }: { id?: string }) {
           </>
         )} />
       {model.count > 0 && <DayStrip days={strip} chosen={day} today={today} progressOf={(d) => progress.get(d) ?? { kept: 0, due: 0 }} onChoose={setChosen} />}
-      {!past && <ActivityChips today={today} />}
       {model.count === 0 && model.graduated.length === 0 && (
         <EmptyState title={t('Start with something small')}
           control={(
