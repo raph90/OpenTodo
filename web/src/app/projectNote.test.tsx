@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, getMeta } from '../lib/db'
 import { createProject, resetDeviceId, updateProject } from '../lib/ops'
 import { saveViewMode } from '../lib/sections'
-import { click, key, render, waitFor } from '../ui/test-utils'
+import { act } from 'react'
+import { click, flush, key, render, waitFor } from '../ui/test-utils'
 import { TaskListView } from './TaskListView'
 
 beforeEach(async () => {
@@ -22,6 +23,9 @@ afterEach(() => {
 })
 
 const note = (root: ParentNode) => root.querySelector('[data-project-note]')
+
+/** Dispatch and let React settle, so the next line sees the result. */
+const fire = (el: Element, e: Event) => act(async () => { el.dispatchEvent(e) })
 
 describe('project note', () => {
   it('renders the note above the list and the board', async () => {
@@ -70,25 +74,57 @@ describe('project note', () => {
     await r.unmount()
   })
 
-  it('leaving the note ends editing: a press outside closes it, one in a menu it opened does not; there is no Done button', async () => {
+  it('leaving the note ends editing: a completed click outside or focus moving out; not its own menu, a scroll or a press elsewhere; there is no Done button', async () => {
     const p = await createProject({ name: 'Keys' })
     await updateProject(p, { description: 'Remember the keys' })
     const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    const editing = () => note(r.container)?.getAttribute('data-project-note') === 'editing'
+    const open = async () => {
+      await key(document.body, 'P', { shiftKey: true })
+      await waitFor(() => !!r.container.querySelector('[data-project-note] [role="textbox"]'))
+    }
     await waitFor(() => note(r.container)?.getAttribute('data-project-note') === 'open')
-    await key(document.body, 'P', { shiftKey: true })
-    await waitFor(() => !!r.container.querySelector('[data-project-note] [role="textbox"]'))
+    await open()
     expect([...note(r.container)!.querySelectorAll('button')].some((b) => b.textContent === 'Done')).toBe(false)
-    // A menu the editor opened (portalled outside the note): still editing.
-    const menu = document.createElement('div')
-    menu.setAttribute('role', 'menu')
-    document.body.append(menu)
-    menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-    expect(note(r.container)?.getAttribute('data-project-note')).toBe('editing')
-    menu.remove()
-    // Elsewhere on the page: the note closes, kept.
-    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    // Its own More formatting menu, portalled outside the note: pressing and clicking there is not leaving.
+    const toggle = note(r.container)!.querySelector<HTMLElement>('.formatting-toggle')
+    if (toggle && toggle.getAttribute('aria-pressed') !== 'true') await click(toggle)
+    await waitFor(() => !!note(r.container)!.querySelector('[data-toolbar-more]'), 'More formatting')
+    await click(note(r.container)!.querySelector<HTMLElement>('[data-toolbar-more]')!)
+    await waitFor(() => !!document.querySelector('[role="menu"]'), 'the menu')
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!
+    expect(note(r.container)!.contains(menu)).toBe(false)
+    await fire(menu, new PointerEvent('pointerdown', { bubbles: true }))
+    await fire(menu, new MouseEvent('click', { bubbles: true, button: 0 }))
+    expect(editing()).toBe(true)
+    await key(menu, 'Escape')
+    // A touch scroll that starts outside: a press, then pointercancel, no click. Still editing.
+    await fire(document.body, new PointerEvent('pointerdown', { bubbles: true }))
+    await fire(document.body, new PointerEvent('pointercancel', { bubbles: true }))
+    expect(editing()).toBe(true)
+    // Focus going to an unrelated dialog (the command palette from a shortcut): leaving.
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const input = document.createElement('input')
+    dialog.append(input)
+    document.body.append(dialog)
+    await act(async () => { input.focus() })
+    await waitFor(() => !editing(), 'focus in an unrelated dialog ends editing')
+    dialog.remove()
+    // A completed click elsewhere: leaving, the note kept.
+    await open()
+    await fire(document.body, new PointerEvent('pointerdown', { bubbles: true }))
+    expect(editing()).toBe(true)
+    await fire(document.body, new MouseEvent('click', { bubbles: true, button: 0 }))
     await waitFor(() => note(r.container)?.getAttribute('data-project-note') === 'open')
     expect(note(r.container)!.textContent).toContain('Remember the keys')
+    // Opened by a click on the note: that click, still on its way up, is not a click outside.
+    const body = note(r.container)!.querySelector<HTMLElement>('[role="button"]')!
+    await fire(body, new PointerEvent('pointerdown', { bubbles: true }))
+    await click(body)
+    await waitFor(() => !!r.container.querySelector('[data-project-note] [role="textbox"]'), 'opened by a click')
+    await flush()
+    expect(editing()).toBe(true)
     await r.unmount()
   })
 

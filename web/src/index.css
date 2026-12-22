@@ -1263,7 +1263,10 @@ a.note-ref:focus-visible { @apply outline-2 outline-focus; }
    the text with the formatting tools, at its end, so the text keeps the width it is read at:
    no corner over the first block, nothing sticky above later paragraphs. */
 .entity-note .notes-frame { @apply flex-row flex-wrap items-center; }
-.entity-note .notes-frame > * { @apply basis-full; }
+.entity-note .notes-frame > * { @apply min-w-0 basis-full; }
+/* A note with an outline keeps the end room its read view gives the Outline button (EntityNote), so
+   its lines wrap the same while it is edited. */
+.entity-note .notes-frame[data-outline] .notes-editor { padding-inline-end: 2.25rem; }
 .entity-note .notes-frame > .editor-toolbar { @apply min-w-0 flex-auto; }
 .entity-note .notes-frame > .notes-corner { @apply static order-2 ms-auto h-auto basis-auto; }
 .entity-note .notes-frame[data-corner] .notes-editor > :first-child,

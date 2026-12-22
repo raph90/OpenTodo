@@ -13,8 +13,6 @@ import { OUTLINE_MIN } from '../lib/noteOutline'
 import { Markdown } from './Markdown'
 import type { OutlineEntry } from './editor/NoteOutline'
 
-/** Layers an open editor puts above the page (menus, popovers, dialogs): pointer and focus there stay in the note. */
-const LAYERS = '[role="menu"], [role="dialog"], [role="listbox"], [data-radix-popper-content-wrapper], [data-popover]'
 
 const NotesEditor = lazy(() => import('./NotesEditor'))
 // The outline of a rendered note (note-outline), fetched only for a note with headings: the first load is unchanged.
@@ -53,19 +51,39 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
   const [sourceShown, setSourceShown] = useState(false)
   const coarse = useMediaQuery('(pointer: coarse)')
   const body = useRef<HTMLDivElement>(null)
-  const editor = useRef<HTMLElement>(null)
   const note = row.description ?? ''
-  // Editing ends when the person leaves the note, as in Apple Notes: a click or tap elsewhere, or
-  // focus moving out (Tab). A menu or popover the editor opens (More formatting, a link) is not leaving.
+  // Editing ends when the person leaves the note, as in Apple Notes: a completed click or tap elsewhere,
+  // or focus moving out (Tab, a shortcut's dialog). What the editor opens itself (More formatting, a link)
+  // is not leaving: React delivers its events, portalled or not, to the note's section first (`own`).
+  // A press only decides at its click, so a control outside gets its click before the note folds, and
+  // a touch scroll that starts outside (no click) leaves the note open.
+  const own = useRef({ press: false, focus: false })
   useEffect(() => {
     if (!editing) return
-    const inside = (n: EventTarget | null) => n instanceof Element && (!!editor.current?.contains(n) || !!n.closest(LAYERS))
-    const down = (e: PointerEvent) => { if (!inside(e.target)) setEditing(false) }
-    const out = (e: FocusEvent) => { if (e.relatedTarget && !inside(e.relatedTarget)) setEditing(false) }
-    const el = editor.current
+    let pressing = false
+    // The click or press that opened the editor is still on its way up when this runs: not leaving.
+    const since = performance.now()
+    const down = () => { pressing = true; own.current.press = false }
+    const up = () => { pressing = false }
+    const click = (e: MouseEvent) => {
+      if (e.button === 0 && !own.current.press && e.timeStamp >= since) setEditing(false)
+      own.current.press = false
+    }
+    const focus = () => {
+      const mine = own.current.focus
+      own.current.focus = false
+      if (!mine && !pressing) setEditing(false)
+    }
     document.addEventListener('pointerdown', down, true)
-    el?.addEventListener('focusout', out)
-    return () => { document.removeEventListener('pointerdown', down, true); el?.removeEventListener('focusout', out) }
+    document.addEventListener('pointercancel', up, true)
+    document.addEventListener('click', click)
+    document.addEventListener('focusin', focus)
+    return () => {
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('pointercancel', up, true)
+      document.removeEventListener('click', click)
+      document.removeEventListener('focusin', focus)
+    }
   }, [editing, setEditing])
 
   useLayoutEffect(() => {
@@ -89,7 +107,8 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
   if (editing) {
     return (
       // Edited where it is read: no frame, the text stays put, the caret says it is being edited.
-      <section ref={editor} aria-label={label} className="entity-note mb-4" {...{ [dataKey]: 'editing' }}>
+      <section aria-label={label} className="entity-note mb-4" {...{ [dataKey]: 'editing' }}
+        onPointerDownCapture={() => { own.current.press = true }} onClickCapture={() => { own.current.press = true }} onFocusCapture={() => { own.current.focus = true }}>
         <Suspense fallback={<p className="text-meta text-faint">{t('Loading the editor…')}</p>}>
           <NotesEditor note={{ ...row, entity } as React.ComponentProps<typeof NotesEditor>['note']} readOnly={false} autoFocus onEscape={() => setEditing(false)} />
         </Suspense>
