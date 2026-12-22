@@ -432,8 +432,9 @@ For a period of 1, 4 or 12 weeks, every stat SHALL give one breakdown of its cha
 
 **Composite stat:**
 - Each member's breakdown SHALL be scaled by the member's share of the weights, then merged by action.
-- Rounding leftovers SHALL form a part named "other".
-- The parts and the drift SHALL add up to the change, rounded to whole points.
+- In the assistant's summary and `ot stats`, rounding leftovers SHALL form a part named "other", and the parts and the drift SHALL add up to the change, rounded to whole points.
+
+In the app, every part SHALL show its own points to tenths, however small, and no part named Other SHALL show: the shown parts and Fading SHALL add up exactly to the change to tenths, each shown value within a tenth of its own, the rounding left over going to the rows it moves least.
 
 Each part SHALL name its action, how many times it happened (when more than once) and the stat it moved. The breakdown SHALL show:
 - in an opened row of the Stats tab;
@@ -441,6 +442,10 @@ Each part SHALL name its action, how many times it happened (when more than once
 - in `ot stats <name>`.
 
 On a stat's page, Day, Week or Month and the arrows SHALL sit above the chart and choose one calendar period for the page (a week by default), with weeks starting on the preferred first day of the week. The chart SHALL span that period up to today at most: the week, the month, or for a day the seven days up to it. An effort or measured stat's breakdown SHALL cover that period; a composite's page SHALL show no breakdown. The change SHALL run from the end of the day before the period to the end of its last day, or today when the period holds today. For a day the page SHALL list one row per part with its points, largest first, then the drift as Fading and the change. For a week it SHALL list the days, newest first, each with its parts, leaving out a day where nothing was done; for a month, the weeks, newest first, each folded to its name and the sum of the rows it opens to (its days' parts; the week's drift is not in it) except the latest, opening to its days; then the period's Fading and change, so the weeks and Fading add up to the change. A part from a habit, label or project SHALL say what earned it (done, tiny, failed, late). On a wide screen the breakdown SHALL be no wider than a reading column. Arrows SHALL step to the previous and next period, never past the current one or before the stat's first day.
+
+#### Scenario: Small actions keep their rows
+- **WHEN** Stretch, Walk and Stairs each gave Fitness 0.3 points today and the owner chooses Day
+- **THEN** the breakdown lists Stretch +0.3, Walk +0.3 and Stairs +0.3, no Other row, and with Fading they add up to the Change shown
 
 #### Scenario: Health this week
 - **WHEN** Health's members moved over the Stats tab's period by Pizza ×2 −6 Nutrition, Gym ×3 +9 Fitness and Sleep −4, and the owner opens Health's row on the Stats tab

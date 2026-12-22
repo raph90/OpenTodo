@@ -1,0 +1,1 @@
+- A stat's breakdown lists every action that moved it, however small, to tenths of a point; the rows add up to the change, with no "Other" row.

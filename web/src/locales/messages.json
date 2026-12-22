@@ -14845,7 +14845,6 @@
     "web/src/app/FilterView.tsx"
   ],
   "Other": [
-    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/themes/tokenNames.ts",
     "web/src/lib/dashboard.ts",
     "web/src/lib/feed.ts",
@@ -14871,9 +14870,6 @@
   ],
   "Other tasks": [
     "web/src/app/focus/FocusPicker.tsx"
-  ],
-  "Other {points}": [
-    "web/src/app/goals/StatParts.tsx"
   ],
   "Otherwise": [
     "web/src/app/routines/StepCard.tsx"

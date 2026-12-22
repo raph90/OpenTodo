@@ -8,13 +8,32 @@ import { formatDate, formatShort, monthName } from '../../lib/dates'
 import { currentLocale, t } from '../../lib/i18n'
 import { periodOf, rangeBreakdown, stepPeriod, type PeriodBreakdown, type PeriodRange, type PeriodUnit } from '../../lib/statPeriod'
 import type { Effect } from '../../lib/types'
+import { apportion } from '../../lib/apportion'
 import { Button, Icon, SegmentedControl } from '../../ui'
 import { sourceName, triggerName, type EffectSources } from './StatEffectsEditor'
 import { measureInfo } from './StatMeasure'
 import type { StatView } from './useStatsModel'
 
-const signed = (n: number) => new Intl.NumberFormat(currentLocale(), { signDisplay: 'exceptZero', maximumFractionDigits: 0 }).format(Math.round(n)).replace('-', '−')
-const tone = (n: number) => (Math.round(n) > 0 ? 'text-success' : Math.round(n) < 0 ? 'text-danger' : 'text-muted')
+// To tenths (stat-no-other): every action keeps its own row, however small, and the rows add up.
+const tenth = (n: number) => Math.round(n * 10) / 10
+const signed = (n: number) => new Intl.NumberFormat(currentLocale(), { signDisplay: 'exceptZero', maximumFractionDigits: 1 }).format(tenth(n)).replace('-', '−')
+const tone = (n: number) => (tenth(n) > 0 ? 'text-success' : tenth(n) < 0 ? 'text-danger' : 'text-muted')
+const partKey = (p: PeriodBreakdown['parts'][number]) => `${p.kind}:${p.source}:${p.stat}:${p.trigger ?? ''}`
+
+/**
+ * What each row shows: the parts and the drift to tenths, adding up to the change to tenths
+ * (apportion). `days` lists the parts day by day (a week or month); the drift is the whole period's.
+ */
+function shownValues(b: PeriodBreakdown, days: readonly [string, PeriodBreakdown][] = []): Map<string, number> {
+  const keys: string[] = []
+  const values: number[] = []
+  if (days.length) for (const [d, x] of days) for (const p of x.parts) { keys.push(`${d}|${partKey(p)}`); values.push(p.points) }
+  else for (const p of b.parts) { keys.push(partKey(p)); values.push(p.points) }
+  keys.push('drift')
+  values.push(b.drift)
+  const shown = apportion(values, tenth(b.change))
+  return new Map(keys.map((k, i) => [k, shown[i]]))
+}
 
 function periodName(unit: PeriodUnit, range: PeriodRange, today: string): string {
   const current = range.start <= today && today <= range.end
@@ -26,14 +45,14 @@ function periodName(unit: PeriodUnit, range: PeriodRange, today: string): string
 type Part = PeriodBreakdown['parts'][number]
 type Namer = (p: Part) => { source: string; outcome: string; member?: string }
 
-/** Whether a period had an action to list: a part or Other. */
+/** Whether a period had an action to list. */
 function acted(b: PeriodBreakdown): boolean {
-  return b.parts.some((p) => Math.round(p.points)) || !!b.other
+  return b.parts.some((p) => tenth(p.points))
 }
 
 /** Whether a period shows anything: a part, fading or a change. */
 function moved(b: PeriodBreakdown): boolean {
-  return b.parts.some((p) => Math.round(p.points)) || !!b.other || !!Math.round(b.drift) || !!Math.round(b.change)
+  return acted(b) || !!tenth(b.drift) || !!tenth(b.change)
 }
 
 /** The period a stat's page shows (stat-page-periods): its unit and range, chosen once for the chart, breakdown and members. */
@@ -124,17 +143,15 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
     }
     return out
   }
-  const day = (d: string) => <DayGroup key={d} date={d} today={today} b={of({ start: d, end: d })} name={name} />
-  // What the listed days show, to the whole point as shown: the footer's Fading is what is left of the
-  // period's change, so the rows always add up to it.
-  const shown = (r: PeriodRange) => days(r).reduce((n, d) => {
-    const x = of({ start: d, end: d })
-    return n + x.parts.reduce((m, p) => m + Math.round(p.points), 0) + Math.round(x.other)
-  }, 0)
+  // Every row of the period to tenths, day by day, with the period's Fading: they add up to its change.
+  const values = unit === 'day' ? shownValues(b) : shownValues(b, days(range).map((d) => [d, of({ start: d, end: d })]))
+  const day = (d: string) => <DayGroup key={d} date={d} today={today} b={of({ start: d, end: d })} name={name} value={(p) => values.get(`${d}|${partKey(p)}`) ?? 0} />
+  // A week folded: the sum of the rows it opens to.
+  const shown = (r: PeriodRange) => tenth(days(r).reduce((n, d) => n + of({ start: d, end: d }).parts.reduce((m, p) => m + (values.get(`${d}|${partKey(p)}`) ?? 0), 0), 0))
 
   const card = (
       <div className="surface-card p-2 sm:p-3" {...(heading ? {} : { role: 'group', 'aria-label': t('Breakdown of {name}', { name: view.stat.title }), 'data-member-breakdown': view.stat.id })}>
-        {unit === 'day' ? <Parts b={b} name={name} total /> : (
+        {unit === 'day' ? <Parts b={b} name={name} value={(p) => values.get(partKey(p)) ?? 0} drift={values.get('drift')} total /> : (
           <>
             {unit === 'week' ? days(range).map(day) : (() => {
               // The latest week with an action opens, not merely the latest week.
@@ -145,7 +162,7 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
                 .map((w) => <WeekGroup key={w.start} range={w} today={today} value={shown(w)} openAtFirst={w.start === open}>{days(w).map(day)}</WeekGroup>)
             })()}
             <ul className="divide-y divide-soft text-body">
-              <FadingRow b={b} value={Math.round(b.change) - shown(range)} />
+              <FadingRow value={values.get('drift') ?? 0} />
               <ChangeRow b={b} />
             </ul>
           </>
@@ -162,13 +179,15 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
   )
 }
 
-/** A period's rows: each source by size, Other, Fading, and with `total` the change (when it adds to more than one line). */
-function Parts({ b, name, total = false, fading = true }: { b: PeriodBreakdown; name: Namer; total?: boolean; fading?: boolean }) {
-  const rows = b.parts.filter((p) => Math.round(p.points)).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))
-    .map((p) => ({ key: `${p.kind}:${p.source}:${p.stat}:${p.trigger ?? ''}`, count: p.count, points: p.points, ...name(p) }))
+/**
+ * A period's rows: each source by size, Fading, and with `total` the change (when it adds to more than one line).
+ * `value` is what a part shows and `drift` what Fading shows, to tenths, so the rows add up to the change.
+ */
+function Parts({ b, name, value, drift, total = false }: { b: PeriodBreakdown; name: Namer; value: (p: Part) => number; drift?: number; total?: boolean }) {
+  const rows = b.parts.map((p) => ({ key: partKey(p), count: p.count, points: value(p), ...name(p) }))
+    .filter((r) => r.points).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))
   // A total that repeats the one line above it says nothing.
-  const lines = rows.length + (b.other ? 1 : 0) + (Math.round(b.drift) !== 0 ? 1 : 0)
-  if (b.other) rows.push({ key: 'other', source: t('Other'), outcome: '', count: 1, member: undefined, points: b.other })
+  const lines = rows.length + (drift ? 1 : 0)
   return (
     <ul className="divide-y divide-soft text-body">
       {rows.map((r) => (
@@ -180,16 +199,15 @@ function Parts({ b, name, total = false, fading = true }: { b: PeriodBreakdown; 
           <span className={`shrink-0 tabular-nums ${tone(r.points)}`}>{signed(r.points)}</span>
         </li>
       ))}
-      {fading && <FadingRow b={b} />}
+      {drift !== undefined && <FadingRow value={drift} />}
       {total && lines !== 1 && <ChangeRow b={b} />}
     </ul>
   )
 }
 
-/** Fading: the period's drift, or `value` when the rows above are whole points day by day. */
-function FadingRow({ b, value }: { b: PeriodBreakdown; value?: number }) {
-  const n = value ?? Math.round(b.drift)
-  if (n === 0) return null
+/** Fading: the period's drift, as shown beside the rows above it. */
+function FadingRow({ value: n }: { value: number }) {
+  if (tenth(n) === 0) return null
   return (
     <li className="flex min-h-10 items-center gap-3 px-2 text-muted" data-period-drift>
       <span className="min-w-0 flex-1">{t('Fading')}</span>
@@ -202,13 +220,13 @@ function ChangeRow({ b }: { b: PeriodBreakdown }) {
   return (
     <li className="flex min-h-10 items-center gap-3 px-2 font-medium" data-period-change>
       <span className="min-w-0 flex-1 text-default">{moved(b) ? t('Change') : t('No change')}</span>
-      {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
+      {tenth(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
     </li>
   )
 }
 
 /** One day of a week or month: its name, then what moved it; fading is the period's, below. A day with no action is left out. */
-function DayGroup({ date, today, b, name }: { date: string; today: string; b: PeriodBreakdown; name: Namer }) {
+function DayGroup({ date, today, b, name, value }: { date: string; today: string; b: PeriodBreakdown; name: Namer; value: (p: Part) => number }) {
   if (!acted(b)) return null
   const title = date === today ? t('Today') : date === addDaysISO(today, -1) ? t('Yesterday') : formatDate(date, 'long')
   return (
@@ -216,7 +234,7 @@ function DayGroup({ date, today, b, name }: { date: string; today: string; b: Pe
       <h3 className="flex min-h-8 items-center gap-3 px-2 text-meta font-medium text-muted">
         <span className="min-w-0 flex-1">{title}</span>
       </h3>
-      <Parts b={b} name={name} fading={false} />
+      <Parts b={b} name={name} value={value} />
     </section>
   )
 }
