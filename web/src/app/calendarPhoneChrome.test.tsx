@@ -12,6 +12,7 @@ import { click, key, render, waitFor } from '../ui/test-utils'
 import { CalendarView } from './CalendarView'
 import { MonthView } from './MonthView'
 import { resetPanel } from './panel'
+import { rangeLabels, rangeMode } from './calendarRange.testkit'
 
 const original = window.matchMedia
 /** Below 768 px: no `min-width` query matches. */
@@ -103,11 +104,11 @@ describe('the calendar on a phone', () => {
     await r.unmount()
   })
 
-  it('is unchanged from 768 px: the switch of five and the Calendars button', async () => {
+  it('from 768 px the range is the same menu, in the page header', async () => {
     const r = await render(<CalendarView mode="week" date="2026-10-14" />)
     const header = r.container.querySelector('[data-page-header]')!
-    expect([...header.querySelectorAll('[role="group"][aria-label="Calendar range"] button')].map((b) => b.textContent)).toEqual(['Day', 'Week', 'Days', 'Month', 'Quarter', 'Plan'])
-    expect(header.querySelector('[data-calendar-range]')).toBeNull()
+    expect(await rangeLabels(header)).toEqual(['Day', 'Week', 'Days', 'Month', 'Quarter', 'Plan'])
+    expect(rangeMode(header)).toBe('week')
     await r.unmount()
   })
 })

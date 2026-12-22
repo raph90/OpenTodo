@@ -14,8 +14,9 @@ import { MonthView } from './MonthView'
 import { PlanView } from './PlanView'
 import { panelOccupant, resetPanel } from './panel'
 import { PanelHost } from './PanelHost'
-import { parseRoute } from './router'
+import { navigate, parseRoute, useRoute } from './router'
 import { setServerRowClick } from '../lib/rowClickPref'
+import { pickRange, rangeMode, rangeTrigger } from './calendarRange.testkit'
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -50,7 +51,7 @@ describe('one Calendar destination', () => {
     expect(header).toBeTruthy()
     expect(r.container.querySelectorAll('h1')).toHaveLength(1)
     expect(header.querySelector('[role="group"][aria-label="Range"]')).toBeTruthy()
-    expect(header.querySelector('[role="group"][aria-label="Calendar range"] [aria-pressed="true"]')?.textContent).toBe('Week')
+    expect(rangeMode(header)).toBe('week')
     expect(header.querySelector('[data-help-screen="calendar"]')).toBeTruthy()
 
     await r.rerender(<CalendarView mode="day" />)
@@ -456,26 +457,104 @@ describe('the Show menu (fork: calendar-show-filter)', () => {
 
 describe('Days (fork: calendar-n-days)', () => {
   const columns = (root: Element) => [...root.querySelectorAll('[data-drop-day]')].map((d) => d.getAttribute('data-drop-day'))
-  it('shows 3 days from the anchor by default; the page menu picks 2 to 7, kept on this device; the arrows step by the count', async () => {
+  it('shows 3 days from the anchor by default; the range menu names it "3 days" and takes a typed count from 2 to 7, kept on this device; the arrows step by the count', async () => {
     expect(parseRoute('/days/2026-10-14')).toEqual({ view: 'days', date: '2026-10-14' })
     const r = await render(<CalendarView mode="days" date="2026-10-14" />)
     await waitFor(() => columns(r.container).length === 3, 'three columns')
     expect(columns(r.container)).toEqual(['2026-10-14', '2026-10-15', '2026-10-16'])
     expect(localStorage.getItem('ot.calendar.mode')).toBe('days')
-    await click(r.container.querySelector('[data-page-actions] [aria-label="More actions"]')!)
-    await waitFor(() => document.querySelector('[data-days-shown="5"]') !== null, 'the Days shown items')
-    expect([...document.querySelectorAll('[data-days-shown]')].map((e) => e.getAttribute('data-days-shown'))).toEqual(['2', '3', '4', '5', '6', '7'])
-    await click(document.querySelector('[data-days-shown="5"]')!)
+    expect(rangeTrigger(r.container).textContent).toContain('3 days')
+    const type = async (v: string) => {
+      const field = document.querySelector<HTMLInputElement>('[data-days-count]')!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, v)
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    await click(rangeTrigger(r.container))
+    await waitFor(() => !!document.querySelector('[data-days-count]'), 'the count field')
+    await type('5')
     await waitFor(() => columns(r.container).length === 5, 'five columns')
     expect(columns(r.container)).toEqual(['2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'])
     expect(localStorage.getItem('ot.calendar.days')).toBe('5')
-    expect(r.container.querySelector('[aria-label="Next days"]')).not.toBeNull()
-    // Seven days still start at the anchor, not the week's first day.
-    await click(r.container.querySelector('[data-page-actions] [aria-label="More actions"]')!)
-    await waitFor(() => document.querySelector('[data-days-shown="7"]') !== null, 'the Days shown items')
-    await click(document.querySelector('[data-days-shown="7"]')!)
+    expect(rangeTrigger(r.container).textContent).toContain('5 days')
+    // Out of range is not applied.
+    await type('9')
+    expect(columns(r.container)).toHaveLength(5)
+    // Seven days still start at the anchor, not the week's first day; Enter closes the menu.
+    await type('7')
     await waitFor(() => columns(r.container).length === 7, 'seven columns')
     expect(columns(r.container)[0]).toBe('2026-10-14')
+    await key(document.querySelector('[data-days-count]')!, 'Enter')
+    await waitFor(() => !document.querySelector('[data-days-count]'), 'the menu closed')
+    expect(r.container.querySelector('[aria-label="Next days"]')).not.toBeNull()
     await r.unmount()
+  })
+})
+
+describe('the range menu (fork: calendar-range-menu)', () => {
+  /** The Calendar at the current address, as the Shell mounts it. */
+  function Routed() {
+    const r = useRoute()
+    return r.view === 'day' || r.view === 'week' || r.view === 'days' ? <CalendarView mode={r.view} date={r.date} /> : r.view === 'month' ? <MonthView date={r.date} /> : <p />
+  }
+  it('choosing Days keeps the menu open on its count, from Week and from Month', async () => {
+    navigate({ view: 'week', date: '2026-10-14' })
+    const r = await render(<Routed />)
+    await pickRange('Days', r.container)
+    await waitFor(() => location.pathname === '/days/2026-10-14' && document.activeElement === document.querySelector('[data-days-count]'), 'the count field, focused')
+    expect(document.querySelector<HTMLInputElement>('[data-days-count]')!.value).toBe('3')
+    await key(document.activeElement!, 'Enter')
+    await waitFor(() => !document.querySelector('[data-days-count]'), 'the menu closed')
+    await pickRange('Month', r.container)
+    await waitFor(() => !!r.container.querySelector('[data-calendar-range="month"]'), 'Month')
+    await pickRange('Days', r.container)
+    await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field again')
+    await r.unmount()
+  })
+  it('under StrictMode, choosing Days from Month still opens the count', async () => {
+    const { StrictMode } = await import('react')
+    navigate({ view: 'month', date: '2026-10-14' })
+    const r = await render(<StrictMode><Routed /></StrictMode>)
+    await waitFor(() => !!r.container.querySelector('[data-calendar-range="month"]'), 'Month')
+    await pickRange('Days', r.container)
+    await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field')
+    await r.unmount()
+  })
+  it('choosing Days again while shown puts focus back on the count', async () => {
+    navigate({ view: 'days', date: '2026-10-14' })
+    const r = await render(<Routed />)
+    await click(rangeTrigger(r.container))
+    await waitFor(() => !!document.querySelector('[data-days-count]'), 'the count field')
+    const days = document.querySelector<HTMLElement>('[data-calendar-range-item="days"]')!
+    days.focus()
+    await click(days)
+    await waitFor(() => document.activeElement === document.querySelector('[data-days-count]'), 'the count field, focused again')
+    await r.unmount()
+  })
+  it('with touch, Back after choosing Days from Week or Month closes the menu and stays on Days', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
+    try {
+      navigate({ view: 'week', date: '2026-10-14' })
+      const r = await render(<Routed />)
+      await pickRange('Days', r.container)
+      await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field')
+      await waitFor(() => ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0, 'a Back entry for the menu')
+      await act(async () => history.back())
+      await waitFor(() => !document.querySelector('[data-days-count]'), 'the menu closed')
+      await flush()
+      expect(location.pathname).toBe('/days/2026-10-14')
+      // From Month, whose switch goes with it, the same.
+      await pickRange('Month', r.container)
+      await waitFor(() => location.pathname === '/month/2026-10-14', 'Month')
+      await pickRange('Days', r.container)
+      await waitFor(() => location.pathname === '/days/2026-10-14' && !!document.querySelector('[data-days-count]'), 'the count field from Month')
+      await waitFor(() => ((history.state as { overlay?: number } | null)?.overlay ?? 0) > 0, 'a Back entry for the menu from Month')
+      await act(async () => history.back())
+      await waitFor(() => !document.querySelector('[data-days-count]'), 'the menu closed again')
+      await flush()
+      expect(location.pathname).toBe('/days/2026-10-14')
+      await r.unmount()
+    } finally { vi.unstubAllGlobals() }
   })
 })
