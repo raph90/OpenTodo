@@ -102,9 +102,10 @@ describe('project note', () => {
     await fire(document.body, new PointerEvent('pointerdown', { bubbles: true }))
     await fire(document.body, new PointerEvent('pointercancel', { bubbles: true }))
     expect(editing()).toBe(true)
-    // Focus going to an unrelated dialog (the command palette from a shortcut): leaving.
+    // Focus going to an unrelated dialog that stops focus events at its root (the command palette): leaving.
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
+    dialog.addEventListener('focusin', (e) => e.stopPropagation())
     const input = document.createElement('input')
     dialog.append(input)
     document.body.append(dialog)

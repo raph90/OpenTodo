@@ -55,7 +55,7 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
   // Editing ends when the person leaves the note, as in Apple Notes: a completed click or tap elsewhere,
   // or focus moving out (Tab, a shortcut's dialog). What the editor opens itself (More formatting, a link)
   // is not leaving: React delivers its events, portalled or not, to the note's section (`own`).
-  // A click is seen in capture, so a control that stops it still counts, and decided once its own
+  // A click or focus is seen in capture, so a control that stops it still counts, and decided once its own
   // handlers have run, so it gets its click before the note folds; a touch scroll that starts outside
   // (no click) leaves the note open, and focus moving out during a press waits for that click.
   const own = useRef({ press: false, focus: false })
@@ -78,21 +78,29 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
         own.current.press = false
       })
     }
+    // Focus too is seen in capture (an overlay such as the command palette stops it at its root) and
+    // decided once React's handlers, the note's ownership among them, have run.
+    let decideFocus: ReturnType<typeof setTimeout> | undefined
     const focus = () => {
-      const mine = own.current.focus
-      own.current.focus = false
-      if (!mine && !pressing) setEditing(false)
+      if (pressing) return
+      clearTimeout(decideFocus)
+      decideFocus = setTimeout(() => {
+        const mine = own.current.focus
+        own.current.focus = false
+        if (!mine) setEditing(false)
+      })
     }
     document.addEventListener('pointerdown', down, true)
     document.addEventListener('pointercancel', up, true)
     document.addEventListener('click', click, true)
-    document.addEventListener('focusin', focus)
+    document.addEventListener('focusin', focus, true)
     return () => {
       clearTimeout(decide)
+      clearTimeout(decideFocus)
       document.removeEventListener('pointerdown', down, true)
       document.removeEventListener('pointercancel', up, true)
       document.removeEventListener('click', click, true)
-      document.removeEventListener('focusin', focus)
+      document.removeEventListener('focusin', focus, true)
     }
   }, [editing, setEditing])
 
