@@ -476,6 +476,21 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(got.ops.find((o) => o.field === 'note')?.value).toBe('Ring the solicitor')
   })
 
+  it("a re-seed an older app queued with a cached sealed note before the upgrade goes out as that ciphertext, and another device reads the note", async () => {
+    await on('queued-reseed')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const { prepareOutgoing, decryptIncoming } = await import('./e2eeSync')
+    const ts = Date.now() - 1000
+    const sealed = await encryptValue(key, 'slot', 's16', 'note', 'Ring the solicitor')
+    await db.slots.put({ id: 's16', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'old' } } } as never)
+    await db.outbox.clear()
+    await db.outbox.add({ id: 'reseed-s16', entity: 'slot', entityId: 's16', field: 'note', value: sealed, ts, device: 'old' } as never)
+    const [sent] = await prepareOutgoing(await db.outbox.toArray())
+    const got = await decryptIncoming([sent])
+    expect(got.ops.find((o) => o.field === 'note')?.value).toBe('Ring the solicitor')
+  })
+
   it('a note typed here that looks sealed goes out sealed, and another device reads that text back', async () => {
     await on('pasted-envelope')
     await enableEncryption(PASS, FAST)

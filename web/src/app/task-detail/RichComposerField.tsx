@@ -30,6 +30,8 @@ export interface RichComposerFieldProps {
   placeholder: string
   describedBy: string
   autoFocus?: boolean
+  /** Asked once on mount: focus that went to the plain field while this one loaded comes over (it unmounts). */
+  takeFocus?: () => boolean
   taskId: string | null
   onSubmit: () => void
   onEscape: () => void
@@ -165,7 +167,7 @@ export default function RichComposerField(p: RichComposerFieldProps) {
     views.set(v.dom, v)
     // The row needs the view: a row remembered open shows at once (notes-toolbar-desktop D6).
     setMounted(true)
-    if (p.autoFocus) v.focus()
+    if (p.autoFocus || p.takeFocus?.()) v.focus()
     return () => {
       v.destroy()
       view.current = null

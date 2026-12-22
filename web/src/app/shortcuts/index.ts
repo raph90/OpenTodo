@@ -20,6 +20,8 @@ export interface ScopeOptions {
   paused?: boolean
   /** Consulted before every other frame. */
   capture?: boolean
+  /** The modal that hands this frame its keys (`dispatchFor`). */
+  owner?: string
   /** Unregisters while false. */
   enabled?: boolean
 }
@@ -32,13 +34,14 @@ export interface ScopeOptions {
 export function useShortcutScope(scope: ShortcutScope, handlers: Partial<Record<string, ShortcutHandler>>, opts: ScopeOptions = {}): void {
   const live = useRef({ handlers, opts })
   live.current = { handlers, opts }
-  const { view, capture, enabled = true } = opts
+  const { view, capture, owner, enabled = true } = opts
   useEffect(() => {
     if (!enabled) return
     const frame: ScopeFrame = {
       scope,
       view,
       capture,
+      owner,
       // A proxy, so the frame always sees the handlers of the latest render.
       handlers: new Proxy({}, { get: (_, id: string) => live.current.handlers[id], has: (_, id: string) => id in live.current.handlers }),
       // `undefined` when the component set no `within`: the frame is not restricted to an element.
@@ -47,7 +50,7 @@ export function useShortcutScope(scope: ShortcutScope, handlers: Partial<Record<
       paused: () => !!live.current.opts.paused,
     }
     return registerShortcutScope(frame)
-  }, [scope, view, capture, enabled])
+  }, [scope, view, capture, owner, enabled])
 }
 
 /** Mounted once by the shell: the one `keydown` listener. */

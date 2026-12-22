@@ -23,6 +23,7 @@ import { runSlot } from './slotActions'
 import { SlotHabitMenu } from './SlotHabitMenu'
 import { DetailScope } from '../task-detail/detailScope'
 import { setLeaveGuard } from '../router'
+import { dispatchFor } from '../shortcuts/dispatch'
 
 const TaskDetail = lazy(() => import('../task-detail/TaskDetail').then((m) => ({ default: m.TaskDetail })))
 
@@ -134,6 +135,8 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // save keeps the dialog and the draft (the router's leave guard).
   const leaveVia = useRef<(go: () => void) => void>(() => {})
   leaveVia.current = (go) => close(go)
+  // Callers that keep the step for later (Connections, the bulk menu) reach the latest render's close().
+  const leaveLatest = useRef((go: () => void) => leaveVia.current(go)).current
   // Also while a write is in flight: leaving waits for its result, so a failure still has the dialog to restore into.
   const dirty = draft !== null || inFlight > 0
   useEffect(() => {
@@ -143,7 +146,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
     return () => { if (guarded.current) setLeaveGuard(null); guarded.current = false }
   }, [dirty])
   // The bulk menu's steps that leave the page (Start focus) go through close() too.
-  const bulkScope = { name: 'slot' as const, leave: (go: () => void) => close(go) }
+  const bulkScope = { name: 'slot' as const, leave: leaveLatest }
   // Keyboard moves queue as a task and a direction, each against the order the one before stored:
   // two quick Alt+Down presses move a task down two places.
   const steps = useRef<Promise<unknown>>(Promise.resolve())
@@ -257,10 +260,11 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
             </ul>
           )}
         </div>
-        <div className="min-h-64 min-w-0 overflow-hidden rounded-card border border-default" data-slot-dialog-task>
+        {/* The Dialog stops keys before the window's shortcut listener: the task's own (Shift+C), from it or a dialog of its own, are handed on here. */}
+        <div className="min-h-64 min-w-0 overflow-hidden rounded-card border border-default" data-slot-dialog-task onKeyDownCapture={(e) => { if (dispatchFor(e.nativeEvent, 'slot-dialog')) e.stopPropagation() }}>
           {shownTask && (
             <TaskDetail key={shownTask.id} taskId={shownTask.id} initial={shownTask} userId={me ?? undefined} readOnly={readOnly(shownTask)}
-              projects={projects} labelMap={labelMap} onClose={() => setShown(null)} onOpen={open} onLeave={(go) => close(go)} variant="dialog" embedded />
+              projects={projects} labelMap={labelMap} onClose={() => setShown(null)} onOpen={open} onLeave={leaveLatest} variant="dialog" embedded />
           )}
         </div>
       </div>

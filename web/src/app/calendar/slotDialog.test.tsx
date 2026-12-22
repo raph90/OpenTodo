@@ -383,6 +383,68 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('Show connections keeps the latest close: a note save that failed after it opened is tried again before leaving', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-dialog-task] [data-panel-focus]'), 'the task beside')
+    const signals = await import('../signals')
+    const realConnected = signals.useConnected
+    const connected = vi.spyOn(signals, 'useConnected').mockImplementation((...a) => { realConnected(...a); return true as never })
+    const opened = vi.spyOn(signals, 'openConnections').mockImplementation(() => {})
+    const slots = await import('../../lib/slots')
+    let fail = () => {}
+    const held = new Promise<never>((_, rej) => { fail = () => rej(new Error('Storage is full.')) })
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockImplementationOnce(() => held)
+    try {
+      const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+      note.focus()
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+        note.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => { note.blur() })
+      await click(q('[data-slot-dialog-task] button[aria-label="Task actions"]')!)
+      await waitFor(() => !!q('[data-show-connections]'), 'Show connections')
+      await click(q('[data-show-connections]')!)
+      await waitFor(() => opened.mock.calls.length === 1, 'Connections opened')
+      const leave = opened.mock.calls[0][2]!
+      await act(async () => { fail() })
+      await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+      const go = vi.fn()
+      await act(async () => { leave(go) })
+      await waitFor(() => go.mock.calls.length === 1, 'left')
+      expect((await db.slots.get(id))!.note).toBe('Bring the folder')
+    } finally { spy.mockRestore(); connected.mockRestore(); opened.mockRestore() }
+    await r.unmount()
+  })
+
+  it("Shift+C in the slot's task (the Dialog stops keys before the window) focuses its composer, also from its Version history", async () => {
+    await db.meta.put({ key: 'userId', value: 'u-me' })
+    const { id, ids } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-dialog-task] [data-panel-focus]'), 'the task beside')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    note.focus()
+    await key(note, 'C', { shiftKey: true })
+    expect(document.activeElement).toBe(note)
+    const focusBtn = q<HTMLElement>('[data-slot-dialog-task] [data-panel-focus]')!
+    focusBtn.focus()
+    await key(focusBtn, 'C', { shiftKey: true })
+    await waitFor(() => document.activeElement?.id === 'comment-composer' && !!document.activeElement.closest('[data-slot-dialog-task]'), 'the composer focused')
+    const { showTaskDialog } = await import('../task-detail/taskDialogs')
+    await act(async () => { showTaskDialog(ids[0], 'history') })
+    await waitFor(() => !!document.querySelector('[data-task-dialog="history"]'), 'Version history')
+    const history = document.querySelector<HTMLElement>('[data-task-dialog="history"] button')!
+    history.focus()
+    await key(history, 'C', { shiftKey: true })
+    await waitFor(() => !document.querySelector('[data-task-dialog="history"]') && document.activeElement?.id === 'comment-composer', 'closed, the composer focused')
+    await r.unmount()
+  })
+
   it('while one close waits for the note save a second is dropped: only the first runs', async () => {
     const { id } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)
@@ -478,7 +540,13 @@ describe('a slot opened whole', () => {
   })
 
   it('the dialog keeps its slot and its unsaved note when the range moves past it, and closes once the slot is deleted', async () => {
-    const { id } = await slot()
+    const { id, ids } = await slot()
+    const { updateTask } = await import('../../lib/ops')
+    const { addInstanceToSlot, takeInstanceOutOfSlot } = await import('../../lib/slots')
+    const { instanceId } = await import('../../lib/habitInstances')
+    const h = await createTask({ title: 'Stretch', due: { date: DAY, time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+    await addInstanceToSlot(id, h, '09:00')
     const r = await render(<CalendarView mode="day" date={DAY} />)
     await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
     await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
@@ -488,15 +556,28 @@ describe('a slot opened whole', () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
       note.dispatchEvent(new Event('input', { bubbles: true }))
     })
+    await waitFor(() => !!q('[data-slot-dialog-habit]'), 'the habit on the grid')
     // The shown days no longer hold it (as when Week narrows to three days on a phone).
     await r.rerender(<CalendarView mode="day" date="2026-10-20" />)
     await waitFor(() => !q(`[data-slot="${id}"]`), 'the slot out of range')
     expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
     expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    // Its habit rows are live too: taken out of the slot, the habit leaves the dialog.
+    await waitFor(() => !!q('[data-slot-dialog-habit]'), 'the habit off the grid')
+    await act(async () => { await takeInstanceOutOfSlot(id, instanceId(h, DAY, '09:00')) })
+    await waitFor(() => !q('[data-slot-dialog-habit]'), 'the habit gone')
     // Still live: a reorder synced meanwhile shows, and the draft stays.
     const before = order()
     await act(async () => { await db.slots.update(id, { task_ids: [...before].reverse() as string[] }) })
     await waitFor(() => order().join() === [...before].reverse().join(), 'the synced order')
+    expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    // Moved by sync to another day outside the range, it is still the same slot: the dialog and the draft stay.
+    // As another device's move writes it: the slot and its tasks to the new day.
+    await act(async () => {
+      await db.slots.update(id, { date: '2026-10-25' })
+      for (const t of ids) await db.tasks.update(t, { due: { date: '2026-10-25' } })
+    })
+    await waitFor(() => q(`[data-slot-dialog="${id}"]`) !== null && order().length === 3 && !!q('[data-slot-dialog]')?.textContent?.includes('Pay rent'), 'kept on its new day')
     expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
     await act(async () => { await db.slots.update(id, { deleted_at: Date.now() }) })
     await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'closed once deleted')

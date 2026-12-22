@@ -194,6 +194,8 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
   // In the slot dialog's embedded detail the key acts while focus is inside that detail (the slot is its
   // own modal there, so the check for another dialog does not apply); the panel's frame keeps out of it.
   const detail = useDetailScope()
+  const openDialog = useRef<TaskDialog | null>(null)
+  openDialog.current = dialog?.which ?? null
   useShortcutScope('panel', { 'panel.comment': () => {
     if (detail !== 'slot') {
       const other = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((el) => !el.closest('[data-task-dialog]') && !el.querySelector('[data-task-dialog]') && !el.hasAttribute('data-spotlight'))
@@ -201,7 +203,7 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
     }
     setDialog(null)
     setFocusComposer((n) => n + 1)
-  } }, { within: detail === 'slot' ? () => section.current?.closest('[data-slot-dialog-task]') ?? null : undefined })
+  } }, detail === 'slot' ? { owner: 'slot-dialog', within: () => slotRoot(section.current, openDialog.current) } : {})
   useEffect(() => {
     if (!focusComposer || !section.current) return
     const scroller = scrollerOf(section.current)
@@ -304,4 +306,10 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
       )}
     </section>
   )
+}
+
+/** The slot's task, or the dialog of its own open over it (Version history, Time entries) while focus is there. */
+function slotRoot(section: HTMLElement | null, open: TaskDialog | null): Element | null {
+  const own = open ? document.querySelector(`[data-task-dialog="${open}"]`) : null
+  return own?.contains(document.activeElement) ? own : section?.closest('[data-slot-dialog-task]') ?? null
 }

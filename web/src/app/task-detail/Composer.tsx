@@ -106,11 +106,14 @@ export const Composer = forwardRef<HTMLElement | null, ComposerProps>(function C
   // The composer has no error line of its own: a rejected send shows as a toast.
   const { busy, act } = useAction({ onError: reportActionError, describe: () => null })
   const area = useRef<HTMLTextAreaElement | null>(null)
-  // Focus goes to the editor once it is there, else to the plain field.
+  // Focus goes to the editor once it is there, else to the plain field; asked for while the editor loads,
+  // it follows to the editor when the plain field gives way, unless focus has gone somewhere else since.
+  const focusAsked = useRef(false)
+  const takeFocus = () => { const was = focusAsked.current; focusAsked.current = false; const a = document.activeElement; return was && (!a || a === document.body) }
   useImperativeHandle(ref, () => ({
-    focus: () => (richField.current ? richField.current.focus() : area.current?.focus()),
+    focus: () => { if (richField.current) richField.current.focus(); else { focusAsked.current = !!rich; area.current?.focus() } },
     scrollIntoView: (o?: ScrollIntoViewOptions) => (area.current ?? document.getElementById(id))?.scrollIntoView?.(o),
-  }) as unknown as HTMLElement, [id])
+  }) as unknown as HTMLElement, [id, rich])
   const at = members.length ? mentionAt(body, caret) : null
   const options = at && !closed ? mentionCandidates(members, at.query, me) : []
   const listId = `${id}-mentions`
@@ -293,7 +296,7 @@ export const Composer = forwardRef<HTMLElement | null, ComposerProps>(function C
         {rich ? (
           <Suspense fallback={plain}>
             <RichComposerField id={id} value={body} members={members} me={me} label={label} placeholder={placeholder} describedBy={`${id}-hint`}
-              autoFocus={autoFocus || (!!area.current && document.activeElement === area.current)} taskId={taskId ?? null} fieldRef={richField} toolbar={formatting.open}
+              autoFocus={autoFocus || (!!area.current && document.activeElement === area.current)} taskId={taskId ?? null} takeFocus={takeFocus} fieldRef={richField} toolbar={formatting.open}
               onChange={(next, ids) => { richMentions.current = ids; setBody(next) }}
               onSubmit={() => void submit()}
               onEscape={() => { if (onCancel) onCancel(); else (document.activeElement as HTMLElement | null)?.blur() }}

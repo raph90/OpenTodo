@@ -99,15 +99,22 @@ function plaintextOf(op: Op): string | null {
   return text ? text : null
 }
 
+async function opens(key: CryptoKey, op: Op): Promise<boolean> {
+  try { await decryptValue(key, op.entity, op.entityId, op.field, op.value as string, op.ts); return true } catch { return false }
+}
+
 /**
  * Text that only looks like an envelope (pasted, or a note about encryption): a content value this
  * device does not hold as ciphertext it could not read (`_e2ee.raw`) is the person's own, and is
  * sealed like any text, so another device reads the text back instead of trying to open it.
  */
-async function authoredEnvelope(op: Op): Promise<string | null> {
+async function authoredEnvelope(op: Op, key: CryptoKey, me: string): Promise<string | null> {
   if (!isContentField(op.entity, op.field) || !isEnvelope(op.value)) return null
   const row = (await tableOf(op.entity).get(op.entityId)) as EntityRow | undefined
   if ((row?._e2ee as RowEncryption | undefined)?.raw?.[op.field] === op.value) return null
+  // Queued at another device's clock and opened by the key: ciphertext a re-seed carries (an older app queued
+  // it after a server restore, before the upgrade read its cache), sent as it is, never sealed again as text.
+  if (op.device !== me && (await opens(key, op))) return null
   return contentToString(op.entity, op.field, op.value) || null
 }
 
@@ -133,10 +140,11 @@ export async function prepareOutgoing(ops: (Op & { seal?: true })[]): Promise<Op
   const key = await currentKey()
   if (!key || (await isRecordMissing())) throw new LockedError()
   const personal = await personalResolver(ops)
+  const me = await getDeviceId()
   const out: Op[] = []
   const held = new Set<string>()
   for (const op of ops) {
-    const text = plaintextOf(op) ?? (await authoredEnvelope(op))
+    const text = plaintextOf(op) ?? (await authoredEnvelope(op, key, me))
     if (text === null) {
       // A project this device creates in the person's own scope is held as personal (D2).
       if (op.entity === 'project' && op.field === 'created_at' && (await personal('project', op.entityId))) held.add(op.entityId)
