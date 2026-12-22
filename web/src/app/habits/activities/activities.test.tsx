@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dayTotals } from '../../../lib/activities'
-import { createActivity, deleteActivity, logActivity, updateActivity } from '../../../lib/activityActions'
+import { addEffect, createActivity, deleteActivity, logActivity, updateActivity } from '../../../lib/activityActions'
 import { db } from '../../../lib/db'
 import { startTracking } from '../../../lib/timeEntries'
 import { storeWorkspaces } from '../../../lib/workspaces'
@@ -295,6 +295,24 @@ it('adds "+£14 Takeaway spend" on the page; a deleted target reads Deleted (5.3
   await deleteMeasure({ id: spend, title: 'Takeaway spend' })
   await waitFor(() => q(`[data-activity-row="${takeaway}"] [data-activity-effects]`)?.textContent === '+£14 Deleted', 'deleted target')
   await tab.unmount()
+})
+
+it('a cut effects line takes keyboard focus, so its whole text can be read (PR #156 review)', async () => {
+  const takeaway = await createActivity({ title: 'Takeaway', serving: 1, unit: '' })
+  const spend = await createMeasure({ title: 'Takeaway spend with a long name that the column cuts', unit: '£', kind: 'counted', format: 'number', places: 0, direction: 'down' })
+  await addEffect(takeaway, { kind: 'measure', id: spend }, 14)
+  // jsdom lays nothing out: every element reads as wider than its box, so the line is cut.
+  const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() { return 500 } })
+  try {
+    const tab = await render(<HabitsScreen tab="activities" />)
+    await waitFor(() => !!q(`[data-activity-row="${takeaway}"] [data-effects-line]`), 'the effects column')
+    expect(q(`[data-activity-row="${takeaway}"] [data-effects-line]`)!.getAttribute('tabindex')).toBe('0')
+    await tab.unmount()
+  } finally {
+    if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw)
+    else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth
+  }
 })
 
 it('opens the activity from its title without logging a serving', async () => {

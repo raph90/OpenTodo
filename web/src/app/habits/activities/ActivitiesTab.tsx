@@ -8,7 +8,7 @@ import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, IconButton, Input, LabelChips, ListGroupHeader, match, Tooltip } from '../../../ui'
+import { Button, EmptyState, Icon, IconButton, Input, LabelChips, ListGroupHeader, match, TruncatedText } from '../../../ui'
 import { weekStartOf } from '../../../lib/dates'
 import { activityTotals, TREND_WEEKS } from '../../../lib/activityTotals'
 import { Sparkline } from '../../Sparkline'
@@ -77,8 +77,8 @@ function ActivityRow({ activity, model, ask, tracking }: { activity: Task; track
       </td>
       <td className={`${COL.labels} px-2`}>{labels.length > 0 && <LabelChips labels={labels} />}</td>
       <td className={`${COL.effects} px-2 text-meta text-muted`}>
-        {/* The whole line on hover when the column cuts it. */}
-        {line && <Tooltip label={line}><span className="block truncate">{line}</span></Tooltip>}
+        {/* The whole line on hover and keyboard focus when the column cuts it. */}
+        {line && <TruncatedText text={line} className="block" data-effects-line="" />}
       </td>
       <td className="py-0">
         <span className="flex items-center justify-end">
