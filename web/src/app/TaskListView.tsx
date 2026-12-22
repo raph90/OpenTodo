@@ -3,6 +3,7 @@
 // useListScreen (./task-list/useListScreen, OpenSpec changes web-component-structure
 // and phone-lists D1), shared with the phone list; this file draws the header, the add
 // row, the rows (TaskRow) and the bodies for the list, the board and the timeline.
+import { TodayPlanSlot } from './task-list/TodayPlan'
 import { TodayStrip } from './habits/TodayStrip'
 import { useDayEntryRenderer } from './today/useDayEntryRenderer'
 import { GoalTrackerStrip } from './goals/GoalTrackers'
@@ -168,7 +169,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
           )}
           {upcomingCal.hasEvents && <UpcomingEventsNote status={upcomingCal.status} fetchedAt={upcomingCal.fetchedAt} />}
           {own.length > 0 && hiddenDone > 0 && showCompleted && !board && !timeline && <HiddenNote count={hiddenDone} onShow={showCompleted} />}
-          {route.view === 'today' && <CloseDayRow />}{route.view === 'inbox' && <RoutinesInboxSlot />}
+          {route.view === 'today' && <><CloseDayRow /><TodayPlanSlot /></>}{route.view === 'inbox' && <RoutinesInboxSlot />}
           {m.logbook && <LogbookMore total={m.logbook.total} limit={m.logbookLimit} onMore={() => m.setLogbookLimit((n) => n + LOGBOOK_PAGE)} />}
           {route.view === 'project' && !board && !timeline && m.projectEditable && <div className="mb-4"><AddSection projectId={route.id} layout="list" /></div>}
           {route.view === 'inbox' && <div className="mb-4"><AddSection projectId={INBOX_HOME} layout="list" /></div>}

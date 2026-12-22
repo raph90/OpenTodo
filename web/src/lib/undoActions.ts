@@ -587,6 +587,54 @@ export async function todayDropUndoable(ids: readonly string[], today = logicalT
 }
 
 /**
+ * Tasks from the planning list dropped on Today (fork: today-plan-list): planned for today as a
+ * drop on Today is, and given a part of the day when dropped on its heading. One batch with Undo.
+ */
+export async function todayPlanUndoable(ids: readonly string[], part?: DayPart | null, today = logicalToday()): Promise<UndoableResult & { refused?: true }> {
+  const { tasks, all } = await readTicked(ids)
+  const changes = planDayDrop(tasks, today, today)
+  // A parked task (No date or project lists Someday too) leaves Someday when it is planned; a task
+  // starting later (later today, or a later day) starts now, and an undated one is planned for today.
+  for (const task of tasks) {
+    const later = !!task.start && task.start !== 'someday' && task.start >= today && (task.start > today || !task.due)
+    if (task.start !== 'someday' && !later) continue
+    const own = changes.find((c) => c.entityId === task.id)
+    const patch: Partial<Task> = { start: null, ...(task.start_time ? { start_time: null } : {}), ...(later && !task.due ? { due: { date: today } } : {}) }
+    // A multi-day task's move already set its start (the span's first day): that one stays.
+    if (own && 'start' in own.patch) delete patch.start
+    if (own) own.patch = { ...own.patch, ...patch }
+    else changes.push({ entity: 'task', entityId: task.id, patch })
+  }
+  const unslotted = new Set<string>() // tasks a part drop takes out of today's slots
+  if (part !== undefined) {
+    // A heading drop places as Do on does: a part and a time are exclusive, so a timed task
+    // dropped on Any time (or a part) leaves its time-inferred group.
+    for (const task of tasks) {
+      const own = changes.find((c) => c.entityId === task.id)
+      const due = (own?.patch as Partial<Task> | undefined)?.due ?? task.due
+      const fields = doOnPatch({ due }, { part }) ?? dayPartFields(part)
+      if (own) own.patch = { ...own.patch, ...fields }
+      else if (dayPartOf(task) !== part || !!due?.time) changes.push({ entity: 'task', entityId: task.id, patch: { ...fields } })
+    }
+    // Placed in a part (Any time too), a task leaves today's slots: a slot gathers its tasks under it.
+    // A series the date check will refuse (today's occurrence is done) keeps its slot too.
+    const dated = changes.filter((c) => c.entity === 'task')
+    const kept = new Set(refusedSeries(dated, all).changes.map((c) => c.entityId))
+    const moved = new Set(tasks.map((x) => x.id).filter((id) => !dated.some((c) => c.entityId === id) || kept.has(id)))
+    for (const slot of await db.slots.where('date').equals(today).toArray()) {
+      if (slot.deleted_at || !(slot.task_ids ?? []).some((id) => moved.has(id))) continue
+      for (const id of slot.task_ids) if (moved.has(id)) unslotted.add(id)
+      changes.push({ entity: 'slot', entityId: slot.id, patch: { task_ids: slot.task_ids.filter((id) => !moved.has(id)) } })
+    }
+  }
+  if (!changes.length) return { entry: null, label: '' }
+  // The label counts tasks: those whose fields change, and those only taken out of a slot.
+  const slotEdits = changes.filter((c) => c.entity === 'slot').length
+  const slotOnly = [...unslotted].filter((id) => !changes.some((c) => c.entity === 'task' && c.entityId === id)).length
+  return applyDates(changes, all, (m) => { const n = m - slotEdits + slotOnly; return n === 1 ? t('Scheduled for today') : t('{n, plural, one {# task scheduled for today} other {# tasks scheduled for today}}', { n }) })
+}
+
+/**
  * Clear the schedule of tasks dropped on the sidebar's Anytime (anytime-drop): the
  * do-on date, start and time of a move to the Inbox, keeping the project and the
  * deadline; a repeating task keeps its schedule and the toast says why. One batch with Undo.
