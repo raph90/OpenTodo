@@ -220,6 +220,21 @@ it('switches from the saved stat view to sorted categories without duplicating a
   await r.unmount()
 })
 
+it('grouped by label, an activity without a label sits under No label, last (group-by-label)', async () => {
+  const sport = await createLabel({ name: 'Sport' })
+  const bike = await createActivity({ title: 'Bike', serving: 1, unit: '', labels: [sport] })
+  const water = await createActivity({ title: 'Water', serving: 1, unit: '' })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q(`[data-activity-row="${water}"]`), 'the list')
+  await chooseOrder('Group by label')
+  const groups = () => [...document.querySelectorAll<HTMLElement>('[data-activity-group]')].map((g) => g.getAttribute('aria-label'))
+  await waitFor(() => groups().length === 2, 'two groups')
+  expect(groups()).toEqual(['Sport', 'No label'])
+  expect(q('[data-activity-group][aria-label="No label"]')!.querySelector(`[data-activity-row="${water}"]`)).not.toBeNull()
+  expect(q('[data-activity-group][aria-label="Sport"]')!.querySelector(`[data-activity-row="${bike}"]`)).not.toBeNull()
+  await r.unmount()
+})
+
 it('groups by every affected stat, remembers the choice, and logs from either row without duplicating totals', async () => {
   const gym = await createActivity({ title: 'Gym', serving: 1, unit: '', icon: 'bike', color: '#22c55e' })
   const coffee = await createActivity({ title: '☕ Coffee', serving: 1, unit: '' })
