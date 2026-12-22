@@ -1007,3 +1007,27 @@ it("a member's score and chart sit in from the end as well as the start (stats-m
   expect(row.querySelector('button[class*="basis-36"]')).not.toBeNull()
   await r.unmount()
 })
+
+it("a composite in a composite: each row's score travels with its chart, never inside the stretching name (stats-member-indent)", async () => {
+  const a = await createStat({ title: 'Nutrition', baseline: 60 })
+  const health = await createStat({ title: 'Health', kind: 'composite' })
+  const life = await createStat({ title: 'Life', kind: 'composite' })
+  await addStatMember(health, a, 35)
+  await addStatMember(life, health, 50)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q(`[data-stat-members="${life}"] [data-stat-row="${health}"]`), 'Health under Life')
+  const fold = q(`[data-stat-members="${life}"] [data-fold-stat="${health}"]`)
+  if (fold && fold.getAttribute('aria-expanded') === 'false') await click(fold)
+  await waitFor(() => !!q(`[data-stat-members="${health}"] [data-stat-row="${a}"]`), 'Nutrition under Health')
+  for (const id of [life, health, a]) {
+    const level = q(`[data-stat-row="${id}"] > div [data-stat-level]`)!
+    const trail = level.closest('[data-stat-trail]')!
+    expect(trail).not.toBeNull()
+    expect(trail.closest('button')).toBeNull()
+    for (const cls of ['ms-auto', 'shrink-0']) expect(trail.classList.contains(cls)).toBe(true)
+    // The chart, when shown, sits in the same group.
+    const chart = q(`[data-stat-row="${id}"] > div button[aria-label^="What moved"]`)
+    if (chart) expect(chart.parentElement).toBe(trail)
+  }
+  await r.unmount()
+})

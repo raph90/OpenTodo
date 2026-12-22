@@ -163,14 +163,16 @@ function StatRow(props: RowProps) {
             )}
           </span>
         </span>
-
-        <span className="w-10 shrink-0 text-end text-body font-medium tabular-nums text-strong" data-stat-level>{s.level === null ? '—' : whole(s.level)}</span>
         <Icon name="chevron-right" size="sm" className="shrink-0 text-faint rtl:-scale-x-100" />
       </button>
-      {sources && view.breakdown && <button type="button" className="ms-auto flex min-h-11 items-center gap-1 px-2 text-muted" aria-expanded={open}
-        aria-label={t('What moved {name}', { name: stat.title })} onClick={() => toggle(!open)}>
-        <Sparkline values={s.spark} /><Icon name="chevron-down" size="sm" />
-      </button>}
+      {/* The score and chart stay together: when they wrap they end at this level's inset, a step in from the parent's (stats-member-indent). */}
+      <span className={`ms-auto flex shrink-0 items-center ${sources && view.breakdown ? '' : 'pe-3'}`} data-stat-trail>
+        <span className="w-10 text-end text-body font-medium tabular-nums text-strong" data-stat-level>{s.level === null ? '—' : whole(s.level)}</span>
+        {sources && view.breakdown && <button type="button" className="flex min-h-11 items-center gap-1 px-2 text-muted" aria-expanded={open}
+          aria-label={t('What moved {name}', { name: stat.title })} onClick={() => toggle(!open)}>
+          <Sparkline values={s.spark} /><Icon name="chevron-down" size="sm" />
+        </button>}
+      </span>
       </div>
       {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
       {/* Members sit in from both edges, so their score and chart read as a level below (stats-member-indent). */}
