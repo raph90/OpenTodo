@@ -28,7 +28,7 @@ export function CategoryMenu({ tab }: { tab: Tab }) {
   return <>
     <MenuGroup>
       <MenuItem label={t('Ungrouped')} radio checked={grouped === 'none'} onSelect={() => group.set('none')} />
-      <MenuItem label={t('Group by category')} radio checked={grouped === 'category'} onSelect={() => group.set('category')} />
+      <MenuItem label={t('Group by label')} radio checked={grouped === 'category'} onSelect={() => group.set('category')} />
       {tab === 'activities' && <MenuItem label={t('Group by stat')} radio checked={grouped === 'stat'} onSelect={() => group.set('stat')} />}
     </MenuGroup>
     <MenuSeparator />
