@@ -111,6 +111,26 @@ describe('project note', () => {
     await act(async () => { input.focus() })
     await waitFor(() => !editing(), 'focus in an unrelated dialog ends editing')
     dialog.remove()
+    // Reopened (the loaded editor focuses itself), then a click inside and focus moving out by keyboard: leaving.
+    await open()
+    const box = note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!
+    await fire(box, new PointerEvent('pointerdown', { bubbles: true }))
+    await fire(box, new MouseEvent('click', { bubbles: true, button: 0 }))
+    await flush()
+    expect(editing()).toBe(true)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    await act(async () => { outside.focus() })
+    await waitFor(() => !editing(), 'Tab out after a click inside ends editing')
+    // A control outside that stops its click: still leaving, after its own handler ran.
+    await open()
+    let ran = false
+    outside.addEventListener('click', (e) => { ran = true; e.stopPropagation() })
+    await fire(outside, new PointerEvent('pointerdown', { bubbles: true }))
+    await fire(outside, new MouseEvent('click', { bubbles: true, button: 0 }))
+    expect(ran).toBe(true)
+    await waitFor(() => !editing(), 'a stopped click outside ends editing')
+    outside.remove()
     // A completed click elsewhere: leaving, the note kept.
     await open()
     await fire(document.body, new PointerEvent('pointerdown', { bubbles: true }))

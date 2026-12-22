@@ -54,20 +54,29 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
   const note = row.description ?? ''
   // Editing ends when the person leaves the note, as in Apple Notes: a completed click or tap elsewhere,
   // or focus moving out (Tab, a shortcut's dialog). What the editor opens itself (More formatting, a link)
-  // is not leaving: React delivers its events, portalled or not, to the note's section first (`own`).
-  // A press only decides at its click, so a control outside gets its click before the note folds, and
-  // a touch scroll that starts outside (no click) leaves the note open.
+  // is not leaving: React delivers its events, portalled or not, to the note's section (`own`).
+  // A click is seen in capture, so a control that stops it still counts, and decided once its own
+  // handlers have run, so it gets its click before the note folds; a touch scroll that starts outside
+  // (no click) leaves the note open, and focus moving out during a press waits for that click.
   const own = useRef({ press: false, focus: false })
   useEffect(() => {
     if (!editing) return
+    // Whatever the editor did while opening (it focuses itself) is not this listener's to judge.
+    own.current = { press: false, focus: false }
     let pressing = false
+    let decide: ReturnType<typeof setTimeout> | undefined
     // The click or press that opened the editor is still on its way up when this runs: not leaving.
     const since = performance.now()
     const down = () => { pressing = true; own.current.press = false }
     const up = () => { pressing = false }
     const click = (e: MouseEvent) => {
-      if (e.button === 0 && !own.current.press && e.timeStamp >= since) setEditing(false)
-      own.current.press = false
+      pressing = false
+      if (e.button !== 0 || e.timeStamp < since) return
+      clearTimeout(decide)
+      decide = setTimeout(() => {
+        if (!own.current.press) setEditing(false)
+        own.current.press = false
+      })
     }
     const focus = () => {
       const mine = own.current.focus
@@ -76,12 +85,13 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
     }
     document.addEventListener('pointerdown', down, true)
     document.addEventListener('pointercancel', up, true)
-    document.addEventListener('click', click)
+    document.addEventListener('click', click, true)
     document.addEventListener('focusin', focus)
     return () => {
+      clearTimeout(decide)
       document.removeEventListener('pointerdown', down, true)
       document.removeEventListener('pointercancel', up, true)
-      document.removeEventListener('click', click)
+      document.removeEventListener('click', click, true)
       document.removeEventListener('focusin', focus)
     }
   }, [editing, setEditing])
