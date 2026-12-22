@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -50,6 +51,7 @@ func TestSlotValidationRefuses(t *testing.T) {
 		{"minutes", `0`},
 		{"minutes", `1441`},
 		{"date", `"2026-13-01"`},
+		{"note", string(must(json.Marshal(strings.Repeat("é", MaxSlotNote+1))))},
 	}
 	for _, b := range bad {
 		if err := Validate(op("x", "slot", "sl1", b.field, b.value, 100, "A")); err == nil {
@@ -62,6 +64,9 @@ func TestSlotValidationRefuses(t *testing.T) {
 		{"minutes", `1440`},
 		{"start", `"23:45"`},
 		{"date", `null`},
+		{"note", string(must(json.Marshal(strings.Repeat("é", MaxSlotNote))))},
+		// Ciphertext of a full note is longer than the plaintext limit: only the value limit applies.
+		{"note", `"enc:v1:` + strings.Repeat("A", 6000) + `"`},
 	}
 	for _, g := range ok {
 		if err := Validate(op("x", "slot", "sl1", g.field, g.value, 100, "A")); err != nil {

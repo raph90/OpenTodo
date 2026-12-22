@@ -148,6 +148,21 @@ describe('Connections', () => {
     await r.unmount()
   })
 
+  it("a List row opens through the opener's leave: held, nothing opens until it goes on", async () => {
+    const ids = await trip()
+    const leave = vi.fn((_next: () => void) => {})
+    const r = await render(<ConnectionsDialog kind="note" id={ids.trip} onClose={() => {}} leave={leave} />)
+    await waitFor(() => !!graph(), 'the graph', 5000)
+    await click(document.querySelector('[data-segment="list"]')!)
+    await waitFor(() => rows('links').length > 0, 'the list')
+    await click(document.querySelector<HTMLElement>(`[data-connections-list="links"] [data-linked-ref="task:${ids.ferry}"]`)!)
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(opened).toEqual([])
+    leave.mock.calls[0][0]()
+    expect(opened).toEqual([{ source: 'task', id: ids.ferry }])
+    await r.unmount()
+  })
+
   it('the List view shows Links and Linked from, centres from a row, and is remembered on the device', async () => {
     const ids = await trip()
     const r = await render(<ConnectionsDialog kind="note" id={ids.trip} onClose={() => {}} />)

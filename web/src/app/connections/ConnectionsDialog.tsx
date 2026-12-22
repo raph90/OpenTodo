@@ -144,7 +144,7 @@ export default function ConnectionsDialog({ kind, id, onClose, leave = (go) => g
               )}
             </div>
           )
-          : model?.item && <ConnectionsList links={model.links} from={model.from} focus={focusKey !== null} onFocused={focused} onCentre={centreOn} onClose={onClose} />}
+          : model?.item && <ConnectionsList links={model.links} from={model.from} focus={focusKey !== null} onFocused={focused} onCentre={centreOn} onOpen={open} />}
       </div>
     </ConnectionsFrame>
   )
@@ -195,8 +195,10 @@ export function useAreaBox(area: RefObject<HTMLDivElement | null>, phone: boolea
 }
 
 /** The List view (D5): Links and Linked from, with the rows of Linked references, open and centre. */
-export function ConnectionsList({ links, from, focus, onFocused, onCentre, onClose }: {
-  links: readonly Reference[]; from: readonly Reference[]; focus: boolean; onFocused: () => void; onCentre: (key: string) => void; onClose: () => void
+export function ConnectionsList({ links, from, focus, onFocused, onCentre, onOpen }: {
+  links: readonly Reference[]; from: readonly Reference[]; focus: boolean; onFocused: () => void; onCentre: (key: string) => void
+  /** Opens a row by its key: the dialog's opener, which closes it and waits on `leave` (the slot dialog's note save). */
+  onOpen: (key: string) => void
 }) {
   const first = useRef<HTMLDivElement>(null)
   // On opening, and after centring from the list: focus on its first row.
@@ -210,7 +212,7 @@ export function ConnectionsList({ links, from, focus, onFocused, onCentre, onClo
       <h3 className="linked-refs__head">{heading}<span className="text-faint tabular-nums">{rows.length}</span></h3>
       <ul className="space-y-0.5">
         {rows.map((r) => (
-          <ReferenceRow key={`${r.kind}:${r.id}`} r={r} project={r.kind === 'project' ? null : projectName(r.projectId)} onOpen={onClose}
+          <ReferenceRow key={`${r.kind}:${r.id}`} r={r} project={r.kind === 'project' ? null : projectName(r.projectId)} open={(x) => onOpen(`${x.kind}:${x.id}`)}
             after={(
               <Button variant="ghost" size="sm" className="touch-target mt-0.5 shrink-0 px-1.5 text-muted" aria-label={t('Centre on {title}', { title: r.title })}
                 onClick={() => onCentre(`${r.kind}:${r.id}`)} data-connections-centre={`${r.kind}:${r.id}`}>

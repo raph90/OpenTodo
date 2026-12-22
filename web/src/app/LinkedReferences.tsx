@@ -37,7 +37,8 @@ export function watchConnected(kind: LinkKind, id: string, fn: (on: boolean) => 
 }
 
 /** One row: the item's icon, title and project, and the line around the link; opens the item (the Connections list reuses it). */
-export function ReferenceRow({ r, project, onOpen, after }: { r: Reference; project: string | null; onOpen?: () => void; after?: ReactNode }) {
+/** `open`, when given, opens the row in place of the default (the Connections dialog's guarded opener). */
+export function ReferenceRow({ r, project, onOpen, open, after }: { r: Reference; project: string | null; onOpen?: () => void; open?: (r: Reference) => void; after?: ReactNode }) {
   return (
     <li className={after ? 'flex items-start gap-1' : undefined}>
       <a href={`?${r.kind}=${r.id}`} className={`linked-ref ${after ? 'min-w-0 flex-1' : ''}`} data-linked-ref={`${r.kind}:${r.id}`}
@@ -45,7 +46,8 @@ export function ReferenceRow({ r, project, onOpen, after }: { r: Reference; proj
           if (e.metaKey || e.ctrlKey || e.shiftKey) return
           e.preventDefault()
           onOpen?.()
-          openNote({ source: r.kind, id: r.id })
+          if (open) open(r)
+          else openNote({ source: r.kind, id: r.id })
         }}>
         <span className="flex min-w-0 items-center gap-2">
           <Icon name={LINK_ICON[r.kind]} size="sm" className="shrink-0 text-muted" />

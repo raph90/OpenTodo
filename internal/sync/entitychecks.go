@@ -22,10 +22,23 @@ const MaxSlotTasks = 20
 // clients offer 15 to 480 minutes; the server checks the kind and one day).
 const MaxSlotMinutes = 1440
 
-// checkSlot adds the slot rules to the kinds: at most MaxSlotTasks task ids
-// and a length that is set and at most one day.
+// MaxSlotNote is the longest plaintext slot note (characters), as the dialog's
+// editor allows (fork: slot-dialog D1). A longer one could not be rewritten
+// sealed by an encrypted client. Ciphertext is opaque and only checked by the
+// value limit.
+const MaxSlotNote = 4000
+
+// checkSlot adds the slot rules to the kinds: at most MaxSlotTasks task ids,
+// a length that is set and at most one day, and a note of at most MaxSlotNote
+// characters.
 func checkSlot(field string, raw json.RawMessage) error {
 	switch field {
+	case "note":
+		var s string
+		_ = json.Unmarshal(raw, &s)
+		if !e2ee.IsCiphertext(s) && utf8.RuneCountInString(s) > MaxSlotNote {
+			return fmt.Errorf("may be at most %d characters", MaxSlotNote)
+		}
 	case "task_ids":
 		if len(idList(raw)) > MaxSlotTasks {
 			return fmt.Errorf("may hold at most %d tasks", MaxSlotTasks)
