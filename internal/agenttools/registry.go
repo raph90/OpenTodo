@@ -451,7 +451,7 @@ func (r *Registry) write(ctx context.Context, c Caller, name string, rawArgs jso
 		// Read, plan and write the tally as one step (tallylock.go).
 		defer r.tallies.lock()()
 	}
-	if projectTools[name] {
+	if projectTools[name] && !c.relayed() {
 		// Check and write a project's dates as one step (tallylock.go).
 		defer r.projectDates.lock()()
 	}
@@ -465,6 +465,15 @@ func (r *Registry) write(ctx context.Context, c Caller, name string, rawArgs jso
 	if c.relayed() {
 		if err := relayEncrypt(ctx, c, name, p.Changes); err != nil {
 			return nil, err
+		}
+		if projectTools[name] {
+			// The device's round trip can take seconds, so it runs outside the lock
+			// (PR #159 review); the dates are checked again under it, against the
+			// store as it is now. Dates and parents are never encrypted.
+			defer r.projectDates.lock()()
+			if err := r.recheckProjectDates(ctx, c, p.Changes); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if ok, retry := r.limits.ReserveFor(c.UserID, c.TokenID, p.Count); !ok {

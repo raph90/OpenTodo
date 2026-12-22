@@ -92,3 +92,26 @@ func TestProjectDatesConcurrentEdits(t *testing.T) {
 		}
 	}
 }
+
+// A write the caller may not make answers the same whatever hidden dates say
+// (PR #159 review): a viewer's date edit is forbidden, and a parent the caller
+// cannot see is not found, inside or outside its range.
+func TestProjectDatesRefusalsHideDates(t *testing.T) {
+	se := newShareEnv(t)
+	resp, out := se.alice.do("POST", "/api/v1/projects", map[string]any{"name": "Secret", "start_date": "2027-01-01", "deadline": "2027-03-31"})
+	se.alice.mustStatus(resp, 201, out)
+	secret := out["id"].(string)
+	resp, out = se.alice.do("PATCH", "/api/v1/projects/"+se.project, map[string]any{"parent_id": secret})
+	se.alice.mustStatus(resp, 200, out)
+	se.share(se.alice, "bob@example.com", "viewer")
+	for _, day := range []string{"2027-02-01", "2027-05-01"} {
+		resp, out = se.bob.do("PATCH", "/api/v1/projects/"+se.project, map[string]any{"deadline": day})
+		if resp.StatusCode != 403 {
+			t.Fatalf("viewer's deadline %s: %d %v", day, resp.StatusCode, out)
+		}
+		resp, out = se.bob.do("POST", "/api/v1/projects", map[string]any{"name": "Mine", "parent_id": secret, "deadline": day})
+		if resp.StatusCode != 400 || !strings.Contains(errMessage(out), "not found") {
+			t.Fatalf("hidden parent, deadline %s: %d %v", day, resp.StatusCode, out)
+		}
+	}
+}

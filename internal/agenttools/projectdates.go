@@ -72,6 +72,29 @@ func (r *Registry) checkProjectDates(ctx context.Context, s *snapshot, id string
 	return nil
 }
 
+// recheckProjectDates applies the dates rule again to planned project changes,
+// each against a fresh snapshot with the changes before it: for a write whose
+// plan was made outside the project-dates lock.
+func (r *Registry) recheckProjectDates(ctx context.Context, c Caller, cs ChangeSet) error {
+	for i, ch := range cs {
+		if ch.Entity != "project" {
+			continue
+		}
+		snap, err := r.loadFor(ctx, c, cs[:i])
+		if err != nil {
+			return err
+		}
+		existing, id := snap.projects[ch.EntityID], ch.EntityID
+		if existing == nil {
+			id = ""
+		}
+		if err := r.checkProjectDates(ctx, snap, id, existing, ch.Patch); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // projectDateProp is the schema of start_date and deadline on create_project and update_project.
 func projectDateProp(what string) map[string]any {
 	return map[string]any{"type": []string{"string", "null"}, "format": "date",
