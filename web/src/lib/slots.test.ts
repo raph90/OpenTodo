@@ -327,10 +327,10 @@ describe('habit instances in a slot (habit-times D4)', () => {
     })
 
     it('a reorder never drops a task a sync adds while it is being written', async () => {
-      const { reorderSlot } = await import('./slots')
+      const { dropInSlot } = await import('./slots')
       const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
       await db.slots.update(sid, { task_ids: ['a', 'b', 'c'] })
-      const reorder = reorderSlot(sid, ['b', 'a', 'c'])
+      const reorder = dropInSlot(sid, 'b', 'a', false, ['a', 'b', 'c'])
       const synced = db.slots.update(sid, { task_ids: ['a', 'b', 'c', 'd'] })
       await Promise.all([reorder, synced])
       expect((await db.slots.get(sid))!.task_ids).toContain('d')
@@ -348,22 +348,24 @@ describe('habit instances in a slot (habit-times D4)', () => {
   })
 })
 
-describe('reorderSlot (fork: slot-dialog)', () => {
+describe('dropInSlot (fork: slot-dialog)', () => {
   beforeEach(async () => {
     await db.delete()
     await db.open()
     resetDeviceId()
   })
 
-  it('reorders the named ids in their own places, keeping hidden and newer ones where they stand', async () => {
-    const { createSlot, reorderSlot } = await import('./slots')
+  it('moves the dragged id among the shown ones, keeping hidden and newer ones where they stand', async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
     const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
     await db.slots.update(id, { task_ids: ['a', 'hidden', 'b'] })
-    await reorderSlot(id, ['b', 'a'])
+    await dropInSlot(id, 'b', 'a', false, ['a', 'b'])
     expect((await db.slots.get(id))?.task_ids).toEqual(['b', 'hidden', 'a'])
-    // An id added since the dialog drew keeps its place; one removed since is skipped.
+    // An id added since the dialog drew keeps its place; a drop on one removed since does nothing.
     await db.slots.update(id, { task_ids: ['b', 'hidden', 'a', 'new'] })
-    await reorderSlot(id, ['gone', 'a', 'b'])
+    await dropInSlot(id, 'a', 'gone', false, ['gone', 'a', 'b'])
+    expect((await db.slots.get(id))?.task_ids).toEqual(['b', 'hidden', 'a', 'new'])
+    await dropInSlot(id, 'a', 'b', false, ['a', 'b'])
     expect((await db.slots.get(id))?.task_ids).toEqual(['a', 'hidden', 'b', 'new'])
   })
 })

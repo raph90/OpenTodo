@@ -423,10 +423,6 @@ export function dropInSlot(slotId: string, id: string, target: string, after: bo
   })
 }
 
-export function reorderSlot(slotId: string, visible: readonly string[]): Promise<SlotResult> {
-  return runFresh(slotId, (slot) => reorderChanges(slot, visible))
-}
-
 function reorderChanges(slot: Slot, visible: readonly string[]): SlotBatch {
   const list = slot.task_ids ?? []
   const want = visible.filter((id) => list.includes(id))
