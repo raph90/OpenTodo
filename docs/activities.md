@@ -31,14 +31,13 @@ On the task, choose **Add → Activity**; the task’s **Effects** line then nam
 
 ## Log one
 
-Add labels in the editor. **More actions** sorts by name or groups by label or stat. **Uncategorised** or **No stat** comes last. Each activity appears once per daily summary, even across groups. This device remembers your choices.
+Add labels in the editor. **More actions** sorts by name or groups by label or stat. **No label** or **No stat** comes last. Each activity appears once per daily summary, even across groups. This device remembers your choices.
 
 - Tap an activity to open its page without logging.
 - Tap **+** to log the usual amount. Tap **Undo** to remove it.
 - Type in **Search activities** to find one. Press Enter to log the top match, or tap its **+**.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
-- Activities under the days on **Habits** work the same way, even on phones.
 - For something that happens once, choose **More actions → Log a one-off…**: name it, pick the day and what it moved. It counts like any log but stays out of your list.
 
 Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the total.

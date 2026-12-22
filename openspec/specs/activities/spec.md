@@ -27,9 +27,9 @@ The owner SHALL be able to create activities: things they log whenever they happ
 The owner SHALL be able to log an activity on any day up to today: the usual serving in one action, or an amount they give. An amount SHALL be greater than zero.
 
 **Where:**
-- On the Activities tab, a tap or click on an activity logs its usual serving.
-- On the Habits screen, the activity chips log the same way. The chip row SHALL scroll sideways, and it SHALL be absent when there are no activities.
-- A long press, right-click or the context-menu key on an activity row or chip SHALL ask for an amount and a day.
+- On the Activities tab, activating an activity row SHALL open its page without logging. A separate “+” button SHALL log exactly one usual serving without navigating. Both actions SHALL work by touch, mouse and keyboard.
+- The Habits screen SHALL list no activities: they are logged from the Activities tab, an activity's page and "Log activity…".
+- A long press, right-click or the context-menu key on an activity row SHALL ask for an amount and a day without also opening the page or logging a serving.
 - "Log activity…" in the command menu SHALL take a name and an optional amount, optionally followed by the unit (`choc 45`, `choc 45g`, `takeaway`).
 
 **Undo.** Every log SHALL show a toast with Undo. Undo SHALL take back that log's amount.
@@ -42,8 +42,20 @@ The owner SHALL be able to log an activity on any day up to today: the usual ser
 
 **Name matching.** A name SHALL match an activity whose name, ignoring case, equals it, starts with it, or has a word starting with it. An exact match SHALL win. Otherwise exactly one match logs it; more than one SHALL be refused, naming the matches; none SHALL be refused saying so.
 
+#### Scenario: Open from the tab
+- **WHEN** the owner selects Coffee on the Activities tab
+- **THEN** the Coffee page opens and its history is unchanged
+
+#### Scenario: Keyboard logging
+- **WHEN** the owner focuses Coffee’s “+” on the Activities tab and presses Space
+- **THEN** the tab stays open and today’s Coffee total increases by one usual serving
+
+#### Scenario: No chips on the Habits screen
+- **WHEN** the owner has activities and opens the Habits screen
+- **THEN** no activities are listed there
+
 #### Scenario: One tap
-- **WHEN** the owner taps Chocolate (usual serving 20 g) on the Activities tab
+- **WHEN** the owner taps “+” beside Chocolate (usual serving 20 g) on the Activities tab
 - **THEN** 20 g is logged for today, today's total shows 20 g and a toast offers Undo
 
 #### Scenario: An amount by name
@@ -184,7 +196,7 @@ An activity's page SHALL show square days for the current month and the last 53 
 - **THEN** Monday's square reads at 2:1 or more against both the page and an empty day
 
 ### Requirement: Activities guide
-The app SHALL include an "Activities" guide of under 600 words, opened with `?` from the Activities tab, an activity's page and the chip row. It SHALL explain when to use an activity rather than a habit, how to make one, how to log one (tap, amount, `choc 45`, phone, offline), and effects on measures and goals.
+The app SHALL include an "Activities" guide of under 600 words, opened with `?` from the Activities tab and an activity's page. It SHALL explain when to use an activity rather than a habit, how to make one, how to log one (tap, amount, `choc 45`, phone, offline), and effects on measures and goals.
 
 #### Scenario: Help from the tab
 - **WHEN** the owner presses `?` on the Activities tab
@@ -263,7 +275,7 @@ Linking and completion SHALL work offline. Devices SHALL converge on the same li
 ### Requirement: Organising activities
 The owner SHALL be able to add or remove multiple labels when creating or editing an activity, choosing from the same suggestions as Measures or creating a label. Changes SHALL work offline and converge as one label list per activity, independent of other fields.
 
-Activities SHALL offer no grouping (default), grouping by category or grouping by stat. Category groups SHALL show one row per activity per live label, with headings in alphabetical order and “Uncategorised” last for activities without a live label. Empty groups SHALL be omitted. The list SHALL offer the existing order (default), A–Z and Z–A within any grouping. These preferences SHALL work offline and persist on this device only, preserving existing stat grouping. Groups SHALL reflect label changes after sync.
+Activities SHALL offer no grouping (default), grouping by label or grouping by stat. Label groups SHALL show one row per activity per live label, with headings in alphabetical order and “No label” last for activities without a live label. Empty groups SHALL be omitted. The list SHALL offer the existing order (default), A–Z and Z–A within any grouping. These preferences SHALL work offline and persist on this device only, preserving existing stat grouping and an earlier choice of grouping by category as grouping by label. Groups SHALL reflect label changes after sync.
 
 #### Scenario: One log from two categories
 - **WHEN** Run has Fitness and Outdoors and the owner logs it once under Outdoors
@@ -272,6 +284,10 @@ Activities SHALL offer no grouping (default), grouping by category or grouping b
 #### Scenario: Independent order
 - **WHEN** the owner selects Z–A while grouped by stat and reopens Activities offline
 - **THEN** stat groups retain their order and each lists Run before Gym
+
+#### Scenario: Named by label
+- **WHEN** the owner opens More actions on Activities
+- **THEN** it offers Group by label, and an activity without a live label sits under No label
 
 ### Requirement: Activity links across task splits
 

@@ -202,7 +202,7 @@ it('switches from the saved stat view to sorted categories without duplicating a
   const run = await createActivity({ title: 'Run', serving: 1, unit: '', labels: [sport, outside] })
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activity-group][aria-label="No stat"]'), 'saved state')
-  await chooseOrder('Group by category')
+  await chooseOrder('Group by label')
   await chooseOrder('Z–A')
   const rows = () => [...document.querySelectorAll<HTMLElement>('[data-activity-row]')].map((row) => row.dataset.activityRow)
   await waitFor(() => rows().length === 3, 'two categories')
@@ -217,6 +217,21 @@ it('switches from the saved stat view to sorted categories without duplicating a
   await click(second.querySelector('button[aria-label="Open Run"]')!)
   expect(location.pathname).toBe(`/habits/activities/${run}`)
   expect(await total(run)).toBe(1)
+  await r.unmount()
+})
+
+it('grouped by label, an activity without a label sits under No label, last (group-by-label)', async () => {
+  const sport = await createLabel({ name: 'Sport' })
+  const bike = await createActivity({ title: 'Bike', serving: 1, unit: '', labels: [sport] })
+  const water = await createActivity({ title: 'Water', serving: 1, unit: '' })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q(`[data-activity-row="${water}"]`), 'the list')
+  await chooseOrder('Group by label')
+  const groups = () => [...document.querySelectorAll<HTMLElement>('[data-activity-group]')].map((g) => g.getAttribute('aria-label'))
+  await waitFor(() => groups().length === 2, 'two groups')
+  expect(groups()).toEqual(['Sport', 'No label'])
+  expect(q('[data-activity-group][aria-label="No label"]')!.querySelector(`[data-activity-row="${water}"]`)).not.toBeNull()
+  expect(q('[data-activity-group][aria-label="Sport"]')!.querySelector(`[data-activity-row="${bike}"]`)).not.toBeNull()
   await r.unmount()
 })
 
@@ -310,10 +325,10 @@ it('a touch context menu on plus asks for an amount without also logging on rele
 })
 
 it.each([
-  ['row', 'title'], ['row', 'plus'], ['chip', 'title'], ['chip', 'plus'],
+  ['row', 'title'], ['row', 'plus'],
 ])('holding the activity %s %s without a context menu only asks for an amount', async (surface, control) => {
   const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
-  const r = await render(surface === 'row' ? <HabitsScreen tab="activities" /> : <HabitsScreen />)
+  const r = await render(<HabitsScreen tab="activities" />)
   const selector = `[data-activity-${surface}="${coffee}"] [data-activity-${control === 'plus' ? 'log' : 'open'}]`
   await waitFor(() => !!q(selector), selector)
   const button = q(selector)!
@@ -339,32 +354,24 @@ it.each([
   await r.unmount()
 })
 
-it('Shift+F10 on a chip title asks for an amount without navigating', async () => {
+it('Shift+F10 on an activity title asks for an amount without navigating', async () => {
   const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
-  const r = await render(<HabitsScreen />)
-  await waitFor(() => !!q('[data-activity-chip]'), 'the chip')
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('button[aria-label="Open Coffee"]'), 'the row')
   const before = location.pathname
-  await key(q('[data-activity-chip] button[aria-label="Open Coffee"]')!, 'F10', { shiftKey: true })
+  await key(q('button[aria-label="Open Coffee"]')!, 'F10', { shiftKey: true })
   await waitFor(() => !!q('[data-activity-amount]'), 'the amount dialog')
   expect(location.pathname).toBe(before)
   expect(await total(coffee)).toBe(0)
   await r.unmount()
 })
 
-it('the chip row shows only with activities, and logs a serving (5.4)', async () => {
+it('the Habits screen shows no activity chips; activities live on their tab (habits-no-activity-chips)', async () => {
+  await createActivity({ title: 'Coffee', unit: '', serving: 1 })
   const r = await render(<HabitsScreen />)
   await waitFor(() => !!q('[data-habits-page]'), 'the Habits screen')
   expect(q('[data-activity-chips]')).toBeNull()
-  const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
-  await waitFor(() => !!q(`[data-activity-chip="${coffee}"]`), 'the chip')
-  const chip = q(`[data-activity-chip="${coffee}"]`)!
-  const before = location.pathname
-  await click(chip.querySelector('button[aria-label="Log 1 Coffee"]')!)
-  await waitFor(async () => (await total(coffee)) === 1, 'logged')
-  expect(location.pathname).toBe(before)
-  await click(chip.querySelector('button[aria-label="Open Coffee"]')!)
-  expect(location.pathname).toBe(`/habits/activities/${coffee}`)
-  expect(await total(coffee)).toBe(1)
+  expect(q('[data-activity-chip]')).toBeNull()
   await r.unmount()
 })
 
