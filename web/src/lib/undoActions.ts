@@ -617,7 +617,10 @@ export async function todayPlanUndoable(ids: readonly string[], part?: DayPart |
       else if (dayPartOf(task) !== part || !!due?.time) changes.push({ entity: 'task', entityId: task.id, patch: { ...fields } })
     }
     // Placed in a part (Any time too), a task leaves today's slots: a slot gathers its tasks under it.
-    const moved = new Set(tasks.map((x) => x.id))
+    // A series the date check will refuse (today's occurrence is done) keeps its slot too.
+    const dated = changes.filter((c) => c.entity === 'task')
+    const kept = new Set(refusedSeries(dated, all).changes.map((c) => c.entityId))
+    const moved = new Set(tasks.map((x) => x.id).filter((id) => !dated.some((c) => c.entityId === id) || kept.has(id)))
     for (const slot of await db.slots.where('date').equals(today).toArray()) {
       if (slot.deleted_at || !(slot.task_ids ?? []).some((id) => moved.has(id))) continue
       for (const id of slot.task_ids) if (moved.has(id)) unslotted.add(id)

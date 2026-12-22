@@ -165,6 +165,20 @@ describe('moving a series onto one of its records', () => {
     expect(changes).toEqual([{ entity: 'task', entityId: id, patch: { due: { date: '2026-12-06', time: '08:00' }, start: '2026-12-13' } }])
   })
 
+  it('a drop on a part of that day is refused whole: the series keeps its slot and no Undo is kept', async () => {
+    const id = await sunday()
+    const { createSlot } = await import('./slots')
+    const { todayPlanUndoable } = await import('./undoActions')
+    const { id: sid } = await createSlot({ date: '2026-11-29', start: '09:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(sid, { task_ids: [id] })
+    await db.outbox.clear()
+    const r = await todayPlanUndoable([id], 'evening', '2026-11-29')
+    expect(r.entry).toBeNull()
+    expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2026-12-06', time: '08:00' } })
+    expect(await db.outbox.count()).toBe(0)
+  })
+
   it('a drop into a slot on that date is refused with the reason: neither the task nor the slot changes', async () => {
     const id = await sunday()
     const { addTaskToSlot, createSlot, placeTaskInSlot } = await import('./slots')
