@@ -3094,6 +3094,9 @@
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/StatBreakdown.tsx"
   ],
+  "Breakdown of {name}": [
+    "web/src/app/goals/StatBreakdown.tsx"
+  ],
   "Brief me": [
     "web/src/app/task-list/ListMenu.tsx"
   ],
@@ -15052,6 +15055,9 @@
   ],
   "Parts at a glance": [
     "web/src/app/goals/StatPage.tsx"
+  ],
+  "Parts of {name}": [
+    "web/src/app/goals/StatParts.tsx"
   ],
   "Party popper": [
     "web/src/app/task-detail/ReactionBar.tsx"
