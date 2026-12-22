@@ -43,6 +43,7 @@ import { useOauthAuthorizeReturn } from './oauthReturn'
 import { OAuthConsentHost } from './OAuthConsentHost'
 import { clearDeviceData, clearIfDifferentAccount, useSignOut, wipeRevokedDevice } from './signOut'
 import { rememberWipeKey, REVOKED_NOTICE, wipeIfRevoked } from '../lib/revocation'
+import { useLateFieldRepair } from './lateFieldRepair'
 
 /** Two stop functions as one. */
 const both = (a: () => void, b: () => void) => () => { a(); b() }
@@ -246,10 +247,8 @@ export function App() {
   // effect depends on that one boolean, so moving between lists does not start
   // a new exchange (client-sync-robustness).
   const syncWanted = phase.kind === 'ready' && phase.confirmed !== false && route.view !== 'invite' && route.view !== 'reset' && route.view !== 'verify' && route.view !== 'public'
-  useEffect(() => {
-    if (syncWanted) startSync()
-    else stopSync()
-  }, [syncWanted])
+  useEffect(() => { if (syncWanted) startSync(); else stopSync() }, [syncWanted])
+  useLateFieldRepair(phase.kind === 'ready') // what an older app cached sealed is read once the key is here (fork: slot-dialog)
   // The device relay answers AI connectors from the syncing tab while this
   // device is opted in and unlocked (mcp-device-relay).
   useEffect(() => (syncWanted ? both(startRelay(), startHiddenEventsTidy()) : undefined), [syncWanted]) // and the hidden events' daily tidy (fork: hide-events)

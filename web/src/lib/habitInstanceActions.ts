@@ -117,7 +117,7 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
       // Read again under the lock: checked in or moved meanwhile (another device), it stays as it is.
       const f = await freshPending(seriesId, today, time)
       if (!f || f.target.at !== to) return null
-      const unslot = await unslotChanges(today, f.target.id)
+      const unslot = await unslotChanges(today, f.target.id, to)
       return unslot.length ? applyChanges(unslot, t('Moved to {time}', { time: to })) : null
     })
   }
@@ -144,9 +144,10 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   // The instance is read again under the lock: checked in or moved meanwhile, nothing is written.
   const out = await db.transaction('rw', db.tables, async () => {
     const f = await freshPending(seriesId, today, time)
-    if (!f) return null
+    // Moved meanwhile (another device): that newer time stands.
+    if (!f || f.target.at !== target.at) return null
     const moved = [planInstance(f.target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, f.target, back ? null : to, f.s.series, f.s.reminders, now)]
-    return { moved, r: await applyChanges([...moved, ...await unslotChanges(today, f.target.id)], t('Moved to {time}', { time: to }), { publishLater: true }) }
+    return { moved, r: await applyChanges([...moved, ...await unslotChanges(today, f.target.id, to)], t('Moved to {time}', { time: to }), { publishLater: true }) }
   })
   if (!out) return null
   await refreshHabitReminders(out.moved)
@@ -162,9 +163,11 @@ async function freshPending(seriesId: string, today: string, time: string) {
 }
 
 /** The slot edits that take instance `id` out of the day's slots, read as stored (inside the caller's write transaction). */
-async function unslotChanges(today: string, id: string) {
+async function unslotChanges(today: string, id: string, to: string) {
+  // A drop that stays inside a slot's time keeps it there; one outside it leaves.
+  const at = minutesOf(to)
   return (await db.slots.where('date').equals(today).toArray())
-    .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(id))
+    .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(id) && !(minutesOf(x.start) <= at && at < minutesOf(x.start) + (x.minutes ?? 0)))
     .map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((y) => y !== id) } }))
 }
 

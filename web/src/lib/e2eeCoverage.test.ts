@@ -60,7 +60,7 @@ import { encryptValue, isEnvelope, ITERATION_LIMITS } from './crypto'
 import { db, getMeta, setMeta, tableOf, useDatabase } from './db'
 import { currentKey, disableEncryption, enableEncryption, loadEncryptionState } from './e2ee'
 import { CONTENT_PREFIXES } from './e2eeEnvelope'
-import { catchUpEncryption, LATE_FIELDS, MIGRATION_COVERAGE, MIGRATION_ORDER, repairLateFields, runMigration, startMigration } from './e2eeSync'
+import { catchUpEncryption, LATE_FIELDS, MIGRATION_COVERAGE, MIGRATION_ORDER, repairLateFields, repairLateFieldsWhenUnlocked, runMigration, startMigration } from './e2eeSync'
 import { mutate, resetDeviceId } from './ops'
 import { syncNow } from './sync'
 import { ENTITIES } from './types'
@@ -471,20 +471,46 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(db.verno).toBeGreaterThanOrEqual(42)
   })
 
+  it('opening offline with coverage complete still reads a note an older app cached sealed, and so does unlocking', async () => {
+    await on('offline-open')
+    await enableEncryption(PASS, FAST)
+    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    const key = (await currentKey())!
+    const sealed = await encryptValue(key, 'slot', 's12', 'note', 'Ring the solicitor')
+    await db.slots.put({ id: 's12', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: 'old' } } } as never)
+    // No exchange: the app opens with the key.
+    const stop = repairLateFieldsWhenUnlocked()
+    try {
+      await vi.waitFor(async () => expect((await db.slots.get('s12'))!.note).toBe('Ring the solicitor'))
+      // Locked, the note an older app cached again is read once unlocked.
+      const { lock, unlock } = await import('./e2ee')
+      await lock()
+      const again = await encryptValue(key, 'slot', 's13', 'note', 'Call the bank')
+      await db.slots.put({ id: 's13', title: 'Admin', note: again, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: 'old' } } } as never)
+      await unlock(PASS, 'passphrase')
+      await vi.waitFor(async () => expect((await db.slots.get('s13'))!.note).toBe('Call the bank'))
+    } finally { stop() }
+  })
+
   it('a newer note an older app stored sealed after a downgrade is read, though the row kept its old mark', async () => {
     await on('downgrade')
     await enableEncryption(PASS, FAST)
     const key = (await currentKey())!
     const ts = Date.now()
-    await db.slots.put({ id: 's9', title: 'Admin', note: 'Old note', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'new' } }, _e2ee: { wire: { note: 'c' }, at: { note: ts } } } as never)
+    await db.slots.put({ id: 's9', title: 'Admin', note: 'Old note', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'new' } }, _e2ee: { wire: { note: 'c' }, at: { note: `${ts}:new` } } } as never)
     expect(await repairLateFields()).toBe(0)
     // The older app applies a newer sealed note as text: the clock moves, the mark stays.
     const sealed = await encryptValue(key, 'slot', 's9', 'note', 'Newer note')
     await db.slots.update('s9', { note: sealed, _clock: { note: { ts: ts + 5, device: 'old' } } } as never)
     expect(await repairLateFields()).toBe(1)
-    const row = (await db.slots.get('s9'))! as unknown as { note: string; _e2ee?: { wire?: Record<string, string>; at?: Record<string, number> } }
+    const row = (await db.slots.get('s9'))! as unknown as { note: string; _e2ee?: { wire?: Record<string, string>; at?: Record<string, string | number> } }
     expect(row.note).toBe('Newer note')
-    expect(row._e2ee?.at?.note).toBe(ts + 5)
+    expect(row._e2ee?.at?.note).toBe(`${ts + 5}:old`)
+    // A winning note at the same time from another device (sync breaks the tie by device) is read too.
+    const tie = await encryptValue(key, 'slot', 's9', 'note', 'Tied note')
+    await db.slots.update('s9', { note: tie, _clock: { note: { ts: ts + 5, device: 'zzz' } } } as never)
+    expect(await repairLateFields()).toBe(1)
+    expect((await db.slots.get('s9'))!.note).toBe('Tied note')
   })
 
   it('a note typed here that looks sealed, or that the key does not open, is never replaced by the repair', async () => {

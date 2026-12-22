@@ -22,6 +22,7 @@ import { openProjection } from './projections'
 import { runSlot } from './slotActions'
 import { SlotHabitMenu } from './SlotHabitMenu'
 import { DetailScope } from '../task-detail/detailScope'
+import { setLeaveGuard } from '../router'
 
 const TaskDetail = lazy(() => import('../task-detail/TaskDetail').then((m) => ({ default: m.TaskDetail })))
 
@@ -122,6 +123,16 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
       if (backMark.current > ((history.state as { overlay?: number } | null)?.overlay ?? 0)) setBackKey((k) => k + 1)
     })
   }
+  // Leaving the page another way (desktop Back, a link) with an unsaved note saves it first; a failed
+  // save keeps the dialog and the draft (the router's leave guard).
+  const leaveVia = useRef<(go: () => void) => void>(() => {})
+  leaveVia.current = (go) => close(go)
+  const dirty = draft !== null
+  useEffect(() => {
+    if (!dirty) return
+    setLeaveGuard((go) => { leaveVia.current(go); return true })
+    return () => setLeaveGuard(null)
+  }, [dirty])
   // The bulk menu's steps that leave the page (Start focus) go through close() too.
   const bulkScope = { name: 'slot' as const, leave: (go: () => void) => close(go) }
   // Keyboard moves queue as a task and a direction, each against the order the one before stored:

@@ -441,6 +441,33 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('leaving the page with an unsaved note saves it first; a failed save keeps the dialog and the draft', async () => {
+    const { id } = await slot()
+    navigate({ view: 'day', date: DAY }, { replace: true })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    note.focus()
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const slots = await import('../../lib/slots')
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockRejectedValue(new Error('Storage is full.'))
+    try {
+      await act(async () => { navigate({ view: 'inbox' }) })
+      await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+      expect(currentRoute().view).toBe('day')
+      expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    } finally { spy.mockRestore() }
+    await act(async () => { navigate({ view: 'inbox' }) })
+    await waitFor(() => currentRoute().view === 'inbox', 'left once saved')
+    expect((await db.slots.get(id))!.note).toBe('Bring the folder')
+    await r.unmount()
+  })
+
   it('two quick Alt+Down presses move a task down two places', async () => {
     const { id, ids } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)
@@ -587,6 +614,27 @@ describe('a slot opened whole', () => {
     const editor = new Map([['shared', { projectId: 'shared', role: 'editor', ownerId: 'them', members: [] }]]) as never
     expect(slotHabitRow({ kind: 'task', id: 'h1', task } as never, () => {}, DAY, viewer).check).toBeNull()
     expect(slotHabitRow({ kind: 'task', id: 'h1', task } as never, () => {}, DAY, editor).check).not.toBeNull()
+  })
+
+  it("an edit begun while the slot is open keeps out of the panel's scopes though the slot closes before it saves", async () => {
+    const t1 = await createTask({ title: 'Water the plants', due: { date: DAY }, recurrence: 'every week' })
+    const ops = await import('../../lib/ops')
+    const { titleUndoable, recurrenceUndoable } = await import('../../lib/undoActions')
+    const split = vi.fn(async () => t1)
+    const stop = ops.redirectNextEdit(t1, split)
+    const committed = vi.fn()
+    ops.setPastScope({ id: t1, committed })
+    try {
+      for (const edit of [() => titleUndoable(t1, 'Water the ferns'), () => ops.updateTask(t1, { title: 'Water the palms' }), () => recurrenceUndoable(t1, 'every 2 weeks')]) {
+        const release = ops.holdPanelEditScopes()
+        const p = edit()
+        release() // the slot closes while the edit is still on its way
+        await p
+        expect(split).not.toHaveBeenCalled()
+        expect(committed).not.toHaveBeenCalled()
+      }
+      expect((await db.tasks.get(t1))!.title).toBe('Water the palms')
+    } finally { stop(); ops.setPastScope(null) }
   })
 
   it('counts the habits it lists, each once', async () => {

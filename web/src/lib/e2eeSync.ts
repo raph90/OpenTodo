@@ -20,7 +20,7 @@ import { isDocField } from './docfields'
 import { writesOwnRow } from './authored'
 import { db, entityTables, getMeta, setMeta, tableOf, type EntityRow } from './db'
 import {
-  CONTENT_FIELDS, contentFromString, contentToString, currentKey, isContentField, isEnabled, isRecordMissing, K_DISCARD, keepSealed, personalProjects, publishEncryption, seedSealedProjects, recordOlderVersions, refreshFromServer, syncBlocked, UNDECRYPTABLE,
+  CONTENT_FIELDS, contentFromString, contentToString, currentKey, encryptionSnapshot, isContentField, isEnabled, isRecordMissing, K_DISCARD, onEncryptionChange, keepSealed, personalProjects, publishEncryption, seedSealedProjects, recordOlderVersions, refreshFromServer, syncBlocked, UNDECRYPTABLE,
   type OlderVersion,
 } from './e2ee'
 import { getDeviceId, mutateMany, mutationTables, readField, APPEND_PREFIX, FIELD_VALUE_PREFIX, type Change } from './ops'
@@ -361,7 +361,7 @@ export async function markSent(original: Op[], sent: Op[]): Promise<void> {
       if (isV2(value)) v2[op.field] = true
       else delete v2[op.field]
       const { v2: _held, ...rest } = row._e2ee ?? {}
-      const e2ee: RowEncryption = { ...rest, wire: { ...row._e2ee?.wire, [op.field]: kind }, at: { ...row._e2ee?.at, [op.field]: op.ts }, ...(Object.keys(v2).length ? { v2 } : {}) }
+      const e2ee: RowEncryption = { ...rest, wire: { ...row._e2ee?.wire, [op.field]: kind }, at: { ...row._e2ee?.at, [op.field]: `${op.ts}:${op.device}` }, ...(Object.keys(v2).length ? { v2 } : {}) }
       await table.put({ ...row, _e2ee: e2ee })
     }
   })
@@ -643,7 +643,7 @@ export async function repairLateFields(): Promise<number> {
     const table = tableOf(entity)
     // Only a field without a current wire mark: an older app never set one, or wrote a newer value and left
     // the old mark (its clock moved on); a decoded note that looks like an envelope has a current one.
-    const marked = (r: EntityRow) => { const e = r._e2ee as RowEncryption | undefined; return !!e?.wire?.[field] && e.at?.[field] === r._clock?.[field]?.ts }
+    const marked = (r: EntityRow) => { const e = r._e2ee as RowEncryption | undefined; const c = r._clock?.[field]; return !!e?.wire?.[field] && !!c && e.at?.[field] === `${c.ts}:${c.device}` }
     // Text typed on this device is the person's own, whatever it looks like: it takes the normal encryption path.
     const own = (r: EntityRow) => r._clock?.[field]?.device === me
     const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field]) && !marked(r as EntityRow) && !own(r as EntityRow)).toArray()
@@ -670,7 +670,7 @@ export async function repairLateFields(): Promise<number> {
         else delete v2[field]
         wire[field] = 'c'
         delete kept[field]
-        const at = { ...enc.at, ...(clock ? { [field]: clock.ts } : {}) }
+        const at = { ...enc.at, ...(clock ? { [field]: `${clock.ts}:${clock.device}` } : {}) }
         await table.update(r.id, { [field]: value, _e2ee: { ...enc, wire, raw: kept, at, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
         return true
       })
@@ -678,6 +678,22 @@ export async function repairLateFields(): Promise<number> {
     }
   }
   return n
+}
+
+/**
+ * Reads, on this device, what an older app cached sealed (repairLateFields) each time the key becomes
+ * available: on opening, offline too, and after unlocking, whatever the server job's coverage says
+ * (fork: slot-dialog). Returns the unsubscribe.
+ */
+export function repairLateFieldsWhenUnlocked(): () => void {
+  let was = false
+  const check = () => {
+    const { unlocked } = encryptionSnapshot()
+    if (unlocked && !was) void repairLateFields().catch(() => undefined)
+    was = unlocked
+  }
+  check()
+  return onEncryptionChange(check)
 }
 
 /**

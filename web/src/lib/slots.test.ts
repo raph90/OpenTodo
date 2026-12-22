@@ -322,6 +322,40 @@ describe('habit instances in a slot (habit-times D4)', () => {
       }
     })
 
+    it('a slotted instance moved to a time inside its slot stays in it; outside, it leaves', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      await moveInstance(h, '09:00', '16:30', o)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+      await moveInstance(h, '09:00', '10:00', o)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+    })
+
+    it('a move from another device that lands before this one is written stands', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
+      let once = true
+      const spy = vi.spyOn(db, 'transaction').mockImplementation((async (...a: unknown[]) => {
+        if (once) { once = false; spy.mockRestore(); await moveInstance(h, '09:00', '16:15', o) }
+        return real(...a)
+      }) as never)
+      try { expect(await moveInstance(h, '09:00', '11:00', o)).toBeNull() } finally { spy.mockRestore() }
+      const rec = (await db.habitInstances.where('series_id').equals(h).toArray()).find((x) => x.date === WED && x.time === '09:00')!
+      expect(rec.moved_to).toBe('16:15')
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+    })
+
     it('a drag applies only its own move to the stored order: a reorder synced meanwhile stays', async () => {
       const { dropInSlot } = await import('./slots')
       const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
