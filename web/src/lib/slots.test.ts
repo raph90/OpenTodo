@@ -326,6 +326,28 @@ describe('habit instances in a slot (habit-times D4)', () => {
       } finally { shellSpy.mockRestore(); spy.mockRestore() }
     })
 
+    it('a note synced while one is being saved is never overwritten by its Undo', async () => {
+      const { saveSlotNote } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const Dexie = (await import('dexie')).default
+      const realGet = db.slots.get.bind(db.slots)
+      let reads = 0, synced: Promise<unknown> = Promise.resolve()
+      // The newer note lands as the save reads the clock it records for Undo.
+      const spy = vi.spyOn(db.slots, 'get').mockImplementation((async (...args: Parameters<typeof realGet>) => {
+        const out = await realGet(...args)
+        if (++reads === 2) {
+          synced = Dexie.ignoreTransaction(() => db.slots.update(sid, { note: 'Synced', _clock: { note: { ts: Date.now() + 60_000, device: 'other' } } } as never))
+          if (!Dexie.currentTransaction) await synced
+        }
+        return out
+      }) as never)
+      let r
+      try { r = await saveSlotNote(sid, 'Mine'); await synced } finally { spy.mockRestore() }
+      expect((await db.slots.get(sid))!.note).toBe('Synced')
+      if (r?.entry) await undoBatch(r.entry.id)
+      expect((await db.slots.get(sid))!.note).toBe('Synced')
+    })
+
     it('a reorder never drops a task a sync adds while it is being written', async () => {
       const { dropInSlot } = await import('./slots')
       const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })

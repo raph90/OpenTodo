@@ -449,11 +449,16 @@ const noteSaves = new Map<string, Promise<unknown>>()
 /** Saves a slot's note after the slot's earlier note saves, against the stored note. */
 export function saveSlotNote(id: string, note: string): Promise<SlotResult & { clock?: number }> {
   const next = (noteSaves.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
-    const slot = await db.slots.get(id)
-    if (!slot || slot.deleted_at) throw new Error(t('This slot is gone.'))
-    const r = await editSlot(slot, { note })
-    // The note's clock as stored: a later synced note reaches it or passes it.
-    return { ...r, clock: (await db.slots.get(id))?._clock?.note?.ts }
+    await getDeviceId()
+    // The read, the write, its Undo entry and the clock returned in one transaction: a note synced
+    // meanwhile lands before or after all of them, never between.
+    return db.transaction('rw', db.tables, async () => {
+      const slot = await db.slots.get(id)
+      if (!slot || slot.deleted_at) throw new Error(t('This slot is gone.'))
+      const r = await editSlot(slot, { note })
+      // The note's clock as stored: a later synced note reaches it or passes it.
+      return { ...r, clock: (await db.slots.get(id))?._clock?.note?.ts }
+    })
   })
   noteSaves.set(id, next)
   void next.catch(() => {}).finally(() => { if (noteSaves.get(id) === next) noteSaves.delete(id) })
