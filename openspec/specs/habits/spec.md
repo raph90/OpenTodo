@@ -915,6 +915,8 @@ The card SHALL show no separate placement count: its own measure (such as "0/3")
 
 The placement's confirmation SHALL offer **Every day at 16:30** (the placed time). Choosing it SHALL make that time the habit's own: it SHALL replace the placed instance's set time in the habit's times, or set the habit's time when it had one time or none, for every later day, through the habit's times as the habit form writes them, with its own Undo.
 
+A habit placed or moved today, even to the time it already had, SHALL be listed on Today by its placed time: in the part of the day of that time while parts are on, and in the day's group while they are off, whatever part it has of its own, which stays for other days.
+
 Viewers SHALL get no lift. Two devices placing the same instance offline SHALL converge on the move written last, as instance moves do.
 
 #### Scenario: Three times a day
@@ -952,6 +954,10 @@ Viewers SHALL get no lift. Two devices placing the same instance offline SHALL c
 #### Scenario: Viewer
 - **WHEN** Read belongs to a project the person only views
 - **THEN** Read's card does not lift
+
+#### Scenario: An evening habit placed in the morning
+- **WHEN** Check your finances (This Evening, at 19:00, 3 times a week) is dropped on Today and placed at 09:00
+- **THEN** it is listed at 09:00 under Morning while parts of the day are on, and in the day's group while they are off, not under This Evening; tomorrow it is at 19:00 under This Evening
 
 ### Requirement: Skipped or failed today
 The Habits screen, on a desktop and on a phone, SHALL list a habit whose day was skipped or failed today in its own folded **Skipped / Failed** group, after **Done today**, and not under its part of the day or under Done today. The group SHALL have Done today's header, with its count and fold, and its fold SHALL be kept for the session apart from Done today's. Each habit SHALL keep its row or card, with today's mark showing the skip's dash or the failure's cross, and its day menu SHALL take the mark back or change it. A habit skipped or failed on this device while the screen is open SHALL stay where it is until the screen opens again, as a habit kept on this device does; a habit skipped, failed or kept on another device and synced in SHALL move to its group at once. Taking the mark back SHALL return the habit to its part of the day when the screen opens again. The group SHALL be computed on the device from the habit's rows, offline too, and SHALL follow a skip or a failure synced from another device. When no habit was skipped or failed today, the group SHALL not be shown.
