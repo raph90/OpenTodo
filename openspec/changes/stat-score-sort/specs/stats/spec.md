@@ -4,7 +4,7 @@
 The Goals space SHALL have a Stats tab next to Goals and Measures, on every screen width and on the phone.
 
 **The tab:**
-- one row per stat, in the owner's order by default, with its icon, title, level, band, change over the period and a sparkline;
+- one row per stat, in the owner's order, with its icon, title, level, band, change over the period and a sparkline;
 - the period SHALL be the Goals space's period switch (1, 4 or 12 weeks), shared with Measures;
 - New stat;
 - with no stats: one line and a link to the Stats guide.
@@ -12,7 +12,7 @@ The Goals space SHALL have a Stats tab next to Goals and Measures, on every scre
 **A stat's page:**
 - its level, band and change over the period;
 - a chart of its level over the period, with the bands as stripes behind;
-- its effects, each with its source, trigger and points, added, edited and removed in place;
+- for an effort stat, an “Effects” button instead of inline controls. It SHALL open a modal named “Effects” on desktop and phone, even with no effects. The owner SHALL be able to add, edit and remove effects there, with each source, trigger and points value shown. These changes SHALL work offline and converge under the existing effect rules after sync;
 - "What moved it": for each day of the period with points, each action and its points, newest day first, and the drift over the period in one line;
 - Edit (title, icon, colour, baseline, how long it lasts, bands) and Delete, with Undo.
 
@@ -33,6 +33,21 @@ The tab and the page SHALL work offline and SHALL stay within the interface budg
 #### Scenario: Empty
 - **WHEN** the owner opens the Stats tab with no stats
 - **THEN** it shows one line and a link to the Stats guide
+
+#### Scenario: Add an effect offline
+- **WHEN** the owner opens “Effects” on an effort stat with no effects while offline
+- **THEN** the owner can search for a source, set points and choose “Add” without leaving the modal
+- **AND** reopening the modal shows the saved effect
+
+#### Scenario: Dismiss one layer at a time
+- **WHEN** the owner presses Escape in the open source picker
+- **THEN** the picker closes and the effect editor stays open
+- **AND** pressing Escape again closes the modal and returns focus to “Effects” without adding a draft
+
+#### Scenario: Dismiss while editing existing points
+- **WHEN** the owner dismisses “Effects”, including by pressing Escape while an existing effect’s Points field has focus
+- **THEN** the editor SHALL save a valid change to those points, even offline, and converge under the existing effect rules after sync
+- **AND** it SHALL discard any unfinished Add draft
 
 #### Scenario: Ordering rows by score
 - **WHEN** the owner turns on score sorting
