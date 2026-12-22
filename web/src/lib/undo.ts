@@ -18,6 +18,7 @@ import { withSectorClears } from './sectorWrites'
 import type { ProposedChange } from './assistantTypes'
 import type { Entity } from './types'
 import { occurrenceId, uuid } from './ids'
+import { hlcSeed } from './hlc'
 
 export const UNDO_KEEP = 20
 
@@ -676,6 +677,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
     }
     // Checked again in the transaction that writes it: a field a sync changed since its check (a newer
     // note, a newer order) keeps that value, and is named as skipped.
+    const fresh = new Map<string, FieldClock>()
     batch = await db.transaction('rw', db.tables, async () => {
       const kept: Change[] = []
       for (const c of batch) {
@@ -691,23 +693,27 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
           if (b) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !moved.includes(f)))
         }
         const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !moved.includes(f)))
+        // Stamped after what it reverts, whatever this tab's clock has seen (another tab's clock ahead).
+        for (const f of Object.keys(patch)) hlcSeed(row?._clock?.[f]?.ts ?? 0)
         if (Object.keys(patch).length) kept.push({ ...c, patch })
       }
       if (kept.length) await mutateMany(kept, assistant ? { origin: 'assistant', restore: true } : { restore: true })
+      back = back.filter((b) => Object.keys(b.patch).length > 0)
+      // The clocks this reversal wrote, read before the transaction ends: a sync just after it is never
+      // taken for this reversal's own (Redo skips it instead).
+      for (const c of back) {
+        const r = (await tableOf(c.entity as Entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
+        for (const f of Object.keys(c.patch)) {
+          const ck = r?._clock?.[f]
+          if (!ck) continue
+          clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device, ...(c.direct ? { direct: true } : {}) })
+          fresh.set(clockKey(c.entity, c.entityId, f), ck)
+        }
+      }
       return kept
     })
-    back = back.filter((b) => Object.keys(b.patch).length > 0)
+    // Published after the write commits.
     await refreshHabitReminders(batch)
-    const fresh = new Map<string, FieldClock>()
-    for (const c of back) {
-      const r = (await tableOf(c.entity as Entity).get(c.entityId)) as { _clock?: Record<string, FieldClock> } | undefined
-      for (const f of Object.keys(c.patch)) {
-        const ck = r?._clock?.[f]
-        if (!ck) continue
-        clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device, ...(c.direct ? { direct: true } : {}) })
-        fresh.set(clockKey(c.entity, c.entityId, f), ck)
-      }
-    }
     // The opposite direction, stored for the next reversal, expects each field at the clock
     // this reversal just set: that is its pre-batch clock.
     for (const b of back) {

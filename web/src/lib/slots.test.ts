@@ -598,6 +598,48 @@ describe('dropInSlot (fork: slot-dialog)', () => {
     expect(r.clock!).toBeGreaterThan(later)
   })
 
+  it("an Undo of a note save stamped ahead of this tab's clock still puts the old note back", async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { undoBatch } = await import('./undo')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await saveSlotNote(id, 'Before')
+    const r = await saveSlotNote(id, 'Bring the folder')
+    // The save's clock is ahead of this tab's (written by another tab whose clock runs ahead).
+    const ahead = { ts: Date.now() + 60_000, device: 'other-tab' }
+    const row = (await db.slots.get(id))!
+    await db.slots.update(id, { _clock: { ...row._clock, note: ahead } } as never)
+    const entry = (await db.assistantUndo.get(r.entry!.id))!
+    await db.assistantUndo.update(entry.id, { clocks: entry.clocks.map((c) => (c.field === 'note' ? { ...c, ...ahead } : c)) })
+    const res = await undoBatch(entry.id)
+    expect(res.skipped).toEqual([])
+    expect((await db.slots.get(id))!.note).toBe('Before')
+    expect((await db.slots.get(id))!._clock!.note!.ts).toBeGreaterThan(ahead.ts)
+  })
+
+  it('a note synced just after an Undo commits is not taken for its own: Redo skips it', async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { undoBatch, redoBatch } = await import('./undo')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const r = await saveSlotNote(id, 'Bring the folder')
+    const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
+    let synced = false
+    // The first transaction Undo opens to write: once it commits, another device's newer note lands.
+    const spy = vi.spyOn(db, 'transaction').mockImplementation(((...args: unknown[]) => {
+      if (synced) return real(...args)
+      synced = true
+      return real(...args).then(async (v) => {
+        const clock = (await db.slots.get(id))!._clock
+        await db.slots.update(id, { note: 'From the phone', _clock: { ...clock, note: { ts: clock!.note!.ts + 1, device: 'phone' } } } as never)
+        return v
+      })
+    }) as never)
+    try { await undoBatch(r.entry!.id) } finally { spy.mockRestore() }
+    expect((await db.slots.get(id))!.note).toBe('From the phone')
+    const res = await redoBatch(r.entry!.id)
+    expect((await db.slots.get(id))!.note).toBe('From the phone')
+    expect(res.skipped.length).toBe(1)
+  })
+
   it('an Undo of a note save keeps a note synced between its check and its write', async () => {
     const { createSlot, saveSlotNote } = await import('./slots')
     const { undoBatch } = await import('./undo')
