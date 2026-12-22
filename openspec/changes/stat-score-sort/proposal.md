@@ -7,8 +7,8 @@ Comparing current scores on the Goals space’s Stats tab requires scanning ever
 ## What Changes
 
 - Offer score order beside the current default order.
-- Keep composites first. Order the roots within each group and the members within each composite by current score, highest first.
-- Keep the existing order for ties and put missing readings after numeric scores within each group.
+- Order the roots strictly by current score, highest first, a composite among the rest (the owner, 2026-12-22: composites first read 60, 30, 71, 30), and the members within each composite by current score.
+- Keep the existing order for ties and put missing readings after numeric scores.
 
 ## Capabilities
 
