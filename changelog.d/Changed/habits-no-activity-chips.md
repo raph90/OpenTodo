@@ -1,0 +1,1 @@
+- **No activity chips on the Habits screen.** Activities are logged from the Activities tab, an activity's page and "Log activity…"; the Habits screen lists only habits.

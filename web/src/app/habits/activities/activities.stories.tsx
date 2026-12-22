@@ -5,7 +5,6 @@ import { dayTotals } from '../../../lib/activities'
 import { tallyId } from '../../../lib/habitAmounts'
 import type { Effect, Goal, HabitTally, Measure, Task } from '../../../lib/types'
 import { ActivitiesTab } from './ActivitiesTab'
-import { ActivityChips } from './ActivityChips'
 import { ActivityForm } from './ActivityForm'
 import { ActivityPage } from './ActivityPage'
 import type { ActivitiesModel } from './useActivitiesModel'
@@ -43,4 +42,3 @@ export const Tab: StoryObj = { render: () => <ActivitiesTab model={model(activit
 export const Empty: StoryObj = { render: () => <ActivitiesTab model={model([])} onNew={() => {}} /> }
 export const Page: StoryObj = { render: () => <ActivityPage id="takeaway" model={model(activities)} /> }
 export const Edit: StoryObj = { render: () => <ActivityForm activity={activities[1]} onClose={() => {}} /> }
-export const Chips: StoryObj = { render: () => <ActivityChips tasks={activities} today={today} /> }
