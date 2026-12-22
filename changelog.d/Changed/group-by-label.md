@@ -1,0 +1,1 @@
+- **Group by label.** On Activities and Measures, **More actions** says **Group by label** instead of Group by category, and items without a label sit under **No label**.
