@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"strings"
 
 	"github.com/OpenTodoApp/opentodo/internal/projectdates"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -72,4 +74,62 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 		return "project " + msg, nil
 	}
 	return "", nil
+}
+
+// registerProjectDatesRoutes adds the dates check the app asks before it saves
+// a project's dates (project-dates; PR #162 review): the device holds only the
+// projects the person can see, so a private sub-project of a shared parent, or
+// a parent they cannot open, is checked here, never named.
+func (s *Server) registerProjectDatesRoutes(mux *routes) {
+	mux.handle("POST /api/v1/projects/{id}/dates-check", signedIn, s.handleProjectDatesCheck)
+}
+
+// handleProjectDatesCheck answers {"problem": null} when start_date and
+// deadline (each a date, or null to clear) fit the rule with every relative,
+// else the rule's message. It writes nothing.
+func (s *Server) handleProjectDatesCheck(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid := userFrom(ctx).ID
+	existing, err := s.sync.Get(ctx, uid, "project", r.PathValue("id"))
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if existing == nil || existing.Deleted() {
+		writeError(w, http.StatusNotFound, "not_found", "project not found")
+		return
+	}
+	// Only someone who may change the dates is told about the rule against hidden relatives.
+	if _, _, role, err := s.sync.ProjectStatus(ctx, uid, idOf(existing["id"])); err != nil {
+		s.internal(w, err)
+		return
+	} else if !opsync.CanWrite(role, "project", "deadline") {
+		writeError(w, http.StatusForbidden, "forbidden", "your role on this project does not allow changing its dates")
+		return
+	}
+	var in map[string]json.RawMessage
+	if err := readJSON(r, &in); err != nil {
+		badBody(w, err)
+		return
+	}
+	body := map[string]json.RawMessage{}
+	for _, f := range []string{"start_date", "deadline"} {
+		if v, ok := in[f]; ok {
+			body[f] = v
+		}
+	}
+	if !valuesOK(w, "project", body) {
+		return
+	}
+	defer s.agentTools.LockProjectDates()()
+	msg, err := s.checkProjectDates(ctx, uid, body, existing)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	var problem any
+	if msg != "" {
+		problem = strings.TrimPrefix(msg, "project ")
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"problem": problem})
 }

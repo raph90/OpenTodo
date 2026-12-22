@@ -335,6 +335,21 @@ describe('roadmap (project-dates)', () => {
     await r.unmount()
   })
 
+  it('a roadmap edit is one step of undo history that writes only the date it moves (PR #162 review)', async () => {
+    const { p, site } = await launch()
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelector(`[data-bar="${site}"]`) !== null, 'the sub-project bar')
+    await click(r.container.querySelector<HTMLElement>(`[data-timeline-row="${site}"] [role="rowheader"] button`)!)
+    const before = (await db.outbox.toArray()).length
+    await key(document.body, 'ArrowRight', { shiftKey: true })
+    await waitFor(async () => (await db.projects.get(site))!.deadline === '2026-11-21', 'the deadline moved')
+    expect((await db.outbox.toArray()).slice(before).filter((o) => o.entityId === site).map((o) => o.field)).toEqual(['deadline'])
+    const step = (await db.assistantUndo.orderBy('created_at').reverse().first())!
+    await undoBatch(step.id)
+    expect((await db.projects.get(site))!.deadline).toBe('2026-11-20')
+    await r.unmount()
+  })
+
   it("draws the parent's dates behind the bars and flags a sub-project sync left outside them (project-dates)", async () => {
     const { p, site, ads } = await launch()
     // As if two offline devices each kept the rule: Ads ends after its parent.

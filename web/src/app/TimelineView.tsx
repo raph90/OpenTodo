@@ -12,6 +12,7 @@ import { getTask } from '../lib/localData'
 import { beginDrag, dropTargetAt, edgeStep } from '../lib/dnd'
 import { calendarEditUndoable } from '../lib/undoActions'
 import { calendarEditWithUndo } from './undoable'
+import { showUndoToast } from './bulk/toastStore'
 import { axis, dayOffset, edges, shiftDates, spanOf, touchGrab, type Span, type Zoom } from '../lib/timeline'
 import type { Label, Project, Section, Task } from '../lib/types'
 import { requestQuickAddSheet } from './QuickAddSheet'
@@ -65,7 +66,8 @@ export interface TimelineEditor {
   /** Whether this row's dates may change: its own permission, not the list's. */
   canEdit: (id: string) => boolean
   read: (id: string) => Promise<Task | undefined>
-  write: (id: string, patch: Partial<Pick<Task, 'due' | 'start' | 'deadline'>>) => Promise<void>
+  /** One step of undo history: a drag offers its Undo, as a task's does. */
+  write: (id: string, patch: Partial<Pick<Task, 'due' | 'start' | 'deadline'>>) => Promise<{ entry: { id: string } | null; label: string }>
 }
 
 /** What a section heading's "+" adds into (timeline-add-task): the project and the quick add's pickers. */
@@ -224,7 +226,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
 
   const write = useCallback((id: string, patch: Partial<Task>) => {
     if (!Object.keys(patch).length) return
-    act(editor?.owns(id) ? editor.write(id, patch) : calendarEditWithUndo(id, patch))
+    act(editor?.owns(id) ? editor.write(id, patch).then((r) => { if (r.entry) showUndoToast(r.label, r.entry.id) }) : calendarEditWithUndo(id, patch))
   }, [editor])
   // Keyboard edits run one after another on the freshest row, so three quick
   // presses move a task three days even before the view has re-rendered.

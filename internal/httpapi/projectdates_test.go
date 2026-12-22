@@ -115,3 +115,32 @@ func TestProjectDatesRefusalsHideDates(t *testing.T) {
 		}
 	}
 }
+
+// The app's dates check sees a sub-project the caller cannot (PR #162 review):
+// bob, an admin of alice's shared project, may not shorten it past her private
+// sub-project's deadline, and the answer never names it.
+func TestProjectDatesCheckSeesHiddenChildren(t *testing.T) {
+	se := newShareEnv(t)
+	se.share(se.alice, "bob@example.com", "admin")
+	resp, out := se.alice.do("POST", "/api/v1/projects", map[string]any{"name": "Secret", "parent_id": se.project, "deadline": "2027-05-01"})
+	se.alice.mustStatus(resp, 201, out)
+	secret := out["id"].(string)
+	if resp, _ := se.bob.do("GET", "/api/v1/projects/"+secret, nil); resp.StatusCode != 404 {
+		t.Fatalf("bob sees the private sub-project: %d", resp.StatusCode)
+	}
+	check := func(deadline string) any {
+		t.Helper()
+		resp, out := se.bob.do("POST", "/api/v1/projects/"+se.project+"/dates-check", map[string]any{"deadline": deadline})
+		se.bob.mustStatus(resp, 200, out)
+		return out["problem"]
+	}
+	if p := check("2027-03-31"); p == nil || strings.Contains(p.(string), "Secret") {
+		t.Fatalf("shortened past the hidden sub-project: %v", p)
+	}
+	if p := check("2027-06-01"); p != nil {
+		t.Fatalf("a deadline after it: %v", p)
+	}
+	if resp, _ := se.carol.do("POST", "/api/v1/projects/"+se.project+"/dates-check", map[string]any{"deadline": "2027-03-31"}); resp.StatusCode != 404 {
+		t.Fatalf("carol, not a member: %d", resp.StatusCode)
+	}
+}

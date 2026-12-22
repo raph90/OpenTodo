@@ -148,6 +148,8 @@ var fieldTypes = map[string]struct{ when, typ string }{
 	"workspaceId": {"any", "string|null"},
 	// projectAgentAccess: the id of the ancestor project it is kept away by.
 	"inherited_from": {"any", "string|null"},
+	// handleProjectDatesCheck: the dates rule's message, null when the dates fit.
+	"problem": {"any", "string|null"},
 	// microsoftClientView: when Microsoft refused the client, Unix ms.
 	"refused_at": {"any", "number|null"},
 	// A new public link: auth.PublicLink.LastUsedAt, null until first used.
