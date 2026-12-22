@@ -251,6 +251,37 @@ describe('a slot opened whole', () => {
     await w.unmount()
   })
 
+  it("a habit's actions button opens its menu, and the menu's Open closes through the dialog: a failed note save keeps it", async () => {
+    const { id } = await slot()
+    const { updateTask } = await import('../../lib/ops')
+    const { addInstanceToSlot } = await import('../../lib/slots')
+    const h = await createTask({ title: 'Stretch', due: { date: DAY, time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+    await addInstanceToSlot(id, h, '09:00')
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-dialog-habit] [data-slot-habit-actions]'), 'the actions button')
+    expect(q('[data-slot-dialog-habit] [data-slot-habit-actions]')!.getAttribute('aria-label')).toBe('Actions for Stretch')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const slots = await import('../../lib/slots')
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockRejectedValue(new Error('Storage is full.'))
+    try {
+      await click(q('[data-slot-dialog-habit] [data-slot-habit-actions]')!)
+      await waitFor(() => !!q('[data-occurrence-action="open"]'), 'the menu')
+      expect(q('[data-occurrence-action="slot-out"]')).not.toBeNull()
+      await click(q('[data-occurrence-action="open"]')!)
+      await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+      expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+      expect(currentRoute().view).toBe('day')
+    } finally { spy.mockRestore() }
+    await r.unmount()
+  })
+
   it('counts the habits it lists, each once', async () => {
     const { id } = await slot()
     const { updateTask } = await import('../../lib/ops')

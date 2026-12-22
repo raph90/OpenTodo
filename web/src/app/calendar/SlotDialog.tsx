@@ -207,12 +207,15 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
                 const task = h.kind === 'task' ? h.task : null
                 const done = slotHabitDone(h)
                 const title = (p ? p.title : task?.title) || t('Untitled')
+                // Opened through close(), so a note being saved is kept when the save fails (the title and the menu's Open).
+                const openHabit = () => { if (p) openProjection(p); else if (task) onOpenTask(task.series_id ?? task.id) }
                 return (
-                  <SlotHabitMenu key={h.id} h={h}>{(menu) => (
-                  <li data-slot-dialog-habit={h.id} className="flex min-h-8 items-center gap-1.5 rounded-control px-1 hover:bg-hover" {...menu}>
+                  <SlotHabitMenu key={h.id} h={h} onOpen={() => close(openHabit)}>{(menu) => (
+                  <li data-slot-dialog-habit={h.id} className="flex min-h-8 items-center gap-1.5 rounded-control px-1 hover:bg-hover" onContextMenu={menu.onContextMenu} onKeyDown={menu.onKeyDown}>
                     <Icon name={done ? 'check' : 'repeat'} size="sm" className="shrink-0 text-faint" />
                     <button type="button" className={`min-w-0 flex-1 truncate text-start text-body outline-none focus-visible:underline ${done ? 'text-muted line-through' : 'text-default'}`}
-                      onClick={() => close(() => { if (p) openProjection(p); else if (task) onOpenTask(task.series_id ?? task.id) })}>{title}</button>
+                      onClick={() => close(openHabit)}>{title}</button>
+                    {menu.button}
                   </li>
                   )}</SlotHabitMenu>
                 )

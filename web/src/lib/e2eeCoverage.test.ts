@@ -337,6 +337,43 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(plaintextOnServer()).toEqual([])
   })
 
+  it('a job that resumes while the device is locked waits, then runs after unlocking and reads a cached sealed note', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    await syncNow()
+    const key = (await currentKey())!
+    const ts = Date.now()
+    const sealed = await encryptValue(key, 'slot', 's6', 'note', 'Pick up keys')
+    server.log.push({ id: 'old-s6', entity: 'slot', entityId: 's6', field: 'note', value: sealed, ts, device: 'old', seq: ++server.seq })
+    await db.slots.put({ id: 's6', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'old' } } } as never)
+    // A job interrupted by a reload, resumed while locked.
+    await setMeta('e2ee.migration', { mode: 'encrypt', late: LATE_FIELDS, entity: 0, lastId: '', done: 0, total: 0 })
+    const { lock, unlock } = await import('./e2ee')
+    await lock()
+    expect(await runMigration()).toBe(false)
+    expect(await getMeta('e2ee.migration', null)).not.toBeNull()
+    await unlock(PASS, 'passphrase')
+    await syncNow()
+    await syncNow()
+    expect(await getMeta('e2ee.migration', null)).toBeNull()
+    const row = (await db.slots.get('s6'))! as unknown as { note: string; _e2ee?: { wire?: Record<string, string> } }
+    expect(row.note).toBe('Pick up keys')
+    expect(row._e2ee?.wire?.note).toBe('c')
+  })
+
+  it('a note that reads "[Cannot decrypt]" and authenticates is read, not kept as unreadable', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const ts = Date.now()
+    const sealed = await encryptValue(key, 'slot', 's7', 'note', '[Cannot decrypt]')
+    await db.slots.put({ id: 's7', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'old' } } } as never)
+    expect(await repairLateFields()).toBe(1)
+    const row = (await db.slots.get('s7'))! as unknown as { note: string; _e2ee?: { wire?: Record<string, string>; raw?: Record<string, string> } }
+    expect(row._e2ee?.wire?.note).toBe('c')
+    expect(row._e2ee?.raw?.note).toBeUndefined()
+  })
+
   it('only ever encrypts while the account encrypts, also for a value an older app sealed in a shared project', async () => {
     await enabledWithOldJob()
     await db.memberships.put({ projectId: 'shared1', role: 'owner', ownerId: ME, members: [] })

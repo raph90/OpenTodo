@@ -39,8 +39,10 @@ function instanceItems(task: Task, i: Instance): ActionItem[] {
   ]
 }
 
-export default function HabitBlockMenu({ task, placement, instance, at, x, y, onClose, note = false, onTaskMenu }: {
+export default function HabitBlockMenu({ task, placement, instance, at, x, y, onClose, note = false, onTaskMenu, onOpen }: {
   task: Task
+  /** Open, when its host opens it its own way (the slot dialog saves its note first). */
+  onOpen?: () => void
   placement?: HabitPlacement
   /** Note… for today (a project's habit row, project-habit-rows follow-ups). */
   note?: boolean
@@ -100,7 +102,7 @@ export default function HabitBlockMenu({ task, placement, instance, at, x, y, on
           <MenuItem key={c.id} label={c.label} icon={c.icon} data-occurrence-action={c.id} onSelect={c.onSelect} />
         ))}
         {note && canAct && <MenuItem label={t('Note…')} icon="pencil" data-occurrence-action="note" onSelect={() => openDayNote(task.id, today, 'today')} />}
-        <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => setPanelTaskId(task.id)} />
+        <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => (onOpen ? onOpen() : setPanelTaskId(task.id))} />
         {daySlots.map((x) => x.task_ids.includes(key)
           ? <MenuItem key={x.id} label={t('Take out of {slot}', { slot: slotName(x) })} icon="arrow-left" data-occurrence-action="slot-out" onSelect={() => { void runSlot(takeInstanceOutOfSlot(x.id, key)) }} />
           : <MenuItem key={x.id} label={t('Put in {slot}', { slot: slotName(x) })} icon="arrow-right" data-occurrence-action="slot-in" onSelect={() => { void runSlot(addInstanceToSlot(x.id, task.id, instance!.time)) }} />)}
@@ -112,8 +114,8 @@ export default function HabitBlockMenu({ task, placement, instance, at, x, y, on
 }
 
 /** The menu of one of today's instance blocks (a projection carrying `instance`): the habit's menu on that instance. */
-export function InstanceBlockMenu({ p, x, y, onClose }: { p: Projection; x: number; y: number; onClose: () => void }) {
+export function InstanceBlockMenu({ p, x, y, onClose, onOpen }: { p: Projection; x: number; y: number; onClose: () => void; onOpen?: () => void }) {
   const task = useTask(p.seriesId)
   if (!task || !p.instance) return null
-  return <HabitBlockMenu task={task} instance={p.instance} at={p.time} x={x} y={y} onClose={onClose} />
+  return <HabitBlockMenu task={task} instance={p.instance} at={p.time} x={x} y={y} onClose={onClose} onOpen={onOpen} />
 }

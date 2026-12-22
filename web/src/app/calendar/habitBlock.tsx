@@ -29,7 +29,7 @@ export function PlacementItem({ task, placement, children }: {
 }
 
 /** The gestures of a habit's block; none for another task or a completed habit. */
-export function useHabitBlockMenu(task: Task, placement?: HabitPlacement) {
+export function useHabitBlockMenu(task: Task, placement?: HabitPlacement, onOpen?: () => void) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   if (!task.habit || task.completed_at) return { handlers: null, menu: null }
   const handlers = {
@@ -44,7 +44,7 @@ export function useHabitBlockMenu(task: Task, placement?: HabitPlacement) {
     /** A finger's still long press (stillHold) opens the menu where it lifts. */
     openAt: (x: number, y: number) => setAt({ x, y }),
   }
-  const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} placement={placement} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
+  const menu = at ? <Suspense fallback={null}><HabitBlockMenu task={task} placement={placement} x={at.x} y={at.y} onClose={() => setAt(null)} onOpen={onOpen} /></Suspense> : null
   return { handlers, menu }
 }
 

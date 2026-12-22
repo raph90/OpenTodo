@@ -6,6 +6,7 @@ import type { CalendarTask, SlotHabit } from '../../lib/calendarDays'
 import type { Projection } from '../../lib/occurrences'
 import { t } from '../../lib/i18n'
 import { act } from '../actionError'
+import { Icon } from '../../ui'
 import { useHabitBlockMenu } from './habitBlock'
 import { openProjection, useProjectionMenu } from './projections'
 
@@ -23,18 +24,37 @@ export function slotHabitRow(h: SlotHabit, onOpen: (id: string) => void) {
   return { p, task, done, skipped, check, title, open }
 }
 
-export interface SlotHabitMenuHandlers { onContextMenu?: (e: MouseEvent) => void; onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void }
-
-export function SlotHabitMenu({ h, children }: { h: SlotHabit; children: (on: SlotHabitMenuHandlers) => ReactNode }) {
-  return h.kind === 'task' ? <TaskMenu task={h.task}>{children}</TaskMenu> : <ProjectionMenu p={h.projection}>{children}</ProjectionMenu>
+export interface SlotHabitMenuHandlers {
+  onContextMenu?: (e: MouseEvent) => void
+  onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void
+  /** A labelled button that opens the menu (touch has no right-click), or null when the habit has none. */
+  button: ReactNode
 }
 
-function TaskMenu({ task, children }: { task: CalendarTask; children: (on: SlotHabitMenuHandlers) => ReactNode }) {
-  const { handlers, menu } = useHabitBlockMenu(task, task.placement)
-  return <>{children(handlers ? { onContextMenu: handlers.onContextMenu, onKeyDown: handlers.onKeyDown } : {})}{menu}</>
+/** `onOpen`: the menu's Open, when the host opens it its own way (the slot dialog saves its note first). */
+export function SlotHabitMenu({ h, onOpen, children }: { h: SlotHabit; onOpen?: () => void; children: (on: SlotHabitMenuHandlers) => ReactNode }) {
+  return h.kind === 'task' ? <TaskMenu h={h} task={h.task} onOpen={onOpen}>{children}</TaskMenu> : <ProjectionMenu h={h} p={h.projection} onOpen={onOpen}>{children}</ProjectionMenu>
 }
 
-function ProjectionMenu({ p, children }: { p: Projection; children: (on: SlotHabitMenuHandlers) => ReactNode }) {
-  const { handlers, menu } = useProjectionMenu(p)
-  return <>{children({ onContextMenu: handlers.onContextMenu, onKeyDown: handlers.onKeyDown })}{menu}</>
+function ActionsButton({ title, openAt }: { title: string; openAt: (x: number, y: number) => void }) {
+  return (
+    <button type="button" aria-label={t('Actions for {title}', { title })} data-slot-habit-actions
+      className="touch-target inline-flex shrink-0 items-center justify-center rounded-chip text-muted outline-none hover:text-strong focus-visible:ring-2 focus-visible:ring-focus"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openAt(r.left, r.bottom) }}>
+      <Icon name="ellipsis" size="xs" />
+    </button>
+  )
+}
+
+function TaskMenu({ h, task, onOpen, children }: { h: SlotHabit; task: CalendarTask; onOpen?: () => void; children: (on: SlotHabitMenuHandlers) => ReactNode }) {
+  const { handlers, menu } = useHabitBlockMenu(task, task.placement, onOpen)
+  const title = slotHabitRow(h, () => {}).title
+  return <>{children(handlers ? { onContextMenu: handlers.onContextMenu, onKeyDown: handlers.onKeyDown, button: <ActionsButton title={title} openAt={handlers.openAt} /> } : { button: null })}{menu}</>
+}
+
+function ProjectionMenu({ h, p, onOpen, children }: { h: SlotHabit; p: Projection; onOpen?: () => void; children: (on: SlotHabitMenuHandlers) => ReactNode }) {
+  const { handlers, menu } = useProjectionMenu(p, undefined, onOpen)
+  const title = slotHabitRow(h, () => {}).title
+  return <>{children({ onContextMenu: handlers.onContextMenu, onKeyDown: handlers.onKeyDown, button: <ActionsButton title={title} openAt={handlers.openAt} /> })}{menu}</>
 }

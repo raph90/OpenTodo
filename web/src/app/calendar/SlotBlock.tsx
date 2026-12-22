@@ -174,7 +174,7 @@ function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: s
   return (
     <li><SlotHabitMenu h={h}>{(menu) => (
       <div data-drag-id="calendar-block" data-slot-habit={h.id} data-cal-id={h.id} data-done={done || undefined} data-skipped={skipped || undefined}
-        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag} {...menu}
+        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag} onContextMenu={menu.onContextMenu} onKeyDown={menu.onKeyDown}
         onClick={(e) => { if (clickOpens(e)) open() }} onDoubleClick={open}>
         <button type="button" data-slot-habit-check aria-label={check ? t('Check in {title}', { title }) : title} disabled={!check} aria-pressed={done}
           className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-focus ${done ? 'border-transparent bg-hue-solid text-on-accent' : 'border-current'} ${check ? 'cursor-pointer' : 'cursor-default'}`}
@@ -184,6 +184,7 @@ function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: s
         <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); open() }}
           className={`min-w-0 flex-1 truncate rounded-chip text-start outline-none focus-visible:ring-2 focus-visible:ring-focus ${done || skipped ? 'text-faint line-through' : ''}`}>{title}</button>
         <span className="shrink-0 text-hint tabular-nums">{formatTime(h.start)}</span>
+        <span className="pointer-fine:hidden">{menu.button}</span>
       </div>
     )}</SlotHabitMenu></li>
   )

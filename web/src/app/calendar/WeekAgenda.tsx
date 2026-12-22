@@ -176,7 +176,7 @@ function AgendaSlotHabit({ h, onOpen }: { h: SlotHabit; onOpen: (id: string) => 
   const { done, skipped, check, title, open } = slotHabitRow(h, onOpen)
   return (
     <SlotHabitMenu h={h}>{(menu) => (
-      <li data-agenda-slot-habit={h.id} className="flex min-h-11 items-center gap-2 text-body max-md:items-start" {...menu}>
+      <li data-agenda-slot-habit={h.id} className="flex min-h-11 items-center gap-2 text-body max-md:items-start" onContextMenu={menu.onContextMenu} onKeyDown={menu.onKeyDown}>
         <button type="button" role="checkbox" aria-checked={done} aria-label={title} disabled={!check}
           className="touch-target inline-flex shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus"
           onClick={() => check?.()}>
@@ -184,6 +184,7 @@ function AgendaSlotHabit({ h, onOpen }: { h: SlotHabit; onOpen: (id: string) => 
         </button>
         <button type="button" className={`min-h-11 min-w-0 flex-1 text-start ${done || skipped ? 'text-faint line-through' : ''}`} onClick={open}><span className="title-phone">{title}</span></button>
         <span className="shrink-0 text-hint tabular-nums text-muted max-md:mt-3.5">{formatTime(h.start)}</span>
+        {menu.button}
       </li>
     )}</SlotHabitMenu>
   )

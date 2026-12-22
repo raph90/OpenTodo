@@ -238,10 +238,12 @@ const movable = (p: Projection): boolean => (!!p.actionable || !!p.movableRemind
  * One of today's habit instances follows the habit block instead (fork habit-calendar-menu,
  * ruling R12): a finger's long press drags it, a still hold opens its menu where the finger lifts.
  */
-export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void) {
+export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent) => void, onOpen?: () => void) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const habit = !!p.instance && !!p.actionable
   const handlers = {
+    /** Opens the menu at a point (a row's actions button). */
+    openAt: (x: number, y: number) => setAt({ x, y }),
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setAt({ x: e.clientX, y: e.clientY }) },
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
       if (!((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu')) return
@@ -269,7 +271,7 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
   }
   // One of today's habit instances (habit-times D6): the habit's menu on that instance.
   const Menu = p.instance && p.actionable ? InstanceBlockMenu : OccurrenceMenu
-  const menu = at ? <Suspense fallback={null}><Menu p={p} x={at.x} y={at.y} onClose={() => setAt(null)} /></Suspense> : null
+  const menu = at ? <Suspense fallback={null}><Menu p={p} x={at.x} y={at.y} onClose={() => setAt(null)} onOpen={onOpen} /></Suspense> : null
   return { handlers, menu }
 }
 

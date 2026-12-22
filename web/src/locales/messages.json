@@ -1030,6 +1030,9 @@
   "Actions for {tasks}": [
     "web/src/app/bulk/BulkActions.tsx"
   ],
+  "Actions for {title}": [
+    "web/src/app/calendar/SlotHabitMenu.tsx"
+  ],
   "Active": [
     "web/src/app/ProjectsView.tsx",
     "web/src/app/UsersPanel.tsx",

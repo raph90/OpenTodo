@@ -561,7 +561,9 @@ export function runMigration(opts: { failAfterBatches?: number } = {}): Promise<
 async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
   let state = await getMeta<MigrationState | null>(K_MIGRATION, null)
   if (!state) return false
-  // A late field an older app cached as ciphertext is read first, so either direction rewrites its value.
+  // A late field an older app cached as ciphertext is read first, so either direction rewrites its value;
+  // while the device is locked that cannot happen, so the job waits (it resumes after unlocking).
+  if (!(await currentKey())) return false
   await repairLateFields()
   const me = (await getMeta<string>('userId', '')) ?? ''
   await getDeviceId()
@@ -612,9 +614,10 @@ export async function repairLateFields(): Promise<number> {
       const r = row as EntityRow & Record<string, unknown>
       const raw = r[field] as string
       const clock = r._clock?.[field]
-      let value: unknown = UNDECRYPTABLE
+      // Whether it authenticated, apart from its text: a note that reads "[Cannot decrypt]" is still a note.
+      let value: unknown = UNDECRYPTABLE, read = false
       try {
-        if (clock) value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts))
+        if (clock) { value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts)); read = true }
       } catch { value = UNDECRYPTABLE }
       // Written against the row as it is now: a newer value (or clock) in the meantime wins, and
       // only this field's encryption marks change.
@@ -626,7 +629,7 @@ export async function repairLateFields(): Promise<number> {
         const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
         if (isV2(raw)) v2[field] = true
         else delete v2[field]
-        if (value === UNDECRYPTABLE) { wire[field] = 'x'; kept[field] = raw } else { wire[field] = 'c'; delete kept[field] }
+        if (!read) { wire[field] = 'x'; kept[field] = raw } else { wire[field] = 'c'; delete kept[field] }
         await table.update(r.id, { [field]: value, _e2ee: { ...enc, wire, raw: kept, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
         return true
       })
@@ -651,9 +654,10 @@ export async function repairLateFields(): Promise<number> {
  * matches and nothing runs again. Returns whether changes were queued.
  */
 export async function catchUpEncryption(): Promise<boolean> {
+  // A job that waited while the device was locked resumes once the key is back.
+  if (await getMeta<MigrationState | null>(K_MIGRATION, null)) return (await currentKey()) ? runMigration() : false
   const covered = await getMeta<string[] | null>(K_COVERED, null)
   if (covered && MIGRATION_COVERAGE.every((e) => covered.includes(e))) return false
-  if (await getMeta<MigrationState | null>(K_MIGRATION, null)) return false
   if (!(await currentKey())) return false
   await repairLateFields()
   let mode: MigrationState['mode']
