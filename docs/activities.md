@@ -27,7 +27,7 @@ With **Also check in this habit**, two logs fill the habit once until you undo b
 
 ## Link a task
 
-Choose **Task actions → Link activity…**. Completion logs one serving per occurrence and checks in opted-in habits. Reopening removes only that task’s serving. Logging the activity never completes a task.
+On the task, choose **Add → Activity**; the task’s **Effects** line then names the activity. **Add → Stat** gives the task points on a stat when it is done. Completion logs one serving per occurrence and checks in opted-in habits. Reopening removes only that task’s serving. Logging the activity never completes a task.
 
 ## Log one
 

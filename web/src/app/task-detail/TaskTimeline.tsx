@@ -25,6 +25,7 @@ import { onTaskDialog, takeTaskDialog, type TaskDialog } from './taskDialogs'
 
 const HistoryTab = lazy(() => import('./HistoryTab').then((m) => ({ default: m.HistoryTab })))
 const TimeTab = lazy(() => import('./TimeTab').then((m) => ({ default: m.TimeTab })))
+const TaskEffects = lazy(() => import('./TaskEffectsEditor').then((m) => ({ default: m.TaskEffects })))
 
 export const TIMELINE_KEY = 'ot.taskTimeline'
 /** The remembered tab of the four-tab area this replaces (task-panel-timeline D6). */
@@ -51,6 +52,8 @@ export interface TaskTimelineProps {
   userId?: string
   /** Viewer of the task's shared project: no restore and no time entry edits; the composer stays. */
   readOnly: boolean
+  /** Effects can't be edited here (This and following: the edit would bypass the series split). */
+  effectsLocked?: boolean
   /** Open another task id (a restore may move the task across scopes and return a new id). */
   onOpen?: (id: string) => void
   /** The panel's pinned bottom, where the comment composer renders. */
@@ -89,7 +92,7 @@ export function commentInHash(hash = window.location.hash): string | null {
   return m ? m[1] : null
 }
 
-export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, page = false }: TaskTimelineProps) {
+export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, onOpen, composerHost, page = false }: TaskTimelineProps) {
   const [filter, setFilterState] = useState<TimelineFilter>(readTimelineFilter)
   const section = useRef<HTMLElement | null>(null)
   const bar = useRef<HTMLDivElement | null>(null)
@@ -201,6 +204,26 @@ export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, pag
     el?.scrollIntoView?.({ block: 'nearest' })
   }, [focusComposer])
 
+  /** Closes the open dialog. If what opened it went with the change (Effects from a stat that was then
+   *  removed), focus goes to the task's Add, unless it was moved somewhere on purpose. */
+  const refocus = useRef(0)
+  useEffect(() => () => window.clearTimeout(refocus.current), [])
+  const closeDialog = () => {
+    // Escape can unmount a points field before its blur saves the edit (as the stat page's Effects).
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement && field.hasAttribute('data-task-stat-points')) field.blur()
+    const trigger = dialog?.trigger
+    setDialog(null)
+    const root = section.current?.closest('[data-detail-for]')
+    window.clearTimeout(refocus.current)
+    refocus.current = window.setTimeout(() => {
+      if (trigger?.isConnected && trigger !== document.body) return
+      const now = document.activeElement
+      if (now && now !== document.body) return
+      root?.querySelector<HTMLElement>('[data-add-property] button[aria-haspopup]')?.focus()
+    }, 50)
+  }
+
   const created = activity.runs.some((r) => r.events.some((ev) => ev.kind === 'created'))
   const layout = (threads: Thread[], thread: (entry: Thread) => ReactNode) => {
     if (filter === 'comments') {
@@ -247,8 +270,15 @@ export function TaskTimeline({ task, userId, readOnly, onOpen, composerHost, pag
         <CommentsTab ref={composerRef} task={task} userId={userId} focusComment={focusComment} composerHost={composerHost} expand={focusComposer} layout={layout} />
       </div>
       {dialog?.which === 'activity' && !readOnly && (
-        <Dialog title={t('Link activity')} onClose={() => setDialog(null)} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="activity">
-          <TaskActivityPicker taskId={task.id} userId={userId ?? ''} close={() => setDialog(null)} />
+        <Dialog title={t('Link activity')} onClose={closeDialog} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="activity">
+          <TaskActivityPicker taskId={task.id} userId={userId ?? ''} close={closeDialog} />
+        </Dialog>
+      )}
+      {dialog?.which === 'effects' && !readOnly && !effectsLocked && (
+        <Dialog title={t('Effects')} onClose={closeDialog} trigger={dialog.trigger} placement="sheet" size="md" data-task-dialog="effects">
+          <Suspense fallback={<Skeleton shape="line" count={2} />}>
+            <TaskEffects task={task} userId={userId ?? ''} close={closeDialog} />
+          </Suspense>
         </Dialog>
       )}
       {dialog?.which === 'history' && (
