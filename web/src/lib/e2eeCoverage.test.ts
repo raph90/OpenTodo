@@ -374,6 +374,20 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(row._e2ee?.raw?.note).toBeUndefined()
   })
 
+  it('a decoded note whose text looks like an envelope is left alone by a second repair pass', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const inner = await encryptValue(key, 'slot', 's8', 'note', 'Ring the solicitor')
+    const sealed = await encryptValue(key, 'slot', 's8', 'note', inner)
+    await db.slots.put({ id: 's8', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: 'old' } } } as never)
+    expect(await repairLateFields()).toBe(1)
+    expect(await repairLateFields()).toBe(0)
+    const row = (await db.slots.get('s8'))! as unknown as { note: string; _e2ee?: { wire?: Record<string, string> } }
+    expect(row.note).toBe(inner)
+    expect(row._e2ee?.wire?.note).toBe('c')
+  })
+
   it('only ever encrypts while the account encrypts, also for a value an older app sealed in a shared project', async () => {
     await enabledWithOldJob()
     await db.memberships.put({ projectId: 'shared1', role: 'owner', ownerId: ME, members: [] })

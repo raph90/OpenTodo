@@ -609,7 +609,8 @@ export async function repairLateFields(): Promise<number> {
   for (const late of LATE_FIELDS) {
     const [entity, field] = late.split('.') as [Entity, string]
     const table = tableOf(entity)
-    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field])).toArray()
+    // Only a field without a wire mark: an older app never set one; a decoded note that looks like an envelope has one.
+    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field]) && !(r as EntityRow)._e2ee?.wire?.[field]).toArray()
     for (const row of rows) {
       const r = row as EntityRow & Record<string, unknown>
       const raw = r[field] as string
@@ -624,7 +625,7 @@ export async function repairLateFields(): Promise<number> {
       const wrote = await db.transaction('rw', table, async () => {
         const cur = (await table.get(r.id)) as (EntityRow & Record<string, unknown>) | undefined
         const now = cur?._clock?.[field]
-        if (!cur || cur[field] !== raw || now?.ts !== clock?.ts || now?.device !== clock?.device) return false
+        if (!cur || cur[field] !== raw || now?.ts !== clock?.ts || now?.device !== clock?.device || (cur._e2ee as RowEncryption | undefined)?.wire?.[field]) return false
         const enc = (cur._e2ee ?? {}) as RowEncryption
         const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
         if (isV2(raw)) v2[field] = true

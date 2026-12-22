@@ -20,6 +20,7 @@ import { onAttachRequest } from './attachRequest'
 import { t, msg, translatedMap } from '../../lib/i18n'
 import { filesFrom } from '../../lib/pastedFiles'
 import { composing } from '../../lib/composeKey'
+import { useDetailScope } from './detailScope'
 
 /** "PDF", "PNG", or the name's extension; "Link" for links. */
 export function typeLabel(a: Pick<Attachment, 'mime' | 'name' | 'url'>): string {
@@ -165,11 +166,12 @@ export function AttachmentsRow({ taskId, userId, role, dropTarget, note }: {
   }
 
   // Attach from the Add menu or the header menu (task-panel-facets D4): the file chooser of this task.
-  useEffect(() => onAttachRequest((id, kind) => {
-    if (id !== taskId || !canAdd) return
+  const scope = useDetailScope()
+  useEffect(() => onAttachRequest((id, kind, from) => {
+    if (id !== taskId || from !== scope || !canAdd) return
     if (kind === 'link') setLinking(true)
     else picker.current?.click()
-  }), [taskId, canAdd])
+  }), [taskId, canAdd, scope])
 
   if (demo && rows.length === 0) return null
 

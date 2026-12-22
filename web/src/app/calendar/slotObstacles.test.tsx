@@ -14,6 +14,7 @@ import { useSlotIndex, useSlotViews, withSlotLoad } from './useCalendarSlots'
 import { dayLoadProjections } from './DayColumn'
 import type { DayData } from '../../lib/calendarDays'
 import type { Projection } from '../../lib/occurrences'
+import { instanceId } from '../../lib/habitInstances'
 
 const DAY = '2026-10-14'
 const hiddenSlots = calendarShow(parseHidden('slots'), () => undefined)
@@ -81,5 +82,18 @@ describe('hidden slots', () => {
     const base = { date: DAY, slots: new Map(), projected: new Map([habit('in', 13 * 60 + 15), habit('out', 15 * 60)]), laneProjected: [], spans: [] } as unknown as DayData
     const [day] = withSlotLoad([base], views.allSlots)
     expect(dayLoadProjections(day).map((p) => p.id)).toEqual(['out'])
+  })
+
+  it('a habit instance put in a hidden slot is the slot\'s, whatever its time', async () => {
+    const { id } = await createSlot({ title: 'Admin', date: DAY, start: '13:00', minutes: 60 })
+    const listed = instanceId('h1', DAY, '18:00')
+    await db.slots.update(id, { task_ids: [listed] })
+    const views = await new Promise<ReturnType<typeof useSlotViews>>((done) => {
+      const P = () => { const v = useSlotViews([DAY], new Map(), DAY, true, hiddenSlots); if (v.allSlots.get(DAY)?.[0]?.instanceIds.length) done(v); return null }
+      void render(<P />)
+    })
+    const x = { block: { id: 'in', start: 18 * 60, end: 18 * 60 + 15 }, projection: { id: 'in', date: DAY, habit: true, estimate_minutes: 15, instance: { seriesId: 'h1', date: DAY, time: '18:00' } } as unknown as Projection }
+    const base = { date: DAY, slots: new Map(), projected: new Map([['in', x]]), laneProjected: [], spans: [] } as unknown as DayData
+    expect(dayLoadProjections(withSlotLoad([base], views.allSlots)[0]).map((p) => p.id)).toEqual([])
   })
 })

@@ -134,7 +134,7 @@ export function SlotBlock({ view, habits = NO_HABITS, b, past, selected, draggin
             <SlotRow key={task.id} task={task} tabIndex={i === Math.min(active, fits - 1) ? 0 : -1} onKeyDown={(e) => rowKey(e, task, i)}
               onFocus={() => setActive(i)} onOpen={onOpen} onDragStart={onDragStart} />
           ))}
-          {habits.slice(0, habitFits).map((h) => <SlotHabitRow key={h.id} h={h} onOpen={onOpen} onDragStart={onDragStart} />)}
+          {habits.slice(0, habitFits).map((h) => <SlotHabitRow key={h.id} h={h} date={view.slot.date} onOpen={onOpen} onDragStart={onDragStart} />)}
         </ul>
       )}
       {/* Only where a row fits: a short slot opens its full list from the title. */}
@@ -162,8 +162,8 @@ const NO_HABITS: readonly SlotHabit[] = []
  * (an instance, that instance); a check-in, a skip or another day reads as it stands. Dragging it
  * moves it as its block would, so dropped outside the slot's time it leaves the slot.
  */
-function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: string) => void; onDragStart: DragStart }) {
-  const { p, task, done, skipped, check, title, open } = slotHabitRow(h, onOpen)
+function SlotHabitRow({ h, date, onOpen, onDragStart }: { h: SlotHabit; date: string | null; onOpen: (id: string) => void; onDragStart: DragStart }) {
+  const { p, task, done, skipped, check, title, open } = slotHabitRow(h, onOpen, date)
   // A drag moves it as its block does: today's habit task, an instance on its day, another occurrence to its day.
   const drag = (e: React.PointerEvent) => {
     e.stopPropagation()

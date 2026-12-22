@@ -7,7 +7,7 @@ import { composing } from '../../lib/composeKey'
 import { t } from '../../lib/i18n'
 import { lazy } from '../../lib/lazy'
 import { useMe } from '../../lib/sharing'
-import { MAX_SLOT_NOTE, saveSlotNote, reorderSlot, slotCount, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
+import { MAX_SLOT_NOTE, moveBefore, saveSlotNote, reorderSlot, slotCount, stepInSlot, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
 import type { SlotHabit } from '../../lib/calendarDays'
 import type { Task } from '../../lib/types'
 import { undoBatch } from '../../lib/undo'
@@ -23,14 +23,6 @@ import { runSlot } from './slotActions'
 import { SlotHabitMenu } from './SlotHabitMenu'
 
 const TaskDetail = lazy(() => import('../task-detail/TaskDetail').then((m) => ({ default: m.TaskDetail })))
-
-/** `order` with `id` moved to just before `before` (null: the end). */
-export function moveBefore(order: readonly string[], id: string, before: string | null): string[] {
-  if (before === id) return [...order] // dropped just after the row above: where it already is
-  const rest = order.filter((x) => x !== id)
-  const i = before ? rest.indexOf(before) : -1
-  return i < 0 ? [...rest, id] : [...rest.slice(0, i), id, ...rest.slice(i)]
-}
 
 /** The slot's tasks this viewer sees, in the slot's own order (open and done together). */
 function inSlotOrder(view: SlotView): Task[] {
@@ -50,7 +42,10 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // The latest submission shows until every write is in and the live note has it, so an earlier
   // write landing first never shows the older text.
   const [inFlight, setInFlight] = useState(0)
-  if (saving !== null && inFlight === 0 && saving.trim() === live) setSaving(null)
+  // The clock the last save stored: a live note at that clock or a newer one (a synced edit) replaces the copy shown.
+  const [savedClock, setSavedClock] = useState<number | null>(null)
+  const liveClock = view.slot._clock?.note?.ts ?? 0
+  if (saving !== null && inFlight === 0 && (saving.trim() === live || (savedClock !== null && liveClock >= savedClock))) { setSaving(null); setSavedClock(null) }
   const [shown, setShown] = useState<string | null>(rows[0]?.id ?? null)
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const [dragging, setDragging] = useState<string | null>(null)
@@ -95,6 +90,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
     const p = saveSlotNote(view.slot.id, text).then((r) => {
       if (r.error) throw new Error(r.error)
       if (r.entry) showUndoToast(r.label, r.entry.id)
+      if (seq === latest.current) setSavedClock(r.clock ?? null)
       return true
     }).catch((err: unknown) => {
       // Only the latest submission gives its text back and says why; newer typing stays.
@@ -123,10 +119,12 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
     })
   }
   const reorder = (order: string[]) => { if (order.some((id, i) => id !== ids[i])) void runSlot(reorderSlot(view.slot.id, order)) }
+  // Keyboard moves queue as a task and a direction, each against the order the one before stored:
+  // two quick Alt+Down presses move a task down two places.
+  const steps = useRef<Promise<unknown>>(Promise.resolve())
   const step = (id: string, delta: -1 | 1) => {
-    const i = ids.indexOf(id), j = i + delta
-    if (i < 0 || j < 0 || j >= ids.length) return
-    reorder(moveBefore(ids, id, delta < 0 ? ids[j] : ids[j + 1] ?? null))
+    const shown = [...ids]
+    steps.current = steps.current.then(() => runSlot(stepInSlot(view.slot.id, id, delta, shown))).catch(() => undefined)
   }
   const rowKey = (e: KeyboardEvent, id: string) => {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return

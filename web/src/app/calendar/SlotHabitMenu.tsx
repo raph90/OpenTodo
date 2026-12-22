@@ -4,20 +4,22 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import type { CalendarTask, SlotHabit } from '../../lib/calendarDays'
 import type { Projection } from '../../lib/occurrences'
+import { logicalToday } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { act } from '../actionError'
 import { Icon } from '../../ui'
 import { useHabitBlockMenu } from './habitBlock'
 import { openProjection, useProjectionMenu } from './projections'
 
-/** What a slot's habit row shows and does: done or skipped, its check-in (null when it takes none), its title and opening it. */
-export function slotHabitRow(h: SlotHabit, onOpen: (id: string) => void) {
+/** What a slot's habit row on `date` shows and does: done or skipped, its check-in (null when it takes none), its title and opening it. */
+export function slotHabitRow(h: SlotHabit, onOpen: (id: string) => void, date?: string | null) {
   const p = h.kind === 'projection' ? h.projection : null
   const task = h.kind === 'task' ? h.task : null
   const done = p ? !!p.done : !!task?.completed_at && !task.skipped
   const skipped = p ? !!p.skipped : !!task?.skipped
-  // Today's series task, or one of today's instances still pending.
-  const check = task ? (task.habit && !task.completed_at ? () => act(import('../habits/habitUndo').then((m) => m.checkInWithUndo(task.id, false))) : null)
+  // Today's series task, or one of today's instances still pending. The series task checks in
+  // today's occurrence: only a row of today offers it.
+  const check = task ? (task.habit && !task.completed_at && date === logicalToday() ? () => act(import('../habits/habitUndo').then((m) => m.checkInWithUndo(task.id, false))) : null)
     : p?.instance && p.actionable && !done && !skipped ? () => act(import('../habits/habitUndo').then((m) => m.checkInInstanceWithUndo(p.instance!.seriesId, p.instance!.time))) : null
   const title = (p ? p.title : task?.title) || t('Untitled')
   const open = () => (p ? openProjection(p) : onOpen(task!.series_id ?? task!.id))

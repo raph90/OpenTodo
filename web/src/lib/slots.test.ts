@@ -252,6 +252,30 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect((await db.habitInstances.get(id))!.outcome).toBe('open')
     })
 
+    it('an instance moved to a time on the grid leaves its slot, and one Undo puts it back', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const r = await moveInstance(h, '09:00', '11:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+      expect((await db.habitInstances.get(id))!.moved_to).toBe('11:00')
+      await undoBatch(r!.entry!.id)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+      expect((await db.habitInstances.get(id))!.moved_to ?? null).toBeNull()
+    })
+
+    it('two quick steps down move a task two places, each against the order the last one stored', async () => {
+      const { stepInSlot } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      await db.slots.update(sid, { task_ids: ['a', 'b', 'c'] })
+      await stepInSlot(sid, 'a', 1, ['a', 'b', 'c'])
+      await stepInSlot(sid, 'a', 1, ['a', 'b', 'c'])
+      expect((await db.slots.get(sid))!.task_ids).toEqual(['b', 'c', 'a'])
+    })
+
     it('a habit without instances, or a time it does not have, is not slotted', async () => {
       const h = await createTask({ title: 'Read', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
       await updateTask(h, { habit: true })

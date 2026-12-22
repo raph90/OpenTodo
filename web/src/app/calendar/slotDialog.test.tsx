@@ -9,7 +9,7 @@ import { createTask, resetDeviceId } from '../../lib/ops'
 import { createSlot } from '../../lib/slots'
 import { click, flush, key, minWidthPx, render, waitFor } from '../../ui/test-utils'
 import { CalendarView } from '../CalendarView'
-import { moveBefore } from './SlotDialog'
+import { moveBefore } from '../../lib/slots'
 import { resetPanel } from '../panel'
 import { currentRoute, navigate } from '../router'
 
@@ -278,6 +278,68 @@ describe('a slot opened whole', () => {
       await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
       expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
       expect(currentRoute().view).toBe('day')
+    } finally { spy.mockRestore() }
+    await r.unmount()
+  })
+
+  it('Start focus on the task beside closes through the dialog: a failed note save keeps it', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-dialog-task] [data-panel-focus]'), 'Start focus')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const slots = await import('../../lib/slots')
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockRejectedValue(new Error('Storage is full.'))
+    try {
+      await click(q('[data-slot-dialog-task] [data-panel-focus]')!)
+      await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+      expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+      expect(currentRoute().view).toBe('day')
+    } finally { spy.mockRestore() }
+    await r.unmount()
+  })
+
+  it('two quick Alt+Down presses move a task down two places', async () => {
+    const { id, ids } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const first = qa('[data-slot-dialog-open]')[0]
+    await act(async () => {
+      for (let i = 0; i < 2; i++) first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }))
+    })
+    await waitFor(async () => (await db.slots.get(id))?.task_ids.join() === [ids[1], ids[2], ids[0]].join(), 'moved twice')
+    await r.unmount()
+  })
+
+  it('a newer synced note replaces the saved copy shown', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-note]'), 'the note')
+    const slots = await import('../../lib/slots')
+    const real = slots.saveSlotNote
+    // The save lands, and a synced edit arrives before the live note ever shows the saved text.
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockImplementation(async (sid, text) => {
+      const res = await real(sid, text)
+      await db.slots.update(sid, { note: 'From the phone', _clock: { ...(await db.slots.get(sid))!._clock, note: { ts: (res.clock ?? 0) + 1, device: 'phone' } } } as never)
+      return res
+    })
+    try {
+      const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+        note.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => { note.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+      await waitFor(() => q<HTMLTextAreaElement>('[data-slot-note]')!.value === 'From the phone', 'the synced note')
     } finally { spy.mockRestore() }
     await r.unmount()
   })

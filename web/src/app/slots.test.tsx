@@ -269,4 +269,16 @@ describe('a habit in a slot', () => {
     expect(q(`[data-block="${rec}"]`)).toBeNull()
     await r.unmount()
   })
+
+  it("a habit due tomorrow in tomorrow's slot takes no check-in today", async () => {
+    const TOMORROW = '2026-10-15'
+    const { id } = await createSlot({ date: TOMORROW, start: '16:00', minutes: 60, title: 'Admin' })
+    const h = await createTask({ title: 'Stretch', due: { date: TOMORROW, time: '16:30' }, recurrence: 'every day', estimate_minutes: 10 })
+    await updateTask(h, { habit: true })
+    navigate({ view: 'day', date: TOMORROW })
+    const r = await render(<Calendar />)
+    await waitFor(() => !!q(`[data-slot="${id}"] [data-slot-habit="${h}"] [data-slot-habit-check]`), 'the habit row in the slot')
+    expect(q<HTMLButtonElement>(`[data-slot-habit="${h}"] [data-slot-habit-check]`)!.disabled).toBe(true)
+    await r.unmount()
+  })
 })

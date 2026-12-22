@@ -165,15 +165,15 @@ function AgendaSlot({ view, habits, past, onOpen }: { view: SlotView; habits: re
               {task.estimate_minutes ? <span className="shrink-0 text-hint tabular-nums text-muted max-md:mt-3.5">{formatMinutes(task.estimate_minutes)}</span> : null}
             </li>
           ))}
-          {habits.map((h) => <AgendaSlotHabit key={h.id} h={h} onOpen={onOpen} />)}
+          {habits.map((h) => <AgendaSlotHabit key={h.id} h={h} date={view.slot.date} onOpen={onOpen} />)}
         </ul>
       )}
     </li>
   )
 }
 
-function AgendaSlotHabit({ h, onOpen }: { h: SlotHabit; onOpen: (id: string) => void }) {
-  const { done, skipped, check, title, open } = slotHabitRow(h, onOpen)
+function AgendaSlotHabit({ h, date, onOpen }: { h: SlotHabit; date: string | null; onOpen: (id: string) => void }) {
+  const { done, skipped, check, title, open } = slotHabitRow(h, onOpen, date)
   return (
     <SlotHabitMenu h={h}>{(menu) => (
       <li data-agenda-slot-habit={h.id} className="flex min-h-11 items-center gap-2 text-body max-md:items-start" onContextMenu={menu.onContextMenu} onKeyDown={menu.onKeyDown}>

@@ -377,6 +377,23 @@ export const MAX_SLOT_NOTE = 4000
  * (fork: slot-dialog). Reads the slot as stored now: the ids it holds that `visible` does not
  * name (hidden from this viewer, or added since) keep their places; ids gone since are skipped.
  */
+/** `order` with `id` moved to just before `before` (null: the end). */
+export function moveBefore(order: readonly string[], id: string, before: string | null): string[] {
+  if (before === id) return [...order] // dropped just after the row above: where it already is
+  const rest = order.filter((x) => x !== id)
+  const i = before ? rest.indexOf(before) : -1
+  return i < 0 ? [...rest, id] : [...rest.slice(0, i), id, ...rest.slice(i)]
+}
+
+/** Moves `id` one place up or down among the `visible` tasks of the slot, against the order stored now (fork: slot-dialog). */
+export async function stepInSlot(slotId: string, id: string, delta: -1 | 1, visible: readonly string[]): Promise<SlotResult> {
+  const shown = new Set(visible)
+  const order = ((await db.slots.get(slotId))?.task_ids ?? []).filter((x) => shown.has(x))
+  const i = order.indexOf(id), j = i + delta
+  if (i < 0 || j < 0 || j >= order.length) return { entry: null, label: '' }
+  return reorderSlot(slotId, moveBefore(order, id, delta < 0 ? order[j] : order[j + 1] ?? null))
+}
+
 export async function reorderSlot(slotId: string, visible: readonly string[]): Promise<SlotResult> {
   const slot = await db.slots.get(slotId)
   if (!slot || slot.deleted_at) return { entry: null, label: '' }
@@ -403,11 +420,13 @@ export async function editSlot(slot: Slot, patch: { title?: string; color?: stri
 const noteSaves = new Map<string, Promise<unknown>>()
 
 /** Saves a slot's note after the slot's earlier note saves, against the stored note. */
-export function saveSlotNote(id: string, note: string): Promise<SlotResult> {
+export function saveSlotNote(id: string, note: string): Promise<SlotResult & { clock?: number }> {
   const next = (noteSaves.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
     const slot = await db.slots.get(id)
     if (!slot || slot.deleted_at) throw new Error(t('This slot is gone.'))
-    return editSlot(slot, { note })
+    const r = await editSlot(slot, { note })
+    // The note's clock as stored: a later synced note reaches it or passes it.
+    return { ...r, clock: (await db.slots.get(id))?._clock?.note?.ts }
   })
   noteSaves.set(id, next)
   void next.catch(() => {}).finally(() => { if (noteSaves.get(id) === next) noteSaves.delete(id) })

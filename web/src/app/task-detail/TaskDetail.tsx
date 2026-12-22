@@ -35,6 +35,7 @@ import { originText } from '../OriginChip'
 import { lazy } from '../../lib/lazy'
 import { TaskPath } from './TaskPath'
 import { useTaskDetail } from './useTaskDetail'
+import { DetailScope } from './detailScope'
 
 // Publishing a task page is rare: its dialog is not on the first load.
 const TaskPageDialog = lazy(() => import('./TaskPageDialog').then((m) => ({ default: m.TaskPageDialog })))
@@ -70,7 +71,7 @@ export interface TaskDetailProps {
 
 /** The panel; in All workspaces, under its task's own workspace's feature switches (all-workspaces D5). */
 export function TaskDetail(props: TaskDetailProps) {
-  return <FeatureScopeProvider value={useWorkspaceIdOfTask(props.taskId)}><TaskDetailBody {...props} /></FeatureScopeProvider>
+  return <FeatureScopeProvider value={useWorkspaceIdOfTask(props.taskId)}><DetailScope value={props.variant === 'dialog' ? 'dialog' : 'panel'}><TaskDetailBody {...props} /></DetailScope></FeatureScopeProvider>
 }
 
 function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, onDismiss, onOpen, onToggleComplete, readOnly: viewer = false, entering = false, variant = 'panel', onLeave = (go) => go() }: TaskDetailProps) {
@@ -151,7 +152,7 @@ function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, 
         {/* Centred on the title's first line, as the checkbox is, however many lines the title takes. */}
         <span className="flex h-6 shrink-0 items-center gap-2 self-start" data-panel-actions>
         {!locked && !task.completed_at && !task.deleted_at && (
-          <IconButton icon="clock" label={t('Start focus')} onClick={() => act(startFocusOn(task.id))} data-panel-focus className="touch-target" />
+          <IconButton icon="clock" label={t('Start focus')} onClick={() => onLeave(() => act(startFocusOn(task.id)))} data-panel-focus className="touch-target" />
         )}
         <TaskActionsMenu m={m} page={false} readOnly={locked} onOpen={onOpen} onLeave={onLeave} />
         <IconButton icon="x" label={t('Close')} onClick={onDismiss ?? onClose} data-overlay-close className="touch-target" />
