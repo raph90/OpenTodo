@@ -121,7 +121,7 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
   return (
     <div data-measures-list>
       {grouped ? categoryGroups(rows, labels).map(({ label, items }) => {
-        const title = label?.name ?? t('Uncategorised')
+        const title = label?.name ?? t('No label')
         return <section key={label?.id ?? 'none'} aria-label={title}>
           <ListGroupHeader title={title} count={items.length} />
           {list(items)}
