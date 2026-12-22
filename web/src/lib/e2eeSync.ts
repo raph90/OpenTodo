@@ -581,7 +581,18 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
     const next: MigrationState = { ...state, lastId: list[list.length - 1].id, done: state.done + list.length }
     await db.transaction('rw', mutationTables(), async () => {
       if (entity === 'attachment') await replaceLinks(list, state!.mode)
-      else await mutateMany(list.map((r) => ({ entity, entityId: r.id, patch: r.patch })))
+      else {
+        // Re-read under the write: a value edited since \`pending\` read it is newer and stays (it went
+        // out as an edit of its own, in the account's form); only what still holds the old value is rewritten.
+        const rows = await tableOf(entity).bulkGet(list.map((r) => r.id)) as (EntityRow | undefined)[]
+        const fresh = list.flatMap((r, i) => {
+          const cur = rows[i]
+          if (!cur) return []
+          const patch = Object.fromEntries(Object.entries(r.patch).filter(([f, v]) => JSON.stringify(readField(cur, f)) === JSON.stringify(v)))
+          return Object.keys(patch).length ? [{ entity, entityId: r.id, patch }] : []
+        })
+        if (fresh.length) await mutateMany(fresh)
+      }
       await db.meta.put({ key: K_MIGRATION, value: next })
     })
     state = next

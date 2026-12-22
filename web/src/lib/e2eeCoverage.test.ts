@@ -374,6 +374,29 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(row._e2ee?.raw?.note).toBeUndefined()
   })
 
+  it('a note edited after the job read it keeps the newer text', async () => {
+    await on('edited-mid-job')
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-11-04', start: '09:00', minutes: 30, title: 'Admin' })
+    await saveSlotNote(id, 'Old text')
+    await syncNow()
+    await enableEncryption(PASS, FAST)
+    const { mutationTables } = await import('./ops')
+    const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
+    let edited = false
+    // The edit lands after the job read its batch, just before the batch is written.
+    const spy = vi.spyOn(db, 'transaction').mockImplementation(((...a: unknown[]) => {
+      if (!edited && Array.isArray(a[1]) && (a[1] as unknown[]).length === mutationTables().length && (a[1] as unknown[]).includes(db.slots)) {
+        edited = true
+        return db.slots.update(id, { note: 'Newer text' }).then(() => real(...a))
+      }
+      return real(...a)
+    }) as never)
+    try { await startMigration('encrypt') } finally { spy.mockRestore() }
+    expect(edited).toBe(true)
+    expect((await db.slots.get(id))!.note).toBe('Newer text')
+  })
+
   it("a slot note's first upload from an encrypted account is sealed", async () => {
     await on('first-note')
     await enableEncryption(PASS, FAST)
