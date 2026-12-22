@@ -2,9 +2,9 @@
 // every day of an open week, and the tasks and check-ins planned on each, kept,
 // missed or still to come, with the week's and the plan's score. A day takes a drop
 // from the Add to plan panel and has a + that opens the same choice as a picker.
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isListedActivity } from '../../lib/activities'
-import { formatDateHeading, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
+import { formatDateHeading, formatDateParts, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
 import { readString, writeString } from '../../lib/deviceStorage'
 import { goalPlan, planDay, planScore, planStatus, planTasks, type PlanContext, type PlanItem, type PlanStatus, type PlanWeek } from '../../lib/goalPlan'
 import { completePlanned, movePlanned, planOnDay, unplan, type PlanSource } from '../../lib/goalPlanActions'
@@ -131,24 +131,46 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
   const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} />
+  // Month sections once the plan spans more than one month (goal-plan-months).
+  const months = new Set(plan.weeks.map(monthOf)).size > 1
   return (
     <section className="mb-6" aria-label={t('Plan')} data-goal-plan={goal.id}>
       <h2 className="mb-2 flex items-baseline gap-2 text-meta font-medium text-muted">
         {t('Plan')}
         {plan.score !== null && <span className="tabular-nums text-strong" data-plan-score>{planScoreText(plan.score)}</span>}
       </h2>
-      {plan.weeks.map((w) => (
-        <WeekGroup key={w.start} week={w} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
-          {w.days.map((d) => (
-            <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0}>{d.items.map(row)}</PlanDay>
-          ))}
-        </WeekGroup>
+      {plan.weeks.map((w, i) => (
+        <Fragment key={w.start}>
+          {months && (i === 0 || monthOf(plan.weeks[i - 1]) !== monthOf(w)) && <MonthHeader weeks={plan.weeks.filter((x) => monthOf(x) === monthOf(w))} />}
+          <WeekGroup week={w} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
+            {w.days.map((d) => (
+              <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0}>{d.items.map(row)}</PlanDay>
+            ))}
+          </WeekGroup>
+        </Fragment>
       ))}
       {plan.after.length > 0 && <ListGroupHeader title={t('After the end date')} bar />}
       {plan.after.length > 0 && <ul data-plan-after>{plan.after.map(row)}</ul>}
       {plan.noDay.length > 0 && <ListGroupHeader title={t('No day')} bar />}
       {plan.noDay.length > 0 && <ul data-plan-no-day>{plan.noDay.map(row)}</ul>}
     </section>
+  )
+}
+
+/** A week belongs to the month it starts in. */
+const monthOf = (w: PlanWeek) => w.start.slice(0, 7)
+
+/** A month's heading over its weeks: its name, and kept of counted with its score once anything counts. */
+function MonthHeader({ weeks }: { weeks: readonly PlanWeek[] }) {
+  const kept = weeks.reduce((n, w) => n + w.kept, 0)
+  const counted = weeks.reduce((n, w) => n + w.counted, 0)
+  const month = monthOf(weeks[0])
+  const name = formatDateParts(`${month}-01`, { month: 'long', year: 'numeric' })
+  return (
+    <h3 className="mt-4 mb-1 flex items-baseline gap-2 text-body font-semibold text-strong first:mt-0" data-plan-month={month}>
+      {name}
+      {counted > 0 && <span className="text-meta font-normal tabular-nums text-muted">{t('{kept} of {counted} · {score}', { kept, counted, score: planScoreText(Math.round((kept / counted) * 100)) })}</span>}
+    </h3>
   )
 }
 
