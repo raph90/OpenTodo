@@ -1,0 +1,1 @@
+- **A habit placed in the morning shows in the morning.** An evening habit dropped on Today at 09:00 was listed under This Evening, out of sight with parts of the day off. It now sits by its new time; tomorrow it is back in the evening.
