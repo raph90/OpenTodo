@@ -4,7 +4,7 @@
 The Goals space SHALL have a Stats tab next to Goals and Measures, on every screen width and on the phone.
 
 **The tab:**
-- one row per stat, in the owner's order, with its icon, title, level, band, change over the period and a sparkline;
+- one row per stat, in the owner's order when score sorting is off, with its icon, title, level, band, change over the period and a sparkline;
 - the period SHALL be the Goals space's period switch (1, 4 or 12 weeks), shared with Measures;
 - New stat;
 - with no stats: one line and a link to the Stats guide.
