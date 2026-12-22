@@ -177,6 +177,31 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     await r.unmount()
   })
 
+  it("Find keeps focus while a sub-project draft's row is filtered away and back (sidebar-add-subproject)", async () => {
+    await createProject({ name: 'Work' })
+    const home = await createProject({ name: 'Home' })
+    const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+    await waitFor(() => !!r.container.querySelector(`[data-add-subproject="${home}"]`), "Home's +")
+    await click(r.container.querySelector<HTMLElement>(`[data-add-subproject="${home}"]`)!)
+    const name = () => r.container.querySelector<HTMLInputElement>('form[data-new-project-form] input[placeholder="Project name"]')
+    await waitFor(() => !!name(), 'the form')
+    await type(name()!, 'Garden')
+    await click(r.container.querySelector<HTMLElement>('button[aria-label="Find in the sidebar"]')!)
+    const find = () => r.container.querySelector<HTMLInputElement>('input[aria-label="Find in the sidebar"]')
+    await waitFor(() => document.activeElement === find(), 'Find focused')
+    // Home filtered out: the form moves to the end, Find keeps focus.
+    await type(find()!, 'Work')
+    await waitFor(() => !r.container.querySelector(`[data-project-row="${home}"]`), 'Home filtered away')
+    expect(name()!.value).toBe('Garden')
+    expect(document.activeElement).toBe(find())
+    // Home back: the form returns under it, Find still focused.
+    await type(find()!, '')
+    await waitFor(() => !!r.container.querySelector(`[data-project-row="${home}"]`), 'Home back')
+    expect(name()!.value).toBe('Garden')
+    expect(document.activeElement).toBe(find())
+    await r.unmount()
+  })
+
   it("a sub-project draft survives its row being folded away and back (sidebar-add-subproject)", async () => {
     const work = await createProject({ name: 'Work' })
     const clients = await createProject({ name: 'Clients', parent_id: work })
