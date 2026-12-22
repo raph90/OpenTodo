@@ -1,5 +1,5 @@
 import { Fragment, type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Icon, MenuItem, MenuSeparator, Menu, pushOverlay, SIDEBAR_GROUP_ACTION, SidebarGroup, SidebarGroupAction, SidebarItem, StatusDot } from '../ui'
+import { Button, Icon, MenuItem, MenuSeparator, Menu, pushOverlay, SIDEBAR_GROUP_ACTION, SidebarGroup, SidebarGroupAction, SidebarItem, StatusDot, Tooltip } from '../ui'
 import { inlineKey } from '../lib/direction'
 import { composing } from '../lib/composeKey'
 import { beginDrag } from '../lib/dnd'
@@ -264,10 +264,12 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
                 aria-description={count && isCollapsed && has ? t('Open tasks including sub-projects') : undefined}
               />}
               {!collapsed && !editing && movable(n.id) && (
-                <button type="button" tabIndex={-1} aria-label={t('Add a sub-project to {name}', { name: p.name })} title={t('Add sub-project')} onClick={() => startSubproject(n.id)}
-                  className="ui-row-add touch-target rounded-control text-faint hover:bg-sunken hover:text-default dark:hover:bg-raised" data-add-subproject={n.id}>
-                  <Icon name="plus" size="xs" />
-                </button>
+                <Tooltip label={t('Add sub-project')}>
+                  <button type="button" tabIndex={-1} aria-label={t('Add a sub-project to {name}', { name: p.name })} onClick={() => startSubproject(n.id)}
+                    className="ui-row-add touch-target rounded-control text-faint hover:bg-sunken hover:text-default dark:hover:bg-raised" data-add-subproject={n.id}>
+                    <Icon name="plus" size="xs" />
+                  </button>
+                </Tooltip>
               )}
               {!collapsed && <ProjectRowMenu project={p} movable={movable(n.id)} edges={siblingEdges(tree, n)} appearance
                 onRename={() => setRenamingProject(n.id)} onAddSub={movable(n.id) ? () => startSubproject(n.id) : undefined}
