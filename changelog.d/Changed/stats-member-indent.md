@@ -1,0 +1,1 @@
+- **Sub-stats sit a level in.** On the Stats tab an unfolded composite's members are inset at both edges, so their scores and charts read as under the composite's.

@@ -991,3 +991,15 @@ it('Day, Week and Month set the chart\'s span, and the arrows step it (stat-page
   expect(dates().at(-1)).toBe('2026-01-31')
   await r.unmount()
 })
+
+it("a member's score and chart sit in from the end as well as the start (stats-member-indent)", async () => {
+  const a = await createStat({ title: 'Nutrition', baseline: 60 })
+  const c = await createStat({ title: 'Health', kind: 'composite' })
+  await addStatMember(c, a, 35)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q(`[data-stat-members="${c}"] [data-stat-row="${a}"] [data-stat-level]`), 'the member row')
+  const list = q(`[data-stat-members="${c}"]`)!
+  // Both edges, on the phone and wider: the level and the chart move in with the name.
+  for (const cls of ['ms-4', 'me-4', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
+  await r.unmount()
+})

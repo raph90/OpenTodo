@@ -172,7 +172,8 @@ function StatRow(props: RowProps) {
       </button>}
       </div>
       {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
-      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-4 sm:ms-6' : ''}>
+      {/* Members sit in from both edges, so their score and chart read as a level below (stats-member-indent). */}
+      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-4 me-4 sm:ms-6 sm:me-6' : ''} data-stat-members={stat.id}>
         {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]} />)}
       </ul>}
     </li>
