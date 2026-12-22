@@ -219,6 +219,10 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_input", msg)
 		return
 	}
+	if entity == "project" {
+		// The dates check and the write are one step (agenttools tallylock.go).
+		defer s.agentTools.LockProjectDates()()
+	}
 	if msg, err := s.checkSections(r.Context(), userFrom(r.Context()).ID, entity, body, nil); err != nil {
 		s.internal(w, err)
 		return
@@ -471,6 +475,10 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 	if completion {
 		// Linked activities can fill a habit goal. Hold the lock through writeFieldsAt.
 		defer s.agentTools.LockTallies()()
+	}
+	if entity == "project" {
+		// Read, check and write a project's dates as one step (agenttools tallylock.go).
+		defer s.agentTools.LockProjectDates()()
 	}
 	existing, err := s.sync.Get(r.Context(), userFrom(r.Context()).ID, entity, r.PathValue("id"))
 	if err != nil {

@@ -71,6 +71,13 @@ func (r *Registry) writeAll(ctx context.Context, c Caller, calls []ToolCall, cou
 			break
 		}
 	}
+	// Always after the tally lock, so the two are taken in one order.
+	for _, call := range calls {
+		if projectTools[call.Name] {
+			defer r.projectDates.lock()()
+			break
+		}
+	}
 	plans, err := r.PlanAll(ctx, c, calls)
 	if err != nil {
 		return nil, err

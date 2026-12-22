@@ -224,6 +224,8 @@ type Registry struct {
 	eventEditor EventEditor
 	// tallies serialises the tally-writing calls of the server (tallylock.go).
 	tallies *tallyLock
+	// projectDates serialises project-date checks with their writes (tallylock.go).
+	projectDates *projectDatesLock
 }
 
 // Options configure a Registry.
@@ -247,7 +249,7 @@ type Options struct {
 
 // New wires a Registry.
 func New(syncSvc *opsync.Service, opts Options) *Registry {
-	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, today0: opts.LocalToday, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events, tallies: &tallyLock{}}
+	r := &Registry{sync: syncSvc, now: opts.Now, audit: opts.Audit, limits: opts.Limits, extraOps: opts.ExtraOps, log: opts.Log, today0: opts.LocalToday, exclusions: opts.Exclusions, userZone: opts.UserZone, events: opts.Events, tallies: &tallyLock{}, projectDates: &projectDatesLock{}}
 	if r.now == nil {
 		r.now = time.Now
 	}
@@ -448,6 +450,10 @@ func (r *Registry) write(ctx context.Context, c Caller, name string, rawArgs jso
 	if tallyTools[name] {
 		// Read, plan and write the tally as one step (tallylock.go).
 		defer r.tallies.lock()()
+	}
+	if projectTools[name] {
+		// Check and write a project's dates as one step (tallylock.go).
+		defer r.projectDates.lock()()
 	}
 	p, err := r.Plan(ctx, c, name, rawArgs, nil)
 	if err != nil {
