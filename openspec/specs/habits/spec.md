@@ -915,7 +915,7 @@ The card SHALL show no separate placement count: its own measure (such as "0/3")
 
 The placement's confirmation SHALL offer **Every day at 16:30** (the placed time). Choosing it SHALL make that time the habit's own: it SHALL replace the placed instance's set time in the habit's times, or set the habit's time when it had one time or none, for every later day, through the habit's times as the habit form writes them, with its own Undo.
 
-A habit placed or moved today SHALL be listed on Today by its new time: in the part of the day of that time while parts are on, and in the day's group while they are off, whatever part it has of its own, which stays for other days.
+A habit placed or moved today, even to the time it already had, SHALL be listed on Today by its placed time: in the part of the day of that time while parts are on, and in the day's group while they are off, whatever part it has of its own, which stays for other days.
 
 Viewers SHALL get no lift. Two devices placing the same instance offline SHALL converge on the move written last, as instance moves do.
 

@@ -39,6 +39,8 @@ const LAST = '99:99'
 export interface HabitInstances {
   /** The habit's reminder times, "HH:MM", in order; two or more make one entry each. */
   moved?: (id: string, time: string) => string
+  /** Whether a time was placed or moved today, even to the time it had: it then sits by that time, not its own part (habit-place-part). */
+  placed?: (id: string, time: string) => boolean
   timesOf: (habit: Task) => readonly string[]
   /** How many of those times are done today: an amount habit's steps so far; 0 otherwise. */
   doneOf: (habit: Task) => number
@@ -55,9 +57,11 @@ export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>,
     const time = localDueOf(task.due)?.time ?? null
     const part = dayPartOf(task)
     // A habit made of instances: an entry per pending one at its time, keyed by its set time (habit-times D6).
+    // Placed today, an entry sits in the part of its time; without the records, a moved time is the sign.
+    const placedAt = (set: string, to: string | null) => (instances?.placed ? instances.placed(task.id, set) : to !== set)
     const pending = instances?.pendingOf?.(task)
     if (pending) {
-      for (const p of pending) out.push({ kind: 'habit', key: `habit:${task.id}@${p.time}`, time: p.at, part: p.at !== p.time ? null : part, kept: false, task, instanceTime: p.time })
+      for (const p of pending) out.push({ kind: 'habit', key: `habit:${task.id}@${p.time}`, time: p.at, part: placedAt(p.time, p.at) ? null : part, kept: false, task, instanceTime: p.time })
       continue
     }
     // Several reminder times: an entry at each, less those already done (fork: habit-reminder-instances).
@@ -66,14 +70,14 @@ export function habitEntries(habits: readonly Task[], kept: ReadonlySet<string>,
       const done = Math.max(0, Math.floor(instances!.doneOf(task)))
       for (const at of times.slice(done)) {
         const to = instances?.moved?.(task.id, at) ?? at
-        out.push({ kind: 'habit', key: `habit:${task.id}@${at}`, time: to, part: to !== at ? null : part, kept: false, task })
+        out.push({ kind: 'habit', key: `habit:${task.id}@${at}`, time: to, part: placedAt(at, to) ? null : part, kept: false, task })
       }
       continue
     }
     // An untimed habit placed today stands at its placed time (today-habit-deck D3); a timed one moved today at its new time.
     const at = time ? (instances?.moved ? instances.moved(task.id, time) : time) : instances?.moved?.(task.id, '') || null
     // Placed or moved today, it sits in the part of its new time, timed or not; its own part stays for other days (habit-place-part).
-    const placed = !!at && at !== time
+    const placed = !!at && placedAt(time ?? '', at)
     if (at || part) out.push({ kind: 'habit', key: `habit:${task.id}`, time: at, part: placed ? null : part, kept: kept.has(task.id), task })
   }
   return out

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { checkIn, createHabit, everyDayAt, skipToday } from './habitActions'
 import { checkInInstance, placeHabit } from './habitInstanceActions'
-import { dayInstances, instanceId, movedTimes, placeCount } from './habitInstances'
+import { dayInstances, instanceId, movedTimes, placeCount, placedTimes } from './habitInstances'
 import { habitTimesOf, instanceReminderId } from './habitTimes'
 import { entryPart, habitEntries } from './dayTimeline'
 import { createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
@@ -48,6 +48,25 @@ describe('a placed habit sits in the part of its placed time (habit-place-part)'
     // Tomorrow it is back at its own time, in the evening.
     const [later] = habitEntries([await row(id)], new Set(), { moved: movedTimes(await records(), TOMORROW), timesOf: () => [], doneOf: () => 0 })
     expect(entryPart(later, false)).toBe('evening')
+  })
+
+  it('placed at the time it already had, it still sits by that time, not its own part', async () => {
+    const id = await habit('Check your finances', { evening: true }, '19:00')
+    const plain = habitEntries([await row(id)], new Set(), { moved: movedTimes(await records(), TODAY), placed: placedTimes(await records(), TODAY), timesOf: () => [], doneOf: () => 0 })
+    expect(entryPart(plain[0], false)).toBe('evening')
+    expect((await placeHabit(id, '19:00', o))?.from).toBe('19:00')
+    const [entry] = habitEntries([await row(id)], new Set(), { moved: movedTimes(await records(), TODAY), placed: placedTimes(await records(), TODAY), timesOf: () => [], doneOf: () => 0 })
+    expect(entry.time).toBe('19:00')
+    expect(entryPart(entry, false)).toBe('none')
+  })
+
+  it('a placement of an instance or of one of several times counts even at its own time', async () => {
+    const id = await habit('Vitamins', { evening: true }, '19:00')
+    const placed = (_: string, at: string) => at === '21:00'
+    const viaTimes = habitEntries([await row(id)], new Set(), { moved: (_, at) => at, placed, timesOf: () => ['19:00', '21:00'], doneOf: () => 0 })
+    expect(viaTimes.map((e) => entryPart(e, false))).toEqual(['evening', 'none'])
+    const viaPending = habitEntries([await row(id)], new Set(), { placed, timesOf: () => [], doneOf: () => 0, pendingOf: () => [{ time: '19:00', at: '19:00' }, { time: '21:00', at: '21:00' }] })
+    expect(viaPending.map((e) => entryPart(e, false))).toEqual(['evening', 'none'])
   })
 
   it('a habit with several times keeps its part for an unmoved time and leaves it for a moved one', async () => {
