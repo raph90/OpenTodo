@@ -187,7 +187,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
         <StartGuideMoreItem collapsed={collapsed} />
       </SidebarGroup>}
       {/* Habits, Activities and Stats one click away from Tasks, without switching space (sidebar-habits-stats). */}
-      {!found && (habitsOn || goalsOn) && (
+      {!finding && (habitsOn || goalsOn) && (
         <SidebarGroup title={t('Habits and stats')} collapsible open={isOpen('habits')} onToggle={() => toggleGroup('habits')} collapsed={collapsed} tight testId="sidebar-habits-stats">
           {habitsOn && item({ view: 'habits' }, t('Habits'), 'leaf')}
           {habitsOn && item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}

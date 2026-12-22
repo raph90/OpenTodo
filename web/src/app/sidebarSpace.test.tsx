@@ -12,7 +12,7 @@ import { completeTask, createProject, createTask, resetDeviceId, updateTask } fr
 import { currentSpace, readSpace, setSpace, SPACE_KEY, spaceOfView } from '../lib/sidebarSpace'
 import type { User } from '../lib/types'
 import { storeWorkspaces } from '../lib/workspaces'
-import { click, render, waitFor } from '../ui/test-utils'
+import { click, key, render, waitFor } from '../ui/test-utils'
 import { storedHabitsTab } from './habits/habitsTab'
 import { resetPanel } from './panel'
 import { Sidebar } from './Sidebar'
@@ -376,6 +376,11 @@ describe('Habits, Activities and Stats as entries (sidebar-habits-stats)', () =>
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
     const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
     await waitFor(() => entries(group()).join() === 'Habits,Activities', 'Habits only, without Goals')
+    // Find open with no query yet: hidden for the whole find.
+    await click(r.container.querySelector<HTMLButtonElement>('button[aria-label="Find in the sidebar"]')!)
+    await waitFor(() => !group(), 'hidden while finding')
+    await key(r.container.querySelector<HTMLInputElement>('input[aria-label="Find in the sidebar"]')!, 'Escape')
+    await waitFor(() => !!group(), 'back after Find')
     await click(group()!.querySelector<HTMLElement>('button[aria-expanded]')!)
     expect(localStorage.getItem('ot.sidebar.group.habits')).toBe('0')
     await setHabitsOn(false)
