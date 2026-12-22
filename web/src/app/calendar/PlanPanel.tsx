@@ -127,7 +127,9 @@ export function PlanPanel() {
   const [picking, setPicking] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const sectors = useTimeSectors()
-  const sources = useMemo(() => planSources({ projects, labels, views }, { sectors }), [projects, labels, views, sectors])
+  // Beside Today the list plans for today (fork: today-plan-list), for tasks only: no Activities source there.
+  const onToday = useRoute().view === 'today'
+  const sources = useMemo(() => planSources({ projects, labels, views }, { sectors, activities: !onToday }), [projects, labels, views, sectors, onToday])
   const chosen = resolveSource(source, sources)
   // Activities are the account's: the list offers them from every workspace (fork: plan-activities).
   const activityMap = useActivityMap()
@@ -147,8 +149,6 @@ export function PlanPanel() {
   const target = frameTarget.use()
   const host = usePlanSplitHost()
   const activities = chosen.key === ACTIVITIES_SOURCE
-  // Beside Today the list plans for today (fork: today-plan-list).
-  const onToday = useRoute().view === 'today'
   const frame = (
     <PanelFrame title={t('Plan')} testId="calendar-plan" inline={!!host} onClose={closePlan} onEscape={() => current()?.onEscape?.() ?? false}
       actions={(
