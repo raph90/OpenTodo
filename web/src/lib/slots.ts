@@ -347,7 +347,15 @@ export async function takeInstanceOutOfSlot(slotId: string, id: string): Promise
 
 /** Moves a slot (and its tasks' dates) as one undoable batch. */
 export async function moveSlot(view: SlotView, date: string, start: number): Promise<SlotResult> {
-  return run(moveChanges(view, date, start, await membershipMap()))
+  // Under the slot lock, from the slot and its tasks as stored now: a task a scheduling listed a moment
+  // ago moves with it, and a move never reads a date another write changed (lib/slotLock).
+  return withSlotLock(async () => {
+    const slot = await db.slots.get(view.slot.id)
+    if (!slot || slot.deleted_at || !slot.date) return { entry: null, label: '' }
+    const listed = (await db.tasks.bulkGet(slot.task_ids ?? [])).filter((x): x is Task => !!x && !x.deleted_at)
+    const shown = listed.filter((x) => !x.due || localDueOf(x.due)?.date === slot.date)
+    return run(moveChanges({ ...view, slot, open: shown, done: [] }, date, start, await membershipMap()))
+  })
 }
 
 /** Changes a slot's length (15-minute steps) as one undoable batch. */
