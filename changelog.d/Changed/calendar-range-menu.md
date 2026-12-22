@@ -1,0 +1,1 @@
+- The Calendar's range is one menu at every width, named after the view ("5 days" in Days); choosing **Days** there takes the number of days to show, 2 to 7, instead of "Days shown" in the page menu.
