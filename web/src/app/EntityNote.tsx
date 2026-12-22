@@ -95,6 +95,9 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
       })
     }
     document.addEventListener('pointerdown', down, true)
+    // A release without a click (a menu row that removes itself on mousedown) still ends the press;
+    // the release itself decides nothing, the click does.
+    document.addEventListener('pointerup', up, true)
     document.addEventListener('pointercancel', up, true)
     document.addEventListener('click', click, true)
     document.addEventListener('focusin', focus, true)
@@ -102,6 +105,7 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
       clearTimeout(decide)
       clearTimeout(decideFocus)
       document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('pointerup', up, true)
       document.removeEventListener('pointercancel', up, true)
       document.removeEventListener('click', click, true)
       document.removeEventListener('focusin', focus, true)

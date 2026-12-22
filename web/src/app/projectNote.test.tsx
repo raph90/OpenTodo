@@ -111,6 +111,16 @@ describe('project note', () => {
     await waitFor(() => !editing(), 'Tab out after a right-click ends editing')
     away.remove()
     await open()
+    // A primary press released with no click (its target removed itself), then Tab outside: leaving.
+    const out = document.createElement('button')
+    document.body.append(out)
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+    await waitFor(() => editing(), 'a release alone keeps editing')
+    await act(async () => { out.focus() })
+    await waitFor(() => !editing(), 'Tab out after a release without a click ends editing')
+    out.remove()
+    await open()
     // Focus going to an unrelated dialog that stops focus events at its root (the command palette): leaving.
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
