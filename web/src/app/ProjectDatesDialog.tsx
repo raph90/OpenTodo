@@ -8,12 +8,15 @@ import { showUndoToast } from './bulk/toastStore'
 import { Button, Dialog, DialogFooter, Field, Input } from '../ui'
 
 export function ProjectDatesDialog({ project, onClose }: { project: Project; onClose: () => void }) {
-  const [dates, setDates] = useState(datesOf(project))
+  // What the dialog opened with: only a date the person changed is saved (PR 159 review).
+  const [opened] = useState(() => datesOf(project))
+  const [dates, setDates] = useState(opened)
   const [error, setError] = useState<string>()
   async function submit(e: FormEvent) {
     e.preventDefault()
     try {
-      const r = await setProjectDates(project.id, dates)
+      const edit = { ...(dates.start !== opened.start ? { start: dates.start } : {}), ...(dates.deadline !== opened.deadline ? { deadline: dates.deadline } : {}) }
+      const r = await setProjectDates(project.id, edit)
       onClose()
       if (r.entry) showUndoToast(r.label, r.entry.id)
     } catch (err) {
