@@ -114,7 +114,10 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
     // Already at that time: dropped there out of a slot, it only leaves the slot (an undoable step).
     if (!separate) return null
     return db.transaction('rw', db.tables, async () => {
-      const unslot = await unslotChanges(today, target.id)
+      // Read again under the lock: checked in or moved meanwhile (another device), it stays as it is.
+      const f = await freshPending(seriesId, today, time)
+      if (!f || f.target.at !== to) return null
+      const unslot = await unslotChanges(today, f.target.id)
       return unslot.length ? applyChanges(unslot, t('Moved to {time}', { time: to })) : null
     })
   }
@@ -134,14 +137,28 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
     return applyChanges(changes, t('Moved to {time}', { time: to }))
   }
   const back = to === time
-  const moved = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
   // Moved to a time on the grid, an instance put in a slot leaves it, in the same Undo: the lists
   // read and written in one transaction, so a sync between them never restores or drops an entry.
   // The move, the slot edit and the Undo entry commit together; the phone's reminders are published
   // after (a native call inside would let the transaction commit before the Undo entry is written).
-  const r = await db.transaction('rw', db.tables, async () => applyChanges([...moved, ...await unslotChanges(today, target.id)], t('Moved to {time}', { time: to }), { publishLater: true }))
-  await refreshHabitReminders(moved)
-  return r
+  // The instance is read again under the lock: checked in or moved meanwhile, nothing is written.
+  const out = await db.transaction('rw', db.tables, async () => {
+    const f = await freshPending(seriesId, today, time)
+    if (!f) return null
+    const moved = [planInstance(f.target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, f.target, back ? null : to, f.s.series, f.s.reminders, now)]
+    return { moved, r: await applyChanges([...moved, ...await unslotChanges(today, f.target.id)], t('Moved to {time}', { time: to }), { publishLater: true }) }
+  })
+  if (!out) return null
+  await refreshHabitReminders(out.moved)
+  return out.r
+}
+
+/** Today's instance of `seriesId` at `time`, read as stored now, if it is still pending (separate instances only). */
+async function freshPending(seriesId: string, today: string, time: string) {
+  const s = await load(seriesId, today)
+  if (!s || !s.series.habit || s.series.completed_at || s.series.deleted_at || !hasInstances(s.series, s.times)) return null
+  const target = s.list.find((i) => i.time === time)
+  return target && target.state === 'pending' ? { s, target } : null
 }
 
 /** The slot edits that take instance `id` out of the day's slots, read as stored (inside the caller's write transaction). */

@@ -298,6 +298,30 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect(await moveInstance(h, '09:00', '09:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })).toBeNull()
     })
 
+    it('an instance checked in elsewhere just before a move is written stays checked in and in its slot', async () => {
+      const { moveInstance, checkInInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      for (const to of ['10:00', '09:00']) {
+        // The check-in lands after the move has read the instance, before its transaction.
+        const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
+        let once = true
+        const spy = vi.spyOn(db, 'transaction').mockImplementation((async (...a: unknown[]) => {
+          if (once) { once = false; spy.mockRestore(); await checkInInstance(h, '09:00', false, o) }
+          return real(...a)
+        }) as never)
+        try { expect(await moveInstance(h, '09:00', to, o)).toBeNull() } finally { spy.mockRestore() }
+        expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+        const rec = (await db.habitInstances.where('series_id').equals(h).toArray()).find((x) => x.date === WED && x.time === '09:00')!
+        expect(rec).toMatchObject({ outcome: 'done', moved_to: null })
+        await db.habitInstances.update(rec.id, { outcome: 'open', completed_at: null } as never)
+      }
+    })
+
     it('a drag applies only its own move to the stored order: a reorder synced meanwhile stays', async () => {
       const { dropInSlot } = await import('./slots')
       const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })

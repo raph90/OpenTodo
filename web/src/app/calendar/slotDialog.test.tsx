@@ -173,6 +173,15 @@ describe('a slot opened whole', () => {
     await act(async () => { q<HTMLTextAreaElement>('[data-slot-note]')!.focus(); q<HTMLElement>('[data-slot-note-discard]')!.focus() })
     expect(spy.mock.calls.length).toBe(calls)
     expect(q('[data-slot-note-discard]')).not.toBeNull()
+    // Edited after the failure, moving to Discard changes still saves nothing.
+    await act(async () => {
+      const el = q<HTMLTextAreaElement>('[data-slot-note]')!
+      el.focus()
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, 'Bring the blue folder')
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { q<HTMLElement>('[data-slot-note-discard]')!.focus() })
+    expect(spy.mock.calls.length).toBe(calls)
     // Discard changes closes without the note: the stored one stays as it was.
     await click(q('[data-slot-note-discard]')!)
     await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'the dialog closed')
@@ -441,13 +450,24 @@ describe('a slot opened whole', () => {
       await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
       await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
       await waitFor(() => !!q('[data-slot-dialog-task] [data-scope-control]'), 'the task beside')
+      // The undoable rename and repeat paths, and the note editor, read the scopes the same way.
+      expect(ops.editRedirected(t1)).toBe(false)
+      expect(ops.pastScopeActive(t1)).toBe(false)
+      const past = await import('../../lib/seriesPastActions')
+      const carry = vi.spyOn(past, 'carryNotePast').mockResolvedValue(undefined as never)
+      await ops.saveNote('task', t1, { note: 'Mist them' })
+      expect(carry).not.toHaveBeenCalled()
       await ops.updateTask(t1, { title: 'Water the ferns' })
       expect(split).not.toHaveBeenCalled()
       expect(committed).not.toHaveBeenCalled()
       expect((await db.tasks.get(t1))!.title).toBe('Water the ferns')
       await key(q('[data-slot-note]')!, 'Escape')
       await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'the slot closed')
-      // Back in the panel, its choice applies again.
+      // Back in the panel, its choice applies again; a closing save from the slot's editor still keeps out of it.
+      expect(ops.pastScopeActive(t1)).toBe(true)
+      await ops.saveNote('task', t1, { note: 'Mist them daily' }, {}, true)
+      expect(carry).not.toHaveBeenCalled()
+      carry.mockRestore()
       await ops.updateTask(t1, { title: 'Water the palms' })
       expect(split).toHaveBeenCalled()
       await r.unmount()

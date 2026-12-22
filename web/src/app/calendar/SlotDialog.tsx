@@ -159,12 +159,16 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
             {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view, habits)}</span>
           </p>
           <Textarea value={draft ?? saving ?? live} readOnly={closing} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
-            onChange={(e) => { failed.current = null; setDraft(e.target.value) }} onBlur={() => { if (draft === null || draft !== failed.current) void saveNote() }} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
+            onChange={(e) => { failed.current = null; setDraft(e.target.value) }} onBlur={(e) => {
+              // Towards Discard changes, or the failed text unedited, is no reason to save.
+              if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.matches('[data-slot-note-discard]')) return
+              if (draft === null || draft !== failed.current) void saveNote()
+            }} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
           {noteError && (
             <div className="flex items-start gap-2">
               <ErrorText data-slot-note-error className="min-w-0 flex-1">{noteError}</ErrorText>
               {/* A save that keeps failing: close without it, the stored note as it was. */}
-              <Button variant="secondary" size="sm" data-slot-note-discard onClick={() => { setDraft(null); setNoteError(null); onClose() }}>{t('Discard changes')}</Button>
+              <Button variant="secondary" size="sm" data-slot-note-discard onMouseDown={(e) => e.preventDefault()} onClick={() => { setDraft(null); setNoteError(null); onClose() }}>{t('Discard changes')}</Button>
             </div>
           )}
           {undo && (

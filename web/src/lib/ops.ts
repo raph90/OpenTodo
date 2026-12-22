@@ -1277,12 +1277,12 @@ function fullPatch(task: Task | undefined, patch: Partial<Omit<Task, 'id' | '_cl
 
 /** Whether the next edit of task `id` splits the series (This and following, series-split D6). */
 export function editRedirected(id: string): boolean {
-  return redirect?.id === id
+  return !scopesHeld && redirect?.id === id
 }
 
 /** Whether Also past ones is chosen for the series `id` (series-past-edits). */
 export function pastScopeActive(id: string): boolean {
-  return pastScope?.id === id
+  return !scopesHeld && pastScope?.id === id
 }
 
 /**
@@ -1348,8 +1348,9 @@ async function commitEdit(task: Task | undefined, patch: Record<string, unknown>
 }
 
 /** Save a note (the note editor); a series' note under Also past ones also reaches the past records that held its previous text (D3). */
-export async function saveNote(entity: Entity, id: string, patch: Record<string, unknown>, opts: MutateOptions = {}): Promise<void> {
-  const before = entity === 'task' && pastScope?.id === id ? await db.tasks.get(id) : undefined
+/** `ownScope`: the editor is not the panel's (the slot's embedded detail), so Also past ones never applies, even on its closing save. */
+export async function saveNote(entity: Entity, id: string, patch: Record<string, unknown>, opts: MutateOptions = {}, ownScope = false): Promise<void> {
+  const before = entity === 'task' && !ownScope && pastScopeActive(id) ? await db.tasks.get(id) : undefined
   await mutate(entity, id, patch, opts)
   if (before) await (await import('./seriesPastActions')).carryNotePast(before)
 }
