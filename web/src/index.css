@@ -2075,6 +2075,15 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
   .ui-swap-row:is(:hover, :focus-within) .ui-swap-menu, .ui-swap-menu[aria-expanded="true"] { opacity: 1; }
   .ui-swap-row:is(:hover, :focus-within) .ui-swap-count, .ui-swap-row:has(.ui-swap-menu[aria-expanded="true"]) .ui-swap-count { visibility: hidden; }
 }
+/* A project row's "+" (sidebar-add-subproject): with a mouse it shows beside the row's menu, on
+   the same hover and focus, and the trail leaves it room; on touch the row's menu has Add sub-project. */
+.ui-row-add { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .ui-row-add { position: absolute; inset-inline-end: 1.875rem; top: 50%; translate: 0 -50%; display: flex; align-items: center; justify-content: center; min-block-size: 1.5rem; min-inline-size: 1.5rem; opacity: 0; }
+  :is(.ui-room-row, .ui-swap-row):is(:hover, :focus-within) .ui-row-add { opacity: 1; }
+  .ui-room-row:has(.ui-row-add) .ui-room-trail { padding-inline-end: calc(3.75rem - 2px); }
+  .ui-swap-row:is(:hover, :focus-within) .ui-row-add { background-color: var(--color-hover); }
+}
 /* On touch a sidebar row's name has the room (touch-sidebar-names, GitHub issue 1380): the
    row's menu button takes none. It stands at the end of the row, not painted and not in a
    finger's way; a hold on the row opens its menu (holdForRowMenu), as on a task row. The

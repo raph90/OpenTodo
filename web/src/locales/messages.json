@@ -1189,6 +1189,9 @@
   "Add a someday task…": [
     "web/src/app/task-list/ListChrome.tsx"
   ],
+  "Add a sub-project to {name}": [
+    "web/src/app/SidebarProjects.tsx"
+  ],
   "Add a subtask": [
     "web/src/app/task-detail/Subtasks.tsx",
     "web/src/app/task-list/TaskListRow.tsx"
@@ -1474,6 +1477,10 @@
   ],
   "Add step below": [
     "web/src/app/routines/StepCard.tsx"
+  ],
+  "Add sub-project": [
+    "web/src/app/ProjectRowMenu.tsx",
+    "web/src/app/SidebarProjects.tsx"
   ],
   "Add subtask": [
     "web/src/app/bulk/BulkActions.tsx",

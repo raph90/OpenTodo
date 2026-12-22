@@ -139,6 +139,34 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     await r.unmount()
   })
 
+  it("a project row's + opens the form under that row with it as the parent; the row's menu offers Add sub-project too (sidebar-add-subproject)", async () => {
+    const work = await createProject({ name: 'Work' })
+    await createProject({ name: 'Home' })
+    const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
+    await waitFor(() => !!r.container.querySelector(`[data-add-subproject="${work}"]`), "Work's +")
+    const plus = r.container.querySelector<HTMLButtonElement>(`[data-add-subproject="${work}"]`)!
+    expect(plus.getAttribute('aria-label')).toBe('Add a sub-project to Work')
+    await click(plus)
+    const form = () => r.container.querySelector<HTMLFormElement>('form[data-new-project-form]')
+    await waitFor(() => !!form(), 'the form')
+    // Under Work's row, before Home's.
+    const row = r.container.querySelector(`[data-project-row="${work}"]`)!
+    expect(row.nextElementSibling?.contains(form())).toBe(true)
+    expect(form()!.querySelector('button[aria-label="Parent project: Work"]')).not.toBeNull()
+    expect(document.activeElement).toBe(form()!.querySelector('input[placeholder="Project name"]'))
+    await type(form()!.querySelector<HTMLInputElement>('input[placeholder="Project name"]')!, 'Clients')
+    await click([...form()!.querySelectorAll('button')].find((b) => b.textContent === 'Create')!)
+    let created: { parent_id: string | null } | undefined
+    await waitFor(async () => !!(created = (await db.projects.toArray()).find((p) => p.name === 'Clients')), 'Clients created')
+    expect(created!.parent_id).toBe(work)
+    // The same from the row's menu, for touch and the keyboard.
+    await click(r.container.querySelector<HTMLElement>('button[aria-label="Menu for project Work"]')!)
+    await waitFor(() => !!menuItem('Add sub-project'), 'Add sub-project in the menu')
+    await click(menuItem('Add sub-project')!)
+    await waitFor(() => !!form()?.querySelector('button[aria-label="Parent project: Work"]'), 'the form again, under Work')
+    await r.unmount()
+  })
+
   it('keeps the name and the Parent project field in the form that comes into view, the name focused', async () => {
     phone()
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)

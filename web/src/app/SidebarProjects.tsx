@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Icon, MenuItem, MenuSeparator, Menu, pushOverlay, SIDEBAR_GROUP_ACTION, SidebarGroup, SidebarGroupAction, SidebarItem, StatusDot } from '../ui'
 import { inlineKey } from '../lib/direction'
 import { composing } from '../lib/composeKey'
@@ -96,6 +96,13 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
     onOpen()
     setAdding(true)
   }
+  // A sub-project from a row's "+" or its menu (sidebar-add-subproject): the form opens, the parent set and open.
+  function startSubproject(id: string) {
+    setParentId(id)
+    void toggleCollapsedProject(id, false)
+    onOpen()
+    setAdding(true)
+  }
 
   const focusRow = (id: string | null) => {
     if (id) document.querySelector<HTMLElement>(`[data-project-id="${id}"]`)?.focus()
@@ -189,7 +196,8 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
           const drop = dropAt?.id === n.id ? dropAt.zone : null
           const editing = renamingProject === n.id && !collapsed && movable(n.id)
           return (
-            <li data-drag-id="sidebar-project" key={n.id} role="treeitem" aria-level={n.depth + 1} aria-expanded={has ? !isCollapsed : undefined}
+            <Fragment key={n.id}>
+            <li data-drag-id="sidebar-project" role="treeitem" aria-level={n.depth + 1} aria-expanded={has ? !isCollapsed : undefined}
               data-project-row={n.id} data-menu-row data-drop-target={`project:${n.id}`} data-task-drop={canEditTasks(roleOf(n.id, memberMap)) ? taskDrop.project(n.id) : undefined}
               onPointerDown={!editing && movable(n.id) ? (e) => startDrag(e, n) : undefined}
               className={`group relative flex items-center rounded-control ${countsAll ? 'ui-swap-row ' : collapsed ? '' : 'ui-room-row '}${movingProject ? '' : 'data-drop-active:ring-2 data-drop-active:ring-accent'} ${rowGap(shownRows, i)} ${drop === 'inside' ? feedback.inside : ''}`} style={{ paddingInlineStart: collapsed ? 0 : `${levels * INDENT_REM}rem` }}>
@@ -239,13 +247,27 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
                 count={count} countMode={countsAll ? 'swap' : countMode} countLabel={openTasksLabel(count)}
                 aria-description={count && isCollapsed && has ? t('Open tasks including sub-projects') : undefined}
               />}
+              {!collapsed && !editing && movable(n.id) && (
+                <button type="button" tabIndex={-1} aria-label={t('Add a sub-project to {name}', { name: p.name })} title={t('Add sub-project')} onClick={() => startSubproject(n.id)}
+                  className="ui-row-add touch-target rounded-control text-faint hover:bg-sunken hover:text-default dark:hover:bg-raised" data-add-subproject={n.id}>
+                  <Icon name="plus" size="xs" />
+                </button>
+              )}
               {!collapsed && <ProjectRowMenu project={p} movable={movable(n.id)} edges={siblingEdges(tree, n)} appearance
-                onRename={() => setRenamingProject(n.id)} className={countsAll && !editing ? 'ui-swap-menu' : countsAll ? 'hover-reveal' : 'ui-room-menu hover-reveal'} />}
+                onRename={() => setRenamingProject(n.id)} onAddSub={movable(n.id) ? () => startSubproject(n.id) : undefined}
+                className={countsAll && !editing ? 'ui-swap-menu' : countsAll ? 'hover-reveal' : 'ui-room-menu hover-reveal'} />}
             </li>
+            {/* A sub-project's form sits under its parent's row (sidebar-add-subproject). */}
+            {adding && !collapsed && parentId === n.id && (
+              <li role="none" style={{ paddingInlineStart: `${(levels + 1) * INDENT_REM}rem` }}>
+                <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />
+              </li>
+            )}
+            </Fragment>
           )
         })}
       </ul>
-      {adding && !collapsed && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />}
+      {adding && !collapsed && !shownRows.some((n) => n.id === parentId) && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />}
       {projects.length === 0 && !adding && !collapsed && <p className="px-2 py-1 text-meta text-faint">{t('No projects yet.')}</p>}
     </SidebarGroup>
   )
