@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // A slot opened whole (fork: slot-dialog): double-click or Open slot, its note, its tasks in
 // order with the chosen one beside, Alt+arrows to reorder, and ticked tasks to the bulk menu.
+import Dexie from 'dexie'
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -269,6 +270,24 @@ describe('a slot opened whole', () => {
     await w.unmount()
   })
 
+  it('with repeating occurrences hidden the phone agenda counts the instances stored in a slot, as its dialog does', async () => {
+    const { id } = await slot()
+    const { updateTask } = await import('../../lib/ops')
+    const { addInstanceToSlot } = await import('../../lib/slots')
+    const { setCalendarProjections } = await import('./projectionSwitches')
+    const h = await createTask({ title: 'Stretch', due: { date: DAY, time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+    expect((await addInstanceToSlot(id, h, '09:00')).error).toBeUndefined()
+    // Its occurrences not drawn: the instance is no habit row of the slot.
+    setCalendarProjections(false)
+    window.matchMedia = ((q: string) => ({ matches: minWidthPx(q) <= 390, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    navigate({ view: 'week', date: DAY }, { replace: true })
+    const w = await render(<CalendarView mode="week" date={DAY} />)
+    await waitFor(() => !!q(`[data-agenda-slot="${id}"] button`), 'the agenda slot')
+    try { expect(q(`[data-agenda-slot="${id}"] button`)!.textContent).toContain('0 of 4') } finally { setCalendarProjections(true) }
+    await w.unmount()
+  })
+
   it("a habit's actions button opens its menu, and the menu's Open closes through the dialog: a failed note save keeps it", async () => {
     const { id } = await slot()
     const { updateTask } = await import('../../lib/ops')
@@ -332,6 +351,93 @@ describe('a slot opened whole', () => {
       expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
       expect(currentRoute().view).toBe('day')
     } finally { spy.mockRestore() }
+    await r.unmount()
+  })
+
+  it("the bulk menu's Start focus closes through the dialog too: a failed note save keeps it", async () => {
+    const { id, ids } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(q(`[data-slot-dialog-row="${ids[0]}"] [data-slot-dialog-tick]`)!)
+    await waitFor(() => !!q('[data-slot-bulk] button'), 'Edit 1 task')
+    const slots = await import('../../lib/slots')
+    const focus = await import('../focus/startFocus')
+    const started = vi.spyOn(focus, 'startFocusOn').mockResolvedValue(undefined as never)
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockRejectedValue(new Error('Storage is full.'))
+    const item = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((x) => x.textContent?.includes('Start focus'))
+    try {
+      await click(q('[data-slot-bulk] button')!)
+      await waitFor(() => !!item(), 'Start focus in the menu')
+      await click(item()!)
+      await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+      expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+      expect(started).not.toHaveBeenCalled()
+      // Saved, it leaves for the focus.
+      spy.mockRestore()
+      await click(q('[data-slot-bulk] button')!)
+      await waitFor(() => !!item(), 'Start focus again')
+      await click(item()!)
+      await waitFor(() => started.mock.calls.length === 1 && !q(`[data-slot-dialog="${id}"]`), 'focus started, the dialog closed')
+    } finally { spy.mockRestore(); started.mockRestore() }
+    await r.unmount()
+  })
+
+  it("a Continues link in the task beside opens through the slot: a failed note save keeps the dialog and the panel as they were", async () => {
+    const { splitFromOccurrence } = await import('../../lib/seriesSplitActions')
+    const { panelTaskId, setTaskSplit } = await import('../panel')
+    const series = await createTask({ title: 'Study', due: { date: '2026-10-12', time: '18:00' }, recurrence: 'every weekday' })
+    const NEXT = '2026-10-15'
+    const piece = (await splitFromOccurrence(series, NEXT, { due: { date: NEXT, time: '16:15' } }))!.id
+    const done = setTaskSplit(true)
+    const { id } = await createSlot({ date: NEXT, start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [piece] })
+    const r = await render(<CalendarView mode="day" date={NEXT} />)
+    try {
+      await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+      await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+      await waitFor(() => !!q('[data-slot-dialog-task] [data-continues="from"]'), 'the link back')
+      const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+        note.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const before = panelTaskId()
+      const slots = await import('../../lib/slots')
+      const spy = vi.spyOn(slots, 'saveSlotNote').mockRejectedValue(new Error('Storage is full.'))
+      try {
+        await click(q('[data-slot-dialog-task] [data-continues="from"]')!)
+        await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+        expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+        expect(panelTaskId()).toBe(before)
+      } finally { spy.mockRestore() }
+    } finally { done(); await r.unmount() }
+  })
+
+  it('the dialog keeps its slot and its unsaved note when the range moves past it, and closes once the slot is deleted', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    // The shown days no longer hold it (as when Week narrows to three days on a phone).
+    await r.rerender(<CalendarView mode="day" date="2026-10-20" />)
+    await waitFor(() => !q(`[data-slot="${id}"]`), 'the slot out of range')
+    expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+    expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    await act(async () => { await db.slots.update(id, { deleted_at: Date.now() }) })
+    await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'closed once deleted')
     await r.unmount()
   })
 
@@ -474,6 +580,15 @@ describe('a slot opened whole', () => {
     } finally { stop(); ops.setPastScope(null) }
   })
 
+  it('a viewer of a shared habit due today gets no check-in from its slot row (grid and phone agenda)', async () => {
+    const { slotHabitRow } = await import('./SlotHabitMenu')
+    const task = { id: 'h1', title: 'Stretch', habit: true, completed_at: null, project_id: 'shared', series_id: null } as never
+    const viewer = new Map([['shared', { projectId: 'shared', role: 'viewer', ownerId: 'them', members: [] }]]) as never
+    const editor = new Map([['shared', { projectId: 'shared', role: 'editor', ownerId: 'them', members: [] }]]) as never
+    expect(slotHabitRow({ kind: 'task', id: 'h1', task } as never, () => {}, DAY, viewer).check).toBeNull()
+    expect(slotHabitRow({ kind: 'task', id: 'h1', task } as never, () => {}, DAY, editor).check).not.toBeNull()
+  })
+
   it('counts the habits it lists, each once', async () => {
     const { id } = await slot()
     const { updateTask } = await import('../../lib/ops')
@@ -529,7 +644,8 @@ describe('a slot opened whole', () => {
     const held = new Promise<void>((res) => { release = res })
     const spy = vi.spyOn(undo, 'applyBatch').mockImplementation(async (changes, opts) => {
       asked.push(noteOf(changes))
-      if (noteOf(changes) === 'Bring the folder') await held
+      // Held inside the save's transaction: Dexie.waitFor keeps it open meanwhile.
+      if (noteOf(changes) === 'Bring the folder') await Dexie.waitFor(held)
       return real(changes, opts)
     })
     // The field's text each time a write is asked: the first write's text never comes back.
@@ -567,7 +683,7 @@ describe('a slot opened whole', () => {
     let fail = () => {}
     const held = new Promise<void>((_, rej) => { fail = () => rej(new Error('Storage is full.')) })
     const spy = vi.spyOn(undo, 'applyBatch').mockImplementation(async (changes, opts) => {
-      if (noteOf(changes) === 'A') await held
+      if (noteOf(changes) === 'A') await Dexie.waitFor(held)
       return real(changes, opts)
     })
     try {

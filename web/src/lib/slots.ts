@@ -160,12 +160,18 @@ export function slotCapacity(views: readonly SlotView[] | undefined): { extra: n
 /** "2 of 5 done", or "50m in 45m" when the estimates exceed the length (design D6). */
 export function slotCount(view: SlotView, habits?: readonly SlotHabit[]): string {
   if (view.overfull) return t('{estimate} in {length}', { estimate: formatMinutes(view.estimate), length: formatMinutes(view.end - view.start) })
-  // The habits drawn in the slot (fork: habits-in-slots) are the ones it counts, each once; without them, its stored instances.
-  // The habits drawn in it, and each instance put in it that none of them is, once.
+  return t('{done} of {total} done', slotProgress(view, habits))
+}
+
+/**
+ * How much of a slot is done: its tasks, the habits drawn in it (fork: habits-in-slots), and each
+ * instance put in it that none of them is, once; without drawn habits, its stored instances.
+ */
+export function slotProgress(view: SlotView, habits?: readonly SlotHabit[]): { done: number; total: number } {
   const shown = new Set(habits?.flatMap((h) => (h.instance ? [h.instance] : [])))
   const extra = view.instanceRecords?.filter((r) => !shown.has(r.id)) ?? []
   const habit = habits ? { done: habits.filter(slotHabitDone).length + extra.filter((r) => r.done).length, total: habits.length + extra.length } : view.instances
-  return t('{done} of {total} done', { done: view.done.length + habit.done, total: view.open.length + view.done.length + habit.total })
+  return { done: view.done.length + habit.done, total: view.open.length + view.done.length + habit.total }
 }
 
 /** A habit in a slot is done once checked in (a skip is not done). */

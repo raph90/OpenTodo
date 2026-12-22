@@ -5,9 +5,11 @@
 import { createContext, useContext } from 'react'
 
 export type DetailScopeName = 'panel' | 'slot'
-type Scope = { name: DetailScopeName; leave: (go: () => void) => void }
+/** `open`: how the embedded detail opens another task (the slot selects one of its own, or saves and closes first). */
+type Scope = { name: DetailScopeName; leave: (go: () => void) => void; open?: (id: string) => void }
 const PANEL: Scope = { name: 'panel', leave: (go) => go() }
 export const DetailScope = createContext<Scope>(PANEL)
 export const useDetailScope = (): DetailScopeName => useContext(DetailScope).name
 export const useDetailLeave = (): Scope['leave'] => useContext(DetailScope).leave
+export const useDetailOpen = (): Scope['open'] => useContext(DetailScope).open
 export const panelScope = PANEL

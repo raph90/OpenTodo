@@ -21,6 +21,7 @@ import { formatTime } from './grid'
 import { openProjection } from './projections'
 import { runSlot } from './slotActions'
 import { SlotHabitMenu } from './SlotHabitMenu'
+import { DetailScope } from '../task-detail/detailScope'
 
 const TaskDetail = lazy(() => import('../task-detail/TaskDetail').then((m) => ({ default: m.TaskDetail })))
 
@@ -121,6 +122,8 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
       if (backMark.current > ((history.state as { overlay?: number } | null)?.overlay ?? 0)) setBackKey((k) => k + 1)
     })
   }
+  // The bulk menu's steps that leave the page (Start focus) go through close() too.
+  const bulkScope = { name: 'slot' as const, leave: (go: () => void) => close(go) }
   // Keyboard moves queue as a task and a direction, each against the order the one before stored:
   // two quick Alt+Down presses move a task down two places.
   const steps = useRef<Promise<unknown>>(Promise.resolve())
@@ -179,8 +182,11 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
           )}
           {picked.length > 0 && (
             <div className="flex items-center gap-2" data-slot-bulk>
-              <BulkActionsMenu ids={picked} namedByContent noSchedule triggerClassName="inline-flex min-h-8 items-center rounded-control border border-default px-2 text-meta text-default hover:bg-hover"
-                trigger={t('{n, plural, one {Edit # task} other {Edit # tasks}}', { n: picked.length })} />
+              {/* Start focus leaves through close(): the note is saved first, and a failed save keeps the dialog. */}
+              <DetailScope value={bulkScope}>
+                <BulkActionsMenu ids={picked} namedByContent noSchedule triggerClassName="inline-flex min-h-8 items-center rounded-control border border-default px-2 text-meta text-default hover:bg-hover"
+                  trigger={t('{n, plural, one {Edit # task} other {Edit # tasks}}', { n: picked.length })} />
+              </DetailScope>
               <Button size="sm" variant="ghost" onClick={() => setTicked(new Set())}>{t('Clear')}</Button>
             </div>
           )}

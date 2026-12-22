@@ -76,7 +76,7 @@ export interface TaskDetailProps {
 export function TaskDetail(props: TaskDetailProps) {
   // Embedded in the slot dialog: the panel's edit scopes are held while it is open.
   useEffect(() => (props.embedded ? holdPanelEditScopes() : undefined), [props.embedded])
-  return <FeatureScopeProvider value={useWorkspaceIdOfTask(props.taskId)}><DetailScope value={props.embedded ? { name: 'slot', leave: props.onLeave ?? panelScope.leave } : panelScope}><TaskDetailBody {...props} /></DetailScope></FeatureScopeProvider>
+  return <FeatureScopeProvider value={useWorkspaceIdOfTask(props.taskId)}><DetailScope value={props.embedded ? { name: 'slot', leave: props.onLeave ?? panelScope.leave, open: props.onOpen } : panelScope}><TaskDetailBody {...props} /></DetailScope></FeatureScopeProvider>
 }
 
 function TaskDetailBody({ taskId, initial, userId, projects, labelMap, onClose, onDismiss, onOpen, onToggleComplete, readOnly: viewer = false, entering = false, variant = 'panel', onLeave = (go) => go() }: TaskDetailProps) {

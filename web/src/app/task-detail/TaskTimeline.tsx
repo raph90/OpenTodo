@@ -22,6 +22,7 @@ import { RunItem, useActivityRuns } from './ActivityTab'
 import { CommentsTab } from './CommentsTab'
 import { TaskActivityPicker } from './TaskActivityPicker'
 import { onTaskDialog, takeTaskDialog, type TaskDialog } from './taskDialogs'
+import { useDetailScope } from './detailScope'
 
 const HistoryTab = lazy(() => import('./HistoryTab').then((m) => ({ default: m.HistoryTab })))
 const TimeTab = lazy(() => import('./TimeTab').then((m) => ({ default: m.TimeTab })))
@@ -196,6 +197,24 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
     setDialog(null)
     setFocusComposer((n) => n + 1)
   } })
+  // In the slot dialog's embedded detail (a modal the shortcut scope above stays out of), Shift+C
+  // pressed inside that detail, outside a text field, focuses its own composer (fork: slot-dialog).
+  const detail = useDetailScope()
+  useEffect(() => {
+    if (detail !== 'slot') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'C' || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+      const at = e.target instanceof Element ? e.target : null
+      const host = section.current?.closest('[data-slot-dialog-task]')
+      if (!at || !host?.contains(at) || at.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
+      e.preventDefault()
+      e.stopPropagation()
+      setDialog(null)
+      setFocusComposer((n) => n + 1)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [detail])
   useEffect(() => {
     if (!focusComposer || !section.current) return
     const scroller = scrollerOf(section.current)

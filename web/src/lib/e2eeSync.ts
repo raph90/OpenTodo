@@ -100,6 +100,18 @@ function plaintextOf(op: Op): string | null {
 }
 
 /**
+ * Text that only looks like an envelope (pasted, or a note about encryption): a content value this
+ * device does not hold as ciphertext it could not read (`_e2ee.raw`) is the person's own, and is
+ * sealed like any text, so another device reads the text back instead of trying to open it.
+ */
+async function authoredEnvelope(op: Op): Promise<string | null> {
+  if (!isContentField(op.entity, op.field) || !isEnvelope(op.value)) return null
+  const row = (await tableOf(op.entity).get(op.entityId)) as EntityRow | undefined
+  if ((row?._e2ee as RowEncryption | undefined)?.raw?.[op.field] === op.value) return null
+  return contentToString(op.entity, op.field, op.value) || null
+}
+
+/**
  * Encrypt the content fields of an outgoing batch for an encrypted account.
  * Empty strings and null stay as they are (their emptiness is visible anyway);
  * an envelope this device could not decrypt is passed through unchanged.
@@ -124,7 +136,7 @@ export async function prepareOutgoing(ops: (Op & { seal?: true })[]): Promise<Op
   const out: Op[] = []
   const held = new Set<string>()
   for (const op of ops) {
-    const text = plaintextOf(op)
+    const text = plaintextOf(op) ?? (await authoredEnvelope(op))
     if (text === null) {
       // A project this device creates in the person's own scope is held as personal (D2).
       if (op.entity === 'project' && op.field === 'created_at' && (await personal('project', op.entityId))) held.add(op.entityId)
@@ -458,11 +470,15 @@ const SCAN_PAGE = 500
  * from `after`, so each batch of the job reads about its own rows, not the whole
  * table again (large-list-performance).
  */
-async function pending(entity: Entity, mode: MigrationState['mode'], after: string, me: string, limit = Infinity): Promise<{ id: string; patch: Record<string, unknown> }[]> {
+type Pending = { id: string; patch: Record<string, unknown>; clocks?: Record<string, string> }
+/** A field's clock as one comparable string (its time and device), or '' without one. */
+const clockOf = (row: EntityRow, f: string): string => { const c = row._clock?.[f]; return c ? `${c.ts}:${c.device}` : '' }
+
+async function pending(entity: Entity, mode: MigrationState['mode'], after: string, me: string, limit = Infinity): Promise<Pending[]> {
   const fields = CONTENT_FIELDS[entity] ?? []
   const target: Wire = mode === 'encrypt' ? 'c' : 'p'
   const personal = await personalResolver([])
-  const out: { id: string; patch: Record<string, unknown> }[] = []
+  const out: Pending[] = []
   const consider = async (row: EntityRow): Promise<void> => {
     // Only the author writes a comment, attachment or time entry.
     if (!writesOwnRow(entity, row, me)) return
@@ -476,7 +492,7 @@ async function pending(entity: Entity, mode: MigrationState['mode'], after: stri
       if (await personal(entity, row.id)) out.push({ id: row.id, patch: Object.fromEntries(LINK_FIELDS.map((f) => [f, row[f] ?? null])) })
       return
     }
-    const patch: Record<string, unknown> = {}
+    const patch: Record<string, unknown> = {}, clocks: Record<string, string> = {}
     // A task's custom field values are content too (custom-fields D4): one entry each.
     // So are pending appends (notes-overview D13).
     const keys = entity === 'task' ? [...fields, ...Object.keys((row.fields ?? {}) as object).map((id) => FIELD_VALUE_PREFIX + id)] : [...fields]
@@ -486,11 +502,12 @@ async function pending(entity: Entity, mode: MigrationState['mode'], after: stri
       if (!contentToString(entity, f, v) || row._e2ee?.raw?.[f]) continue
       if (row._e2ee?.wire?.[f] === target) continue
       patch[f] = v
+      clocks[f] = clockOf(row, f)
     }
     if (Object.keys(patch).length === 0) return
     // The encrypt job only ever encrypts: it never writes a value back as
     // plaintext while the account encrypts (personal-stays-sealed D6).
-    if (await personal(entity, row.id as string)) out.push({ id: row.id as string, patch })
+    if (await personal(entity, row.id as string)) out.push({ id: row.id as string, patch, clocks })
   }
   const page = Number.isFinite(limit) ? Math.max(1, limit) : SCAN_PAGE
   let cursor = after
@@ -588,7 +605,10 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
         const fresh = list.flatMap((r, i) => {
           const cur = rows[i]
           if (!cur) return []
-          const patch = Object.fromEntries(Object.entries(r.patch).filter(([f, v]) => JSON.stringify(readField(cur, f)) === JSON.stringify(v)))
+          // The same value is not enough: a newer one can read the same ("[Cannot decrypt]"). The field's
+          // clock must be the one read, and a value marked unreadable since is never rewritten.
+          const patch = Object.fromEntries(Object.entries(r.patch).filter(([f, v]) => JSON.stringify(readField(cur, f)) === JSON.stringify(v)
+            && (r.clocks === undefined || clockOf(cur, f) === r.clocks[f]) && cur._e2ee?.wire?.[f] !== 'x' && !cur._e2ee?.raw?.[f]))
           return Object.keys(patch).length ? [{ entity, entityId: r.id, patch }] : []
         })
         if (fresh.length) await mutateMany(fresh)

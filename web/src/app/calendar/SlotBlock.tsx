@@ -25,6 +25,7 @@ import { lazy } from '../../lib/lazy'
 
 const SlotDialog = lazy(() => import('./SlotDialog').then((m) => ({ default: m.SlotDialog })))
 import { clickOpens } from './tapTask'
+import { useMembershipMap } from '../../lib/localData'
 
 type DragStart = ReturnType<typeof useCalendarDrag>['start']
 
@@ -163,7 +164,7 @@ const NO_HABITS: readonly SlotHabit[] = []
  * moves it as its block would, so dropped outside the slot's time it leaves the slot.
  */
 function SlotHabitRow({ h, date, onOpen, onDragStart }: { h: SlotHabit; date: string | null; onOpen: (id: string) => void; onDragStart: DragStart }) {
-  const { p, task, done, skipped, check, title, open } = slotHabitRow(h, onOpen, date)
+  const { p, task, done, skipped, check, title, open } = slotHabitRow(h, onOpen, date, useMembershipMap())
   // A drag moves it as its block does: today's habit task, an instance on its day, another occurrence to its day.
   const drag = (e: React.PointerEvent) => {
     e.stopPropagation()

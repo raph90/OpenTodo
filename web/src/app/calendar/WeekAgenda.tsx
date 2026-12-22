@@ -7,7 +7,7 @@ import { formatDateParts } from '../../lib/dates'
 import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import type { PlacedFrame } from '../../lib/frames'
-import { slotCount, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
+import { slotCount, slotName, slotProgress, type SlotView } from '../../lib/slots'
 import type { CalendarSubscription, Task } from '../../lib/types'
 import { Button, hueFor, Icon, type HueName } from '../../ui'
 import { act } from '../actionError'
@@ -22,6 +22,7 @@ import { EventRow } from '../CalendarEvents'
 import { CalendarRowDrawContext } from '../task-list/rowDraw'
 import { useCalendarLoading } from './calendarLoading'
 import { useOpenSlotDialog } from './SlotDialogHost'
+import { useMembershipMap } from '../../lib/localData'
 
 const NO_HABITS: readonly SlotHabit[] = []
 
@@ -143,7 +144,8 @@ function AgendaSlot({ view, habits, past, onOpen }: { view: SlotView; habits: re
   const openWhole = useOpenSlotDialog()
   const rows = [...view.open, ...view.done]
   // Its habits count and are listed after its tasks, each with its block's menu (fork: slot-dialog).
-  const doneCount = view.done.length + habits.filter(slotHabitDone).length, total = rows.length + habits.length
+  // The header counts as the slot and its dialog do (stored instances included); the rows shown decide the empty line.
+  const progress = slotProgress(view, habits), total = rows.length + habits.length
   const name = slotName(view.slot)
   return (
     <li data-agenda-slot={view.slot.id}>
@@ -151,7 +153,7 @@ function AgendaSlot({ view, habits, past, onOpen }: { view: SlotView; habits: re
         className={`ui-block flex min-h-11 w-full items-center gap-2 px-2 py-1 text-start text-body ${past ? 'ui-block--past' : ''}`} data-hue={hueFor(view.slot.color)}>
         <span className="w-14 shrink-0 text-meta tabular-nums">{formatTime(view.start)}</span>
         <Icon name="layers" size="xs" className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{name} · <span className="tabular-nums">{formatTime(view.start)}–{formatTime(view.end)}</span> · <span className={view.overfull ? 'text-warning' : ''}>{view.overfull ? slotCount(view) : t('{done} of {total}', { done: doneCount, total })}</span></span>
+        <span className="min-w-0 flex-1 truncate">{name} · <span className="tabular-nums">{formatTime(view.start)}–{formatTime(view.end)}</span> · <span className={view.overfull ? 'text-warning' : ''}>{view.overfull ? slotCount(view) : t('{done} of {total}', progress)}</span></span>
         <Icon name="chevron-down" size="xs" className={`shrink-0 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
@@ -179,7 +181,7 @@ function AgendaSlot({ view, habits, past, onOpen }: { view: SlotView; habits: re
 }
 
 function AgendaSlotHabit({ h, date, onOpen }: { h: SlotHabit; date: string | null; onOpen: (id: string) => void }) {
-  const { done, skipped, check, title, open } = slotHabitRow(h, onOpen, date)
+  const { done, skipped, check, title, open } = slotHabitRow(h, onOpen, date, useMembershipMap())
   return (
     <SlotHabitMenu h={h}>{(menu) => (
       <li data-agenda-slot-habit={h.id} className="flex min-h-11 items-center gap-2 text-body max-md:items-start" onContextMenu={menu.onContextMenu} onKeyDown={menu.onKeyDown}>

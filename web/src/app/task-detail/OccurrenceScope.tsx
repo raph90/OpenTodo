@@ -30,7 +30,7 @@ import { showUndoToast } from '../bulk/toastStore'
 import { setPanelTaskId, usePanelProjection } from '../panel'
 import { setFollowing, useFollowing, useOccurrenceView } from './occurrenceView'
 import type { TaskDetailModel } from './useTaskDetail'
-import { useDetailLeave, useDetailScope } from './detailScope'
+import { useDetailLeave, useDetailScope, useDetailOpen } from './detailScope'
 
 const MoveOccurrenceDialog = lazy(() => import('../calendar/occurrenceMenu').then((m) => ({ default: m.MoveOccurrenceDialog })))
 
@@ -132,11 +132,13 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
 
 /** "Continues Study from 14 Oct" and "Continues as Study from 14 Oct": the neighbouring pieces of a split series (series-split D6). */
 function Continues({ task, rows }: { task: Task; rows: readonly Task[] }) {
+  // In the slot's embedded detail the other task opens through the slot (it saves its note first).
+  const open = useDetailOpen()
   const before = task.split_from ? rows.find((r) => r.id === task.split_from!.series && !r.deleted_at) : undefined
   const after = rows.filter((r) => r.split_from?.series === task.id && !r.deleted_at && !r.series_id)
   if (!before && after.length === 0) return null
   const link = (to: Task, label: string, key: string) => (
-    <button key={key} type="button" className="touch-target flex items-center gap-1 text-start text-meta text-faint hover:text-default" data-continues={key} onClick={() => setPanelTaskId(to.id)}>
+    <button key={key} type="button" className="touch-target flex items-center gap-1 text-start text-meta text-faint hover:text-default" data-continues={key} onClick={() => (open ? open(to.id) : setPanelTaskId(to.id))}>
       <Icon name="repeat" />{label}
     </button>
   )

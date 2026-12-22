@@ -272,6 +272,30 @@ describe('Shift+C', () => {
     await v.unmount()
   })
 
+  it("in the slot dialog's embedded detail (a modal), Shift+C focuses that detail's composer; in its text fields it is text", async () => {
+    const { DetailScope } = await import('./detailScope')
+    const id = await createTask({ title: 'A' })
+    const task = await load(id)
+    const v = await render(
+      <div role="dialog" aria-modal="true" data-slot-dialog="s1">
+        <textarea data-slot-note />
+        <div data-slot-dialog-task>
+          <DetailScope value={{ name: 'slot', leave: (go) => go() }}><button type="button" data-inside>Title</button><TaskTimeline task={task} userId="me" readOnly={false} /></DetailScope>
+        </div>
+      </div>,
+    )
+    await waitFor(() => !!v.container.querySelector('[data-timeline-bar]'), 'the timeline')
+    const note = v.container.querySelector<HTMLTextAreaElement>('[data-slot-note]')!
+    note.focus()
+    await key(note, 'C', { shiftKey: true })
+    expect(document.activeElement).toBe(note)
+    const inside = v.container.querySelector<HTMLElement>('[data-inside]')!
+    inside.focus()
+    await key(inside, 'C', { shiftKey: true })
+    await waitFor(() => document.activeElement?.id === 'comment-composer', 'the composer focused')
+    await v.unmount()
+  })
+
   it('Shortcut to the composer: Version history open, Shift+C closes it and focuses the composer', async () => {
     const id = await createTask({ title: 'A' })
     const v = await render(<TaskTimeline task={await load(id)} userId="me" readOnly={false} />)
