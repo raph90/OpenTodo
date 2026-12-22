@@ -1133,3 +1133,21 @@ it('a composite whose only member began this period shows no invented fading (st
   expect(q('[data-stat-breakdown]')!.textContent).toBe('No change')
   await r.unmount()
 })
+
+it('a composite whose only member began yesterday credits today\'s action to it (stat-no-other)', async () => {
+  const yesterday = Date.now() - 86_400_000
+  const run = await createActivity({ title: 'Run', unit: '', serving: 1 })
+  const fitness = await createStat({ title: 'Fitness', baseline: 50 }, yesterday)
+  await addStatEffect(fitness, { kind: 'activity', id: run }, { trigger: '', amount: 10 })
+  await logActivity(run, undefined, {})
+  const health = await createStat({ title: 'Health', kind: 'composite' }, yesterday)
+  await addStatMember(health, fitness, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!within(document.body).queryByRole('button', { name: 'What moved Health' }), 'the row')
+  await click(within(document.body).getByRole('button', { name: 'What moved Health' }))
+  await waitFor(() => !!q('[data-stat-breakdown]'), 'the breakdown')
+  const line = q('[data-stat-breakdown]')!.textContent!
+  expect(line).toMatch(/^Run \(Fitness\) \+\d/)
+  expect(line).not.toMatch(/New members|Drift/)
+  await r.unmount()
+})
