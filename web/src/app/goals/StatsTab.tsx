@@ -137,7 +137,8 @@ function StatRow(props: RowProps) {
   const expanded = path.length === 0 ? !toggled : toggled
   return (
     <li data-stat-row={stat.id} className={path.length ? "border-s border-soft" : "surface-card"}>
-      <div className="flex items-center">
+      {/* A deep member on a phone has too little room for everything on one line: the chart then wraps under it (stats-member-indent). */}
+      <div className="flex flex-wrap items-center">
       {!!nested?.length && <button type="button" className="flex size-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
         aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
         onClick={() => props.folds.flip(key)}>
@@ -148,7 +149,7 @@ function StatRow(props: RowProps) {
           onChange={() => selected.flip(stat.id)} />
       </label>
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
-        className="flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
+        className="flex min-w-0 flex-1 basis-36 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
         <StatMark stat={stat} />
         {/* On a phone the band and change sit under the name, so the name keeps its room. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
@@ -166,7 +167,7 @@ function StatRow(props: RowProps) {
         <span className="w-10 shrink-0 text-end text-body font-medium tabular-nums text-strong" data-stat-level>{s.level === null ? '—' : whole(s.level)}</span>
         <Icon name="chevron-right" size="sm" className="shrink-0 text-faint rtl:-scale-x-100" />
       </button>
-      {sources && view.breakdown && <button type="button" className="flex min-h-11 items-center gap-1 px-2 text-muted" aria-expanded={open}
+      {sources && view.breakdown && <button type="button" className="ms-auto flex min-h-11 items-center gap-1 px-2 text-muted" aria-expanded={open}
         aria-label={t('What moved {name}', { name: stat.title })} onClick={() => toggle(!open)}>
         <Sparkline values={s.spark} /><Icon name="chevron-down" size="sm" />
       </button>}

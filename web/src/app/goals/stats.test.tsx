@@ -1001,5 +1001,9 @@ it("a member's score and chart sit in from the end as well as the start (stats-m
   const list = q(`[data-stat-members="${c}"]`)!
   // Both edges, on the phone and wider: the level and the chart move in with the name.
   for (const cls of ['ms-4', 'me-4', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
+  // A row wraps, so a deep member's chart goes under it rather than over its score on a phone.
+  const row = q(`[data-stat-row="${a}"] > div`)!
+  expect(row.classList.contains('flex-wrap')).toBe(true)
+  expect(row.querySelector('button[class*="basis-36"]')).not.toBeNull()
   await r.unmount()
 })
