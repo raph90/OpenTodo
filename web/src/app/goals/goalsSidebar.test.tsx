@@ -201,6 +201,8 @@ describe('goals tree on the Goals screen', () => {
     expect(fold().getAttribute('aria-expanded')).toBe('true')
     // Only a goal with subgoals has the control.
     expect(document.querySelector(`[data-fold-goal="${c}"]`)).toBeNull()
+    // Nothing clips the buttons' focus rings.
+    expect(document.querySelector(`[data-goal-row="${c}"] > div`)!.className).not.toContain('overflow-hidden')
     const before = location.pathname
     await click(fold())
     await waitFor(() => !document.querySelector(`[data-goal-row="${b}"]`), 'Run folded away')

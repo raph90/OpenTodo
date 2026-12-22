@@ -72,9 +72,9 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
     const open = children.length > 0 && !folded.has(g.id)
     return (
       <li key={g.id} data-goal-row={g.id} data-goal-depth={depth || undefined}>
-        <div className="surface-card flex items-stretch overflow-hidden">
+        <div className="surface-card flex items-stretch">
         {children.length > 0 && (
-          <button type="button" className="flex w-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
+          <button type="button" className="flex w-11 shrink-0 items-center justify-center rounded-s-[inherit] text-muted hover:bg-hover"
             aria-label={t('Subgoals of {name}', { name: g.title })} aria-expanded={open} data-fold-goal={g.id} onClick={() => void toggleCollapsedGoal(g.id)}>
             <Icon name={open ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
           </button>
@@ -82,7 +82,8 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
         <button
           type="button"
           onClick={() => navigate({ view: 'goals', id: g.id })}
-          className={`flex min-w-0 flex-1 items-center justify-between gap-4 py-3 pe-4 text-start transition-colors hover:bg-hover ${children.length > 0 ? '' : 'ps-4'}`}
+          // Rounded to the card's own corners, so the hover fill fits and the focus ring is not clipped.
+          className={`flex min-w-0 flex-1 items-center justify-between gap-4 py-3 pe-4 text-start transition-colors hover:bg-hover ${children.length > 0 ? 'rounded-e-[inherit]' : 'rounded-[inherit] ps-4'}`}
         >
           <div className="min-w-0">
             <span className="block truncate text-body font-medium text-default"><GoalTitle goal={g} /></span>
