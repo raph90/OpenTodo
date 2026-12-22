@@ -91,13 +91,17 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   const movable = (id: string) => canEditProject(roleOf(id, memberMap))
   const { finding, found, rows, shownRows, isActiveMatch } = find
 
+  // The row the form opened under: it stays there while Parent project changes, so the draft is kept.
+  const [anchor, setAnchor] = useState('')
   function startAdding() {
+    setAnchor('')
     setParentId('') // Top level: nested only by picking a parent (new-project-top-level, #1759)
     onOpen()
     setAdding(true)
   }
   // A sub-project from a row's "+" or its menu (sidebar-add-subproject): the form opens, the parent set and open.
   function startSubproject(id: string) {
+    setAnchor(id)
     setParentId(id)
     void toggleCollapsedProject(id, false)
     onOpen()
@@ -258,7 +262,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
                 className={countsAll && !editing ? 'ui-swap-menu' : countsAll ? 'hover-reveal' : 'ui-room-menu hover-reveal'} />}
             </li>
             {/* A sub-project's form sits under its parent's row (sidebar-add-subproject). */}
-            {adding && !collapsed && parentId === n.id && (
+            {adding && !collapsed && anchor === n.id && (
               <li role="none" style={{ paddingInlineStart: `${(levels + 1) * INDENT_REM}rem` }}>
                 <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />
               </li>
@@ -267,7 +271,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
           )
         })}
       </ul>
-      {adding && !collapsed && !shownRows.some((n) => n.id === parentId) && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />}
+      {adding && !collapsed && !shownRows.some((n) => n.id === anchor) && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} onDone={() => setAdding(false)} />}
       {projects.length === 0 && !adding && !collapsed && <p className="px-2 py-1 text-meta text-faint">{t('No projects yet.')}</p>}
     </SidebarGroup>
   )

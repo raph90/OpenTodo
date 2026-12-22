@@ -164,6 +164,16 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     await waitFor(() => !!menuItem('Add sub-project'), 'Add sub-project in the menu')
     await click(menuItem('Add sub-project')!)
     await waitFor(() => !!form()?.querySelector('button[aria-label="Parent project: Work"]'), 'the form again, under Work')
+    // A name typed, then another parent picked: the form stays put and keeps the draft.
+    await type(form()!.querySelector<HTMLInputElement>('input[placeholder="Project name"]')!, 'Drafts')
+    const draft = form()
+    await click(form()!.querySelector<HTMLElement>('button[aria-label="Parent project: Work"]')!)
+    const homeOption = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.trim() === 'Home')
+    await waitFor(() => !!homeOption(), 'the Home option')
+    await click(homeOption()!)
+    await waitFor(() => !!form()?.querySelector('button[aria-label="Parent project: Home"]'), 'Home as the parent')
+    expect(form()).toBe(draft)
+    expect(form()!.querySelector<HTMLInputElement>('input[placeholder="Project name"]')!.value).toBe('Drafts')
     await r.unmount()
   })
 
