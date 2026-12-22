@@ -345,7 +345,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
         {taskMenu.element}
         <CalendarPageHeader chrome={chrome} title={title} meta={meta} actions={rangeActions} overflow={overflow} />
         {/* Below 900 px the open planning list shares the space under the header with the grid (phone-split-planning D2). */}
-        <SlotDialogHost days={days} onOpenTask={open}><PlanSplit gridShown={!agenda}>
+        <SlotDialogHost days={days} taskMap={taskMap} onOpenTask={open}><PlanSplit gridShown={!agenda}>
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
         <div ref={scroller} className="add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"

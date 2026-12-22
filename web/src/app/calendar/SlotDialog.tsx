@@ -115,10 +115,16 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   useEffect(() => { backMark.current = (history.state as { overlay?: number } | null)?.overlay ?? 0 }, [backKey])
   // While a close waits for its save the note takes no more typing: those keys would go with the dialog.
   const [closing, setClosing] = useState(false)
+  // One close at a time: a second request (Start focus, then Expand) while the save is pending is dropped;
+  // a failed save lets the next one through.
+  const closingNow = useRef(false)
   const close = (then?: () => void) => {
+    if (closingNow.current) return
+    closingNow.current = true
     setClosing(true)
     void saveNote().then((ok) => {
       if (ok) { onClose(); then?.(); return }
+      closingNow.current = false
       setClosing(false)
       if (backMark.current > ((history.state as { overlay?: number } | null)?.overlay ?? 0)) setBackKey((k) => k + 1)
     })

@@ -191,30 +191,17 @@ export function TaskTimeline({ task, userId, readOnly, effectsLocked = false, on
 
   // Shift+C (outside text fields) closes a dialog, shows the timeline's end and focuses the composer (`panel.comment`).
   // It fires over the task's own dialogs only: another one (a confirmation, Spotlight's sheet) keeps the key.
+  // In the slot dialog's embedded detail the key acts while focus is inside that detail (the slot is its
+  // own modal there, so the check for another dialog does not apply); the panel's frame keeps out of it.
+  const detail = useDetailScope()
   useShortcutScope('panel', { 'panel.comment': () => {
-    const other = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((el) => !el.closest('[data-task-dialog]') && !el.querySelector('[data-task-dialog]') && !el.hasAttribute('data-spotlight'))
-    if (other) return
+    if (detail !== 'slot') {
+      const other = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((el) => !el.closest('[data-task-dialog]') && !el.querySelector('[data-task-dialog]') && !el.hasAttribute('data-spotlight'))
+      if (other) return false
+    }
     setDialog(null)
     setFocusComposer((n) => n + 1)
-  } })
-  // In the slot dialog's embedded detail (a modal the shortcut scope above stays out of), Shift+C
-  // pressed inside that detail, outside a text field, focuses its own composer (fork: slot-dialog).
-  const detail = useDetailScope()
-  useEffect(() => {
-    if (detail !== 'slot') return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'C' || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
-      const at = e.target instanceof Element ? e.target : null
-      const host = section.current?.closest('[data-slot-dialog-task]')
-      if (!at || !host?.contains(at) || at.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
-      e.preventDefault()
-      e.stopPropagation()
-      setDialog(null)
-      setFocusComposer((n) => n + 1)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [detail])
+  } }, { within: detail === 'slot' ? () => section.current?.closest('[data-slot-dialog-task]') ?? null : undefined })
   useEffect(() => {
     if (!focusComposer || !section.current) return
     const scroller = scrollerOf(section.current)

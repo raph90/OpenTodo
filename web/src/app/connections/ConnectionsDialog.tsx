@@ -53,7 +53,7 @@ function guessBox(phone: boolean): Box {
   return { width: Math.max(280, window.innerWidth - 32), height: Math.max(320, window.innerHeight - 96) }
 }
 
-export default function ConnectionsDialog({ kind, id, onClose }: { kind: LinkKind; id: string; onClose: () => void }) {
+export default function ConnectionsDialog({ kind, id, onClose, leave = (go) => go() }: { kind: LinkKind; id: string; onClose: () => void; leave?: (go: () => void) => void }) {
   const live = useLinkIndex()
   const phone = useMediaQuery(`(max-width: ${NARROW - 0.02}px)`)
   const [trail, setTrail] = useState<Centre[]>(() => [{ kind, id }])
@@ -110,13 +110,13 @@ export default function ConnectionsDialog({ kind, id, onClose }: { kind: LinkKin
   const open = useCallback((key: string) => {
     const c = centreOf(key)
     onClose()
-    openNote({ source: c.kind, id: c.id })
-  }, [onClose])
+    leave(() => openNote({ source: c.kind, id: c.id }))
+  }, [onClose, leave])
   // Open in graph (notes-graph-page D10): the Notes graph, centred on this item.
   const openInGraph = () => {
-    requestGraphCentre(keyOf(centre))
     onClose()
-    navigate({ view: 'notes', graph: true })
+    // Opened from the slot dialog, the page is left once its note is saved (a failed save keeps it).
+    leave(() => { requestGraphCentre(keyOf(centre)); navigate({ view: 'notes', graph: true }) })
   }
   const choose = (v: View) => {
     setChosen(v)

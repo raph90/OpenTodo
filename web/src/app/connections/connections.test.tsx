@@ -117,6 +117,22 @@ describe('Connections', () => {
     await r.unmount()
   })
 
+  it("Open in graph leaves through the opener's leave: held, the page stays (the slot dialog saves its note first)", async () => {
+    const ids = await trip()
+    const { currentRoute, navigate } = await import('../router')
+    navigate({ view: 'day', date: '2026-10-14' }, { replace: true })
+    let go: (() => void) | null = null
+    const leave = vi.fn((next: () => void) => { go = next })
+    const r = await render(<ConnectionsDialog kind="note" id={ids.trip} onClose={() => {}} leave={leave} />)
+    await waitFor(() => !!document.querySelector('[data-connections-open-graph]'), 'Open in graph', 5000)
+    await click(document.querySelector<HTMLElement>('[data-connections-open-graph]')!)
+    expect(leave).toHaveBeenCalledTimes(1)
+    expect(currentRoute().view).toBe('day')
+    go!()
+    expect(currentRoute().view).toBe('notes')
+    await r.unmount()
+  })
+
   it('a click centres on a node and a click on the centre opens it; Escape closes', async () => {
     const ids = await trip()
     const onClose = vi.fn()

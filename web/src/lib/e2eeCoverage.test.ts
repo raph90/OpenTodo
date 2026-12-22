@@ -415,7 +415,7 @@ describe('catch-up for accounts that turned encryption on with the older job', (
       }
       return real(...a)
     }) as never)
-    const outbox = () => db.outbox.filter((o) => (o as { entity?: string; entity_id?: string; field?: string }).entity === 'slot' && (o as { entity_id?: string }).entity_id === id && (o as { field?: string }).field === 'note').count()
+    const outbox = () => db.outbox.filter((o) => o.entity === 'slot' && o.entityId === id && o.field === 'note').count()
     const before = await outbox()
     try { await startMigration('encrypt') } finally { spy.mockRestore() }
     expect(landed).toBe(true)
@@ -437,6 +437,23 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     const [sent] = await prepareOutgoing(queued)
     expect(typeof sent.value === 'string' && isEnvelope(sent.value)).toBe(true)
     expect(String(sent.value)).not.toContain('solicitor')
+  })
+
+  it("a server restore's re-seed sends the text of a note an older app cached sealed, as another device reads it", async () => {
+    await on('reseed-cached')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const { reseedAfterRestore } = await import('./sync')
+    const { prepareOutgoing, decryptIncoming } = await import('./e2eeSync')
+    const sealed = await encryptValue(key, 'slot', 's14', 'note', 'Ring the solicitor')
+    await db.slots.put({ id: 's14', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: 'old' } } } as never)
+    await db.outbox.clear()
+    await reseedAfterRestore('gen-restored')
+    const queued = (await db.outbox.toArray()).filter((o) => o.entity === 'slot' && o.entityId === 's14' && o.field === 'note')
+    expect(queued).toHaveLength(1)
+    const [sent] = await prepareOutgoing(queued)
+    const got = await decryptIncoming([sent])
+    expect(got.ops.find((o) => o.field === 'note')?.value).toBe('Ring the solicitor')
   })
 
   it('a note typed here that looks sealed goes out sealed, and another device reads that text back', async () => {

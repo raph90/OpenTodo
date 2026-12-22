@@ -50,7 +50,7 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink, 
       <MenuItem label={t('Help')} icon="circle-help" description={t('The guide to the task page')} onSelect={() => openHelp('task-panel')} />
       {!page && <MenuItem label={t('Expand')} icon="external-link" description={t('Open the task as a page')} onSelect={() => onLeave(() => navigate({ view: 'task', id: task.id }))} />}
       {/* What links with the task (notes-graph D3), offered while something does. */}
-      {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id)} data-show-connections />}
+      {connected && <MenuItem label={t('Show connections')} icon="waypoints" onSelect={() => openConnections('task', task.id, onLeave)} data-show-connections />}
       {projectLink && <MenuItem label={t('Open project')} icon="folder" description={projectLink.label} onSelect={() => {
         // Let the menu release its history marker before Back reads the task's entry.
         requestAnimationFrame(() => {

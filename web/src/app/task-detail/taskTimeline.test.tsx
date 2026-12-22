@@ -290,7 +290,14 @@ describe('Shift+C', () => {
     await key(note, 'C', { shiftKey: true })
     expect(document.activeElement).toBe(note)
     const inside = v.container.querySelector<HTMLElement>('[data-inside]')!
-    inside.focus()
+    // With Single-key shortcuts off it is no shortcut there either.
+    const { setSingleKeys } = await import('../shortcuts/singleKeys')
+    setSingleKeys(false)
+    try {
+      inside.focus()
+      await key(inside, 'C', { shiftKey: true })
+      expect(document.activeElement).toBe(inside)
+    } finally { setSingleKeys(true) }
     await key(inside, 'C', { shiftKey: true })
     await waitFor(() => document.activeElement?.id === 'comment-composer', 'the composer focused')
     await v.unmount()

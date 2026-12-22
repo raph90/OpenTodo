@@ -354,6 +354,34 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('while one close waits for the note save a second is dropped: only the first runs', async () => {
+    const { id } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-dialog-task] [data-panel-focus]'), 'the task beside')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const slots = await import('../../lib/slots')
+    const focus = await import('../focus/startFocus')
+    const started = vi.spyOn(focus, 'startFocusOn').mockResolvedValue(undefined as never)
+    let release = () => {}
+    const held = new Promise<void>((res) => { release = res })
+    const real = slots.saveSlotNote
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockImplementation(async (...a) => { await held; return real(...a) })
+    try {
+      await key(note, 'Escape')
+      await click(q('[data-slot-dialog-task] [data-panel-focus]')!)
+      await act(async () => { release() })
+      await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'closed')
+      expect(started).not.toHaveBeenCalled()
+    } finally { spy.mockRestore(); started.mockRestore() }
+    await r.unmount()
+  })
+
   it("the bulk menu's Start focus closes through the dialog too: a failed note save keeps it", async () => {
     const { id, ids } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)
@@ -435,6 +463,11 @@ describe('a slot opened whole', () => {
     await r.rerender(<CalendarView mode="day" date="2026-10-20" />)
     await waitFor(() => !q(`[data-slot="${id}"]`), 'the slot out of range')
     expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+    expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    // Still live: a reorder synced meanwhile shows, and the draft stays.
+    const before = order()
+    await act(async () => { await db.slots.update(id, { task_ids: [...before].reverse() as string[] }) })
+    await waitFor(() => order().join() === [...before].reverse().join(), 'the synced order')
     expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
     await act(async () => { await db.slots.update(id, { deleted_at: Date.now() }) })
     await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'closed once deleted')
