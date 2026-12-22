@@ -38,7 +38,7 @@ The tab and the page SHALL work offline and SHALL stay within the interface budg
 - **WHEN** the owner turns on score sorting
 - **THEN** the tab SHALL show the roots by current numeric level, highest first, a composite among the other stats by its own level
 - **AND** it SHALL order each composite’s members by current level without moving any member out of its parent
-- **AND** ties SHALL retain their previous default order, and rows without a reading SHALL come after all numeric scores, including zero
+- **AND** the top-level list and each composite's member list SHALL each be ordered on its own: within a list, ties SHALL retain their previous default order, and rows without a reading SHALL come after every numeric score in that list, including zero
 
 #### Scenario: Returning to default order
 - **WHEN** the owner switches score sorting off after folding a composite and selecting a stat for the chart
