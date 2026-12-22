@@ -58,15 +58,16 @@ export default function OccurrenceScope({ m, readOnly }: { m: TaskDetailModel; r
   // Also past ones (series-all-scope D1): offered on All occurrences of a series with a past, for an editor; held per series.
   const [pastFor, setPastFor] = useState<string | null>(null)
   const onAll = isSeries && !following && !date
-  const offerPast = useMemo(() => !readOnly && onAll && !!task && !task.habit && hasPast(task, rows), [readOnly, onAll, task, rows])
+  // Not in the slot's embedded detail: an occurrence or past-scope edit belongs to the panel's (it hands off).
+  const offerPast = useMemo(() => !embedded && !readOnly && onAll && !!task && !task.habit && hasPast(task, rows), [embedded, readOnly, onAll, task, rows])
   const pastOn = offerPast && pastFor === task?.id
   useEffect(() => {
     if (!pastOn || !task) return
     setPastScope({ id: task.id, committed: (label, entryId) => showUndoToast(label, entryId) })
     return () => setPastScope(null)
   }, [pastOn, task])
-  // Leaving the panel leaves This and following.
-  useEffect(() => () => setFollowing(null), [])
+  // Leaving the panel leaves This and following; the slot's embedded detail never holds it, so leaves it alone.
+  useEffect(() => (embedded ? undefined : () => setFollowing(null)), [embedded])
   useEffect(() => {
     if (!following || !task) return
     return redirectNextEdit(task.id, async (patch) => {

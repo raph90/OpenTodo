@@ -108,7 +108,15 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   // Ignore obsolete keys, just as the calendar does when displaying a move.
   const current = separate ? s.list : dayInstances(seriesId, today, scheduled, s.records.filter((r) => scheduled.includes(r.time)))
   const target = current.find((i) => i.time === time)
-  if (!target || target.state !== 'pending' || target.at === to) return null
+  if (!target || target.state !== 'pending') return null
+  if (target.at === to) {
+    // Already at that time: dropped there out of a slot, it only leaves the slot (an undoable step).
+    if (!separate) return null
+    return db.transaction('rw', db.tables, async () => {
+      const unslot = await unslotChanges(today, target.id)
+      return unslot.length ? applyChanges(unslot, t('Moved to {time}', { time: to })) : null
+    })
+  }
   if (!separate) {
     // One check-in, possibly several reminders. Move only this firing. The relative
     // offset stays intact so reminderFollowUps restores the schedule on rollover.
@@ -128,12 +136,14 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   const moved = [planInstance(target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, target, back ? null : to, s.series, s.reminders, now)]
   // Moved to a time on the grid, an instance put in a slot leaves it, in the same Undo: the lists
   // read and written in one transaction, so a sync between them never restores or drops an entry.
-  return db.transaction('rw', db.tables, async () => {
-    const unslot = (await db.slots.where('date').equals(today).toArray())
-      .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(target.id))
-      .map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((id) => id !== target.id) } }))
-    return applyChanges([...moved, ...unslot], t('Moved to {time}', { time: to }))
-  })
+  return db.transaction('rw', db.tables, async () => applyChanges([...moved, ...await unslotChanges(today, target.id)], t('Moved to {time}', { time: to })))
+}
+
+/** The slot edits that take instance `id` out of the day's slots, read as stored (inside the caller's write transaction). */
+async function unslotChanges(today: string, id: string) {
+  return (await db.slots.where('date').equals(today).toArray())
+    .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(id))
+    .map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((y) => y !== id) } }))
 }
 
 /**

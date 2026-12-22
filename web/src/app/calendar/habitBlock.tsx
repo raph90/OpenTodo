@@ -41,7 +41,8 @@ export function useHabitBlockMenu(task: Task, placement?: HabitPlacement, onOpen
       e.preventDefault()
       e.stopPropagation()
       const r = e.currentTarget.getBoundingClientRect()
-      back.current = e.currentTarget
+      // The element that had focus (a row's button), not the row the key bubbled to.
+      back.current = e.target instanceof HTMLElement ? e.target : e.currentTarget
       setAt({ x: r.left, y: r.bottom })
     },
     /** A finger's still long press (stillHold) opens the menu where it lifts; `from`, the button that opened it, gets focus back. */

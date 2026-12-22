@@ -267,6 +267,22 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect((await db.habitInstances.get(id))!.moved_to ?? null).toBeNull()
     })
 
+    it('an instance dropped out of its slot onto its own time leaves the slot, as one Undo', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '16:30'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const r = await moveInstance(h, '09:00', '09:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+      expect((await db.slots.get(sid))!.task_ids).toEqual([])
+      await undoBatch(r!.entry!.id)
+      expect((await db.slots.get(sid))!.task_ids).toEqual([id])
+      // Not in a slot, the same time is no step at all.
+      await takeInstanceOutOfSlot(sid, id)
+      expect(await moveInstance(h, '09:00', '09:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })).toBeNull()
+    })
+
     it('two quick steps down move a task two places, each against the order the last one stored', async () => {
       const { stepInSlot } = await import('./slots')
       const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })

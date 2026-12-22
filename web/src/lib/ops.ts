@@ -226,7 +226,8 @@ export async function applyOps(
         if (info || enc?.raw?.[op.field]) {
           const wire = { ...enc?.wire }
           const raw = { ...enc?.raw }
-          if (info) wire[op.field] = info.kind
+          const at = { ...enc?.at }
+          if (info) { wire[op.field] = info.kind; at[op.field] = op.ts }
           if (info?.raw) raw[op.field] = info.raw
           else delete raw[op.field]
           // The server holds this value as v2 (e2ee-rollback D4): a v1 value
@@ -234,7 +235,7 @@ export async function applyOps(
           const v2 = { ...enc?.v2 }
           if (info?.v2) v2[op.field] = true
           else delete v2[op.field]
-          row._e2ee = { wire, raw, ...(Object.keys(v2).length ? { v2 } : {}) }
+          row._e2ee = { wire, raw, ...(Object.keys(v2).length ? { v2 } : {}), ...(Object.keys(at).length ? { at } : {}) }
         }
       }
       rows.set(`${entity}:${entityId}`, row)

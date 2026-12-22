@@ -168,6 +168,10 @@ describe('a slot opened whole', () => {
     await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
     expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
     expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    // Discard changes closes without the note: the stored one stays as it was.
+    await click(q('[data-slot-note-discard]')!)
+    await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'the dialog closed')
+    expect((await db.slots.get(id))!.note ?? '').toBe('')
     spy.mockRestore()
     await r.unmount()
   })
@@ -270,6 +274,12 @@ describe('a slot opened whole', () => {
     await waitFor(() => !!q('[data-occurrence-action="open"]'), 'the menu')
     await key(document.activeElement ?? document, 'Escape')
     await waitFor(() => !q('[data-occurrence-action="open"]') && document.activeElement === q('[data-slot-dialog-habit] [data-slot-habit-actions]'), 'focus back on the button')
+    // Shift+F10 on the focused button (the key bubbles to the row) gives focus back to the button too.
+    button.focus()
+    await key(button, 'F10', { shiftKey: true })
+    await waitFor(() => !!q('[data-occurrence-action="open"]'), 'the menu from the keyboard')
+    await key(document.activeElement ?? document, 'Escape')
+    await waitFor(() => !q('[data-occurrence-action="open"]') && document.activeElement === q('[data-slot-dialog-habit] [data-slot-habit-actions]'), 'focus back on the button after Shift+F10')
     const note = q<HTMLTextAreaElement>('[data-slot-note]')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
@@ -373,6 +383,43 @@ describe('a slot opened whole', () => {
     const route = currentRoute() as { view: string; id?: string }
     expect(panelTaskId() ?? (route.view === 'task' ? route.id : null)).toBe(t1)
     await r.unmount()
+  })
+
+  it("closing the slot keeps the panel's This and following on the same task", async () => {
+    const t1 = await createTask({ title: 'Water the plants', due: { date: DAY }, recurrence: 'every week', estimate_minutes: 5 })
+    const { id } = await createSlot({ date: DAY, start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [t1] })
+    const { openTaskPanel } = await import('../panel')
+    const { setFollowing, useFollowing } = await import('../task-detail/occurrenceView')
+    const later = (await import('../../lib/dateParts')).addDaysISO(DAY, 7)
+    openTaskPanel(t1, later)
+    setFollowing({ id: t1, date: later })
+    const task = (await db.tasks.get(t1))!
+    const Probe = () => <span data-following>{useFollowing(task) ?? 'none'}</span>
+    const r = await render(<><Probe /><CalendarView mode="day" date={DAY} /></>)
+    await waitFor(() => q('[data-following]')?.textContent === later, 'the panel on This and following')
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => !!q('[data-slot-dialog-task] [data-scope-control]'), 'the task beside')
+    await key(q('[data-slot-note]')!, 'Escape')
+    await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'the slot closed')
+    expect(q('[data-following]')!.textContent).toBe(later)
+    setFollowing(null)
+    await r.unmount()
+  })
+
+  it('the phone agenda opens a slot whole from its checklist, with its note', async () => {
+    const { id } = await slot()
+    await db.slots.update(id, { note: 'Bank closes at 5' })
+    window.matchMedia = ((q: string) => ({ matches: minWidthPx(q) <= 390, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    navigate({ view: 'week', date: DAY }, { replace: true })
+    const w = await render(<CalendarView mode="week" date={DAY} />)
+    await waitFor(() => !!q(`[data-agenda-slot="${id}"] button`), 'the agenda slot')
+    await click(q(`[data-agenda-slot="${id}"] button`)!)
+    await waitFor(() => !!q(`[data-agenda-slot="${id}"] [data-agenda-slot-open]`), 'Open slot')
+    await click(q(`[data-agenda-slot="${id}"] [data-agenda-slot-open]`)!)
+    await waitFor(() => q<HTMLTextAreaElement>(`[data-slot-dialog="${id}"] [data-slot-note]`)?.value === 'Bank closes at 5', 'the dialog with its note')
+    await w.unmount()
   })
 
   it('counts the habits it lists, each once', async () => {

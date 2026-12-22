@@ -1948,6 +1948,11 @@ export interface RowEncryption {
   raw?: Record<string, string>
   /** Fields whose current value the server holds as a v2 envelope (e2ee-rollback D4); local only. */
   v2?: Record<string, true>
+  /**
+   * The clock (ts) of the value each wire mark describes (fork: slot-dialog). An older app that writes a
+   * field it does not decode moves the field's clock but leaves the mark: a mark at another clock is stale.
+   */
+  at?: Record<string, number>
 }
 
 /** Whether a provider is configured, as the sign-in screen needs it. */

@@ -21,6 +21,7 @@ import { ProjectedItem } from './projections'
 import { EventRow } from '../CalendarEvents'
 import { CalendarRowDrawContext } from '../task-list/rowDraw'
 import { useCalendarLoading } from './calendarLoading'
+import { useOpenSlotDialog } from './SlotDialogHost'
 
 const NO_HABITS: readonly SlotHabit[] = []
 
@@ -138,6 +139,8 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
  */
 function AgendaSlot({ view, habits, past, onOpen }: { view: SlotView; habits: readonly SlotHabit[]; past: boolean; onOpen: (id: string) => void }) {
   const [open, setOpen] = useState(false)
+  // Its note and bulk editor: the calendar's slot dialog (fork: slot-dialog).
+  const openWhole = useOpenSlotDialog()
   const rows = [...view.open, ...view.done]
   // Its habits count and are listed after its tasks, each with its block's menu (fork: slot-dialog).
   const doneCount = view.done.length + habits.filter(slotHabitDone).length, total = rows.length + habits.length
@@ -153,6 +156,9 @@ function AgendaSlot({ view, habits, past, onOpen }: { view: SlotView; habits: re
       </button>
       {open && (
         <ul className="ms-16 mt-0.5 space-y-0.5" aria-label={t('Tasks in {title}', { title: name })}>
+          {openWhole && (
+            <li><Button variant="secondary" size="sm" icon="layers" data-agenda-slot-open className="touch-target" onClick={() => openWhole(view.key)}>{t('Open slot')}</Button></li>
+          )}
           {total === 0 && <li className="px-1 text-meta text-faint">{t('No tasks yet.')}</li>}
           {rows.map((task) => (
             <li key={task.id} data-agenda-slot-task={task.id} className="flex min-h-11 items-center gap-2 text-body max-md:items-start">

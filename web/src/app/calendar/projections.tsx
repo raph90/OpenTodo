@@ -252,7 +252,8 @@ export function useProjectionMenu(p: Projection, onDrag?: (e: React.PointerEvent
       e.preventDefault()
       e.stopPropagation()
       const r = e.currentTarget.getBoundingClientRect()
-      back.current = e.currentTarget
+      // The element that had focus (a row's button), not the row the key bubbled to.
+      back.current = e.target instanceof HTMLElement ? e.target : e.currentTarget
       setAt({ x: r.left, y: r.bottom })
     },
     onPointerUp: habit ? (e: React.PointerEvent) => { if (stillHold(e)) setAt({ x: e.clientX, y: e.clientY }) } : undefined,

@@ -160,7 +160,13 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
           </p>
           <Textarea value={draft ?? saving ?? live} readOnly={closing} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
             onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveNote()} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
-          {noteError && <ErrorText data-slot-note-error>{noteError}</ErrorText>}
+          {noteError && (
+            <div className="flex items-start gap-2">
+              <ErrorText data-slot-note-error className="min-w-0 flex-1">{noteError}</ErrorText>
+              {/* A save that keeps failing: close without it, the stored note as it was. */}
+              <Button variant="secondary" size="sm" data-slot-note-discard onClick={() => { setDraft(null); setNoteError(null); onClose() }}>{t('Discard changes')}</Button>
+            </div>
+          )}
           {undo && (
             <div className="flex items-center gap-2 text-meta" key={undo.key}>
               <span role="status" className="min-w-0 flex-1 truncate text-muted">{undo.label}</span>

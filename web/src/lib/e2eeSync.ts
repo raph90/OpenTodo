@@ -349,7 +349,7 @@ export async function markSent(original: Op[], sent: Op[]): Promise<void> {
       if (isV2(value)) v2[op.field] = true
       else delete v2[op.field]
       const { v2: _held, ...rest } = row._e2ee ?? {}
-      const e2ee: RowEncryption = { ...rest, wire: { ...row._e2ee?.wire, [op.field]: kind }, ...(Object.keys(v2).length ? { v2 } : {}) }
+      const e2ee: RowEncryption = { ...rest, wire: { ...row._e2ee?.wire, [op.field]: kind }, at: { ...row._e2ee?.at, [op.field]: op.ts }, ...(Object.keys(v2).length ? { v2 } : {}) }
       await table.put({ ...row, _e2ee: e2ee })
     }
   })
@@ -620,8 +620,10 @@ export async function repairLateFields(): Promise<number> {
   for (const late of LATE_FIELDS) {
     const [entity, field] = late.split('.') as [Entity, string]
     const table = tableOf(entity)
-    // Only a field without a wire mark: an older app never set one; a decoded note that looks like an envelope has one.
-    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field]) && !(r as EntityRow)._e2ee?.wire?.[field]).toArray()
+    // Only a field without a current wire mark: an older app never set one, or wrote a newer value and left
+    // the old mark (its clock moved on); a decoded note that looks like an envelope has a current one.
+    const marked = (r: EntityRow) => { const e = r._e2ee as RowEncryption | undefined; return !!e?.wire?.[field] && e.at?.[field] === r._clock?.[field]?.ts }
+    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field]) && !marked(r as EntityRow)).toArray()
     for (const row of rows) {
       const r = row as EntityRow & Record<string, unknown>
       const raw = r[field] as string
@@ -636,13 +638,14 @@ export async function repairLateFields(): Promise<number> {
       const wrote = await db.transaction('rw', table, async () => {
         const cur = (await table.get(r.id)) as (EntityRow & Record<string, unknown>) | undefined
         const now = cur?._clock?.[field]
-        if (!cur || cur[field] !== raw || now?.ts !== clock?.ts || now?.device !== clock?.device || (cur._e2ee as RowEncryption | undefined)?.wire?.[field]) return false
+        if (!cur || cur[field] !== raw || now?.ts !== clock?.ts || now?.device !== clock?.device || marked(cur)) return false
         const enc = (cur._e2ee ?? {}) as RowEncryption
         const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
         if (isV2(raw)) v2[field] = true
         else delete v2[field]
         if (!read) { wire[field] = 'x'; kept[field] = raw } else { wire[field] = 'c'; delete kept[field] }
-        await table.update(r.id, { [field]: value, _e2ee: { ...enc, wire, raw: kept, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
+        const at = { ...enc.at, ...(clock ? { [field]: clock.ts } : {}) }
+        await table.update(r.id, { [field]: value, _e2ee: { ...enc, wire, raw: kept, at, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
         return true
       })
       if (wrote) n++

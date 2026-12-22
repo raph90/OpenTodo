@@ -426,6 +426,22 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(db.verno).toBeGreaterThanOrEqual(42)
   })
 
+  it('a newer note an older app stored sealed after a downgrade is read, though the row kept its old mark', async () => {
+    await on('downgrade')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const ts = Date.now()
+    await db.slots.put({ id: 's9', title: 'Admin', note: 'Old note', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'new' } }, _e2ee: { wire: { note: 'c' }, at: { note: ts } } } as never)
+    expect(await repairLateFields()).toBe(0)
+    // The older app applies a newer sealed note as text: the clock moves, the mark stays.
+    const sealed = await encryptValue(key, 'slot', 's9', 'note', 'Newer note')
+    await db.slots.update('s9', { note: sealed, _clock: { note: { ts: ts + 5, device: 'old' } } } as never)
+    expect(await repairLateFields()).toBe(1)
+    const row = (await db.slots.get('s9'))! as unknown as { note: string; _e2ee?: { wire?: Record<string, string>; at?: Record<string, number> } }
+    expect(row.note).toBe('Newer note')
+    expect(row._e2ee?.at?.note).toBe(ts + 5)
+  })
+
   it('a decoded note whose text looks like an envelope is left alone by a second repair pass', async () => {
     await on('A')
     await enableEncryption(PASS, FAST)

@@ -6029,6 +6029,9 @@
     "web/src/app/themes/ThemeEditor.tsx",
     "web/src/ui/patterns/SaveBar.tsx"
   ],
+  "Discard changes": [
+    "web/src/app/calendar/SlotDialog.tsx"
+  ],
   "Discard it": [
     "web/src/app/notes/VoiceNoteDialog.tsx"
   ],
@@ -14540,7 +14543,8 @@
     "web/src/app/review/CarryOver.tsx"
   ],
   "Open slot": [
-    "web/src/app/calendar/SlotDetails.tsx"
+    "web/src/app/calendar/SlotDetails.tsx",
+    "web/src/app/calendar/WeekAgenda.tsx"
   ],
   "Open task": [
     "web/src/app/assistant/blocks/ActivityBlock.tsx",
