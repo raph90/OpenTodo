@@ -760,7 +760,7 @@ it('shows Health first, remembers chart ticks and guards synced loops', async ()
   await reopened.unmount()
 })
 
-it('sorts roots within their groups and members by score without changing the saved order', async () => {
+it('sorts roots and members strictly by score, composites among the rest, without changing the saved order (stat-score-sort)', async () => {
   const empty = await createStat({ title: 'Empty composite', kind: 'composite' }, jan(1))
   const health = await createStat({ title: 'Health', kind: 'composite' }, jan(2))
   const missing = await createStat({ title: 'No reading', kind: 'measured' }, jan(3))
@@ -788,7 +788,8 @@ it('sorts roots within their groups and members by score without changing the sa
   expect(rows(members)).toEqual([low, high])
   await click(q(`[data-stat-tick="${low}"]`)!)
   await toggle(false)
-  const ranked = [health, empty, first, second, zero, missing]
+  // Health (a composite of 30 and 70) sits between the 90s and the 0, not first.
+  const ranked = [first, second, health, zero, empty, missing]
   expect(rows(roots)).toEqual(ranked)
   expect(rows(members)).toEqual([high, low])
   await click(q(`[data-fold-stat="${health}"]`)!)
