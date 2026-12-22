@@ -111,6 +111,36 @@ describe('effects on the task page', () => {
     await view.unmount()
   })
 
+  it("an occurrence reads, edits and adds its series' effects, never its own", async () => {
+    await setGoalsOn(true)
+    const energy = await createStat({ title: 'Energy' })
+    const focus = await createStat({ title: 'Focus' })
+    const bins = await createTask({ title: 'Bins', due: { date: '2026-10-14' }, recurrence: 'every week' })
+    const day = await createTask({ title: 'Bins', due: { date: '2026-10-07' } })
+    await mutateMany([
+      { entity: 'task', entityId: day, patch: { series_id: bins } },
+      { entity: 'effect', entityId: 'e8', patch: { source_kind: 'task', source_id: bins, target_kind: 'stat', target_id: energy, trigger: '', amount: 3, cap: null, position: 1, created_at: 1, deleted_at: null } },
+    ])
+    const view = await open(day)
+    await waitFor(() => visibleText(line() ?? document.body).includes('+3 Energy'), "the series' effect on the occurrence")
+    await click(line()!.querySelector<HTMLElement>('[data-part-id], button')!)
+    const points = () => dialog('effects')?.querySelector<HTMLInputElement>('[data-task-stat-points="e8"]') ?? null
+    await waitFor(() => !!points(), 'the points field')
+    points()!.focus()
+    await type(points()!, '6')
+    await key(points()!, 'Enter')
+    await waitFor(async () => (await db.effects.get('e8'))?.amount === 6, "the series' effect edited")
+    // Adding one: its source is the series.
+    const pick = dialog('effects')!.querySelector<HTMLSelectElement>('[data-task-stat-pick]')!
+    await act(async () => { pick.value = focus; pick.dispatchEvent(new Event('change', { bubbles: true })) })
+    await type(dialog('effects')!.querySelector<HTMLInputElement>('[data-task-stat-new-points]')!, '2')
+    await act(async () => { dialog('effects')!.querySelector('[data-task-stat-add]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+    await waitFor(async () => (await db.effects.toArray()).some((e) => e.target_id === focus && !e.deleted_at), 'the new effect')
+    const sources = (await db.effects.toArray()).filter((e) => !e.deleted_at).map((e) => e.source_id)
+    expect(sources).toEqual([bins, bins])
+    await view.unmount()
+  })
+
   it('the task page lists Effects as a fact, and its Add offers Stat', async () => {
     const energy = await createStat({ title: 'Energy' })
     await setGoalsOn(true)
