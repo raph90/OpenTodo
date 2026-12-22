@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { checkIn, createHabit, everyDayAt, skipToday } from './habitActions'
 import { checkInInstance, placeHabit } from './habitInstanceActions'
-import { dayInstances, instanceId, movedTimes, placeCount } from './habitInstances'
+import { dayInstances, instanceId, movedTimes, placeCount, placedTimes } from './habitInstances'
 import { habitTimesOf, instanceReminderId } from './habitTimes'
 import { entryPart, habitEntries } from './dayTimeline'
 import { createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
@@ -34,6 +34,49 @@ async function count(id: string, today = TODAY) {
   const reminders = await db.reminders.where('task_id').equals(id).toArray()
   return placeCount(task, habitTimesOf(task, reminders), await records(), today)
 }
+
+describe('a placed habit sits in the part of its placed time (habit-place-part)', () => {
+  it('an evening habit with a time, placed at 09:00, lists in the morning, or the day without parts, not This Evening', async () => {
+    const id = await habit('Check your finances', { evening: true, habit_target: 3, habit_period: 'week' }, '19:00')
+    const r = await placeHabit(id, '09:00', o)
+    expect(r?.from).toBe('19:00')
+    const moved = movedTimes(await records(), TODAY)
+    const [entry] = habitEntries([await row(id)], new Set(), { moved, timesOf: () => [], doneOf: () => 0 })
+    expect(entry.time).toBe('09:00')
+    expect(entryPart(entry, true)).toBe('morning')
+    expect(entryPart(entry, false)).toBe('none')
+    // Tomorrow it is back at its own time, in the evening.
+    const [later] = habitEntries([await row(id)], new Set(), { moved: movedTimes(await records(), TOMORROW), timesOf: () => [], doneOf: () => 0 })
+    expect(entryPart(later, false)).toBe('evening')
+  })
+
+  it('placed at the time it already had, it still sits by that time, not its own part', async () => {
+    const id = await habit('Check your finances', { evening: true }, '19:00')
+    const plain = habitEntries([await row(id)], new Set(), { moved: movedTimes(await records(), TODAY), placed: placedTimes(await records(), TODAY), timesOf: () => [], doneOf: () => 0 })
+    expect(entryPart(plain[0], false)).toBe('evening')
+    expect((await placeHabit(id, '19:00', o))?.from).toBe('19:00')
+    const [entry] = habitEntries([await row(id)], new Set(), { moved: movedTimes(await records(), TODAY), placed: placedTimes(await records(), TODAY), timesOf: () => [], doneOf: () => 0 })
+    expect(entry.time).toBe('19:00')
+    expect(entryPart(entry, false)).toBe('none')
+  })
+
+  it('a placement of an instance or of one of several times counts even at its own time', async () => {
+    const id = await habit('Vitamins', { evening: true }, '19:00')
+    const placed = (_: string, at: string) => at === '21:00'
+    const viaTimes = habitEntries([await row(id)], new Set(), { moved: (_, at) => at, placed, timesOf: () => ['19:00', '21:00'], doneOf: () => 0 })
+    expect(viaTimes.map((e) => entryPart(e, false))).toEqual(['evening', 'none'])
+    const viaPending = habitEntries([await row(id)], new Set(), { placed, timesOf: () => [], doneOf: () => 0, pendingOf: () => [{ time: '19:00', at: '19:00' }, { time: '21:00', at: '21:00' }] })
+    expect(viaPending.map((e) => entryPart(e, false))).toEqual(['evening', 'none'])
+  })
+
+  it('a habit with several times keeps its part for an unmoved time and leaves it for a moved one', async () => {
+    const id = await habit('Vitamins', { evening: true }, '19:00')
+    const times = ['19:00', '21:00']
+    const moved = (_: string, at: string) => (at === '19:00' ? '09:00' : at)
+    const entries = habitEntries([await row(id)], new Set(), { moved, timesOf: () => times, doneOf: () => 0 })
+    expect(entries.map((e) => [e.time, entryPart(e, false)])).toEqual([['09:00', 'none'], ['21:00', 'evening']])
+  })
+})
 
 describe('placing a habit with three times (1.1, 1.3)', () => {
   it('moves the next unplaced instance each time, counting down to none', async () => {
