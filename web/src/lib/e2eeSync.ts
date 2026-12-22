@@ -15,7 +15,7 @@ import {
   decryptValue, isEnvelope, isV2, stampOf,
 } from './crypto'
 import { sealText, WRITE_V2 } from './e2eeEnvelope'
-import { wins } from './hlc'
+import { hlcSeed, wins } from './hlc'
 import { isDocField } from './docfields'
 import { writesOwnRow } from './authored'
 import { db, entityTables, getMeta, setMeta, tableOf, type EntityRow } from './db'
@@ -99,22 +99,19 @@ function plaintextOf(op: Op): string | null {
   return text ? text : null
 }
 
-async function opens(key: CryptoKey, op: Op): Promise<boolean> {
-  try { await decryptValue(key, op.entity, op.entityId, op.field, op.value as string, op.ts); return true } catch { return false }
-}
-
 /**
  * Text that only looks like an envelope (pasted, or a note about encryption): a content value this
  * device does not hold as ciphertext it could not read (`_e2ee.raw`) is the person's own, and is
  * sealed like any text, so another device reads the text back instead of trying to open it.
  */
-async function authoredEnvelope(op: Op & { text?: true }, key: CryptoKey, me: string): Promise<string | null> {
+async function authoredEnvelope(op: Op & { text?: true }, me: string): Promise<string | null> {
   if (!isContentField(op.entity, op.field) || !isEnvelope(op.value)) return null
   const row = (await tableOf(op.entity).get(op.entityId)) as EntityRow | undefined
   if ((row?._e2ee as RowEncryption | undefined)?.raw?.[op.field] === op.value) return null
-  // Queued at another device's clock and opened by the key: ciphertext a re-seed carries (an older app queued
-  // it after a server restore, before the upgrade read its cache), sent as it is, never sealed again as text.
-  if (!op.text && op.device !== me && (await opens(key, op))) return null
+  // Queued at another device's clock without this version's text mark: ciphertext an older app's re-seed
+  // carries (queued after a server restore, before the upgrade read its cache). Sent as it is, whether or not
+  // this key opens it, never sealed again as text.
+  if (!op.text && op.device !== me) return null
   return contentToString(op.entity, op.field, op.value) || null
 }
 
@@ -144,7 +141,7 @@ export async function prepareOutgoing(ops: (Op & { seal?: true; text?: true })[]
   const out: Op[] = []
   const held = new Set<string>()
   for (const op of ops) {
-    const text = plaintextOf(op) ?? (await authoredEnvelope(op, key, me))
+    const text = plaintextOf(op) ?? (await authoredEnvelope(op, me))
     if (text === null) {
       // A project this device creates in the person's own scope is held as personal (D2).
       if (op.entity === 'project' && op.field === 'created_at' && (await personal('project', op.entityId))) held.add(op.entityId)
@@ -624,6 +621,8 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
           const unreadable = (f: string) => !!cur._e2ee?.raw?.[f] || (cur._e2ee?.wire?.[f] === 'x' && String(cur._e2ee?.at?.[f] ?? '') === clockOf(cur, f))
           const patch = Object.fromEntries(Object.entries(r.patch).filter(([f, v]) => JSON.stringify(readField(cur, f)) === JSON.stringify(v)
             && (r.clocks === undefined || clockOf(cur, f) === r.clocks[f]) && !unreadable(f)))
+          // Stamped after the fields it rewrites, whatever this tab's clock has seen: the rewrite must win.
+          for (const f of Object.keys(patch)) hlcSeed(cur._clock?.[f]?.ts ?? 0)
           return Object.keys(patch).length ? [{ entity, entityId: r.id, patch }] : []
         })
         if (fresh.length) await mutateMany(fresh)

@@ -428,6 +428,22 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect(ids).toContain(c)
     })
 
+    it("a move out of a slot whose order another tab stamped later still takes the instance out", async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const later = Date.now() + 60_000
+      const row = (await db.slots.get(sid))!
+      await db.slots.update(sid, { _clock: { ...row._clock, task_ids: { ts: later, device: 'other-tab' } } } as never)
+      await moveInstance(h, '09:00', '10:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })
+      const now = (await db.slots.get(sid))!
+      expect(now.task_ids).not.toContain(id)
+      expect(now._clock!.task_ids!.ts).toBeGreaterThan(later)
+    })
+
     it('a move from another device that lands before this one is written stands', async () => {
       const { moveInstance } = await import('./habitInstanceActions')
       const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })

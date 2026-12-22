@@ -16,6 +16,7 @@ import { habitCheckDay } from './habitDay'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { withSlotLock } from './slotLock'
+import { hlcSeed } from './hlc'
 
 type Opts = { today?: string; now?: number }
 
@@ -168,9 +169,14 @@ async function freshPending(seriesId: string, today: string, time: string) {
 async function unslotChanges(today: string, id: string, to: string) {
   // A drop that stays inside a slot's time keeps it there; one outside it leaves.
   const at = minutesOf(to)
-  return (await db.slots.where('date').equals(today).toArray())
+  const leave = (await db.slots.where('date').equals(today).toArray())
     .filter((x) => !x.deleted_at && (x.task_ids ?? []).includes(id) && !(minutesOf(x.start) <= at && at < minutesOf(x.start) + (x.minutes ?? 0)))
-    .map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((y) => y !== id) } }))
+  // Stamped after the lists and the instance stored now, whatever this tab's clock has seen: another tab's
+  // newer order never outranks the removal, nor a newer record the move.
+  for (const x of leave) hlcSeed(x._clock?.task_ids?.ts ?? 0)
+  const rec = await db.habitInstances.get(id)
+  for (const f of ['moved_to', 'outcome', 'deleted_at'] as const) hlcSeed(rec?._clock?.[f]?.ts ?? 0)
+  return leave.map((x) => ({ entity: 'slot' as const, entityId: x.id, patch: { task_ids: x.task_ids.filter((y) => y !== id) } }))
 }
 
 /**

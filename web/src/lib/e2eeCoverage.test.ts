@@ -265,6 +265,24 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_COVERAGE])
   })
 
+  it("the migration's rewrite of a note stamped ahead of this tab's clock still wins on the server", async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    await mutate('slot', 's22', { title: 'Admin', created_at: 1, deleted_at: null })
+    await syncNow()
+    const ahead = Date.now() + 60_000
+    await db.slots.update('s22', { note: 'Pay the rent', _clock: { ...(await db.slots.get('s22'))!._clock, note: { ts: ahead, device: 'other' } } } as never)
+    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    const mark = server.calls.length
+    await syncNow()
+    await syncNow()
+    const sent = server.calls.slice(mark).flatMap((c) => c.ops).filter((o) => o.entity === 'slot' && o.entityId === 's22' && o.field === 'note')
+    expect(sent.length).toBe(1)
+    expect(isEnvelope(sent[0].value)).toBe(true)
+    // It outranks the plaintext the server holds: the winner is the sealed note.
+    expect(sent[0].ts).toBeGreaterThan(ahead)
+  })
+
   it('a newer plaintext note over one that was unreadable, its old unreadable mark left behind, is still encrypted', async () => {
     await on('A')
     await enableEncryption(PASS, FAST)
@@ -492,6 +510,18 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(got.ops.find((o) => o.field === 'note')?.value).toBe('Ring the solicitor')
   })
 
+  it("a re-seed an older app queued with a sealed note this key does not open goes out as that same envelope", async () => {
+    await on('legacy-foreign')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const { prepareOutgoing } = await import('./e2eeSync')
+    const foreign = await encryptValue(key, 'slot', 'elsewhere', 'note', 'Elsewhere') // sealed for another row: this key never opens it here
+    const ts = Date.now() - 1000
+    await db.slots.put({ id: 's21', title: 'Admin', note: foreign, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'other' } } } as never)
+    const [sent] = await prepareOutgoing([{ id: 'op-s21', entity: 'slot', entityId: 's21', field: 'note', value: foreign, ts, device: 'other' }])
+    expect(sent.value).toBe(foreign)
+  })
+
   it("a re-seed an older app queued with a cached sealed note before the upgrade goes out as that ciphertext, and another device reads the note", async () => {
     await on('queued-reseed')
     await enableEncryption(PASS, FAST)
@@ -616,7 +646,7 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     const pasted = await encryptValue(key, 'slot', 's10', 'note', 'Pasted')
     await db.slots.put({ id: 's10', title: 'Admin', note: pasted, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: me } } } as never)
     // From elsewhere, and not opened by this key.
-    const other = (await encryptValue(key, 'slot', 's11', 'note', 'Other')).replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))
+    const other = await encryptValue(key, 'slot', 'elsewhere', 'note', 'Other') // sealed for another row: never opened as s11's
     await db.slots.put({ id: 's11', title: 'Admin', note: other, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: 'old' } } } as never)
     expect(await repairLateFields()).toBe(1)
     expect((await db.slots.get('s10'))!.note).toBe(pasted)
@@ -641,8 +671,8 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     const kept = { wire: { note: 'x' }, raw: { note: sealed }, at: { note: `${ts}:other` } }
     await db.slots.put({ id: 's19', title: 'Admin', note: '[Cannot decrypt]', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'other' } }, _e2ee: kept } as never)
     // Another envelope retained since (a newer value from sync): never replaced by this one's text.
-    const other = await encryptValue(key, 'slot', 's20', 'note', 'Old')
-    await db.slots.put({ id: 's20', title: 'Admin', note: '[Cannot decrypt]', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'other' } }, _e2ee: { ...kept, raw: { note: other.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) } } } as never)
+    const other = await encryptValue(key, 'slot', 'elsewhere', 'note', 'Old') // sealed for another row
+    await db.slots.put({ id: 's20', title: 'Admin', note: '[Cannot decrypt]', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'other' } }, _e2ee: { ...kept, raw: { note: other } } } as never)
     await repairLateFields()
     const s19 = (await db.slots.get('s19'))!
     expect(s19.note).toBe('Book the dentist')
