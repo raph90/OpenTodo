@@ -9,9 +9,9 @@ order: 54
 ---
 # Activities
 
-<picture><source srcset="images/activities-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/activities-light.webp" alt="The Activities tab: Chocolate, Takeaway, Coffee and Saved, each with what it moves and today's amount, then today's and yesterday's totals."></picture>
+<picture><source srcset="images/activities-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/activities-light.webp" alt="The Activities tab: a table of Chocolate, Takeaway, Coffee and Saved with today's, this week's and this month's amounts, a trend and what each moves, then today's and yesterday's totals."></picture>
 
-Log an activity whenever it happens. Unlike a [habit](habits.md), it has no schedule or streak. Open **Habits → Activities**.
+Log an activity whenever it happens. Unlike a [habit](habits.md), it has no schedule or streak. Open **Habits → Activities**: a table of amounts today, this week and this month.
 
 ## Make one
 

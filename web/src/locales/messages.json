@@ -985,6 +985,7 @@
     "web/src/app/TaskListView.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/bulk/useBulkList.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/phone/screens/PhoneList.tsx"
   ],
   "Actions for reminder {name}": [
@@ -1074,6 +1075,7 @@
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/WorkspaceControl.tsx",
     "web/src/app/assistant/blocks/ActivityBlock.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
@@ -6641,6 +6643,7 @@
   ],
   "Effects": [
     "web/src/app/goals/StatPage.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/EffectsLine.tsx",
     "web/src/app/task-detail/Facets.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",
@@ -10287,6 +10290,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/notes/NoteBulkActions.tsx",
     "web/src/app/notes/NoteEditor.tsx",
     "web/src/app/palette/entries.ts",
@@ -10470,6 +10474,9 @@
   ],
   "Last year": [
     "web/src/app/review/StatsView.tsx"
+  ],
+  "Last {n} weeks: {totals}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Late": [
     "web/src/app/ProjectsTable.tsx",
@@ -11658,6 +11665,7 @@
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/habits/activities/ActivityMaps.tsx",
     "web/src/app/review/YearOfNotes.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
@@ -23197,6 +23205,9 @@
   "Trello board (JSON)": [
     "web/src/app/ImportScreen.tsx"
   ],
+  "Trend": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Try again": [
     "web/src/app/EmailScreens.tsx",
     "web/src/app/TwoFactorPanel.tsx",
@@ -24474,6 +24485,7 @@
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
     "web/src/app/themes/ThemePreview.tsx",
     "web/src/lib/shortcuts.ts"

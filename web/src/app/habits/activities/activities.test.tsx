@@ -15,7 +15,7 @@ import { loadHelp } from '../../../lib/help'
 import { useHelpRequest } from '../../../lib/helpRequest'
 import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
 import { createLabel } from '../../../lib/labels'
-import { createTask, resetDeviceId } from '../../../lib/ops'
+import { createTask, mutate, resetDeviceId } from '../../../lib/ops'
 import { addStatEffect, addStatHold, createStat, deleteStat } from '../../../lib/statActions'
 import type { User } from '../../../lib/types'
 import { click, key, render, type, waitFor } from '../../../ui/test-utils'
@@ -551,4 +551,49 @@ it('stops only the deleted activity’s own timer and keeps the time', async () 
   expect((await db.timeEntries.get(entry))?.ended_at).toBeNull()
   await deleteActivity({ id: run, title: 'Run' })
   expect(await db.timeEntries.get(entry)).toMatchObject({ ended_at: Date.now(), deleted_at: null })
+})
+
+it('lists activities as a table: today, this week, this month, trend, labels and effects, then + (activities-table)', async () => {
+  const sport = await createLabel({ name: 'Sport' })
+  const run = await createActivity({ title: 'Run', serving: 1, unit: 'km', labels: [sport] })
+  for (const [date, n] of [[today, 2], ['2026-12-14', 3], ['2026-12-02', 4], ['2026-11-20', 5]] as const) await logActivity(run, { add: n }, { date, today })
+  const r = await render(<HabitsScreen tab="activities" />)
+  const row = () => q(`[data-activity-row="${run}"]`)
+  await waitFor(() => row()?.querySelector('[data-activity-today]')?.textContent === '2 km', 'today')
+  expect(row()!.tagName).toBe('TR')
+  expect(row()!.querySelector('[data-activity-week]')!.textContent).toBe('5 km')
+  expect(row()!.querySelector('[data-activity-month]')!.textContent).toBe('9 km')
+  expect(row()!.querySelector('[data-activity-trend] [data-sparkline]')).not.toBeNull()
+  expect(row()!.querySelector('[data-label-chips]')!.textContent).toContain('Sport')
+  const heads = [...document.querySelectorAll('[data-activities-table] thead th')].map((th) => th.textContent)
+  expect(heads).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+  // The + is the row's last control, and the name opens the activity.
+  const buttons = [...row()!.querySelectorAll('button')]
+  expect(buttons.at(-1)!.hasAttribute('data-activity-log')).toBe(true)
+  await click(row()!.querySelector<HTMLElement>('[data-activity-open]')!)
+  expect(location.pathname).toBe(`/habits/activities/${run}`)
+  await r.unmount()
+})
+
+it("a table row shows labels from any workspace, reads its trend, and keeps the name's room (activities-table)", async () => {
+  await db.workspaces.bulkPut(['personal', 'other'].map((id) => ({
+    id, name: id, icon: '', color: '', default: id === 'personal', role: 'owner' as const, ownerId: 'u1',
+  })))
+  const trail = 'trail-label'
+  await mutate('label', trail, { name: 'Trail', workspace_id: 'other' })
+  const run = await createActivity({ title: 'Run', serving: 1, unit: 'km', labels: [trail] })
+  await logActivity(run, { add: 2 }, { date: today, today })
+  const r = await render(<HabitsScreen tab="activities" />)
+  const row = () => q(`[data-activity-row="${run}"]`)
+  await waitFor(() => row()?.querySelector('[data-activity-today]')?.textContent === '2 km', 'the row')
+  // The label lives in another workspace: still shown.
+  await waitFor(() => !!row()!.querySelector('[data-label-chips]')?.textContent?.includes('Trail'), 'the label')
+  // The sparkline is decorative; its weekly totals are read out.
+  expect(row()!.querySelector('[data-activity-trend] .sr-only')!.textContent).toBe('Last 8 weeks: 0 km, 0 km, 0 km, 0 km, 0 km, 0 km, 0 km, 2 km')
+  // Fixed columns stay within 48rem, so the name keeps 12rem where effects first show (60rem).
+  const rem = [...document.querySelectorAll('[data-activities-table] thead th')]
+    .map((th) => Number(/w-\[([\d.]+)rem\]/.exec(th.className)?.[1] ?? 0)).reduce((a, b) => a + b, 0)
+  expect(rem).toBeLessThanOrEqual(48)
+  expect(document.querySelector('[data-activities-table] thead th:nth-child(7)')!.className).toContain('@min-[60rem]/activities:table-cell')
+  await r.unmount()
 })
