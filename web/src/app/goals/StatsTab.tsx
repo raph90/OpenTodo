@@ -98,7 +98,8 @@ function hierarchy(stats: readonly StatView[], sortByScore: boolean) {
     }
   }
   if (sortByScore) {
-    roots.sort((a, b) => Number(b.stat.kind === 'composite') - Number(a.stat.kind === 'composite') || byStatScore(a, b))
+    // Strictly by score: a composite takes its place among the rest (stat-score-sort).
+    roots.sort(byStatScore)
     for (const members of children.values()) members.sort(byStatScore)
   }
   return { roots, children }
