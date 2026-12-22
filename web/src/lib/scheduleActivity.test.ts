@@ -69,7 +69,7 @@ describe('scheduling an activity', () => {
     const walk = await createActivity({ title: 'Walk', serving: 1, unit: '' })
     const slot = await createSlot({ title: 'Outside', date: '2026-10-14', start: '07:00', minutes: 60 })
     // The calendar's view of the slot, read before the scheduling: it does not have the new task.
-    const view = { key: `slot:${slot.id}`, slot: (await db.slots.get(slot.id))!, start: 420, end: 480, open: [], done: [], estimate: 0, counted: 60, overfull: false, instanceIds: [], instances: { done: 0, total: 0 } }
+    const view = { key: `slot:${slot.id}`, slot: (await db.slots.get(slot.id))!, start: 420, end: 480, open: [], done: [], estimate: 0, counted: 60, overfull: false, instanceIds: [], instanceRecords: [], instances: { done: 0, total: 0 } }
     const [a] = (await Promise.all([scheduleActivity(walk, null, { slotId: slot.id }), moveSlot(view, '2026-10-15', 420)])) as [Scheduled, unknown]
     expect((await db.slots.get(slot.id))).toMatchObject({ date: '2026-10-15', task_ids: [a.id] })
     expect((await db.tasks.get(a.id))?.due).toEqual({ date: '2026-10-15' })
