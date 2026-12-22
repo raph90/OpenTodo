@@ -22,6 +22,8 @@ import { isZoned, zoneCity } from '../../lib/dates'
 import { ComboboxPanel, ErrorText, Icon, type IconName, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
 import { AssigneeEditor } from './AssigneeEditor'
 import { RotationLine } from './RotationLine'
+import { EffectsLine } from './EffectsLine'
+import { useTaskEffects } from './useTaskEffects'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { EstimateField } from '../EstimateField'
 import { LabelChip, LabelPicker } from '../LabelPicker'
@@ -60,6 +62,8 @@ export interface PropertiesProps {
   task: Task
   userId?: string
   readOnly: boolean
+  /** Effects as text though the fields are editable: under This and following, whose first edit splits the series (fork: task-effects). */
+  effectsLocked?: boolean
   projects: Project[]
   labelMap: Map<string, Label>
   /** The live parent task, when the task has one. */
@@ -150,6 +154,8 @@ export function usePartEditor(m: PropertiesModel, task: Task) {
     }
     // Tracked time opens Time entries (task-panel-timeline D5).
     if (id === 'tracked') { showTaskDialog(task.id, 'time'); return }
+    // What completing it moves opens the Effects dialog (fork: task-effects).
+    if (id === 'effects' || id.startsWith('effect:')) { showTaskDialog(task.id, 'effects'); return }
     // A second activation of the open part closes its editor (task-panel-polish "Popover triggers toggle").
     if (ed.editing === id) { close(); return }
     if (ed.editing) setEditing(ed.editing, false)
@@ -184,9 +190,10 @@ export function Facets(props: PropertiesProps) {
       {line('how', 'flag', t('How'), facets.how)}
       {facets.labels.length > 0 && line('labels', 'tag', t('Labels'), facets.labels)}
       {facets.who.length > 0 && line('who', 'users', t('Who'), facets.who)}
+      <EffectsLine task={task} readOnly={readOnly || !!props.effectsLocked} />
       <RotationLine task={task} userId={userId} />
       <LocationPreview shown={shownLocation} />
-      {!readOnly && <AddMenu task={task} userId={userId} m={m} />}
+      {!readOnly && <AddMenu task={task} userId={userId} m={m} effectsLocked={!!props.effectsLocked} />}
       {!readOnly && pe.open && (
         <PartEditor id={pe.open} props={props} m={m} anchor={pe.anchor} segment={pe.segment} onSegment={pe.setSegment} onClose={pe.close} />
       )}
@@ -306,13 +313,15 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
 }
 
 /** The Add menu (task-panel-facets D5): what is not set, grouped by facet, then Attach. */
-function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: PropertiesModel }) {
+function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: string; m: PropertiesModel; effectsLocked: boolean }) {
   const { solo, offerSection, editing: ed } = m
   // Energy is offered only while the account has Energy levels on (task-energy D3).
   const energyOn = energyLevelsOn(useUserPrefsRow())
   // A location is offered only while the current workspace has Locations on (workspace-feature-switches D4).
   const locationsOn = useFeature('locations')
-  type Offer = { id: Optional; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
+  // What completing it moves (fork: task-effects): an activity while Habits is on, a stat while Goals is on.
+  const fx = useTaskEffects(task)
+  type Offer = { id: Optional | 'activity' | 'stat'; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
   const groups: { title: string; offers: Offer[] }[] = [
     { title: t('Where'), offers: [
       { id: 'section', label: t('Section'), icon: 'kanban', when: offerSection },
@@ -335,8 +344,9 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
       { id: 'assignee', label: solo ? t('Show in Assigned to me') : t('Assignee'), icon: 'user-check', shortcut: solo ? undefined : keysOf('list.assign'), when: !!userId, run: solo && userId ? () => act(assigneeWithUndo(task.id, userId)) : undefined },
       { id: 'blocked-by', label: t('Blocked by'), icon: 'lock', shortcut: keysOf('list.blocked-by') },
     ] },
+    { title: t('Effects'), offers: (effectsLocked ? [] : fx.offers).map((o) => ({ ...o, id: o.id as 'activity' | 'stat', run: fx.open })) },
   ]
-  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && !ed.visible(o.id)) })).filter((g) => g.offers.length > 0)
+  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && !(OPTIONAL.has(o.id) && ed.visible(o.id as Optional))) })).filter((g) => g.offers.length > 0)
   return (
     <div className="ps-7" data-add-property>
       <Menu kind="menu" label={t('Add a property')} title={t('Add')} width="sm:w-64" align="start"
@@ -344,7 +354,7 @@ function AddMenu({ task, userId, m }: { task: Task; userId?: string; m: Properti
         triggerClassName="inline-flex min-h-8 items-center rounded-control px-1 text-muted pointer-coarse:min-h-11 hover:bg-sunken hover:text-default dark:hover:bg-raised">
         {shown.map((g) => (
           <MenuGroup key={g.title} label={g.title}>
-            {g.offers.map((o) => <MenuItem key={o.id} label={o.label} icon={o.icon} shortcut={o.shortcut} onSelect={() => (o.run ? o.run() : ed.reveal(o.id))} />)}
+            {g.offers.map((o) => <MenuItem key={o.id} label={o.label} icon={o.icon} shortcut={o.shortcut} onSelect={() => (o.run ? o.run() : ed.reveal(o.id as Optional))} />)}
           </MenuGroup>
         ))}
         {shown.length > 0 && <MenuSeparator />}
