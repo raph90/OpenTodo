@@ -142,7 +142,7 @@ export function StatBreakdown({ view, stats, effects, sources, today, period }: 
               const open = list.find((w) => days(w).some((d) => acted(of({ start: d, end: d }))))?.start
               // A week shows when it moved or any of its days has a row, even if they cancel out.
               return list.filter((w) => moved(of(w)) || days(w).some((d) => acted(of({ start: d, end: d }))))
-                .map((w) => <WeekGroup key={w.start} range={w} today={today} b={of(w)} openAtFirst={w.start === open}>{days(w).map(day)}</WeekGroup>)
+                .map((w) => <WeekGroup key={w.start} range={w} today={today} value={shown(w)} openAtFirst={w.start === open}>{days(w).map(day)}</WeekGroup>)
             })()}
             <ul className="divide-y divide-soft text-body">
               <FadingRow b={b} value={Math.round(b.change) - shown(range)} />
@@ -214,8 +214,11 @@ function DayGroup({ date, today, b, name }: { date: string; today: string; b: Pe
   )
 }
 
-/** One week of a month, folded to its name and change; the latest opens at first. */
-function WeekGroup({ range, today, b, openAtFirst, children }: { range: PeriodRange; today: string; b: PeriodBreakdown; openAtFirst: boolean; children: ReactNode }) {
+/**
+ * One week of a month, folded to its name and the sum of the rows it opens to (stat-week-sum): its
+ * drift is in the period's Fading, so the weeks and Fading add up to the change. The latest opens at first.
+ */
+function WeekGroup({ range, today, value, openAtFirst, children }: { range: PeriodRange; today: string; value: number; openAtFirst: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(openAtFirst)
   const current = range.start <= today && today <= range.end
   const title = current ? t('This week') : t('Week of {date}', { date: formatShort(range.start) })
@@ -225,7 +228,7 @@ function WeekGroup({ range, today, b, openAtFirst, children }: { range: PeriodRa
         className="flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-start text-body font-medium text-default hover:bg-hover">
         <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="text-muted" />
         <span className="min-w-0 flex-1">{title}</span>
-        {Math.round(b.change) !== 0 && <span className={`shrink-0 tabular-nums ${tone(b.change)}`}>{signed(b.change)}</span>}
+        {value !== 0 && <span className={`shrink-0 tabular-nums ${tone(value)}`}>{signed(value)}</span>}
       </button>
       {open && <div className="pb-2 ps-4">{children}</div>}
     </section>
