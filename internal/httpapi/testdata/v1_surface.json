@@ -12512,6 +12512,15 @@
         "workspace_id": "nullable_string"
       }
     },
+    "POST /api/v1/projects/{id}/dates-check": {
+      "policy": "signed-in",
+      "response": {
+        "problem": "any"
+      },
+      "statuses": [
+        "200"
+      ]
+    },
     "POST /api/v1/projects/{id}/grants": {
       "policy": "signed-in.full-tokens",
       "request": {

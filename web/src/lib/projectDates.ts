@@ -6,7 +6,10 @@
 import { db } from './db'
 import { formatDateRange, formatShort } from './dates'
 import { t } from './i18n'
-import { getDeviceId, mutate, mutationTables } from './ops'
+import { request } from './api'
+import { membershipMap } from './sharing'
+import { withProjectDatesLock } from './projectDatesLock'
+import { apply, type UndoableResult } from './undoActions'
 import type { Project } from './types'
 
 export interface ProjectDates { start: string; deadline: string }
@@ -43,19 +46,54 @@ export function datesClash(p: Project, all: readonly Project[]): boolean {
   return !!parent && !inside(datesOf(p), datesOf(parent))
 }
 
-/** Sets a project's dates, or throws with the reason when the rule refuses them. */
-export async function setProjectDates(id: string, dates: ProjectDates): Promise<void> {
-  // The read, the check and the write are one transaction, so two tabs saving a parent and its
-  // sub-project at once cannot each pass against the other's old dates (PR #159 review).
-  await getDeviceId()
-  await db.transaction('rw', mutationTables(), async () => {
+/**
+ * The server's check against the relatives this device does not hold (a private sub-project of a
+ * shared parent, a parent the person cannot open: PR #162 review): the rule's message, or null when
+ * the dates fit, the device is offline or the server cannot say (sync then keeps and flags a clash).
+ */
+async function serverProblem(id: string, dates: ProjectDates): Promise<string | null> {
+  try {
+    const r = await request<{ problem: string | null }>('POST', `/api/v1/projects/${encodeURIComponent(id)}/dates-check`,
+      { start_date: dates.start || null, deadline: dates.deadline || null })
+    return r.problem ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Whether the project or one of its ancestors is shared: only then can a relative be hidden from this device. */
+async function sharedAround(id: string): Promise<boolean> {
+  const members = await membershipMap()
+  const seen = new Set<string>()
+  for (let at: string | null | undefined = id; at && !seen.has(at); at = (await db.projects.get(at))?.parent_id) {
+    if (members.has(at)) return true
+    seen.add(at)
+  }
+  return false
+}
+
+/**
+ * Sets a project's dates as one step of undo history, or throws with the reason when the rule
+ * refuses them. Only a date that changes is written, so a deadline edit never restamps the start
+ * another device may have changed (PR #162 review). The read, the check and the write hold the
+ * project-dates lock, so two saves at once cannot each pass against the other's old dates.
+ */
+export async function setProjectDates(id: string, dates: ProjectDates): Promise<UndoableResult> {
+  const remote = (await sharedAround(id)) ? await serverProblem(id, dates) : null
+  if (remote) throw new Error(remote)
+  return withProjectDatesLock(async () => {
     const all = (await db.projects.toArray()).filter((p) => !p.deleted_at)
     const p = all.find((x) => x.id === id)
-    if (!p) return
+    if (!p) return { entry: null, label: '' }
     const parent = p.parent_id ? all.find((x) => x.id === p.parent_id) : undefined
     const children = all.filter((c) => c.parent_id === id).map((c) => ({ name: c.name, dates: datesOf(c) }))
     const problem = datesProblem(dates, parent ? datesOf(parent) : null, children)
     if (problem) throw new Error(problem)
-    await mutate('project', id, { start_date: dates.start || null, deadline: dates.deadline || null })
+    const before = datesOf(p)
+    const patch: Record<string, string | null> = {}
+    if (dates.start !== before.start) patch.start_date = dates.start || null
+    if (dates.deadline !== before.deadline) patch.deadline = dates.deadline || null
+    if (!Object.keys(patch).length) return { entry: null, label: '' }
+    return apply([{ entity: 'project', entityId: id, patch }], t('Dates of {name}', { name: p.name }))
   })
 }

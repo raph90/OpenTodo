@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { t } from '../lib/i18n'
 import { datesOf, setProjectDates } from '../lib/projectDates'
 import type { Project } from '../lib/types'
+import { showUndoToast } from './bulk/toastStore'
 import { Button, Dialog, DialogFooter, Field, Input } from '../ui'
 
 export function ProjectDatesDialog({ project, onClose }: { project: Project; onClose: () => void }) {
@@ -12,8 +13,9 @@ export function ProjectDatesDialog({ project, onClose }: { project: Project; onC
   async function submit(e: FormEvent) {
     e.preventDefault()
     try {
-      await setProjectDates(project.id, dates)
+      const r = await setProjectDates(project.id, dates)
       onClose()
+      if (r.entry) showUndoToast(r.label, r.entry.id)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }

@@ -5355,7 +5355,8 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Dates of {name}": [
-    "web/src/app/ProjectDatesDialog.tsx"
+    "web/src/app/ProjectDatesDialog.tsx",
+    "web/src/lib/projectDates.ts"
   ],
   "Dates…": [
     "web/src/app/menus/projectMenu.tsx"

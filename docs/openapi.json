@@ -34093,6 +34093,62 @@
         "x-opentodo-policy": "signed-in.full-tokens"
       }
     },
+    "/api/v1/projects/{id}/dates-check": {
+      "post": {
+        "description": "same shape for projects, see [Project fields](https://open-todo.app/docs/api/#project-fields)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postProjectsByIdDatesCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "problem": "example"
+                },
+                "schema": {
+                  "properties": {
+                    "problem": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "problem"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Project dates check",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
     "/api/v1/projects/{id}/forms": {
       "get": {
         "description": "`{forms}`: the desk's live forms in their order, read-only (forms are written as ops)",

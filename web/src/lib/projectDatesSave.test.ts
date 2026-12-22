@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { mockFetch } from '../ui/test-utils'
 import { db, useDatabase } from './db'
 import { createProject, resetDeviceId } from './ops'
+import { undoBatch } from './undo'
 import { datesOf, inside, setProjectDates } from './projectDates'
 
 // Saving project dates on the device (OpenSpec change project-dates; PR #159 review): the
@@ -26,4 +28,34 @@ it('a parent and its sub-project saved at once cannot both pass against the old 
   expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1)
   const [p, c] = await Promise.all([db.projects.get(parent), db.projects.get(child)])
   expect(inside(datesOf(c!), datesOf(p!))).toBe(true)
+})
+
+it('writes only the date that changes, as one step of undo history (PR #162 review)', async () => {
+  const p = await createProject({ name: 'Launch' })
+  await setProjectDates(p, { start: '2027-01-01', deadline: '2027-03-31' })
+  const ops = async () => (await db.outbox.toArray()).filter((o) => o.entityId === p).map((o) => o.field)
+  const before = (await ops()).length
+  const r = await setProjectDates(p, { start: '2027-01-01', deadline: '2027-04-30' })
+  expect((await ops()).slice(before)).toEqual(['deadline'])
+  expect(r.entry).not.toBeNull()
+  await undoBatch(r.entry!.id)
+  expect((await db.projects.get(p))!.deadline).toBe('2027-03-31')
+})
+
+it("a shared project asks the server, which sees sub-projects this device does not hold (PR #162 review)", async () => {
+  const p = await createProject({ name: 'Launch' })
+  await db.memberships.put({ projectId: p, role: 'admin', ownerId: 'someone', members: [] })
+  const asked: string[] = []
+  mockFetch((method, path, init) => {
+    if (method !== 'POST' || !path.endsWith('/dates-check')) return undefined
+    asked.push(String(init?.body))
+    return { problem: 'The dates must hold the sub-project another person keeps.' }
+  })
+  try {
+    await expect(setProjectDates(p, { start: '', deadline: '2027-03-31' })).rejects.toThrow('another person keeps')
+    expect(asked).toEqual([JSON.stringify({ start_date: null, deadline: '2027-03-31' })])
+    expect((await db.projects.get(p))!.deadline ?? null).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
