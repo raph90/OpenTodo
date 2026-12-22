@@ -440,7 +440,7 @@ Each part SHALL name its action, how many times it happened (when more than once
 - in the assistant's summary;
 - in `ot stats <name>`.
 
-On a stat's page, Day, Week or Month and the arrows SHALL sit above the chart and choose one calendar period for the page (a week by default), with weeks starting on the preferred first day of the week. The chart SHALL span that period up to today at most: the week, the month, or for a day the seven days up to it. An effort or measured stat's breakdown SHALL cover that period; a composite's page SHALL show no breakdown. The change SHALL run from the end of the day before the period to the end of its last day, or today when the period holds today. For a day the page SHALL list one row per part with its points, largest first, then the drift as Fading and the change. For a week it SHALL list the days, newest first, each with its parts, leaving out a day where nothing was done; for a month, the weeks, newest first, each folded to its name and change except the latest, opening to its days; then the period's Fading and change. A part from a habit, label or project SHALL say what earned it (done, tiny, failed, late). On a wide screen the breakdown SHALL be no wider than a reading column. Arrows SHALL step to the previous and next period, never past the current one or before the stat's first day.
+On a stat's page, Day, Week or Month and the arrows SHALL sit above the chart and choose one calendar period for the page (a week by default), with weeks starting on the preferred first day of the week. The chart SHALL span that period up to today at most: the week, the month, or for a day the seven days up to it. An effort or measured stat's breakdown SHALL cover that period; a composite's page SHALL show no breakdown. The change SHALL run from the end of the day before the period to the end of its last day, or today when the period holds today. For a day the page SHALL list one row per part with its points, largest first, then the drift as Fading and the change. For a week it SHALL list the days, newest first, each with its parts, leaving out a day where nothing was done; for a month, the weeks, newest first, each folded to its name and the sum of the rows it opens to (its days' parts; the week's drift is not in it) except the latest, opening to its days; then the period's Fading and change, so the weeks and Fading add up to the change. A part from a habit, label or project SHALL say what earned it (done, tiny, failed, late). On a wide screen the breakdown SHALL be no wider than a reading column. Arrows SHALL step to the previous and next period, never past the current one or before the stat's first day.
 
 #### Scenario: Health this week
 - **WHEN** Health's members moved over the Stats tab's period by Pizza ×2 −6 Nutrition, Gym ×3 +9 Fitness and Sleep −4, and the owner opens Health's row on the Stats tab
@@ -464,7 +464,11 @@ On a stat's page, Day, Week or Month and the arrows SHALL sit above the chart an
 
 #### Scenario: A month by week
 - **WHEN** the owner chooses Month
-- **THEN** the latest week with points is open with its days and each earlier week shows only its name and change until opened
+- **THEN** the latest week with points is open with its days and each earlier week shows only its name and the sum of the rows it lists until opened
+
+#### Scenario: A week's figure is what it lists
+- **WHEN** a stat's month shows this week with two actions of +1 yesterday while the stat faded by 3 that week, and the week before with +22 of actions
+- **THEN** this week reads +2, the week before +22, Fading −3 and the change +21
 
 ### Requirement: Over time on the Stats tab
 The Stats tab SHALL show one chart of the levels of the stats the owner ticks, over the chosen period, above the rows and in the same scroller.
