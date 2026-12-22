@@ -625,6 +625,52 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('a row moved with Alt+Down keeps its title focused when the move drops focus to the page, so the next press acts on it', async () => {
+    const { id, ids } = await slot()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const first = qa('[data-slot-dialog-open]')[0]
+    first.focus()
+    await act(async () => {
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }))
+      first.blur() // a browser blurs the focused element when its row is moved in the DOM
+    })
+    await waitFor(() => order().join() === [ids[1], ids[0], ids[2]].join(), 'moved')
+    await waitFor(() => document.activeElement === q(`[data-slot-dialog-row="${ids[0]}"] [data-slot-dialog-open]`), 'its title focused again')
+    await r.unmount()
+  })
+
+  it("a link in the slot's task opens through the slot: one of its tasks is selected, anything else waits for the note to save", async () => {
+    const { id, ids } = await slot()
+    navigate({ view: 'day', date: DAY }, { replace: true })
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    await waitFor(() => order().length === 3, 'the dialog')
+    const { openRef } = await import('../RefChip')
+    await act(async () => { openRef('task', ids[1]) })
+    await waitFor(() => q(`[data-slot-dialog-row="${ids[1]}"] [data-slot-dialog-open]`)?.getAttribute('aria-current') === 'true', 'selected in the slot')
+    const note = q<HTMLTextAreaElement>('[data-slot-note]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Bring the folder')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const slots = await import('../../lib/slots')
+    const spy = vi.spyOn(slots, 'saveSlotNote').mockRejectedValue(new Error('Storage is full.'))
+    try {
+      await act(async () => { openRef('note', 'n1') })
+      await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
+      expect(currentRoute().view).toBe('day')
+      expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
+    } finally { spy.mockRestore() }
+    await act(async () => { openRef('note', 'n1') })
+    await waitFor(() => currentRoute().view === 'notes' && !q(`[data-slot-dialog="${id}"]`), 'opened once saved')
+    expect((await db.slots.get(id))!.note).toBe('Bring the folder')
+    await r.unmount()
+  })
+
   it('a newer synced note replaces the saved copy shown', async () => {
     const { id } = await slot()
     const r = await render(<CalendarView mode="day" date={DAY} />)
@@ -763,6 +809,7 @@ describe('a slot opened whole', () => {
     const t1 = await createTask({ title: 'Water the plants', due: { date: DAY }, recurrence: 'every week' })
     const ops = await import('../../lib/ops')
     const { titleUndoable, recurrenceUndoable } = await import('../../lib/undoActions')
+    const { applyTitleEdit } = await import('../titleEdit')
     const split = vi.fn(async () => t1)
     const stop = ops.redirectNextEdit(t1, split)
     const committed = vi.fn()
@@ -776,6 +823,14 @@ describe('a slot opened whole', () => {
         expect(split).not.toHaveBeenCalled()
         expect(committed).not.toHaveBeenCalled()
       }
+      // A repeat rule typed in the title reaches setRecurrence after the title is written.
+      const task = (await db.tasks.get(t1))!
+      const release = ops.holdPanelEditScopes()
+      const p = applyTitleEdit(task, { patch: { title: 'Water the palms', recurrence: 'every 3 weeks' }, labels: [], reminders: [], links: [] } as never, [])
+      release()
+      await p
+      expect(split).not.toHaveBeenCalled()
+      expect(committed).not.toHaveBeenCalled()
       expect((await db.tasks.get(t1))!.title).toBe('Water the palms')
     } finally { stop(); ops.setPastScope(null) }
   })

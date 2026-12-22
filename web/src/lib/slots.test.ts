@@ -396,6 +396,38 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect((await db.slots.get(sid))!.task_ids).toEqual([])
     })
 
+    it('a move that takes an instance out while an add to the slot is under way: the add never puts it back', async () => {
+      const { moveInstance } = await import('./habitInstanceActions')
+      const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
+      await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      const id = instanceId(h, WED, '09:00')
+      await addInstanceToSlot(sid, h, '09:00')
+      const c = await createTask({ title: 'C', due: { date: WED } })
+      const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      const sharing = await import('./sharing')
+      const real = sharing.membershipMap
+      let move: Promise<unknown> = Promise.resolve()
+      const lock = await import('./slotLock')
+      const realLock = lock.withSlotLock
+      let lockAsked = () => {}
+      const lockSpy = vi.spyOn(lock, 'withSlotLock').mockImplementation((task) => { const p = realLock(task); lockAsked(); return p })
+      const spy = vi.spyOn(sharing, 'membershipMap').mockImplementationOnce(async () => {
+        // Either it waits for the slot lock the add holds, or (without one) it runs to the end.
+        const asked = new Promise<void>((res) => { lockAsked = res })
+        move = moveInstance(h, '09:00', '10:00', o)
+        await Promise.race([move, asked])
+        return real()
+      })
+      try {
+        await addTaskToSlot(sid, c)
+        await move
+      } finally { spy.mockRestore(); lockSpy.mockRestore() }
+      const ids = (await db.slots.get(sid))!.task_ids!
+      expect(ids).not.toContain(id)
+      expect(ids).toContain(c)
+    })
+
     it('a move from another device that lands before this one is written stands', async () => {
       const { moveInstance } = await import('./habitInstanceActions')
       const h = await createTask({ title: 'Stretch', due: { date: WED, time: '09:00' }, recurrence: 'every day' })
@@ -404,10 +436,14 @@ describe('habit instances in a slot (habit-times D4)', () => {
       const id = instanceId(h, WED, '09:00')
       await addInstanceToSlot(sid, h, '09:00')
       const o = { today: WED, now: Date.parse(`${WED}T08:00:00Z`) }
+      // The other device's move, as sync writes it: the record, not through this device's slot lock.
+      await moveInstance(h, '09:00', '16:15', o)
+      const synced = (await db.habitInstances.where('series_id').equals(h).toArray()).find((x) => x.date === WED && x.time === '09:00')!
+      await db.habitInstances.update(synced.id, { moved_to: null })
       const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>
       let once = true
       const spy = vi.spyOn(db, 'transaction').mockImplementation((async (...a: unknown[]) => {
-        if (once) { once = false; spy.mockRestore(); await moveInstance(h, '09:00', '16:15', o) }
+        if (once) { once = false; spy.mockRestore(); await db.habitInstances.put(synced) }
         return real(...a)
       }) as never)
       try { expect(await moveInstance(h, '09:00', '11:00', o)).toBeNull() } finally { spy.mockRestore() }
@@ -522,5 +558,47 @@ describe('dropInSlot (fork: slot-dialog)', () => {
     expect((await db.slots.get(id))?.task_ids).toEqual(['b', 'hidden', 'a', 'new'])
     await dropInSlot(id, 'a', 'b', false, ['a', 'b'])
     expect((await db.slots.get(id))?.task_ids).toEqual(['a', 'hidden', 'b', 'new'])
+  })
+
+  it("a note saved after another tab's later-stamped save still lands, stamped after it", async () => {
+    const { createSlot, saveSlotNote } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const later = Date.now() + 60_000
+    const row = (await db.slots.get(id))!
+    await db.slots.update(id, { note: 'From the other tab', _clock: { ...row._clock, note: { ts: later, device: 'other-tab' } } } as never)
+    const r = await saveSlotNote(id, 'Bring the folder')
+    expect((await db.slots.get(id))!.note).toBe('Bring the folder')
+    expect(r.clock!).toBeGreaterThan(later)
+  })
+
+  it('a reorder and an add at once both stand: neither writes back the list it read over the other', async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
+    const a = await createTask({ title: 'A', due: { date: '2026-10-14' } })
+    const b = await createTask({ title: 'B', due: { date: '2026-10-14' } })
+    const c = await createTask({ title: 'C', due: { date: '2026-10-14' } })
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [a, b] })
+    // The reorder starts while the add has read the list and has not written it yet.
+    const sharing = await import('./sharing')
+    const real = sharing.membershipMap
+    let drop: Promise<unknown> = Promise.resolve()
+    const lock = await import('./slotLock')
+      const realLock = lock.withSlotLock
+      let lockAsked = () => {}
+      const lockSpy = vi.spyOn(lock, 'withSlotLock').mockImplementation((task) => { const p = realLock(task); lockAsked(); return p })
+      const spy = vi.spyOn(sharing, 'membershipMap').mockImplementationOnce(async () => {
+      // Either it waits for the slot lock the add holds, or (without one) it runs to the end.
+      const asked = new Promise<void>((res) => { lockAsked = res })
+      drop = dropInSlot(id, b, a, false, [a, b])
+      await Promise.race([drop, asked])
+      return real()
+    })
+    try {
+      await addTaskToSlot(id, c)
+      await drop
+    } finally { spy.mockRestore(); lockSpy.mockRestore() }
+    const ids = (await db.slots.get(id))!.task_ids!
+    expect(ids.indexOf(b)).toBeLessThan(ids.indexOf(a))
+    expect(ids).toContain(c)
   })
 })

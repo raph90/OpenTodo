@@ -15,6 +15,7 @@ import { pieceFor } from './habits'
 import { habitCheckDay } from './habitDay'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
+import { withSlotLock } from './slotLock'
 
 type Opts = { today?: string; now?: number }
 
@@ -113,13 +114,13 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   if (target.at === to) {
     // Already at that time: dropped there out of a slot, it only leaves the slot (an undoable step).
     if (!separate) return null
-    return db.transaction('rw', db.tables, async () => {
+    return withSlotLock(() => db.transaction('rw', db.tables, async () => {
       // Read again under the lock: checked in or moved meanwhile (another device), it stays as it is.
       const f = await freshPending(seriesId, today, time)
       if (!f || f.target.at !== to) return null
       const unslot = await unslotChanges(today, f.target.id, to)
       return unslot.length ? applyChanges(unslot, t('Moved to {time}', { time: to })) : null
-    })
+    }))
   }
   if (!separate) {
     // One check-in, possibly several reminders. Move only this firing. The relative
@@ -142,13 +143,14 @@ export async function moveInstance(seriesId: string, time: string, to: string, o
   // The move, the slot edit and the Undo entry commit together; the phone's reminders are published
   // after (a native call inside would let the transaction commit before the Undo entry is written).
   // The instance is read again under the lock: checked in or moved meanwhile, nothing is written.
-  const out = await db.transaction('rw', db.tables, async () => {
+  // Under the slot lock as adds to a slot are: one that read the list before this removal never writes it back.
+  const out = await withSlotLock(() => db.transaction('rw', db.tables, async () => {
     const f = await freshPending(seriesId, today, time)
     // Moved meanwhile (another device): that newer time stands.
     if (!f || f.target.at !== target.at) return null
     const moved = [planInstance(f.target, seriesId, today, { moved_to: back ? null : to }, now), ...movedReminder(seriesId, today, f.target, back ? null : to, f.s.series, f.s.reminders, now)]
     return { moved, r: await applyChanges([...moved, ...await unslotChanges(today, f.target.id, to)], t('Moved to {time}', { time: to }), { publishLater: true }) }
-  })
+  }))
   if (!out) return null
   await refreshHabitReminders(out.moved)
   return out.r

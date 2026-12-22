@@ -5,6 +5,7 @@
 // ordinary field edits (D3, D5). No field is added to tasks: a slotted task is an
 // ordinary task due on the slot's day without a time.
 import { withSlotLock } from './slotLock'
+import { hlcSeed } from './hlc'
 import { useMemo } from 'react'
 import type { ProposedChange } from './assistantTypes'
 import type { SlotHabit } from './calendarDays'
@@ -312,11 +313,13 @@ export type SlotResult = { entry: AssistantUndo | null; label: string; error?: u
  */
 async function runFresh(slotId: string, compute: (slot: Slot) => SlotBatch | Promise<SlotBatch>): Promise<SlotResult> {
   await getDeviceId()
-  return db.transaction('rw', db.tables, async () => {
+  // Under the slot lock too: an add reads the list before its write, and would otherwise write back
+  // the order it read over this one (fork: slot-dialog).
+  return withSlotLock(() => db.transaction('rw', db.tables, async () => {
     const slot = await db.slots.get(slotId)
     if (!slot || slot.deleted_at) return { entry: null, label: '' }
     return run(await compute(slot))
-  })
+  }))
 }
 
 async function run(batch: SlotBatch): Promise<SlotResult> {
@@ -508,6 +511,8 @@ export function saveSlotNote(id: string, note: string): Promise<SlotResult & { c
     return db.transaction('rw', db.tables, async () => {
       const slot = await db.slots.get(id)
       if (!slot || slot.deleted_at) throw new Error(t('This slot is gone.'))
+      // Stamped after the note stored now: another tab's newer save or sync never outranks this one.
+      hlcSeed(slot._clock?.note?.ts ?? 0)
       const r = await editSlot(slot, { note })
       // The note's clock as stored: a later synced note reaches it or passes it.
       return { ...r, clock: (await db.slots.get(id))?._clock?.note?.ts }

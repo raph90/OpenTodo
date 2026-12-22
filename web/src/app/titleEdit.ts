@@ -6,7 +6,7 @@
 import { createLabel, LabelExistsError } from '../lib/labels'
 import { findLabel, type LabelRef } from '../lib/nlp'
 import { dueOnTaskDay, type EditPlan } from '../lib/nlp/edit'
-import { setRecurrence } from '../lib/ops'
+import { editScopesHeld, setRecurrence } from '../lib/ops'
 import type { Task } from '../lib/types'
 import { titleEditUndoable, titleUndoable } from '../lib/undoActions'
 import { showUndoToast } from './bulk/toastStore'
@@ -27,6 +27,8 @@ async function labelId(name: string, labels: readonly LabelRef[]): Promise<strin
 /** Applies a committed title edit; returns the task's id afterwards (a copy's after a move across scopes). */
 export async function applyTitleEdit(task: Task, plan: EditPlan, labels: readonly LabelRef[], projectName?: (id: string) => string): Promise<string> {
   const { project_id: projectId, recurrence, ...rest } = plan.patch
+  // The panel's scopes as they are now, before the first await: a slot dialog closing meanwhile never hands them to the repeat edit.
+  const heldScopes = editScopesHeld()
   let id = task.id
   if (projectId !== undefined && projectId !== (task.project_id ?? null)) {
     id = await moveWithUndo(task.id, projectId, projectId ? projectName?.(projectId) ?? t('the project') : t('Inbox'))
@@ -43,7 +45,7 @@ export async function applyTitleEdit(task: Task, plan: EditPlan, labels: readonl
     if (ids.length !== task.labels.length) patch.labels = ids
   }
   const r = await titleEditUndoable(id, patch, plan.reminders, plan.links)
-  if (recurrence) await setRecurrence(id, recurrence)
+  if (recurrence) await setRecurrence(id, recurrence, { heldScopes })
   if (r.entry) showUndoToast(r.label, r.entry.id)
   return id
 }

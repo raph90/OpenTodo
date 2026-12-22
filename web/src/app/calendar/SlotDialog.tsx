@@ -23,6 +23,8 @@ import { runSlot } from './slotActions'
 import { SlotHabitMenu } from './SlotHabitMenu'
 import { DetailScope } from '../task-detail/detailScope'
 import { setLeaveGuard } from '../router'
+import { setRefOpener } from '../RefChip'
+import { useRefocusMoved } from './slotDialogFocus'
 import { dispatchFor } from '../shortcuts/dispatch'
 
 const TaskDetail = lazy(() => import('../task-detail/TaskDetail').then((m) => ({ default: m.TaskDetail })))
@@ -150,8 +152,10 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // Keyboard moves queue as a task and a direction, each against the order the one before stored:
   // two quick Alt+Down presses move a task down two places.
   const steps = useRef<Promise<unknown>>(Promise.resolve())
+  const moving = useRefocusMoved(ids, view.slot.id)
   const step = (id: string, delta: -1 | 1) => {
     const shown = [...ids]
+    moving.current = id
     steps.current = steps.current.then(() => runSlot(stepInSlot(view.slot.id, id, delta, shown))).catch(() => undefined)
   }
   const rowKey = (e: KeyboardEvent, id: string) => {
@@ -176,6 +180,11 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   }
   // A related task outside the slot (a subtask, the parent) opens as the calendar opens tasks.
   const open = (id: string) => { if (ids.includes(id)) setShown(id); else close(() => onOpenTask(id)) }
+  // Links in the task's notes and comments (and its note editor) open through the slot: a task of
+  // its own is selected, anything else opens once the note is saved and the dialog closed.
+  const openVia = useRef(open)
+  openVia.current = open
+  useEffect(() => setRefOpener((kind, id, go) => (kind === 'task' ? openVia.current(id) : leaveVia.current(go))), [])
   return (
     <Dialog key={backKey} title={name} onClose={() => close()} size="xl" data-slot-dialog={view.slot.id}>
       {/* The calendar's own pointer and double-click handlers stay outside (the dialog is a portal of the slot). */}
