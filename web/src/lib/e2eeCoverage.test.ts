@@ -632,6 +632,25 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(sent.every((o) => o.value === other)).toBe(true)
   })
 
+  it('a note kept unreadable is read once a key that opens it is here, and only while its clock and envelope still hold', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const sealed = await encryptValue(key, 'slot', 's19', 'note', 'Book the dentist')
+    const ts = Date.now() - 1000
+    const kept = { wire: { note: 'x' }, raw: { note: sealed }, at: { note: `${ts}:other` } }
+    await db.slots.put({ id: 's19', title: 'Admin', note: '[Cannot decrypt]', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'other' } }, _e2ee: kept } as never)
+    // Another envelope retained since (a newer value from sync): never replaced by this one's text.
+    const other = await encryptValue(key, 'slot', 's20', 'note', 'Old')
+    await db.slots.put({ id: 's20', title: 'Admin', note: '[Cannot decrypt]', created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'other' } }, _e2ee: { ...kept, raw: { note: other.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) } } } as never)
+    await repairLateFields()
+    const s19 = (await db.slots.get('s19'))!
+    expect(s19.note).toBe('Book the dentist')
+    expect(s19._e2ee?.raw?.note).toBeUndefined()
+    expect(s19._e2ee?.wire?.note).toBe('c')
+    expect((await db.slots.get('s20'))!.note).toBe('[Cannot decrypt]')
+  })
+
   it('a decoded note whose text looks like an envelope is left alone by a second repair pass', async () => {
     await on('A')
     await enableEncryption(PASS, FAST)

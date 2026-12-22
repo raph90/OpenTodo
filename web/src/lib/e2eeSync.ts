@@ -661,10 +661,13 @@ export async function repairLateFields(): Promise<number> {
     const marked = (r: EntityRow) => { const e = r._e2ee as RowEncryption | undefined; const c = r._clock?.[field]; return !!e?.wire?.[field] && !!c && e.at?.[field] === `${c.ts}:${c.device}` }
     // Text typed on this device is the person's own, whatever it looks like: it takes the normal encryption path.
     const own = (r: EntityRow) => r._clock?.[field]?.device === me
-    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field]) && !marked(r as EntityRow) && !own(r as EntityRow)).toArray()
+    // Also one kept unreadable before (its ciphertext retained): this key may be the one that opens it now.
+    const kept = (r: EntityRow) => isEnvelope((r._e2ee as RowEncryption | undefined)?.raw?.[field])
+    const rows = await table.filter((r) => (isEnvelope((r as Record<string, unknown>)[field]) && !marked(r as EntityRow) && !own(r as EntityRow)) || kept(r as EntityRow)).toArray()
     for (const row of rows) {
       const r = row as EntityRow & Record<string, unknown>
-      const raw = r[field] as string
+      const retained = kept(r)
+      const raw = (retained ? (r._e2ee as RowEncryption).raw![field] : r[field]) as string
       const clock = r._clock?.[field]
       // Whether it authenticated, apart from its text: a note that reads "[Cannot decrypt]" is still a note.
       let value: unknown = null, read = false
@@ -676,10 +679,14 @@ export async function repairLateFields(): Promise<number> {
       // rewritten as text, until a key that opens it is here.
       // Written against the row as it is now: a newer value (or clock) in the meantime wins, and
       // only this field's encryption marks change.
+      // Kept unreadable and still not opened: nothing to change.
+      if (retained && !read) continue
       const wrote = await db.transaction('rw', table, async () => {
         const cur = (await table.get(r.id)) as (EntityRow & Record<string, unknown>) | undefined
         const now = cur?._clock?.[field]
-        if (!cur || cur[field] !== raw || now?.ts !== clock?.ts || now?.device !== clock?.device || marked(cur)) return false
+        if (!cur || now?.ts !== clock?.ts || now?.device !== clock?.device) return false
+        // The same clock, and still the same ciphertext (retained, or the value the row holds).
+        if (retained ? (cur._e2ee as RowEncryption | undefined)?.raw?.[field] !== raw : cur[field] !== raw || marked(cur)) return false
         const enc = (cur._e2ee ?? {}) as RowEncryption
         const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
         if (isV2(raw)) v2[field] = true
