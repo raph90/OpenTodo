@@ -9,7 +9,8 @@ import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
 import { Button, EmptyState, Icon, IconButton, Input, LabelChips, ListGroupHeader, match } from '../../../ui'
-import { addDaysISO, daysBetweenISO, weekStartOf } from '../../../lib/dates'
+import { weekStartOf } from '../../../lib/dates'
+import { activityTotals, TREND_WEEKS } from '../../../lib/activityTotals'
 import { Sparkline } from '../../Sparkline'
 import { composing } from '../../../lib/composeKey'
 import { categoryOptions } from '../../CategoryMenu'
@@ -43,31 +44,13 @@ const COL = {
   labels: 'hidden @min-[48rem]/activities:table-cell',
   effects: 'hidden @min-[60rem]/activities:table-cell',
 } as const
-const TREND_WEEKS = 8
-
-/** The activity's totals for today, this week and this month, and its last weeks oldest first. */
-function counts(totals: ReadonlyMap<string, number>, today: string) {
-  const week = weekStartOf(today), month = `${today.slice(0, 7)}-01`
-  let d = 0, w = 0, m = 0
-  const weeks = new Array<number>(TREND_WEEKS).fill(0)
-  const first = addDaysISO(week, -7 * (TREND_WEEKS - 1))
-  for (const [date, n] of totals) {
-    if (date > today) continue
-    if (date === today) d += n
-    if (date >= week) w += n
-    if (date >= month) m += n
-    if (date >= first) weeks[Math.min(TREND_WEEKS - 1, Math.floor(daysBetweenISO(first, date) / 7))] += n
-  }
-  return { d, w, m, weeks }
-}
-
 function ActivityRow({ activity, model, ask, tracking }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
   // Every workspace's labels: the list shows activities from every workspace.
   const allLabels = useLabelsOfEveryWorkspace()
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
-  const c = counts(model.totals(activity.id), model.today)
+  const c = activityTotals(model.totals(activity.id), model.today, weekStartOf(model.today))
   const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals, model.stats)
   const labels = (activity.labels ?? []).map((id) => allLabels.find((l) => l.id === id && !l.deleted_at)).filter((l) => !!l)
   const amount = (n: number) => n ? amountText(n, unit) : <span className="text-faint">–</span>
