@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
@@ -8,7 +8,9 @@ import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, IconButton, Input, ListGroupHeader, match } from '../../../ui'
+import { Button, EmptyState, Icon, IconButton, Input, LabelChips, ListGroupHeader, match } from '../../../ui'
+import { addDaysISO, daysBetweenISO, weekStartOf } from '../../../lib/dates'
+import { Sparkline } from '../../Sparkline'
 import { composing } from '../../../lib/composeKey'
 import { categoryOptions } from '../../CategoryMenu'
 import { act } from '../../actionError'
@@ -33,33 +35,98 @@ export function useActivityActions(activity: Task, today: string, ask: () => voi
   }
 }
 
+/** Columns after the name, each from the table width it needs (activities-table; as the projects table, D6). */
+const COL = {
+  week: 'hidden @min-[30rem]/activities:table-cell',
+  month: 'hidden @min-[36rem]/activities:table-cell',
+  trend: 'hidden @min-[40rem]/activities:table-cell',
+  labels: 'hidden @min-[48rem]/activities:table-cell',
+  effects: 'hidden @min-[56rem]/activities:table-cell',
+} as const
+const TREND_WEEKS = 8
+
+/** The activity's totals for today, this week and this month, and its last weeks oldest first. */
+function counts(totals: ReadonlyMap<string, number>, today: string) {
+  const week = weekStartOf(today), month = `${today.slice(0, 7)}-01`
+  let d = 0, w = 0, m = 0
+  const weeks = new Array<number>(TREND_WEEKS).fill(0)
+  const first = addDaysISO(week, -7 * (TREND_WEEKS - 1))
+  for (const [date, n] of totals) {
+    if (date > today) continue
+    if (date === today) d += n
+    if (date >= week) w += n
+    if (date >= month) m += n
+    if (date >= first) weeks[Math.min(TREND_WEEKS - 1, Math.floor(daysBetweenISO(first, date) / 7))] += n
+  }
+  return { d, w, m, weeks }
+}
+
 function ActivityRow({ activity, model, ask, tracking }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
+  const allLabels = useLabels()
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
-  const total = model.totals(activity.id).get(model.today) ?? 0
+  const c = counts(model.totals(activity.id), model.today)
   const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals, model.stats)
+  const labels = (activity.labels ?? []).map((id) => allLabels.find((l) => l.id === id && !l.deleted_at)).filter((l) => !!l)
+  const amount = (n: number) => n ? amountText(n, unit) : <span className="text-faint">–</span>
   return (
-    <li className="flex items-stretch gap-1 rounded-control hover:bg-hover" data-activity-row={activity.id}>
-      <button type="button" {...open} data-activity-open
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-2.5 text-start">
-        <ActivityIcon activity={activity} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
-          {line && <span className="truncate text-meta text-muted" data-activity-effects>{line}</span>}
+    <tr className="group hover:bg-hover" data-activity-row={activity.id}>
+      <td className="py-0">
+        <button type="button" {...open} data-activity-open
+          className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-control px-2 py-2 text-start">
+          <ActivityIcon activity={activity} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
+            {/* Under the name until the table has room for its own column. */}
+            {line && <span className="truncate text-meta text-muted @min-[56rem]/activities:hidden" data-activity-effects>{line}</span>}
+          </span>
+        </button>
+      </td>
+      <td className="px-2 text-end text-body font-medium tabular-nums text-strong" data-activity-today>{c.d ? amountText(c.d, unit) : ''}</td>
+      <td className={`${COL.week} px-2 text-end text-body tabular-nums text-default`} data-activity-week>{amount(c.w)}</td>
+      <td className={`${COL.month} px-2 text-end text-body tabular-nums text-default`} data-activity-month>{amount(c.m)}</td>
+      <td className={`${COL.trend} px-2`} data-activity-trend><Sparkline values={c.weeks} /></td>
+      <td className={`${COL.labels} px-2`}>{labels.length > 0 && <LabelChips labels={labels} />}</td>
+      <td className={`${COL.effects} truncate px-2 text-meta text-muted`} title={line || undefined}>{line}</td>
+      <td className="py-0">
+        <span className="flex items-center justify-end">
+          {tracking !== null && (
+            <IconButton icon={tracking ? 'square' : 'timer'}
+              label={tracking ? t('Stop tracking {title}', { title: activity.title }) : t('Start tracking {title}', { title: activity.title })}
+              onClick={() => act(toggleTracking(activity.id))} />
+          )}
+          <button type="button" {...log} data-activity-log
+            className="flex size-11 shrink-0 items-center justify-center rounded-control text-default hover:bg-surface hover:text-strong">
+            <Icon name="plus" size="sm" />
+          </button>
         </span>
-        <span className="shrink-0 text-body font-medium tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
-      </button>
-      {tracking !== null && (
-        <IconButton icon={tracking ? 'square' : 'timer'}
-          label={tracking ? t('Stop tracking {title}', { title: activity.title }) : t('Start tracking {title}', { title: activity.title })}
-          onClick={() => act(toggleTracking(activity.id))} className="self-center" />
-      )}
-      <button type="button" {...log} data-activity-log
-        className="flex w-11 shrink-0 items-center justify-center rounded-control text-default hover:bg-surface hover:text-strong">
-        <Icon name="plus" size="sm" />
-      </button>
-    </li>
+      </td>
+    </tr>
+  )
+}
+
+/** The activities as a table (activities-table): name, today, this week, this month, trend, labels, effects, then tracking and +. */
+function ActivitiesTable({ children, tracking }: { children: ReactNode; tracking: boolean }) {
+  const head = 'px-2 pb-1 text-meta font-medium text-muted'
+  return (
+    <div className="@container/activities mb-6">
+      <table className="w-full table-fixed border-collapse text-body" data-activities-table>
+        <thead>
+          <tr>
+            <th scope="col" className={`${head} text-start`}><span className="sr-only">{t('Activity')}</span></th>
+            <th scope="col" className={`${head} w-[5.5rem] text-end`}>{t('Today')}</th>
+            <th scope="col" className={`${COL.week} ${head} w-[5.5rem] text-end`}>{t('Week')}</th>
+            <th scope="col" className={`${COL.month} ${head} w-[5.5rem] text-end`}>{t('Month')}</th>
+            <th scope="col" className={`${COL.trend} ${head} w-[6rem] text-start`}>{t('Trend')}</th>
+            <th scope="col" className={`${COL.labels} ${head} w-[10rem] text-start`}>{t('Labels')}</th>
+            <th scope="col" className={`${COL.effects} ${head} w-[16rem] text-start`}>{t('Effects')}</th>
+            <th scope="col" className={`${head} ${tracking ? 'w-[5.5rem]' : 'w-[2.75rem]'}`}><span className="sr-only">{t('Actions')}</span></th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   )
 }
 
@@ -113,7 +180,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const order = categoryOptions.activities.order.use()
   const tracking = useFeature('time-tracking')
   const running = useRunningEntry()
-  const rows = (items: Task[], ranked = false) => <ul className="mb-6">{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
+  const rows = (items: Task[], ranked = false) => <ActivitiesTable tracking={!!tracking}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
   if (model.activities.length === 0) {
     // A one-off logged today or yesterday still shows, and corrects, under the empty state.
     return (
