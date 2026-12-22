@@ -19,11 +19,11 @@ import { act } from '../actionError'
 import { formatTime, resizeZone } from './grid'
 import { useGridScale } from './gridScale'
 import { SlotDetails } from './SlotDetails'
+import { SlotHabitMenu, slotHabitRow } from './SlotHabitMenu'
 import { useOpenSlotDialog } from './SlotDialogHost'
 import { lazy } from '../../lib/lazy'
 
 const SlotDialog = lazy(() => import('./SlotDialog').then((m) => ({ default: m.SlotDialog })))
-import { openProjection } from './projections'
 import { clickOpens } from './tapTask'
 
 type DragStart = ReturnType<typeof useCalendarDrag>['start']
@@ -163,15 +163,7 @@ const NO_HABITS: readonly SlotHabit[] = []
  * moves it as its block would, so dropped outside the slot's time it leaves the slot.
  */
 function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: string) => void; onDragStart: DragStart }) {
-  const p = h.kind === 'projection' ? h.projection : null
-  const task = h.kind === 'task' ? h.task : null
-  const done = p ? !!p.done : !!task?.completed_at && !task.skipped
-  const skipped = p ? !!p.skipped : !!task?.skipped
-  // Today's series task, or one of today's instances still pending.
-  const check = task ? (task.habit && !task.completed_at ? () => act(import('../habits/habitUndo').then((m) => m.checkInWithUndo(task.id, false))) : null)
-    : p?.instance && p.actionable && !done && !skipped ? () => act(import('../habits/habitUndo').then((m) => m.checkInInstanceWithUndo(p.instance!.seriesId, p.instance!.time))) : null
-  const title = (p ? p.title : task?.title) || t('Untitled')
-  const open = () => (p ? openProjection(p) : onOpen(task!.series_id ?? task!.id))
+  const { p, task, done, skipped, check, title, open } = slotHabitRow(h, onOpen)
   // A drag moves it as its block does: today's habit task, an instance on its day, another occurrence to its day.
   const drag = (e: React.PointerEvent) => {
     e.stopPropagation()
@@ -180,9 +172,9 @@ function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: s
     else if (p && p.actionable !== false) onDragStart(e, { taskId: p.id, habitDate: p.instance || p.movableReminder ? p.date : undefined, kind: 'move' })
   }
   return (
-    <li>
+    <li><SlotHabitMenu h={h}>{(menu) => (
       <div data-drag-id="calendar-block" data-slot-habit={h.id} data-cal-id={h.id} data-done={done || undefined} data-skipped={skipped || undefined}
-        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag}
+        className="flex h-6 cursor-grab items-center gap-1 rounded-chip px-0.5 text-meta hover:bg-hover" onPointerDown={drag} {...menu}
         onClick={(e) => { if (clickOpens(e)) open() }} onDoubleClick={open}>
         <button type="button" data-slot-habit-check aria-label={check ? t('Check in {title}', { title }) : title} disabled={!check} aria-pressed={done}
           className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-focus ${done ? 'border-transparent bg-hue-solid text-on-accent' : 'border-current'} ${check ? 'cursor-pointer' : 'cursor-default'}`}
@@ -193,7 +185,7 @@ function SlotHabitRow({ h, onOpen, onDragStart }: { h: SlotHabit; onOpen: (id: s
           className={`min-w-0 flex-1 truncate rounded-chip text-start outline-none focus-visible:ring-2 focus-visible:ring-focus ${done || skipped ? 'text-faint line-through' : ''}`}>{title}</button>
         <span className="shrink-0 text-hint tabular-nums">{formatTime(h.start)}</span>
       </div>
-    </li>
+    )}</SlotHabitMenu></li>
   )
 }
 

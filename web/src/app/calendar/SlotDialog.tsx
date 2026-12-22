@@ -20,6 +20,7 @@ import { useTaskDetailData } from '../PanelHost'
 import { formatTime } from './grid'
 import { openProjection } from './projections'
 import { runSlot } from './slotActions'
+import { SlotHabitMenu } from './SlotHabitMenu'
 
 const TaskDetail = lazy(() => import('../task-detail/TaskDetail').then((m) => ({ default: m.TaskDetail })))
 
@@ -207,11 +208,13 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
                 const done = slotHabitDone(h)
                 const title = (p ? p.title : task?.title) || t('Untitled')
                 return (
-                  <li key={h.id} data-slot-dialog-habit={h.id} className="flex min-h-8 items-center gap-1.5 rounded-control px-1 hover:bg-hover">
+                  <SlotHabitMenu key={h.id} h={h}>{(menu) => (
+                  <li data-slot-dialog-habit={h.id} className="flex min-h-8 items-center gap-1.5 rounded-control px-1 hover:bg-hover" {...menu}>
                     <Icon name={done ? 'check' : 'repeat'} size="sm" className="shrink-0 text-faint" />
                     <button type="button" className={`min-w-0 flex-1 truncate text-start text-body outline-none focus-visible:underline ${done ? 'text-muted line-through' : 'text-default'}`}
                       onClick={() => close(() => { if (p) openProjection(p); else if (task) onOpenTask(task.series_id ?? task.id) })}>{title}</button>
                   </li>
+                  )}</SlotHabitMenu>
                 )
               })}
             </ul>

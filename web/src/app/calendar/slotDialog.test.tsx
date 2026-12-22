@@ -223,6 +223,34 @@ describe('a slot opened whole', () => {
     await r.unmount()
   })
 
+  it('an instance put in a slot keeps its menu in the slot\'s dialog, with Take out, and the phone agenda lists it in the slot', async () => {
+    const { id } = await slot()
+    const { updateTask } = await import('../../lib/ops')
+    const { addInstanceToSlot } = await import('../../lib/slots')
+    const h = await createTask({ title: 'Stretch', due: { date: DAY, time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true, habit_times: ['09:00', '18:00'] })
+    expect((await addInstanceToSlot(id, h, '09:00')).error).toBeUndefined()
+    const r = await render(<CalendarView mode="day" date={DAY} />)
+    // Three tasks fill the slot's rows: the instance is listed in the slot's dialog.
+    await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+    await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    const row = () => q('[data-slot-dialog-habit]')
+    await waitFor(() => !!row(), 'the instance in the slot')
+    await act(async () => { row()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true })) })
+    await waitFor(() => !!q('[data-occurrence-action="slot-out"]'), 'Take out of the slot')
+    await key(document.activeElement ?? document.body, 'Escape')
+    await r.unmount()
+    // The phone's week agenda.
+    window.matchMedia = ((q: string) => ({ matches: minWidthPx(q) <= 390, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    navigate({ view: 'week', date: DAY }, { replace: true })
+    const w = await render(<CalendarView mode="week" date={DAY} />)
+    await waitFor(() => !!q(`[data-agenda-slot="${id}"] button`), 'the agenda slot')
+    await click(q(`[data-agenda-slot="${id}"] button`)!)
+    await waitFor(() => !!q(`[data-agenda-slot="${id}"] [data-agenda-slot-habit]`), 'the instance in the agenda slot')
+    expect(q(`[data-agenda-slot="${id}"] button`)!.textContent).toContain('0 of 4')
+    await w.unmount()
+  })
+
   it('counts the habits it lists, each once', async () => {
     const { id } = await slot()
     const { updateTask } = await import('../../lib/ops')

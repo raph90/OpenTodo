@@ -561,6 +561,8 @@ export function runMigration(opts: { failAfterBatches?: number } = {}): Promise<
 async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
   let state = await getMeta<MigrationState | null>(K_MIGRATION, null)
   if (!state) return false
+  // A late field an older app cached as ciphertext is read first, so either direction rewrites its value.
+  await repairLateFields()
   const me = (await getMeta<string>('userId', '')) ?? ''
   await getDeviceId()
   let batches = 0
@@ -604,27 +606,31 @@ export async function repairLateFields(): Promise<number> {
   let n = 0
   for (const late of LATE_FIELDS) {
     const [entity, field] = late.split('.') as [Entity, string]
-    const rows = await tableOf(entity).filter((r) => isEnvelope((r as Record<string, unknown>)[field])).toArray()
+    const table = tableOf(entity)
+    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field])).toArray()
     for (const row of rows) {
       const r = row as EntityRow & Record<string, unknown>
       const raw = r[field] as string
       const clock = r._clock?.[field]
-      const enc = (r._e2ee ?? {}) as RowEncryption
-      const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
-      if (isV2(raw)) v2[field] = true
-      let value: unknown
+      let value: unknown = UNDECRYPTABLE
       try {
-        if (!clock) throw new Error('no clock')
-        value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts))
-        wire[field] = 'c'
-        delete kept[field]
-      } catch {
-        value = UNDECRYPTABLE
-        wire[field] = 'x'
-        kept[field] = raw
-      }
-      await tableOf(entity).update(r.id, { [field]: value, _e2ee: { wire, raw: kept, ...(Object.keys(v2).length ? { v2 } : {}) } })
-      n++
+        if (clock) value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts))
+      } catch { value = UNDECRYPTABLE }
+      // Written against the row as it is now: a newer value (or clock) in the meantime wins, and
+      // only this field's encryption marks change.
+      const wrote = await db.transaction('rw', table, async () => {
+        const cur = (await table.get(r.id)) as (EntityRow & Record<string, unknown>) | undefined
+        const now = cur?._clock?.[field]
+        if (!cur || cur[field] !== raw || now?.ts !== clock?.ts || now?.device !== clock?.device) return false
+        const enc = (cur._e2ee ?? {}) as RowEncryption
+        const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
+        if (isV2(raw)) v2[field] = true
+        else delete v2[field]
+        if (value === UNDECRYPTABLE) { wire[field] = 'x'; kept[field] = raw } else { wire[field] = 'c'; delete kept[field] }
+        await table.update(r.id, { [field]: value, _e2ee: { ...enc, wire, raw: kept, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
+        return true
+      })
+      if (wrote) n++
     }
   }
   return n

@@ -23714,6 +23714,7 @@
     "web/src/app/calendar/SlotBlock.tsx",
     "web/src/app/calendar/SlotDetails.tsx",
     "web/src/app/calendar/SlotDialog.tsx",
+    "web/src/app/calendar/SlotHabitMenu.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
     "web/src/app/calendar/projections.tsx",

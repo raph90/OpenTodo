@@ -51,7 +51,7 @@ export interface DayData {
 
 /** A habit shown in a slot: today's habit task, or a projection (an instance, a later day's occurrence). */
 /** `instance`: the habit instance's id, when it has one: a slot lists instances by it (habit-times D4). */
-export type SlotHabit = ({ kind: 'task'; id: string; task: Task; start: number } | { kind: 'projection'; id: string; projection: Projection; start: number }) & { instance?: string }
+export type SlotHabit = ({ kind: 'task'; id: string; task: CalendarTask; start: number } | { kind: 'projection'; id: string; projection: Projection; start: number }) & { instance?: string }
 
 /** A span task, or a projected occurrence of a span series, on one of its days. */
 export type DaySpan = { kind: 'task'; id: string; task: Task; span: Span } | { kind: 'projected'; id: string; projection: Projection; span: Span }

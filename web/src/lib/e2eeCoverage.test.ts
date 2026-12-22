@@ -292,6 +292,39 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(await repairLateFields()).toBe(0)
   })
 
+  it('turning encryption off right after the update writes a note an older app cached sealed back as plaintext', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    await syncNow()
+    const key = (await currentKey())!
+    const ts = Date.now()
+    const sealed = await encryptValue(key, 'slot', 's4', 'note', 'Call the bank')
+    server.log.push({ id: 'old-s4', entity: 'slot', entityId: 's4', field: 'note', value: sealed, ts, device: 'old', seq: ++server.seq })
+    await db.slots.put({ id: 's4', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'old' } } } as never)
+    await disableEncryption()
+    await startMigration('decrypt')
+    await syncNow()
+    expect(current('slot', 's4', 'note')).toBe('Call the bank')
+  })
+
+  it('a note written while a cached one is being read is kept', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const ts = Date.now()
+    const sealed = await encryptValue(key, 'slot', 's5', 'note', 'Old')
+    await db.slots.put({ id: 's5', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'old' } } } as never)
+    const crypto = await import('./crypto')
+    const real = crypto.decryptValue
+    const spy = vi.spyOn(crypto, 'decryptValue').mockImplementation(async (...args) => {
+      // A newer note lands between the read and the write.
+      await db.slots.update('s5', { note: 'New', _clock: { note: { ts: ts + 1, device: 'me' } } } as never)
+      return real(...args)
+    })
+    try { expect(await repairLateFields()).toBe(0) } finally { spy.mockRestore() }
+    expect((await db.slots.get('s5'))!.note).toBe('New')
+  })
+
   it('waits while the device is locked and runs after unlocking', async () => {
     await enabledWithOldJob()
     const { lock, unlock } = await import('./e2ee')
@@ -310,10 +343,10 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     await mutate('note', 'ns', { title: 'Team note', project_id: 'shared1', position: 1, created_at: 1, deleted_at: null })
     await setMeta('e2ee.covered', [...MIGRATION_COVERAGE])
     await syncNow()
-    // The older app encrypted the shared note's title: the other members could not read it.
+    // The older app encrypted the shared note's title: the other members could not read it (a second later, past the clock's lead).
     const key = (await currentKey())!
     const sealed = await encryptValue(key, 'note', 'ns', 'title', 'Team note')
-    server.log.push({ id: 'old-ns', entity: 'note', entityId: 'ns', field: 'title', value: sealed, ts: Date.now() + 1, device: 'old', seq: ++server.seq })
+    server.log.push({ id: 'old-ns', entity: 'note', entityId: 'ns', field: 'title', value: sealed, ts: Date.now() + 1000, device: 'old', seq: ++server.seq })
     await syncNow()
     expect(isEnvelope(current('note', 'ns', 'title'))).toBe(true)
     await setMeta('e2ee.covered', ['project', 'label', 'section', 'view', 'field', 'task', 'comment', 'attachment', 'objective'])
