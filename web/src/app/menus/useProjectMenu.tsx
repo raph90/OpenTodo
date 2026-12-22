@@ -107,7 +107,7 @@ export function useProjectMenu(project: Project, o: { userId?: string; rename: (
     {dialog === 'duplicate' && <DuplicateProjectDialog project={project} shared={!!membership} onClose={() => setDialog(null)} />}
     {dialog === 'template' && <SaveTemplateDialog project={project} onClose={() => setDialog(null)} />}
     {dialog === 'fields' && <FieldsDialog project={project} onClose={() => setDialog(null)} />}
-    {dialog === 'dates' && <ProjectDatesDialog project={project} onClose={() => setDialog(null)} />}
+    {dialog === 'dates' && <ProjectDatesDialog key={project.id} project={project} onClose={() => setDialog(null)} />}
     {dialog === 'desk' && <DeskDialog project={project} role={role} onClose={() => setDialog(null)} />}
   </Suspense></PanelBoundary>
   // Share project, or Members for a role that only sees them: the header's button, as a menu item (#1905).

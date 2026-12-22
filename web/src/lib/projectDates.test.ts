@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { datesProblem, inside, type ProjectDates } from './projectDates'
+import rule from '../../../internal/projectdates/testdata/rule.vectors.json'
 
 const d = (start = '', deadline = ''): ProjectDates => ({ start, deadline })
 
@@ -19,11 +20,11 @@ describe('project dates (project-dates)', () => {
     expect(inside(d('2026-01-01'), d('', '2027-01-01'))).toBe(true)
   })
 
-  it('datesProblem: start after deadline, outside the parent, leaving out a sub-project; none for allowed dates', () => {
-    expect(datesProblem(d('2027-02-01', '2027-01-01'), null, [])).toContain('on or before')
-    expect(datesProblem(d('2026-12-31'), q1, [])).toContain('parent')
-    expect(datesProblem(d('2027-01-01', '2027-02-01'), null, [{ name: 'Site', dates: d('2027-01-10', '2027-02-28') }])).toContain('Site')
-    expect(datesProblem(d(), null, [{ name: 'Site', dates: d('2027-01-10', '2027-02-28') }])).toBeNull()
-    expect(datesProblem(d('2027-01-10', '2027-02-28'), q1, [{ name: 'Open', dates: d() }])).toBeNull()
+  // The shared cases (docs/contracts.md), which internal/projectdates/projectdates_test.go reads too.
+  it.each(rule.cases)('datesProblem: $name', (c) => {
+    const kids = c.children.map((k) => ({ name: k.name, dates: d(k.start, k.deadline) }))
+    const got = datesProblem(d(c.own.start, c.own.deadline), c.parent ? d(c.parent.start, c.parent.deadline) : null, kids)
+    const kind = got === null ? '' : got.includes('on or before') ? 'order' : got.includes('parent') ? 'parent' : kids.some((k) => got.includes(k.name)) ? 'child' : '?'
+    expect(kind).toBe(c.want)
   })
 })

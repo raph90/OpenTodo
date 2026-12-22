@@ -1,42 +1,53 @@
 package projectdates
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
 
+// TestCheck runs the rule's shared cases (docs/contracts.md), which the web
+// app's projectDates.test.ts reads too.
 func TestCheck(t *testing.T) {
-	q1 := Dates{"2027-01-01", "2027-03-31"}
-	cases := []struct {
-		name     string
-		own      Dates
-		parent   *Dates
-		children []Child
-		want     string // a fragment of the refusal, "" when allowed
-	}{
-		{"undated", Dates{}, &q1, nil, ""},
-		{"inside", Dates{"2027-01-10", "2027-02-28"}, &q1, nil, ""},
-		{"on the edges", q1, &q1, nil, ""},
-		{"start after deadline", Dates{"2027-02-01", "2027-01-01"}, nil, nil, "on or before"},
-		{"starts early", Dates{"2026-12-31", "2027-02-01"}, &q1, nil, "2027-01-01 to 2027-03-31"},
-		{"ends late", Dates{"", "2027-04-01"}, &q1, nil, "parent"},
-		{"only a start, past the parent's deadline", Dates{"2027-04-01", ""}, &q1, nil, "parent"},
-		{"undated parent", Dates{"2020-01-01", "2030-01-01"}, &Dates{}, nil, ""},
-		{"parent with only a start: no end bound", Dates{"2027-02-01", "2029-01-01"}, &Dates{Start: "2027-01-01"}, nil, ""},
-		{"parent with only a start: start bound", Dates{"", "2026-12-01"}, &Dates{Start: "2027-01-01"}, nil, "from 2027-01-01"},
-		{"parent with only a deadline", Dates{"2026-01-01", ""}, &Dates{Deadline: "2027-01-01"}, nil, ""},
-		{"holds its children", q1, nil, []Child{{Name: "Site", Dates: Dates{"2027-01-10", "2027-02-28"}}, {Name: "Open"}}, ""},
-		{"leaves a child out", Dates{"2027-01-01", "2027-02-01"}, nil, []Child{{Name: "Site", Dates: Dates{"2027-01-10", "2027-02-28"}}}, `"Site"`},
-		{"cleared dates hold any child", Dates{}, nil, []Child{{Name: "Site", Dates: Dates{"2027-01-10", "2027-02-28"}}}, ""},
-	}
-	for _, c := range cases {
-		var parent *Child
-		if c.parent != nil {
-			parent = &Child{Dates: *c.parent}
+	type dates struct{ Start, Deadline string }
+	var fx struct {
+		Cases []struct {
+			Name     string
+			Own      dates
+			Parent   *dates
+			Children []struct{ Name, Start, Deadline string }
+			Want     string
 		}
-		got := Check(c.own, parent, c.children)
-		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
-			t.Errorf("%s: Check = %q, want %q", c.name, got, c.want)
+	}
+	b, err := os.ReadFile("testdata/rule.vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &fx); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range fx.Cases {
+		var parent *Child
+		if c.Parent != nil {
+			parent = &Child{Dates: Dates{c.Parent.Start, c.Parent.Deadline}}
+		}
+		var kids []Child
+		for _, k := range c.Children {
+			kids = append(kids, Child{Name: k.Name, Dates: Dates{k.Start, k.Deadline}})
+		}
+		got := Check(Dates{c.Own.Start, c.Own.Deadline}, parent, kids)
+		kind := ""
+		switch {
+		case strings.Contains(got, "on or before"):
+			kind = "order"
+		case strings.Contains(got, "parent"):
+			kind = "parent"
+		case strings.Contains(got, "sub-project"):
+			kind = "child"
+		}
+		if kind != c.Want || (c.Want == "child" && !strings.Contains(got, `"`+c.Children[0].Name+`"`)) {
+			t.Errorf("%s: Check = %q, want %q", c.Name, got, c.Want)
 		}
 	}
 }

@@ -37,8 +37,8 @@ func (s *Service) ProjectDates(ctx context.Context, id string) (Entity, error) {
 
 // projectDateRows reads the live projects matching where: dates, parent and tombstone only.
 func (s *Service) projectDateRows(ctx context.Context, where string, arg any) ([]Entity, error) {
-	rows, err := s.reader().QueryContext(ctx, `SELECT entity_id, field, value FROM scope_fields
-		WHERE entity = 'project' AND field IN ('start_date', 'deadline', 'deleted_at', 'parent_id') AND `+where, arg)
+	rows, err := s.reader().QueryContext(ctx, `SELECT scope_id, entity_id, field, value FROM scope_fields
+		WHERE entity = 'project' AND field IN ('start_date', 'deadline', 'deleted_at', 'parent_id') AND `+where+` ORDER BY scope_id`, arg)
 	if err != nil {
 		return nil, err
 	}
@@ -46,15 +46,18 @@ func (s *Service) projectDateRows(ctx context.Context, where string, arg any) ([
 	byID := map[string]Entity{}
 	var order []string
 	for rows.Next() {
-		var id, field, value string
-		if err := rows.Scan(&id, &field, &value); err != nil {
+		// One record per scope: data written before entity-id-ownership can hold the
+		// same id in two accounts, and their fields must never mix.
+		var scope, id, field, value string
+		if err := rows.Scan(&scope, &id, &field, &value); err != nil {
 			return nil, err
 		}
-		e, ok := byID[id]
+		key := scope + "\x00" + id
+		e, ok := byID[key]
 		if !ok {
 			e = Entity{"id": json.RawMessage(QuoteJSON(id))}
-			byID[id] = e
-			order = append(order, id)
+			byID[key] = e
+			order = append(order, key)
 		}
 		e[field] = json.RawMessage(value)
 	}

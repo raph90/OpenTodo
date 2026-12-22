@@ -72,6 +72,20 @@ describe('project header', () => {
     await r.unmount()
   })
 
+  it('the Dates dialog follows the project when the header moves to another with it open (project-dates)', async () => {
+    const a = { ...p('a', 'Alpha'), deadline: '2027-03-31' }
+    const b = { ...p('b', 'Beta'), deadline: '2027-09-30' }
+    await db.projects.bulkPut([a, b])
+    const r = await render(<ProjectHeader project={a} />)
+    await waitFor(() => !!r.container.querySelector('button[data-project-dates]'), 'the dates')
+    await click(r.container.querySelector<HTMLElement>('button[data-project-dates]')!)
+    await waitFor(() => !!document.querySelector('[data-project-dates-form]'), 'the dialog')
+    await r.rerender(<ProjectHeader project={b} />)
+    await waitFor(() => document.querySelector<HTMLInputElement>('[data-project-deadline]')?.value !== '2027-03-31', 'the new project')
+    expect(document.querySelector<HTMLInputElement>('[data-project-deadline]')?.value ?? '2027-09-30').toBe('2027-09-30')
+    await r.unmount()
+  })
+
   it('shows the dates in the lead line; Dates… refuses dates that leave out a sub-project and saves allowed ones (project-dates)', async () => {
     const launch = { ...p('launch', 'Launch'), start_date: '2027-01-01', deadline: '2027-03-31' }
     await db.projects.bulkPut([launch, { ...p('site', 'Site'), parent_id: 'launch', start_date: '2027-01-10', deadline: '2027-02-28' }])

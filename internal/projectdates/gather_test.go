@@ -86,3 +86,25 @@ func TestGatherHiddenParent(t *testing.T) {
 		t.Fatalf("hidden parent: %q", msg)
 	}
 }
+
+// extra rows read before this request's planned changes: the caller's view wins,
+// so a child planned into the project counts with its planned parent.
+func TestGatherExtraUsesPlannedChanges(t *testing.T) {
+	stale := proj("kid", "elsewhere", "", "2027-05-01")
+	planned := proj("kid", "p", "", "2027-05-01")
+	st := fakeStore{"p": proj("p", "", "", "2027-06-30")}
+	seen := func(id string) (opsync.Entity, bool) {
+		if id == "kid" {
+			return planned, true
+		}
+		e, ok := st[id]
+		return e, ok
+	}
+	_, kids, err := Gather(context.Background(), st, seen, "p", "", true, []opsync.Entity{stale})
+	if err != nil || len(kids) != 1 {
+		t.Fatalf("children: %v %v", kids, err)
+	}
+	if msg := Check(Dates{Deadline: "2027-03-31"}, nil, kids); msg == "" {
+		t.Fatal("a deadline before a child planned into the project was accepted")
+	}
+}

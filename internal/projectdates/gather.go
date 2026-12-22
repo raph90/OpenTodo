@@ -46,14 +46,17 @@ func Gather(ctx context.Context, st Store, seen Seen, id, parentID string, child
 	var out []Child
 	done := map[string]bool{}
 	add := func(c opsync.Entity, hidden bool) {
+		if hidden {
+			// Each scope's copy counts (legacy ids can repeat across accounts).
+			out = append(out, Child{Hidden: true, Dates: Of(c)})
+			return
+		}
 		cid := idOf(c)
 		if done[cid] {
 			return
 		}
 		done[cid] = true
-		if hidden {
-			out = append(out, Child{Hidden: true, Dates: Of(c)})
-		} else if !c.Deleted() && idOf(map[string]json.RawMessage{"id": c["parent_id"]}) == id {
+		if !c.Deleted() && idOf(map[string]json.RawMessage{"id": c["parent_id"]}) == id {
 			out = append(out, Child{Name: nameOf(c), Dates: Of(c)})
 		}
 	}
@@ -65,6 +68,10 @@ func Gather(ctx context.Context, st Store, seen Seen, id, parentID string, child
 		}
 	}
 	for _, c := range extra {
+		// extra may hold a row as it was read; the caller's view has its planned changes.
+		if now, ok := seen(idOf(c)); ok {
+			c = now
+		}
 		add(c, false)
 	}
 	return parent, out, nil
