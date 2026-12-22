@@ -72,7 +72,8 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
 
   if (editing) {
     return (
-      <section aria-label={label} className="mb-4 rounded-card border border-default bg-surface p-3" {...{ [dataKey]: 'editing' }}>
+      // Edited where it is read: no frame, the text stays put, the caret says it is being edited.
+      <section aria-label={label} className="entity-note mb-4" {...{ [dataKey]: 'editing' }}>
         <Suspense fallback={<p className="text-meta text-faint">{t('Loading the editor…')}</p>}>
           <NotesEditor note={{ ...row, entity } as React.ComponentProps<typeof NotesEditor>['note']} readOnly={false} autoFocus onEscape={() => setEditing(false)} />
         </Suspense>

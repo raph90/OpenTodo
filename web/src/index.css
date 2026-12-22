@@ -1003,6 +1003,12 @@ select.ui-input:not([multiple]):dir(rtl) { background-position: 0.625rem 50%, 0.
 .notes-editor:focus-within {
   font-variant-ligatures: none;
 }
+/* A project's or goal's note is edited where it is read (EntityNote): no frame, no ring, no
+   padding or taller box, so the text does not move when the editor opens. */
+.entity-note :is(.notes-editor, .notes-editor:focus, .notes-host[data-notes-editing] .notes-editor) {
+  @apply min-h-0 border-transparent bg-transparent px-0 py-0 text-body ring-0 dark:bg-transparent;
+}
+.entity-note .notes-host { @apply mx-0; }
 .notes-editor[contenteditable="false"] {
   @apply border-transparent ring-0;
 }
