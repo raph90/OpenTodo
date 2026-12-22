@@ -1,0 +1,1 @@
+- **Look into a composite stat's parts.** On a composite's page, a member's name opens its page, and its chevron unfolds it: a composite to its own members, top down, any other stat to what moved it over the period.
