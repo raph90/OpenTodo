@@ -409,6 +409,20 @@ export function stepInSlot(slotId: string, id: string, delta: -1 | 1, visible: r
   })
 }
 
+/**
+ * A dragged row dropped beside `target` (after it, or before), applied to the slot's order as stored
+ * now among the `visible` rows: a reorder synced meanwhile stays, and hidden rows keep their places.
+ */
+export function dropInSlot(slotId: string, id: string, target: string, after: boolean, visible: readonly string[]): Promise<SlotResult> {
+  const shown = new Set(visible)
+  return runFresh(slotId, (slot) => {
+    const order = (slot.task_ids ?? []).filter((x) => shown.has(x))
+    if (!order.includes(id) || !order.includes(target) || id === target) return { changes: [], label: '' }
+    const before = after ? order[order.indexOf(target) + 1] ?? null : target
+    return reorderChanges(slot, moveBefore(order, id, before))
+  })
+}
+
 export function reorderSlot(slotId: string, visible: readonly string[]): Promise<SlotResult> {
   return runFresh(slotId, (slot) => reorderChanges(slot, visible))
 }

@@ -283,6 +283,18 @@ describe('habit instances in a slot (habit-times D4)', () => {
       expect(await moveInstance(h, '09:00', '09:00', { today: WED, now: Date.parse(`${WED}T08:00:00Z`) })).toBeNull()
     })
 
+    it('a drag applies only its own move to the stored order: a reorder synced meanwhile stays', async () => {
+      const { dropInSlot } = await import('./slots')
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })
+      await db.slots.update(sid, { task_ids: ['a', 'b', 'c', 'd'] })
+      const rendered = ['a', 'b', 'c', 'd']
+      await db.slots.update(sid, { task_ids: ['a', 'c', 'b', 'd'] }) // synced from another device
+      await dropInSlot(sid, 'd', 'a', false, rendered)
+      expect((await db.slots.get(sid))!.task_ids).toEqual(['d', 'a', 'c', 'b'])
+      await dropInSlot(sid, 'a', 'b', true, rendered)
+      expect((await db.slots.get(sid))!.task_ids).toEqual(['d', 'c', 'b', 'a'])
+    })
+
     it('two quick steps down move a task two places, each against the order the last one stored', async () => {
       const { stepInSlot } = await import('./slots')
       const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45 })

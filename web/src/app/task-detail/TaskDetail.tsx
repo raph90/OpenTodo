@@ -36,6 +36,7 @@ import { lazy } from '../../lib/lazy'
 import { TaskPath } from './TaskPath'
 import { useTaskDetail } from './useTaskDetail'
 import { DetailScope, panelScope } from './detailScope'
+import { holdPanelEditScopes } from '../../lib/ops'
 
 // Publishing a task page is rare: its dialog is not on the first load.
 const TaskPageDialog = lazy(() => import('./TaskPageDialog').then((m) => ({ default: m.TaskPageDialog })))
@@ -73,6 +74,8 @@ export interface TaskDetailProps {
 
 /** The panel; in All workspaces, under its task's own workspace's feature switches (all-workspaces D5). */
 export function TaskDetail(props: TaskDetailProps) {
+  // Embedded in the slot dialog: the panel's edit scopes are held while it is open.
+  useEffect(() => (props.embedded ? holdPanelEditScopes() : undefined), [props.embedded])
   return <FeatureScopeProvider value={useWorkspaceIdOfTask(props.taskId)}><DetailScope value={props.embedded ? { name: 'slot', leave: props.onLeave ?? panelScope.leave } : panelScope}><TaskDetailBody {...props} /></DetailScope></FeatureScopeProvider>
 }
 

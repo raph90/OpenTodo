@@ -442,6 +442,23 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(row._e2ee?.at?.note).toBe(ts + 5)
   })
 
+  it('a note typed here that looks sealed, or that the key does not open, is never replaced by the repair', async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    const key = (await currentKey())!
+    const { getDeviceId } = await import('./ops')
+    const me = await getDeviceId()
+    // Typed on this device (pasted text that happens to be an envelope), not yet synced.
+    const pasted = await encryptValue(key, 'slot', 's10', 'note', 'Pasted')
+    await db.slots.put({ id: 's10', title: 'Admin', note: pasted, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: me } } } as never)
+    // From elsewhere, and not opened by this key.
+    const other = (await encryptValue(key, 'slot', 's11', 'note', 'Other')).replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))
+    await db.slots.put({ id: 's11', title: 'Admin', note: other, created_at: 1, deleted_at: null, _clock: { note: { ts: Date.now(), device: 'old' } } } as never)
+    expect(await repairLateFields()).toBe(0)
+    expect((await db.slots.get('s10'))!.note).toBe(pasted)
+    expect((await db.slots.get('s11'))!.note).toBe(other)
+  })
+
   it('a decoded note whose text looks like an envelope is left alone by a second repair pass', async () => {
     await on('A')
     await enableEncryption(PASS, FAST)

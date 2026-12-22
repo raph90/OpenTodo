@@ -7,7 +7,7 @@ import { composing } from '../../lib/composeKey'
 import { t } from '../../lib/i18n'
 import { lazy } from '../../lib/lazy'
 import { useMe } from '../../lib/sharing'
-import { MAX_SLOT_NOTE, moveBefore, saveSlotNote, reorderSlot, slotCount, stepInSlot, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
+import { dropInSlot, MAX_SLOT_NOTE, saveSlotNote, slotCount, stepInSlot, slotHabitDone, slotName, type SlotView } from '../../lib/slots'
 import type { SlotHabit } from '../../lib/calendarDays'
 import type { Task } from '../../lib/types'
 import { undoBatch } from '../../lib/undo'
@@ -78,6 +78,8 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   const [noteError, setNoteError] = useState<string | null>(null)
   const pending = useRef<Promise<boolean> | null>(null)
   const latest = useRef(0)
+  // The text whose save last failed: leaving the field (towards Discard changes) does not retry it until it is edited.
+  const failed = useRef<string | null>(null)
   const saveNote = (): Promise<boolean> => {
     // Against the note last sent, not the live one: a clear typed before the live note caught up still saves.
     if (draft === null || draft.trim() === (saving ?? live).trim()) { setDraft(null); return pending.current ?? Promise.resolve(true) }
@@ -97,6 +99,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
       if (seq !== latest.current) return false
       setSaving(null)
       setDraft((d) => d ?? text)
+      failed.current = text
       setNoteError(err instanceof Error && err.message ? err.message : t("Couldn't save the note."))
       return false
     }).finally(() => { setInFlight((n) => n - 1); if (pending.current === p) pending.current = null })
@@ -118,7 +121,6 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
       if (backMark.current > ((history.state as { overlay?: number } | null)?.overlay ?? 0)) setBackKey((k) => k + 1)
     })
   }
-  const reorder = (order: string[]) => { if (order.some((id, i) => id !== ids[i])) void runSlot(reorderSlot(view.slot.id, order)) }
   // Keyboard moves queue as a task and a direction, each against the order the one before stored:
   // two quick Alt+Down presses move a task down two places.
   const steps = useRef<Promise<unknown>>(Promise.resolve())
@@ -141,10 +143,8 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   const drop = (e: DragEvent, id: string) => {
     e.preventDefault()
     const at = dropAt?.id === id ? dropAt : { id, after: false }
-    if (dragging && dragging !== id) {
-      const i = ids.indexOf(at.id)
-      reorder(moveBefore(ids, dragging, at.after ? ids[i + 1] ?? null : at.id))
-    }
+    // The move itself (row, target, side), applied to the order as stored when it is written.
+    if (dragging && dragging !== id) void runSlot(dropInSlot(view.slot.id, dragging, at.id, at.after, [...ids]))
     setDragging(null)
     setDropAt(null)
   }
@@ -159,7 +159,7 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
             {formatTime(view.start)}–{formatTime(view.end === DAY_MINUTES ? DAY_MINUTES - 1 : view.end)} · <span className={view.overfull ? 'text-warning' : ''}>{slotCount(view, habits)}</span>
           </p>
           <Textarea value={draft ?? saving ?? live} readOnly={closing} rows={3} maxLength={MAX_SLOT_NOTE} placeholder={t('Add a note…')} aria-label={t('Note')} data-slot-note
-            onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveNote()} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
+            onChange={(e) => { failed.current = null; setDraft(e.target.value) }} onBlur={() => { if (draft === null || draft !== failed.current) void saveNote() }} onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void saveNote() } }} />
           {noteError && (
             <div className="flex items-start gap-2">
               <ErrorText data-slot-note-error className="min-w-0 flex-1">{noteError}</ErrorText>

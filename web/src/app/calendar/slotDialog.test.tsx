@@ -168,6 +168,11 @@ describe('a slot opened whole', () => {
     await waitFor(() => q('[data-slot-note-error]')?.textContent === 'Storage is full.', 'the error')
     expect(q(`[data-slot-dialog="${id}"]`)).not.toBeNull()
     expect(q<HTMLTextAreaElement>('[data-slot-note]')!.value).toBe('Bring the folder')
+    // Leaving the field for Discard changes does not retry the failed save.
+    const calls = spy.mock.calls.length
+    await act(async () => { q<HTMLTextAreaElement>('[data-slot-note]')!.focus(); q<HTMLElement>('[data-slot-note-discard]')!.focus() })
+    expect(spy.mock.calls.length).toBe(calls)
+    expect(q('[data-slot-note-discard]')).not.toBeNull()
     // Discard changes closes without the note: the stored one stays as it was.
     await click(q('[data-slot-note-discard]')!)
     await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'the dialog closed')
@@ -420,6 +425,33 @@ describe('a slot opened whole', () => {
     await click(q(`[data-agenda-slot="${id}"] [data-agenda-slot-open]`)!)
     await waitFor(() => q<HTMLTextAreaElement>(`[data-slot-dialog="${id}"] [data-slot-note]`)?.value === 'Bank closes at 5', 'the dialog with its note')
     await w.unmount()
+  })
+
+  it("an edit made while the slot is open never takes the panel's This and following or Also past ones", async () => {
+    const t1 = await createTask({ title: 'Water the plants', due: { date: DAY }, recurrence: 'every week', estimate_minutes: 5 })
+    const { id } = await createSlot({ date: DAY, start: '16:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(id, { task_ids: [t1] })
+    const ops = await import('../../lib/ops')
+    const split = vi.fn(async () => t1)
+    const stop = ops.redirectNextEdit(t1, split)
+    const committed = vi.fn()
+    ops.setPastScope({ id: t1, committed })
+    try {
+      const r = await render(<CalendarView mode="day" date={DAY} />)
+      await waitFor(() => !!q(`[data-slot="${id}"]`), 'the slot')
+      await act(async () => { q(`[data-slot="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+      await waitFor(() => !!q('[data-slot-dialog-task] [data-scope-control]'), 'the task beside')
+      await ops.updateTask(t1, { title: 'Water the ferns' })
+      expect(split).not.toHaveBeenCalled()
+      expect(committed).not.toHaveBeenCalled()
+      expect((await db.tasks.get(t1))!.title).toBe('Water the ferns')
+      await key(q('[data-slot-note]')!, 'Escape')
+      await waitFor(() => !q(`[data-slot-dialog="${id}"]`), 'the slot closed')
+      // Back in the panel, its choice applies again.
+      await ops.updateTask(t1, { title: 'Water the palms' })
+      expect(split).toHaveBeenCalled()
+      await r.unmount()
+    } finally { stop(); ops.setPastScope(null) }
   })
 
   it('counts the habits it lists, each once', async () => {

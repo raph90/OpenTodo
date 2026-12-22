@@ -1327,9 +1327,19 @@ export function setPastScope(next: PastScope | null): void {
   pastScope = next
 }
 
+// While a detail embedded in a modal (the slot dialog) is open, the side panel's edit scopes (This and
+// following, Also past ones) are held: an edit made there never takes them (fork: slot-dialog).
+let scopesHeld = 0
+/** Holds the panel's edit scopes until the returned function is called. */
+export function holdPanelEditScopes(): () => void {
+  scopesHeld++
+  let done = false
+  return () => { if (!done) { done = true; scopesHeld-- } }
+}
+
 /** Write an edit of `task`; under Also past ones with its past writes, as one undoable batch. */
 async function commitEdit(task: Task | undefined, patch: Record<string, unknown>, changes: Change[], opts?: MutateOptions): Promise<void> {
-  const past = task && pastScope?.id === task.id ? pastScope : null
+  const past = task && !scopesHeld && pastScope?.id === task.id ? pastScope : null
   if (past && task) {
     const { commitWithPast } = await import('./seriesPastActions')
     if (await commitWithPast(task, patch, changes, past.committed)) return
@@ -1360,7 +1370,7 @@ export function redirectNextEdit(id: string, run: EditRedirect): () => void {
 }
 
 function takeRedirect(id: string): EditRedirect | null {
-  if (redirect?.id !== id) return null
+  if (scopesHeld || redirect?.id !== id) return null
   const { run } = redirect
   redirect = null
   return run

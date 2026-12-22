@@ -616,6 +616,7 @@ async function migrate(opts: { failAfterBatches?: number }): Promise<boolean> {
 export async function repairLateFields(): Promise<number> {
   const key = await currentKey()
   if (!key) return 0
+  const me = await getDeviceId()
   let n = 0
   for (const late of LATE_FIELDS) {
     const [entity, field] = late.split('.') as [Entity, string]
@@ -623,16 +624,20 @@ export async function repairLateFields(): Promise<number> {
     // Only a field without a current wire mark: an older app never set one, or wrote a newer value and left
     // the old mark (its clock moved on); a decoded note that looks like an envelope has a current one.
     const marked = (r: EntityRow) => { const e = r._e2ee as RowEncryption | undefined; return !!e?.wire?.[field] && e.at?.[field] === r._clock?.[field]?.ts }
-    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field]) && !marked(r as EntityRow)).toArray()
+    // Text typed on this device is the person's own, whatever it looks like: it takes the normal encryption path.
+    const own = (r: EntityRow) => r._clock?.[field]?.device === me
+    const rows = await table.filter((r) => isEnvelope((r as Record<string, unknown>)[field]) && !marked(r as EntityRow) && !own(r as EntityRow)).toArray()
     for (const row of rows) {
       const r = row as EntityRow & Record<string, unknown>
       const raw = r[field] as string
       const clock = r._clock?.[field]
       // Whether it authenticated, apart from its text: a note that reads "[Cannot decrypt]" is still a note.
-      let value: unknown = UNDECRYPTABLE, read = false
+      let value: unknown = null, read = false
       try {
         if (clock) { value = contentFromString(entity, field, await decryptValue(key, entity, r.id, field, raw, clock.ts)); read = true }
-      } catch { value = UNDECRYPTABLE }
+      } catch { read = false }
+      // Text that does not open with the key may be text that only looks sealed: it stays as it is.
+      if (!read) continue
       // Written against the row as it is now: a newer value (or clock) in the meantime wins, and
       // only this field's encryption marks change.
       const wrote = await db.transaction('rw', table, async () => {
@@ -643,7 +648,8 @@ export async function repairLateFields(): Promise<number> {
         const wire = { ...enc.wire }, kept = { ...enc.raw }, v2 = { ...enc.v2 }
         if (isV2(raw)) v2[field] = true
         else delete v2[field]
-        if (!read) { wire[field] = 'x'; kept[field] = raw } else { wire[field] = 'c'; delete kept[field] }
+        wire[field] = 'c'
+        delete kept[field]
         const at = { ...enc.at, ...(clock ? { [field]: clock.ts } : {}) }
         await table.update(r.id, { [field]: value, _e2ee: { ...enc, wire, raw: kept, at, ...(Object.keys(v2).length ? { v2 } : { v2: undefined }) } })
         return true
