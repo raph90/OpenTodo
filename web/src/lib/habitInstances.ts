@@ -26,6 +26,12 @@ export interface DayInstance {
 export const instanceId = (seriesId: string, date: string, time: string): string => nameId('habit-instance', `${seriesId}:${date}:${time}`)
 
 /** Display overrides for a day's scheduled times, keyed independently of the destination. */
+/** Whether a habit's time was placed or moved that day, even to the time it already had (habit-place-part). */
+export function placedTimes(records: readonly HabitInstance[], date: string) {
+  const ids = new Set(records.filter((r) => r.date === date && !r.deleted_at && r.moved_to && r.outcome === 'open').map((r) => r.id))
+  return (id: string, time: string) => ids.has(instanceId(id, date, time))
+}
+
 export function movedTimes(records: readonly HabitInstance[], date: string) {
   const moves = new Map<string, string>()
   for (const r of records) {
