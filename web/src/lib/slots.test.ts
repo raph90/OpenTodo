@@ -1,8 +1,10 @@
 // OpenSpec change calendar-slots, task 2.1: the tasks a slot shows (D2), the add,
 // move, take-out and delete batches (D3, D5) and the capacity contribution (D6).
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dayLoad } from './calendar'
+import { refreshViewerZone } from './dates'
+import { platform } from './platform'
 import { calendarDays } from './calendarDays'
 import { db, useDatabase } from './db'
 import { instanceId } from './habitInstances'
@@ -140,6 +142,20 @@ describe('writes with one Undo', () => {
   beforeEach(() => {
     useDatabase(`slots-${Date.now()}-${n++}`)
     resetDeviceId()
+  })
+
+  it("moving a slot takes along a task due on its day in the viewer's zone, though its stored date is the next day", async () => {
+    vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    try {
+      const id = await createTask({ title: 'Call the bank', due: { date: '2026-11-05', time: '00:30', tz: 'UTC' } })
+      const { id: sid } = await createSlot({ date: WED, start: '16:00', minutes: 45, title: 'Admin' })
+      await db.slots.update(sid, { task_ids: [id] })
+      const s = (await db.slots.get(sid))!
+      const view = slotsOnDate([s], WED, new Map([[id, { ...(await db.tasks.get(id))!, due: { date: WED, time: '19:30' } }]]))[0]
+      await moveSlot(view, '2026-11-12', 960)
+      expect((await db.tasks.get(id))!.due).toEqual({ date: '2026-11-12' })
+    } finally { vi.restoreAllMocks(); refreshViewerZone() }
   })
 
   it('moving a slot moves only the tasks it shows: a task the day\'s earlier slot also lists stays', async () => {
