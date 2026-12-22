@@ -49,12 +49,17 @@ function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatV
   const levels = compositeLevels(members)
   const level = levels.at(-1)?.level ?? null
   const before = addDaysISO(today, -7 * weeks)
-  const prior = levels.find((l) => l.date === before)?.level ?? levels[0]?.level ?? 0
+  const start = levels.find((l) => l.date === before) ?? levels[0]
+  const prior = start?.level ?? 0
   const change = level === null ? 0 : level - prior
   const total = members.reduce((n, m) => n + m.weight, 0)
   const parts: Contribution[] = []
   let drift = 0
   for (const { view, weight } of members) {
+    // Only a member with a reading the day before the period explains the change with its actions.
+    // One that began later starts at a level that already holds what it earned so far (the first
+    // day's reading closes that day): `joined` below counts it, so nothing is called fading (stat-no-other).
+    if (start?.date !== before || !(view.levels[0]?.date <= before)) continue
     const current = view.summary.level!
     const delta = view.summary.change
     const scale = weight / total * (delta ? (Math.min(100, current) - Math.min(100, current - delta)) / delta : 1)

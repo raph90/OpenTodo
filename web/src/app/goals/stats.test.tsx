@@ -1118,3 +1118,18 @@ it('a composite names a member that started in the period, not as drift (stat-no
   expect(line).toMatch(/^New members \+\d/)
   await r.unmount()
 })
+
+it('a composite whose only member began this period shows no invented fading (stat-no-other)', async () => {
+  const run = await createActivity({ title: 'Run', unit: '', serving: 1 })
+  const fitness = await createStat({ title: 'Fitness', baseline: 50 })
+  await addStatEffect(fitness, { kind: 'activity', id: run }, { trigger: '', amount: 10 })
+  await logActivity(run, undefined, {})
+  const health = await createStat({ title: 'Health', kind: 'composite' })
+  await addStatMember(health, fitness, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!within(document.body).queryByRole('button', { name: 'What moved Health' }), 'the row')
+  await click(within(document.body).getByRole('button', { name: 'What moved Health' }))
+  await waitFor(() => !!q('[data-stat-breakdown]'), 'the breakdown')
+  expect(q('[data-stat-breakdown]')!.textContent).toBe('No change')
+  await r.unmount()
+})
