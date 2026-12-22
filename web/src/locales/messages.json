@@ -19872,6 +19872,9 @@
   "Sub-projects: {names}": [
     "web/src/app/ShareSubprojects.tsx"
   ],
+  "Subgoals of {name}": [
+    "web/src/app/goals/GoalsScreen.tsx"
+  ],
   "Subject": [
     "web/src/lib/desk.ts",
     "web/src/lib/rules/sentence.ts"

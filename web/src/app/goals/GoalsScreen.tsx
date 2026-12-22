@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { createPersistedStore } from '../../lib/deviceStorage'
 import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { t } from '../../lib/i18n'
-import { Button, EmptyState, IconButton, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery } from '../../ui'
+import { Button, EmptyState, Icon, IconButton, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery } from '../../ui'
 import { navigate, type Route } from '../router'
 import { useToday } from '../useViews'
 import { goalDates } from './goalDates'
@@ -12,7 +12,7 @@ import { GoalTitle } from './GoalTitle'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
 import { useGoalsModel } from './useGoalsModel'
-import { buildGoalTree, type GoalNode } from '../../lib/goalTree'
+import { buildGoalTree, toggleCollapsedGoal, useCollapsedGoals, type GoalNode } from '../../lib/goalTree'
 import { goalTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { MAX_INDENT } from '../TaskRow'
@@ -43,6 +43,8 @@ export function GoalsOff() {
 
 type GoalsProps = Omit<Extract<Route, { view: 'goals' }>, 'view'>
 
+const NO_FOLDS: ReadonlySet<string> = new Set()
+
 export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat }: GoalsProps = {}) {
   const on = useGoalsEnabled()
   const today = useToday()
@@ -56,6 +58,8 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const liveTasks = useLiveTasks()
   const planScores = usePlanScores(model.goals, model.ctx.allTasks ?? liveTasks ?? [], today)
   const [completedOpen, setCompletedOpen] = useState(false)
+  // The sidebar's folds (goals-fold-subgoals): a goal folded in one is folded in the other.
+  const folded = useCollapsedGoals() ?? NO_FOLDS
   if (creating && (creating.tab !== tab || id || measure || stat || !on)) setCreating(null)
   const startCreating = () => setCreating({ tab })
   // A save can finish after another form opens, even on the same tab.
@@ -65,12 +69,20 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const row = ({ item: g, depth, children }: GoalNode): ReactNode => {
     const ev = model.evaluate(g, 'whole')
     const pct = Math.round(ev.progress * 100)
+    const open = children.length > 0 && !folded.has(g.id)
     return (
       <li key={g.id} data-goal-row={g.id} data-goal-depth={depth || undefined}>
+        <div className="surface-card flex items-stretch overflow-hidden">
+        {children.length > 0 && (
+          <button type="button" className="flex w-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
+            aria-label={t('Subgoals of {name}', { name: g.title })} aria-expanded={open} data-fold-goal={g.id} onClick={() => void toggleCollapsedGoal(g.id)}>
+            <Icon name={open ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => navigate({ view: 'goals', id: g.id })}
-          className="surface-card flex w-full items-center justify-between gap-4 px-4 py-3 text-start transition-colors hover:bg-hover"
+          className={`flex min-w-0 flex-1 items-center justify-between gap-4 py-3 pe-4 text-start transition-colors hover:bg-hover ${children.length > 0 ? '' : 'ps-4'}`}
         >
           <div className="min-w-0">
             <span className="block truncate text-body font-medium text-default"><GoalTitle goal={g} /></span>
@@ -83,7 +95,8 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
             <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
           </div>
         </button>
-        {children.length > 0 && <ul className={`mt-2 space-y-2 ${depth < MAX_INDENT ? 'ms-6' : ''}`}>{children.map(row)}</ul>}
+        </div>
+        {open && <ul className={`mt-2 space-y-2 ${depth < MAX_INDENT ? 'ms-6' : ''}`} data-subgoals={g.id}>{children.map(row)}</ul>}
       </li>
     )
   }

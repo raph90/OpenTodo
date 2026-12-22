@@ -185,6 +185,36 @@ describe('goals tree on the Goals screen', () => {
     expect(document.querySelector(`[data-goal-row="${a}"] [data-goal-row="${c}"]`)).toBeNull()
     await r.unmount()
   })
+
+  it('folds a goal\'s subgoals and keeps it folded, shared with the sidebar (goals-fold-subgoals)', async () => {
+    const { setGoalsOn } = await import('../../lib/goalPrefs')
+    const { default: GoalsScreen } = await import('./GoalsScreen')
+    await setGoalsOn(true)
+    const a = await createGoal({ title: 'Health', start_date: null, target_date: null }, 1)
+    const c = await createGoal({ title: 'Solo', start_date: null, target_date: null }, 2)
+    const b = await createGoal({ title: 'Run', start_date: null, target_date: null, parent_id: a }, 3)
+    localStorage.setItem('ot.goals.tab', 'goals')
+    const r = await render(<GoalsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-goal-row="${b}"]`), 'open at first')
+    const fold = () => document.querySelector<HTMLButtonElement>(`[data-fold-goal="${a}"]`)!
+    expect(fold().getAttribute('aria-label')).toBe('Subgoals of Health')
+    expect(fold().getAttribute('aria-expanded')).toBe('true')
+    // Only a goal with subgoals has the control.
+    expect(document.querySelector(`[data-fold-goal="${c}"]`)).toBeNull()
+    const before = location.pathname
+    await click(fold())
+    await waitFor(() => !document.querySelector(`[data-goal-row="${b}"]`), 'Run folded away')
+    expect(fold().getAttribute('aria-expanded')).toBe('false')
+    expect(location.pathname).toBe(before)
+    expect([...(await getMeta<string[]>(COLLAPSED_GOALS_KEY, []))]).toEqual([a])
+    await r.unmount()
+    const again = await render(<GoalsScreen />)
+    await waitFor(() => !!document.querySelector(`[data-fold-goal="${a}"]`), 'Health again')
+    expect(document.querySelector(`[data-goal-row="${b}"]`)).toBeNull()
+    await click(document.querySelector<HTMLButtonElement>(`[data-fold-goal="${a}"]`)!)
+    await waitFor(() => !!document.querySelector(`[data-goal-row="${b}"]`), 'unfolded')
+    await again.unmount()
+  })
 })
 
 // New goal from the sidebar (fork: goals-sidebar-add).
