@@ -3,7 +3,7 @@ import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
 import { useFeature } from '../../../lib/features'
-import { useLabels } from '../../../lib/localData'
+import { useLabels, useLabelsOfEveryWorkspace } from '../../../lib/localData'
 import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
@@ -41,7 +41,7 @@ const COL = {
   month: 'hidden @min-[36rem]/activities:table-cell',
   trend: 'hidden @min-[40rem]/activities:table-cell',
   labels: 'hidden @min-[48rem]/activities:table-cell',
-  effects: 'hidden @min-[56rem]/activities:table-cell',
+  effects: 'hidden @min-[60rem]/activities:table-cell',
 } as const
 const TREND_WEEKS = 8
 
@@ -63,7 +63,8 @@ function counts(totals: ReadonlyMap<string, number>, today: string) {
 
 function ActivityRow({ activity, model, ask, tracking }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
-  const allLabels = useLabels()
+  // Every workspace's labels: the list shows activities from every workspace.
+  const allLabels = useLabelsOfEveryWorkspace()
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
   const c = counts(model.totals(activity.id), model.today)
@@ -79,14 +80,18 @@ function ActivityRow({ activity, model, ask, tracking }: { activity: Task; track
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
             {/* Under the name until the table has room for its own column. */}
-            {line && <span className="truncate text-meta text-muted @min-[56rem]/activities:hidden" data-activity-effects>{line}</span>}
+            {line && <span className="truncate text-meta text-muted @min-[60rem]/activities:hidden" data-activity-effects>{line}</span>}
           </span>
         </button>
       </td>
       <td className="px-2 text-end text-body font-medium tabular-nums text-strong" data-activity-today>{c.d ? amountText(c.d, unit) : ''}</td>
       <td className={`${COL.week} px-2 text-end text-body tabular-nums text-default`} data-activity-week>{amount(c.w)}</td>
       <td className={`${COL.month} px-2 text-end text-body tabular-nums text-default`} data-activity-month>{amount(c.m)}</td>
-      <td className={`${COL.trend} px-2`} data-activity-trend><Sparkline values={c.weeks} /></td>
+      <td className={`${COL.trend} px-2`} data-activity-trend>
+        <Sparkline values={c.weeks} />
+        {/* The chart is decorative: its weekly totals, oldest first, for screen readers. */}
+        <span className="sr-only">{t('Last {n} weeks: {totals}', { n: TREND_WEEKS, totals: c.weeks.map((n) => amountText(n, unit)).join(', ') })}</span>
+      </td>
       <td className={`${COL.labels} px-2`}>{labels.length > 0 && <LabelChips labels={labels} />}</td>
       <td className={`${COL.effects} truncate px-2 text-meta text-muted`} title={line || undefined}>{line}</td>
       <td className="py-0">
@@ -119,8 +124,8 @@ function ActivitiesTable({ children, tracking }: { children: ReactNode; tracking
             <th scope="col" className={`${COL.week} ${head} w-[5.5rem] text-end`}>{t('Week')}</th>
             <th scope="col" className={`${COL.month} ${head} w-[5.5rem] text-end`}>{t('Month')}</th>
             <th scope="col" className={`${COL.trend} ${head} w-[6rem] text-start`}>{t('Trend')}</th>
-            <th scope="col" className={`${COL.labels} ${head} w-[10rem] text-start`}>{t('Labels')}</th>
-            <th scope="col" className={`${COL.effects} ${head} w-[16rem] text-start`}>{t('Effects')}</th>
+            <th scope="col" className={`${COL.labels} ${head} w-[8rem] text-start`}>{t('Labels')}</th>
+            <th scope="col" className={`${COL.effects} ${head} w-[12rem] text-start`}>{t('Effects')}</th>
             <th scope="col" className={`${head} ${tracking ? 'w-[5.5rem]' : 'w-[2.75rem]'}`}><span className="sr-only">{t('Actions')}</span></th>
           </tr>
         </thead>

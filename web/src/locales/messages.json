@@ -10472,6 +10472,9 @@
   "Last year": [
     "web/src/app/review/StatsView.tsx"
   ],
+  "Last {n} weeks: {totals}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Late": [
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/surfaces/todayView.ts",
