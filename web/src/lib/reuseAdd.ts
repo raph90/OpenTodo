@@ -44,20 +44,23 @@ export async function reopenItem(task: Task, input: NewTaskInput): Promise<Assis
   if (input.estimate_minutes) patch.estimate_minutes = input.estimate_minutes
   await getDeviceId()
   const changes: Change[] = [{ entity: 'task', entityId: task.id, patch }]
-  // The activity the line named (fork: plan-activities) links the reopened item, in place of the one it had.
-  if (input.activity_id) {
-    const user = (await currentUserId()) ?? ''
-    const links = (await db.effects.where('source_id').equals(task.id).toArray()).filter((e) => e.target_kind === 'activity' && !e.deleted_at)
-    if (!links.some((e) => e.target_id === input.activity_id)) changes.push(taskActivityEdit(task.id, input.activity_id, user, links[0]?.id))
-  }
+  if (input.activity_id) changes.push(...(await relink(task.id, input.activity_id)))
   return applyBatch(await toProposed(changes, await membershipMap()), { source: 'action', label: t('{title} is back on the list', { title: task.title }) })
 }
 
-/** Reopens several matched items as one undoable batch (a pasted list). */
-export async function reopenItems(tasks: readonly Task[]): Promise<AssistantUndo | null> {
+/** The activity a line named (fork: plan-activities) links a reopened item, in place of the one it had. */
+async function relink(taskId: string, activityId: string): Promise<Change[]> {
+  const user = (await currentUserId()) ?? ''
+  const links = (await db.effects.where('source_id').equals(taskId).toArray()).filter((e) => e.target_kind === 'activity' && !e.deleted_at)
+  return links.some((e) => e.target_id === activityId) ? [] : [taskActivityEdit(taskId, activityId, user, links[0]?.id)]
+}
+
+/** Reopens several matched items as one undoable batch (a pasted list), each linked to the activity its line named (`activities`, by task id). */
+export async function reopenItems(tasks: readonly Task[], activities?: ReadonlyMap<string, string>): Promise<AssistantUndo | null> {
   if (!tasks.length) return null
   await getDeviceId()
   const changes: Change[] = tasks.map((task) => ({ entity: 'task', entityId: task.id, patch: { completed_at: null, completed_by: null } }))
+  for (const task of tasks) { const a = activities?.get(task.id); if (a) changes.push(...(await relink(task.id, a))) }
   return applyBatch(await toProposed(changes, await membershipMap()), { source: 'action', label: t('Reopened on the list') })
 }
 

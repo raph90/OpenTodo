@@ -55,6 +55,20 @@ describe('adding to a reusable list', () => {
     expect(await links()).toEqual([run])
   })
 
+  it('a pasted list links each reopened item to the activity its line named, in the same Undo', async () => {
+    const { pid, milk } = await groceries()
+    const walk = await createActivity({ title: 'Walk', unit: '', serving: 1 })
+    const created: string[] = []
+    await addManyToList([{ title: 'Milk', project_id: pid, activity_id: walk }, { title: 'Eggs', project_id: pid }], async (xs) => { for (const x of xs) created.push(await createTask(x)) })
+    const links = async () => (await db.effects.where('source_id').equals(milk).toArray()).filter((e) => e.target_kind === 'activity' && !e.deleted_at).map((e) => e.target_id)
+    expect((await db.tasks.get(milk))!.completed_at).toBeNull()
+    expect(await links()).toEqual([walk])
+    expect(created.length).toBe(1)
+    await undoBatch(bulkToast()!.undoId!)
+    expect((await db.tasks.get(milk))!.completed_at).not.toBeNull()
+    expect(await links()).toEqual([])
+  })
+
   it('reopens a ticked-off match in its section with its notes, offline, and Undo ticks it off again', async () => {
     const { pid, dairy, milk } = await groceries()
     vi.stubGlobal('navigator', { ...navigator, onLine: false })
