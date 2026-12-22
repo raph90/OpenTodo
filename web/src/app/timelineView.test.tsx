@@ -313,6 +313,41 @@ describe('roadmap (project-dates)', () => {
     expect((await db.projects.get(site))!.deadline).toBe('2026-12-31')
     await r.unmount()
   })
+
+  it('j and k walk the sub-projects and the tasks; Enter on a sub-project goes to it (PR #162 review)', async () => {
+    const { p, site, ads } = await launch()
+    const task = await createTask({ title: 'Brief the agency', project_id: p, due: { date: '2026-11-04' } })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelector(`[data-bar="${site}"]`) !== null, 'the sub-project bar')
+    const selected = () => r.container.querySelector('[data-timeline-row][aria-selected="true"]')?.getAttribute('data-timeline-row')
+    await key(document.body, 'j')
+    await waitFor(() => selected() === site, 'the first sub-project')
+    await key(document.body, 'j')
+    await waitFor(() => selected() === task, 'then the task')
+    await key(document.body, 'j')
+    await waitFor(() => selected() === ads, 'then the undated sub-project')
+    await key(document.body, 'k')
+    await key(document.body, 'k')
+    await waitFor(() => selected() === site, 'back up')
+    await key(document.body, 'Enter')
+    await waitFor(() => location.pathname === `/project/${site}`, 'the sub-project opened')
+    expect(panelTaskId()).not.toBe(site)
+    await r.unmount()
+  })
+
+  it("a sub-project's dates follow its own role, not the parent's (PR #162 review)", async () => {
+    const { p, site } = await launch()
+    await db.memberships.put({ projectId: site, role: 'editor', ownerId: 'someone', members: [] })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelector(`[data-bar="${site}"]`) !== null, 'the sub-project bar')
+    // No handles to drag, and the arrows change nothing.
+    expect(r.container.querySelector(`[data-bar="${site}"] [data-bar-edge]`)).toBeNull()
+    await click(r.container.querySelector<HTMLElement>(`[data-timeline-row="${site}"] [role="rowheader"] button`)!)
+    await key(document.body, 'ArrowRight')
+    await flush()
+    expect((await db.projects.get(site))!.start_date).toBe('2026-11-05')
+    await r.unmount()
+  })
 })
 
 describe('on a phone and on touch (phone-timeline-rows)', () => {

@@ -264,7 +264,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'task.prev', keys: ['k'], description: 'On a task page: open the previous task of that list', section: 'tasks', scope: 'view', views: ['task'] },
   { id: 'task.escape', keys: ['Esc'], description: 'On a task page: back to the list, with the task selected where it was', section: 'tasks', scope: 'view', views: ['task'] },
   { id: 'task.parent', keys: ['u'], description: 'On a task page: open the parent task', section: 'tasks', scope: 'view', views: ['task'] },
-  { id: 'list.archive-offer', keys: ['Enter'], description: 'Archive the project after completing its last task; any other key dismisses the offer', section: 'trash', scope: 'list', when: 'archive offered', overrides: ['list.open'] },
+  { id: 'list.archive-offer', keys: ['Enter'], description: 'Archive the project after completing its last task; any other key dismisses the offer', section: 'trash', scope: 'list', when: 'archive offered', overrides: ['list.open', 'timeline.open'] },
 
   // ---- board
   { id: 'board.column-prev', keys: ['h', '←'], description: 'Select the first task of the previous column; j / k move within a column', section: 'board', scope: 'board', overrides: ['list.collapse'] },
@@ -283,6 +283,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'timeline.range-prev', keys: ['['], description: 'Timeline: show the previous week (or four with the week zoom)', section: 'board', scope: 'timeline', overrides: ['global.sidebar'] },
   { id: 'timeline.range-next', keys: [']'], description: 'Timeline: show the next week (or four)', section: 'board', scope: 'timeline' },
   { id: 'timeline.today', keys: ['t'], description: 'Timeline: back to today', section: 'board', scope: 'timeline' },
+  { id: 'timeline.down', keys: ['j', '↓'], description: 'Timeline: select the next row, sub-projects included', section: 'board', scope: 'timeline', hidden: true, overrides: ['list.down'] },
+  { id: 'timeline.up', keys: ['k', '↑'], description: 'Timeline: select the previous row, sub-projects included', section: 'board', scope: 'timeline', hidden: true, overrides: ['list.up'] },
+  { id: 'timeline.open', keys: ['Enter'], description: 'Timeline: open the selected sub-project', section: 'board', scope: 'timeline', hidden: true, overrides: ['list.open'] },
 
   // ---- calendar
   { id: 'calendar.next', keys: ['j'], description: 'Select the next task (lane, then blocks)', section: 'calendar', scope: 'calendar' },

@@ -70,8 +70,9 @@ function roadmapRow(p: Project): Task {
 }
 
 /** The roadmap's editor: a sub-project's rows read from the store, and a move or resize written through the dates rule. */
-export const roadmapEditor = (ids: ReadonlySet<string>) => ({
+export const roadmapEditor = (ids: ReadonlySet<string>, canEdit: (id: string) => boolean) => ({
   owns: (id: string) => ids.has(id),
+  canEdit,
   read: async (id: string) => {
     const p = await db.projects.get(id)
     return p && !p.deleted_at ? roadmapRow(p) : undefined

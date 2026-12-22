@@ -59,6 +59,8 @@ export interface TimelineGroup {
  */
 export interface TimelineEditor {
   owns: (id: string) => boolean
+  /** Whether this row's dates may change: its own permission, not the list's. */
+  canEdit: (id: string) => boolean
   read: (id: string) => Promise<Task | undefined>
   write: (id: string, patch: Partial<Pick<Task, 'due' | 'start' | 'deadline'>>) => Promise<void>
 }
@@ -241,12 +243,13 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   // it sits above the list's, so here the arrows move dates instead of folding
   // subtasks, and [ ] t move the range instead of the sidebar. Without a selected
   // bar the arrows fall through to the list.
+  const editableRow = (id: string) => (editor?.owns(id) ? editor.canEdit(id) : editable) // a sub-project's own role, else the list's
   const rangeStep = zoom === 'week' ? 28 : 7
   const selectedLine = selectedId ? lineOf.get(selectedId) : undefined
   const dateKey = (fn: (task: Task, dir: number) => Partial<Task> | null, needsSpan = false) => (e: KeyboardEvent) => {
     if (!selectedLine) return false
     // A read-only project or an undated row: the key is the timeline's but changes nothing.
-    if (!editable || (needsSpan && !selectedLine.span)) return
+    if (!editableRow(selectedLine.task.id) || (needsSpan && !selectedLine.span)) return
     const dir = e.key === 'ArrowLeft' ? -1 : 1
     edit(selectedLine.task.id, (task) => fn(task, dir))
   }
@@ -256,11 +259,12 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     'timeline.today': () => setAnchor(today),
     'timeline.shift': dateKey((task, dir) => shiftDates(task, dir, zone), true),
     'timeline.deadline': dateKey((task, dir) => { const deadline = deadlineStep(task, dir, zone); return deadline ? { deadline } : null }),
+    ...roadmapKeys(editor, [...sections.flatMap((x) => x.lines), ...unscheduled].map((l) => l.task.id), selectedId, onSelect, onOpen),
   })
 
   /** Drag a bar (shift), one of its edges (start / deadline), or an unscheduled row (due). */
   const startDrag = (e: React.PointerEvent, task: Task, kind: 'move' | 'start' | 'end' | 'place') => {
-    if (!editable || e.button !== 0) return
+    if (!editableRow(task.id) || e.button !== 0) return
     e.stopPropagation()
     const grab = dayAt(e.clientX)
     const edge = edgeScrollX(() => scroller.current, () => axisRef.current?.offsetLeft ?? 0)
@@ -310,7 +314,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
               style={{ marginLeft: indent, marginTop: l.span ? 4 : (height - 20) / 2, maxWidth: `calc(100cqw - ${indent}px)` }}>{text}</span>
           </div>
           <div role="gridcell" className="pointer-events-none absolute bottom-0 inset-s-0" style={{ width, height: ROW_PX }}>
-            {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} />}
+            {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} editable={editableRow(l.task.id)} />}
           </div>
         </div>
       )
@@ -322,7 +326,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
           <button data-drag-id="timeline-unscheduled" {...name} className={`min-w-0 flex-1 truncate text-start text-body ${blocked ? 'text-muted' : 'text-default'}`} onPointerDown={place}>{text}</button>
         </div>
         <div role="gridcell" className="relative shrink-0" style={{ width, marginTop: (rowPx - ROW_PX) / 2 }}>
-          {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} />}
+          {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} editable={editableRow(l.task.id)} />}
         </div>
       </div>
     )
@@ -465,6 +469,24 @@ export function notePlacement(barLeft: number, barRight: number, width: number, 
   if (todayX !== null && left < todayX + 4 && left + width > todayX - 4) left = todayX + 8
   if (left + width > axisEnd) left = Math.max(0, barLeft - 8 - width)
   return left
+}
+
+/**
+ * With rows the list does not hold (a roadmap's sub-projects), the cursor walks the timeline's own
+ * order and Enter opens what the row is (PR #162 review); without them the list's keys stand.
+ */
+function roadmapKeys(editor: TimelineEditor | undefined, order: readonly string[], selectedId: string | null | undefined, onSelect: (id: string) => void, onOpen: (id: string) => void) {
+  const step = (dir: 1 | -1) => {
+    if (!editor) return false
+    const i = selectedId ? order.indexOf(selectedId) : -1
+    const next = order[i < 0 ? (dir > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, i + dir))]
+    if (next) onSelect(next)
+  }
+  return {
+    'timeline.down': () => step(1),
+    'timeline.up': () => step(-1),
+    'timeline.open': () => (selectedId && editor?.owns(selectedId) ? onOpen(selectedId) : false),
+  }
 }
 
 /** One task's bar (precision-boards-timeline D6–D8): its block, markers and the label after it. */

@@ -19,7 +19,7 @@ import { lazy, preloadable } from '../lib/lazy'
 import { ProjectCalendarLayout } from './task-list/listExtras'
 import { t } from '../lib/i18n'
 import { completedOpenKey, flatRow, subProjectLead } from '../lib/listGroups'
-import { canEditTasks, roleOf } from '../lib/sharing'
+import { canEditProject, canEditTasks, roleOf } from '../lib/sharing'
 import { LOGBOOK_PAGE } from '../lib/logbook'
 import { setCompletedDisplay } from '../lib/completedDisplay'
 import type { AccountRole, Task } from '../lib/types'
@@ -91,8 +91,9 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     const subs = timeline && currentProject ? roadmapRows(currentProject.id, m.projects) : []
     if (!subs.length) return null
     const group: TimelineGroup = { key: 'subprojects', heading: t('Sub-projects'), unit: 'projects', rows: subs.map((task) => ({ task, depth: 0 })) }
-    return { group, editor: roadmapEditor(new Set(subs.map((r) => r.id))) }
-  }, [timeline, currentProject, m.projects])
+    // Each sub-project's dates follow its own role (PR #162 review), not the parent's task permission.
+    return { group, editor: roadmapEditor(new Set(subs.map((r) => r.id)), (id) => canEditProject(roleOf(id, m.memberMap))) }
+  }, [timeline, currentProject, m.projects, m.memberMap])
   const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, m.slotsOff, route.view) // timed habits and events among Today's tasks (fork: today-timeline)
   const fine = useFinePointer()
   const renderRow = useRowRenderer({
