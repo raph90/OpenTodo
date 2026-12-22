@@ -265,6 +265,26 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     expect(await getMeta('e2ee.covered', null)).toEqual([...MIGRATION_COVERAGE])
   })
 
+  it("a newer plaintext note an older app cached under the old sealed mark is still encrypted", async () => {
+    await on('A')
+    await enableEncryption(PASS, FAST)
+    await mutate('slot', 's15', { title: 'Admin', note: 'Ring the solicitor', created_at: 1, deleted_at: null })
+    await syncNow()
+    expect(isEnvelope(current('slot', 's15', 'note'))).toBe(true)
+    const row = (await db.slots.get('s15'))!
+    expect(row._e2ee?.wire?.note).toBe('c')
+    // The older app wrote a newer note as plaintext and left the row's mark as it was.
+    const ts = (row._clock!.note!.ts as number) + 1000
+    await db.slots.update('s15', { note: 'Call the bank', _clock: { ...row._clock, note: { ts, device: 'old' } } } as never)
+    await setMeta('e2ee.covered', [...MIGRATION_ORDER])
+    const mark = server.calls.length
+    await syncNow()
+    await syncNow()
+    const sent = server.calls.slice(mark).flatMap((c) => c.ops).filter((o) => o.entity === 'slot' && o.entityId === 's15' && o.field === 'note')
+    expect(sent.length).toBe(1)
+    expect(isEnvelope(sent[0].value)).toBe(true)
+  })
+
   it('a job an older app started covers its kinds only: the late fields still get the catch-up', async () => {
     await on('A')
     await enableEncryption(PASS, FAST)

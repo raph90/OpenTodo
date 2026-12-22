@@ -500,7 +500,9 @@ async function pending(entity: Entity, mode: MigrationState['mode'], after: stri
     for (const f of keys) {
       const v = readField(row, f)
       if (!contentToString(entity, f, v) || row._e2ee?.raw?.[f]) continue
-      if (row._e2ee?.wire?.[f] === target) continue
+      // A late field's marker counts only at the field's own clock: an older app may have cached a newer
+      // plaintext value under a marker left from before (fork: slot-dialog).
+      if (row._e2ee?.wire?.[f] === target && (!LATE_FIELDS.includes(`${entity}.${f}`) || String(row._e2ee?.at?.[f] ?? '') === clockOf(row, f))) continue
       patch[f] = v
       clocks[f] = clockOf(row, f)
     }

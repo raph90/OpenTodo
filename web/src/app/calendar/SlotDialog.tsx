@@ -117,13 +117,14 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   const [closing, setClosing] = useState(false)
   // One close at a time: a second request (Start focus, then Expand) while the save is pending is dropped;
   // a failed save lets the next one through.
-  const closingNow = useRef(false)
+  const closingNow = useRef(false), guarded = useRef(false)
   const close = (then?: () => void) => {
     if (closingNow.current) return
     closingNow.current = true
     setClosing(true)
     void saveNote().then((ok) => {
-      if (ok) { onClose(); then?.(); return }
+      // Saved: the guard lets go before the step leaves, so the dialog's own navigation is not caught by it.
+      if (ok) { if (guarded.current) { setLeaveGuard(null); guarded.current = false } onClose(); then?.(); return }
       closingNow.current = false
       setClosing(false)
       if (backMark.current > ((history.state as { overlay?: number } | null)?.overlay ?? 0)) setBackKey((k) => k + 1)
@@ -133,11 +134,13 @@ export function SlotDialog({ view, habits = [], onClose, onOpenTask }: { view: S
   // save keeps the dialog and the draft (the router's leave guard).
   const leaveVia = useRef<(go: () => void) => void>(() => {})
   leaveVia.current = (go) => close(go)
-  const dirty = draft !== null
+  // Also while a write is in flight: leaving waits for its result, so a failure still has the dialog to restore into.
+  const dirty = draft !== null || inFlight > 0
   useEffect(() => {
     if (!dirty) return
     setLeaveGuard((go) => { leaveVia.current(go); return true })
-    return () => setLeaveGuard(null)
+    guarded.current = true
+    return () => { if (guarded.current) setLeaveGuard(null); guarded.current = false }
   }, [dirty])
   // The bulk menu's steps that leave the page (Start focus) go through close() too.
   const bulkScope = { name: 'slot' as const, leave: (go: () => void) => close(go) }

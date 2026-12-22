@@ -223,6 +223,16 @@ describe('deadlineUndoable', () => {
 
 // OpenSpec change undo-assignee: one task's assignee is one step of history.
 describe('assigneeUndoable', () => {
+  it('a failed member lookup rejects the edit itself, the task missing or not: never an unhandled rejection', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    const spy = vi.spyOn(db.memberships, 'toArray').mockRejectedValue(new Error('read failed'))
+    try {
+      await expect(assigneeUndoable('missing-task', 'u-ana')).rejects.toThrow('read failed')
+      expect(unhandled).not.toHaveBeenCalled()
+    } finally { spy.mockRestore(); process.off('unhandledRejection', unhandled) }
+  })
+
   it('records one step named for the member; undo and redo, in a shared project', async () => {
     await db.meta.put({ key: 'userId', value: 'u-me' })
     const p = await createProject({ name: 'Wedding' })

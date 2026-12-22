@@ -171,13 +171,12 @@ export async function recurrenceUndoable(id: string, input: string | null, opts:
  * `held`: whether the panel's edit scopes were held as the edit began (fork: slot-dialog), read by
  * each entry point before its first await, so closing the slot dialog while it saves changes nothing.
  */
-async function plainEditUndoable(id: string, patch: Partial<Task>, label: string | Promise<string>, held = editScopesHeld()): Promise<UndoableResult> {
+async function plainEditUndoable(id: string, patch: Partial<Task>, label: string, held = editScopesHeld()): Promise<UndoableResult> {
   const task = await db.tasks.get(id)
   if (!task) {
     await updateTask(id, patch, { heldScopes: held })
     return { entry: null, label: '' }
   }
-  label = await label
   if (task.recurrence) return seriesEditUndoable(id, patch, label, held)
   const changed = changedFields(task, patch)
   if (!Object.keys(changed).length) return { entry: null, label: '' }
@@ -343,7 +342,10 @@ export function deadlineUndoable(id: string, deadline: string | null): Promise<U
  * change undo-assignee). The step is named with the member's name, or "you" for the person.
  */
 export async function assigneeUndoable(id: string, assignee: string | null): Promise<UndoableResult> {
-  return plainEditUndoable(id, { assignee_id: assignee }, membershipMap().then((m) => assigneeLabel(assignee, m)))
+  // The scope is captured before the first await; the label is awaited here, so a failed lookup rejects this promise.
+  const held = editScopesHeld()
+  const label = await assigneeLabel(assignee, await membershipMap())
+  return plainEditUndoable(id, { assignee_id: assignee }, label, held)
 }
 
 async function assigneeLabel(assignee: string | null, memberships: Map<string, Membership>): Promise<string> {
