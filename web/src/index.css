@@ -1009,6 +1009,9 @@ select.ui-input:not([multiple]):dir(rtl) { background-position: 0.625rem 50%, 0.
   @apply min-h-0 border-transparent bg-transparent px-0 py-0 text-body ring-0 dark:bg-transparent;
 }
 .entity-note .notes-host { @apply mx-0; }
+/* Its tools sit under the text, on its edge, so nothing above the text moves when editing starts. */
+.entity-note .notes-frame { @apply flex flex-col; }
+.entity-note .notes-frame > .editor-toolbar { @apply static order-1 mx-0 mt-1 mb-0 bg-transparent px-0 md:bg-transparent; }
 .notes-editor[contenteditable="false"] {
   @apply border-transparent ring-0;
 }

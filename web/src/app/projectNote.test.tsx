@@ -70,6 +70,28 @@ describe('project note', () => {
     await r.unmount()
   })
 
+  it('leaving the note ends editing: a press outside closes it, one in a menu it opened does not; there is no Done button', async () => {
+    const p = await createProject({ name: 'Keys' })
+    await updateProject(p, { description: 'Remember the keys' })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => note(r.container)?.getAttribute('data-project-note') === 'open')
+    await key(document.body, 'P', { shiftKey: true })
+    await waitFor(() => !!r.container.querySelector('[data-project-note] [role="textbox"]'))
+    expect([...note(r.container)!.querySelectorAll('button')].some((b) => b.textContent === 'Done')).toBe(false)
+    // A menu the editor opened (portalled outside the note): still editing.
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    document.body.append(menu)
+    menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    expect(note(r.container)?.getAttribute('data-project-note')).toBe('editing')
+    menu.remove()
+    // Elsewhere on the page: the note closes, kept.
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await waitFor(() => note(r.container)?.getAttribute('data-project-note') === 'open')
+    expect(note(r.container)!.textContent).toContain('Remember the keys')
+    await r.unmount()
+  })
+
   it('folds a long note per device', async () => {
     const p = await createProject({ name: 'Long' })
     await updateProject(p, { description: Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`).join('\n\n') })

@@ -4,14 +4,17 @@
 // notes fold after about eight lines, a per-device preference in Dexie meta that
 // is never synced. The caller owns whether it is being edited (its shortcut and
 // "Add" actions open it) and who may edit it.
-import { Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
-import { Button, IconButton, useMediaQuery } from '../ui'
+import { IconButton, useMediaQuery } from '../ui'
 import { setNoteFolded, useNoteFolded, type FoldingNote } from '../lib/localData'
 import { t } from '../lib/i18n'
 import { OUTLINE_MIN } from '../lib/noteOutline'
 import { Markdown } from './Markdown'
 import type { OutlineEntry } from './editor/NoteOutline'
+
+/** Layers an open editor puts above the page (menus, popovers, dialogs): pointer and focus there stay in the note. */
+const LAYERS = '[role="menu"], [role="dialog"], [role="listbox"], [data-radix-popper-content-wrapper], [data-popover]'
 
 const NotesEditor = lazy(() => import('./NotesEditor'))
 // The outline of a rendered note (note-outline), fetched only for a note with headings: the first load is unchanged.
@@ -50,7 +53,20 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
   const [sourceShown, setSourceShown] = useState(false)
   const coarse = useMediaQuery('(pointer: coarse)')
   const body = useRef<HTMLDivElement>(null)
+  const editor = useRef<HTMLElement>(null)
   const note = row.description ?? ''
+  // Editing ends when the person leaves the note, as in Apple Notes: a click or tap elsewhere, or
+  // focus moving out (Tab). A menu or popover the editor opens (More formatting, a link) is not leaving.
+  useEffect(() => {
+    if (!editing) return
+    const inside = (n: EventTarget | null) => n instanceof Element && (!!editor.current?.contains(n) || !!n.closest(LAYERS))
+    const down = (e: PointerEvent) => { if (!inside(e.target)) setEditing(false) }
+    const out = (e: FocusEvent) => { if (e.relatedTarget && !inside(e.relatedTarget)) setEditing(false) }
+    const el = editor.current
+    document.addEventListener('pointerdown', down, true)
+    el?.addEventListener('focusout', out)
+    return () => { document.removeEventListener('pointerdown', down, true); el?.removeEventListener('focusout', out) }
+  }, [editing, setEditing])
 
   useLayoutEffect(() => {
     const el = body.current
@@ -73,13 +89,10 @@ export function EntityNote({ entity, row, editable, editing, onEditingChange: se
   if (editing) {
     return (
       // Edited where it is read: no frame, the text stays put, the caret says it is being edited.
-      <section aria-label={label} className="entity-note mb-4" {...{ [dataKey]: 'editing' }}>
+      <section ref={editor} aria-label={label} className="entity-note mb-4" {...{ [dataKey]: 'editing' }}>
         <Suspense fallback={<p className="text-meta text-faint">{t('Loading the editor…')}</p>}>
           <NotesEditor note={{ ...row, entity } as React.ComponentProps<typeof NotesEditor>['note']} readOnly={false} autoFocus onEscape={() => setEditing(false)} />
         </Suspense>
-        <div className="mt-2 flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{t('Done')}</Button>
-        </div>
       </section>
     )
   }
