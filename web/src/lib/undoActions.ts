@@ -593,13 +593,13 @@ export async function todayDropUndoable(ids: readonly string[], today = logicalT
 export async function todayPlanUndoable(ids: readonly string[], part?: DayPart | null, today = logicalToday()): Promise<UndoableResult & { refused?: true }> {
   const { tasks, all } = await readTicked(ids)
   const changes = planDayDrop(tasks, today, today)
-  // A parked task (No date or project lists Someday too) leaves Someday when it is planned; an
-  // undated task starting today (at a later time) is planned for today, its start cleared.
+  // A parked task (No date or project lists Someday too) leaves Someday when it is planned; a task
+  // starting later (later today, or a later day) starts now, and an undated one is planned for today.
   for (const task of tasks) {
-    const startsToday = !task.due && task.start === today
-    if (task.start !== 'someday' && !startsToday) continue
+    const later = !!task.start && task.start !== 'someday' && task.start >= today && (task.start > today || !task.due)
+    if (task.start !== 'someday' && !later) continue
     const own = changes.find((c) => c.entityId === task.id)
-    const patch: Partial<Task> = { start: null, ...(task.start_time ? { start_time: null } : {}), ...(startsToday ? { due: { date: today } } : {}) }
+    const patch: Partial<Task> = { start: null, ...(task.start_time ? { start_time: null } : {}), ...(later && !task.due ? { due: { date: today } } : {}) }
     if (own) own.patch = { ...own.patch, ...patch }
     else changes.push({ entity: 'task', entityId: task.id, patch })
   }
@@ -613,9 +613,16 @@ export async function todayPlanUndoable(ids: readonly string[], part?: DayPart |
       if (own) own.patch = { ...own.patch, ...fields }
       else if (dayPartOf(task) !== part || !!due?.time) changes.push({ entity: 'task', entityId: task.id, patch: { ...fields } })
     }
+    // Placed in a part (Any time too), a task leaves today's slots: a slot gathers its tasks under it.
+    const moved = new Set(tasks.map((x) => x.id))
+    for (const slot of await db.slots.where('date').equals(today).toArray()) {
+      if (slot.deleted_at || !(slot.task_ids ?? []).some((id) => moved.has(id))) continue
+      changes.push({ entity: 'slot', entityId: slot.id, patch: { task_ids: slot.task_ids.filter((id) => !moved.has(id)) } })
+    }
   }
   if (!changes.length) return { entry: null, label: '' }
-  return applyDates(changes, all, (n) => (n === 1 ? t('Scheduled for today') : t('{n, plural, one {# task scheduled for today} other {# tasks scheduled for today}}', { n })))
+  const slotEdits = changes.filter((c) => c.entity === 'slot').length // counted apart: the label counts tasks
+  return applyDates(changes, all, (m) => { const n = m - slotEdits; return n === 1 ? t('Scheduled for today') : t('{n, plural, one {# task scheduled for today} other {# tasks scheduled for today}}', { n }) })
 }
 
 /**

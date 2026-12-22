@@ -50,6 +50,31 @@ describe('planning a task for today from the list', () => {
     expect(await db.tasks.get(id)).toMatchObject({ due: null, start: TODAY, start_time: '17:00' })
   })
 
+  it('a task starting on a later day starts now when planned for today, in one Undo step', async () => {
+    await fresh()
+    const id = await createTask({ title: 'Book the venue', project_id: 'p1', start: '2026-11-20', start_time: '09:00' })
+    const r = await todayPlanUndoable([id], undefined, TODAY)
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: TODAY }, start: null, start_time: null })
+    await undoBatch(r.entry!.id)
+    expect(await db.tasks.get(id)).toMatchObject({ due: null, start: '2026-11-20', start_time: '09:00' })
+  })
+
+  it('a task in a morning slot dropped on Evening leaves the slot, and Undo puts it back', async () => {
+    await fresh()
+    const { createSlot } = await import('./slots')
+    const id = await createTask({ title: 'Reply to Sam', due: { date: TODAY } })
+    const other = await createTask({ title: 'File receipts', due: { date: TODAY } })
+    const { id: sid } = await createSlot({ date: TODAY, start: '09:00', minutes: 60, title: 'Admin' })
+    await db.slots.update(sid, { task_ids: [id, other] })
+    const r = await todayPlanUndoable([id], 'evening', TODAY)
+    expect(r.label).toBe('Scheduled for today')
+    expect(await db.tasks.get(id)).toMatchObject({ evening: true })
+    expect((await db.slots.get(sid))!.task_ids).toEqual([other])
+    await undoBatch(r.entry!.id)
+    expect((await db.slots.get(sid))!.task_ids).toEqual([id, other])
+    expect(await db.tasks.get(id)).toMatchObject({ evening: false })
+  })
+
   it('a task already today only moves to the part', async () => {
     await fresh()
     const id = await createTask({ title: 'Stretch', due: { date: TODAY } })
