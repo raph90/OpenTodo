@@ -36,9 +36,9 @@ The tab and the page SHALL work offline and SHALL stay within the interface budg
 
 #### Scenario: Ordering rows by score
 - **WHEN** the owner turns on score sorting
-- **THEN** the tab SHALL keep composite roots before other roots and show the highest current numeric level first within each group
+- **THEN** the tab SHALL show the roots by current numeric level, highest first, a composite among the other stats by its own level
 - **AND** it SHALL order each composite’s members by current level without moving any member out of its parent
-- **AND** ties SHALL retain their previous default order, and rows without a reading SHALL come after all numeric scores, including zero, in their group
+- **AND** ties SHALL retain their previous default order, and rows without a reading SHALL come after all numeric scores, including zero
 
 #### Scenario: Returning to default order
 - **WHEN** the owner switches score sorting off after folding a composite and selecting a stat for the chart
@@ -48,3 +48,16 @@ The tab and the page SHALL work offline and SHALL stay within the interface budg
 - **WHEN** a score changes locally or arrives through sync while score sorting is on
 - **THEN** the tab SHALL reflect the new score order using local data, without writing stat positions
 - **AND** devices with the same data and score order selected SHALL agree on the ranking
+
+### Requirement: Over time on the Stats tab
+The Stats tab SHALL show one chart of the levels of the stats the owner ticks, over the chosen period, above the rows and in the same scroller.
+- Each stat SHALL have its own line in its colour.
+- The default band stripes SHALL be behind the lines.
+- With none ticked, the chart SHALL be hidden.
+- The ticks SHALL be remembered on the device.
+
+Composites SHALL be listed first, unless the owner turns on score sorting: then the rows SHALL follow "Ordering rows by score".
+
+#### Scenario: Ticking two stats
+- **WHEN** the owner ticks Health and Nutrition on the Stats tab
+- **THEN** one chart above the rows shows both, and it is still there after a reload

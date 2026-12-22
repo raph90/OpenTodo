@@ -11,7 +11,7 @@ Change the rendered row order only. Leave the model, cycle recovery, chart lines
 ## Decisions
 
 - Add a checked score-sort choice to the existing Stats menu. Use device storage like the period choice, with sorting off by default. No extra chrome, shortcut, sidebar item, scroll area or task property is needed.
-- Build the default hierarchy first, then stably sort copies of its sibling lists. Keep composite roots together before other roots. Within each composite, rank the members without changing their membership. Sorting model inputs instead could change cycle recovery, line colours and other consumers.
+- Build the default hierarchy first, then stably sort copies of its sibling lists. Rank the roots by score alone, a composite among the rest (the owner asked for strict score order on 2026-12-22). Within each composite, rank the members without changing their membership. Sorting model inputs instead could change cycle recovery, line colours and other consumers.
 - Compare `summary.level` rather than period change, band or formatted text. A missing reading is not zero. Return equal for ties so existing sibling order wins.
 
 ## Risks / Trade-offs

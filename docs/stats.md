@@ -41,7 +41,7 @@ For Strength, set zero to 60 kg and 100 to 90 kg. An **Estimate** starts at your
 
 Core stats sit at the top. Use the arrow beside a composite to fold or reveal its members.
 
-**More actions → Sort by score** puts the highest first; composites stay on top and sort their own members, and stats without a reading come last.
+**More actions → Sort by score** puts the highest score first, composites among the rest; a composite's members sort the same way, and stats without a reading come last.
 
 **Made of** shows each member's score beside its name. Weights of 3 and 2 give Nutrition and Fitness 60% and 40% of Health. Scores above 100 count as 100; members marked **No reading** sit out.
 
