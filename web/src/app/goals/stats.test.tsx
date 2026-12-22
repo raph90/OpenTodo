@@ -1008,7 +1008,10 @@ it("a member's score and chart sit in from the end as well as the start (stats-m
   // A row wraps, so a deep member's chart goes under it rather than over its score on a phone.
   const row = q(`[data-stat-row="${a}"] > div`)!
   expect(row.classList.contains('flex-wrap')).toBe(true)
-  expect(row.querySelector('button[class*="basis-36"]')).not.toBeNull()
+  const name = row.querySelector('button[class*="basis-36"]')!
+  // The longhand grow, not flex-1, whose 0% basis would override the 9rem one.
+  expect(name.classList.contains('grow')).toBe(true)
+  expect(name.classList.contains('flex-1')).toBe(false)
   await r.unmount()
 })
 

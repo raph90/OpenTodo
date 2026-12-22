@@ -150,7 +150,7 @@ function StatRow(props: RowProps) {
           onChange={() => selected.flip(stat.id)} />
       </label>
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
-        className="flex min-w-0 flex-1 basis-36 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
+        className="flex min-w-0 grow shrink basis-36 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
         <StatMark stat={stat} />
         {/* On a phone the band and change sit under the name, so the name keeps its room. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
