@@ -1269,7 +1269,7 @@ a.note-ref:focus-visible { @apply outline-2 outline-focus; }
 .entity-note .notes-frame[data-outline] .notes-editor { padding-inline-end: 2.25rem; }
 .entity-note .notes-frame > .editor-toolbar { @apply min-w-0 flex-auto; }
 .entity-note .notes-frame > .notes-corner { @apply static order-2 ms-auto h-auto basis-auto; }
-/* Its quotes and code blocks keep their read layout while edited (EntityNote, PR #145 review): the quote's
+/* Its quotes and code blocks keep their read layout while edited (EntityNote, notes-edit-in-place review): the quote's
    2 px rule and 8 px inset, and the code's Copy bar in flow above code at the read view's size, so
    neither the text nor the blocks below it move. Task notes keep the editor's own look. */
 .entity-note .notes-editor blockquote { @apply border-s-2 border-input ps-2 text-muted; }
