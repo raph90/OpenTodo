@@ -502,9 +502,15 @@ describe('catch-up for accounts that turned encryption on with the older job', (
     await db.slots.put({ id: 's16', title: 'Admin', note: sealed, created_at: 1, deleted_at: null, _clock: { note: { ts, device: 'old' } } } as never)
     await db.outbox.clear()
     await db.outbox.add({ id: 'reseed-s16', entity: 'slot', entityId: 's16', field: 'note', value: sealed, ts, device: 'old' } as never)
-    const [sent] = await prepareOutgoing(await db.outbox.toArray())
+    const queued = await db.outbox.toArray()
+    const [sent] = await prepareOutgoing(queued)
     const got = await decryptIncoming([sent])
     expect(got.ops.find((o) => o.field === 'note')?.value).toBe('Ring the solicitor')
+    // Acknowledged before the cache was read: the row is not marked read, and the repair still reads it here.
+    const { markSent, repairLateFields: repair } = await import('./e2eeSync')
+    await markSent(queued, [sent])
+    await repair()
+    expect((await db.slots.get('s16'))!.note).toBe('Ring the solicitor')
   })
 
   it("a restore's re-seed of a decoded note whose text is itself a valid envelope sends that text, as another device reads it", async () => {

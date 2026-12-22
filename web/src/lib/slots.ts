@@ -318,6 +318,8 @@ async function runFresh(slotId: string, compute: (slot: Slot) => SlotBatch | Pro
   return withSlotLock(() => db.transaction('rw', db.tables, async () => {
     const slot = await db.slots.get(slotId)
     if (!slot || slot.deleted_at) return { entry: null, label: '' }
+    // Stamped after the order stored now: another tab's newer order never outranks this one.
+    hlcSeed(slot._clock?.task_ids?.ts ?? 0)
     return run(await compute(slot))
   }))
 }

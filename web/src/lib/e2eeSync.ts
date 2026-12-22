@@ -364,6 +364,9 @@ export async function markSent(original: Op[], sent: Op[]): Promise<void> {
       const c = row?._clock?.[op.field]
       if (!row || !c || c.ts !== op.ts || c.device !== op.device) continue
       const value = byId.get(op.id)?.value
+      // The same envelope the row still holds as its value (an older app's queued re-seed, sent as it is
+      // before the cache was read): the row is not read yet, so no current mark; the repair still reads it.
+      if (isEnvelope(value) && !row._e2ee?.raw?.[op.field] && readField(row, op.field) === value) continue
       const kind: Wire = isEnvelope(value) ? (row._e2ee?.raw?.[op.field] ? 'x' : 'c') : 'p'
       const v2 = { ...row._e2ee?.v2 }
       if (isV2(value)) v2[op.field] = true

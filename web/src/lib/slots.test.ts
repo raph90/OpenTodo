@@ -571,6 +571,18 @@ describe('dropInSlot (fork: slot-dialog)', () => {
     expect(r.clock!).toBeGreaterThan(later)
   })
 
+  it("a reorder after another tab's later-stamped order still lands, stamped after it", async () => {
+    const { createSlot, dropInSlot } = await import('./slots')
+    const { id } = await createSlot({ date: '2026-10-14', start: '16:00', minutes: 60, title: 'Admin' })
+    const later = Date.now() + 60_000
+    const row = (await db.slots.get(id))!
+    await db.slots.update(id, { task_ids: ['a', 'b'], _clock: { ...row._clock, task_ids: { ts: later, device: 'other-tab' } } } as never)
+    await dropInSlot(id, 'b', 'a', false, ['a', 'b'])
+    const now = (await db.slots.get(id))!
+    expect(now.task_ids).toEqual(['b', 'a'])
+    expect(now._clock!.task_ids!.ts).toBeGreaterThan(later)
+  })
+
   it('a reorder and an add at once both stand: neither writes back the list it read over the other', async () => {
     const { createSlot, dropInSlot } = await import('./slots')
     const a = await createTask({ title: 'A', due: { date: '2026-10-14' } })
