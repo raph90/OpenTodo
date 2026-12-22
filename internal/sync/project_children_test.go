@@ -55,3 +55,23 @@ func TestProjectChildrenUsesDecodedParentIndex(t *testing.T) {
 		t.Fatalf("plan:\n%s", plan)
 	}
 }
+
+// A removed member's private sub-project no longer bounds the project they left
+// (PR #159 review): its stale parent_id is not followed, as the hierarchy walk
+// does not (ownerSeesParent).
+func TestProjectChildrenDropsARemovedMembersChild(t *testing.T) {
+	t.Parallel()
+	f := newSharing(t)
+	f.add("alice", "bob", RoleEditor)
+	f.apply("bob", "B", f.op("project", "kid", "name", `"Bob's part"`), f.op("project", "kid", "parent_id", `"p"`), f.op("project", "kid", "deadline", `"2027-05-01"`))
+	kids, err := f.s.ProjectChildren(f.ctx, "alice", "p")
+	if err != nil || len(kids) != 1 {
+		t.Fatalf("while bob is a member: %v (%v)", kids, err)
+	}
+	if _, err := f.s.RemoveMember(f.ctx, "alice", "p", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if kids, err = f.s.ProjectChildren(f.ctx, "alice", "p"); err != nil || len(kids) != 0 {
+		t.Fatalf("after bob left: %v (%v)", kids, err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 )
 
 // ProjectRow is one scope's record of a project, for the project-dates rule:
@@ -13,7 +14,8 @@ type ProjectRow struct {
 	// Mine: in a scope userID reads (their own or a shared project's). Data
 	// written before entity-id-ownership can hold the same id in several
 	// scopes; only the reader's copy takes the reader's view of it.
-	Mine bool
+	Mine  bool
+	scope string
 }
 
 // ProjectChildren lists the live sub-projects of parentID in every scope,
@@ -30,9 +32,19 @@ func (s *Service) ProjectChildren(ctx context.Context, userID, parentID string) 
 	for _, r := range all {
 		// A row moved away since (its parent_id changed) is not a child.
 		var p string
-		if json.Unmarshal(r.Entity["parent_id"], &p) == nil && p == parentID {
-			out = append(out, r)
+		if json.Unmarshal(r.Entity["parent_id"], &p) != nil || p != parentID {
+			continue
 		}
+		// Nor is one whose owner can no longer see the parent (a member removed since, PR #159
+		// review): the edge is not followed, as the hierarchy's own walk does (ownerSeesParent).
+		var id string
+		_ = json.Unmarshal(r.Entity["id"], &id)
+		if ok, err := ownerSeesParent(ctx, s.reader(), strings.TrimPrefix(r.scope, "user:"), id, parentID); err != nil {
+			return nil, err
+		} else if !ok {
+			continue
+		}
+		out = append(out, r)
 	}
 	return out, nil
 }
@@ -75,7 +87,7 @@ func (s *Service) projectDateRows(ctx context.Context, userID, where string, arg
 		key := scope + "\x00" + id
 		r, ok := byKey[key]
 		if !ok {
-			r = &ProjectRow{Entity: Entity{"id": json.RawMessage(QuoteJSON(id))}, Mine: slices.Contains(mine, scope)}
+			r = &ProjectRow{Entity: Entity{"id": json.RawMessage(QuoteJSON(id))}, Mine: slices.Contains(mine, scope), scope: scope}
 			byKey[key] = r
 			order = append(order, key)
 		}
