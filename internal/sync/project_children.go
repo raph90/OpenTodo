@@ -14,7 +14,7 @@ type ProjectRow struct {
 	// Mine: in a scope userID reads (their own or a shared project's). Data
 	// written before entity-id-ownership can hold the same id in several
 	// scopes; only the reader's copy takes the reader's view of it.
-	Mine bool
+	Mine  bool
 	scope string
 }
 
