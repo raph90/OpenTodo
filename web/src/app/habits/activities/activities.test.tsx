@@ -202,7 +202,7 @@ it('switches from the saved stat view to sorted categories without duplicating a
   const run = await createActivity({ title: 'Run', serving: 1, unit: '', labels: [sport, outside] })
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activity-group][aria-label="No stat"]'), 'saved state')
-  await chooseOrder('Group by category')
+  await chooseOrder('Group by label')
   await chooseOrder('Z–A')
   const rows = () => [...document.querySelectorAll<HTMLElement>('[data-activity-row]')].map((row) => row.dataset.activityRow)
   await waitFor(() => rows().length === 3, 'two categories')
