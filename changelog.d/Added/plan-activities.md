@@ -1,0 +1,1 @@
+Calendar: schedule activities. The planning list has an Activities source: drag one onto a time (or press s) to make a task that logs it when done. In quick add, `&name` names an activity, the way `+30m` sets an estimate.

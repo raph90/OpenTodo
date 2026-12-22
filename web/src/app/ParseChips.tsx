@@ -6,7 +6,7 @@ import { describeDue, formatDate, hhmmOf, logicalToday, todayISO } from '../lib/
 import { sectorLabel } from '../lib/sectorNames'
 import { type Chip, describeOffset, findLabel, formatMinutes, type LabelRef, type ProjectRef, type ReminderPhrase, resolveReminder } from '../lib/nlp'
 import type { Unmatched } from '../lib/nlp/parse'
-import type { MemberRef } from '../lib/nlp/attributes'
+import type { ActivityRef, MemberRef } from '../lib/nlp/attributes'
 import type { Due } from '../lib/types'
 import { hueFor, Icon, Tooltip, type HueName } from '../ui'
 import { msg, t, translatedMap } from '../lib/i18n'
@@ -34,6 +34,7 @@ export const CHIP_HUE: Record<Chip['kind'], HueName> = {
   reminder: 'yellow',
   energy: 'pink',
   assignee: 'blue',
+  activity: 'green',
 }
 
 function dueInWords(due: Due): string {
@@ -96,6 +97,8 @@ export function chipText(chip: Chip, projects: readonly ProjectRef[], labels: re
       return linkHost(String(chip.value))
     case 'spent':
       return t('Spent {duration}', { duration: (chip.value as number) < 60 ? t('{n} min', { n: chip.value as number }) : formatMinutes(chip.value as number) })
+    case 'activity':
+      return (chip.value as ActivityRef).name
     case 'assignee': {
       const m = chip.value as MemberRef
       return m.name || m.email || m.id
@@ -103,7 +106,7 @@ export function chipText(chip: Chip, projects: readonly ProjectRef[], labels: re
   }
 }
 
-const KIND_NAME = translatedMap<Chip['kind']>({ due: msg('Due'), deadline: msg('Deadline'), start: msg('Start'), someday: msg('Someday'), sector: msg('Time sector'), evening: msg('Evening'), daypart: msg('Part of the day'), project: msg('Project'), label: msg('Label'), priority: msg('Priority'), estimate: msg('Estimate'), spent: msg('Time spent'), recurrence: msg('Repeats'), reminder: msg('Reminder'), energy: msg('Energy'), link: msg('Link'), assignee: msg('Assignee') })
+const KIND_NAME = translatedMap<Chip['kind']>({ due: msg('Due'), deadline: msg('Deadline'), start: msg('Start'), someday: msg('Someday'), sector: msg('Time sector'), evening: msg('Evening'), daypart: msg('Part of the day'), project: msg('Project'), label: msg('Label'), priority: msg('Priority'), estimate: msg('Estimate'), spent: msg('Time spent'), recurrence: msg('Repeats'), reminder: msg('Reminder'), energy: msg('Energy'), link: msg('Link'), assignee: msg('Assignee'), activity: msg('Activity') })
 
 
 /** Why a token stays in the title; it never names anyone (quick-add-assignee D4). */

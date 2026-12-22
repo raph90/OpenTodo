@@ -11,7 +11,9 @@ import { useProjectsOfEveryWorkspace, useWorkspaceState } from './localData'
 import { mutate } from './ops'
 import { resettable } from './moduleState'
 import type { Project, Task, Workspace } from './types'
-import { allHiddenValue, Partition, type TaskLike, type WorkspaceState } from './workspaces'
+import { allHiddenValue, Partition, readWorkspaceState, tasksIn, type TaskLike, type WorkspaceState } from './workspaces'
+import { deletedProjectIds, isTaskVisible } from './trash'
+import { keptIds } from './subtasks'
 
 /** Shows or leaves out one workspace in All workspaces: one `user_prefs` op, offline first (D3). */
 export async function setShownInAll(workspaceId: string, shown: boolean): Promise<void> {
@@ -63,6 +65,33 @@ export function calendarTasks(state: WorkspaceState, tasks: readonly Task[], of:
   const off = state.list.filter((w) => state.shown?.includes(w.id) && !featureOn(w, 'calendar'))
   if (off.length === 0) return tasks
   return tasks.filter((task) => featureOn(of(task), 'calendar'))
+}
+
+/**
+ * Outside React, those of `tasks` (rows just read) the Calendar pages may show, as useCalendarLiveTasks
+ * decides: not in the Trash, in the current workspace, in All workspaces only those with Calendar on.
+ * Decided from the rows themselves, so a task written a moment ago counts before the shared snapshot has it.
+ */
+export async function inCalendarScope(tasks: readonly Task[]): Promise<Task[]> {
+  const [state, projects] = await Promise.all([readWorkspaceState(), db.projects.toArray()])
+  const deleted = deletedProjectIds(projects)
+  // A subtask's workspace is its parent's: the partition sees every task, these rows as just read.
+  const fresh = new Map(tasks.map((x) => [x.id, x]))
+  const all = [...(everyTask.read() ?? NO_ROWS).filter((x) => !fresh.has(x.id)), ...tasks]
+  const here = new Set(tasksIn(state, projects, all).map((x) => x.id))
+  const of = state.all ? workspaceOfTasks(state, projects, all) : null
+  // A subtask kept open under a completed parent is left out, as the snapshot leaves it (keep-open-subtasks D3).
+  const byId = new Map(all.map((x) => [x.id, x]))
+  // Ancestors the snapshot does not hold (not loaded yet) are read as stored.
+  for (let want = tasks.map((x) => x.parent_id); want.some(Boolean); ) {
+    const missing = [...new Set(want.filter((id): id is string => !!id && !byId.has(id)))]
+    if (!missing.length) break
+    const found = (await db.tasks.bulkGet(missing)).filter((x): x is Task => !!x)
+    for (const x of found) byId.set(x.id, x)
+    want = found.map((x) => x.parent_id)
+  }
+  const kept = keptIds(tasks, (id) => byId.get(id))
+  return calendarTasks(state, tasks.filter((x) => isTaskVisible(x, deleted) && here.has(x.id) && !kept.has(x.id)), of) as Task[]
 }
 
 /** useLiveTasks for the Calendar pages. */

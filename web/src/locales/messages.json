@@ -643,6 +643,7 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "A slot holds up to {n} tasks.": [
+    "web/src/lib/scheduleActivity.ts",
     "web/src/lib/slots.ts"
   ],
   "A source that no longer exists": [
@@ -1050,6 +1051,7 @@
   "Activities": [
     "web/src/app/DashboardView.tsx",
     "web/src/app/Sidebar.tsx",
+    "web/src/app/calendar/planSource.ts",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/GoalPlanPanel.tsx",
@@ -1064,6 +1066,7 @@
   ],
   "Activity": [
     "web/src/app/FeedView.tsx",
+    "web/src/app/ParseChips.tsx",
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/WorkspaceControl.tsx",
@@ -1072,6 +1075,7 @@
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
     "web/src/app/menus/useProjectMenu.tsx",
+    "web/src/app/quickadd/FieldRows.tsx",
     "web/src/app/task-detail/TaskActivityPicker.tsx",
     "web/src/app/task-detail/TaskEffectsEditor.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",
@@ -12551,6 +12555,9 @@
   "No activities yet": [
     "web/src/app/habits/activities/GoalEffectsField.tsx"
   ],
+  "No activities yet.": [
+    "web/src/app/calendar/PlanPanel.tsx"
+  ],
   "No activity is called {name}": [
     "web/src/app/habits/activities/LogActivityHost.tsx"
   ],
@@ -17810,6 +17817,9 @@
   ],
   "Scheduled for {date}: {title}.": [
     "web/src/app/TriageView.tsx"
+  ],
+  "Scheduled {title}": [
+    "web/src/lib/scheduleActivity.ts"
   ],
   "Scheduled|method": [
     "web/src/lib/method/vocabulary.json"
@@ -23770,6 +23780,7 @@
     "web/src/lib/listGroups.ts",
     "web/src/lib/localData.ts",
     "web/src/lib/pickerSources.ts",
+    "web/src/lib/scheduleActivity.ts",
     "web/src/lib/subtasks.ts",
     "web/src/lib/trash.ts",
     "web/src/lib/undoActions.ts",

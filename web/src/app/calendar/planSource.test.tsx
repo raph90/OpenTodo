@@ -43,9 +43,15 @@ describe('planSources and planSourceTasks', () => {
 
   it('offers the lists, live projects, labels and list views, and falls back to the Inbox', () => {
     const s = planSources({ projects, labels, views })
-    expect(s.map((x) => x.key)).toEqual(['inbox', 'nodate', 'overdue', 'project:p1', 'label:l1', 'view:v1'])
+    expect(s.map((x) => x.key)).toEqual(['inbox', 'nodate', 'overdue', 'activities', 'project:p1', 'label:l1', 'view:v1'])
     expect(resolveSource('label:l2', s).key).toBe('inbox')
     expect(resolveSource('label:l1', s).label).toBe('week')
+  })
+
+  it('Activities lists the account-wide activities it is given, not only this workspace\'s tasks (fork: plan-activities)', () => {
+    const walk = task({ id: 'walk', title: 'Walk', habit: true, habit_activity: true, project_id: 'elsewhere' })
+    const s = resolveSource('activities', planSources({ projects, labels, views }))
+    expect(planSourceTasks(s, { projects, labels, views, tasks: [], activities: [walk], today: '2026-10-14' }).map((x) => x.id)).toEqual(['walk'])
   })
 
   it('a label lists its open tasks, by due date then priority', () => {
