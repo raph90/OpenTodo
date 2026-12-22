@@ -6,7 +6,7 @@
 import { db } from './db'
 import { formatDateRange, formatShort } from './dates'
 import { t } from './i18n'
-import { mutate } from './ops'
+import { getDeviceId, mutate, mutationTables } from './ops'
 import type { Project } from './types'
 
 export interface ProjectDates { start: string; deadline: string }
@@ -45,12 +45,17 @@ export function datesClash(p: Project, all: readonly Project[]): boolean {
 
 /** Sets a project's dates, or throws with the reason when the rule refuses them. */
 export async function setProjectDates(id: string, dates: ProjectDates): Promise<void> {
-  const all = (await db.projects.toArray()).filter((p) => !p.deleted_at)
-  const p = all.find((x) => x.id === id)
-  if (!p) return
-  const parent = p.parent_id ? all.find((x) => x.id === p.parent_id) : undefined
-  const children = all.filter((c) => c.parent_id === id).map((c) => ({ name: c.name, dates: datesOf(c) }))
-  const problem = datesProblem(dates, parent ? datesOf(parent) : null, children)
-  if (problem) throw new Error(problem)
-  await mutate('project', id, { start_date: dates.start || null, deadline: dates.deadline || null })
+  // The read, the check and the write are one transaction, so two tabs saving a parent and its
+  // sub-project at once cannot each pass against the other's old dates (PR #159 review).
+  await getDeviceId()
+  await db.transaction('rw', mutationTables(), async () => {
+    const all = (await db.projects.toArray()).filter((p) => !p.deleted_at)
+    const p = all.find((x) => x.id === id)
+    if (!p) return
+    const parent = p.parent_id ? all.find((x) => x.id === p.parent_id) : undefined
+    const children = all.filter((c) => c.parent_id === id).map((c) => ({ name: c.name, dates: datesOf(c) }))
+    const problem = datesProblem(dates, parent ? datesOf(parent) : null, children)
+    if (problem) throw new Error(problem)
+    await mutate('project', id, { start_date: dates.start || null, deadline: dates.deadline || null })
+  })
 }
