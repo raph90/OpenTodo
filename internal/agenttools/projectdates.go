@@ -62,7 +62,7 @@ func (r *Registry) checkProjectDates(ctx context.Context, s *snapshot, id string
 		p, ok := s.projects[id]
 		return p, ok
 	}
-	parent, children, err := projectdates.Gather(ctx, r.sync, seen, id, pid, id != "" && (hasStart || hasDeadline), s.projList)
+	parent, children, err := projectdates.Gather(ctx, r.sync, s.userID, seen, id, pid, id != "" && (hasStart || hasDeadline), s.projList)
 	if err != nil {
 		return err
 	}

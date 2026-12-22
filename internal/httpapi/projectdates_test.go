@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -61,5 +62,33 @@ func TestProjectDatesREST(t *testing.T) {
 	e.mustStatus(resp, 200, out)
 	if out["start_date"] != nil || out["deadline"] != nil {
 		t.Fatalf("cleared dates = %v", out)
+	}
+}
+
+// Two edits that each pass alone must not both land (project-dates): a start
+// moved past the deadline another request moves in. The check and the write
+// hold one lock, so the second edit is checked against the first's result.
+func TestProjectDatesConcurrentEdits(t *testing.T) {
+	e := ownerEnv(t)
+	resp, out := e.do("POST", "/api/v1/projects", map[string]any{"name": "Launch", "start_date": "2027-01-01", "deadline": "2027-03-31"})
+	e.mustStatus(resp, 201, out)
+	id := out["id"].(string)
+	for round := 0; round < 25; round++ {
+		resp, out = e.do("PATCH", "/api/v1/projects/"+id, map[string]any{"start_date": "2027-01-01", "deadline": "2027-03-31"})
+		e.mustStatus(resp, 200, out)
+		var wg sync.WaitGroup
+		for _, body := range []map[string]any{{"start_date": "2027-03-15"}, {"deadline": "2027-03-01"}} {
+			wg.Add(1)
+			go func(body map[string]any) {
+				defer wg.Done()
+				e.do("PATCH", "/api/v1/projects/"+id, body)
+			}(body)
+		}
+		wg.Wait()
+		resp, out = e.do("GET", "/api/v1/projects/"+id, nil)
+		e.mustStatus(resp, 200, out)
+		if s, d := out["start_date"].(string), out["deadline"].(string); s > d {
+			t.Fatalf("round %d: both edits landed: %s to %s", round, s, d)
+		}
 	}
 }

@@ -15,11 +15,11 @@ func (f fakeStore) ProjectDates(_ context.Context, id string) (opsync.Entity, er
 	return f[id], nil
 }
 
-func (f fakeStore) ProjectChildren(_ context.Context, parentID string) ([]opsync.Entity, error) {
-	var out []opsync.Entity
+func (f fakeStore) ProjectChildren(_ context.Context, _, parentID string) ([]opsync.ProjectRow, error) {
+	var out []opsync.ProjectRow
 	for _, e := range f {
 		if string(e["parent_id"]) == `"`+parentID+`"` {
-			out = append(out, e)
+			out = append(out, opsync.ProjectRow{Entity: e, Mine: true})
 		}
 	}
 	return out, nil
@@ -54,7 +54,7 @@ func TestGatherCountsHiddenChildrenUnnamed(t *testing.T) {
 		e, ok := st[id]
 		return e, ok
 	}
-	_, kids, err := Gather(context.Background(), st, seen, "p", "", true, nil)
+	_, kids, err := Gather(context.Background(), st, "u", seen, "p", "", true, nil)
 	if err != nil || len(kids) != 2 {
 		t.Fatalf("children: %v %v", kids, err)
 	}
@@ -64,7 +64,7 @@ func TestGatherCountsHiddenChildrenUnnamed(t *testing.T) {
 	}
 	// The caller's planned change to a child it sees wins over the store.
 	moved := proj("secret", "p", "", "2027-03-01")
-	_, kids, _ = Gather(context.Background(), st, func(id string) (opsync.Entity, bool) {
+	_, kids, _ = Gather(context.Background(), st, "u", func(id string) (opsync.Entity, bool) {
 		if id == "secret" {
 			return moved, true
 		}
@@ -78,7 +78,7 @@ func TestGatherCountsHiddenChildrenUnnamed(t *testing.T) {
 // A parent the caller cannot see still bounds the child, unnamed and undated in the refusal.
 func TestGatherHiddenParent(t *testing.T) {
 	st := fakeStore{"p": proj("p", "", "", "2027-03-31")}
-	parent, _, err := Gather(context.Background(), st, func(string) (opsync.Entity, bool) { return nil, false }, "", "p", false, nil)
+	parent, _, err := Gather(context.Background(), st, "u", func(string) (opsync.Entity, bool) { return nil, false }, "", "p", false, nil)
 	if err != nil || parent == nil || !parent.Hidden {
 		t.Fatalf("parent: %v %v", parent, err)
 	}
@@ -100,11 +100,33 @@ func TestGatherExtraUsesPlannedChanges(t *testing.T) {
 		e, ok := st[id]
 		return e, ok
 	}
-	_, kids, err := Gather(context.Background(), st, seen, "p", "", true, []opsync.Entity{stale})
+	_, kids, err := Gather(context.Background(), st, "u", seen, "p", "", true, []opsync.Entity{stale})
 	if err != nil || len(kids) != 1 {
 		t.Fatalf("children: %v %v", kids, err)
 	}
 	if msg := Check(Dates{Deadline: "2027-03-31"}, nil, kids); msg == "" {
 		t.Fatal("a deadline before a child planned into the project was accepted")
+	}
+}
+
+// Two live copies of one legacy id in two scopes: the caller's view replaces
+// only its own copy, and the other's later deadline still bounds the parent.
+type copies []opsync.ProjectRow
+
+func (c copies) ProjectDates(context.Context, string) (opsync.Entity, error) { return nil, nil }
+func (c copies) ProjectChildren(context.Context, string, string) ([]opsync.ProjectRow, error) {
+	return c, nil
+}
+
+func TestGatherKeepsAnotherScopesCopy(t *testing.T) {
+	mine := proj("kid", "p", "", "2027-02-01")
+	theirs := proj("kid", "p", "", "2027-05-01")
+	st := copies{{Entity: mine, Mine: true}, {Entity: theirs}}
+	_, kids, err := Gather(context.Background(), st, "u", func(id string) (opsync.Entity, bool) { return mine, id == "kid" }, "p", "", true, nil)
+	if err != nil || len(kids) != 2 {
+		t.Fatalf("children: %v %v", kids, err)
+	}
+	if msg := Check(Dates{Deadline: "2027-03-31"}, nil, kids); msg == "" {
+		t.Fatal("the other scope's copy, due in May, was dropped")
 	}
 }

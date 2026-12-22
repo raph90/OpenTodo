@@ -12,7 +12,7 @@ import (
 // assistants, still bounds its parent (opsync.Service).
 type Store interface {
 	ProjectDates(ctx context.Context, id string) (opsync.Entity, error)
-	ProjectChildren(ctx context.Context, parentID string) ([]opsync.Entity, error)
+	ProjectChildren(ctx context.Context, userID, parentID string) ([]opsync.ProjectRow, error)
 }
 
 // Seen is a project as the caller sees it, with any changes planned in the
@@ -23,7 +23,7 @@ type Seen func(id string) (opsync.Entity, bool)
 // Check. Each comes from the caller's view when it is there (so planned changes
 // count), else from the store, unnamed. extra lists sub-projects the caller's
 // view holds that the store does not yet (made in the same request).
-func Gather(ctx context.Context, st Store, seen Seen, id, parentID string, children bool, extra []opsync.Entity) (*Child, []Child, error) {
+func Gather(ctx context.Context, st Store, userID string, seen Seen, id, parentID string, children bool, extra []opsync.Entity) (*Child, []Child, error) {
 	var parent *Child
 	if parentID != "" {
 		if p, ok := seen(parentID); ok {
@@ -39,7 +39,7 @@ func Gather(ctx context.Context, st Store, seen Seen, id, parentID string, child
 	if !children || id == "" {
 		return parent, nil, nil
 	}
-	rows, err := st.ProjectChildren(ctx, id)
+	rows, err := st.ProjectChildren(ctx, userID, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -61,10 +61,12 @@ func Gather(ctx context.Context, st Store, seen Seen, id, parentID string, child
 		}
 	}
 	for _, r := range rows {
-		if c, ok := seen(idOf(r)); ok {
+		// Only the caller's own copy takes the caller's view; another scope's copy of the
+		// same legacy id keeps its own dates and counts unnamed.
+		if c, ok := seen(idOf(r.Entity)); ok && r.Mine {
 			add(c, false)
 		} else {
-			add(r, true)
+			add(r.Entity, true)
 		}
 	}
 	for _, c := range extra {

@@ -39,7 +39,7 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 		}
 		return e, e != nil
 	}
-	parent, children, err := projectdates.Gather(ctx, s.sync, seen, idOf(existing["id"]), parentID, existing != nil && (hasStart || hasDeadline), nil)
+	parent, children, err := projectdates.Gather(ctx, s.sync, uid, seen, idOf(existing["id"]), parentID, existing != nil && (hasStart || hasDeadline), nil)
 	if err == nil {
 		err = getErr
 	}
