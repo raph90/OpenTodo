@@ -12405,6 +12405,9 @@
     "web/src/app/goals/StatForm.tsx",
     "web/src/app/goals/StatsTab.tsx"
   ],
+  "New sub-project of {name}": [
+    "web/src/app/SidebarProjects.tsx"
+  ],
   "New task in {project}: {title}": [
     "web/src/lib/assistant.ts"
   ],

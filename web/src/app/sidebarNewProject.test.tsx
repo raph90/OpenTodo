@@ -152,6 +152,12 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     // Under Work's row, before Home's.
     const row = r.container.querySelector(`[data-project-row="${work}"]`)!
     expect(row.nextElementSibling?.contains(form())).toBe(true)
+    // Inside the tree, a tree item of its own one level below Work: the tree holds only tree items.
+    const item = row.nextElementSibling!
+    expect(item.getAttribute('role')).toBe('treeitem')
+    expect(item.getAttribute('aria-level')).toBe('2')
+    expect(item.getAttribute('aria-label')).toBe('New sub-project of Work')
+    expect([...row.parentElement!.children].every((c) => c.getAttribute('role') === 'treeitem')).toBe(true)
     expect(form()!.querySelector('button[aria-label="Parent project: Work"]')).not.toBeNull()
     expect(document.activeElement).toBe(form()!.querySelector('input[placeholder="Project name"]'))
     await type(form()!.querySelector<HTMLInputElement>('input[placeholder="Project name"]')!, 'Clients')

@@ -278,7 +278,9 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
             </li>
             {/* A sub-project's form sits under its parent's row (sidebar-add-subproject). */}
             {adding && !collapsed && anchor === n.id && (
-              <li role="none" style={{ paddingInlineStart: `${(levels + 1) * INDENT_REM}rem` }}>
+              // A tree item of its own one level down, so the tree holds only tree items and a screen reader meets the form where it shows.
+              <li role="treeitem" aria-level={n.depth + 2} aria-selected={false} aria-label={t('New sub-project of {name}', { name: p.name })} data-subproject-form-item
+                style={{ paddingInlineStart: `${(levels + 1) * INDENT_REM}rem` }}>
                 <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} draft={draft} onDraft={setDraft} focus={focusForm} onFocused={() => setFocusForm(false)} onDone={() => setAdding(false)} />
               </li>
             )}
