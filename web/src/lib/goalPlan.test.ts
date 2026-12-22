@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
-import { goalPlan, planScore, planStatus, type PlanContext } from './goalPlan'
+import { goalPlan, planMonths, planScore, planStatus, type PlanContext, type PlanWeek } from './goalPlan'
 import { occurrenceId } from './ids'
 import type { Task } from './types'
 import vectors from './goalPlan.vectors.json'
@@ -50,5 +50,30 @@ describe('the plan', () => {
     expect(plan.after.map((i) => i.day)).toEqual(['2026-02-10'])
     expect(plan.noDay).toHaveLength(1)
     expect([plan.kept, plan.counted, plan.score]).toEqual([1, 2, 50])
+  })
+})
+
+describe('planMonths (goal-plan-months)', () => {
+  const week = (n: number, start: string, end: string, kept: number, counted: number): PlanWeek =>
+    ({ n, start, end, days: [], kept, counted, score: counted ? Math.round((kept / counted) * 100) : null })
+
+  it('sums each month over its weeks, unequal counts included; a week crossing months counts in the month it starts in', () => {
+    const weeks = [
+      week(1, '2027-01-18', '2027-01-24', 1, 1),
+      // Crosses into February: counted in January.
+      week(2, '2027-01-25', '2027-01-31', 2, 3),
+      week(3, '2027-02-01', '2027-02-07', 1, 4),
+      week(4, '2027-02-08', '2027-02-14', 0, 0),
+      week(5, '2027-03-01', '2027-03-07', 0, 0),
+    ]
+    const months = planMonths(weeks)
+    expect(months.map((m) => [m.month, m.weeks.map((w) => w.n), m.kept, m.counted, m.score])).toEqual([
+      ['2027-01', [1, 2], 3, 4, 75],
+      ['2027-02', [3, 4], 1, 4, 25],
+      // Nothing counted: no score.
+      ['2027-03', [5], 0, 0, null],
+    ])
+    // Rounded: 2 of 3 is 67.
+    expect(planMonths([week(1, '2027-04-05', '2027-04-11', 2, 3)])[0].score).toBe(67)
   })
 })

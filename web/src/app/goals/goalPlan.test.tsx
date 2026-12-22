@@ -128,6 +128,8 @@ it('a plan over more than one month has a heading per month above its weeks; wit
     expect(m.textContent).toContain(new Date(`${m.dataset.planMonth}-01T12:00:00`).toLocaleString('en', { month: 'long' }))
   }
   expect(months.map((m) => m.dataset.planMonth)).toEqual([...months.map((m) => m.dataset.planMonth)].sort())
+  // Nothing planned yet: no month has a score to show.
+  expect(q('[data-plan-month-score]')).toBeNull()
   await page.unmount()
   // A plan of one week has no month heading.
   const short = await createGoal({ title: 'This week', start_date: today, target_date: today })
