@@ -1005,6 +1005,10 @@ it('the Stats tab shows a radar of the core stats, each spoke coloured by its sc
   const spoke = (id: string) => q(`[data-radar-spoke="${id}"]`)!.getAttribute('stroke')
   expect(spoke(ids[2])).toBe('var(--ot-hue-red-solid)')
   expect(spoke(ids[0])).toContain('--ot-hue-green-solid')
+  // Names are in the legend under the radar, never over the plot: only scores sit at the spokes.
+  expect(document.querySelectorAll('[data-radar-legend] [data-radar-stat]')).toHaveLength(3)
+  expect(document.querySelectorAll('[data-stat-radar] > div [data-radar-stat]')).toHaveLength(0)
+  expect(document.querySelectorAll('[data-radar-score]')).toHaveLength(3)
   const open = q<HTMLElement>(`[data-radar-stat="${ids[1]}"]`)!
   expect(open.getAttribute('aria-label')).toContain('Food')
   await click(open)
@@ -1104,7 +1108,7 @@ it("a composite's radar keeps a part without a reading, at the centre (stat-rada
   await r.unmount()
 })
 
-it('a dense radar names its stats in a legend under it; past 12, the rest are counted (stat-radar)', async () => {
+it('a full radar names its stats in the legend under it; past 12, the rest are counted (stat-radar)', async () => {
   const ids = []
   for (let i = 0; i < 13; i++) ids.push(await createStat({ title: `A rather long stat name number ${i + 1}`, baseline: 50 }))
   const r = await render(<GoalsScreen tab="stats" />)

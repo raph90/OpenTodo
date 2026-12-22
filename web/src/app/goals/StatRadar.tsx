@@ -1,6 +1,6 @@
 // A radar of stats (stat-radar): one spoke per stat, its score out along it, each spoke and point
-// coloured by its score. The names around it open each stat.
-import { radarPoints, RADAR_LABELLED, RADAR_MAX, scoreColor } from '../../lib/statRadar'
+// coloured by its score; the legend under it names each stat and opens it.
+import { radarPoints, RADAR_MAX, scoreColor } from '../../lib/statRadar'
 import type { StatView } from '../../lib/statViews'
 import { t } from '../../lib/i18n'
 import { navigate } from '../router'
@@ -11,8 +11,6 @@ export function StatRadar({ views, label }: { views: readonly StatView[]; label:
   if (views.length < 3) return null
   const shown = views.slice(0, RADAR_MAX)
   const points = radarPoints(shown.map((v) => v.summary.level))
-  // Past six spokes the names would crowd each other: they move to a legend.
-  const dense = shown.length > RADAR_LABELLED
   const at = (p: { x: number; y: number }, r: number) => `${p.x * r},${p.y * r}`
   return (
     <section className="surface-card mb-4 p-4" aria-label={label} data-stat-radar>
@@ -35,22 +33,11 @@ export function StatRadar({ views, label }: { views: readonly StatView[]; label:
         {shown.map((v, i) => {
           const p = points[i]
           const place = { left: `${50 + p.x * 41}%`, top: `${50 + p.y * 41}%` } // physical: placed on the drawing's spokes, which do not mirror
-          const score = <span className="text-meta font-medium tabular-nums text-strong">{scoreText(v.summary.level)}</span>
-          // A dense radar has room for scores only: its names are in the legend under it.
-          if (dense) return <span key={v.stat.id} aria-hidden="true" style={place} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" data-radar-score={v.stat.id}>{score}</span>
-          return (
-            <button key={v.stat.id} type="button" data-radar-stat={v.stat.id}
-              aria-label={t('Open {name}, {score}', { name: v.stat.title, score: scoreText(v.summary.level) })}
-              onClick={() => navigate({ view: 'goals', tab: 'stats', stat: v.stat.id })} style={place}
-              className="absolute flex min-h-11 max-w-[7rem] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-control px-1 text-center hover:bg-hover">
-              <span className="w-full truncate text-meta text-default">{v.stat.title}</span>
-              {score}
-            </button>
-          )
+          // Only the score sits at a spoke: a name there would cover the plot's edge. Names are in the legend.
+          return <span key={v.stat.id} aria-hidden="true" style={place} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-meta font-medium tabular-nums text-strong" data-radar-score={v.stat.id}>{scoreText(v.summary.level)}</span>
         })}
       </div>
-      {dense && (
-        <ul className="mt-2 grid grid-cols-2 gap-x-4 sm:grid-cols-3" data-radar-legend>
+      <ul className="mt-2 grid grid-cols-2 gap-x-4 sm:grid-cols-3" data-radar-legend>
           {shown.map((v) => (
             <li key={v.stat.id} className="min-w-0">
               <button type="button" data-radar-stat={v.stat.id} onClick={() => navigate({ view: 'goals', tab: 'stats', stat: v.stat.id })}
@@ -63,7 +50,6 @@ export function StatRadar({ views, label }: { views: readonly StatView[]; label:
             </li>
           ))}
         </ul>
-      )}
       {views.length > shown.length && <p className="mt-2 text-center text-meta text-muted">{t('{n, plural, one {# more stat in the list} other {# more stats in the list}}', { n: views.length - shown.length })}</p>}
     </section>
   )
