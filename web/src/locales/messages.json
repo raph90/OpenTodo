@@ -12340,6 +12340,9 @@
     "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/goals/MeasuresTab.tsx"
   ],
+  "New members {points}": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "New name for {name}": [
     "web/src/app/SecurityPanel.tsx"
   ],
@@ -14866,7 +14869,6 @@
     "web/src/app/FilterView.tsx"
   ],
   "Other": [
-    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/themes/tokenNames.ts",
     "web/src/lib/dashboard.ts",
     "web/src/lib/feed.ts",
@@ -14892,9 +14894,6 @@
   ],
   "Other tasks": [
     "web/src/app/focus/FocusPicker.tsx"
-  ],
-  "Other {points}": [
-    "web/src/app/goals/StatParts.tsx"
   ],
   "Otherwise": [
     "web/src/app/routines/StepCard.tsx"

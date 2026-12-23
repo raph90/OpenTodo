@@ -1,7 +1,8 @@
 // One calculation per live stat. Keep all dates until the period and member weights are known.
 import { addDaysISO } from './dateParts'
 import { habitNumberSeries, parseHabitRef } from './habitNumbers'
-import { breakdown, compositeLevels, membersOf, type Breakdown, type Contribution } from './statComposite'
+import { breakdown, compositeLevels, membersOf, type Breakdown } from './statComposite'
+import { rangeBreakdown } from './statPeriod'
 import { bandOf, dailyPoints, holdDays, holdEffects, measureDayValues, measuredLevels, measuredSummary, readOf, statEffects, statLevels, statPoints, statSummary, type StatData, type StatLevel, type StatPart, type StatSummary, type MeasuredRead, type MeasuredSummary } from './statLevel'
 import type { Effect, Stat } from './types'
 
@@ -41,7 +42,7 @@ function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, to
   }
 }
 
-function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatView | undefined, today: string, weeks: number): StatView {
+function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatView | undefined, byEffect: ReadonlyMap<string, Effect>, today: string, weeks: number): StatView {
   const members = links.flatMap((e) => {
     const v = visit(e.source_id)
     return v && v.summary.level !== null ? [{ weight: e.weight!, levels: v.levels, view: v, link: e }] : []
@@ -49,21 +50,24 @@ function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatV
   const levels = compositeLevels(members)
   const level = levels.at(-1)?.level ?? null
   const before = addDaysISO(today, -7 * weeks)
-  const prior = levels.find((l) => l.date === before)?.level ?? levels[0]?.level ?? 0
-  const change = level === null ? 0 : level - prior
-  const total = members.reduce((n, m) => n + m.weight, 0)
-  const parts: Contribution[] = []
-  let drift = 0
-  for (const { view, weight } of members) {
-    const current = view.summary.level!
-    const delta = view.summary.change
-    const scale = weight / total * (delta ? (Math.min(100, current) - Math.min(100, current - delta)) / delta : 1)
-    for (const p of view.breakdown?.parts ?? []) parts.push({ ...p, points: scale * p.points })
-    drift += scale * (view.breakdown?.drift ?? 0)
-  }
+  // The change runs from the reading before the window, or the composite's first one.
+  const start = levels.find((l) => l.date === before) ?? levels[0]
+  const change = level === null ? 0 : level - (start?.level ?? 0)
   const spark = levels.filter((l) => l.date > before).map((l) => l.level)
-  return { stat, levels, parts: new Map(), effects: links, members: members.map((m) => m.link), breakdown: breakdown(change, parts, drift),
-    summary: { level, change, band: level === null ? null : bandOf(level, stat), spark, drift, moved: [] } }
+  const view: StatView = { stat, levels, parts: new Map(), effects: links, members: members.map((m) => m.link),
+    summary: { level, change, band: level === null ? null : bandOf(level, stat), spark, drift: 0, moved: [] } }
+  // What moved it after that starting reading, member by member, as a stat's page reads a period:
+  // points already in the starting reading are left out, later ones kept (stat-no-other).
+  const views = { get: (id: string) => (id === stat.id ? view : visit(id)) } as ReadonlyMap<string, StatView>
+  const range = { start: start ? addDaysISO(start.date, 1) : today, end: today }
+  const after = rangeBreakdown(view, views, byEffect, range, today)
+  const b = breakdown(change, after.parts, after.drift)
+  // What the members' own changes do not explain: a member starting (or ending) its readings in the window.
+  const joined = change - after.parts.reduce((n, p) => n + p.points, 0) - after.drift
+  if (Math.abs(joined) >= 0.005) b.joined = joined
+  view.breakdown = b
+  view.summary.drift = after.drift
+  return view
 }
 
 export function statViews(stats: readonly Stat[], effects: readonly Effect[], data: StatData, today: string, weeks: number): StatView[] {
@@ -76,7 +80,7 @@ export function statViews(stats: readonly Stat[], effects: readonly Effect[], da
     cache.set(id, undefined) // A cycle synced from another device has no level on this edge.
     let view: StatView
     if (stat.kind === 'measured') view = measuredView(stat, effects, data, today, weeks)
-    else if (stat.kind === 'composite') view = compositeView(stat, membersOf(id, effects).filter((e) => byId.has(e.source_id)), visit, today, weeks)
+    else if (stat.kind === 'composite') view = compositeView(stat, membersOf(id, effects).filter((e) => byId.has(e.source_id)), visit, byEffect, today, weeks)
     else {
       const made = stat.created_at ? data.dayOf(stat.created_at) : today
       // A level set by hand for a day before the stat was made starts its levels there (fork change stat-set-one-offs).
