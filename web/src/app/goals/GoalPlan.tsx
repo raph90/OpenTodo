@@ -11,7 +11,7 @@ import { completePlanned, movePlanned, planOnDay, unplan, type PlanSource } from
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { parseAway } from '../../lib/away'
-import { useGoalLinkRows, useProjects, useUserPrefsRow } from '../../lib/localData'
+import { useGoalLinkRows, useProjectsOfEveryWorkspace, useUserPrefsRow } from '../../lib/localData'
 import { goalDeadlines, type PlanDeadline } from '../../lib/projectDates'
 import { navigate } from '../router'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
@@ -131,7 +131,8 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   const [open, toggle] = useOpenWeeks(goal.id, current)
   const sources = useMemo(() => planSources(sourceTasks, goal.id), [sourceTasks, goal.id])
   const links = useGoalLinkRows()
-  const projects = useProjects()
+  // Goals and their links are account-wide: a linked project in another workspace keeps its deadlines here (PR 166 review).
+  const projects = useProjectsOfEveryWorkspace()
   const deadlines = useMemo(() => goalDeadlines(goal.id, links, projects), [goal.id, links, projects])
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))

@@ -41,9 +41,14 @@ export function datesClash(p: Project, all: readonly Project[]): boolean {
   return !!parent && !inside(datesOf(p), datesOf(parent))
 }
 
-/** Why `dates` cannot be stored on project `id` against its stored parent and sub-projects, or null. */
-export async function storedProblem(id: string, dates: ProjectDates): Promise<string | null> {
-  const all = (await db.projects.toArray()).filter((p) => !p.deleted_at)
+/**
+ * Why `dates` cannot be stored on project `id` against its stored parent and sub-projects, or null.
+ * `ahead` lays changes about to be written over the stored rows (a reversal that also puts a project
+ * back under its old parent, or restores a relative's dates: PR 166 review), so the rule is checked
+ * against the graph as it will be.
+ */
+export async function storedProblem(id: string, dates: ProjectDates, ahead?: ReadonlyMap<string, Partial<Project>>): Promise<string | null> {
+  const all = (await db.projects.toArray()).map((p) => (ahead?.has(p.id) ? { ...p, ...ahead.get(p.id) } as Project : p)).filter((p) => !p.deleted_at)
   const p = all.find((x) => x.id === id)
   if (!p) return null
   const parent = p.parent_id ? all.find((x) => x.id === p.parent_id) : undefined

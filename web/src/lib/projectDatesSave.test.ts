@@ -84,3 +84,18 @@ it("undoing a shared project's dates asks the server too, and skips a reversal i
     vi.unstubAllGlobals()
   }
 })
+
+it("undoing a move puts a project back under its old parent only if its dates still fit there (PR 166 review)", async () => {
+  const { apply } = await import('./undoActions')
+  const a = await createProject({ name: 'Launch' })
+  const b = await createProject({ name: 'Later' })
+  const site = await createProject({ name: 'Site', parent_id: a })
+  await setProjectDates(a, { start: '', deadline: '2027-06-30' })
+  await setProjectDates(site, { start: '', deadline: '2027-05-31' })
+  const move = await apply([{ entity: 'project', entityId: site, patch: { parent_id: b } }], 'Moved')
+  // With Site gone, Launch can end in April.
+  await setProjectDates(a, { deadline: '2027-04-30' })
+  const u = await undoBatch(move.entry!.id)
+  expect(u.skipped).toEqual(['Site'])
+  expect((await db.projects.get(site))!.parent_id).toBe(b)
+})

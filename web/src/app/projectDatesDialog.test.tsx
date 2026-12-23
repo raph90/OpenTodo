@@ -46,3 +46,27 @@ it('an undo that would break the rule against dates synced since is skipped', as
   const row = (await db.projects.get(p))!
   expect([row.start_date, row.deadline]).toEqual(['2027-04-15', '2027-04-30'])
 })
+
+it("a save still waiting on the server's check, cancelled and Dates… opened again, does not close the new dialog (PR 166 review)", async () => {
+  const p = await createProject({ name: 'Launch' })
+  await db.memberships.put({ projectId: p, role: 'admin', ownerId: 'someone', members: [] })
+  let answer!: () => void
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (!String(url).endsWith('/dates-check')) throw new TypeError('offline')
+    await new Promise<void>((done) => { answer = done })
+    return new Response(JSON.stringify({ problem: null }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }))
+  // The menu's one callback, as setDialog(null) is for both dialogs.
+  const closed = vi.fn()
+  const first = await render(<ProjectDatesDialog project={(await db.projects.get(p))!} onClose={closed} />)
+  await type(document.querySelector<HTMLInputElement>('[data-project-deadline]')!, '2027-04-30')
+  await click(document.querySelector<HTMLElement>('[data-project-dates-save]')!)
+  await waitFor(() => !!answer, 'the check asked')
+  await first.unmount()
+  const second = await render(<ProjectDatesDialog project={(await db.projects.get(p))!} onClose={closed} />)
+  answer()
+  await waitFor(async () => (await db.projects.get(p))!.deadline === '2027-04-30', 'the first save written')
+  expect(closed).not.toHaveBeenCalled()
+  expect(document.querySelector('[data-project-dates-form]')).not.toBeNull()
+  await second.unmount()
+})

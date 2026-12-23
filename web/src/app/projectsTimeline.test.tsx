@@ -97,3 +97,19 @@ it("a goal's plan shows its linked project's deadlines, and its sub-projects', o
   await waitFor(() => location.pathname === `/project/${launch}`, 'the project opened')
   await page.unmount()
 })
+
+it("a goal's plan keeps a linked project's deadline while another workspace is open (PR 166 review)", async () => {
+  const today = logicalToday()
+  await db.workspaces.bulkPut([
+    { id: 'home', name: 'Personal', icon: '', color: '', default: true, role: 'owner', ownerId: 'u1' },
+    { id: 'work', name: 'Work', icon: '', color: '', default: false, role: 'owner', ownerId: 'u1' },
+  ])
+  const launch = await createProject({ name: 'Launch' })
+  await updateProject(launch, { deadline: addDaysISO(today, 3) })
+  await db.projects.update(launch, { workspace_id: 'work' } as never)
+  const goal = await createGoal({ title: 'Ship it', start_date: today, target_date: addDaysISO(today, 20) })
+  await setGoalLink(goal, 'project', launch)
+  const page = await render(<GoalPage id={goal} />)
+  await waitFor(() => !!document.querySelector(`[data-plan-deadline="${launch}"]`), 'the deadline of a project in Work, seen from Personal')
+  await page.unmount()
+})
