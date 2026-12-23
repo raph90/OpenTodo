@@ -4810,6 +4810,9 @@
   "Core stats": [
     "web/src/app/goals/StatsTab.tsx"
   ],
+  "Core stats at a glance": [
+    "web/src/app/goals/StatsTab.tsx"
+  ],
   "Corner radii in pixels, 0 to 20.": [
     "web/src/app/themes/templateText.ts"
   ],
@@ -14687,6 +14690,9 @@
   "Open {name} link": [
     "web/src/app/task-detail/FieldsGroup.tsx"
   ],
+  "Open {name}, {score}": [
+    "web/src/app/goals/StatRadar.tsx"
+  ],
   "Open {title}": [
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
@@ -15087,6 +15093,9 @@
   ],
   "Partial": [
     "web/src/app/routines/RunHistory.tsx"
+  ],
+  "Parts at a glance": [
+    "web/src/app/goals/StatPage.tsx"
   ],
   "Parts of {name}": [
     "web/src/app/goals/StatParts.tsx"
@@ -28686,6 +28695,9 @@
   ],
   "{n, plural, one {# more routine} other {# more routines}}": [
     "web/src/app/routines/RoutinesInboxCard.tsx"
+  ],
+  "{n, plural, one {# more stat in the list} other {# more stats in the list}}": [
+    "web/src/app/goals/StatRadar.tsx"
   ],
   "{n, plural, one {# more task} other {# more tasks}}": [
     "web/src/app/assistant/blocks/BoardBlock.tsx",
