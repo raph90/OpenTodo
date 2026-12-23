@@ -125,6 +125,8 @@ interface RowProps {
   folds: ReturnType<typeof useChoices>
   childrenById: Map<string, StatView[]>
   path: string[]
+  /** A row beside it has members, or it is a member itself: an empty fold column keeps the ticks in line and a member right of its composite. */
+  foldColumn: boolean
 }
 
 function StatRow(props: RowProps) {
@@ -139,23 +141,24 @@ function StatRow(props: RowProps) {
   const expanded = path.length === 0 ? !toggled : toggled
   return (
     <li data-stat-row={stat.id} className={path.length ? "border-s border-soft" : "surface-card"}>
-      {/* A deep member on a phone has too little room for everything on one line: the chart then wraps under it (stats-member-indent). */}
-      <div className="flex flex-wrap items-center">
+      {/* One line at every width: on a phone the chart is narrower and the arrow after the name goes, so a deep member keeps its name (stats-phone-rows). */}
+      <div className="flex items-center">
       {!!nested?.length && <button type="button" className="flex size-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
         aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
         onClick={() => props.folds.flip(key)}>
         <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
       </button>}
+      {!nested?.length && props.foldColumn && <span className="size-11 shrink-0" aria-hidden="true" />}
       <label className="flex h-11 w-11 shrink-0 items-center justify-center">
         <input type="checkbox" data-stat-tick={stat.id} aria-label={t('Chart {name}', { name: stat.title })} checked={selected.values.includes(stat.id)}
           onChange={() => selected.flip(stat.id)} />
       </label>
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
-        className="flex min-w-0 grow shrink basis-36 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
+        className="flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
         <StatMark stat={stat} />
         {/* On a phone the band and change sit under the name, so the name keeps its room. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
-          <span className="min-w-0 truncate text-body font-medium text-default sm:flex-1">{stat.title}</span>
+          <span className="min-w-0 text-body font-medium text-default line-clamp-2 break-words sm:flex-1 sm:truncate">{stat.title}</span>
           <span className="flex shrink-0 items-center gap-2 text-meta">
             <span className="text-muted" data-stat-band={s.band}>{s.band ? bandName(s.band) : t('No reading')}</span>
             {change && (
@@ -165,21 +168,23 @@ function StatRow(props: RowProps) {
             )}
           </span>
         </span>
-        <Icon name="chevron-right" size="sm" className="shrink-0 text-faint rtl:-scale-x-100" />
+        {/* The whole name opens the stat: on a phone the arrow's room goes to the name. */}
+        <Icon name="chevron-right" size="sm" className="shrink-0 text-faint max-sm:hidden rtl:-scale-x-100" />
       </button>
-      {/* The score and chart stay together: when they wrap they end at this level's inset, a step in from the parent's (stats-member-indent). */}
-      <span className={`ms-auto flex shrink-0 items-center ${sources && view.breakdown ? '' : 'pe-3'}`} data-stat-trail>
+      {/* The score and chart stay together, ending at this level's inset (stats-member-indent); on a phone the chart is narrower. */}
+      <span className={`ms-2 flex shrink-0 items-center ${sources && view.breakdown ? '' : 'pe-3'}`} data-stat-trail>
         <span className="w-10 text-end text-body font-medium tabular-nums text-strong" data-stat-level>{s.level === null ? '—' : whole(s.level)}</span>
-        {sources && view.breakdown && <button type="button" className="flex min-h-11 items-center gap-1 px-2 text-muted" aria-expanded={open}
+        {sources && view.breakdown && <button type="button" className="flex min-h-11 items-center gap-1 ps-1 pe-2 text-muted sm:px-2" aria-expanded={open}
           aria-label={t('What moved {name}', { name: stat.title })} onClick={() => toggle(!open)}>
-          <Sparkline values={s.spark} /><Icon name="chevron-down" size="sm" />
+          <Sparkline values={s.spark} className="w-12 sm:w-16" /><Icon name="chevron-down" size="sm" />
         </button>}
       </span>
       </div>
       {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
       {/* Members sit in from both edges, so their score and chart read as a level below (stats-member-indent). */}
-      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-4 me-4 sm:ms-6 sm:me-6' : ''} data-stat-members={stat.id}>
-        {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]} />)}
+      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-3 me-3 sm:ms-6 sm:me-6' : ''} data-stat-members={stat.id}>
+        {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]}
+          foldColumn />)}
       </ul>}
     </li>
   )
@@ -208,7 +213,7 @@ export function StatsTab({ stats, weeks, onNew, sources, sortByScore = false }: 
     <h2 className="mb-2 text-body font-medium text-default">{t('Core stats')}</h2>
     <ul className="space-y-2" data-stats-list>
       {roots.map((v) => <StatRow folds={folds} selected={selected} sources={sources} key={v.stat.id} view={v} weeks={weeks}
-        childrenById={children} path={[]} />)}
+        childrenById={children} path={[]} foldColumn={roots.some((r) => !!children.get(r.stat.id)?.length)} />)}
     </ul>
   </>
 }
