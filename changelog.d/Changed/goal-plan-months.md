@@ -1,0 +1,1 @@
+- **Goal plans: chart first, months over weeks.** A goal's page shows its progress chart above the plan, and a plan over more than one month groups its weeks under a heading per month with the month's score.

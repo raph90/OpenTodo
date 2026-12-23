@@ -28306,6 +28306,9 @@
     "web/src/app/habits/HabitSection.tsx",
     "web/src/app/habits/TodayStrip.tsx"
   ],
+  "{kept} of {counted} · {score}": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
   "{kept} of {due} today": [
     "web/src/app/habits/useHabitsModel.ts"
   ],

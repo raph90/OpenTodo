@@ -35,9 +35,9 @@ it('lists the weeks to the end date, this week open with seven days, and no scor
   expect(weeks[0].querySelectorAll('[data-plan-day]')).toHaveLength(7)
   expect(weeks[1].querySelectorAll('[data-plan-day]')).toHaveLength(0)
   expect(q('[data-plan-score]')).toBeNull()
-  // Two actions in the header, the plan above the chart.
+  // Two actions in the header, the chart above the plan (goal-plan-months).
   expect([...q('[data-goal-page] header, [data-page-header]')?.querySelectorAll('button') ?? []].map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Edit', 'Plan', 'More actions'])
-  expect(q('[data-goal-plan]')!.compareDocumentPosition(q('[aria-label="Progress over time"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(q('[aria-label="Progress over time"]')!.compareDocumentPosition(q('[data-goal-plan]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   await page.unmount()
 })
 
@@ -112,3 +112,35 @@ it('Find reaches a task past the source\'s first 200, and hides the rest (goal-p
   expect(rows()).toEqual(['Book a PT session'])
   await page.unmount()
 }, 60_000)
+
+it('a plan over more than one month has a heading per month above its weeks; within one month, none (goal-plan-months)', async () => {
+  const today = logicalToday()
+  const id = await createGoal({ title: 'Read 12 books', start_date: today, target_date: addDaysISO(today, 75) })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q('[data-goal-plan]'), 'plan')
+  const months = [...document.querySelectorAll<HTMLElement>('[data-plan-month]')]
+  expect(months.length).toBeGreaterThanOrEqual(3)
+  // Each heading comes right before the first week that starts in its month, in order.
+  const weeks = [...document.querySelectorAll<HTMLElement>('[data-plan-week]')]
+  for (const m of months) {
+    const first = weeks.find((w) => w.dataset.planWeek!.startsWith(m.dataset.planMonth!))!
+    expect(m.nextElementSibling).toBe(first)
+    expect(m.textContent).toContain(new Date(`${m.dataset.planMonth}-01T12:00:00`).toLocaleString('en', { month: 'long' }))
+  }
+  expect(months.map((m) => m.dataset.planMonth)).toEqual([...months.map((m) => m.dataset.planMonth)].sort())
+  // Nothing planned yet: no month has a score to show.
+  expect(q('[data-plan-month-score]')).toBeNull()
+  // Headings nest: Plan h2, months h3, weeks h4.
+  expect(q('[data-goal-plan] h2')?.textContent).toContain('Plan')
+  expect(months.every((m) => m.tagName === 'H3')).toBe(true)
+  expect(weeks.every((w) => w.querySelector('h4') && !w.querySelector('h2, h3'))).toBe(true)
+  await page.unmount()
+  // A plan of one week has no month heading.
+  const short = await createGoal({ title: 'This week', start_date: today, target_date: today })
+  const again = await render(<GoalPage id={short} />)
+  await waitFor(() => document.querySelectorAll('[data-plan-week]').length === 1, 'one week')
+  expect(q('[data-plan-month]')).toBeNull()
+  // Without months, weeks sit straight under Plan: h3.
+  expect(q('[data-plan-week] h3')).not.toBeNull()
+  await again.unmount()
+})

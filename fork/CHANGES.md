@@ -80,6 +80,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Short calendar blocks keep their length when zoomed in | A block's least height is one title line (20 px), never more than 25 minutes | Zoomed in, a 15-minute task was drawn 25 minutes tall | Fix (fork) |
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 | Sub-stats sit a level in | On the Stats tab a composite's members are inset at both edges, scores and charts too (OpenSpec `stats-member-indent`) | Members read as under their composite | Fork only |
 =======
 | Habits and stats in the sidebar | A foldable Habits and stats group in the Tasks sidebar; Stats in the Habits space, Habits and Activities in the Goals space (OpenSpec `sidebar-habits-stats`) | Fewer clicks than switching space | Fork only |
@@ -87,6 +88,9 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 =======
 | Add a sub-project from its parent | A + on a sidebar project row and Add sub-project in its menu open the New project form under it (OpenSpec `sidebar-add-subproject`) | One step instead of picking the parent | Fork only |
 >>>>>>> origin/fork/sidebar-add-subproject
+=======
+| Goal plans: chart first, months | The goal page shows the chart above the plan; a plan over several months groups weeks under month headings with a score (OpenSpec `goal-plan-months`) | Long plans read by month | Fork only |
+>>>>>>> origin/fork/goal-plan-months
 | Fold subgoals on the Goals page | A goal row with subgoals folds them, sharing the Goals sidebar's fold (OpenSpec `goals-fold-subgoals`) | Long goal trees stay readable, as stats do | Fork only |
 | No activity chips on the Habits screen | The Habits screen (desktop and phone) drops the activity chip row; activities are logged from their tab, page and Log activity… (OpenSpec `habits-no-activity-chips`) | Owner request: the Habits screen lists only habits | Fork only |
 | Unfold a composite's parts | On a composite stat's page, members open by name and unfold top down to their members or breakdown (OpenSpec `stat-parts-unfold`) | See what caused a change | Fork only |
