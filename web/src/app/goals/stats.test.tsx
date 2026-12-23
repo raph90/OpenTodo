@@ -1001,7 +1001,7 @@ it('Day, Week and Month set the chart\'s span, and the arrows step it (stat-page
   await r.unmount()
 })
 
-it("a member's score and chart sit in from the end as well as the start (stats-member-indent)", async () => {
+it("a member's score and chart sit in from the end as well as the start, and every row keeps to one line (stats-member-indent, stats-phone-rows)", async () => {
   const a = await createStat({ title: 'Nutrition', baseline: 60 })
   const c = await createStat({ title: 'Health', kind: 'composite' })
   await addStatMember(c, a, 35)
@@ -1009,14 +1009,16 @@ it("a member's score and chart sit in from the end as well as the start (stats-m
   await waitFor(() => !!q(`[data-stat-members="${c}"] [data-stat-row="${a}"] [data-stat-level]`), 'the member row')
   const list = q(`[data-stat-members="${c}"]`)!
   // Both edges, on the phone and wider: the level and the chart move in with the name.
-  for (const cls of ['ms-4', 'me-4', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
-  // A row wraps, so a deep member's chart goes under it rather than over its score on a phone.
+  for (const cls of ['ms-3', 'me-3', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
+  // One line at every width: the name shrinks (two lines on a phone), the score and chart never wrap under it.
   const row = q(`[data-stat-row="${a}"] > div`)!
-  expect(row.classList.contains('flex-wrap')).toBe(true)
-  const name = row.querySelector('button[class*="basis-36"]')!
-  // The longhand grow, not flex-1, whose 0% basis would override the 9rem one.
-  expect(name.classList.contains('grow')).toBe(true)
-  expect(name.classList.contains('flex-1')).toBe(false)
+  expect(row.classList.contains('flex-wrap')).toBe(false)
+  const name = row.querySelector('button[class*="flex-1"]')!
+  for (const cls of ['min-w-0', 'flex-1']) expect(name.classList.contains(cls)).toBe(true)
+  // A member keeps the fold column, empty, so it starts right of its composite's tick.
+  expect(row.firstElementChild!.getAttribute('aria-hidden')).toBe('true')
+  // On a phone the arrow after the name goes: the whole name opens the stat.
+  expect(name.lastElementChild!.getAttribute('class')).toContain('max-sm:hidden')
   await r.unmount()
 })
 
@@ -1036,7 +1038,7 @@ it("a composite in a composite: each row's score travels with its chart, never i
     const trail = level.closest('[data-stat-trail]')!
     expect(trail).not.toBeNull()
     expect(trail.closest('button')).toBeNull()
-    for (const cls of ['ms-auto', 'shrink-0']) expect(trail.classList.contains(cls)).toBe(true)
+    expect(trail.classList.contains('shrink-0')).toBe(true)
     // The chart, when shown, sits in the same group.
     const chart = q(`[data-stat-row="${id}"] > div button[aria-label^="What moved"]`)
     if (chart) expect(chart.parentElement).toBe(trail)
