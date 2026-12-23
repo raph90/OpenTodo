@@ -2,6 +2,8 @@
 // format and which way is better; an automatic one's source and scope (D4).
 import { useState, type FormEvent } from 'react'
 import { createMeasure, updateMeasure, type MeasureInput } from '../../lib/measureActions'
+import { setTrackerSection } from '../../lib/trackerSections'
+import { TrackerSectionField } from '../TrackerSections'
 import { AUTO_SOURCES, SCOPED_SOURCES } from '../../lib/measures'
 import { isOpenHabit } from '../../lib/habits'
 import { isListedActivity } from '../../lib/activities'
@@ -45,6 +47,7 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
   const scoped = automatic && SCOPED_SOURCES.includes(source)
   const needsScopeId = scoped && scope !== 'all'
   const categories = useCategoryField(measure?.labels)
+  const [section, setSection] = useState<string | null>(measure?.tracker_section_id ?? null)
   const ready = !!title.trim() && !categories.busy && (!automatic || (source !== 'since' || !!target) && (!needsScopeId || !!scopeId))
 
   function submit(e: FormEvent) {
@@ -58,9 +61,12 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
       auto_target_id: automatic && source === 'since' ? target : null, auto_match: automatic && source === 'since' ? match.trim() : '',
     }
     act((async () => {
-      if (measure) await updateMeasure(measure.id, input)
-      else {
+      if (measure) {
+        await updateMeasure(measure.id, input)
+        if (section !== (measure.tracker_section_id ?? null)) await setTrackerSection('measures', measure.id, section)
+      } else {
         const id = await createMeasure(input)
+        if (section) await setTrackerSection('measures', id, section)
         if (onCreated) onCreated(id)
         else navigate({ view: 'goals', tab: 'measures', measure: id })
       }
@@ -148,6 +154,7 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
             options={[{ id: 'up', label: t('Higher') }, { id: 'down', label: t('Lower') }]} />
         </Field>
         {categories.field}
+        <TrackerSectionField tab="measures" value={section} onChange={setSection} />
         <DialogFooter>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" variant="primary" size="sm" disabled={!ready} data-measure-save>{measure ? t('Save') : t('Create measure')}</Button>

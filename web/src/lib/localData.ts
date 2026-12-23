@@ -31,7 +31,7 @@ import { ownIn, Partition, projectsIn, readWorkspaceState, tasksIn, type Workspa
 import { pinnedNoteIds } from './favourites'
 import { dropKept } from './subtasks'
 import type {
-  AppNotification, Attachment, CalendarConnection, Goal, GoalLink, GoalMetricEntry, Measure, Stat, Effect, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitInstance, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Resurface, Review, Section, Task, UserPrefs, View,
+  AppNotification, Attachment, CalendarConnection, Goal, GoalLink, GoalMetricEntry, Measure, Stat, TrackerSection, Effect, CalendarSubscription, WorkspaceGroup, WorkspaceMember, IssueConnection, Comment, FieldDef, HabitInstance, HabitTally, Label, Membership, Note, Project, ProjectPrefs, Reminder, Resurface, Review, Section, Task, UserPrefs, View,
 } from './types'
 
 export type { AttachmentBlob }
@@ -385,6 +385,12 @@ export function useGoalLinkRows(): GoalLink[] {
 /** Every goal metric entry on the device, deleted ones too. */
 export function useGoalMetricEntryRows(): GoalMetricEntry[] {
   return useLiveQuery(() => db.goalMetricEntries.toArray(), [], NO_GOAL_ENTRIES)
+}
+
+const NO_TRACKER_SECTIONS: TrackerSection[] = []
+/** The live sections of the Activities or Measures tab, in order (tracker-sections D1). */
+export function useTrackerSections(tab: 'activities' | 'measures'): TrackerSection[] {
+  return useLiveQuery(async () => (await db.trackerSections.toArray()).filter((s) => !s.deleted_at && s.tab === tab).sort(compareByPosition), [tab], NO_TRACKER_SECTIONS)
 }
 
 const NO_STATS: Stat[] = []

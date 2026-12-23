@@ -1,0 +1,1 @@
+- Sections on the Activities and Measures tabs: name your own groups, order them, and group the tab by section.

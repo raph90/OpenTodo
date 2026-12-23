@@ -3,7 +3,7 @@ import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
 import { useFeature } from '../../../lib/features'
-import { useLabels, useLabelsOfEveryWorkspace } from '../../../lib/localData'
+import { useLabels, useLabelsOfEveryWorkspace, useTrackerSections } from '../../../lib/localData'
 import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
@@ -13,7 +13,10 @@ import { weekStartOf } from '../../../lib/dates'
 import { activityTotals, TREND_WEEKS } from '../../../lib/activityTotals'
 import { Sparkline } from '../../Sparkline'
 import { composing } from '../../../lib/composeKey'
-import { categoryOptions } from '../../CategoryMenu'
+import { categoryOptions, useGrouping } from '../../CategoryMenu'
+import { AddTrackerSection, TrackerSectionHeader } from '../../TrackerSections'
+import { sectionGroups } from '../../../lib/trackerSections'
+import type { TrackerSection } from '../../../lib/types'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
@@ -167,12 +170,14 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const [query, setQuery] = useState('')
   const ask = (activity: Task, mode: LogMode) => setAsking({ activity, mode })
   const labels = useLabels()
-  const grouped = categoryOptions.activities.group.use()
+  const grouped = useGrouping('activities')
+  const sections = useTrackerSections('activities')
   const order = categoryOptions.activities.order.use()
   const tracking = useFeature('time-tracking')
   const running = useRunningEntry()
   const rows = (items: Task[], ranked = false) => <ActivitiesTable tracking={!!tracking}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
-  if (model.activities.length === 0) {
+  // Grouped by section, the sections and Add section stay even with no activity in them.
+  if (model.activities.length === 0 && grouped !== 'section') {
     // A one-off logged today or yesterday still shows, and corrects, under the empty state.
     return (
       <>
@@ -213,7 +218,9 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
       </div>
     )
   }
-  const groups = grouped === 'stat'
+  const groups: { id?: string; title: string; activities: Task[]; section?: TrackerSection | null }[] | null = grouped === 'section'
+    ? sectionGroups(model.activities, sections).map(({ section, items }) => ({ id: section?.id, title: section?.name ?? t('No section'), activities: items, section }))
+    : grouped === 'stat'
     ? model.statGroups().map(({ stat, activities }) => ({ id: stat?.id, title: stat?.title ?? t('No stat'), activities }))
     : grouped === 'category' ? categoryGroups(model.activities, labels).map(({ label, items }) => ({
         id: label?.id, title: label?.name ?? t('No label'), activities: items,
@@ -221,12 +228,15 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   return (
     <div data-activities-list>
       {search}
-      {groups ? groups.map(({ id, title, activities }) => {
+      {groups ? groups.map(({ id, title, activities, section }) => {
         return <section key={id ?? 'none'} aria-label={title} data-activity-group className="mb-8">
-          <ListGroupHeader title={title} bar className={headerAlignment} />
-          {rows(activities)}
+          {section !== undefined
+            ? <TrackerSectionHeader section={section} title={title} bar className={headerAlignment} first={section?.id === sections[0]?.id} last={section?.id === sections.at(-1)?.id} />
+            : <ListGroupHeader title={title} bar className={headerAlignment} />}
+          {activities.length > 0 && rows(activities)}
         </section>
       }) : rows(model.activities)}
+      {grouped === 'section' && <AddTrackerSection tab="activities" />}
       <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
       <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
       {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}

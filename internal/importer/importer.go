@@ -85,6 +85,8 @@ const (
 	// KindObjective is a quarterly or weekly objective (OpenSpec change
 	// plan-objectives, D7), restored verbatim from an own export with its id.
 	KindObjective = "objective"
+	// KindTrackerSection is a section of the Activities or Measures tab (OpenSpec change tracker-sections), restored verbatim with its id.
+	KindTrackerSection = "tracker_section"
 	// KindMemory is a fact the assistant remembers (OpenSpec change
 	// assistant-memory, D1), restored verbatim from an own export with its id.
 	KindMemory = "memory"

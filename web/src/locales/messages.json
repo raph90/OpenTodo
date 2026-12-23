@@ -1466,6 +1466,9 @@
   "Add row below": [
     "web/src/app/editorCommands.ts"
   ],
+  "Add section": [
+    "web/src/app/TrackerSections.tsx"
+  ],
   "Add sections": [
     "web/src/app/menus/ListModeStep.tsx"
   ],
@@ -5687,7 +5690,8 @@
     "web/src/app/RestoreSection.tsx"
   ],
   "Delete section": [
-    "web/src/app/Sections.tsx"
+    "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx"
   ],
   "Delete section “{name}”?": [
     "web/src/app/Sections.tsx"
@@ -5810,12 +5814,14 @@
     "web/src/lib/measureActions.ts"
   ],
   "Deleted {title}": [
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/calendar/eventActions.ts",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/StatPage.tsx",
     "web/src/lib/activityActions.ts",
     "web/src/lib/measureActions.ts",
-    "web/src/lib/statActions.ts"
+    "web/src/lib/statActions.ts",
+    "web/src/lib/trackerSections.ts"
   ],
   "Deletes earlier (superseded) versions of your titles, descriptions and names from the server's history, including any plaintext from before encryption was on. Revision history for those fields is gone afterwards. Backups made before now, and copies of the database, may still contain plaintext: delete them if that matters to you.": [
     "web/src/app/EncryptionPanel.tsx"
@@ -8772,6 +8778,9 @@
   ],
   "Group by project (on a label page, in a saved view or on Today)": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "Group by section": [
+    "web/src/app/CategoryMenu.tsx"
   ],
   "Group by section (in a project)": [
     "web/src/lib/shortcuts.ts"
@@ -11784,6 +11793,7 @@
   ],
   "Move down": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/locations/PlacesView.tsx",
@@ -11931,6 +11941,7 @@
   ],
   "Move up": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/locations/PlacesView.tsx",
@@ -13053,9 +13064,12 @@
     "web/src/app/PublicListScreen.tsx",
     "web/src/app/RuleEditor.tsx",
     "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/assistant/blocks/BoardBlock.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/conditionText.ts",
+    "web/src/app/goals/MeasuresTab.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/method/chooseNext.ts",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/surfaces/listParts.ts",
@@ -16803,6 +16817,7 @@
   "Rename": [
     "web/src/app/ProjectHeader.tsx",
     "web/src/app/SecurityPanel.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/WorkspaceGroups.tsx",
     "web/src/app/menus/objectMenu.tsx"
   ],
@@ -18007,6 +18022,7 @@
   ],
   "Section": [
     "web/src/app/RuleEditor.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
@@ -18032,11 +18048,13 @@
     "web/src/app/filter/conditionText.ts"
   ],
   "Section menu for {title}": [
-    "web/src/app/Sections.tsx"
+    "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx"
   ],
   "Section name": [
     "web/src/app/RelayConfirm.tsx",
     "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/palette/registry.ts"
   ],
   "Section name, Enter to add": [
@@ -28594,6 +28612,7 @@
     "web/src/lib/rules/inbox.ts"
   ],
   "{n, plural, one {# item} other {# items}}": [
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/routines/RunHistory.tsx",
     "web/src/lib/history.ts",
     "web/src/ui/patterns/Sidebar.tsx"
