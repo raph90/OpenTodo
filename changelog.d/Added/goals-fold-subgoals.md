@@ -1,0 +1,1 @@
+- **Fold subgoals on the Goals page.** A goal with subgoals has a chevron that hides or shows them; the fold is shared with the Goals sidebar.
