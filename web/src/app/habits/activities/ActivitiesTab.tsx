@@ -1,16 +1,22 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
 import { useFeature } from '../../../lib/features'
-import { useLabels } from '../../../lib/localData'
+import { useLabels, useLabelsOfEveryWorkspace, useTrackerSections } from '../../../lib/localData'
 import { toggleTracking, useRunningEntry } from '../../../lib/timeEntries'
 import { openHelp } from '../../../lib/helpRequest'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
-import { Button, EmptyState, Icon, IconButton, Input, ListGroupHeader, match } from '../../../ui'
+import { Button, EmptyState, Icon, IconButton, Input, LabelChips, ListGroupHeader, match, TruncatedText } from '../../../ui'
+import { weekStartOf } from '../../../lib/dates'
+import { activityTotals, TREND_WEEKS } from '../../../lib/activityTotals'
+import { Sparkline } from '../../Sparkline'
 import { composing } from '../../../lib/composeKey'
-import { categoryOptions } from '../../CategoryMenu'
+import { categoryOptions, useGrouping } from '../../CategoryMenu'
+import { AddTrackerSection, TrackerSectionHeader } from '../../TrackerSections'
+import { sectionGroups } from '../../../lib/trackerSections'
+import type { TrackerSection } from '../../../lib/types'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
@@ -33,33 +39,88 @@ export function useActivityActions(activity: Task, today: string, ask: () => voi
   }
 }
 
+/** Columns after the name, each from the table width it needs (activities-table; as the projects table, D6). */
+const COL = {
+  week: 'hidden @min-[30rem]/activities:table-cell',
+  month: 'hidden @min-[36rem]/activities:table-cell',
+  trend: 'hidden @min-[40rem]/activities:table-cell',
+  labels: 'hidden @min-[48rem]/activities:table-cell',
+  effects: 'hidden @min-[60rem]/activities:table-cell',
+} as const
 function ActivityRow({ activity, model, ask, tracking }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
   const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
+  // Every workspace's labels: the list shows activities from every workspace.
+  const allLabels = useLabelsOfEveryWorkspace()
   const unit = activity.habit_unit ?? ''
   const serving = servingOf(activity)
-  const total = model.totals(activity.id).get(model.today) ?? 0
+  const c = activityTotals(model.totals(activity.id), model.today, weekStartOf(model.today))
   const line = effectsLine(model.effectsOf(activity.id), model.measures, model.goals, model.stats)
+  const labels = (activity.labels ?? []).map((id) => allLabels.find((l) => l.id === id && !l.deleted_at)).filter((l) => !!l)
+  const amount = (n: number) => n ? amountText(n, unit) : <span className="text-faint">–</span>
   return (
-    <li className="flex items-stretch gap-1 rounded-control hover:bg-hover" data-activity-row={activity.id}>
-      <button type="button" {...open} data-activity-open
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-2.5 text-start">
-        <ActivityIcon activity={activity} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
-          {line && <span className="truncate text-meta text-muted" data-activity-effects>{line}</span>}
+    <tr className="group hover:bg-hover" data-activity-row={activity.id}>
+      <td className="py-0">
+        <button type="button" {...open} data-activity-open
+          className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-control px-2 py-2 text-start">
+          <ActivityIcon activity={activity} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
+            {/* Under the name until the table has room for its own column. */}
+            {line && <span className="truncate text-meta text-muted @min-[60rem]/activities:hidden" data-activity-effects>{line}</span>}
+          </span>
+        </button>
+      </td>
+      <td className="px-2 text-end text-body font-medium tabular-nums text-strong" data-activity-today>{c.d ? amountText(c.d, unit) : ''}</td>
+      <td className={`${COL.week} px-2 text-end text-body tabular-nums text-default`} data-activity-week>{amount(c.w)}</td>
+      <td className={`${COL.month} px-2 text-end text-body tabular-nums text-default`} data-activity-month>{amount(c.m)}</td>
+      <td className={`${COL.trend} px-2`} data-activity-trend>
+        <Sparkline values={c.weeks} />
+        {/* The chart is decorative: its weekly totals, oldest first, for screen readers. */}
+        <span className="sr-only">{t('Last {n} weeks: {totals}', { n: TREND_WEEKS, totals: c.weeks.map((n) => amountText(n, unit)).join(', ') })}</span>
+      </td>
+      <td className={`${COL.labels} px-2`}>{labels.length > 0 && <LabelChips labels={labels} />}</td>
+      <td className={`${COL.effects} px-2 text-meta text-muted`}>
+        {/* The whole line on hover and keyboard focus when the column cuts it. */}
+        {line && <TruncatedText text={line} className="block" data-effects-line="" />}
+      </td>
+      <td className="py-0">
+        <span className="flex items-center justify-end">
+          {tracking !== null && (
+            <IconButton icon={tracking ? 'square' : 'timer'}
+              label={tracking ? t('Stop tracking {title}', { title: activity.title }) : t('Start tracking {title}', { title: activity.title })}
+              onClick={() => act(toggleTracking(activity.id))} />
+          )}
+          <button type="button" {...log} data-activity-log
+            className="flex size-11 shrink-0 items-center justify-center rounded-control text-default hover:bg-surface hover:text-strong">
+            <Icon name="plus" size="sm" />
+          </button>
         </span>
-        <span className="shrink-0 text-body font-medium tabular-nums text-strong" data-activity-today>{total ? amountText(total, unit) : ''}</span>
-      </button>
-      {tracking !== null && (
-        <IconButton icon={tracking ? 'square' : 'timer'}
-          label={tracking ? t('Stop tracking {title}', { title: activity.title }) : t('Start tracking {title}', { title: activity.title })}
-          onClick={() => act(toggleTracking(activity.id))} className="self-center" />
-      )}
-      <button type="button" {...log} data-activity-log
-        className="flex w-11 shrink-0 items-center justify-center rounded-control text-default hover:bg-surface hover:text-strong">
-        <Icon name="plus" size="sm" />
-      </button>
-    </li>
+      </td>
+    </tr>
+  )
+}
+
+/** The activities as a table (activities-table): name, today, this week, this month, trend, labels, effects, then tracking and +. */
+function ActivitiesTable({ children, tracking }: { children: ReactNode; tracking: boolean }) {
+  const head = 'px-2 pb-1 text-meta font-medium text-muted'
+  return (
+    <div className="@container/activities mb-6">
+      <table className="w-full table-fixed border-collapse text-body" data-activities-table>
+        <thead>
+          <tr>
+            <th scope="col" className={`${head} text-start`}><span className="sr-only">{t('Activity')}</span></th>
+            <th scope="col" className={`${head} w-[5.5rem] text-end`}>{t('Today')}</th>
+            <th scope="col" className={`${COL.week} ${head} w-[5.5rem] text-end`}>{t('Week')}</th>
+            <th scope="col" className={`${COL.month} ${head} w-[5.5rem] text-end`}>{t('Month')}</th>
+            <th scope="col" className={`${COL.trend} ${head} w-[6rem] text-start`}>{t('Trend')}</th>
+            <th scope="col" className={`${COL.labels} ${head} w-[8rem] text-start`}>{t('Labels')}</th>
+            <th scope="col" className={`${COL.effects} ${head} w-[12rem] text-start`}>{t('Effects')}</th>
+            <th scope="col" className={`${head} ${tracking ? 'w-[5.5rem]' : 'w-[2.75rem]'}`}><span className="sr-only">{t('Actions')}</span></th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   )
 }
 
@@ -109,12 +170,14 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const [query, setQuery] = useState('')
   const ask = (activity: Task, mode: LogMode) => setAsking({ activity, mode })
   const labels = useLabels()
-  const grouped = categoryOptions.activities.group.use()
+  const grouped = useGrouping('activities')
+  const sections = useTrackerSections('activities')
   const order = categoryOptions.activities.order.use()
   const tracking = useFeature('time-tracking')
   const running = useRunningEntry()
-  const rows = (items: Task[], ranked = false) => <ul className="mb-6">{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ul>
-  if (model.activities.length === 0) {
+  const rows = (items: Task[], ranked = false) => <ActivitiesTable tracking={!!tracking}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
+  // Grouped by section, the sections and Add section stay even with no activity in them.
+  if (model.activities.length === 0 && grouped !== 'section') {
     // A one-off logged today or yesterday still shows, and corrects, under the empty state.
     return (
       <>
@@ -155,7 +218,9 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
       </div>
     )
   }
-  const groups = grouped === 'stat'
+  const groups: { id?: string; title: string; activities: Task[]; section?: TrackerSection | null }[] | null = grouped === 'section'
+    ? sectionGroups(model.activities, sections).map(({ section, items }) => ({ id: section?.id, title: section?.name ?? t('No section'), activities: items, section }))
+    : grouped === 'stat'
     ? model.statGroups().map(({ stat, activities }) => ({ id: stat?.id, title: stat?.title ?? t('No stat'), activities }))
     : grouped === 'category' ? categoryGroups(model.activities, labels).map(({ label, items }) => ({
         id: label?.id, title: label?.name ?? t('No label'), activities: items,
@@ -163,12 +228,15 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   return (
     <div data-activities-list>
       {search}
-      {groups ? groups.map(({ id, title, activities }) => {
+      {groups ? groups.map(({ id, title, activities, section }) => {
         return <section key={id ?? 'none'} aria-label={title} data-activity-group className="mb-8">
-          <ListGroupHeader title={title} bar className={headerAlignment} />
-          {rows(activities)}
+          {section !== undefined
+            ? <TrackerSectionHeader section={section} title={title} bar className={headerAlignment} first={section?.id === sections[0]?.id} last={section?.id === sections.at(-1)?.id} />
+            : <ListGroupHeader title={title} bar className={headerAlignment} />}
+          {activities.length > 0 && rows(activities)}
         </section>
       }) : rows(model.activities)}
+      {grouped === 'section' && <AddTrackerSection tab="activities" />}
       <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
       <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
       {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}

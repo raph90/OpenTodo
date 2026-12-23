@@ -2801,6 +2801,7 @@
         "places": "number",
         "position": "number",
         "title": "objective_title",
+        "tracker_section_id": "nullable_string",
         "unit": "string"
       },
       "notes": {
@@ -3027,6 +3028,7 @@
         "start_time": "nullable_clock",
         "tiny": "bool",
         "title": "string",
+        "tracker_section_id": "nullable_string",
         "workspace_id": "nullable_string"
       },
       "themes": {
@@ -3049,6 +3051,14 @@
         "started_at": "instant",
         "task_id": "id",
         "user_id": "id"
+      },
+      "tracker_sections": {
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "name": "objective_title",
+        "position": "number",
+        "tab": "string"
       },
       "user_prefs": {
         "add_position": "string",
@@ -3216,6 +3226,7 @@
       "tasks": "array",
       "themes": "array",
       "time_entries": "array",
+      "tracker_sections": "array",
       "userId": "string",
       "user_prefs": "array",
       "version": "number",
@@ -4320,6 +4331,7 @@
       "places": "number",
       "position": "number",
       "title": "objective_title",
+      "tracker_section_id": "nullable_string",
       "unit": "string"
     },
     "memory": {
@@ -4545,6 +4557,7 @@
       "start_time": "nullable_clock",
       "tiny": "bool",
       "title": "string",
+      "tracker_section_id": "nullable_string",
       "workspace_id": "nullable_string"
     },
     "theme": {
@@ -4565,6 +4578,13 @@
       "started_at": "instant",
       "task_id": "id",
       "user_id": "id"
+    },
+    "tracker_section": {
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "name": "objective_title",
+      "position": "number",
+      "tab": "string"
     },
     "user_prefs": {
       "add_position": "string",
@@ -5110,6 +5130,9 @@
       ]
     },
     "DELETE /api/v1/tokens/{id}": {
+      "policy": "signed-in"
+    },
+    "DELETE /api/v1/tracker_sections/{id}": {
       "policy": "signed-in"
     },
     "DELETE /api/v1/users/{id}": {
@@ -8288,6 +8311,7 @@
         "tasks[].start_time": "nullable_clock",
         "tasks[].tiny": "bool",
         "tasks[].title": "string",
+        "tasks[].tracker_section_id": "nullable_string",
         "tasks[].workspace_id": "nullable_string"
       }
     },
@@ -8360,6 +8384,7 @@
         "start_time": "nullable_clock",
         "tiny": "bool",
         "title": "string",
+        "tracker_section_id": "nullable_string",
         "workspace_id": "nullable_string"
       }
     },
@@ -8594,6 +8619,29 @@
       "statuses": [
         "200"
       ]
+    },
+    "GET /api/v1/tracker_sections": {
+      "policy": "signed-in",
+      "response": {
+        "tracker_sections": "array",
+        "tracker_sections[].created_at": "number",
+        "tracker_sections[].deleted_at": "nullable_number",
+        "tracker_sections[].id": "string",
+        "tracker_sections[].name": "objective_title",
+        "tracker_sections[].position": "number",
+        "tracker_sections[].tab": "string"
+      }
+    },
+    "GET /api/v1/tracker_sections/{id}": {
+      "policy": "signed-in",
+      "response": {
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "name": "objective_title",
+        "position": "number",
+        "tab": "string"
+      }
     },
     "GET /api/v1/users": {
       "policy": "admins-only",
@@ -9464,6 +9512,7 @@
         "places": "number?",
         "position": "number?",
         "title": "objective_title?",
+        "tracker_section_id": "nullable_string?",
         "unit": "string?"
       },
       "response": {
@@ -9483,6 +9532,7 @@
         "places": "number",
         "position": "number",
         "title": "objective_title",
+        "tracker_section_id": "nullable_string",
         "unit": "string"
       }
     },
@@ -9905,6 +9955,7 @@
         "start_time": "nullable_clock?",
         "tiny": "bool?",
         "title": "string?",
+        "tracker_section_id": "nullable_string?",
         "workspace_id": "nullable_string?"
       },
       "response": {
@@ -9974,6 +10025,7 @@
         "start_time": "nullable_clock",
         "tiny": "bool",
         "title": "string",
+        "tracker_section_id": "nullable_string",
         "workspace_id": "nullable_string"
       }
     },
@@ -10011,6 +10063,24 @@
       "statuses": [
         "200"
       ]
+    },
+    "PATCH /api/v1/tracker_sections/{id}": {
+      "policy": "signed-in",
+      "request": {
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "name": "objective_title?",
+        "position": "number?",
+        "tab": "string?"
+      },
+      "response": {
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "name": "objective_title",
+        "position": "number",
+        "tab": "string"
+      }
     },
     "PATCH /api/v1/views/{id}": {
       "policy": "signed-in",
@@ -12105,6 +12175,7 @@
         "places": "number?",
         "position": "number?",
         "title": "objective_title?",
+        "tracker_section_id": "nullable_string?",
         "unit": "string?"
       },
       "response": {
@@ -12124,6 +12195,7 @@
         "places": "number",
         "position": "number",
         "title": "objective_title",
+        "tracker_section_id": "nullable_string",
         "unit": "string"
       }
     },
@@ -13532,6 +13604,7 @@
         "start_time": "nullable_clock?",
         "tiny": "bool?",
         "title": "string?",
+        "tracker_section_id": "nullable_string?",
         "workspace_id": "nullable_string?"
       },
       "response": {
@@ -13601,6 +13674,7 @@
         "start_time": "nullable_clock",
         "tiny": "bool",
         "title": "string",
+        "tracker_section_id": "nullable_string",
         "workspace_id": "nullable_string"
       }
     },
@@ -13762,6 +13836,24 @@
       "statuses": [
         "201"
       ]
+    },
+    "POST /api/v1/tracker_sections": {
+      "policy": "signed-in",
+      "request": {
+        "created_at": "number?",
+        "deleted_at": "nullable_number?",
+        "name": "objective_title?",
+        "position": "number?",
+        "tab": "string?"
+      },
+      "response": {
+        "created_at": "number",
+        "deleted_at": "nullable_number",
+        "id": "string",
+        "name": "objective_title",
+        "position": "number",
+        "tab": "string"
+      }
     },
     "POST /api/v1/trash/purge": {
       "policy": "signed-in",

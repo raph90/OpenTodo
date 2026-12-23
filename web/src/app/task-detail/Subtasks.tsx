@@ -9,7 +9,7 @@
 // An open subtask shows its do date and its labels after its title, in the list row's
 // words and tones (subtask-row-facts, GitHub issue #2791).
 import { calendarPlanActions } from '../calendar/planActions'
-import { type FormEvent, useMemo, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { createSubtask } from '../../lib/ops'
 import type { Task } from '../../lib/types'
 import { t } from '../../lib/i18n'
@@ -31,6 +31,11 @@ import { showBulkToast } from '../bulk/toastStore'
 import { usePasteOffer } from '../quickadd/PasteOffer'
 import { LineField } from '../LineField'
 import { useSubtaskOrder } from './subtaskOrder'
+import { createStoredValue, jsonCodec } from '../../lib/deviceStorage'
+
+/** Show completed in a task's Subtasks: a preference of this device, off by default (subtasks-completed). */
+const showLaterSubtasks = createStoredValue('ot.subtasks-show-later', jsonCodec<boolean>(false, (v) => (typeof v === 'boolean' ? v : null)), { crossTab: true })
+const showCompletedSubtasks = createStoredValue('ot.subtasks-show-completed', jsonCodec<boolean>(false, (v) => (typeof v === 'boolean' ? v : null)), { crossTab: true })
 
 export interface SubtasksProps {
   task: Task
@@ -85,49 +90,59 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
   const dt = useDateTimeFormat()
   const today = logicalToday()
   // Two open subtasks or more can change places, where the task itself can still be worked on.
-  const order = useSubtaskOrder(task, items)
+  // Open subtasks lead; completed ones fall to a Completed section, hidden until Show completed (subtasks-completed).
+  const open = useMemo(() => items.filter((c) => !c.completed_at), [items])
+  const done = useMemo(() => items.filter((c) => c.completed_at).sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0)), [items])
+  const showDone = showCompletedSubtasks.use()
+  // One at a time: the steps after the current one wait under Show later (subtasks-completed).
+  const showLater = showLaterSubtasks.use()
+  const waiting = (c: Task) => inOrder && !c.completed_at && !!flowView.waitsFor(c.id)
+  const order = useSubtaskOrder(task, open)
+  // Ticking or reopening a subtask moves its row to the other list, which takes keyboard focus
+  // with it: focus goes to the row now in its place, or to the list's toggle (PR 165 review).
+  const section = useRef<HTMLElement>(null)
+  // \`at\`: a loss of focus long after the step is not this step's doing and is left alone.
+  const refocus = useRef<{ list: 'open' | 'done'; index: number; handle?: boolean; at: number } | null>(null)
+  const toggle = (c: Task, button: HTMLButtonElement) => {
+    const list = c.completed_at ? 'done' : 'open'
+    const ul = button.closest('ul')
+    if (document.activeElement === button && ul) refocus.current = { list, index: [...ul.querySelectorAll('[data-subtask-row]')].indexOf(button.closest('li')!), at: Date.now() }
+    onToggle(c)
+  }
+  useEffect(() => {
+    const want = refocus.current
+    const root = section.current
+    const active = document.activeElement
+    // Still where it was (the row has not moved yet), or the person has moved on.
+    if (!want || !root || (active && active !== document.body && active.isConnected)) return
+    refocus.current = null
+    if (Date.now() - want.at > 2000) return
+    // A step moved with the keyboard into Show later: focus goes to the new current step's handle.
+    const handle = want.handle ? root.querySelector<HTMLElement>('[data-subtasks-list="open"] [data-subtask-row] [data-move-handle]') : null
+    if (handle) return handle.focus()
+    const checks = [...root.querySelectorAll<HTMLButtonElement>(`[data-subtasks-list="${want.list}"] [data-subtask-row] > button[aria-pressed]`)]
+    const target = checks[Math.min(want.index, checks.length - 1)]
+      ?? root.querySelector<HTMLElement>(want.list === 'open' ? '[data-subtasks-completed-toggle]' : '[data-subtasks-later-toggle], [data-subtasks-completed-toggle]')
+    target?.focus()
+  })
   const onCalendar = calendarDrag && !readOnly && calendarPlanActions() !== null
   const movable = add && !readOnly && !task.completed_at && items.filter((c) => !c.completed_at).length > 1
   const setInOrder = async (on: boolean) => {
     const r = await flowUndoable('task', task.id, on ? 'sequential' : '', on ? t('Subtasks one at a time') : t('Subtasks in any order'))
     if (r.entry) showUndoToast(r.label, r.entry.id)
   }
-  return (
-    <section aria-label={t('Subtasks')} data-subtasks className={boxed ? 'overflow-hidden rounded-card border border-default' : undefined}>
-      {(items.length > 0 || boxed) && (
-        // The switch sits beside the heading, never inside it, so the heading reads as its name and count.
-        <div className={`flex min-h-8 items-center gap-2 text-meta ${boxed ? 'px-3' : 'px-1'}`} data-subtasks-head>
-          <h3 className="flex items-baseline gap-2 whitespace-nowrap font-medium text-default">
-            {t('Subtasks')}
-            {items.length > 0 && <span className="font-normal tabular-nums text-faint" data-subtask-count>{t('{done} of {total}', progress)}</span>}
-          </h3>
-          {flow && (
-            <span className="ms-auto" data-subtask-flow>
-              <Switch checked={inOrder} onChange={(on) => { void setInOrder(on) }} label={t('One at a time')} disabled={readOnly} />
-            </span>
-          )}
-          {items.length > 0 && (
-            <span className={`${flow ? 'ms-2 ' : 'ms-auto '}h-1 w-16 overflow-hidden rounded-full bg-sunken max-md:hidden`} aria-hidden="true" data-subtask-progress>
-              <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-            </span>
-          )}
-          {/* The share as a percentage after the bar (task-progress D3), in a fixed width so the bar never moves. */}
-          {items.length > 0 && <span className="w-9 shrink-0 text-end tabular-nums text-faint max-md:hidden" data-subtask-percent><ReadAs label={t('{n}% done', { n: pct })}>{`${pct}%`}</ReadAs></span>}
-        </div>
-      )}
-      <ul className={`empty:hidden ${boxed ? 'pb-1' : ''}`} aria-label={t('Subtasks')} {...order.listProps}>
-        {order.list.map((c, i) => {
+  const subtaskRow = (c: Task, ref?: (el: HTMLLIElement | null) => void) => {
           const after = c.completed_at ? null : flowView.waitsFor(c.id)
           const own = nested.get(c.id)
           const due = c.completed_at ? null : describeDue(c.due, today, undefined, dt.resolved)
           const chips = c.completed_at ? [] : (c.labels ?? []).flatMap((id) => labelMap.get(id) ?? [])
           return (
-          <li key={c.id} ref={(el) => { order.rows.current[i] = el }} data-subtask-row={c.id} className={`${row}${order.dragging === c.id ? ' bg-sunken dark:bg-raised' : ''}`}>
+          <li key={c.id} ref={ref} data-subtask-row={c.id} className={`${row}${order.dragging === c.id ? ' bg-sunken dark:bg-raised' : ''}`}>
             <button
               type="button"
               aria-label={c.completed_at ? t('Reopen {title}', { title: c.title }) : t('Complete {title}', { title: c.title })}
               aria-pressed={!!c.completed_at}
-              onClick={() => onToggle(c)}
+              onClick={(e) => toggle(c, e.currentTarget)}
               disabled={readOnly}
               className="touch-target inline-flex size-5 shrink-0 items-center justify-center rounded-full"
             >
@@ -165,11 +180,63 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
             {movable && !c.completed_at && <MoveHandle className="hover-reveal" data-drag-id="subtask" {...order.handle(c)} />}
           </li>
           )
-        })}
+  }
+  return (
+    <section ref={section} aria-label={t('Subtasks')} data-subtasks className={boxed ? 'overflow-hidden rounded-card border border-default' : undefined}>
+      {(items.length > 0 || boxed) && (
+        // The switch sits beside the heading, never inside it, so the heading reads as its name and count.
+        <div className={`flex min-h-8 items-center gap-2 text-meta ${boxed ? 'px-3' : 'px-1'}`} data-subtasks-head>
+          <h3 className="flex items-baseline gap-2 whitespace-nowrap font-medium text-default">
+            {t('Subtasks')}
+            {items.length > 0 && <span className="font-normal tabular-nums text-faint" data-subtask-count>{t('{done} of {total}', progress)}</span>}
+          </h3>
+          {flow && (
+            <span className="ms-auto" data-subtask-flow>
+              <Switch checked={inOrder} onChange={(on) => { void setInOrder(on) }} label={t('One at a time')} disabled={readOnly} />
+            </span>
+          )}
+          {items.length > 0 && (
+            <span className={`${flow ? 'ms-2 ' : 'ms-auto '}h-1 w-16 overflow-hidden rounded-full bg-sunken max-md:hidden`} aria-hidden="true" data-subtask-progress>
+              <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+            </span>
+          )}
+          {/* The share as a percentage after the bar (task-progress D3), in a fixed width so the bar never moves. */}
+          {items.length > 0 && <span className="w-9 shrink-0 text-end tabular-nums text-faint max-md:hidden" data-subtask-percent><ReadAs label={t('{n}% done', { n: pct })}>{`${pct}%`}</ReadAs></span>}
+        </div>
+      )}
+      <ul className={`empty:hidden ${boxed ? 'pb-1' : ''}`} aria-label={t('Subtasks')} data-subtasks-list="open" {...order.listProps}
+        onKeyDownCapture={(e) => {
+          // Alt+Up or Down on a handle can move the current step behind Show later (PR 165 review).
+          if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && (e.target as HTMLElement).closest('[data-move-handle]')) refocus.current = { list: 'open', index: 0, handle: true, at: Date.now() }
+        }}>
+        {order.list.map((c, i) => (showLater || !waiting(c) ? subtaskRow(c, (el) => { order.rows.current[i] = el }) : null))}
       </ul>
+      {order.list.some(waiting) && (
+        <SectionToggle open={showLater} onToggle={() => showLaterSubtasks.set(!showLater)} boxed={boxed} count={order.list.filter(waiting).length}
+          label={showLater ? t('Hide later') : t('Show later')} data-subtasks-later-toggle="" />
+      )}
+      {done.length > 0 && (
+        <div data-subtasks-completed>
+          <SectionToggle open={showDone} onToggle={() => showCompletedSubtasks.set(!showDone)} boxed={boxed} count={done.length}
+            label={showDone ? t('Hide completed') : t('Show completed')} data-subtasks-completed-toggle="" />
+          {showDone && <ul className={boxed ? 'pb-1' : undefined} aria-label={t('Completed')} data-subtasks-list="done">{done.map((c) => subtaskRow(c))}</ul>}
+        </div>
+      )}
       <span role="status" aria-live="polite" className="sr-only">{order.announce}</span>
       {!readOnly && add && <div className={boxed ? 'border-t border-soft px-2' : undefined}><AddSubtask parent={task} /></div>}
     </section>
+  )
+}
+
+/** Shows or hides a folded part of the Subtasks (later steps, completed ones), with how many it holds. */
+function SectionToggle({ open, onToggle, boxed, count, label, ...rest }: { open: boolean; onToggle: () => void; boxed: boolean; count: number; label: string } & Record<`data-${string}`, string>) {
+  return (
+    <button type="button" aria-expanded={open} onClick={onToggle} {...rest}
+      className={`flex min-h-8 w-full items-center gap-1 rounded-control text-start text-meta text-muted hover:bg-sunken pointer-coarse:min-h-11 dark:hover:bg-raised ${boxed ? 'mx-1 px-2' : 'px-1'}`}>
+      <Icon name={open ? 'chevron-down' : 'chevron-right'} size="xs" />
+      {label}{' '}
+      <span className="tabular-nums text-faint">{count}</span>
+    </button>
   )
 }
 

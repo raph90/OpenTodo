@@ -35,8 +35,8 @@ function useRowMoves(project: Project, within: 'favourites' | undefined, edges: 
 }
 
 /** The sidebar's menu: the project header's, built only while it is open, with the row's moves. */
-function SidebarProjectMenu({ project, within, edges, movable, onRename, className }: {
-  project: Project; within?: 'favourites'; edges?: { first: boolean; last: boolean }; movable: boolean; onRename?: () => void; className: string
+function SidebarProjectMenu({ project, within, edges, movable, onRename, onAddSub, className }: {
+  project: Project; within?: 'favourites'; edges?: { first: boolean; last: boolean }; movable: boolean; onRename?: () => void; onAddSub?: () => void; className: string
 }) {
   const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -45,7 +45,9 @@ function SidebarProjectMenu({ project, within, edges, movable, onRename, classNa
   const menu = useProjectMenu(project, { userId, rename: onRename ?? (() => setRenaming(true)), active: open, moves })
   return (
     <>
-      <ActionMenu label={t('Menu for project {name}', { name: project.name })} title={project.name} groups={[{ items: [menu.shareItem] }, ...menu.groups]}
+      <ActionMenu label={t('Menu for project {name}', { name: project.name })} title={project.name}
+        // Add sub-project: the row's hover "+" on touch and from the keyboard (sidebar-add-subproject).
+        groups={[{ items: [...(onAddSub ? [{ kind: 'action' as const, id: 'add-sub', label: t('Add sub-project'), icon: 'plus' as const, onSelect: onAddSub }] : []), menu.shareItem] }, ...menu.groups]}
         width="sm:w-72" open={open} onOpenChange={setOpen}
         triggerClassName={`touch-target rounded-control px-1.5 py-0.5 text-faint hover:bg-sunken dark:hover:bg-raised ${className}`} />
       {menu.dialogs}
@@ -56,7 +58,7 @@ function SidebarProjectMenu({ project, within, edges, movable, onRename, classNa
   )
 }
 
-export function ProjectRowMenu({ project, within, edges, movable = false, appearance = false, onRename, className = '' }: {
+export function ProjectRowMenu({ project, within, edges, movable = false, appearance = false, onRename, onAddSub, className = '' }: {
   project: Project
   within?: 'favourites'
   /** Its place among its siblings (outside the Favourites group). */
@@ -67,9 +69,11 @@ export function ProjectRowMenu({ project, within, edges, movable = false, appear
   appearance?: boolean
   /** The Projects tree edits the row directly. Favourites opens the name dialog. */
   onRename?: () => void
+  /** The Projects tree adds a sub-project under the row (sidebar-add-subproject). */
+  onAddSub?: () => void
   className?: string
 }) {
-  if (appearance) return <SidebarProjectMenu project={project} within={within} edges={edges} movable={movable} onRename={onRename} className={className} />
+  if (appearance) return <SidebarProjectMenu project={project} within={within} edges={edges} movable={movable} onRename={onRename} onAddSub={onAddSub} className={className} />
   return <PageProjectMenu project={project} within={within} edges={edges} movable={movable} className={className} />
 }
 

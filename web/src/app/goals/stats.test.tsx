@@ -18,6 +18,7 @@ import { mutate, mutateMany, resetDeviceId } from '../../lib/ops'
 import { platform } from '../../lib/platform'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addStatEffect, addStatMember, createStat } from '../../lib/statActions'
+import { changeText } from './StatsTab'
 import * as stats from '../../lib/statViews'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import HabitsScreen from '../habits/HabitsScreen'
@@ -497,20 +498,21 @@ it("a month's week reads the sum of the rows it opens to; its fading stays in Fa
   await waitFor(() => !!q('[data-period-day]'), 'the days')
   await click(within(document.body).getByRole('radio', { name: 'Month' }))
   await click(q('[data-period-prev]')!)
-  const num = (el: Element | null) => Number((el?.textContent ?? '0').replace('−', '-').replace(/[^\d+-]/g, '') || 0)
+  const num = (el: Element | null) => Number((el?.textContent ?? '0').replace('−', '-').replace(/[^\d.+-]/g, '') || 0)
+  const r1 = (n: number) => Math.round(n * 10) / 10
   const weekEls = [...document.querySelectorAll<HTMLElement>('[data-period-week]')]
   for (const w of weekEls) if (w.querySelector('[data-period-week-toggle]')!.getAttribute('aria-expanded') === 'false') await click(w.querySelector('[data-period-week-toggle]')!)
   let weeks = 0
   for (const w of [...document.querySelectorAll<HTMLElement>('[data-period-week]')]) {
     const head = num(w.querySelector('[data-period-week-toggle] .tabular-nums'))
     const rows = [...w.querySelectorAll('[data-period-part] .tabular-nums')].reduce((n, el) => n + num(el), 0)
-    expect(head).toBe(rows)
+    expect(head).toBe(r1(rows))
     weeks += head
   }
   const fading = num(q('[data-period-drift] .tabular-nums'))
   // The stat faded this month, so a week's change and its rows differ: the case this guards.
   expect(fading).not.toBe(0)
-  expect(weeks + fading).toBe(num(q('[data-period-change] .tabular-nums')))
+  expect(r1(weeks + fading)).toBe(num(q('[data-period-change] .tabular-nums')))
   await r.unmount()
 })
 
@@ -551,11 +553,14 @@ it('opens the latest month week with an action, and its rows add up to the chang
   const days = [...document.querySelectorAll<HTMLElement>('[data-period-day]')].map((d) => d.dataset.periodDay)
   // The week of 12 January holds the only actions, so it is the one open.
   expect(days).toEqual(['2026-01-14', '2026-01-13'])
-  // Each day shows +1; the footer's Fading takes up the rounding so the rows add up to Change.
-  const shown = [...document.querySelectorAll('[data-period-day] [data-period-part]')].length
-  const drift = Number(q('[data-period-drift] span:last-child')?.textContent?.replace('−', '-') ?? 0)
-  const change = Number(q('[data-period-change] span:last-child')?.textContent?.replace('−', '-') ?? 0)
-  expect(shown + drift).toBe(change)
+  // Each day shows its own points to tenths (+0.6, no Other); with Fading they add up to Change exactly.
+  const num = (el: Element | null) => Number(el?.textContent?.replace('−', '-') ?? 0)
+  const parts = [...document.querySelectorAll('[data-period-day] [data-period-part] span:last-child')].map(num)
+  expect(parts).toEqual([0.6, 0.6])
+  const drift = num(q('[data-period-drift] span:last-child'))
+  const change = num(q('[data-period-change] span:last-child'))
+  expect(Math.round((parts.reduce((a, b) => a + b, 0) + drift) * 10) / 10).toBe(change)
+  expect(document.querySelector('[data-period-part="other"]')).toBeNull()
   await r.unmount()
 })
 
@@ -1091,5 +1096,101 @@ it("a deep chain of parts stops indenting after three levels (stat-parts-unfold)
   }
   const indented = (id: string) => q(`[data-member-parts="${id}"]`)!.className.includes('ms-9')
   expect(chain.map(indented)).toEqual([true, true, true, false])
+  await r.unmount()
+})
+
+it('lists every action that moved a stat, however small, and no Other: the rows add up to the change (stat-no-other)', async () => {
+  const fitness = await createStat({ title: 'Fitness', baseline: 60 })
+  const names = ['Stretch', 'Walk', 'Stairs']
+  for (const title of names) {
+    const a = await createActivity({ title, unit: '', serving: 1 })
+    await addStatEffect(fitness, { kind: 'activity', id: a }, { trigger: '', amount: 0.3 })
+    await logActivity(a, undefined, {})
+  }
+  const r = await render(<GoalsScreen tab="stats" stat={fitness} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  await click(within(document.body).getByRole('radio', { name: 'Day' }))
+  await waitFor(() => document.querySelectorAll('[data-period-part]').length === 3, 'a row for each action')
+  const rows = [...document.querySelectorAll('[data-period-part]')].map((el) => el.textContent)
+  for (const n of names) expect(rows).toContain(`${n}+0.3`)
+  expect(q('[data-period-part="other"]')).toBeNull()
+  expect(document.body.textContent).not.toContain('Other')
+  const num = (el: Element | null) => Number((el?.textContent ?? '0').replace('−', '-'))
+  const drift = num(q('[data-period-drift] span:last-child'))
+  expect(Math.round((0.9 + drift) * 10) / 10).toBe(num(q('[data-period-change] span:last-child')))
+  await r.unmount()
+})
+
+it('keeps an action whose share rounds to nothing (stat-no-other)', async () => {
+  const fitness = await createStat({ title: 'Fitness', baseline: 60 })
+  for (const title of ['Stretch', 'Walk']) {
+    const a = await createActivity({ title, unit: '', serving: 1 })
+    await addStatEffect(fitness, { kind: 'activity', id: a }, { trigger: '', amount: 0.04 })
+    await logActivity(a, undefined, {})
+  }
+  const r = await render(<GoalsScreen tab="stats" stat={fitness} />)
+  await waitFor(() => !!q('[data-period-name]'), 'the breakdown')
+  await click(within(document.body).getByRole('radio', { name: 'Day' }))
+  await waitFor(() => document.querySelectorAll('[data-period-part]').length === 2, 'a row for each action')
+  // 0.08 in all shows as 0.1: one row takes the tenth, the other keeps its place at 0.
+  const values = [...document.querySelectorAll('[data-period-part] .tabular-nums')].map((el) => el.textContent).sort()
+  expect(values).toEqual(['+0.1', '0'])
+  await r.unmount()
+})
+
+it('the Stats tab shows a change to tenths, like the breakdown it opens to (stat-no-other)', () => {
+  expect(changeText(0.9)).toBe('+0.9')
+  expect(changeText(-0.44)).toBe('−0.4')
+  expect(changeText(4)).toBe('+4')
+  expect(changeText(0.04)).toBeNull()
+})
+
+it('a composite names a member that started in the period, not as drift (stat-no-other)', async () => {
+  const month = Date.now() - 40 * 86_400_000
+  const old = await createStat({ title: 'Sleep', baseline: 50 }, month)
+  const fresh = await createStat({ title: 'Diet', baseline: 80 })
+  const health = await createStat({ title: 'Health', kind: 'composite' }, month)
+  await addStatMember(health, old, 1)
+  await addStatMember(health, fresh, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!within(document.body).queryByRole('button', { name: 'What moved Health' }), 'the row')
+  await click(within(document.body).getByRole('button', { name: 'What moved Health' }))
+  await waitFor(() => !!q('[data-stat-breakdown]'), 'the breakdown')
+  const line = q('[data-stat-breakdown]')!.textContent!
+  expect(line).not.toContain('Drift')
+  expect(line).toMatch(/^New members \+\d/)
+  await r.unmount()
+})
+
+it('a composite whose only member began this period shows no invented fading (stat-no-other)', async () => {
+  const run = await createActivity({ title: 'Run', unit: '', serving: 1 })
+  const fitness = await createStat({ title: 'Fitness', baseline: 50 })
+  await addStatEffect(fitness, { kind: 'activity', id: run }, { trigger: '', amount: 10 })
+  await logActivity(run, undefined, {})
+  const health = await createStat({ title: 'Health', kind: 'composite' })
+  await addStatMember(health, fitness, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!within(document.body).queryByRole('button', { name: 'What moved Health' }), 'the row')
+  await click(within(document.body).getByRole('button', { name: 'What moved Health' }))
+  await waitFor(() => !!q('[data-stat-breakdown]'), 'the breakdown')
+  expect(q('[data-stat-breakdown]')!.textContent).toBe('No change')
+  await r.unmount()
+})
+
+it('a composite whose only member began yesterday credits today\'s action to it (stat-no-other)', async () => {
+  const yesterday = Date.now() - 86_400_000
+  const run = await createActivity({ title: 'Run', unit: '', serving: 1 })
+  const fitness = await createStat({ title: 'Fitness', baseline: 50 }, yesterday)
+  await addStatEffect(fitness, { kind: 'activity', id: run }, { trigger: '', amount: 10 })
+  await logActivity(run, undefined, {})
+  const health = await createStat({ title: 'Health', kind: 'composite' }, yesterday)
+  await addStatMember(health, fitness, 1)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!within(document.body).queryByRole('button', { name: 'What moved Health' }), 'the row')
+  await click(within(document.body).getByRole('button', { name: 'What moved Health' }))
+  await waitFor(() => !!q('[data-stat-breakdown]'), 'the breakdown')
+  const line = q('[data-stat-breakdown]')!.textContent!
+  expect(line).toMatch(/^Run \(Fitness\) \+\d/)
+  expect(line).not.toMatch(/New members|Drift/)
   await r.unmount()
 })

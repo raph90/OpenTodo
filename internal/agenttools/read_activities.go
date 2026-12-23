@@ -140,7 +140,8 @@ func (d *activityData) effectsView(id string) []map[string]any {
 func (d *activityData) view(t opsync.Entity, today string) map[string]any {
 	id := t.String("id")
 	return map[string]any{"id": id, "untrusted_text": map[string]any{"title": habitText(t, "title"), "unit": habitText(t, "habit_unit")},
-		"serving": habits.Serving(t), "today": habits.ActivityTotals(id, d.tallies)[today], "icon": t.String("habit_icon"), "effects": d.effectsView(id)}
+		"serving": habits.Serving(t), "today": habits.ActivityTotals(id, d.tallies)[today], "icon": t.String("habit_icon"), "effects": d.effectsView(id),
+		"section_id": nullable(t.String("tracker_section_id"))}
 }
 
 func (r *Registry) listActivities(ctx context.Context, userID string, a args) (map[string]any, error) {

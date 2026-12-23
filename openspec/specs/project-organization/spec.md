@@ -801,3 +801,19 @@ A project's display panel SHALL offer "Include sub-projects", a switch, off by d
 #### Scenario: Drag keeps projects apart
 - **WHEN** Include sub-projects is on and the user drags a task of "Servers" between two rows
 - **THEN** no drop line shows and the task keeps its project, section and place
+
+### Requirement: Add a sub-project from its parent's row
+A project row in the sidebar's Projects group SHALL let the owner add a sub-project under it in one step, for each project they may edit.
+
+- With a mouse, a **+** SHALL show beside the row's menu while the row is hovered or focused, named "Add a sub-project to <name>". It SHALL take no width at rest, and the row's count and shared mark SHALL leave it room.
+- The row's menu SHALL list **Add sub-project** first, for touch and the keyboard.
+- Either SHALL open the New project form directly under the row, with that project as the parent, the parent expanded and the name field focused. Creating SHALL make the sub-project under it; Parent project in the form can still change it.
+- A project the owner may not edit SHALL offer neither.
+
+#### Scenario: From the +
+- **WHEN** the owner hovers Work and chooses its +, types Clients and chooses Create
+- **THEN** the form opened under Work with Parent project: Work, and Clients is created one level under Work
+
+#### Scenario: From the menu
+- **WHEN** the owner opens Work's menu and chooses Add sub-project
+- **THEN** the form opens under Work with Work as the parent

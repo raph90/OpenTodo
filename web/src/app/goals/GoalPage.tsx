@@ -158,13 +158,13 @@ export function GoalPage({ id }: { id: string }) {
         </div>
       </dl>
 
-      {/* The plan is what the page acts on: under the numbers, above the chart (goal-plans D7). */}
-      <GoalPlan goal={goal} tasks={model.ctx.allTasks ?? liveTasks ?? []} sourceTasks={liveTasks ?? []} today={today} />
-
       <section className="surface-card mb-6 p-4 sm:p-5" aria-label={t('Progress over time')}>
         <h2 className="mb-3 text-body font-semibold text-strong">{average ? t('Average vs target') : t('Progress vs pace')}</h2>
         <GoalChart key={period} chart={chart} />
       </section>
+
+      {/* The chart first, then the plan (goal-plan-months; was plan first, goal-plans D7). */}
+      <GoalPlan goal={goal} tasks={model.ctx.allTasks ?? liveTasks ?? []} sourceTasks={liveTasks ?? []} today={today} />
 
       <section className="mb-6" aria-label={t('Breakdown')}>
         <div className="mb-2 flex items-center justify-between gap-2">

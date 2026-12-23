@@ -2,10 +2,13 @@
 // the numbers the owner tracks, each with its value, its change over the period
 // (green when it moves the better way) and a sparkline; habit numbers a goal reads
 // under "From habits". A row opens the measure's page.
+import { Sparkline } from '../Sparkline'
 import { addDaysISO } from '../../lib/dates'
 import { categoryGroups, sortByName } from '../../lib/categoryGroups'
-import { useLabels } from '../../lib/localData'
-import { categoryOptions } from '../CategoryMenu'
+import { useLabels, useTrackerSections } from '../../lib/localData'
+import { sectionGroups } from '../../lib/trackerSections'
+import { AddTrackerSection, TrackerSectionHeader } from '../TrackerSections'
+import { categoryOptions, useGrouping } from '../CategoryMenu'
 import { createStoredValue } from '../../lib/deviceStorage'
 import { currentLocale, t } from '../../lib/i18n'
 import { openHelp } from '../../lib/helpRequest'
@@ -26,21 +29,6 @@ export const storedPeriod = createStoredValue<MeasurePeriod>('ot.measures.period
 
 export function periodName(weeks: number): string {
   return weeks === 1 ? t('1 week') : t('{n} weeks', { n: weeks })
-}
-
-/** A sparkline of the period's values, hidden from assistive technology (the row says the value and change). */
-export function Sparkline({ values: given }: { values: readonly number[] }) {
-  if (given.length === 0) return <span className="w-16 shrink-0" aria-hidden="true" />
-  // One value draws flat, so every row keeps its line.
-  const values = given.length === 1 ? [given[0], given[0]] : given
-  const lo = Math.min(...values)
-  const range = Math.max(...values) - lo || 1
-  const points = values.map((v, i) => `${(i / (values.length - 1)) * 64},${18 - ((v - lo) / range) * 16}`).join(' ')
-  return (
-    <svg className="h-5 w-16 shrink-0 text-muted" viewBox="0 0 64 20" preserveAspectRatio="none" aria-hidden="true" data-sparkline>
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-    </svg>
-  )
 }
 
 interface RowData {
@@ -93,7 +81,8 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
 }) {
   const live = measures.filter((m) => !m.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
   const labels = useLabels()
-  const grouped = categoryOptions.measures.group.use() === 'category'
+  const grouping = useGrouping('measures')
+  const sections = useTrackerSections('measures')
   const order = categoryOptions.measures.order.use()
   const rows: RowData[] = sortByName(live, order).map((m) => ({ id: m.id, labels: m.labels, title: m.title, icon: m.icon, measure: { ...m, ...shownAs(m) }, readings: measureReadings(m.id, goals, entries) }))
   // Habit numbers show only when a goal reads one (D6).
@@ -106,7 +95,8 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
       readings: habitNumberSeries(parsed, tasks, today, habitOpts, addDaysISO(today, -7 * weeks)) })
   }
 
-  if (rows.length === 0 && habitRows.length === 0) {
+  // Grouped by section, the sections and Add section stay even with no measure in them.
+  if (rows.length === 0 && habitRows.length === 0 && grouping !== 'section') {
     return (
       <EmptyState title={t('Track a number over time, such as your weight or savings.')}
         control={(
@@ -120,7 +110,16 @@ export function MeasuresTab({ measures, goals, entries, tasks, habitOpts, today,
   const list = (items: RowData[]) => <ul className="mb-6 space-y-2">{items.map((r) => <MeasureRow key={r.id} row={r} today={today} weeks={weeks} />)}</ul>
   return (
     <div data-measures-list>
-      {grouped ? categoryGroups(rows, labels).map(({ label, items }) => {
+      {grouping === 'section' ? <>
+        {sectionGroups(rows.map((r) => ({ ...r, tracker_section_id: live.find((m) => m.id === r.id)?.tracker_section_id ?? null })), sections).map(({ section, items }, i, all) => {
+          const title = section?.name ?? t('No section')
+          return <section key={section?.id ?? 'none'} aria-label={title}>
+            <TrackerSectionHeader section={section} title={title} count={items.length} first={i === 0} last={!!section && all[i + 1]?.section == null} />
+            {items.length > 0 && list(items)}
+          </section>
+        })}
+        <AddTrackerSection tab="measures" />
+      </> : grouping === 'category' ? categoryGroups(rows, labels).map(({ label, items }) => {
         const title = label?.name ?? t('No label')
         return <section key={label?.id ?? 'none'} aria-label={title}>
           <ListGroupHeader title={title} count={items.length} />
@@ -144,3 +143,5 @@ export function habitNumberTitle(habit: string, number: string, weeks?: number):
   const window = weeks && (number === 'rate' || number === 'amount') ? `, ${periodName(weeks)}` : ''
   return `${habit} › ${names[number] ?? number}${window}`
 }
+
+export { Sparkline }

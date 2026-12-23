@@ -15,6 +15,9 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
   resetDeviceId()
+  // These cases read every step: later and completed ones shown (the folded default: subtasksFolded.test.tsx).
+  localStorage.setItem('ot.subtasks-show-completed', 'true')
+  localStorage.setItem('ot.subtasks-show-later', 'true')
 })
 
 const toggle = () => document.querySelector<HTMLButtonElement>('[data-subtask-flow] [role="switch"]')
@@ -72,7 +75,8 @@ describe('subtask flow (issue 1046)', () => {
     await updateTask(parent.id, { flow_mode: 'sequential' })
     await updateTask(items[0].id, { completed_at: Date.now() })
     const r = await checklist(parent.id)
-    await waitFor(same([null, null, 'After Step 2']), 'the third step waits for the second')
+    // The completed first step falls to the bottom.
+    await waitFor(same([null, 'After Step 2', null]), 'the third step waits for the second')
     expect(document.querySelector('[data-waiting] ~ [data-waits]')).not.toBeNull()
     await r.unmount()
     await updateTask(parent.id, { flow_mode: '' })

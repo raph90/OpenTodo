@@ -24,7 +24,7 @@ import { useUnreadCounts } from '../lib/feed'
 import { t } from '../lib/i18n'
 import { StartGuideMoreItem, StartGuideMoreMenuItems } from './FirstDay'
 import { SidebarSchedule } from './calendar/SidebarSchedule'
-import { useShownSpace } from '../lib/sidebarSpace'
+import { useShownSpace, useSpaces } from '../lib/sidebarSpace'
 import { shell } from '../lib/shell'
 import { SpaceSwitch } from './SpaceSwitch'
 import { GoalsSidebar } from './goals/GoalsSidebar'
@@ -75,6 +75,9 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const workspace = useCurrentWorkspace()
   // What the current workspace switched off leaves the sidebar (workspace-feature-switches D4).
   const on = useFeatures()
+  // Habits, Activities and Stats as entries wherever their space is on (sidebar-habits-stats).
+  const spaces = useSpaces()
+  const habitsOn = spaces.includes('habits'), goalsOn = spaces.includes('goals')
   // The space follows the screen where it belongs to one, else stays as chosen (notes-space D3); a space that is off, or All workspaces, is Tasks (habits-space D3).
   const space = useShownSpace(route.view)
   // All workspaces shows its three destinations and nothing else (all-workspaces D8).
@@ -156,6 +159,8 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           <nav className="space-y-0.5" aria-label={t('Habits')} data-sidebar-primary>
             {item({ view: 'habits' }, t('Habits'), 'leaf')}
             {item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
+            {/* Stats one click away from the Habits space too (sidebar-habits-stats). */}
+            {goalsOn && item({ view: 'goals', tab: 'stats' }, t('Stats'), 'chart-column')}
           </nav>
         ) : space === 'goals' ? null : <nav className="space-y-0.5" aria-label={t('Primary')} data-sidebar-primary>
           {primary.map((d) => <Fragment key={d.id}>{d.node}</Fragment>)}
@@ -167,7 +172,8 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
       </div>
       {all ? null : space === 'notes' ? <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>
         : space === 'habits' ? <Suspense fallback={null}><HabitsSidebar route={route} collapsed={collapsed} /></Suspense>
-        : space === 'goals' ? <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} /> : <>
+        : space === 'goals' ? <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer}
+          habits={habitsOn ? <>{item({ view: 'habits' }, t('Habits'), 'leaf')}{item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}</> : undefined} /> : <>
       {finding && !collapsed && (
         <div className="pt-3" data-sidebar-find>
           <input ref={findInput} className="ui-input py-1.5 text-body" type="search" placeholder={t('Find a project, label or view…')} aria-label={t('Find in the sidebar')}
@@ -180,6 +186,14 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
         {/* The first-day checklist (moments-and-onboarding D5): after the destinations, until done or hidden. */}
         <StartGuideMoreItem collapsed={collapsed} />
       </SidebarGroup>}
+      {/* Habits, Activities and Stats one click away from Tasks, without switching space (sidebar-habits-stats). */}
+      {!finding && (habitsOn || goalsOn) && (
+        <SidebarGroup title={t('Habits and stats')} collapsible open={isOpen('habits')} onToggle={() => toggleGroup('habits')} collapsed={collapsed} tight testId="sidebar-habits-stats">
+          {habitsOn && item({ view: 'habits' }, t('Habits'), 'leaf')}
+          {habitsOn && item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
+          {goalsOn && item({ view: 'goals', tab: 'stats' }, t('Stats'), 'chart-column')}
+        </SidebarGroup>
+      )}
       {/* Favourites first (sidebar-favourites D5); while finding, the matches show in their own groups. */}
       {groupsReady && !found && favourites.length > 0 && (
         <FavouritesGroup favourites={favourites} route={route} collapsed={collapsed} projects={projects}

@@ -173,7 +173,7 @@ function Routed() {
 }
 
 describe('several months (year-view)', () => {
-  it('Months shown is 1 by default, keeps 2, 3 and 6, and reads 1 from blocked storage', () => {
+  it('Months shown is 1 by default, keeps 2, 3 and 6, reads 1 from blocked storage and keeps a refused choice for the session', () => {
     expect(monthsShown.get()).toBe(1)
     for (const n of [2, 3, 6] as const) { monthsShown.set(n); expect(monthsShown.get()).toBe(n) }
     monthsShown.set(1)
@@ -181,8 +181,10 @@ describe('several months (year-view)', () => {
     const real = localStorage
     vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('quota') }, removeItem: () => { throw new Error('blocked') } })
     try {
-      expect(() => monthsShown.set(3)).not.toThrow()
       expect(monthsShown.get()).toBe(1)
+      // A choice the storage refuses still holds until the page closes (PR 165 review).
+      expect(() => monthsShown.set(3)).not.toThrow()
+      expect(monthsShown.get()).toBe(3)
     } finally {
       vi.stubGlobal('localStorage', real)
     }

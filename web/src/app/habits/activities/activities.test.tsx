@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dayTotals } from '../../../lib/activities'
-import { createActivity, deleteActivity, logActivity, updateActivity } from '../../../lib/activityActions'
+import { addEffect, createActivity, deleteActivity, logActivity, updateActivity } from '../../../lib/activityActions'
 import { db } from '../../../lib/db'
 import { startTracking } from '../../../lib/timeEntries'
 import { storeWorkspaces } from '../../../lib/workspaces'
@@ -15,7 +15,8 @@ import { loadHelp } from '../../../lib/help'
 import { useHelpRequest } from '../../../lib/helpRequest'
 import { createMeasure, deleteMeasure } from '../../../lib/measureActions'
 import { createLabel } from '../../../lib/labels'
-import { createTask, resetDeviceId } from '../../../lib/ops'
+import { createTrackerSection, setTrackerSection } from '../../../lib/trackerSections'
+import { createTask, mutate, resetDeviceId } from '../../../lib/ops'
 import { addStatEffect, addStatHold, createStat, deleteStat } from '../../../lib/statActions'
 import type { User } from '../../../lib/types'
 import { click, key, render, type, waitFor } from '../../../ui/test-utils'
@@ -23,6 +24,7 @@ import { GoalForm } from '../../goals/GoalForm'
 import { commands, type PaletteContext } from '../../palette/registry'
 import HabitsScreen, { storedHabitsTab } from '../HabitsScreen'
 import { ActivityForm } from './ActivityForm'
+import { categoryOptions } from '../../CategoryMenu'
 import LogActivityHost from './LogActivityHost'
 
 const today = '2026-12-16'
@@ -297,6 +299,24 @@ it('adds "+£14 Takeaway spend" on the page; a deleted target reads Deleted (5.3
   await tab.unmount()
 })
 
+it('a cut effects line takes keyboard focus, so its whole text can be read (PR #156 review)', async () => {
+  const takeaway = await createActivity({ title: 'Takeaway', serving: 1, unit: '' })
+  const spend = await createMeasure({ title: 'Takeaway spend with a long name that the column cuts', unit: '£', kind: 'counted', format: 'number', places: 0, direction: 'down' })
+  await addEffect(takeaway, { kind: 'measure', id: spend }, 14)
+  // jsdom lays nothing out: every element reads as wider than its box, so the line is cut.
+  const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() { return 500 } })
+  try {
+    const tab = await render(<HabitsScreen tab="activities" />)
+    await waitFor(() => !!q(`[data-activity-row="${takeaway}"] [data-effects-line]`), 'the effects column')
+    expect(q(`[data-activity-row="${takeaway}"] [data-effects-line]`)!.getAttribute('tabindex')).toBe('0')
+    await tab.unmount()
+  } finally {
+    if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw)
+    else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth
+  }
+})
+
 it('opens the activity from its title without logging a serving', async () => {
   const coffee = await createActivity({ title: 'Coffee', unit: '', serving: 1 })
   const r = await render(<HabitsScreen tab="activities" />)
@@ -558,4 +578,123 @@ it('stops only the deleted activity’s own timer and keeps the time', async () 
   expect((await db.timeEntries.get(entry))?.ended_at).toBeNull()
   await deleteActivity({ id: run, title: 'Run' })
   expect(await db.timeEntries.get(entry)).toMatchObject({ ended_at: Date.now(), deleted_at: null })
+})
+
+it('lists activities as a table: today, this week, this month, trend, labels and effects, then + (activities-table)', async () => {
+  const sport = await createLabel({ name: 'Sport' })
+  const run = await createActivity({ title: 'Run', serving: 1, unit: 'km', labels: [sport] })
+  for (const [date, n] of [[today, 2], ['2026-12-14', 3], ['2026-12-02', 4], ['2026-11-20', 5]] as const) await logActivity(run, { add: n }, { date, today })
+  const r = await render(<HabitsScreen tab="activities" />)
+  const row = () => q(`[data-activity-row="${run}"]`)
+  await waitFor(() => row()?.querySelector('[data-activity-today]')?.textContent === '2 km', 'today')
+  expect(row()!.tagName).toBe('TR')
+  expect(row()!.querySelector('[data-activity-week]')!.textContent).toBe('5 km')
+  expect(row()!.querySelector('[data-activity-month]')!.textContent).toBe('9 km')
+  expect(row()!.querySelector('[data-activity-trend] [data-sparkline]')).not.toBeNull()
+  expect(row()!.querySelector('[data-label-chips]')!.textContent).toContain('Sport')
+  const heads = [...document.querySelectorAll('[data-activities-table] thead th')].map((th) => th.textContent)
+  expect(heads).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+  // The + is the row's last control, and the name opens the activity.
+  const buttons = [...row()!.querySelectorAll('button')]
+  expect(buttons.at(-1)!.hasAttribute('data-activity-log')).toBe(true)
+  await click(row()!.querySelector<HTMLElement>('[data-activity-open]')!)
+  expect(location.pathname).toBe(`/habits/activities/${run}`)
+  await r.unmount()
+})
+
+it("a table row shows labels from any workspace, reads its trend, and keeps the name's room (activities-table)", async () => {
+  await db.workspaces.bulkPut(['personal', 'other'].map((id) => ({
+    id, name: id, icon: '', color: '', default: id === 'personal', role: 'owner' as const, ownerId: 'u1',
+  })))
+  const trail = 'trail-label'
+  await mutate('label', trail, { name: 'Trail', workspace_id: 'other' })
+  const run = await createActivity({ title: 'Run', serving: 1, unit: 'km', labels: [trail] })
+  await logActivity(run, { add: 2 }, { date: today, today })
+  const r = await render(<HabitsScreen tab="activities" />)
+  const row = () => q(`[data-activity-row="${run}"]`)
+  await waitFor(() => row()?.querySelector('[data-activity-today]')?.textContent === '2 km', 'the row')
+  // The label lives in another workspace: still shown.
+  await waitFor(() => !!row()!.querySelector('[data-label-chips]')?.textContent?.includes('Trail'), 'the label')
+  // The sparkline is decorative; its weekly totals are read out.
+  expect(row()!.querySelector('[data-activity-trend] .sr-only')!.textContent).toBe('Last 8 weeks: 0 km, 0 km, 0 km, 0 km, 0 km, 0 km, 0 km, 2 km')
+  // Fixed columns stay within 48rem, so the name keeps 12rem where effects first show (60rem).
+  const rem = [...document.querySelectorAll('[data-activities-table] thead th')]
+    .map((th) => Number(/w-\[([\d.]+)rem\]/.exec(th.className)?.[1] ?? 0)).reduce((a, b) => a + b, 0)
+  expect(rem).toBeLessThanOrEqual(48)
+  expect(document.querySelector('[data-activities-table] thead th:nth-child(7)')!.className).toContain('@min-[60rem]/activities:table-cell')
+  await r.unmount()
+})
+
+it('groups by section once one exists: empty sections show, Add section and the section menu work (tracker-sections)', async () => {
+  categoryOptions.activities.group.set('auto')
+  const food = await createTrackerSection('activities', 'Food')
+  await createTrackerSection('activities', 'Sport')
+  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
+  const water = await createActivity({ title: 'Water', serving: 1, unit: '' })
+  await setTrackerSection('activities', choc, food)
+  const r = await render(<HabitsScreen tab="activities" />)
+  const groups = () => [...document.querySelectorAll<HTMLElement>('[data-activity-group]')].map((g) => g.getAttribute('aria-label'))
+  await waitFor(() => groups().length === 3, 'grouped by section without asking')
+  expect(groups()).toEqual(['Food', 'Sport', 'No section'])
+  expect(q('[data-activity-group][aria-label="Food"]')!.querySelector(`[data-activity-row="${choc}"]`)).not.toBeNull()
+  expect(q('[data-activity-group][aria-label="Sport"]')!.querySelector('[data-activity-row]')).toBeNull()
+  expect(q('[data-activity-group][aria-label="No section"]')!.querySelector(`[data-activity-row="${water}"]`)).not.toBeNull()
+  // Add section: a name, then Enter.
+  await click(q('[data-add-tracker-section]')!)
+  await type(q<HTMLInputElement>('[data-tracker-section-name]')!, 'Drinks')
+  await key(q('[data-tracker-section-name]')!, 'Enter')
+  await waitFor(() => groups().includes('Drinks'), 'the new section')
+  expect(groups()).toEqual(['Food', 'Sport', 'Drinks', 'No section'])
+  // Its menu moves it up, and deletes a section, its activities moving to No section.
+  await click(q('button[aria-label="Section menu for Drinks"]')!)
+  await click(q('[data-menu-label="Move up"]')!)
+  await waitFor(() => groups()[1] === 'Drinks', 'moved up')
+  await click(q('button[aria-label="Section menu for Food"]')!)
+  await click(q('[data-menu-label="Delete section"]')!)
+  await waitFor(() => !groups().includes('Food'), 'deleted')
+  expect(q('[data-activity-group][aria-label="No section"]')!.querySelector(`[data-activity-row="${choc}"]`)).not.toBeNull()
+  // The menu says how it is grouped, and Ungrouped stays chosen.
+  await click(q('button[aria-label="More actions"]')!)
+  expect(q('[data-menu-label="Group by section"]')!.getAttribute('aria-checked')).toBe('true')
+  await click(q('[data-menu-label="Ungrouped"]')!)
+  await waitFor(() => groups().length === 0, 'ungrouped')
+  await r.unmount()
+})
+
+it("an activity's form puts it in a section (tracker-sections)", async () => {
+  const food = await createTrackerSection('activities', 'Food')
+  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
+  const r = await render(<ActivityForm activity={(await db.tasks.get(choc))!} onClose={() => {}} />)
+  await waitFor(() => !!q('[data-tracker-section-field]'), 'the Section field')
+  const field = q<HTMLSelectElement>('[data-tracker-section-field]')!
+  await act(async () => { field.value = food; field.dispatchEvent(new Event('change', { bubbles: true })) })
+  await click(q('[data-activity-save]')!)
+  await waitFor(async () => (await db.tasks.get(choc))?.tracker_section_id === food, 'saved')
+  await r.unmount()
+})
+
+it('keeps its sections and Add section with no activity yet, and a name stops at 140 characters (tracker-sections)', async () => {
+  categoryOptions.activities.group.set('auto')
+  await createTrackerSection('activities', 'Morning')
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activity-group][aria-label="Morning"]'), 'the empty section')
+  expect(q('[data-add-tracker-section]')).not.toBeNull()
+  await click(q('[data-add-tracker-section]')!)
+  expect(q<HTMLInputElement>('[data-tracker-section-name]')!.maxLength).toBe(140)
+  await r.unmount()
+})
+
+it("keeps a section another device set while the activity's form is open (PR 165 review)", async () => {
+  const food = await createTrackerSection('activities', 'Food')
+  const sport = await createTrackerSection('activities', 'Sport')
+  const id = await createActivity({ title: 'Run', unit: '', serving: 1 })
+  await setTrackerSection('activities', id, food)
+  const close = vi.fn()
+  const r = await render(<ActivityForm activity={await db.tasks.get(id)} onClose={close} />)
+  await setTrackerSection('activities', id, sport)
+  await r.rerender(<ActivityForm activity={await db.tasks.get(id)} onClose={close} />)
+  await click(q('[data-activity-save]')!)
+  await waitFor(() => close.mock.calls.length === 1, 'saved')
+  expect((await db.tasks.get(id))!.tracker_section_id).toBe(sport)
+  await r.unmount()
 })

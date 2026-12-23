@@ -356,3 +356,35 @@ A task page SHALL show an Effects line when completing the task logs an activity
 #### Scenario: Linking an activity from Add
 - **WHEN** Habits is on and a person chooses Add → Activity and picks Walk
 - **THEN** the Effects line names Walk, and its part opens the Effects dialog
+
+### Requirement: Activities as a table
+The Activities tab SHALL list activities as a table, in each group and in search results, with one row per activity and these columns: the activity (its tile, name and usual serving), its total today, this week (by the user's week start) and this month, a trend line of its weekly totals over the last eight weeks, its labels, and what it moves (its effects). The row SHALL end with Start or Stop tracking while time tracking is on, then its +.
+
+- Activating the name SHALL open the activity's page; the + and a long press, right-click or the context-menu key SHALL log as before.
+- A period with nothing logged SHALL read as a dash; today's cell SHALL be empty.
+- As the table narrows the columns SHALL drop from the end, effects first, then labels, trend, month and week, down to the name, today and the row's controls on a phone. Effects SHALL then show under the name.
+
+#### Scenario: The columns
+- **WHEN** Run (km, label Sport) has 2 km today, 3 km earlier this week, 4 km earlier this month and 5 km last month
+- **THEN** its row reads 2 km today, 5 km this week and 9 km this month, with a trend line and the Sport label, and its last control is +
+
+#### Scenario: On a phone
+- **WHEN** the owner opens Activities on a phone
+- **THEN** each row shows the name with its effects under it, today's total, and its controls
+
+### Requirement: Activities sections
+The owner SHALL be able to sort activities into named sections of their own on the Activities tab, separate from labels. A section SHALL belong to one tab (activities or measures) and SHALL have a name and a place in order. On the Activities tab:
+- "Add section" SHALL make a section.
+- Group by section SHALL list each section under its header, in order, then the activities in none. It SHALL be the default grouping once a section exists.
+- A section's header menu SHALL rename it, move it up or down, or delete it.
+- Deleting a section SHALL move its activities to none and offer undo.
+
+A activity's form SHALL offer its section. The assistant's `list_activities` SHALL give each activity's `section_id`. A section SHALL sync as an op like any other entity.
+
+#### Scenario: Grouped by section
+- **WHEN** the owner adds the section Morning and puts two activities in it
+- **THEN** the Activities tab, grouped by section, lists Morning with those two, then the rest
+
+#### Scenario: Deleting a section
+- **WHEN** the owner deletes Morning from its header menu
+- **THEN** its activities move to none, and undo brings the section and their place in it back

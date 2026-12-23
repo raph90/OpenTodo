@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { createActivity, updateActivity } from '../../../lib/activityActions'
+import { setTrackerSection } from '../../../lib/trackerSections'
+import { TrackerSectionField } from '../../TrackerSections'
 import { t } from '../../../lib/i18n'
 import type { Task } from '../../../lib/types'
 import { Button, Dialog, DialogFooter, ErrorText, Field, Input } from '../../../ui'
@@ -24,6 +26,10 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
   const [serving, setServing] = useState(String(activity?.habit_step && activity.habit_step > 0 ? activity.habit_step : 1))
   const [error, setError] = useState<string>()
   const categories = useCategoryField(activity?.labels)
+  // The section when the form opened: a save writes it only if the person changed it here,
+  // so a move synced from another device while the form is open is not undone (PR 165 review).
+  const [opened] = useState<string | null>(activity?.tracker_section_id ?? null)
+  const [section, setSection] = useState<string | null>(opened)
   function submit(e: FormEvent) {
     e.preventDefault()
     const n = readAmount(serving)
@@ -36,9 +42,12 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
         icon: icon === initial.icon ? undefined : icon,
         color: color === initial.color ? undefined : color,
       }
-      if (activity) await updateActivity(activity.id, input)
-      else {
+      if (activity) {
+        await updateActivity(activity.id, input)
+        if (section !== opened) await setTrackerSection('activities', activity.id, section)
+      } else {
         const id = await createActivity(input)
+        if (section) await setTrackerSection('activities', id, section)
         if (opensPage) navigate({ view: 'habits', tab: 'activities', activity: id })
       }
       onClose()
@@ -55,6 +64,7 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
           <Field label={t('Unit')}><Input value={unit} maxLength={16} onChange={(e) => setUnit(e.target.value)} placeholder={t('g')} data-activity-unit /></Field>
         </div>
         {categories.field}
+        <TrackerSectionField tab="activities" value={section} onChange={setSection} />
         <HabitAppearance title={title} icon={icon} color={color} onIcon={setIcon} onColor={setColor} />
         {error && <ErrorText>{error}</ErrorText>}
         <DialogFooter>

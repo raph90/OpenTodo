@@ -13,9 +13,12 @@ import { createGoal, logGoalMetric, setGoalLink } from '../../lib/goalActions'
 import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
 import { mutate, resetDeviceId } from '../../lib/ops'
-import { click, render, type, waitFor } from '../../ui/test-utils'
+import { click, key, render, type, waitFor } from '../../ui/test-utils'
+import { MeasureForm } from './MeasureForm'
+import { createTrackerSection, setTrackerSection } from '../../lib/trackerSections'
 import { GoalForm } from './GoalForm'
 import GoalsScreen from './GoalsScreen'
+import { categoryOptions } from '../CategoryMenu'
 import { MeasurePage } from './MeasurePage'
 
 beforeEach(async () => {
@@ -325,4 +328,57 @@ it('ignores a task in a trashed project in another workspace', async () => {
   await mutate('project', 'away', { deleted_at: Date.now() })
   await waitFor(() => q('[data-goal-progress]')?.textContent === '0%', 'trashed project omitted')
   await page.unmount()
+})
+
+it('Group by section lists the sections in order, empty ones too; Add section makes one (tracker-sections)', async () => {
+  categoryOptions.measures.group.set('auto')
+  const base = { unit: '', kind: 'read', format: 'number', places: 1, direction: 'up' }
+  const weight = await createMeasure({ ...base, title: 'Weight' }, 1)
+  const savings = await createMeasure({ ...base, title: 'Savings' }, 2)
+  const r = await render(<GoalsScreen tab="measures" />)
+  await waitFor(() => !!q(`[data-measure-row="${savings}"]`), 'the list')
+  // No section yet: ungrouped until one is chosen.
+  expect(document.querySelectorAll('[data-measures-list] section')).toHaveLength(0)
+  await click(q('button[aria-label="More actions"]')!)
+  await click(q('[data-menu-label="Group by section"]')!)
+  const body = await createTrackerSection('measures', 'Body')
+  await createTrackerSection('measures', 'Money')
+  await setTrackerSection('measures', weight, body)
+  const sections = () => [...document.querySelectorAll('[data-measures-list] section')].map((s) => s.getAttribute('aria-label'))
+  await waitFor(() => sections().length === 3 && !!q('[data-measures-list] section[aria-label="Body"]')?.querySelector(`[data-measure-row="${weight}"]`), 'sections')
+  expect(sections()).toEqual(['Body', 'Money', 'No section'])
+  expect(q('[data-measures-list] section[aria-label="Body"]')!.querySelector(`[data-measure-row="${weight}"]`)).not.toBeNull()
+  await click(q('[data-add-tracker-section]')!)
+  await type(q<HTMLInputElement>('[data-tracker-section-name]')!, 'Mind')
+  await key(q('[data-tracker-section-name]')!, 'Enter')
+  await waitFor(() => sections().includes('Mind'), 'added')
+  expect(sections()).toEqual(['Body', 'Money', 'Mind', 'No section'])
+  await r.unmount()
+})
+
+it('grouped by section, a tab with no measure keeps Add section and its empty sections (tracker-sections)', async () => {
+  categoryOptions.measures.group.set('section')
+  const r = await render(<GoalsScreen tab="measures" />)
+  await waitFor(() => !!q('[data-add-tracker-section]'), 'Add section on a fresh tab')
+  await click(q('[data-add-tracker-section]')!)
+  await type(q<HTMLInputElement>('[data-tracker-section-name]')!, 'Body')
+  await key(q('[data-tracker-section-name]')!, 'Enter')
+  await waitFor(() => !!q('[data-tracker-section] [data-tracker-section-name], [data-tracker-section]') && document.body.textContent!.includes('Body'), 'the empty section')
+  await r.unmount()
+  categoryOptions.measures.group.set('auto')
+})
+
+it("keeps a section another device set while the measure's form is open (PR 165 review)", async () => {
+  const body = await createTrackerSection('measures', 'Body')
+  const home = await createTrackerSection('measures', 'Home')
+  const id = await createMeasure({ title: 'Weight', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'down' })
+  await setTrackerSection('measures', id, body)
+  const close = vi.fn()
+  const r = await render(<MeasureForm measure={await db.measures.get(id)} habits={[]} onClose={close} />)
+  await setTrackerSection('measures', id, home)
+  await r.rerender(<MeasureForm measure={await db.measures.get(id)} habits={[]} onClose={close} />)
+  await click(q('[data-measure-save]')!)
+  await waitFor(() => close.mock.calls.length === 1, 'saved')
+  expect((await db.measures.get(id))!.tracker_section_id).toBe(home)
+  await r.unmount()
 })

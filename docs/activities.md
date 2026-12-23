@@ -9,9 +9,9 @@ order: 54
 ---
 # Activities
 
-<picture><source srcset="images/activities-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/activities-light.webp" alt="The Activities tab: Chocolate, Takeaway, Coffee and Saved, each with what it moves and today's amount, then today's and yesterday's totals."></picture>
+<picture><source srcset="images/activities-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/activities-light.webp" alt="The Activities tab: a table of Chocolate, Takeaway, Coffee and Saved with today's, this week's and this month's amounts, a trend and what each moves, then today's and yesterday's totals."></picture>
 
-Log an activity whenever it happens. Unlike a [habit](habits.md), it has no schedule or streak. Open **Habits → Activities**.
+Log an activity whenever it happens. Unlike a [habit](habits.md), it has no schedule or streak. Open **Habits → Activities**: a table of amounts today, this week and this month.
 
 ## Make one
 
@@ -31,7 +31,7 @@ On the task, choose **Add → Activity**; the task’s **Effects** line then nam
 
 ## Log one
 
-Add labels in the editor. **More actions** sorts by name or groups by label or stat. **No label** or **No stat** comes last. Each activity appears once per daily summary, even across groups. This device remembers your choices.
+Add labels and a **Section** in the editor. **More actions** sorts by name or groups by section, label or stat; ungrouped ones come last. Grouped by section, **Add section** makes one, and its menu renames, moves or deletes it. This device remembers your choices.
 
 - Tap an activity to open its page without logging.
 - Tap **+** to log the usual amount. Tap **Undo** to remove it.
@@ -44,7 +44,7 @@ Open an activity to see this month and the last 53 weeks. Stronger shades mean l
 
 **History** shows each new log with its note. Offline logs add up on sync. Tap a day in **History** or a total under **Today** or **Yesterday** to correct it. Reductions affect this device's newest entries first.
 
-Tap an entry beside the pencil to edit its amount, day or note. **Delete** removes that entry. **Undo** restores it. Correct older logs by device and day.
+Tap an entry beside the pencil to edit its amount, day or note, or **Delete** it.
 
 ## Track time
 

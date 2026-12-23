@@ -2,7 +2,7 @@
 // Declare a field in internal/sync/ops.go, then run
 // UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema
 import type {
-  ActivityRestore, Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormAccent, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Stat, Task, TaskLocation, ThemeDocument, TimeEntry, UserPrefs, View,
+  ActivityRestore, Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormAccent, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Stat, Task, TaskLocation, ThemeDocument, TimeEntry, TrackerSection, UserPrefs, View,
 } from '../lib/types'
 
 /**
@@ -290,6 +290,11 @@ export interface TaskFields {
    * effects, that no list, picker or search offers again. Not content.
    */
   habit_one_off?: boolean
+  /**
+   * fork change tracker-sections D1: an activity's section on the
+   * Activities tab, a tracker_section id or null. Not content.
+   */
+  tracker_section_id?: string | null
   /**
    * fork change goal-plans D1: the goal whose plan this task (or habit
    * occurrence) is on; its day is the due date. Not content.
@@ -1647,6 +1652,8 @@ export interface MeasureFields {
   auto_target_id?: string | null
   auto_match?: string
   position?: number
+  /** The measure's section on the Measures tab (tracker-sections D1), null for none. */
+  tracker_section_id?: string | null
   created_at?: number
   deleted_at?: number | null
 }
@@ -1721,6 +1728,21 @@ export interface StatFields {
   floor?: number | null
   zero?: number | null
   hundred?: number | null
+}
+
+/**
+ * tracker_section: a named group of activities or measures (OpenSpec change
+ * tracker-sections, D1), ordered by position, kept while empty. Personal
+ * scope, unique id on the server; an item names it in tracker_section_id.
+ * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
+ */
+export interface TrackerSectionFields {
+  name?: string
+  /** "activities" or "measures": the list it belongs to. */
+  tab?: string
+  position?: number
+  created_at?: number
+  deleted_at?: number | null
 }
 
 /**
@@ -1853,7 +1875,7 @@ export const OP_DEFAULTS = {
     name: '', color: '#64748b', position: 0, archived: false, parent_id: null, created_at: 0, deleted_at: null, icon: null, description: '', notes_doc: '', workspace_id: null, flow_mode: '', status: '', reusable: false, aisles: false, no_next_action: false, billable: false, desk: false,
   } satisfies Omit<Project, 'id' | '_clock'>,
   task: {
-    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, start_time: null, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, failed: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_icon: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_activity: false, habit_one_off: false, plan_goal_id: null, habit_value: null, habit_times: [], habit_ask: false, tiny: false, reopen_subtasks: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
+    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, deadline: null, start: null, evening: false, start_time: null, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, failed: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_icon: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_activity: false, habit_one_off: false, tracker_section_id: null, plan_goal_id: null, habit_value: null, habit_times: [], habit_ask: false, tiny: false, reopen_subtasks: false, completed_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
   } satisfies Omit<Task, 'id' | '_clock'>,
   section: {
     name: '', project_id: '', position: 0, created_at: 0, deleted_at: null, color: null, icon: null, flow_mode: '', aisle: null, archived_at: null,
@@ -1919,7 +1941,7 @@ export const OP_DEFAULTS = {
     goal_id: '', date: null, value: 0, note: '', measure_id: null, mode: '', stat_id: null, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalMetricEntry, 'id' | '_clock'>,
   measure: {
-    title: '', labels: [], unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, created_at: 0, deleted_at: null,
+    title: '', labels: [], unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, tracker_section_id: null, created_at: 0, deleted_at: null,
   } satisfies Omit<Measure, 'id' | '_clock'>,
   effect: {
     source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0, preset: null,
@@ -1927,6 +1949,9 @@ export const OP_DEFAULTS = {
   stat: {
     title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null, measure_id: null, read: 'estimate', fade: 'normal', floor: null, zero: null, hundred: null,
   } satisfies Omit<Stat, 'id' | '_clock'>,
+  tracker_section: {
+    name: '', tab: 'activities', position: 0, created_at: 0, deleted_at: null,
+  } satisfies Omit<TrackerSection, 'id' | '_clock'>,
   memory: {
     text: '', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<MemoryItem, 'id' | '_clock'>,
@@ -1967,6 +1992,7 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   goal_metric_entry: ['note'],
   measure: ['title', 'unit', 'auto_match'],
   stat: ['title'],
+  tracker_section: ['name'],
   memory: ['text'],
   review: ['tomorrow_note'],
   habit_tally: ['note'],

@@ -985,6 +985,7 @@
     "web/src/app/TaskListView.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/bulk/useBulkList.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/phone/screens/PhoneList.tsx"
   ],
   "Actions for reminder {name}": [
@@ -1073,6 +1074,7 @@
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/WorkspaceControl.tsx",
     "web/src/app/assistant/blocks/ActivityBlock.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
@@ -1187,6 +1189,9 @@
   ],
   "Add a someday task…": [
     "web/src/app/task-list/ListChrome.tsx"
+  ],
+  "Add a sub-project to {name}": [
+    "web/src/app/SidebarProjects.tsx"
   ],
   "Add a subtask": [
     "web/src/app/task-detail/Subtasks.tsx",
@@ -1461,6 +1466,9 @@
   "Add row below": [
     "web/src/app/editorCommands.ts"
   ],
+  "Add section": [
+    "web/src/app/TrackerSections.tsx"
+  ],
   "Add sections": [
     "web/src/app/menus/ListModeStep.tsx"
   ],
@@ -1473,6 +1481,10 @@
   ],
   "Add step below": [
     "web/src/app/routines/StepCard.tsx"
+  ],
+  "Add sub-project": [
+    "web/src/app/ProjectRowMenu.tsx",
+    "web/src/app/SidebarProjects.tsx"
   ],
   "Add subtask": [
     "web/src/app/bulk/BulkActions.tsx",
@@ -4434,6 +4446,7 @@
     "web/src/app/surfaces/listView.ts",
     "web/src/app/task-detail/CompletionHistory.tsx",
     "web/src/app/task-detail/Facets.tsx",
+    "web/src/app/task-detail/Subtasks.tsx",
     "web/src/app/task-detail/useTaskFacts.tsx",
     "web/src/app/task-list/ListGroups.tsx",
     "web/src/app/task-list/useListScreen.tsx",
@@ -5678,7 +5691,8 @@
     "web/src/app/RestoreSection.tsx"
   ],
   "Delete section": [
-    "web/src/app/Sections.tsx"
+    "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx"
   ],
   "Delete section “{name}”?": [
     "web/src/app/Sections.tsx"
@@ -5801,12 +5815,14 @@
     "web/src/lib/measureActions.ts"
   ],
   "Deleted {title}": [
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/calendar/eventActions.ts",
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/StatPage.tsx",
     "web/src/lib/activityActions.ts",
     "web/src/lib/measureActions.ts",
-    "web/src/lib/statActions.ts"
+    "web/src/lib/statActions.ts",
+    "web/src/lib/trackerSections.ts"
   ],
   "Deletes earlier (superseded) versions of your titles, descriptions and names from the server's history, including any plaintext from before encryption was on. Revision history for those fields is gone afterwards. Backups made before now, and copies of the database, may still contain plaintext: delete them if that matters to you.": [
     "web/src/app/EncryptionPanel.tsx"
@@ -6639,6 +6655,7 @@
   ],
   "Effects": [
     "web/src/app/goals/StatPage.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/EffectsLine.tsx",
     "web/src/app/task-detail/Facets.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx",
@@ -8763,6 +8780,9 @@
   "Group by project (on a label page, in a saved view or on Today)": [
     "web/src/lib/shortcuts.ts"
   ],
+  "Group by section": [
+    "web/src/app/CategoryMenu.tsx"
+  ],
   "Group by section (in a project)": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -8872,6 +8892,9 @@
     "web/src/phone/components/TodayHabitsRow.tsx",
     "web/src/phone/screens/PhoneHabits.tsx",
     "web/src/phone/screens/PhoneProjects.tsx"
+  ],
+  "Habits and stats": [
+    "web/src/app/Sidebar.tsx"
   ],
   "Habits count completed days or periods. Today is still open.": [
     "web/src/app/goals/GoalCalculation.tsx"
@@ -9009,6 +9032,9 @@
     "web/src/app/surfaces/listParts.ts",
     "web/src/app/task-list/ListMenu.tsx"
   ],
+  "Hide completed": [
+    "web/src/app/task-detail/Subtasks.tsx"
+  ],
   "Hide delivery log": [
     "web/src/app/WebhooksPanel.tsx"
   ],
@@ -9024,6 +9050,9 @@
   ],
   "Hide from Today on this device": [
     "web/src/app/calendar/HideEventActions.tsx"
+  ],
+  "Hide later": [
+    "web/src/app/task-detail/Subtasks.tsx"
   ],
   "Hide on all devices": [
     "web/src/app/calendar/HideEvent.tsx"
@@ -10285,6 +10314,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/notes/NoteBulkActions.tsx",
     "web/src/app/notes/NoteEditor.tsx",
     "web/src/app/palette/entries.ts",
@@ -10468,6 +10498,9 @@
   ],
   "Last year": [
     "web/src/app/review/StatsView.tsx"
+  ],
+  "Last {n} weeks: {totals}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Late": [
     "web/src/app/ProjectsTable.tsx",
@@ -11656,6 +11689,7 @@
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/habits/activities/ActivityMaps.tsx",
     "web/src/app/review/YearOfNotes.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
@@ -11766,6 +11800,7 @@
   ],
   "Move down": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/locations/PlacesView.tsx",
@@ -11913,6 +11948,7 @@
   ],
   "Move up": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/locations/PlacesView.tsx",
@@ -12322,6 +12358,9 @@
     "web/src/app/goals/MeasureForm.tsx",
     "web/src/app/goals/MeasuresTab.tsx"
   ],
+  "New members {points}": [
+    "web/src/app/goals/StatParts.tsx"
+  ],
   "New name for {name}": [
     "web/src/app/SecurityPanel.tsx"
   ],
@@ -12396,6 +12435,9 @@
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatForm.tsx",
     "web/src/app/goals/StatsTab.tsx"
+  ],
+  "New sub-project of {name}": [
+    "web/src/app/SidebarProjects.tsx"
   ],
   "New task in {project}: {title}": [
     "web/src/lib/assistant.ts"
@@ -13029,9 +13071,12 @@
     "web/src/app/PublicListScreen.tsx",
     "web/src/app/RuleEditor.tsx",
     "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/assistant/blocks/BoardBlock.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/conditionText.ts",
+    "web/src/app/goals/MeasuresTab.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/method/chooseNext.ts",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/surfaces/listParts.ts",
@@ -14845,7 +14890,6 @@
     "web/src/app/FilterView.tsx"
   ],
   "Other": [
-    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/themes/tokenNames.ts",
     "web/src/lib/dashboard.ts",
     "web/src/lib/feed.ts",
@@ -14871,9 +14915,6 @@
   ],
   "Other tasks": [
     "web/src/app/focus/FocusPicker.tsx"
-  ],
-  "Other {points}": [
-    "web/src/app/goals/StatParts.tsx"
   ],
   "Otherwise": [
     "web/src/app/routines/StepCard.tsx"
@@ -16783,6 +16824,7 @@
   "Rename": [
     "web/src/app/ProjectHeader.tsx",
     "web/src/app/SecurityPanel.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/WorkspaceGroups.tsx",
     "web/src/app/menus/objectMenu.tsx"
   ],
@@ -17987,6 +18029,7 @@
   ],
   "Section": [
     "web/src/app/RuleEditor.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
@@ -18012,11 +18055,13 @@
     "web/src/app/filter/conditionText.ts"
   ],
   "Section menu for {title}": [
-    "web/src/app/Sections.tsx"
+    "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx"
   ],
   "Section name": [
     "web/src/app/RelayConfirm.tsx",
     "web/src/app/Sections.tsx",
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/palette/registry.ts"
   ],
   "Section name, Enter to add": [
@@ -18687,6 +18732,9 @@
   "Show comments": [
     "web/src/app/notes/NotePageDialog.tsx"
   ],
+  "Show completed": [
+    "web/src/app/task-detail/Subtasks.tsx"
+  ],
   "Show completed tasks": [
     "web/src/app/ProjectHeader.tsx",
     "web/src/app/calendar/CalendarCompletedToggle.tsx"
@@ -18732,6 +18780,9 @@
   ],
   "Show it across the days from its start to its do-on date": [
     "web/src/app/task-detail/WhenControl.tsx"
+  ],
+  "Show later": [
+    "web/src/app/task-detail/Subtasks.tsx"
   ],
   "Show less": [
     "web/src/app/ActivityPanel.tsx",
@@ -19671,6 +19722,7 @@
   ],
   "Stats": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/Sidebar.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx",
@@ -23200,6 +23252,9 @@
   "Trello board (JSON)": [
     "web/src/app/ImportScreen.tsx"
   ],
+  "Trend": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Try again": [
     "web/src/app/EmailScreens.tsx",
     "web/src/app/TwoFactorPanel.tsx",
@@ -24473,6 +24528,7 @@
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
     "web/src/app/themes/ThemePreview.tsx",
     "web/src/lib/shortcuts.ts"
@@ -28292,6 +28348,9 @@
     "web/src/app/habits/HabitSection.tsx",
     "web/src/app/habits/TodayStrip.tsx"
   ],
+  "{kept} of {counted} · {score}": [
+    "web/src/app/goals/GoalPlan.tsx"
+  ],
   "{kept} of {due} today": [
     "web/src/app/habits/useHabitsModel.ts"
   ],
@@ -28566,6 +28625,7 @@
     "web/src/lib/rules/inbox.ts"
   ],
   "{n, plural, one {# item} other {# items}}": [
+    "web/src/app/TrackerSections.tsx",
     "web/src/app/routines/RunHistory.tsx",
     "web/src/lib/history.ts",
     "web/src/ui/patterns/Sidebar.tsx"

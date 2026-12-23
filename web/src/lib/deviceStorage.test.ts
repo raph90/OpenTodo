@@ -83,3 +83,22 @@ describe('createStoredValue', () => {
     off()
   })
 })
+
+  it('keeps a value the storage refuses for this session, so the control that set it still works (PR 165 review)', () => {
+    const v = createStoredValue('t.r', { parse: (raw) => raw === '1', serialize: (x) => (x ? '1' : null) })
+    vi.stubGlobal('localStorage', refusing)
+    v.set(true)
+    expect(v.get()).toBe(true)
+    v.set(false)
+    expect(v.get()).toBe(false)
+  })
+
+  it('forgets a refused value on the test reset (PR 165 review)', () => {
+    const v = createStoredValue('t.reset', { parse: (raw) => raw === '1', serialize: (x) => (x ? '1' : null) })
+    vi.stubGlobal('localStorage', refusing)
+    v.set(true)
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    resetModuleState()
+    expect(v.get()).toBe(false)
+  })

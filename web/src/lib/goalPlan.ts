@@ -123,3 +123,20 @@ export function goalPlan(endDate: string, tasks: readonly Task[], ctx: PlanConte
   // Items before the plan's first week cannot exist (it starts at the earliest), so every dated item is counted once.
   return { weeks, after, noDay, ...tally(items.filter((i) => i.day)) }
 }
+
+/** A plan's months (goal-plan-months): each week under the month it starts in, with the month's kept, counted and score. */
+export interface PlanMonth { month: string; weeks: PlanWeek[]; kept: number; counted: number; score: number | null }
+
+export function planMonths(weeks: readonly PlanWeek[]): PlanMonth[] {
+  const out: PlanMonth[] = []
+  for (const w of weeks) {
+    const month = w.start.slice(0, 7)
+    let m = out.at(-1)
+    if (m?.month !== month) out.push(m = { month, weeks: [], kept: 0, counted: 0, score: null })
+    m.weeks.push(w)
+    m.kept += w.kept
+    m.counted += w.counted
+    m.score = m.counted ? Math.round((m.kept / m.counted) * 100) : null
+  }
+  return out
+}
