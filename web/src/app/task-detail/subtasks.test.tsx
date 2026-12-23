@@ -4,7 +4,7 @@
 // until there is a subtask.
 import 'fake-indexeddb/auto'
 import { act } from 'react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../../lib/db'
 import { createSubtask, createTask, updateTask } from '../../lib/ops'
 import { addLabel, createLabel } from '../../lib/labels'
@@ -12,6 +12,8 @@ import { click, flush, key, spokenText, type, visibleText } from '../../ui/test-
 import { open, setupTaskDetailTests, waitFor } from './taskDetail.testkit'
 
 setupTaskDetailTests()
+// These cases read every subtask: completed ones shown (the folded default has its own cases, subtasksFolded.test.tsx).
+beforeEach(() => { localStorage.setItem('ot.subtasks-show-completed', 'true') })
 
 const section = (root: ParentNode) => root.querySelector<HTMLElement>('[data-subtasks]')!
 
@@ -282,8 +284,10 @@ describe('moving a subtask', () => {
     const { container, unmount } = await open(id)
     await waitFor(() => titles(container).length === 3)
     expect(handleOf(container, 'Sand')).toBeNull()
+    // Completed subtasks fall to the bottom: open ones first, in their order.
+    expect(titles(container).join()).toBe('Paint,Prime,Sand')
     await key(handleOf(container, 'Paint')!, 'ArrowDown', { altKey: true })
-    await waitFor(() => titles(container).join() === 'Sand,Prime,Paint')
+    await waitFor(() => titles(container).join() === 'Prime,Paint,Sand')
     await db.tasks.update(subs[2], { completed_at: 1 })
     await waitFor(() => section(container).querySelectorAll('[data-move-handle]').length === 0)
     await unmount()
