@@ -683,3 +683,18 @@ it('keeps its sections and Add section with no activity yet, and a name stops at
   expect(q<HTMLInputElement>('[data-tracker-section-name]')!.maxLength).toBe(140)
   await r.unmount()
 })
+
+it("keeps a section another device set while the activity's form is open (PR 165 review)", async () => {
+  const food = await createTrackerSection('activities', 'Food')
+  const sport = await createTrackerSection('activities', 'Sport')
+  const id = await createActivity({ title: 'Run', unit: '', serving: 1 })
+  await setTrackerSection('activities', id, food)
+  const close = vi.fn()
+  const r = await render(<ActivityForm activity={await db.tasks.get(id)} onClose={close} />)
+  await setTrackerSection('activities', id, sport)
+  await r.rerender(<ActivityForm activity={await db.tasks.get(id)} onClose={close} />)
+  await click(q('[data-activity-save]')!)
+  await waitFor(() => close.mock.calls.length === 1, 'saved')
+  expect((await db.tasks.get(id))!.tracker_section_id).toBe(sport)
+  await r.unmount()
+})

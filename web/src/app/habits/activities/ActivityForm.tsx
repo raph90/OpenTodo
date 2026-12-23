@@ -26,7 +26,10 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
   const [serving, setServing] = useState(String(activity?.habit_step && activity.habit_step > 0 ? activity.habit_step : 1))
   const [error, setError] = useState<string>()
   const categories = useCategoryField(activity?.labels)
-  const [section, setSection] = useState<string | null>(activity?.tracker_section_id ?? null)
+  // The section when the form opened: a save writes it only if the person changed it here,
+  // so a move synced from another device while the form is open is not undone (PR 165 review).
+  const [opened] = useState<string | null>(activity?.tracker_section_id ?? null)
+  const [section, setSection] = useState<string | null>(opened)
   function submit(e: FormEvent) {
     e.preventDefault()
     const n = readAmount(serving)
@@ -41,7 +44,7 @@ export function ActivityForm({ activity, onClose, opensPage = true }: { activity
       }
       if (activity) {
         await updateActivity(activity.id, input)
-        if (section !== (activity.tracker_section_id ?? null)) await setTrackerSection('activities', activity.id, section)
+        if (section !== opened) await setTrackerSection('activities', activity.id, section)
       } else {
         const id = await createActivity(input)
         if (section) await setTrackerSection('activities', id, section)

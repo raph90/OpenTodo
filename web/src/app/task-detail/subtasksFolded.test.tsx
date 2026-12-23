@@ -69,3 +69,25 @@ it('with One at a time, the steps after the current one wait under Show later', 
   expect(document.querySelector('[data-subtasks-later-toggle]')).toBeNull()
   await any.unmount()
 })
+
+it('keeps keyboard focus in the list when a subtask is ticked and its row moves (PR 165 review)', async () => {
+  const parent = await parentWith(['Sand', 'Prime'])
+  const [sand, prime] = (await kids(parent)).map((k) => k.id)
+  const props = async () => ({ task: await get(parent), items: await kids(parent), progress: { done: 0, total: 0 }, readOnly: false, boxed: true })
+  let r: Awaited<ReturnType<typeof render>>
+  const onToggle = async (c: Task) => {
+    await updateTask(c.id, { completed_at: c.completed_at ? null : Date.now() })
+    await r.rerender(<Subtasks {...await props()} onToggle={onToggle} />)
+  }
+  r = await render(<Subtasks {...await props()} onToggle={onToggle} />)
+  const check = (id: string) => document.querySelector<HTMLButtonElement>(`[data-subtask-row="${id}"] > button[aria-pressed]`)!
+  await waitFor(() => !!check(sand), 'the rows')
+  check(sand).focus()
+  await click(check(sand))
+  // Sand folds away: focus goes to Prime, now in its place.
+  await waitFor(() => document.activeElement === check(prime), 'focus on the next subtask')
+  await click(check(prime))
+  // No open subtask left: focus goes to Show completed.
+  await waitFor(() => document.activeElement === document.querySelector('[data-subtasks-completed-toggle]'), 'focus on Show completed')
+  await r.unmount()
+})

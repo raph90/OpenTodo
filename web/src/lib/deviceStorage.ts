@@ -104,15 +104,22 @@ export interface StoredValue<T> {
 export function createStoredValue<T>(key: string, codec: StoredCodec<T>, opts: { crossTab?: boolean; server?: T } = {}): StoredValue<T> {
   const changes = createSignal()
   let last: { raw: string | null; value: T } | null = null
+  // A value the storage refused (blocked or full): held here so the control that set
+  // it still works this session; the next write the storage takes, or another tab's, wins.
+  let refused: { raw: string | null } | null = null
   const get = () => {
-    const raw = readString(key)
+    const raw = refused ? refused.raw : readString(key)
     if (!last || last.raw !== raw) last = { raw, value: codec.parse(raw) }
     return last.value
   }
   const subscribe = (listener: () => void) => {
     const off = changes.subscribe(listener)
     if (!opts.crossTab) return off
-    const offOther = platform.prefs.onChange((k) => { if (k === key || k === null) listener() })
+    const offOther = platform.prefs.onChange((k) => {
+      if (k !== key && k !== null) return
+      refused = null
+      listener()
+    })
     return () => {
       off()
       offOther()
@@ -121,7 +128,8 @@ export function createStoredValue<T>(key: string, codec: StoredCodec<T>, opts: {
   return {
     get,
     set: (next) => {
-      writeString(key, codec.serialize(next))
+      const raw = codec.serialize(next)
+      refused = writeString(key, raw) ? null : { raw }
       changes.notify()
     },
     subscribe,

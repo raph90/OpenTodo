@@ -14,6 +14,7 @@ import { createMeasure, recordReading } from '../../lib/measureActions'
 import { addEffect, createActivity, logActivity } from '../../lib/activityActions'
 import { mutate, resetDeviceId } from '../../lib/ops'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
+import { MeasureForm } from './MeasureForm'
 import { createTrackerSection, setTrackerSection } from '../../lib/trackerSections'
 import { GoalForm } from './GoalForm'
 import GoalsScreen from './GoalsScreen'
@@ -365,4 +366,19 @@ it('grouped by section, a tab with no measure keeps Add section and its empty se
   await waitFor(() => !!q('[data-tracker-section] [data-tracker-section-name], [data-tracker-section]') && document.body.textContent!.includes('Body'), 'the empty section')
   await r.unmount()
   categoryOptions.measures.group.set('auto')
+})
+
+it("keeps a section another device set while the measure's form is open (PR 165 review)", async () => {
+  const body = await createTrackerSection('measures', 'Body')
+  const home = await createTrackerSection('measures', 'Home')
+  const id = await createMeasure({ title: 'Weight', unit: 'kg', kind: 'read', format: 'number', places: 1, direction: 'down' })
+  await setTrackerSection('measures', id, body)
+  const close = vi.fn()
+  const r = await render(<MeasureForm measure={await db.measures.get(id)} habits={[]} onClose={close} />)
+  await setTrackerSection('measures', id, home)
+  await r.rerender(<MeasureForm measure={await db.measures.get(id)} habits={[]} onClose={close} />)
+  await click(q('[data-measure-save]')!)
+  await waitFor(() => close.mock.calls.length === 1, 'saved')
+  expect((await db.measures.get(id))!.tracker_section_id).toBe(home)
+  await r.unmount()
 })

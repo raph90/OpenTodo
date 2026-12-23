@@ -160,7 +160,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !valuesOK(w, entity, body) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || (entity == "measure" && !measureWriteOK(w, body, nil)) || !s.deskOK(r.Context(), w, uid, entity, body) {
+	if !valuesOK(w, entity, body) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || (entity == "measure" && !measureWriteOK(w, body, nil)) || (entity == "tracker_section" && !trackerSectionWriteOK(w, body)) || !s.deskOK(r.Context(), w, uid, entity, body) {
 		return
 	}
 	if entity == "task" {
@@ -487,6 +487,9 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 	if entity == "objective" && !s.objectiveWriteOK(r.Context(), w, userFrom(r.Context()).ID, r.PathValue("id"), body, existing) {
 		return
 	}
+	if entity == "tracker_section" && !trackerSectionWriteOK(w, body) {
+		return
+	}
 	if entity == "measure" && !measureWriteOK(w, body, existing) {
 		return
 	}
@@ -660,6 +663,12 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	if entity == "section" {
 		// Its open tasks fall back to "No section" in the same batch (board-view).
 		if extra, err = s.sectionDeleteOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), ts); err != nil {
+			s.internal(w, err)
+			return
+		}
+	}
+	if entity == "tracker_section" {
+		if extra, err = s.trackerSectionDeleteOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), ts); err != nil {
 			s.internal(w, err)
 			return
 		}

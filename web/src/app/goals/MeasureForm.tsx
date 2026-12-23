@@ -47,7 +47,10 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
   const scoped = automatic && SCOPED_SOURCES.includes(source)
   const needsScopeId = scoped && scope !== 'all'
   const categories = useCategoryField(measure?.labels)
-  const [section, setSection] = useState<string | null>(measure?.tracker_section_id ?? null)
+  // The section when the form opened: a save writes it only if the person changed it here,
+  // so a move synced from another device while the form is open is not undone (PR 165 review).
+  const [opened] = useState<string | null>(measure?.tracker_section_id ?? null)
+  const [section, setSection] = useState<string | null>(opened)
   const ready = !!title.trim() && !categories.busy && (!automatic || (source !== 'since' || !!target) && (!needsScopeId || !!scopeId))
 
   function submit(e: FormEvent) {
@@ -63,7 +66,7 @@ export function MeasureForm({ measure, habits, onClose, onCreated }: { measure?:
     act((async () => {
       if (measure) {
         await updateMeasure(measure.id, input)
-        if (section !== (measure.tracker_section_id ?? null)) await setTrackerSection('measures', measure.id, section)
+        if (section !== opened) await setTrackerSection('measures', measure.id, section)
       } else {
         const id = await createMeasure(input)
         if (section) await setTrackerSection('measures', id, section)

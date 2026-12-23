@@ -24,6 +24,8 @@ export const COLLECTIONS: Readonly<Record<string, Entity>> = {
   fields: 'field', rules: 'rule', frames: 'frame', slots: 'slot', notes: 'note', objectives: 'objective',
   comments: 'comment', attachments: 'attachment', time_entries: 'time_entry', habit_tallies: 'habit_tally', habit_instances: 'habit_instance',
   places: 'place', themes: 'theme', user_prefs: 'user_prefs', review: 'review', project_prefs: 'project_prefs', memory: 'memory', forms: 'form',
+  goals: 'goal', goal_links: 'goal_link', goal_metric_entries: 'goal_metric_entry', measures: 'measure', effects: 'effect', stats: 'stat',
+  tracker_sections: 'tracker_section',
 }
 
 /** The kinds whose rows wait to upload and are not in the server's export yet are counted: sync first (design D2). */

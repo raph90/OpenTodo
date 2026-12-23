@@ -219,6 +219,17 @@ describe('readableDocument', () => {
     expect(JSON.stringify(out)).not.toContain('Server')
   })
 
+  it('takes goals, measures, stats and tracker sections from the device, so their names survive', async () => {
+    const id = (n: number) => `c${n}c${n}c${n}c${n}-0000-4000-8000-00000000000${n}`
+    const kinds = [['goals', 'goal', 'title'], ['measures', 'measure', 'title'], ['stats', 'stat', 'title'], ['tracker_sections', 'tracker_section', 'name']] as const
+    const doc: ExportDoc = { format: 'opentodo-export', version: 1 }
+    kinds.forEach(([key, , field], i) => { doc[key] = [{ id: id(i + 1), [field]: 'Server text' }] })
+    const read = async (entity: Entity) => kinds.flatMap(([, e, field], i) => (e === entity ? [{ id: id(i + 1), [field]: `Mine ${e}` }] : []))
+    const { doc: out } = await readableDocument(doc, { encrypted: true, read, pending: async () => new Set() })
+    kinds.forEach(([key, e, field]) => expect((out[key] as Record<string, unknown>[])[0][field]).toBe(`Mine ${e}`))
+    expect(JSON.stringify(out)).not.toContain('Server text')
+  })
+
   it('counts a value the device holds as undecryptable even when the server serves no text', async () => {
     const doc: ExportDoc = { format: 'opentodo-export', version: 1, tasks: [{ id: T1, title: 'x', description: '' }] }
     const read = async (entity: Entity) => (entity === 'task' ? [{ id: T1, title: 'Mine', description: UNDECRYPTABLE, _e2ee: { raw: { description: 'enc:v2:AAAA' } } }] : [])
