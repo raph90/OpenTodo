@@ -73,7 +73,7 @@ func TestProjectDatesConcurrentEdits(t *testing.T) {
 	resp, out := e.do("POST", "/api/v1/projects", map[string]any{"name": "Launch", "start_date": "2027-01-01", "deadline": "2027-03-31"})
 	e.mustStatus(resp, 201, out)
 	id := out["id"].(string)
-	for round := 0; round < 25; round++ {
+	for round := range 25 {
 		resp, out = e.do("PATCH", "/api/v1/projects/"+id, map[string]any{"start_date": "2027-01-01", "deadline": "2027-03-31"})
 		e.mustStatus(resp, 200, out)
 		var wg sync.WaitGroup

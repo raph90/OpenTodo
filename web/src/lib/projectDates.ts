@@ -11,7 +11,7 @@ import { withProjectDatesLock } from './projectDatesLock'
 import { apply, type UndoableResult } from './undoActions'
 import type { Project, Task } from './types'
 
-export { datesClash, datesOf, datesProblem, datesText, inside, storedProblem, type ProjectDates } from './projectDatesRule'
+export { datesClash, datesOf, datesText, type ProjectDates } from './projectDatesRule'
 import { datesOf, storedProblem, type ProjectDates } from './projectDatesRule'
 
 /**
