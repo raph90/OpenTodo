@@ -78,38 +78,19 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Task panel header buttons on the first line | Start focus, ⋯ and Close are centred on the title's first line, as the checkbox is | They sat 8 px below it | Fix (fork) |
 | Calendar range menu | The range is one menu at every width ("Week", "5 days"); choosing Days there takes the number of days, 2 to 7 | Six buttons side by side, and the count hidden in the page menu | Fork proposal `calendar-range-menu` |
 | Short calendar blocks keep their length when zoomed in | A block's least height is one title line (20 px), never more than 25 minutes | Zoomed in, a 15-minute task was drawn 25 minutes tall | Fix (fork) |
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 | Sub-stats sit a level in | On the Stats tab a composite's members are inset at both edges, scores and charts too (OpenSpec `stats-member-indent`) | Members read as under their composite | Fork only |
-=======
-| Habits and stats in the sidebar | A foldable Habits and stats group in the Tasks sidebar; Stats in the Habits space, Habits and Activities in the Goals space (OpenSpec `sidebar-habits-stats`) | Fewer clicks than switching space | Fork only |
->>>>>>> origin/fork/sidebar-goals-entries
-=======
-| Add a sub-project from its parent | A + on a sidebar project row and Add sub-project in its menu open the New project form under it (OpenSpec `sidebar-add-subproject`) | One step instead of picking the parent | Fork only |
->>>>>>> origin/fork/sidebar-add-subproject
-=======
-| Goal plans: chart first, months | The goal page shows the chart above the plan; a plan over several months groups weeks under month headings with a score (OpenSpec `goal-plan-months`) | Long plans read by month | Fork only |
->>>>>>> origin/fork/goal-plan-months
-=======
-| Activities as a table | The Activities tab is a table: today, week, month, trend, labels, effects, then tracking and + (OpenSpec `activities-table`) | See how often at a glance, like the projects table | Fork only |
->>>>>>> origin/fork/activities-table
-=======
-| Activities as a table | The Activities tab is a table: today, week, month, trend, labels, effects, then tracking and + (OpenSpec `activities-table`) | See how often at a glance, like the projects table | Fork only |
->>>>>>> origin/fork/tracker-sections
 | Fold subgoals on the Goals page | A goal row with subgoals folds them, sharing the Goals sidebar's fold (OpenSpec `goals-fold-subgoals`) | Long goal trees stay readable, as stats do | Fork only |
 | No activity chips on the Habits screen | The Habits screen (desktop and phone) drops the activity chip row; activities are logged from their tab, page and Log activity… (OpenSpec `habits-no-activity-chips`) | Owner request: the Habits screen lists only habits | Fork only |
 | Unfold a composite's parts | On a composite stat's page, members open by name and unfold top down to their members or breakdown (OpenSpec `stat-parts-unfold`) | See what caused a change | Fork only |
-| Project and goal notes edit without a frame | The note editor in `EntityNote` drops its bordered card and the editor's focus frame; the text keeps its place and size (desktop) | The box and ring were heavy, and the text jumped when editing began | Fork only |
-| Folded subtasks | A task's completed subtasks fall to the bottom under Show completed; with One at a time, later steps wait under Show later | The owner's request: what can be done now leads | Fork proposal `subtasks-completed` |
-| A placed habit sits by its new time | Today lists a habit placed or moved today by its new time, not its own part of the day (OpenSpec `habit-place-part`) | An evening habit placed at 09:00 was under This Evening, hidden with parts off | Fork only |
-<<<<<<< HEAD
+| Habits and stats in the sidebar | A foldable Habits and stats group in the Tasks sidebar; Stats in the Habits space, Habits and Activities in the Goals space (OpenSpec `sidebar-habits-stats`) | Fewer clicks than switching space | Fork only |
+| Add a sub-project from its parent | A + on a sidebar project row and Add sub-project in its menu open the New project form under it (OpenSpec `sidebar-add-subproject`) | One step instead of picking the parent | Fork only |
+| Goal plans: chart first, months | The goal page shows the chart above the plan; a plan over several months groups weeks under month headings with a score (OpenSpec `goal-plan-months`) | Long plans read by month | Fork only |
+| Activities as a table | The Activities tab is a table: today, week, month, trend, labels, effects, then tracking and + (OpenSpec `activities-table`) | See how often at a glance, like the projects table | Fork only |
 | Stat breakdown without Other | A stat's breakdown shows each action's points to tenths and shares the rounding across the rows, so nothing is lumped into an "Other" row | The owner wants to see exactly what moved a stat | Fork proposal `stat-no-other` |
-=======
 | Activity and measure sections | Named, ordered sections of the owner's own on the Activities and Measures tabs, with Group by section | The owner wants their own groups without bending labels | Fork proposal `tracker-sections` |
->>>>>>> origin/fork/tracker-sections
+| Folded subtasks | A task's completed subtasks fall to the bottom under Show completed; with One at a time, later steps wait under Show later | The owner's request: what can be done now leads | Fork proposal `subtasks-completed` |
+| Project and goal notes edit without a frame | The note editor in `EntityNote` drops its bordered card and the editor's focus frame; the text keeps its place and size (desktop) | The box and ring were heavy, and the text jumped when editing began | Fork only |
+| A placed habit sits by its new time | Today lists a habit placed or moved today by its new time, not its own part of the day (OpenSpec `habit-place-part`) | An evening habit placed at 09:00 was under This Evening, hidden with parts off | Fork only |
 | Group by label (`group-by-label`) | Activities and Measures say Group by label and No label instead of Group by category and Uncategorised | The grouping is by label; the owner asked for it to say so | Fork only |
 | A stat's weeks add up | In a stat's month breakdown, a week reads the sum of the rows it opens to, its drift only in Fading (OpenSpec `stat-week-sum`) | A week with +1 and +1 read −1 | Fork only |
 | Slot opened whole | Double-click a slot, or Open slot: a dialog with the slot's note (`slot.note`), its tasks in order with the chosen task beside, reorder by drag or Alt+↑/↓, bulk menu for ticked tasks | The popover had no room for a task's details, bulk edits, order or a note | Fork proposal `slot-dialog` |
