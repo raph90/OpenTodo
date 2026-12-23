@@ -144,3 +144,33 @@ func TestProjectDatesCheckSeesHiddenChildren(t *testing.T) {
 		t.Fatalf("carol, not a member: %d", resp.StatusCode)
 	}
 }
+
+// TestProjectDatesRestoreChecked (PR #166 review): a trashed sub-project restored
+// keeps its dates, so a restore that would leave it outside its parent's dates,
+// shortened while it was in the Trash, is refused; one that fits goes through.
+func TestProjectDatesRestoreChecked(t *testing.T) {
+	e := ownerEnv(t)
+	create := func(body map[string]any) string {
+		t.Helper()
+		resp, out := e.do("POST", "/api/v1/projects", body)
+		e.mustStatus(resp, 201, out)
+		return out["id"].(string)
+	}
+	launch := create(map[string]any{"name": "Launch", "deadline": "2027-06-30"})
+	site := create(map[string]any{"name": "Site", "parent_id": launch, "deadline": "2027-05-31"})
+	resp, out := e.do("DELETE", "/api/v1/projects/"+site, nil)
+	if resp.StatusCode >= 300 {
+		t.Fatalf("trash: %d %v", resp.StatusCode, out)
+	}
+	resp, out = e.do("PATCH", "/api/v1/projects/"+launch, map[string]any{"deadline": "2027-03-31"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("PATCH", "/api/v1/projects/"+site, map[string]any{"deleted_at": nil})
+	e.mustStatus(resp, 400, out)
+	if errCode(out) != "invalid_input" || !strings.Contains(errMessage(out), "parent") {
+		t.Fatalf("restore outside the parent's dates: %v", out)
+	}
+	resp, out = e.do("PATCH", "/api/v1/projects/"+launch, map[string]any{"deadline": "2027-06-30"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("PATCH", "/api/v1/projects/"+site, map[string]any{"deleted_at": nil})
+	e.mustStatus(resp, 200, out)
+}

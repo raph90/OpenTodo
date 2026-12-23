@@ -17,7 +17,10 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 	_, hasStart := body["start_date"]
 	_, hasDeadline := body["deadline"]
 	_, hasParent := body["parent_id"]
-	if !hasStart && !hasDeadline && !hasParent {
+	// A trashed project restored keeps its dates: they must still fit its parent
+	// and its live sub-projects, which may have changed meanwhile (PR #166 review).
+	revive := existing != nil && existing.Deleted() && string(body["deleted_at"]) == "null"
+	if !hasStart && !hasDeadline && !hasParent && !revive {
 		return "", nil
 	}
 	// Nothing hidden is read for a write that will be refused anyway (PR #159
@@ -33,6 +36,12 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 			if _, has := body[f]; has && !opsync.CanWrite(role, "project", f) {
 				return "", nil
 			}
+		}
+		// A trashed project has no role here (role ""); the restore's own
+		// permission check still runs on the write. A role that may not restore
+		// is left to that answer.
+		if revive && role != "" && !opsync.CanWrite(role, "project", "deleted_at") {
+			return "", nil
 		}
 	}
 	if pid := idOf(body["parent_id"]); hasParent && pid != "" {
@@ -63,7 +72,7 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 		}
 		return e, e != nil
 	}
-	parent, children, err := projectdates.Gather(ctx, s.sync, uid, seen, idOf(existing["id"]), parentID, existing != nil && (hasStart || hasDeadline), nil)
+	parent, children, err := projectdates.Gather(ctx, s.sync, uid, seen, idOf(existing["id"]), parentID, existing != nil && (hasStart || hasDeadline || revive), nil)
 	if err == nil {
 		err = getErr
 	}
