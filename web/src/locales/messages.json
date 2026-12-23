@@ -4434,6 +4434,7 @@
     "web/src/app/surfaces/listView.ts",
     "web/src/app/task-detail/CompletionHistory.tsx",
     "web/src/app/task-detail/Facets.tsx",
+    "web/src/app/task-detail/Subtasks.tsx",
     "web/src/app/task-detail/useTaskFacts.tsx",
     "web/src/app/task-list/ListGroups.tsx",
     "web/src/app/task-list/useListScreen.tsx",
@@ -9009,6 +9010,9 @@
     "web/src/app/surfaces/listParts.ts",
     "web/src/app/task-list/ListMenu.tsx"
   ],
+  "Hide completed": [
+    "web/src/app/task-detail/Subtasks.tsx"
+  ],
   "Hide delivery log": [
     "web/src/app/WebhooksPanel.tsx"
   ],
@@ -9024,6 +9028,9 @@
   ],
   "Hide from Today on this device": [
     "web/src/app/calendar/HideEventActions.tsx"
+  ],
+  "Hide later": [
+    "web/src/app/task-detail/Subtasks.tsx"
   ],
   "Hide on all devices": [
     "web/src/app/calendar/HideEvent.tsx"
@@ -18687,6 +18694,9 @@
   "Show comments": [
     "web/src/app/notes/NotePageDialog.tsx"
   ],
+  "Show completed": [
+    "web/src/app/task-detail/Subtasks.tsx"
+  ],
   "Show completed tasks": [
     "web/src/app/ProjectHeader.tsx",
     "web/src/app/calendar/CalendarCompletedToggle.tsx"
@@ -18732,6 +18742,9 @@
   ],
   "Show it across the days from its start to its do-on date": [
     "web/src/app/task-detail/WhenControl.tsx"
+  ],
+  "Show later": [
+    "web/src/app/task-detail/Subtasks.tsx"
   ],
   "Show less": [
     "web/src/app/ActivityPanel.tsx",

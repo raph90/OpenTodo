@@ -1,0 +1,1 @@
+- A task's completed subtasks fall to the bottom under **Show completed**, and with **One at a time** the later steps wait under **Show later**.
