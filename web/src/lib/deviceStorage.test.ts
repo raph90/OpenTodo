@@ -92,3 +92,13 @@ describe('createStoredValue', () => {
     v.set(false)
     expect(v.get()).toBe(false)
   })
+
+  it('forgets a refused value on the test reset (PR 165 review)', () => {
+    const v = createStoredValue('t.reset', { parse: (raw) => raw === '1', serialize: (x) => (x ? '1' : null) })
+    vi.stubGlobal('localStorage', refusing)
+    v.set(true)
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    resetModuleState()
+    expect(v.get()).toBe(false)
+  })

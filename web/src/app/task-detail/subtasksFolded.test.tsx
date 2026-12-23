@@ -7,7 +7,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { db } from '../../lib/db'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import type { Task } from '../../lib/types'
-import { click, render, waitFor } from '../../ui/test-utils'
+import { click, key, render, waitFor } from '../../ui/test-utils'
 import { Subtasks } from './Subtasks'
 
 beforeEach(async () => {
@@ -89,5 +89,23 @@ it('keeps keyboard focus in the list when a subtask is ticked and its row moves 
   await click(check(prime))
   // No open subtask left: focus goes to Show completed.
   await waitFor(() => document.activeElement === document.querySelector('[data-subtasks-completed-toggle]'), 'focus on Show completed')
+  await r.unmount()
+})
+
+it('keeps keyboard focus when the current step moves down behind Show later (PR 165 review)', async () => {
+  const parent = await parentWith(['Step 1', 'Step 2', 'Step 3'])
+  await updateTask(parent, { flow_mode: 'sequential' })
+  const [one, two] = (await kids(parent)).map((k) => k.id)
+  const props = async () => ({ task: await get(parent), items: await kids(parent), progress: { done: 0, total: 0 }, readOnly: false, boxed: true, onToggle: () => {} })
+  const r = await render(<Subtasks {...await props()} />)
+  const handle = (id: string) => document.querySelector<HTMLElement>(`[data-subtask-row="${id}"] [data-move-handle]`)
+  await waitFor(() => !!handle(one), 'the current step with its handle')
+  handle(one)!.focus()
+  await key(handle(one)!, 'ArrowDown', { altKey: true })
+  await waitFor(async () => (await kids(parent))[0].id === two, 'moved')
+  await r.rerender(<Subtasks {...await props()} />)
+  // Step 1 now waits behind Show later: focus goes to Step 2's handle, the new current step.
+  await waitFor(() => rows().join() === two, 'Step 2 alone')
+  await waitFor(() => document.activeElement === handle(two), 'focus on the new current step')
   await r.unmount()
 })

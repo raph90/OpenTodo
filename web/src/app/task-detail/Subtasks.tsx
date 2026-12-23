@@ -101,11 +101,12 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
   // Ticking or reopening a subtask moves its row to the other list, which takes keyboard focus
   // with it: focus goes to the row now in its place, or to the list's toggle (PR 165 review).
   const section = useRef<HTMLElement>(null)
-  const refocus = useRef<{ list: 'open' | 'done'; index: number } | null>(null)
+  // \`at\`: a loss of focus long after the step is not this step's doing and is left alone.
+  const refocus = useRef<{ list: 'open' | 'done'; index: number; handle?: boolean; at: number } | null>(null)
   const toggle = (c: Task, button: HTMLButtonElement) => {
     const list = c.completed_at ? 'done' : 'open'
     const ul = button.closest('ul')
-    if (document.activeElement === button && ul) refocus.current = { list, index: [...ul.querySelectorAll('[data-subtask-row]')].indexOf(button.closest('li')!) }
+    if (document.activeElement === button && ul) refocus.current = { list, index: [...ul.querySelectorAll('[data-subtask-row]')].indexOf(button.closest('li')!), at: Date.now() }
     onToggle(c)
   }
   useEffect(() => {
@@ -115,6 +116,10 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
     // Still where it was (the row has not moved yet), or the person has moved on.
     if (!want || !root || (active && active !== document.body && active.isConnected)) return
     refocus.current = null
+    if (Date.now() - want.at > 2000) return
+    // A step moved with the keyboard into Show later: focus goes to the new current step's handle.
+    const handle = want.handle ? root.querySelector<HTMLElement>('[data-subtasks-list="open"] [data-subtask-row] [data-move-handle]') : null
+    if (handle) return handle.focus()
     const checks = [...root.querySelectorAll<HTMLButtonElement>(`[data-subtasks-list="${want.list}"] [data-subtask-row] > button[aria-pressed]`)]
     const target = checks[Math.min(want.index, checks.length - 1)]
       ?? root.querySelector<HTMLElement>(want.list === 'open' ? '[data-subtasks-completed-toggle]' : '[data-subtasks-later-toggle], [data-subtasks-completed-toggle]')
@@ -199,7 +204,11 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
           {items.length > 0 && <span className="w-9 shrink-0 text-end tabular-nums text-faint max-md:hidden" data-subtask-percent><ReadAs label={t('{n}% done', { n: pct })}>{`${pct}%`}</ReadAs></span>}
         </div>
       )}
-      <ul className={`empty:hidden ${boxed ? 'pb-1' : ''}`} aria-label={t('Subtasks')} data-subtasks-list="open" {...order.listProps}>
+      <ul className={`empty:hidden ${boxed ? 'pb-1' : ''}`} aria-label={t('Subtasks')} data-subtasks-list="open" {...order.listProps}
+        onKeyDownCapture={(e) => {
+          // Alt+Up or Down on a handle can move the current step behind Show later (PR 165 review).
+          if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && (e.target as HTMLElement).closest('[data-move-handle]')) refocus.current = { list: 'open', index: 0, handle: true, at: Date.now() }
+        }}>
         {order.list.map((c, i) => (showLater || !waiting(c) ? subtaskRow(c, (el) => { order.rows.current[i] = el }) : null))}
       </ul>
       {order.list.some(waiting) && (

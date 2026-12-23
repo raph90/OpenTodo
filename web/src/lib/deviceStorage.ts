@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import { platform } from './platform'
 import { createSignal, createStore, type Store } from './store'
+import { resettable } from './moduleState'
 
 export type StorageArea = 'local' | 'session'
 
@@ -107,6 +108,11 @@ export function createStoredValue<T>(key: string, codec: StoredCodec<T>, opts: {
   // A value the storage refused (blocked or full): held here so the control that set
   // it still works this session; the next write the storage takes, or another tab's, wins.
   let refused: { raw: string | null } | null = null
+  // Tests put it back as a fresh import has it: no refused value, no cached snapshot.
+  resettable(`stored-value:${key}`, () => {
+    refused = null
+    last = null
+  })
   const get = () => {
     const raw = refused ? refused.raw : readString(key)
     if (!last || last.raw !== raw) last = { raw, value: codec.parse(raw) }

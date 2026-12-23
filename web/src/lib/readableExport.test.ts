@@ -230,6 +230,14 @@ describe('readableDocument', () => {
     expect(JSON.stringify(out)).not.toContain('Server text')
   })
 
+  it('counts a new goal, measure, stat or tracker section still in the outbox as unsynced (PR 165 review)', async () => {
+    const kinds = ['goal', 'measure', 'stat', 'tracker_section'] as const
+    const doc: ExportDoc = { format: 'opentodo-export', version: 1, goals: [], measures: [], stats: [], tracker_sections: [] }
+    const read = async (entity: Entity) => ((kinds as readonly string[]).includes(entity) ? [{ id: `new-${entity}`, title: 'Local', name: 'Local', deleted_at: null }] : [])
+    const pending = async () => new Set(kinds.map((k) => `${k}:new-${k}`))
+    for (const encrypted of [true, false]) expect((await readableDocument(doc, { encrypted, read, pending })).unsynced).toBe(4)
+  })
+
   it('counts a value the device holds as undecryptable even when the server serves no text', async () => {
     const doc: ExportDoc = { format: 'opentodo-export', version: 1, tasks: [{ id: T1, title: 'x', description: '' }] }
     const read = async (entity: Entity) => (entity === 'task' ? [{ id: T1, title: 'Mine', description: UNDECRYPTABLE, _e2ee: { raw: { description: 'enc:v2:AAAA' } } }] : [])
