@@ -6400,7 +6400,7 @@
     "web/src/app/away/AwayDialog.tsx",
     "web/src/app/focus/FocusParts.tsx",
     "web/src/lib/assistant.ts",
-    "web/src/lib/projectDates.ts"
+    "web/src/lib/projectDatesRule.ts"
   ],
   "Due {from} → {to}": [
     "web/src/lib/assistant.ts"
@@ -8327,7 +8327,7 @@
     "web/src/app/ThemeRow.tsx"
   ],
   "From {date}": [
-    "web/src/lib/projectDates.ts"
+    "web/src/lib/projectDatesRule.ts"
   ],
   "From {date} on: a change here starts a new repeating task from this date; earlier occurrences stay as they are.": [
     "web/src/app/task-detail/OccurrenceScope.tsx"
@@ -20875,10 +20875,10 @@
     "web/src/app/RestoreSection.tsx"
   ],
   "The dates must hold the sub-project {name}: {range}.": [
-    "web/src/lib/projectDates.ts"
+    "web/src/lib/projectDatesRule.ts"
   ],
   "The dates must sit inside the parent project’s: {range}.": [
-    "web/src/lib/projectDates.ts"
+    "web/src/lib/projectDatesRule.ts"
   ],
   "The demo could not be reached. Check your connection and try again.": [
     "web/src/lib/demo.ts"
@@ -21604,7 +21604,7 @@
     "web/src/lib/voice/ramble.ts"
   ],
   "The start must be on or before the deadline.": [
-    "web/src/lib/projectDates.ts"
+    "web/src/lib/projectDatesRule.ts"
   ],
   "The start must be on or before the due date.": [
     "web/src/app/task-detail/WhenControl.tsx"
