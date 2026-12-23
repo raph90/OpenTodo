@@ -124,7 +124,10 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
       if (ck) clocks.push({ entity: c.entity, entityId: c.entityId, field: f, ts: ck.ts, device: ck.device })
     }
   }
-  const entry: AssistantUndo = { id: uuid(), created_at: Date.now(), count: changes.length, inverse, clocks, source: opts.source, ...(opts.label ? { label: opts.label } : {}) }
+  // Strictly after the newest batch: two in one millisecond would tie, and a tie broken by
+  // the random id lets the cap below drop a newer batch instead of the oldest.
+  const newest = await db.assistantUndo.orderBy('created_at').last()
+  const entry: AssistantUndo = { id: uuid(), created_at: Math.max(Date.now(), (newest?.created_at ?? 0) + 1), count: changes.length, inverse, clocks, source: opts.source, ...(opts.label ? { label: opts.label } : {}) }
   if (checkIns.size) await rememberCheckIns(entry, checkIns, changes)
   const servings = changes.flatMap((c) => {
     if (c.entity !== 'habit_tally' || !c.reviewedDays) return []

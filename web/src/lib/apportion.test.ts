@@ -21,3 +21,10 @@ describe('apportion (stat-no-other)', () => {
     expect(apportion([], 0)).toEqual([])
   })
 })
+
+it('never loops on values past what tenths count exactly (PR 165 review)', () => {
+  expect(apportion([1e308, 1e308], 2e308)).toHaveLength(2)
+  expect(apportion([Number.NaN, 1], 1)).toHaveLength(2)
+  expect(apportion([1, 2], Number.POSITIVE_INFINITY)).toEqual([1, 2])
+  expect(apportion([0, 0], 1e15)).toEqual([0, 0])
+})

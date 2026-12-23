@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from './db'
 import { applyOps, createTask, mutate, resetDeviceId } from './ops'
-import { applyBatch, redoBatch, undoBatch } from './undo'
+import { applyBatch, redoBatch, undoBatch, UNDO_KEEP } from './undo'
 
 beforeEach(async () => {
   await db.delete()
@@ -182,4 +182,17 @@ describe('a fast second press reads the stack as it stands', () => {
     expect(await undoBatch(b.id)).toMatchObject({ id: b.id, label: 'Priority changed' })
     expect(await redoBatch(b.id)).toMatchObject({ id: b.id, label: 'Priority changed' })
   })
+})
+
+it('keeps the newest batches when many land in one millisecond, dropping the oldest', async () => {
+  const id = await createTask({ title: 'T', priority: 1 })
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
+  try {
+    const ids: string[] = []
+    for (let i = 0; i <= UNDO_KEEP; i++) ids.push((await applyBatch([{ entity: 'task', entityId: id, patch: { title: `T${i}` } }], { source: 'action' }))!.id)
+    expect(await db.assistantUndo.get(ids[0])).toBeUndefined()
+    for (const kept of ids.slice(1)) expect(await db.assistantUndo.get(kept)).toBeDefined()
+  } finally {
+    now.mockRestore()
+  }
 })
