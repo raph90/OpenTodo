@@ -33,10 +33,10 @@ export function changeText(change: number): string | null {
   return r === 0 ? null : `${r > 0 ? '+' : '−'}${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(Math.abs(r))}`
 }
 
-export function StatMark({ stat }: { stat: StatView['stat'] }) {
+export function StatMark({ stat, className = '' }: { stat: StatView['stat']; className?: string }) {
   const hue = stat.color ? hueFor(stat.color) : undefined
   return (
-    <span className={`flex w-5 shrink-0 justify-center ${hue ? 'text-hue-solid' : 'text-muted'}`} data-hue={hue}>
+    <span className={`flex w-5 shrink-0 justify-center ${hue ? 'text-hue-solid' : 'text-muted'} ${className}`} data-hue={hue}>
       <CatalogueIcon name={stat.icon} fallback={<Icon name="signal-high" size="sm" />} />
     </span>
   )
@@ -155,11 +155,12 @@ function StatRow(props: RowProps) {
       </label>
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
         className="flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
-        <StatMark stat={stat} />
-        {/* On a phone the band and change sit under the name, so the name keeps its room. */}
+        {/* A member without its own icon shows none on a phone: the default glyph says nothing, and the name needs the room (PR 167 review). */}
+        <StatMark stat={stat} className={path.length && !stat.icon ? 'max-sm:hidden' : ''} />
+        {/* On a phone the band and change sit under the name and wrap there, never into the score. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
           <span className="min-w-0 text-body font-medium text-default line-clamp-2 break-words sm:flex-1 sm:truncate">{stat.title}</span>
-          <span className="flex shrink-0 items-center gap-2 text-meta">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-meta sm:shrink-0 sm:flex-nowrap" data-stat-meta>
             <span className="text-muted" data-stat-band={s.band}>{s.band ? bandName(s.band) : t('No reading')}</span>
             {change && (
               <span className={`tabular-nums ${s.change > 0 ? 'text-success' : 'text-danger'}`} data-stat-change>
@@ -173,16 +174,17 @@ function StatRow(props: RowProps) {
       </button>
       {/* The score and chart stay together, ending at this level's inset (stats-member-indent); on a phone the chart is narrower. */}
       <span className={`ms-2 flex shrink-0 items-center ${sources && view.breakdown ? '' : 'pe-3'}`} data-stat-trail>
-        <span className="w-10 text-end text-body font-medium tabular-nums text-strong" data-stat-level>{s.level === null ? '—' : whole(s.level)}</span>
+        <span className="w-8 text-end text-body font-medium tabular-nums text-strong sm:w-10" data-stat-level>{s.level === null ? '—' : whole(s.level)}</span>
         {sources && view.breakdown && <button type="button" className="flex min-h-11 items-center gap-1 ps-1 pe-2 text-muted sm:px-2" aria-expanded={open}
           aria-label={t('What moved {name}', { name: stat.title })} onClick={() => toggle(!open)}>
-          <Sparkline values={s.spark} className="w-12 sm:w-16" /><Icon name="chevron-down" size="sm" />
+          {/* On a phone the chart alone is the button: its chevron's room goes to the name. */}
+          <Sparkline values={s.spark} className="w-12 sm:w-16" /><Icon name="chevron-down" size="sm" className="max-sm:hidden" />
         </button>}
       </span>
       </div>
       {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
       {/* Members sit in from both edges, so their score and chart read as a level below (stats-member-indent). */}
-      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-3 me-3 sm:ms-6 sm:me-6' : ''} data-stat-members={stat.id}>
+      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-2 me-2 sm:ms-6 sm:me-6' : ''} data-stat-members={stat.id}>
         {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]}
           foldColumn />)}
       </ul>}
