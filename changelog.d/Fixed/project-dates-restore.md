@@ -1,0 +1,1 @@
+- Restoring a trashed sub-project, or undoing its trash, is refused when its dates no longer fit inside its parent's.

@@ -118,3 +118,17 @@ it("a reversal refused for one project is left out of the graph the others are c
   const [l, s] = await Promise.all([db.projects.get(launch), db.projects.get(site)])
   expect([l!.deadline, s!.deadline]).toEqual(['2027-06-30', '2027-05-31'])
 })
+
+it("undoing the trash of a sub-project revives it only if its dates still fit its parent's (PR 166 review)", async () => {
+  const { apply } = await import('./undoActions')
+  const launch = await createProject({ name: 'Launch' })
+  const site = await createProject({ name: 'Site', parent_id: launch })
+  await setProjectDates(launch, { start: '', deadline: '2027-06-30' })
+  await setProjectDates(site, { start: '', deadline: '2027-05-31' })
+  const trash = await apply([{ entity: 'project', entityId: site, patch: { deleted_at: Date.now() } }], 'Trashed')
+  // With Site in the Trash, Launch can end in March.
+  await setProjectDates(launch, { deadline: '2027-03-31' })
+  const u = await undoBatch(trash.entry!.id)
+  expect(u.skipped).toEqual(['Site'])
+  expect((await db.projects.get(site))!.deleted_at).toBeTruthy()
+})

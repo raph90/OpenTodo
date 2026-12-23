@@ -795,16 +795,18 @@ function projectsAhead(batch: readonly Change[]): Map<string, Partial<Project>> 
 
 /**
  * The batch without the changes `problem` refuses: a reversal that would break the dates rule is skipped
- * and named. With `moves`, a restored parent is checked too (the row put back under its old parent, whose
+ * and named. With `moves`, a revival and a restored parent are checked too (the row put back under its old parent, whose
  * dates may have changed since: PR 166 review) and skipped with the dates; without it (the server's check,
  * which knows only the stored parent) a change that moves the project is left to the local check.
  */
 async function keepDatesRule(batch: Change[], back: NonNullable<AssistantUndo['redo']>['inverse'], skipped: string[],
   problem: (id: string, dates: ReturnType<typeof datesOf>) => Promise<string | null>, moves = false): Promise<Change[]> {
-  const fields = moves ? [...DATE_FIELDS, 'parent_id'] : DATE_FIELDS
+  // A revival (deleted_at back to null) keeps the row's dates, which must still fit (PR 166 review).
+  const fields = moves ? [...DATE_FIELDS, 'parent_id', 'deleted_at'] : DATE_FIELDS
   const kept: Change[] = []
   for (const c of batch) {
-    if (c.entity !== 'project' || !fields.some((f) => f in c.patch) || (!moves && 'parent_id' in c.patch)) { kept.push(c); continue }
+    const checked = DATE_FIELDS.some((f) => f in c.patch) || (moves && ('parent_id' in c.patch || c.patch.deleted_at === null))
+    if (c.entity !== 'project' || !checked || (!moves && 'parent_id' in c.patch)) { kept.push(c); continue }
     const row = await db.projects.get(c.entityId)
     const dates = datesOf({ ...row, ...c.patch } as { start_date?: string | null; deadline?: string | null })
     if (!row || !(await problem(c.entityId, dates))) { kept.push(c); continue }
