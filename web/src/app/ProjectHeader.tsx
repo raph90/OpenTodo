@@ -12,6 +12,7 @@ import { useShortcutScope } from './shortcuts'
 import { keysOf } from '../lib/shortcuts'
 import { t } from '../lib/i18n'
 import { inMaintenance } from '../lib/reviewCadence'
+import { datesClash, datesOf, datesText } from '../lib/projectDates'
 import { useLiveTasks, useOpenTaskCount } from '../lib/liveTasks'
 import { percentOf, projectProgressOf, shareOf, showsProgress } from '../lib/progress'
 import { useCompletedInPlacePref, useProjectViewMode, useShowCompletedPref } from '../lib/liveData'
@@ -137,6 +138,8 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
       onOpen={(id) => navigate({ view: 'project', id })} />
   )
 
+  const dates = datesText(datesOf(project))
+  const clash = datesClash(project, projects)
   // The lead line (header-diet): progress, the members' count, and the states that limit what can be done here.
   // The members themselves and the public links are behind Share, which says Public while a link is active.
   const meta = (
@@ -150,6 +153,11 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
       {membership && <span className="text-meta text-muted" data-project-members>{t('{n, plural, one {# member} other {# members}}', { n: membership.members.length })}</span>}
       {role === 'viewer' && <span role="note" className="rounded-chip bg-sunken px-1.5 py-0.5 text-meta text-muted">{t('Read-only')}</span>}
       {/* project-review-cadence: the shared status, inside the existing lead line. */}
+      {/* project-dates: the start and deadline, opening Dates… for those who may change them; dates outside the parent's (arrived by sync) are flagged. */}
+      {dates && (menu.editable
+        ? <button type="button" className="inline-flex min-h-6 items-center gap-1 rounded-control text-meta text-muted hover:text-default" onClick={menu.dates} data-project-dates><Icon name="calendar-range" size="xs" />{dates}</button>
+        : <span className="inline-flex items-center gap-1 text-meta text-muted" data-project-dates><Icon name="calendar-range" size="xs" />{dates}</span>)}
+      {clash && <span role="note" className="text-meta text-warning" data-project-dates-clash>{t('Outside its parent’s dates')}</span>}
       {inMaintenance(project) && <span role="note" data-project-maintenance className="inline-flex items-center gap-1 rounded-chip bg-sunken px-1.5 py-0.5 text-meta text-muted"><Icon name="wrench" size="xs" />{t('In maintenance')}</span>}
       {lead}
     </span>
@@ -160,7 +168,7 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
   // members and the public links open from Share in the project menu, and 44 px controls
   // there would make the bar grow when the membership arrives. A narrow header's own row
   // shows the same text as its lead line, whole or not at all (tablet-header-room).
-  const phoneMeta = projectLine({ percent, members: membership?.members.length, viewer: role === 'viewer', maintenance: inMaintenance(project), isPublic })
+  const phoneMeta = projectLine({ percent, members: membership?.members.length, viewer: role === 'viewer', maintenance: inMaintenance(project), isPublic, dates, clash })
 
   return (
     <>

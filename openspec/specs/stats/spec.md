@@ -549,10 +549,25 @@ An effort stat's menu SHALL offer Set level, which takes a level from 0 to 100 a
 - **WHEN** the owner types 120
 - **THEN** nothing is saved and the dialog asks for a level from 0 to 100
 
+### Requirement: Stats radar
+With three or more core stats, the Stats tab SHALL show a radar above the list: one spoke per core stat in the list's order, clockwise from the top, its current score drawn out along the spoke from 0 at the centre to 100 at the edge (scores above 100 at the edge, no reading at the centre), with rings at 33, 66 and 100. It SHALL draw at most 12 spokes and say how many more stats are in the list. A composite stat's page SHALL show the same radar of its parts, in the order of its Made of list, when it has three or more. Each spoke and its point SHALL be coloured by that stat's score: green at 100 and over, amber at 66, red at 33 and below, mixed between. Each spoke SHALL show only its score, so nothing covers the plot; a legend under the radar SHALL list each stat with its colour, name and score, each entry opening that stat. Each way in SHALL be named for assistive technology with both name and score. A composite's radar SHALL take the same parts as its Made of list, a part without a reading at the centre. Fewer than three stats SHALL draw no radar.
+
+#### Scenario: Three core stats
+- **WHEN** Sleep scores 90, Food 50 and Focus 20
+- **THEN** the Stats tab shows a radar with three spokes, Focus's red and Sleep's mostly green, and choosing Food opens Food's page
+
+#### Scenario: A composite's parts
+- **WHEN** Health is made of Sleep, Food and Moves
+- **THEN** Health's page shows a radar of those three, in the Made of order
+
+#### Scenario: Too few
+- **WHEN** there are two stats
+- **THEN** no radar is shown
+
 ### Requirement: Members sit a level in on the Stats tab
 On the Stats tab, an unfolded composite's members SHALL sit in from both edges of the list, by the same amount at each of the first three levels, so a member's score and chart are visibly under its composite's and not aligned with them.
 
-Every row SHALL keep to one line at every width: the tick, icon, name and band on the left, the score, sparkline and breakdown chevron on the right, never wrapped under the name. On a phone the name MAY take two lines, the sparkline SHALL be narrower, and the arrow after the name SHALL be hidden, the whole name still opening the stat. In a list where any stat has members, and in every list of members, a row without members SHALL keep an empty fold column, so the ticks of one list line up and a member starts right of its composite.
+Every row SHALL keep to one line at every width: the tick, icon, name and band on the left, the score, sparkline and breakdown chevron on the right, never wrapped under the name. On a phone the name MAY take two lines and the band and change MAY wrap under it, never into the score; the sparkline SHALL be narrower, and the arrow after the name, the breakdown's chevron and a member's default icon SHALL be hidden, the whole name still opening the stat and the sparkline still opening the breakdown. On a 320 px phone a member three levels deep SHALL keep room for its name. In a list where any stat has members, and in every list of members, a row without members SHALL keep an empty fold column, so the ticks of one list line up and a member starts right of its composite.
 
 #### Scenario: Unfolded composite
 - **WHEN** the owner unfolds Health on the Stats tab

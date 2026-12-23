@@ -10,6 +10,9 @@ import { activityRestore } from './habitAmounts'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withSlotLock } from './slotLock'
+import { withProjectDatesLock } from './projectDatesLock'
+import { datesOf, storedProblem } from './projectDatesRule'
+import { hiddenProblem } from './projectDatesRemote'
 import { withTallyLock } from './tallyLock'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
@@ -17,7 +20,7 @@ import { holdScheduled, inboxShown, noteMoved } from './inboxHold'
 import { defaultReminderChanges } from './defaultReminder'
 import { withSectorClears } from './sectorWrites'
 import type { ProposedChange } from './assistantTypes'
-import type { Entity } from './types'
+import type { Entity, Project } from './types'
 import { occurrenceId, uuid } from './ids'
 import { hlcSeed } from './hlc'
 
@@ -679,6 +682,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const [series, record] = await db.tasks.bulkGet([t.series_id, day])
       if (series) revive.patch.activity_restore = activityRestore(series, record, batch)
     }
+    // Dates put back keep the rule against relatives only the server holds: asked before the transaction, which no network call may sit in (PR 166 review).
+    batch = await keepDatesRule(batch, back, skipped, hiddenProblem)
     // Checked again in the transaction that writes it: a field a sync changed since its check (a newer
     // note, a newer order) keeps that value, and is named as skipped.
     const fresh = new Map<string, FieldClock>()
@@ -701,6 +706,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         for (const f of Object.keys(patch)) hlcSeed(row?._clock?.[f]?.ts ?? 0)
         if (Object.keys(patch).length) kept.push({ ...c, patch })
       }
+      // And against what is stored now, in the transaction that writes it, so a sync cannot change a relative between check and write.
+      kept.splice(0, kept.length, ...await keepDatesRuleAhead(kept, back, skipped))
       if (kept.length) await mutateMany(kept, assistant ? { origin: 'assistant', restore: true } : { restore: true })
       back = back.filter((b) => Object.keys(b.patch).length > 0)
       // The clocks this reversal wrote, read before the transaction ends: a sync just after it is never
@@ -751,7 +758,9 @@ function serialize<T>(fn: () => Promise<T>): Promise<T> {
   // it takes the slot lock first, so an add that read the list cannot write it back over
   // the reversal (fork: slot-dialog). Logs and slot edits never wait on this queue, and no
   // slot edit takes the tally lock, so the locks are always taken in this order: slot, tally.
-  const locked = () => withSlotLock(() => withTallyLock(fn))
+  // It may write a project's dates: it takes the project-dates lock last, so a save cannot pass the
+  // rule between this reversal's check and its write (PR 159 review). A save takes no other lock.
+  const locked = () => withSlotLock(() => withTallyLock(() => withProjectDatesLock(fn)))
   const run = chain.then(locked, locked)
   chain = run.catch(() => undefined)
   return run
@@ -760,6 +769,52 @@ function serialize<T>(fn: () => Promise<T>): Promise<T> {
 resettable('undo', () => {
   chain = Promise.resolve()
 })
+
+const DATE_FIELDS = ['start_date', 'deadline']
+
+/**
+ * keepDatesRule against the graph the batch will leave, again until nothing more is refused: a refused
+ * change leaves the graph the others were checked against (PR 166 review).
+ */
+async function keepDatesRuleAhead(batch: Change[], back: NonNullable<AssistantUndo['redo']>['inverse'], skipped: string[]): Promise<Change[]> {
+  let kept = batch
+  for (let before = -1; before !== skipped.length;) {
+    before = skipped.length
+    const ahead = projectsAhead(kept)
+    kept = await keepDatesRule(kept, back, skipped, (id, dates) => storedProblem(id, dates, ahead), true)
+  }
+  return kept
+}
+
+/** The project fields a batch is about to write, by project: the graph a reversal's dates are checked against. */
+function projectsAhead(batch: readonly Change[]): Map<string, Partial<Project>> {
+  const out = new Map<string, Partial<Project>>()
+  for (const c of batch) if (c.entity === 'project') out.set(c.entityId, { ...out.get(c.entityId), ...(c.patch as Partial<Project>) })
+  return out
+}
+
+/**
+ * The batch without the changes `problem` refuses: a reversal that would break the dates rule is skipped
+ * and named. With `moves`, a restored parent is checked too (the row put back under its old parent, whose
+ * dates may have changed since: PR 166 review) and skipped with the dates; without it (the server's check,
+ * which knows only the stored parent) a change that moves the project is left to the local check.
+ */
+async function keepDatesRule(batch: Change[], back: NonNullable<AssistantUndo['redo']>['inverse'], skipped: string[],
+  problem: (id: string, dates: ReturnType<typeof datesOf>) => Promise<string | null>, moves = false): Promise<Change[]> {
+  const fields = moves ? [...DATE_FIELDS, 'parent_id'] : DATE_FIELDS
+  const kept: Change[] = []
+  for (const c of batch) {
+    if (c.entity !== 'project' || !fields.some((f) => f in c.patch) || (!moves && 'parent_id' in c.patch)) { kept.push(c); continue }
+    const row = await db.projects.get(c.entityId)
+    const dates = datesOf({ ...row, ...c.patch } as { start_date?: string | null; deadline?: string | null })
+    if (!row || !(await problem(c.entityId, dates))) { kept.push(c); continue }
+    skipped.push(row.name)
+    for (const b of back) if (b.entity === 'project' && b.entityId === c.entityId) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !fields.includes(f)))
+    const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !fields.includes(f)))
+    if (Object.keys(patch).length) kept.push({ ...c, patch })
+  }
+  return kept
+}
 
 /**
  * Undoes one batch as one new batch: previous values come back, created entities go to

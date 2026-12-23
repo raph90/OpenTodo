@@ -1,0 +1,1 @@
+- **Stats radar.** The Stats tab shows a radar of your core stats, and a composite's page one of its parts, each spoke coloured from green at 100 to red at 33.

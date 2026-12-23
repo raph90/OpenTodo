@@ -366,7 +366,8 @@ describe('a sub-project open in place', () => {
       const v = await render(<TaskListView route={{ view: 'project', id: p.home }} />)
       await waitFor(() => v.container.textContent!.includes('Paint'), mode)
       expect(v.container.querySelector('[data-sub-project-toggle]')).toBeNull()
-      if (mode === 'timeline') expect(v.container.querySelector(`[data-sub-project-row="${p.garden}"]`)).not.toBeNull()
+      // On the timeline the sub-project is a row of its own, a bar (project-roadmap), in place of the plain list.
+      if (mode === 'timeline') expect(v.container.querySelector(`[data-timeline-row="${p.garden}"]`)).not.toBeNull()
       await v.unmount()
     }
   })

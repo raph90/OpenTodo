@@ -63,7 +63,7 @@ export function moveTargets(project: Project, projects: Project[]): MoveTarget[]
  * Archive, then Delete project last. "Pin to sidebar" (sidebar-favourites) is offered to
  * every role: it changes the user's own preferences, never the project.
  */
-export function projectMenuGroups(project: Project, o: { role: ProjectRole; shared: boolean; targets: MoveTarget[]; subCount: number; shownSubs?: number; openTasks?: number; pinned?: boolean; workspaces?: { id: string; name: string }[]; mode?: MethodMode; reviewEvery?: string; billing?: boolean; moves?: ActionItem[]; groups?: ActionGroup[] }, a: { rename: () => unknown; duplicate?: () => unknown; saveTemplate?: () => unknown; fields?: () => unknown; desk?: () => unknown; pin?: () => unknown; left?: () => unknown }): ActionGroup[] {
+export function projectMenuGroups(project: Project, o: { role: ProjectRole; shared: boolean; targets: MoveTarget[]; subCount: number; shownSubs?: number; openTasks?: number; pinned?: boolean; workspaces?: { id: string; name: string }[]; mode?: MethodMode; reviewEvery?: string; billing?: boolean; moves?: ActionItem[]; groups?: ActionGroup[] }, a: { rename: () => unknown; dates?: () => unknown; duplicate?: () => unknown; saveTemplate?: () => unknown; fields?: () => unknown; desk?: () => unknown; pin?: () => unknown; left?: () => unknown }): ActionGroup[] {
   const { role, targets, subCount, openTasks } = o
   const editable = canEditProject(role)
   // After an archive or delete: the caller's step (the Inbox for the page of the project), else the Inbox.
@@ -102,6 +102,8 @@ export function projectMenuGroups(project: Project, o: { role: ProjectRole; shar
   const maintenance = o.mode && editable ? maintenanceItem(project, { mode: o.mode, canEdit: true }) : null
   const nextAction = o.mode && editable ? nextActionItem(project, { mode: o.mode, canEdit: true }) : null
   const settings: ActionItem[] = [
+    // "Dates…" (project-dates): the start date and deadline, for those who may change the project.
+    ...(a.dates && editable ? [{ kind: 'action' as const, id: 'dates', label: t('Dates…'), icon: 'calendar-range' as const, onSelect: a.dates }] : []),
     // Custom fields (custom-fields): whoever edits the project's tasks manages its fields; viewers do not.
     ...(a.fields && canEditTasks(role) ? [{ kind: 'action' as const, id: 'fields', label: t('Fields…'), icon: 'list' as const, shortcut: keysOf('project.fields'), onSelect: a.fields }] : []),
     // "Desk…" (desk-forms D7): the owner and admins turn desk mode on; on a desk every role sees its forms.

@@ -157,6 +157,7 @@ func (s *Server) registerFeatureRoutes(mux *routes) {
 	s.registerRuleRoutes(mux)
 	// Comments and activity (OpenSpec `comments-and-activity`).
 	s.registerCommentRoutes(mux)
+	s.registerProjectDatesRoutes(mux)
 	s.registerTimeEntryRoutes(mux)
 	// Occurrences of a recurring task for integrations (OpenSpec change series-occurrences).
 	s.registerOccurrenceRoutes(mux)

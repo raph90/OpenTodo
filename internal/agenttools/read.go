@@ -155,6 +155,8 @@ type projectOut struct {
 	// NoNextAction marks a project that needs no next action (loop-next-structure):
 	// never stalled or without a next action.
 	NoNextAction bool    `json:"no_next_action"`
+	StartDate    *string `json:"start_date"`
+	Deadline     *string `json:"deadline"`
 	ParentID     *string `json:"parent_id,omitempty"`
 	Shared       bool    `json:"shared"`
 	Role         string  `json:"role,omitempty"`
@@ -194,7 +196,7 @@ func (snap *snapshot) openCounts() map[string]int {
 func (snap *snapshot) renderProject(p opsync.Entity, counts map[string]int) projectOut {
 	id := str(p, "id")
 	out := projectOut{ID: id, Untrusted: projectText{Name: str(p, "name"), Description: str(p, "description")}, Color: str(p, "color"),
-		Archived: p.Bool("archived"), FlowMode: flow.ProjectFlow(str(p, "flow_mode")), Status: statusOf(str(p, "status")), Reusable: p.Bool("reusable"), Aisles: p.Bool("reusable") && p.Bool("aisles"), NoNextAction: p.Bool("no_next_action"), ParentID: strPtr(p, "parent_id"), OpenCount: counts[id], Fields: snap.renderFields(id),
+		Archived: p.Bool("archived"), FlowMode: flow.ProjectFlow(str(p, "flow_mode")), Status: statusOf(str(p, "status")), Reusable: p.Bool("reusable"), Aisles: p.Bool("reusable") && p.Bool("aisles"), NoNextAction: p.Bool("no_next_action"), StartDate: strPtr(p, "start_date"), Deadline: strPtr(p, "deadline"), ParentID: strPtr(p, "parent_id"), OpenCount: counts[id], Fields: snap.renderFields(id),
 		Encrypted: e2ee.IsCiphertext(rawStr(p, "name")) || e2ee.IsCiphertext(rawStr(p, "description"))}
 	if acc, ok := snap.shared[id]; ok {
 		out.Shared, out.Role = true, acc.Role

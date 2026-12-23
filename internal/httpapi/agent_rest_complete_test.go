@@ -91,6 +91,20 @@ func TestAgentRestProjectsSectionsLabels(t *testing.T) {
 	if st != 200 || out["parent_id"] != nil || out["icon"] != nil {
 		t.Fatalf("clear parent and icon: %d %v", st, out)
 	}
+	// Dates through an agent token (project-dates): set, refused outside the
+	// parent's, cleared with null.
+	st, out = agentDo(t, c, secret, "PATCH", "/api/v1/projects/"+p, map[string]any{"start_date": "2027-01-01", "deadline": "2027-03-31"})
+	if st != 200 || out["start_date"] != "2027-01-01" || out["deadline"] != "2027-03-31" {
+		t.Fatalf("dates: %d %v", st, out)
+	}
+	st, out = agentDo(t, c, secret, "POST", "/api/v1/projects", map[string]any{"name": "Late phase", "parent_id": p, "deadline": "2027-05-01"})
+	if st != 400 {
+		t.Fatalf("child past the parent's deadline: %d %v", st, out)
+	}
+	st, out = agentDo(t, c, secret, "PATCH", "/api/v1/projects/"+p, map[string]any{"start_date": nil, "deadline": nil})
+	if st != 200 || out["start_date"] != nil || out["deadline"] != nil {
+		t.Fatalf("clear dates: %d %v", st, out)
+	}
 	// Archive on its own, with the sub-project.
 	st, out = agentDo(t, c, secret, "PATCH", "/api/v1/projects/"+p, map[string]any{"archived": true, "name": "Old"})
 	if st != 400 || errCode(out) != "invalid_input" {

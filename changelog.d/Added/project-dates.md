@@ -1,0 +1,1 @@
+- Projects have an optional start date and deadline (**Dates…** in the project menu, REST and MCP); a sub-project's dates must sit inside its parent's.

@@ -72,6 +72,51 @@ describe('project header', () => {
     await r.unmount()
   })
 
+  it('the Dates dialog follows the project when the header moves to another with it open (project-dates)', async () => {
+    const a = { ...p('a', 'Alpha'), deadline: '2027-03-31' }
+    const b = { ...p('b', 'Beta'), deadline: '2027-09-30' }
+    await db.projects.bulkPut([a, b])
+    const r = await render(<ProjectHeader project={a} />)
+    await waitFor(() => !!r.container.querySelector('button[data-project-dates]'), 'the dates')
+    await click(r.container.querySelector<HTMLElement>('button[data-project-dates]')!)
+    await waitFor(() => !!document.querySelector('[data-project-dates-form]'), 'the dialog')
+    await r.rerender(<ProjectHeader project={b} />)
+    await waitFor(() => document.querySelector<HTMLInputElement>('[data-project-deadline]')?.value !== '2027-03-31', 'the new project')
+    expect(document.querySelector<HTMLInputElement>('[data-project-deadline]')?.value ?? '2027-09-30').toBe('2027-09-30')
+    await r.unmount()
+  })
+
+  it('shows the dates in the lead line; Dates… refuses dates that leave out a sub-project and saves allowed ones (project-dates)', async () => {
+    const launch = { ...p('launch', 'Launch'), start_date: '2027-01-01', deadline: '2027-03-31' }
+    await db.projects.bulkPut([launch, { ...p('site', 'Site'), parent_id: 'launch', start_date: '2027-01-10', deadline: '2027-02-28' }])
+    const r = await render(<ProjectHeader project={launch} />)
+    await waitFor(() => !!r.container.querySelector('button[data-project-dates]'), 'the dates')
+    expect(r.container.querySelector('[data-project-dates]')!.textContent).toMatch(/Jan.*Mar/)
+    await click(r.container.querySelector<HTMLElement>('button[data-project-dates]')!)
+    await waitFor(() => !!document.querySelector('[data-project-dates-form]'), 'the dialog')
+    const deadline = document.querySelector<HTMLInputElement>('[data-project-deadline]')!
+    expect(deadline.value).toBe('2027-03-31')
+    await type(deadline, '2027-02-01')
+    await click(document.querySelector<HTMLElement>('[data-project-dates-save]')!)
+    await waitFor(() => !!document.querySelector('[data-project-dates-form]')?.textContent?.includes('Site'), 'the refusal')
+    expect((await db.projects.get('launch'))!.deadline).toBe('2027-03-31')
+    await type(document.querySelector<HTMLInputElement>('[data-project-deadline]')!, '2027-02-28')
+    await click(document.querySelector<HTMLElement>('[data-project-dates-save]')!)
+    await waitFor(() => !document.querySelector('[data-project-dates-form]'), 'saved and closed')
+    expect((await db.projects.get('launch'))!.deadline).toBe('2027-02-28')
+    await r.unmount()
+  })
+
+  it('flags a sub-project whose synced dates fall outside its parent’s (project-dates)', async () => {
+    await db.projects.put({ ...p('launch', 'Launch'), start_date: '2027-01-01', deadline: '2027-03-31' })
+    const site = { ...p('site', 'Site'), parent_id: 'launch', deadline: '2027-05-01' }
+    await db.projects.put(site)
+    const r = await render(<ProjectHeader project={site} />)
+    await waitFor(() => !!r.container.querySelector('[data-project-dates-clash]'), 'the flag')
+    expect(r.container.querySelector('[data-project-dates-clash]')!.textContent).toBe('Outside its parent’s dates')
+    await r.unmount()
+  })
+
   it('reads "In maintenance" in the lead line while the project is in maintenance (project-review-cadence)', async () => {
     const r = await render(<ProjectHeader project={{ ...p('home', 'Home'), status: 'maintenance' }} />)
     await waitFor(() => !!r.container.querySelector('[data-project-maintenance]'), 'the maintenance note')

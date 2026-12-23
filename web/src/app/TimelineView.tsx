@@ -5,19 +5,20 @@
 // axis, the bars and the date edits, each one batch of ordinary field ops.
 // physical-file: a time axis drawn from computed left offsets, kept left to right in a dir="ltr" box (arabic-rtl D8).
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, DESKTOP_HEADER_QUERY, Icon, IconButton, ReadAs, useMediaQuery } from '../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, IconButton, ReadAs, Tooltip, useMediaQuery } from '../ui'
 import { addDaysISO, daysBetweenISO, formatDate, viewedTask, formatDateRange, monthName } from '../lib/dates'
 import { isBlocked } from '../lib/dependencies'
 import { getTask } from '../lib/localData'
 import { beginDrag, dropTargetAt, edgeStep } from '../lib/dnd'
 import { calendarEditUndoable } from '../lib/undoActions'
 import { calendarEditWithUndo } from './undoable'
+import { showUndoToast } from './bulk/toastStore'
 import { axis, dayOffset, edges, shiftDates, spanOf, touchGrab, type Span, type Zoom } from '../lib/timeline'
 import type { Label, Project, Section, Task } from '../lib/types'
 import { requestQuickAddSheet } from './QuickAddSheet'
 import { SectionQuickAdd } from './Sections'
 import { useDateTimeFormat } from './DateTimePrefsProvider'
-import { useShortcutScope } from './shortcuts'
+import { isActivationTarget, useShortcutScope } from './shortcuts'
 import { t } from '../lib/i18n'
 import { act, reportActionError } from './actionError'
 import { useTimelineZoom } from './timelineZoom'
@@ -48,7 +49,27 @@ export interface TimelineGroup {
   heading: string | null
   /** A project's section group (`section:<id>`, "No section" without one): its heading offers "+". */
   section?: Section | null
-  rows: { task: Task; depth: number }[]
+  /** `flag`: why the row is marked (project-dates: a sub-project outside its parent's dates, as sync kept it). */
+  rows: { task: Task; depth: number; flag?: string }[]
+  /** What the rows are, for the heading's count: tasks unless said (project-dates: a project's sub-projects). */
+  unit?: 'projects'
+  /** A range drawn behind every row (project-dates: the parent's dates); a missing end runs to the axis' edge. */
+  band?: { from: string | null; to: string | null }
+  /** Undated rows stay where they are, at their depth, not under Unscheduled: a tree of projects keeps its order (projects-timeline). */
+  keepUndated?: boolean
+}
+
+/**
+ * Rows the timeline does not write as tasks (project-dates: a project's sub-projects, shaped as
+ * tasks with a start and a deadline): their date edits go here instead, and may refuse with an error.
+ */
+export interface TimelineEditor {
+  owns: (id: string) => boolean
+  /** Whether this row's dates may change: its own permission, not the list's. */
+  canEdit: (id: string) => boolean
+  read: (id: string) => Promise<Task | undefined>
+  /** One step of undo history: a drag offers its Undo, as a task's does. */
+  write: (id: string, patch: Partial<Pick<Task, 'due' | 'start' | 'deadline'>>) => Promise<{ entry: { id: string } | null; label: string }>
 }
 
 /** What a section heading's "+" adds into (timeline-add-task): the project and the quick add's pickers. */
@@ -61,6 +82,7 @@ export interface TimelineAdd {
 interface Line {
   task: Task
   depth: number
+  flag?: string
   span: Span | null
   /** Task rows and group bars drawn above this line, for the arrows. */
   rowsAbove: number
@@ -122,7 +144,7 @@ function edgeScrollX(grid: () => HTMLElement | null, inset: () => number): { at:
   }
 }
 
-export function TimelineView({ groups, today, zone, editable, selectedId, onSelect, onOpen, byId, hue, add }: {
+export function TimelineView({ groups, today, zone, editable, selectedId, onSelect, onOpen, byId, hue, add, editor }: {
   groups: readonly TimelineGroup[]
   today: string
   zone?: string
@@ -136,6 +158,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   hue?: string
   /** Set when the user may add tasks: each section heading gets the list's "+" (timeline-add-task). */
   add?: TimelineAdd
+  editor?: TimelineEditor
 }) {
   const { resolved } = useDateTimeFormat()
   const zoom = useTimelineZoom()
@@ -162,19 +185,19 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const { sections, unscheduled, lines } = useMemo(() => {
     let rowsAbove = 0, headsAbove = 0
     const all: Line[] = []
-    const sections: { key: string; heading: string | null; section?: Section | null; lines: Line[] }[] = []
+    const sections: { key: string; heading: string | null; section?: Section | null; unit?: 'projects'; lines: Line[] }[] = []
     const later: Line[] = []
     for (const g of groups) {
       const mine: Line[] = []
       if (g.heading) headsAbove++
       for (const r of g.rows) {
         const span = spanOf(r.task, today, zone)
-        if (!span) { later.push({ task: r.task, depth: 0, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
-        const line = { task: r.task, depth: r.depth, span, rowsAbove: rowsAbove++, headsAbove }
+        if (!span && !g.keepUndated) { later.push({ task: r.task, depth: 0, flag: r.flag, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
+        const line = { task: r.task, depth: r.depth, flag: r.flag, span, rowsAbove: rowsAbove++, headsAbove }
         mine.push(line)
         all.push(line)
       }
-      if (mine.length) sections.push({ key: g.key, heading: g.heading, section: g.section, lines: mine })
+      if (mine.length) sections.push({ key: g.key, heading: g.heading, section: g.section, unit: g.unit, lines: mine })
       else if (g.heading) headsAbove--
     }
     if (later.length) headsAbove++
@@ -185,9 +208,8 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const arrows = useMemo(() => edges(lines.filter((l) => l.span).map((l) => l.task))
     .map((e) => ({ ...e, a: lineOf.get(e.from)!, b: lineOf.get(e.to)! })), [lines, lineOf])
   const headCount = sections.filter((s) => s.heading).length + (unscheduled.length ? 1 : 0)
-  const rowCount = lines.length + headCount
-  const scheduled = lines.length - unscheduled.length
-  /** The middle of a line's bar, from the top of the rows. */
+  const rowsHeight = headCount * ROW_PX + lines.reduce((h, l) => h + (l.span ? rowPx : laterPx), 0) // undated rows are laterPx, wherever they sit
+  /** The middle of a line's bar, from the top of the rows (only rows with a bar have arrows, and keepUndated rows have none). */
   const barY = (l: Line) => l.headsAbove * ROW_PX + l.rowsAbove * rowPx + mid
 
   // The day the range is on stays in view: today at first, then where Earlier, Later or their keys moved it (it went back to today each time, so they seemed to do nothing).
@@ -205,32 +227,36 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   }, [ax.from, px, today])
 
   const write = useCallback((id: string, patch: Partial<Task>) => {
-    if (Object.keys(patch).length) act(calendarEditWithUndo(id, patch))
-  }, [])
+    if (!Object.keys(patch).length) return
+    act(editor?.owns(id) ? editor.write(id, patch).then((r) => { if (r.entry) showUndoToast(r.label, r.entry.id) }) : calendarEditWithUndo(id, patch))
+  }, [editor])
   // Keyboard edits run one after another on the freshest row, so three quick
   // presses move a task three days even before the view has re-rendered.
   const queue = useRef<Promise<void>>(Promise.resolve())
   const edit = useCallback((id: string, fn: (tk: Task) => Partial<Task> | null) => {
     queue.current = queue.current.then(async () => {
-      const item = await getTask(id)
+      const own = editor?.owns(id)
+      const item = own ? await editor!.read(id) : await getTask(id)
       if (!item || item.deleted_at) return
       const patch = fn(item)
+      if (!patch || !Object.keys(patch).length) return
       // One step of undo history, no toast, as for the other single keyboard edits (undo-calendar-moves).
-      if (patch && Object.keys(patch).length) await calendarEditUndoable(id, patch)
+      await (own ? editor!.write(id, patch) : calendarEditUndoable(id, patch))
     }).catch(reportActionError)
-  }, [])
+  }, [editor])
 
   // Keyboard date moves on the selected row, as the `timeline` scope of the
   // shortcut registry (keyboard-shortcuts "One shortcut registry with scopes"):
   // it sits above the list's, so here the arrows move dates instead of folding
   // subtasks, and [ ] t move the range instead of the sidebar. Without a selected
   // bar the arrows fall through to the list.
+  const editableRow = (id: string) => (editor?.owns(id) ? editor.canEdit(id) : editable) // a sub-project's own role, else the list's
   const rangeStep = zoom === 'week' ? 28 : 7
   const selectedLine = selectedId ? lineOf.get(selectedId) : undefined
   const dateKey = (fn: (task: Task, dir: number) => Partial<Task> | null, needsSpan = false) => (e: KeyboardEvent) => {
     if (!selectedLine) return false
     // A read-only project or an undated row: the key is the timeline's but changes nothing.
-    if (!editable || (needsSpan && !selectedLine.span)) return
+    if (!editableRow(selectedLine.task.id) || (needsSpan && !selectedLine.span)) return
     const dir = e.key === 'ArrowLeft' ? -1 : 1
     edit(selectedLine.task.id, (task) => fn(task, dir))
   }
@@ -240,11 +266,12 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     'timeline.today': () => setAnchor(today),
     'timeline.shift': dateKey((task, dir) => shiftDates(task, dir, zone), true),
     'timeline.deadline': dateKey((task, dir) => { const deadline = deadlineStep(task, dir, zone); return deadline ? { deadline } : null }),
+    ...roadmapKeys(editor, [...sections.flatMap((x) => x.lines), ...unscheduled].map((l) => l.task.id), selectedId, onSelect, onOpen),
   })
 
   /** Drag a bar (shift), one of its edges (start / deadline), or an unscheduled row (due). */
   const startDrag = (e: React.PointerEvent, task: Task, kind: 'move' | 'start' | 'end' | 'place') => {
-    if (!editable || e.button !== 0) return
+    if (!editableRow(task.id) || e.button !== 0) return
     e.stopPropagation()
     const grab = dayAt(e.clientX)
     const edge = edgeScrollX(() => scroller.current, () => axisRef.current?.offsetLeft ?? 0)
@@ -274,13 +301,13 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     const title = l.task.title || t('Untitled')
     const name = {
       type: 'button' as const, tabIndex: -1,
-      'aria-label': blockers.length ? t('{title}, waits for {blockers}', { title, blockers: blockers.join(', ') }) : title,
+      'aria-label': [blockers.length ? t('{title}, waits for {blockers}', { title, blockers: blockers.join(', ') }) : title, l.flag].filter(Boolean).join(', '),
       // A tap opens the task, as a row of the list does; with a mouse a click selects and a double click opens.
       onClick: () => (coarse ? onOpen : onSelect)(l.task.id), onDoubleClick: () => onOpen(l.task.id),
     }
     const place = !l.span ? (e: React.PointerEvent) => startDrag(e, l.task, 'place') : undefined
     const row = { role: 'row', 'aria-selected': selected, 'data-timeline-row': l.task.id, 'data-blocked': blocked || undefined }
-    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{title}</>
+    const text = <>{blocked && <Icon name="lock" size="xs" className="me-1 inline" />}{l.flag && <Tooltip label={l.flag}><span data-row-flag aria-hidden className="me-1 inline text-danger"><Icon name="circle-alert" size="xs" className="inline" /></span></Tooltip>}{title}</>
     if (stacked) {
       // The whole row is the name's button, under the bar; the name's text stays at the
       // grid's left edge while the days scroll, and covers the today line where they meet.
@@ -294,7 +321,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
               style={{ marginLeft: indent, marginTop: l.span ? 4 : (height - 20) / 2, maxWidth: `calc(100cqw - ${indent}px)` }}>{text}</span>
           </div>
           <div role="gridcell" className="pointer-events-none absolute bottom-0 inset-s-0" style={{ width, height: ROW_PX }}>
-            {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} />}
+            {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} editable={editableRow(l.task.id)} />}
           </div>
         </div>
       )
@@ -306,7 +333,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
           <button data-drag-id="timeline-unscheduled" {...name} className={`min-w-0 flex-1 truncate text-start text-body ${blocked ? 'text-muted' : 'text-default'}`} onPointerDown={place}>{text}</button>
         </div>
         <div role="gridcell" className="relative shrink-0" style={{ width, marginTop: (rowPx - ROW_PX) / 2 }}>
-          {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} />}
+          {l.span && <TimelineBar task={l.task} s={l.span} selected={selected} {...barProps} editable={editableRow(l.task.id)} />}
         </div>
       </div>
     )
@@ -314,11 +341,11 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
 
   // A section heading is the list's group bar (D5): sentence case, the name and its number of rows,
   // and a section's "+" as in the list: a quick add under it on a desktop, the add sheet on a phone (timeline-add-task).
-  const heading = (key: string, text: string, count: number, section?: Section | null) => (
+  const heading = (key: string, text: string, count: number, section?: Section | null, unit?: 'projects') => (
     <div key={`h:${key}`} role="row" data-timeline-group={key} className="flex border-b border-default bg-raised" style={{ height: ROW_PX }}>
       <div role="rowheader" className={`sticky inset-s-0 z-raised flex shrink-0 items-center gap-1.5 bg-raised px-2 ${stacked ? 'max-w-[100cqw]' : 'w-[40vw] max-w-64 border-e border-default sm:w-64'}`}>
         <span className="min-w-0 truncate text-meta font-medium text-default">{text}</span>
-        <span className="text-meta tabular-nums text-faint" data-group-count><ReadAs label={t('{n, plural, one {# open task} other {# open tasks}}', { n: count })}>{count}</ReadAs></span>
+        <span className="text-meta tabular-nums text-faint" data-group-count><ReadAs label={unit === 'projects' ? t('{n, plural, one {# sub-project} other {# sub-projects}}', { n: count }) : t('{n, plural, one {# open task} other {# open tasks}}', { n: count })}>{count}</ReadAs></span>
         {add && key.startsWith('section:') && (
           <IconButton icon="plus" size="sm" className="ms-auto" label={t('Add a task to {title}', { title: text })} data-timeline-add={key} onClick={(e) => {
             if (stacked && requestQuickAddSheet({ projectId: add.project.id, sectionId: section?.id ?? null, sectionName: text, trigger: e.currentTarget })) return
@@ -344,7 +371,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const headerRows = 1
   return (
     <div data-timeline dir="ltr" className="relative min-w-0">
-      <div ref={scroller} role="grid" aria-label={t('Project timeline')} aria-rowcount={rowCount + headerRows} tabIndex={0} data-scroll-x
+      <div ref={scroller} role="grid" aria-label={t('Project timeline')} aria-rowcount={lines.length + headCount + headerRows} tabIndex={0} data-scroll-x
         className="@container relative max-w-full overflow-x-auto rounded-card border border-default outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus">
         <div className="relative" style={{ width: `calc(${names} + ${width}px)` }}>
           {/* Axis */}
@@ -354,6 +381,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
               <AxisColumns columns={ax.columns} zoom={zoom} px={px} from={ax.from} today={today} />
             </div>
           </div>
+          <ParentBand band={groups.find((g) => g.band)?.band} x={x} px={px} width={width} top={axisPx} left={names} />
           {/* Day columns: the drop targets, under the rows. */}
           <div className="pointer-events-auto absolute bottom-0 flex" style={{ top: axisPx, left: names, width }} aria-hidden>
             {days.map((d) => (
@@ -362,7 +390,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
           </div>
           {/* Rows */}
           <div className={`relative ${dragging ? 'pointer-events-none' : ''}`}>
-            {sections.map((s) => [s.heading ? heading(s.key, s.heading, s.lines.length, s.section) : null, addRow(s), ...s.lines.map(label)])}
+            {sections.map((s) => [s.heading ? heading(s.key, s.heading, s.lines.length, s.section, s.unit) : null, addRow(s), ...s.lines.map(label)])}
             {unscheduled.length > 0 && [heading('unscheduled', t('Unscheduled'), unscheduled.length), ...unscheduled.map(label)]}
             {lines.length === 0 && <p className="px-3 py-6 text-meta text-faint">{t('No open tasks in this project.')}</p>}
           </div>
@@ -371,7 +399,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
             <div data-today-line className="pointer-events-none absolute bottom-0 z-raised w-0.5 -translate-x-1/2 bg-accent" style={{ top: axisPx, left: `calc(${names} + ${(dayOffset(ax.from, today) + 0.5) * px}px)` }} />
           )}
           {arrows.length > 0 && !addingTo && (
-            <TimelineArrows top={axisPx} left={names} width={width} height={headCount * ROW_PX + scheduled * rowPx + unscheduled.length * laterPx}
+            <TimelineArrows top={axisPx} left={names} width={width} height={rowsHeight}
               arrows={arrows.map(({ from, to, a, b }) => ({ key: `${from}>${to}`, x1: x(a.span!.to) + px, y1: barY(a), x2: x(b.span!.from), y2: barY(b) }))} />
           )}
         </div>
@@ -449,6 +477,35 @@ export function notePlacement(barLeft: number, barRight: number, width: number, 
   if (todayX !== null && left < todayX + 4 && left + width > todayX - 4) left = todayX + 8
   if (left + width > axisEnd) left = Math.max(0, barLeft - 8 - width)
   return left
+}
+
+/** The parent's dates behind the rows (project-dates): a shaded range with dashed ends. */
+function ParentBand({ band, x, px, width, top, left }: { band?: { from: string | null; to: string | null }; x: (iso: string) => number; px: number; width: number; top: number; left: string }) {
+  if (!band) return null
+  const from = band.from ? Math.max(0, x(band.from)) : 0
+  const to = band.to ? Math.min(width, x(band.to) + px) : width
+  if (to <= from) return null
+  return <div data-parent-band aria-hidden className={`pointer-events-none absolute bottom-0 bg-sunken border-dashed border-strong ${band.from && from > 0 ? 'border-s' : ''} ${band.to && to < width ? 'border-e' : ''}`}
+    style={{ top, left: `calc(${left} + ${from}px)`, width: to - from }} />
+}
+
+/**
+ * With rows the list does not hold (a roadmap's sub-projects), the cursor walks the timeline's own
+ * order and Enter opens what the row is (PR 162 review); without them the list's keys stand.
+ */
+function roadmapKeys(editor: TimelineEditor | undefined, order: readonly string[], selectedId: string | null | undefined, onSelect: (id: string) => void, onOpen: (id: string) => void) {
+  const step = (dir: 1 | -1) => {
+    if (!editor) return false
+    const i = selectedId ? order.indexOf(selectedId) : -1
+    const next = order[i < 0 ? (dir > 0 ? 0 : order.length - 1) : Math.min(order.length - 1, Math.max(0, i + dir))]
+    if (next) onSelect(next)
+  }
+  return {
+    'timeline.down': () => step(1),
+    'timeline.up': () => step(-1),
+    // A focused control (Earlier, a menu) takes its own Enter (PR 162 review), as list.open leaves it.
+    'timeline.open': (e: KeyboardEvent) => (selectedId && editor?.owns(selectedId) && !isActivationTarget(e.target) ? onOpen(selectedId) : false),
+  }
 }
 
 /** One task's bar (precision-boards-timeline D6–D8): its block, markers and the label after it. */

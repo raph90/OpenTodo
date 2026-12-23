@@ -11,12 +11,15 @@ import { GoalTrackerStrip } from './goals/GoalTrackers'
 /** Up next beside Today's date line on desktop (fork: today-timeline), outside the first load. */
 const UpNextLead = lazy(() => import('./today/UpNext'))
 import { CloseDayRow } from './CloseDayRow'
-import { Suspense, useRef, type CSSProperties } from 'react'
+import { Suspense, useMemo, useRef, type CSSProperties } from 'react'
+import { datesClash, roadmapEditor, roadmapRows } from '../lib/projectDates'
+import { navigate } from './router'
+import type { TimelineGroup } from './TimelineView'
 import { lazy, preloadable } from '../lib/lazy'
 import { ProjectCalendarLayout } from './task-list/listExtras'
 import { t } from '../lib/i18n'
 import { completedOpenKey, flatRow, subProjectLead } from '../lib/listGroups'
-import { canEditTasks, roleOf } from '../lib/sharing'
+import { canEditProject, canEditTasks, roleOf } from '../lib/sharing'
 import { LOGBOOK_PAGE } from '../lib/logbook'
 import { setCompletedDisplay } from '../lib/completedDisplay'
 import type { AccountRole, Task } from '../lib/types'
@@ -83,6 +86,19 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing,
   } = s
   const quickAddRow = useRef<HTMLDivElement>(null)
+  // The timeline's roadmap (project-dates): a project's sub-projects as bars above its tasks, moved through the dates rule.
+  const roadmap = useMemo(() => {
+    const subs = timeline && currentProject ? roadmapRows(currentProject.id, m.projects) : []
+    if (!subs.length) return null
+    // The parent's dates draw behind the bars; a sub-project sync left outside them is flagged, never moved.
+    const band = currentProject!.start_date || currentProject!.deadline ? { from: currentProject!.start_date || null, to: currentProject!.deadline || null } : undefined
+    const outside = t("Outside the parent project's dates")
+    const clashes = (id: string) => { const p = m.projectMap.get(id); return !!p && datesClash(p, m.projects) }
+    const group: TimelineGroup = { key: 'subprojects', heading: t('Sub-projects'), unit: 'projects', band,
+      rows: subs.map((task) => ({ task, depth: 0, flag: clashes(task.id) ? outside : undefined })) }
+    // Each sub-project's dates follow its own role (PR 162 review), not the parent's task permission.
+    return { group, editor: roadmapEditor(new Set(subs.map((r) => r.id)), (id) => canEditProject(roleOf(id, m.memberMap))) }
+  }, [timeline, currentProject, m.projects, m.projectMap, m.memberMap])
   const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, m.slotsOff, route.view) // timed habits and events among Today's tasks (fork: today-timeline)
   const fine = useFinePointer()
   const renderRow = useRowRenderer({
@@ -142,7 +158,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
           {rowMenu.element}
 
           {route.view === 'project' && currentProject && <><ProjectNote project={currentProject} /><LinkedRefs kind="project" id={currentProject.id} folded /></>}
-          {timeline && <SubProjectsGroup groups={subProjectLead(taskGroups) ?? []} projects={m.projects} toggle={m.toggleCollapsed} />}
+          {timeline && !roadmap && <SubProjectsGroup groups={subProjectLead(taskGroups) ?? []} projects={m.projects} toggle={m.toggleCollapsed} />}
           {own.length === 0 && !upcomingCal.hasEvents && !taskGroups.find((g) => g.key === 'all')?.folded && !(board || m.liveSections.length > 0) && (m.duration || m.queryFilter?.query || completedNarrowed
             ? <FilteredEmpty onClear={() => { m.chooseDuration(null); m.queryFilter?.setQuery(''); m.setCompletedQuery(''); if (completedNarrowed) setCompletedDisplay({ projects: [] }) }} />
             // A project led by its Sub-projects group has content at the top: no empty page above it (#3180).
@@ -154,8 +170,9 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
             <Suspense fallback={<Skeleton shape="row" count={4} />}><BoardView project={currentProject} columns={columns} editable={m.projectEditable} addingTo={addingTo} setAddingTo={ui.setAddingTo}
               projects={m.projects} labels={m.labels} renderCard={(task) => renderRow(flatRow(task))} onCurrentColumn={setCurrentColumn} placeholder={drag.placeholder} onFold={toggleSection} /></Suspense>
           ) : timeline && currentProject ? (
-            <Suspense fallback={<Skeleton shape="row" count={4} />}><TimelineView groups={upcomingCal.groups} today={today} zone={m.zone} editable={m.projectEditable} selectedId={selectedId}
-              onSelect={setSelectedId} onOpen={(id) => { setSelectedId(id); setOpenId(id) }} byId={taskMap} hue={hueFor(currentProject.color)}
+            <Suspense fallback={<Skeleton shape="row" count={4} />}><TimelineView groups={roadmap ? [roadmap.group, ...upcomingCal.groups] : upcomingCal.groups} today={today} zone={m.zone} editable={m.projectEditable} selectedId={selectedId}
+              onSelect={setSelectedId} onOpen={(id) => { if (roadmap?.editor.owns(id)) { navigate({ view: 'project', id }); return } setSelectedId(id); setOpenId(id) }} byId={taskMap} hue={hueFor(currentProject.color)}
+              editor={roadmap?.editor}
               add={m.sectionsEditable ? { project: currentProject, projects: m.projects, labels: m.labels } : undefined} /></Suspense>
           ) : (
             <GroupedList groups={groups} view={route.view} project={currentProject} fieldColumns={m.fieldColumns} projectFieldDefs={m.projectFieldDefs} siblingPos={(m.treeView || m.nested) && !board ? m.siblingPos : undefined} reveal={selectedId} todayDropTarget={ownOrder?.todayDrop?.canEdit} activeTodayDrop={drag.dropGroup}

@@ -238,6 +238,7 @@
       "billable",
       "color",
       "created_at",
+      "deadline",
       "deleted_at",
       "description",
       "desk",
@@ -249,6 +250,7 @@
       "parent_id",
       "position",
       "reusable",
+      "start_date",
       "status",
       "workspace_id"
     ],

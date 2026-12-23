@@ -61,6 +61,9 @@ export interface Project extends ProjectFields {
   flow_mode?: string
   /** The stored status (project-review-cadence), kept as received; read it with `projectStatusOf` from lib/reviewCadence.ts. */
   status?: string
+  /** Optional start date and deadline (project-dates), floating dates; rule in lib/projectDates.ts. */
+  start_date?: string | null
+  deadline?: string | null
   _clock: Clock
 }
 

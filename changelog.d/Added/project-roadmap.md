@@ -1,0 +1,1 @@
+- A project's Timeline shows its sub-projects as bars from start to deadline; drag them or use the arrows to change their dates.
