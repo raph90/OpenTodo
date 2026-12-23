@@ -1,17 +1,19 @@
 // @vitest-environment happy-dom
 // The sidebar's spaces (OpenSpec changes notes-space and habits-space, app-shell "Sidebar spaces").
 import 'fake-indexeddb/auto'
+import { preferredGoalsTab, rememberGoalsTab } from '../lib/goalsTab'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { todayISO } from '../lib/dates'
 import { db } from '../lib/db'
 import { setFavourite } from '../lib/favourites'
+import { setGoalsOn } from '../lib/goalPrefs'
 import { setHabitsOn } from '../lib/habitPrefs'
 import { createNote } from '../lib/noteOps'
 import { completeTask, createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { currentSpace, readSpace, setSpace, SPACE_KEY, spaceOfView } from '../lib/sidebarSpace'
 import type { User } from '../lib/types'
 import { storeWorkspaces } from '../lib/workspaces'
-import { click, render, waitFor } from '../ui/test-utils'
+import { click, key, render, waitFor } from '../ui/test-utils'
 import { storedHabitsTab } from './habits/habitsTab'
 import { resetPanel } from './panel'
 import { Sidebar } from './Sidebar'
@@ -347,5 +349,53 @@ describe('the Habits space (habits-space D4, D5)', () => {
     expect(fetch).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
     await r.unmount()
+  })
+})
+
+describe('Habits, Activities and Stats as entries (sidebar-habits-stats)', () => {
+  const entries = (el: Element | null) => [...(el?.querySelectorAll<HTMLElement>('[data-destination]') ?? [])].map((e) => e.textContent?.trim())
+
+  it('the Tasks sidebar has a Habits and stats group; each is one click away, also from the Habits and Goals spaces', async () => {
+    await setHabitsOn(true)
+    await setGoalsOn(true)
+    const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
+    const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
+    await waitFor(() => entries(group()).length === 3, 'the group')
+    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats'])
+    rememberGoalsTab('measures')
+    await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][2])
+    expect(location.pathname).toBe('/goals/stats')
+    // The Goals space opens on Stats next time (PR #149 review).
+    expect(preferredGoalsTab()).toBe('stats')
+    // In the Habits space, Stats sits under Habits and Activities; in the Goals space, Habits and Activities under its own.
+    await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
+    await waitFor(() => entries(r.container.querySelector('[data-sidebar-primary]')).join() === 'Habits,Activities,Stats', 'Stats in the Habits space')
+    await r.rerender(<Sidebar route={{ view: 'goals', tab: 'stats' }} user={user} />)
+    await waitFor(() => entries(r.container.querySelector('[data-sidebar-goals] nav')).join().endsWith('Habits,Activities'), 'Habits in the Goals space')
+    await r.unmount()
+  })
+
+  it('folds and remembers it on the device; with Habits and Goals off there is no group', async () => {
+    await setHabitsOn(true)
+    const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
+    const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
+    await waitFor(() => entries(group()).join() === 'Habits,Activities', 'Habits only, without Goals')
+    // Find open with no query yet: hidden for the whole find.
+    await click(r.container.querySelector<HTMLButtonElement>('button[aria-label="Find in the sidebar"]')!)
+    await waitFor(() => !group(), 'hidden while finding')
+    await key(r.container.querySelector<HTMLInputElement>('input[aria-label="Find in the sidebar"]')!, 'Escape')
+    await waitFor(() => !!group(), 'back after Find')
+    await click(group()!.querySelector<HTMLElement>('button[aria-expanded]')!)
+    expect(localStorage.getItem('ot.sidebar.group.habits')).toBe('0')
+    await waitFor(() => entries(group()).length === 0, 'folded: no entries')
+    await r.unmount()
+    // A fresh sidebar (a reload) keeps it folded.
+    const again = await render(<Sidebar route={{ view: 'today' }} user={user} />)
+    const group2 = () => again.container.querySelector('[data-testid="sidebar-habits-stats"]')
+    await waitFor(() => group2()?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'false', 'still folded')
+    expect(entries(group2())).toEqual([])
+    await setHabitsOn(false)
+    await waitFor(() => !group2(), 'no group with both off')
+    await again.unmount()
   })
 })
