@@ -8,7 +8,7 @@ import { datesClash, projectRow, roadmapEditor } from '../lib/projectDates'
 import type { ProjectNode } from '../lib/projects'
 import { canEditProject, roleOf } from '../lib/sharing'
 import type { Membership, Project } from '../lib/types'
-import { Skeleton } from '../ui'
+import { Skeleton, hueFor } from '../ui'
 import { navigate } from './router'
 import type { TimelineGroup } from './TimelineView'
 
@@ -37,7 +37,7 @@ export function ProjectsTimeline({ rows, projects, memberships, today, zone }: {
     <div data-projects-timeline>
       <Suspense fallback={<Skeleton shape="row" count={5} />}>
         <TimelineView groups={[group]} today={today} zone={zone} editable={false} selectedId={selectedId} onSelect={setSelectedId}
-          onOpen={(id) => navigate({ view: 'project', id })} byId={byId} editor={editor} />
+          onOpen={(id) => navigate({ view: 'project', id })} byId={byId} editor={editor} hue={hueFor(null)} />
       </Suspense>
     </div>
   )
