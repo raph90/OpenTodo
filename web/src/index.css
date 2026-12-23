@@ -1003,6 +1003,21 @@ select.ui-input:not([multiple]):dir(rtl) { background-position: 0.625rem 50%, 0.
 .notes-editor:focus-within {
   font-variant-ligatures: none;
 }
+/* A project's or goal's note is edited where it is read (EntityNote): no frame, no ring, no
+   padding or taller box, so the text does not move when the editor opens. */
+.entity-note :is(.notes-editor, .notes-editor:focus, .notes-host[data-notes-editing] .notes-editor) {
+  @apply min-h-0 border-0 bg-transparent px-0 py-0 text-body ring-0 dark:bg-transparent;
+}
+.entity-note .notes-host { @apply mx-0; }
+/* Its tools sit under the text, on its edge, so nothing above the text moves when editing starts. */
+.entity-note .notes-frame { @apply flex; }
+.entity-note .notes-frame > .editor-toolbar { @apply static order-1 mx-0 mt-1 mb-0 bg-transparent px-0 md:bg-transparent; }
+/* Its headings read as the rendered note's (MarkdownView: # h2, ## h3, the rest h4), with no
+   room of their own above, so a heading does not grow or push the text down when editing starts. */
+.entity-note .notes-editor h2 { @apply text-h3; letter-spacing: normal; }
+.entity-note .notes-editor :is(h3, h4, h5, h6) { @apply text-body font-semibold; }
+.entity-note .notes-editor :is(h1, h2, h3, h4, h5, h6) { @apply text-strong; }
+.entity-note .notes-editor > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-block-start: 0; }
 .notes-editor[contenteditable="false"] {
   @apply border-transparent ring-0;
 }
@@ -1244,6 +1259,26 @@ a.note-ref:focus-visible { @apply outline-2 outline-focus; }
 /* A note that opens with a code block (copy-code-block D3): the corner sits over the
    block's bar, so only the bar leaves it room and the code keeps the block's width. */
 .notes-frame[data-corner] .notes-editor > :first-child.md-code .md-code__bar { padding-inline-end: var(--notes-corner); }
+/* A project's or goal's note being edited (EntityNote): the corner's buttons share the row under
+   the text with the formatting tools, at its end, so the text keeps the width it is read at:
+   no corner over the first block, nothing sticky above later paragraphs. */
+.entity-note .notes-frame { @apply flex-row flex-wrap items-center; }
+.entity-note .notes-frame > * { @apply min-w-0 basis-full; }
+/* A note with an outline keeps the end room its read view gives the Outline button (EntityNote), so
+   its lines wrap the same while it is edited. */
+.entity-note .notes-frame[data-outline] .notes-editor { padding-inline-end: 2.25rem; }
+.entity-note .notes-frame > .editor-toolbar { @apply min-w-0 flex-auto; }
+.entity-note .notes-frame > .notes-corner { @apply static order-2 ms-auto h-auto basis-auto; }
+/* Its quotes and code blocks keep their read layout while edited (EntityNote, notes-edit-in-place review): the quote's
+   2 px rule and 8 px inset, and the code's Copy bar in flow above code at the read view's size, so
+   neither the text nor the blocks below it move. Task notes keep the editor's own look. */
+.entity-note .notes-editor blockquote { @apply border-s-2 border-input ps-2 text-muted; }
+.entity-note .notes-editor .md-code > pre { @apply p-2 text-meta; padding-inline-end: 0.5rem; min-height: 0; }
+.entity-note .notes-editor .md-code__bar { @apply static flex justify-end px-0.5 pt-0.5 opacity-100; background: none; }
+.entity-note .notes-frame[data-corner] .notes-editor > :first-child,
+.entity-note .notes-frame[data-corner] .notes-editor > :first-child.md-code .md-code__bar,
+.entity-note .notes-frame[data-corner] .editor-toolbar,
+.entity-note .notes-frame[data-corner] > .notes-source { padding-inline-end: 0; }
 /* A code block in rendered Markdown (copy-code-block D3): the Copy button sits in a
    bar above the code at its end corner, so it never covers the first line and the
    code keeps its own scroller. */
