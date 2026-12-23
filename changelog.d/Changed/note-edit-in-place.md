@@ -1,0 +1,1 @@
+- **Notes edit in place.** A project's or goal's note no longer opens in a bordered box: you type where you read it, and the text stays put.
