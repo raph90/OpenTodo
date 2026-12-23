@@ -49,7 +49,7 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   // Promoted destinations (appearance preferences, synced): read with the rest of the row.
   const appearance = useMemo(() => readAppearance(prefsRow), [prefsRow])
   // A `tip` on a destination (the Review entry's rhythm text, weekly-review "Rhythm markers") is its tooltip.
-  // A Goals-space tab goes through selectGoalsTab, which remembers it once the move happens (PR #149 review).
+  // A Goals-space tab goes through selectGoalsTab, which remembers it once the move happens (PR 149 review).
   const openRoute = (r: Route) => {
     if (r.view === 'goals' && r.tab) { selectGoalsTab(r.tab, navigateFromSidebar); return }
     if (r.view === 'habits') storedHabitsTab.set(r.tab ?? 'habits')
