@@ -10,7 +10,7 @@ import { membershipMap } from './sharing'
 import { withProjectDatesLock } from './projectDatesLock'
 import { apply, type UndoableResult } from './undoActions'
 
-export { datesClash, datesOf, datesProblem, datesText, inside, storedProblem, type ProjectDates } from './projectDatesRule'
+export { datesClash, datesOf, datesText, type ProjectDates } from './projectDatesRule'
 import { datesOf, storedProblem, type ProjectDates } from './projectDatesRule'
 
 /**
