@@ -3022,6 +3022,7 @@
             "aisles": false,
             "archived": false,
             "color": "#2563eb",
+            "deadline": null,
             "encrypted": false,
             "fields": [],
             "flow_mode": "parallel",
@@ -3030,6 +3031,7 @@
             "open_count": 2,
             "reusable": false,
             "shared": false,
+            "start_date": null,
             "status": "active",
             "untrusted_text": {
               "description": "Everything about the move to Leeds.",
@@ -3042,6 +3044,7 @@
             "aisles": false,
             "archived": false,
             "color": "#2563eb",
+            "deadline": null,
             "encrypted": false,
             "fields": [],
             "flow_mode": "parallel",
@@ -3050,6 +3053,7 @@
             "open_count": 0,
             "reusable": false,
             "shared": false,
+            "start_date": null,
             "status": "active",
             "untrusted_text": {
               "description": "",

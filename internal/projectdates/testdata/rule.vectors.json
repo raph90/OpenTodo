@@ -1,0 +1,198 @@
+{
+  "_about": "The project-dates rule (OpenSpec change project-dates): read by internal/projectdates/projectdates_test.go and web/src/lib/projectDates.test.ts. want is the refusal: \"\" allowed, order (start after deadline), parent (outside the parent's dates), child (leaves out a sub-project, named).",
+  "cases": [
+    {
+      "name": "undated",
+      "own": {
+        "start": "",
+        "deadline": ""
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "inside",
+      "own": {
+        "start": "2027-01-10",
+        "deadline": "2027-02-28"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "on the edges",
+      "own": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "start after deadline",
+      "own": {
+        "start": "2027-02-01",
+        "deadline": "2027-01-01"
+      },
+      "parent": null,
+      "children": [],
+      "want": "order"
+    },
+    {
+      "name": "starts early",
+      "own": {
+        "start": "2026-12-31",
+        "deadline": "2027-02-01"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": "parent"
+    },
+    {
+      "name": "ends late",
+      "own": {
+        "start": "",
+        "deadline": "2027-04-01"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": "parent"
+    },
+    {
+      "name": "only a start, past the parent's deadline",
+      "own": {
+        "start": "2027-04-01",
+        "deadline": ""
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": "parent"
+    },
+    {
+      "name": "undated parent",
+      "own": {
+        "start": "2020-01-01",
+        "deadline": "2030-01-01"
+      },
+      "parent": {
+        "start": "",
+        "deadline": ""
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "parent with only a start: no end bound",
+      "own": {
+        "start": "2027-02-01",
+        "deadline": "2029-01-01"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": ""
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "parent with only a start: start bound",
+      "own": {
+        "start": "",
+        "deadline": "2026-12-01"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": ""
+      },
+      "children": [],
+      "want": "parent"
+    },
+    {
+      "name": "parent with only a deadline",
+      "own": {
+        "start": "2026-01-01",
+        "deadline": ""
+      },
+      "parent": {
+        "start": "",
+        "deadline": "2027-01-01"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "holds its children",
+      "own": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "parent": null,
+      "children": [
+        {
+          "name": "Site",
+          "start": "2027-01-10",
+          "deadline": "2027-02-28"
+        },
+        {
+          "name": "Open",
+          "start": "",
+          "deadline": ""
+        }
+      ],
+      "want": ""
+    },
+    {
+      "name": "leaves a child out",
+      "own": {
+        "start": "2027-01-01",
+        "deadline": "2027-02-01"
+      },
+      "parent": null,
+      "children": [
+        {
+          "name": "Site",
+          "start": "2027-01-10",
+          "deadline": "2027-02-28"
+        }
+      ],
+      "want": "child"
+    },
+    {
+      "name": "cleared dates hold any child",
+      "own": {
+        "start": "",
+        "deadline": ""
+      },
+      "parent": null,
+      "children": [
+        {
+          "name": "Site",
+          "start": "2027-01-10",
+          "deadline": "2027-02-28"
+        }
+      ],
+      "want": ""
+    }
+  ]
+}

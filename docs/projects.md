@@ -34,9 +34,9 @@ Archive and delete ask first.
 
 A project shows how much is done next to its title, as [All projects](all-projects.md) does.
 
-A project's open-task count shows in the sidebar on hover or focus (always on touch, or with [every count on](sidebar-counts-and-order.md)). A folded project counts its sub-projects.
+A project's open-task count shows in the sidebar on hover ([counts](sidebar-counts-and-order.md)).
 
-Inside a project you can also group tasks into sections and show them as a board: see [Sections and boards](sections-and-boards.md). Other groupings: [Group and order a list](group-and-order.md).
+Group tasks into [sections and boards](sections-and-boards.md), or see [Group and order a list](group-and-order.md).
 
 ## All projects and favourites
 
@@ -50,9 +50,13 @@ Inside a project you can also group tasks into sections and show them as a board
 
 Sub-projects work like folders: "Work" can hold "Q4 launch", whose page links back up. A project's page lists them; the arrow before one shows its tasks in place; its name opens it. Drop a task on one to move it. The sidebar folds them with <kbd>←</kbd> / <kbd>→</kbd>. The **+** menu next to **Projects** has **Collapse all**, **Expand all** and **Sort by name**; a project's menu has **Sort sub-projects by name**. Each sorts once, with Undo: "2" before "10". The magnifier (<kbd>g</kbd> then <kbd>/</kbd>) finds a project.
 
+## Dates
+
+**Dates…** in a project's menu sets an optional start and deadline. A sub-project's dates sit inside its parent's; clashes are flagged. **Timeline** draws sub-projects as draggable bars; **Show as timeline** on the Projects page draws every project.
+
 ## Duplicate a project or task
 
-**Duplicate…** in a project's menu makes a copy with the same sections, sub-projects and open tasks. Choose a parent and, optionally, a **Start on** day to shift every due date so the earliest lands on it. Completed tasks, comments, reminders and assignees aren't copied. You can duplicate any project you see; the copy is yours.
+**Duplicate…** in a project's menu makes a copy with the same sections, sub-projects and open tasks. Choose a parent and, optionally, a **Start on** day to shift every due date so the earliest lands on it. Completed tasks, comments, reminders and assignees aren't copied; the copy is yours.
 
 To duplicate one task with its open subtasks, select it and press <kbd>Shift</kbd>+<kbd>D</kbd>, or choose **Duplicate** in its row's or panel's **⋯** menu. The copy appears below it, selected. To reuse a project later, save it as a [template](import-export.md#templates).
 

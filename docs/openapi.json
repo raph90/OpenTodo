@@ -963,6 +963,14 @@
           "created_at": {
             "type": "number"
           },
+          "deadline": {
+            "description": "A calendar date, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "deleted_at": {
             "type": [
               "number",
@@ -1015,6 +1023,14 @@
           "reusable": {
             "description": "The reusable-list mode (OpenSpec change reusable-lists, design D1): adding an item already in the project reopens it instead of duplicating it, and ticked items always show. aisles sorts new items into aisle sections and reads as false while reusable is false. Flags, not user text, so not content; additive.",
             "type": "boolean"
+          },
+          "start_date": {
+            "description": "Optional start date and deadline (project-dates D1): floating dates. A sub-project's dates sit inside its parent's; REST and the app refuse an edit that breaks it, sync keeps what arrives and the roadmap flags it. Not content; additive.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "description": "The project's status (OpenSpec change project-review-cadence, design D1): \"active\" or \"maintenance\"; empty, missing or unknown reads as active. Shared with the project's members and written by those who may change its other fields. Maintenance mutes the health words, the stalled marker and \"without a next action\"; a passed deadline still shows. Sync checks the kind only; REST and the agent tools check the set. Not user text.",
@@ -33430,7 +33446,7 @@
         "x-opentodo-policy": "signed-in"
       },
       "post": {
-        "description": "`name`, `color`, `parent_id`, `icon`, `flow_mode` (`archived: false` is accepted)",
+        "description": "`name`, `color`, `parent_id`, `icon`, `flow_mode`, `start_date`, `deadline` (`archived: false` is accepted)",
         "externalDocs": {
           "url": "https://open-todo.app/docs/api/#agent-tokens"
         },
@@ -33458,6 +33474,14 @@
                   },
                   "created_at": {
                     "type": "number"
+                  },
+                  "deadline": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "deleted_at": {
                     "type": [
@@ -33501,6 +33525,14 @@
                   },
                   "reusable": {
                     "type": "boolean"
+                  },
+                  "start_date": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "status": {
                     "type": "string"
@@ -33706,6 +33738,14 @@
                   "created_at": {
                     "type": "number"
                   },
+                  "deadline": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "deleted_at": {
                     "type": [
                       "number",
@@ -33748,6 +33788,14 @@
                   },
                   "reusable": {
                     "type": "boolean"
+                  },
+                  "start_date": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "status": {
                     "type": "string"
@@ -34106,6 +34154,62 @@
           "Keeping a project away from assistants"
         ],
         "x-opentodo-policy": "signed-in.full-tokens"
+      }
+    },
+    "/api/v1/projects/{id}/dates-check": {
+      "post": {
+        "description": "same shape for projects, see [Project fields](https://open-todo.app/docs/api/#project-fields)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postProjectsByIdDatesCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "problem": "example"
+                },
+                "schema": {
+                  "properties": {
+                    "problem": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "problem"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Project dates check",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
       }
     },
     "/api/v1/projects/{id}/forms": {

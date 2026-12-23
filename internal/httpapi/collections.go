@@ -219,6 +219,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_input", msg)
 		return
 	}
+	defer s.lockProjectDates(entity)()
 	if msg, err := s.checkSections(r.Context(), userFrom(r.Context()).ID, entity, body, nil); err != nil {
 		s.internal(w, err)
 		return
@@ -472,6 +473,7 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 		// Linked activities can fill a habit goal. Hold the lock through writeFieldsAt.
 		defer s.agentTools.LockTallies()()
 	}
+	defer s.lockProjectDates(entity)()
 	existing, err := s.sync.Get(r.Context(), userFrom(r.Context()).ID, entity, r.PathValue("id"))
 	if err != nil {
 		s.internal(w, err)
@@ -791,4 +793,13 @@ func reachDefaults(ctx context.Context, entity string, body map[string]json.RawM
 		}
 	}
 	body["workspace_id"] = json.RawMessage(opsync.QuoteJSON(ws[0]))
+}
+
+// lockProjectDates holds the server-wide project-dates lock for a project write, so its dates are
+// read, checked and written as one step (agenttools tallylock.go); any other entity takes no lock.
+func (s *Server) lockProjectDates(entity string) func() {
+	if entity != "project" {
+		return func() {}
+	}
+	return s.agentTools.LockProjectDates()
 }

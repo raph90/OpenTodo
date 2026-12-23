@@ -62,6 +62,8 @@ A goal with an end date has a **Plan** on its page, below its breakdown: one wee
 - On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
 
+When the goal is linked to a project, the plan shows that project's deadline, and its sub-projects', on their days; choose one to open the project.
+
 A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off and a task keeps its date.
 
 An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of kept and missed, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.

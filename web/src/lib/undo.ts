@@ -10,6 +10,8 @@ import { activityRestore } from './habitAmounts'
 import { db, tableOf, type AssistantUndo } from './db'
 import { has } from './shell'
 import { withSlotLock } from './slotLock'
+import { withProjectDatesLock } from './projectDatesLock'
+import { datesOf, storedProblem } from './projectDatesRule'
 import { withTallyLock } from './tallyLock'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
@@ -679,6 +681,9 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const [series, record] = await db.tasks.bulkGet([t.series_id, day])
       if (series) revive.patch.activity_restore = activityRestore(series, record, batch)
     }
+    // A project's dates put back must still keep the dates rule against what is stored now (another
+    // device's start since, a sub-project's new dates): a reversal that would break it is skipped.
+    batch = await keepDatesRule(batch, back, skipped)
     // Checked again in the transaction that writes it: a field a sync changed since its check (a newer
     // note, a newer order) keeps that value, and is named as skipped.
     const fresh = new Map<string, FieldClock>()
@@ -751,7 +756,9 @@ function serialize<T>(fn: () => Promise<T>): Promise<T> {
   // it takes the slot lock first, so an add that read the list cannot write it back over
   // the reversal (fork: slot-dialog). Logs and slot edits never wait on this queue, and no
   // slot edit takes the tally lock, so the locks are always taken in this order: slot, tally.
-  const locked = () => withSlotLock(() => withTallyLock(fn))
+  // It may write a project's dates: it takes the project-dates lock last, so a save cannot pass the
+  // rule between this reversal's check and its write (PR 159 review). A save takes no other lock.
+  const locked = () => withSlotLock(() => withTallyLock(() => withProjectDatesLock(fn)))
   const run = chain.then(locked, locked)
   chain = run.catch(() => undefined)
   return run
@@ -760,6 +767,23 @@ function serialize<T>(fn: () => Promise<T>): Promise<T> {
 resettable('undo', () => {
   chain = Promise.resolve()
 })
+
+const DATE_FIELDS = ['start_date', 'deadline']
+
+async function keepDatesRule(batch: Change[], back: NonNullable<AssistantUndo['redo']>['inverse'], skipped: string[]): Promise<Change[]> {
+  const kept: Change[] = []
+  for (const c of batch) {
+    if (c.entity !== 'project' || !DATE_FIELDS.some((f) => f in c.patch)) { kept.push(c); continue }
+    const row = await db.projects.get(c.entityId)
+    const dates = datesOf({ ...row, ...c.patch } as { start_date?: string | null; deadline?: string | null })
+    if (!row || !(await storedProblem(c.entityId, dates))) { kept.push(c); continue }
+    skipped.push(row.name)
+    for (const b of back) if (b.entity === 'project' && b.entityId === c.entityId) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !DATE_FIELDS.includes(f)))
+    const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !DATE_FIELDS.includes(f)))
+    if (Object.keys(patch).length) kept.push({ ...c, patch })
+  }
+  return kept
+}
 
 /**
  * Undoes one batch as one new batch: previous values come back, created entities go to

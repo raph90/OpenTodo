@@ -146,6 +146,8 @@ func init() {
 				"parent_id":         map[string]any{"type": "string", "description": "Parent project id, optional."},
 				"workspace_id":      workspaceIDProp,
 				"flow_mode":         projectFlowProp,
+				"start_date":        projectDateProp("start date"),
+				"deadline":          projectDateProp("deadline"),
 				"client_request_id": requestIDProp,
 				"id":                chosenIDProp,
 			}), false, false, []string{"name"}, true)
