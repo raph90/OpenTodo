@@ -996,6 +996,49 @@ it('Day, Week and Month set the chart\'s span, and the arrows step it (stat-page
   await r.unmount()
 })
 
+it("a member's score and chart sit in from the end as well as the start (stats-member-indent)", async () => {
+  const a = await createStat({ title: 'Nutrition', baseline: 60 })
+  const c = await createStat({ title: 'Health', kind: 'composite' })
+  await addStatMember(c, a, 35)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q(`[data-stat-members="${c}"] [data-stat-row="${a}"] [data-stat-level]`), 'the member row')
+  const list = q(`[data-stat-members="${c}"]`)!
+  // Both edges, on the phone and wider: the level and the chart move in with the name.
+  for (const cls of ['ms-4', 'me-4', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
+  // A row wraps, so a deep member's chart goes under it rather than over its score on a phone.
+  const row = q(`[data-stat-row="${a}"] > div`)!
+  expect(row.classList.contains('flex-wrap')).toBe(true)
+  const name = row.querySelector('button[class*="basis-36"]')!
+  // The longhand grow, not flex-1, whose 0% basis would override the 9rem one.
+  expect(name.classList.contains('grow')).toBe(true)
+  expect(name.classList.contains('flex-1')).toBe(false)
+  await r.unmount()
+})
+
+it("a composite in a composite: each row's score travels with its chart, never inside the stretching name (stats-member-indent)", async () => {
+  const a = await createStat({ title: 'Nutrition', baseline: 60 })
+  const health = await createStat({ title: 'Health', kind: 'composite' })
+  const life = await createStat({ title: 'Life', kind: 'composite' })
+  await addStatMember(health, a, 35)
+  await addStatMember(life, health, 50)
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q(`[data-stat-members="${life}"] [data-stat-row="${health}"]`), 'Health under Life')
+  const fold = q(`[data-stat-members="${life}"] [data-fold-stat="${health}"]`)
+  if (fold && fold.getAttribute('aria-expanded') === 'false') await click(fold)
+  await waitFor(() => !!q(`[data-stat-members="${health}"] [data-stat-row="${a}"]`), 'Nutrition under Health')
+  for (const id of [life, health, a]) {
+    const level = q(`[data-stat-row="${id}"] > div [data-stat-level]`)!
+    const trail = level.closest('[data-stat-trail]')!
+    expect(trail).not.toBeNull()
+    expect(trail.closest('button')).toBeNull()
+    for (const cls of ['ms-auto', 'shrink-0']) expect(trail.classList.contains(cls)).toBe(true)
+    // The chart, when shown, sits in the same group.
+    const chart = q(`[data-stat-row="${id}"] > div button[aria-label^="What moved"]`)
+    if (chart) expect(chart.parentElement).toBe(trail)
+  }
+  await r.unmount()
+})
+
 it("a composite's page unfolds its parts top down and opens a part by its name (stat-parts-unfold)", async () => {
   const run = await createStat({ title: 'Running', baseline: 60 })
   const fit = await createStat({ title: 'Fitness', kind: 'composite' })
