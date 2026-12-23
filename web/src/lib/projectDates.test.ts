@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { datesProblem, inside, type ProjectDates } from './projectDates'
+import { datesProblem, inside, type ProjectDates } from './projectDatesRule'
 import rule from '../../../internal/projectdates/testdata/rule.vectors.json'
 
 const d = (start = '', deadline = ''): ProjectDates => ({ start, deadline })

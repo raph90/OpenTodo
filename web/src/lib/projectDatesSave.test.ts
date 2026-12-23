@@ -4,7 +4,8 @@ import { mockFetch } from '../ui/test-utils'
 import { db, useDatabase } from './db'
 import { createProject, resetDeviceId } from './ops'
 import { undoBatch } from './undo'
-import { datesOf, inside, setProjectDates } from './projectDates'
+import { datesOf, setProjectDates } from './projectDates'
+import { inside } from './projectDatesRule'
 
 // Saving project dates on the device (OpenSpec change project-dates; PR #159 review): the
 // read, the rule and the write are one transaction.
