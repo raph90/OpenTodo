@@ -1,0 +1,1 @@
+- On a phone each stat on the Stats tab keeps to one line, and a sub-stat always starts right of the stat it belongs to.
