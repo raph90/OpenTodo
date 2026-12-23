@@ -99,3 +99,22 @@ it("undoing a move puts a project back under its old parent only if its dates st
   expect(u.skipped).toEqual(['Site'])
   expect((await db.projects.get(site))!.parent_id).toBe(b)
 })
+
+it("a reversal refused for one project is left out of the graph the others are checked against (PR 166 review)", async () => {
+  const { apply } = await import('./undoActions')
+  const launch = await createProject({ name: 'Launch' })
+  const site = await createProject({ name: 'Site', parent_id: launch })
+  const copy = await createProject({ name: 'Copy', parent_id: site })
+  await setProjectDates(launch, { start: '', deadline: '2027-03-31' })
+  await setProjectDates(site, { start: '', deadline: '2027-02-28' })
+  const later = await apply([
+    { entity: 'project', entityId: launch, patch: { deadline: '2027-06-30' } },
+    { entity: 'project', entityId: site, patch: { deadline: '2027-05-31' } },
+  ], 'Later')
+  // Copy now ends in April: Site cannot go back to February, so Launch cannot go back to March either.
+  await setProjectDates(copy, { deadline: '2027-04-30' })
+  const u = await undoBatch(later.entry!.id)
+  expect([...u.skipped].sort()).toEqual(['Launch', 'Site'])
+  const [l, s] = await Promise.all([db.projects.get(launch), db.projects.get(site)])
+  expect([l!.deadline, s!.deadline]).toEqual(['2027-06-30', '2027-05-31'])
+})

@@ -707,7 +707,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         if (Object.keys(patch).length) kept.push({ ...c, patch })
       }
       // And against what is stored now, in the transaction that writes it, so a sync cannot change a relative between check and write.
-      kept.splice(0, kept.length, ...await keepDatesRule(kept, back, skipped, (id, dates) => storedProblem(id, dates, projectsAhead(kept)), true))
+      kept.splice(0, kept.length, ...await keepDatesRuleAhead(kept, back, skipped))
       if (kept.length) await mutateMany(kept, assistant ? { origin: 'assistant', restore: true } : { restore: true })
       back = back.filter((b) => Object.keys(b.patch).length > 0)
       // The clocks this reversal wrote, read before the transaction ends: a sync just after it is never
@@ -771,6 +771,20 @@ resettable('undo', () => {
 })
 
 const DATE_FIELDS = ['start_date', 'deadline']
+
+/**
+ * keepDatesRule against the graph the batch will leave, again until nothing more is refused: a refused
+ * change leaves the graph the others were checked against (PR 166 review).
+ */
+async function keepDatesRuleAhead(batch: Change[], back: NonNullable<AssistantUndo['redo']>['inverse'], skipped: string[]): Promise<Change[]> {
+  let kept = batch
+  for (let before = -1; before !== skipped.length;) {
+    before = skipped.length
+    const ahead = projectsAhead(kept)
+    kept = await keepDatesRule(kept, back, skipped, (id, dates) => storedProblem(id, dates, ahead), true)
+  }
+  return kept
+}
 
 /** The project fields a batch is about to write, by project: the graph a reversal's dates are checked against. */
 function projectsAhead(batch: readonly Change[]): Map<string, Partial<Project>> {
