@@ -1,0 +1,1 @@
+- **Add a sub-project from its parent.** A project row in the sidebar shows a + on hover that opens the New project form under it, with it as the parent; its menu has Add sub-project too.
