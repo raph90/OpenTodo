@@ -1009,7 +1009,7 @@ it("a member's score and chart sit in from the end as well as the start, and eve
   await waitFor(() => !!q(`[data-stat-members="${c}"] [data-stat-row="${a}"] [data-stat-level]`), 'the member row')
   const list = q(`[data-stat-members="${c}"]`)!
   // Both edges, on the phone and wider: the level and the chart move in with the name.
-  for (const cls of ['ms-3', 'me-3', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
+  for (const cls of ['ms-2', 'me-2', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
   // One line at every width: the name shrinks (two lines on a phone), the score and chart never wrap under it.
   const row = q(`[data-stat-row="${a}"] > div`)!
   expect(row.classList.contains('flex-wrap')).toBe(false)
