@@ -24,7 +24,7 @@ async function parentWith(titles: string[]) {
   return parent
 }
 const kids = async (parent: string) => (await db.tasks.where('parent_id').equals(parent).toArray()).sort((a, b) => a.position - b.position)
-const view = async (id: string) => render(<Subtasks task={await get(id)} items={await kids(id)} progress={{ done: 0, total: 0 }} boxed onToggle={() => {}} />)
+const view = async (id: string) => render(<Subtasks task={await get(id)} items={await kids(id)} progress={{ done: 0, total: 0 }} readOnly={false} boxed onToggle={() => {}} />)
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-subtask-row]')].map((li) => li.getAttribute('data-subtask-row'))
 
 it('completed subtasks fall to the bottom, hidden until Show completed, which this device remembers', async () => {
