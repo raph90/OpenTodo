@@ -6150,7 +6150,6 @@
     "web/src/app/AssistantsPanel.tsx",
     "web/src/app/CaldavPanel.tsx",
     "web/src/app/CalendarFeedsPanel.tsx",
-    "web/src/app/EntityNote.tsx",
     "web/src/app/FirstDay.tsx",
     "web/src/app/MarkdownView.tsx",
     "web/src/app/MembersPanel.tsx",

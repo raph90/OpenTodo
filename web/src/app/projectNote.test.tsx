@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, getMeta } from '../lib/db'
 import { createProject, resetDeviceId, updateProject } from '../lib/ops'
 import { saveViewMode } from '../lib/sections'
-import { click, key, render, waitFor } from '../ui/test-utils'
+import { act } from 'react'
+import { click, flush, key, render, waitFor } from '../ui/test-utils'
 import { TaskListView } from './TaskListView'
 
 beforeEach(async () => {
@@ -22,6 +23,9 @@ afterEach(() => {
 })
 
 const note = (root: ParentNode) => root.querySelector('[data-project-note]')
+
+/** Dispatch and let React settle, so the next line sees the result. */
+const fire = (el: Element, e: Event) => act(async () => { el.dispatchEvent(e) })
 
 describe('project note', () => {
   it('renders the note above the list and the board', async () => {
@@ -67,6 +71,117 @@ describe('project note', () => {
     await key(box, 'Escape')
     await waitFor(() => note(r.container)?.getAttribute('data-project-note') === 'open')
     expect(note(r.container)!.textContent).toContain('Remember the keys')
+    await r.unmount()
+  })
+
+  it('leaving the note ends editing: a completed click outside or focus moving out; not its own menu, a scroll or a press elsewhere; there is no Done button', async () => {
+    const p = await createProject({ name: 'Keys' })
+    await updateProject(p, { description: 'Remember the keys' })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    const editing = () => note(r.container)?.getAttribute('data-project-note') === 'editing'
+    const open = async () => {
+      await key(document.body, 'P', { shiftKey: true })
+      await waitFor(() => !!r.container.querySelector('[data-project-note] [role="textbox"]'))
+    }
+    await waitFor(() => note(r.container)?.getAttribute('data-project-note') === 'open')
+    await open()
+    expect([...note(r.container)!.querySelectorAll('button')].some((b) => b.textContent === 'Done')).toBe(false)
+    // Its own More formatting menu, portalled outside the note: pressing and clicking there is not leaving.
+    const toggle = note(r.container)!.querySelector<HTMLElement>('.formatting-toggle')
+    if (toggle && toggle.getAttribute('aria-pressed') !== 'true') await click(toggle)
+    await waitFor(() => !!note(r.container)!.querySelector('[data-toolbar-more]'), 'More formatting')
+    await click(note(r.container)!.querySelector<HTMLElement>('[data-toolbar-more]')!)
+    await waitFor(() => !!document.querySelector('[role="menu"]'), 'the menu')
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!
+    expect(note(r.container)!.contains(menu)).toBe(false)
+    await fire(menu, new PointerEvent('pointerdown', { bubbles: true }))
+    await fire(menu, new MouseEvent('click', { bubbles: true, button: 0 }))
+    expect(editing()).toBe(true)
+    await key(menu, 'Escape')
+    // A touch scroll that starts outside: a press, then pointercancel, no click. Still editing.
+    await fire(document.body, new PointerEvent('pointerdown', { bubbles: true }))
+    await fire(document.body, new PointerEvent('pointercancel', { bubbles: true }))
+    expect(editing()).toBe(true)
+    // A right-click on the note (its context menu dismissed), then Tab to a control outside: leaving.
+    const away = document.createElement('button')
+    document.body.append(away)
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerdown', { bubbles: true, button: 2 }))
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerup', { bubbles: true, button: 2 }))
+    await act(async () => { away.focus() })
+    await waitFor(() => !editing(), 'Tab out after a right-click ends editing')
+    away.remove()
+    await open()
+    // A right-click on a field outside that takes focus: a secondary press never leaves; Tab away later does.
+    const field = document.createElement('input')
+    const next = document.createElement('button')
+    document.body.append(field, next)
+    await fire(field, new PointerEvent('pointerdown', { bubbles: true, button: 2 }))
+    await act(async () => { field.focus() })
+    await fire(field, new PointerEvent('pointerup', { bubbles: true, button: 2 }))
+    // Let the deferred focus decision run (a frame), then it must still be editing.
+    await act(async () => { await new Promise(requestAnimationFrame) })
+    expect(editing()).toBe(true)
+    await act(async () => { next.focus() })
+    await waitFor(() => !editing(), 'Tab on after the right-click ends editing')
+    field.remove(); next.remove()
+    await open()
+    // A primary press released with no click (its target removed itself), then Tab outside: leaving.
+    const out = document.createElement('button')
+    document.body.append(out)
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    await fire(note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!, new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+    await waitFor(() => editing(), 'a release alone keeps editing')
+    await act(async () => { out.focus() })
+    await waitFor(() => !editing(), 'Tab out after a release without a click ends editing')
+    out.remove()
+    await open()
+    // Focus going to an unrelated dialog that stops focus events at its root (the command palette): leaving.
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.addEventListener('focusin', (e) => e.stopPropagation())
+    const input = document.createElement('input')
+    dialog.append(input)
+    document.body.append(dialog)
+    await act(async () => { input.focus() })
+    await waitFor(() => !editing(), 'focus in an unrelated dialog ends editing')
+    dialog.remove()
+    // Reopened (the loaded editor focuses itself), then a click inside and focus moving out by keyboard: leaving.
+    await open()
+    const box = note(r.container)!.querySelector<HTMLElement>('[role="textbox"]')!
+    await fire(box, new PointerEvent('pointerdown', { bubbles: true }))
+    // An inner control takes focus during the press (Formatting): no mark left for the next focus.
+    const inner = note(r.container)!.querySelector<HTMLElement>('.formatting-toggle')!
+    await act(async () => { inner.focus() })
+    await fire(inner, new MouseEvent('click', { bubbles: true, button: 0 }))
+    await flush()
+    expect(editing()).toBe(true)
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    await act(async () => { outside.focus() })
+    await waitFor(() => !editing(), 'Tab out after a click inside ends editing')
+    // A control outside that stops its click: still leaving, after its own handler ran.
+    await open()
+    let ran = false
+    outside.addEventListener('click', (e) => { ran = true; e.stopPropagation() })
+    await fire(outside, new PointerEvent('pointerdown', { bubbles: true }))
+    await fire(outside, new MouseEvent('click', { bubbles: true, button: 0 }))
+    expect(ran).toBe(true)
+    await waitFor(() => !editing(), 'a stopped click outside ends editing')
+    outside.remove()
+    // A completed click elsewhere: leaving, the note kept.
+    await open()
+    await fire(document.body, new PointerEvent('pointerdown', { bubbles: true }))
+    expect(editing()).toBe(true)
+    await fire(document.body, new MouseEvent('click', { bubbles: true, button: 0 }))
+    await waitFor(() => note(r.container)?.getAttribute('data-project-note') === 'open')
+    expect(note(r.container)!.textContent).toContain('Remember the keys')
+    // Opened by a click on the note: that click, still on its way up, is not a click outside.
+    const body = note(r.container)!.querySelector<HTMLElement>('[role="button"]')!
+    await fire(body, new PointerEvent('pointerdown', { bubbles: true }))
+    await click(body)
+    await waitFor(() => !!r.container.querySelector('[data-project-note] [role="textbox"]'), 'opened by a click')
+    await flush()
+    expect(editing()).toBe(true)
     await r.unmount()
   })
 
