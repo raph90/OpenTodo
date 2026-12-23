@@ -1,0 +1,1 @@
+- **Activities as a table.** The Activities tab shows each activity's total today, this week and this month, an eight-week trend, its labels and effects, with tracking and + at the end of the row; columns drop as the screen narrows.

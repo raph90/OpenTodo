@@ -85,7 +85,7 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
   if (activity) return <ActivityPage key={activity} id={activity} model={activities} />
   if (tab === 'activities') {
     return (
-      <PageBody width="form" data-activities-page>
+      <PageBody width="wide" data-activities-page>
         {/* A phone's bar has two slots: the way back to Habits (as Habits has the way here) and New activity. */}
         <PageHeader title={t('Activities')} help="activities" barActions
           overflow={(
