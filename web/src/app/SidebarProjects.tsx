@@ -85,7 +85,9 @@ export function useProjectEdits() {
   const [focusForm, setFocusForm] = useState(false)
   // The row the form opened under ('' for the end of the tree), kept with the draft across a trip to another space.
   const [anchor, setAnchor] = useState('')
-  return { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm, anchor, setAnchor }
+  // Counts each opening of the form: a save that finishes after another opening closes nothing (PR 150 CI).
+  const session = useRef(0)
+  return { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm, anchor, setAnchor, session }
 }
 
 /** The Projects group: the project tree, with its drag, keyboard moves, inline rename and New project form. */
@@ -94,7 +96,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   byProject: ReadonlyMap<string, number>; unread: ReadonlyMap<string, number>; find: SidebarFind; edits: ReturnType<typeof useProjectEdits>
   open: boolean; onToggle: () => void; onOpen: () => void; countsAll: boolean; countMode: 'always' | 'hover'
 }) {
-  const { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm, anchor, setAnchor } = edits
+  const { adding, setAdding, parentId, setParentId, renamingProject, setRenamingProject, draft, setDraft, focusForm, setFocusForm, anchor, setAnchor, session } = edits
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
   // Manual ordering (OpenSpec `manual-ordering`): a project's position is a project
   // field, so only its owner or an admin may move it (project-sharing roles).
@@ -103,6 +105,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
 
   // The row the form opened under: it stays there while Parent project changes, so the draft is kept.
   function startAdding() {
+    session.current++
     setAnchor('')
     setDraft(EMPTY_DRAFT)
     setFocusForm(true)
@@ -112,6 +115,7 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
   }
   // A sub-project from a row's "+" or its menu (sidebar-add-subproject): the form opens, the parent set and open.
   function startSubproject(id: string) {
+    session.current++
     setAnchor(id)
     setDraft(EMPTY_DRAFT)
     setFocusForm(true)
@@ -281,14 +285,14 @@ export function ProjectsGroup({ route, collapsed, drawer, tree, projects, collap
               // A tree item of its own one level down, so the tree holds only tree items and a screen reader meets the form where it shows.
               <li role="treeitem" aria-level={n.depth + 2} aria-selected={false} aria-label={t('New sub-project of {name}', { name: p.name })} data-subproject-form-item
                 style={{ paddingInlineStart: `${(levels + 1) * INDENT_REM}rem` }}>
-                <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} draft={draft} onDraft={setDraft} focus={focusForm} onFocused={() => setFocusForm(false)} onDone={() => setAdding(false)} />
+                <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} draft={draft} onDraft={setDraft} focus={focusForm} onFocused={() => setFocusForm(false)} session={session} onDone={() => setAdding(false)} />
               </li>
             )}
             </Fragment>
           )
         })}
       </ul>
-      {adding && !collapsed && !shownRows.some((n) => n.id === anchor) && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} draft={draft} onDraft={setDraft} focus={focusForm} onFocused={() => setFocusForm(false)} onDone={() => setAdding(false)} />}
+      {adding && !collapsed && !shownRows.some((n) => n.id === anchor) && <NewProjectForm projects={projects} parentId={parentId} onParent={setParentId} draft={draft} onDraft={setDraft} focus={focusForm} onFocused={() => setFocusForm(false)} session={session} onDone={() => setAdding(false)} />}
       {projects.length === 0 && !adding && !collapsed && <p className="px-2 py-1 text-meta text-faint">{t('No projects yet.')}</p>}
     </SidebarGroup>
   )
@@ -351,10 +355,10 @@ function ProjectNameEditor({ project, drawer, onDone }: { project: Project; draw
  * this effect, in the same pass as the tap, so a phone still opens its keyboard), the
  * field takes focus and the whole form, buttons included, scrolls into view.
  */
-function NewProjectForm({ projects, parentId, onParent, draft, onDraft, focus, onFocused, onDone }: {
+function NewProjectForm({ projects, parentId, onParent, draft, onDraft, focus, onFocused, session, onDone }: {
   projects: Project[]; parentId: string; onParent: (id: string) => void; draft: ProjectDraft; onDraft: (d: ProjectDraft) => void
   /** An explicit Add asked for focus; a form that only moved does not take it. */
-  focus: boolean; onFocused: () => void; onDone: () => void
+  focus: boolean; onFocused: () => void; session: { current: number }; onDone: () => void
 }) {
   const { name, color, icon } = draft
   const setName = (v: string) => onDraft({ ...draft, name: v })
@@ -371,8 +375,11 @@ function NewProjectForm({ projects, parentId, onParent, draft, onDraft, focus, o
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
+    const mine = session.current
     const id = await createProject({ name, parent_id: parentId || null, color, icon })
     if (parentId) await toggleCollapsedProject(parentId, false)
+    // The form was opened again meanwhile: that form, and its draft, stay.
+    if (session.current !== mine) return
     onDone()
     navigateFromSidebar({ view: 'project', id })
   }
