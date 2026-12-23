@@ -121,11 +121,12 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
         overflow={<>
           {!desktop && <MenuItem label={t('From a template…')} icon="copy" onSelect={requestTemplateDialog} />}
           {shape === 'table'
-            ? <MenuItem label={t('Show as timeline')} icon="calendar-range" onSelect={() => layout.set('timeline')} />
+            // The timeline's rows have no ticks: a selection made in the table does not carry over (PR 166 review).
+            ? <MenuItem label={t('Show as timeline')} icon="calendar-range" onSelect={() => { activeBulk.clear(); layout.set('timeline') }} />
             : <MenuItem label={t('Show as table')} icon="list" onSelect={() => layout.set('table')} />}
           <MenuItem label={t('Collapse all')} icon="chevrons-down-up" onSelect={() => setFolded(new Set(tree.nodes.keys()))} />
           <MenuItem label={t('Expand all')} icon="chevrons-up-down" onSelect={() => setFolded(new Set())} />
-          {(tab === 'active' ? projects.length : archivedCount) > 0 && <>{bulk.selectItem}{bulk.selectAllItem}</>}
+          {(tab === 'active' ? projects.length > 0 && shape === 'table' : archivedCount > 0) && <>{bulk.selectItem}{bulk.selectAllItem}</>}
         </>} />
       <ProjectTabs archived={archivedCount} label={t('Projects')} value={tab} rowClassName="ui-tab-row-soft"
         onChange={(id) => {
@@ -156,7 +157,7 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
           )}
         </> : <div data-archived-tab><ArchivedProjectsSection bare tick={archivedBulk.tickOf} onSelectKey={archivedBulk.onKey} /></div>}
       </ProjectTabs>
-      {bulk.bar}
+      {(tab === 'archived' || shape === 'table') && bulk.bar}
       {creating && (
         <NamePrompt title={t('New project')} label={t('Project name')} confirm={t('Create')} onCancel={() => setCreating(false)}
           onSubmit={async (name) => {

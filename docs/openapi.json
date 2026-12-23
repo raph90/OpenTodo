@@ -34173,6 +34173,38 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "deadline": "2026-11-20",
+                "start_date": "2026-11-20"
+              },
+              "schema": {
+                "properties": {
+                  "deadline": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "start_date": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

@@ -12,6 +12,7 @@ import { has } from './shell'
 import { withSlotLock } from './slotLock'
 import { withProjectDatesLock } from './projectDatesLock'
 import { datesOf, storedProblem } from './projectDatesRule'
+import { hiddenProblem } from './projectDatesRemote'
 import { withTallyLock } from './tallyLock'
 import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
@@ -681,9 +682,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       const [series, record] = await db.tasks.bulkGet([t.series_id, day])
       if (series) revive.patch.activity_restore = activityRestore(series, record, batch)
     }
-    // A project's dates put back must still keep the dates rule against what is stored now (another
-    // device's start since, a sub-project's new dates): a reversal that would break it is skipped.
-    batch = await keepDatesRule(batch, back, skipped)
+    // Dates put back keep the rule against relatives only the server holds: asked before the transaction, which no network call may sit in (PR 166 review).
+    batch = await keepDatesRule(batch, back, skipped, hiddenProblem)
     // Checked again in the transaction that writes it: a field a sync changed since its check (a newer
     // note, a newer order) keeps that value, and is named as skipped.
     const fresh = new Map<string, FieldClock>()
@@ -706,6 +706,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         for (const f of Object.keys(patch)) hlcSeed(row?._clock?.[f]?.ts ?? 0)
         if (Object.keys(patch).length) kept.push({ ...c, patch })
       }
+      // And against what is stored now, in the transaction that writes it, so a sync cannot change a relative between check and write.
+      kept.splice(0, kept.length, ...await keepDatesRule(kept, back, skipped, storedProblem))
       if (kept.length) await mutateMany(kept, assistant ? { origin: 'assistant', restore: true } : { restore: true })
       back = back.filter((b) => Object.keys(b.patch).length > 0)
       // The clocks this reversal wrote, read before the transaction ends: a sync just after it is never
@@ -770,13 +772,15 @@ resettable('undo', () => {
 
 const DATE_FIELDS = ['start_date', 'deadline']
 
-async function keepDatesRule(batch: Change[], back: NonNullable<AssistantUndo['redo']>['inverse'], skipped: string[]): Promise<Change[]> {
+/** The batch without the date changes `problem` refuses: a reversal that would break the rule is skipped and named. */
+async function keepDatesRule(batch: Change[], back: NonNullable<AssistantUndo['redo']>['inverse'], skipped: string[],
+  problem: (id: string, dates: ReturnType<typeof datesOf>) => Promise<string | null>): Promise<Change[]> {
   const kept: Change[] = []
   for (const c of batch) {
     if (c.entity !== 'project' || !DATE_FIELDS.some((f) => f in c.patch)) { kept.push(c); continue }
     const row = await db.projects.get(c.entityId)
     const dates = datesOf({ ...row, ...c.patch } as { start_date?: string | null; deadline?: string | null })
-    if (!row || !(await storedProblem(c.entityId, dates))) { kept.push(c); continue }
+    if (!row || !(await problem(c.entityId, dates))) { kept.push(c); continue }
     skipped.push(row.name)
     for (const b of back) if (b.entity === 'project' && b.entityId === c.entityId) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !DATE_FIELDS.includes(f)))
     const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !DATE_FIELDS.includes(f)))

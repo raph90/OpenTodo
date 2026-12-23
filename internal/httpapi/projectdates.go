@@ -107,16 +107,21 @@ func (s *Server) handleProjectDatesCheck(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusForbidden, "forbidden", "your role on this project does not allow changing its dates")
 		return
 	}
-	var in map[string]json.RawMessage
+	// Fields, so the API description shows the body; absent stays absent, null clears.
+	var in struct {
+		StartDate json.RawMessage `json:"start_date,omitempty"`
+		Deadline  json.RawMessage `json:"deadline,omitempty"`
+	}
 	if err := readJSON(r, &in); err != nil {
 		badBody(w, err)
 		return
 	}
 	body := map[string]json.RawMessage{}
-	for _, f := range []string{"start_date", "deadline"} {
-		if v, ok := in[f]; ok {
-			body[f] = v
-		}
+	if in.StartDate != nil {
+		body["start_date"] = in.StartDate
+	}
+	if in.Deadline != nil {
+		body["deadline"] = in.Deadline
 	}
 	if !valuesOK(w, "project", body) {
 		return

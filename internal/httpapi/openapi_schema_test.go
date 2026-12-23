@@ -243,6 +243,8 @@ func withRequestDefaults(route string, fields map[string]any) (map[string]any, [
 var routeFieldTypes = map[string]map[string]string{
 	"POST /api/v1/projects/{id}/members":   {"pending": "boolean|pending_members"},
 	"POST /api/v1/workspaces/{id}/members": {"pending": "boolean|pending_members"},
+	// handleProjectDatesCheck: each date is a json.RawMessage, null to clear it.
+	"POST /api/v1/projects/{id}/dates-check": {"start_date": "date", "deadline": "date"},
 }
 
 // withFieldTypes gives a route's fields the types of fieldTypes.
@@ -256,11 +258,10 @@ func withFieldTypes(route string, fields map[string]any) map[string]any {
 			bare = "any"
 		}
 		ft, ok := fieldTypes[k[strings.LastIndex(k, ".")+1:]]
-		if !ok || bare != ft.when {
+		if t, own := routeFieldTypes[route][k]; own {
+			ft.typ, ok = t, true
+		} else if !ok || bare != ft.when {
 			continue
-		}
-		if t, ok := routeFieldTypes[route][k]; ok {
-			ft.typ = t
 		}
 		if optional {
 			ft.typ += "?"

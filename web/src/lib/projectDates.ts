@@ -5,46 +5,25 @@
 // internal/projectdates.
 import { db } from './db'
 import { t } from './i18n'
-import { request } from './api'
-import { membershipMap } from './sharing'
+import { toProposed } from './bulk'
+import { getDeviceId } from './ops'
 import { withProjectDatesLock } from './projectDatesLock'
-import { apply, type UndoableResult } from './undoActions'
+import { hiddenProblem } from './projectDatesRemote'
+import { applyBatch } from './undo'
+import type { UndoableResult } from './undoActions'
 import type { GoalLink, Project, Task } from './types'
 
 export { datesClash, datesOf, datesText, type ProjectDates } from './projectDatesRule'
 import { datesOf, storedProblem, type ProjectDates } from './projectDatesRule'
 
 /**
- * The server's check against the relatives this device does not hold (a private sub-project of a
- * shared parent, a parent the person cannot open: PR #162 review): the rule's message, or null when
- * the dates fit, the device is offline or the server cannot say (sync then keeps and flags a clash).
- */
-async function serverProblem(id: string, dates: ProjectDates): Promise<string | null> {
-  try {
-    const r = await request<{ problem: string | null }>('POST', `/api/v1/projects/${encodeURIComponent(id)}/dates-check`,
-      { start_date: dates.start || null, deadline: dates.deadline || null })
-    return r.problem ?? null
-  } catch {
-    return null
-  }
-}
-
-/** Whether the project or one of its ancestors is shared: only then can a relative be hidden from this device. */
-async function sharedAround(id: string): Promise<boolean> {
-  const members = await membershipMap()
-  const seen = new Set<string>()
-  for (let at: string | null | undefined = id; at && !seen.has(at); at = (await db.projects.get(at))?.parent_id) {
-    if (members.has(at)) return true
-    seen.add(at)
-  }
-  return false
-}
-
-/**
  * Sets the dates a person edited (`edit`: only those fields) as one step of undo history, or throws
  * with the reason when the rule refuses them. The edit is merged onto the stored row under the
  * project-dates lock, so a date another device changed while a dialog stood open is kept, not
  * written back from what the dialog first read (PR 159 review); only a date that changes is written.
+ * The server's check runs first (a network call cannot sit inside a transaction); the merge, the
+ * local check and the write then share one read-write transaction, so a sync cannot change a
+ * relative or the unchanged date between them (PR 166 review).
  */
 export async function setProjectDates(id: string, edit: Partial<ProjectDates>): Promise<UndoableResult> {
   const merged = async () => {
@@ -53,9 +32,10 @@ export async function setProjectDates(id: string, edit: Partial<ProjectDates>): 
   }
   const first = await merged()
   if (!first) return { entry: null, label: '' }
-  const remote = (await sharedAround(id)) ? await serverProblem(id, first.dates) : null
+  const remote = await hiddenProblem(id, first.dates)
   if (remote) throw new Error(remote)
-  return withProjectDatesLock(async () => {
+  await getDeviceId()
+  return withProjectDatesLock(() => db.transaction('rw', db.tables, async () => {
     const now = await merged()
     if (!now) return { entry: null, label: '' }
     const problem = await storedProblem(id, now.dates)
@@ -65,8 +45,11 @@ export async function setProjectDates(id: string, edit: Partial<ProjectDates>): 
     if (now.dates.start !== before.start) patch.start_date = now.dates.start || null
     if (now.dates.deadline !== before.deadline) patch.deadline = now.dates.deadline || null
     if (!Object.keys(patch).length) return { entry: null, label: '' }
-    return apply([{ entity: 'project', entityId: id, patch }], t('Dates of {name}', { name: now.p.name }))
-  })
+    const label = t('Dates of {name}', { name: now.p.name })
+    // No links or check-ins follow a project's dates; no native call inside the transaction.
+    const entry = await applyBatch(await toProposed([{ entity: 'project', entityId: id, patch }]), { source: 'action', label, linksPlanned: true, publishLater: true })
+    return { entry, label }
+  }))
 }
 
 /**

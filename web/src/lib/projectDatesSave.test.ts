@@ -60,3 +60,27 @@ it("a shared project asks the server, which sees sub-projects this device does n
     vi.unstubAllGlobals()
   }
 })
+
+it("undoing a shared project's dates asks the server too, and skips a reversal it refuses (PR 166 review)", async () => {
+  const p = await createProject({ name: 'Launch' })
+  await setProjectDates(p, { start: '', deadline: '2027-03-31' })
+  await db.memberships.put({ projectId: p, role: 'admin', ownerId: 'someone', members: [] })
+  let refuse = false
+  const asked: string[] = []
+  mockFetch((method, path, init) => {
+    if (method !== 'POST' || !path.endsWith('/dates-check')) return undefined
+    asked.push(String(init?.body))
+    return { problem: refuse ? 'The deadline must come after the sub-project another person keeps.' : null }
+  })
+  try {
+    const r = await setProjectDates(p, { deadline: '2027-06-30' })
+    // A private sub-project due in May arrives on the server only; undo would end the parent in March.
+    refuse = true
+    const u = await undoBatch(r.entry!.id)
+    expect(asked.at(-1)).toBe(JSON.stringify({ start_date: null, deadline: '2027-03-31' }))
+    expect(u.skipped).toEqual(['Launch'])
+    expect((await db.projects.get(p))!.deadline).toBe('2027-06-30')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

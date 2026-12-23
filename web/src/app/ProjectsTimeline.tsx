@@ -26,7 +26,8 @@ export function ProjectsTimeline({ rows, projects, memberships, today, zone }: {
   const { group, editor, byId } = useMemo(() => {
     const outside = t("Outside the parent project's dates")
     const lines = rows.map((n) => ({ task: projectRow(n.item), depth: n.depth, flag: datesClash(n.item, projects) ? outside : undefined }))
-    const group: TimelineGroup = { key: 'projects', heading: null, unit: 'projects', rows: lines }
+    // An undated parent keeps its place above its dated children (PR 166 review).
+    const group: TimelineGroup = { key: 'projects', heading: null, unit: 'projects', rows: lines, keepUndated: true }
     return {
       group,
       editor: roadmapEditor(new Set(rows.map((n) => n.id)), (id) => canEditProject(roleOf(id, memberships))),

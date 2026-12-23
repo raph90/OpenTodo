@@ -37,12 +37,44 @@ it('Show as timeline draws every project as a row, sub-projects indented, and re
   await waitFor(() => !!r.container.querySelector(`[data-projects-timeline] [data-bar="${ads}"]`), 'the bars')
   expect(r.container.querySelector('[data-projects-table]')).toBeNull()
   expect(r.container.querySelector(`[data-bar="${launch}"]`)).not.toBeNull()
+  // The timeline has no ticks, so the menu offers no selection (PR 166 review).
+  await click(r.container.querySelector<HTMLElement>('[data-page-header] button[aria-label="More actions"]')!)
+  await waitFor(() => !!document.querySelector('[data-menu-label="Show as table"]'))
+  expect(document.querySelector('[data-menu-label="Select projects"]')).toBeNull()
+  expect(document.querySelector('[data-menu-label="Select all"]')).toBeNull()
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   // Outside its parent's dates: flagged, in the row's name.
   expect(r.container.querySelector(`[data-timeline-row="${ads}"] [role="rowheader"] button`)!.getAttribute('aria-label')).toBe("Ads, Outside the parent project's dates")
   await r.unmount()
   const again = await render(<ProjectsView />)
   await waitFor(() => !!again.container.querySelector('[data-projects-timeline]'), 'the timeline again')
   await again.unmount()
+})
+
+it('an undated parent keeps its place above its dated sub-project, which keeps its indent; no Unscheduled group (PR 166 review)', async () => {
+  const today = logicalToday()
+  const home = await createProject({ name: 'Home' })
+  const kitchen = await createProject({ name: 'Kitchen', parent_id: home })
+  await updateProject(kitchen, { start_date: today, deadline: addDaysISO(today, 10) })
+  const shed = await createProject({ name: 'Shed', parent_id: home })
+  localStorage.setItem('opentodo:projects-view', JSON.stringify('timeline'))
+  const r = await render(<ProjectsView />)
+  if (!r.container.querySelector('[data-projects-timeline]')) {
+    await waitFor(() => !!r.container.querySelector('[data-projects-table]'), 'the table')
+    await click(r.container.querySelector<HTMLElement>('[data-page-header] button[aria-label="More actions"]')!)
+    await waitFor(() => !!document.querySelector('[data-menu-label="Show as timeline"]'))
+    await click(document.querySelector<HTMLElement>('[data-menu-label="Show as timeline"]')!)
+  }
+  await waitFor(() => !!r.container.querySelector(`[data-projects-timeline] [data-bar="${kitchen}"]`), 'the bars')
+  const order = [...r.container.querySelectorAll('[data-timeline-row]')].map((e) => e.getAttribute('data-timeline-row'))
+  expect(order.indexOf(home)).toBeLessThan(order.indexOf(kitchen))
+  expect(order).toContain(shed)
+  expect(r.container.querySelector('[data-timeline-group="unscheduled"]')).toBeNull()
+  // The undated sub-project keeps its indent, as the dated one does.
+  const pad = (id: string) => (r.container.querySelector<HTMLElement>(`[data-timeline-row="${id}"] [role="rowheader"]`)!.style.paddingLeft)
+  expect(pad(shed)).toBe(pad(kitchen))
+  expect(pad(shed)).not.toBe(pad(home))
+  await r.unmount()
 })
 
 it("a goal's plan shows its linked project's deadlines, and its sub-projects', on their days", async () => {

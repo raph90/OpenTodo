@@ -55,6 +55,8 @@ export interface TimelineGroup {
   unit?: 'projects'
   /** A range drawn behind every row (project-dates: the parent's dates); a missing end runs to the axis' edge. */
   band?: { from: string | null; to: string | null }
+  /** Undated rows stay where they are, at their depth, not under Unscheduled: a tree of projects keeps its order (projects-timeline). */
+  keepUndated?: boolean
 }
 
 /**
@@ -190,7 +192,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
       if (g.heading) headsAbove++
       for (const r of g.rows) {
         const span = spanOf(r.task, today, zone)
-        if (!span) { later.push({ task: r.task, depth: 0, flag: r.flag, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
+        if (!span && !g.keepUndated) { later.push({ task: r.task, depth: 0, flag: r.flag, span: null, rowsAbove: -1, headsAbove: -1 }); continue }
         const line = { task: r.task, depth: r.depth, flag: r.flag, span, rowsAbove: rowsAbove++, headsAbove }
         mine.push(line)
         all.push(line)
@@ -206,8 +208,8 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const arrows = useMemo(() => edges(lines.filter((l) => l.span).map((l) => l.task))
     .map((e) => ({ ...e, a: lineOf.get(e.from)!, b: lineOf.get(e.to)! })), [lines, lineOf])
   const headCount = sections.filter((s) => s.heading).length + (unscheduled.length ? 1 : 0)
-  const scheduled = lines.length - unscheduled.length
-  /** The middle of a line's bar, from the top of the rows. */
+  const rowsHeight = headCount * ROW_PX + lines.reduce((h, l) => h + (l.span ? rowPx : laterPx), 0) // undated rows are laterPx, wherever they sit
+  /** The middle of a line's bar, from the top of the rows (only rows with a bar have arrows, and keepUndated rows have none). */
   const barY = (l: Line) => l.headsAbove * ROW_PX + l.rowsAbove * rowPx + mid
 
   // The day the range is on stays in view: today at first, then where Earlier, Later or their keys moved it (it went back to today each time, so they seemed to do nothing).
@@ -397,7 +399,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
             <div data-today-line className="pointer-events-none absolute bottom-0 z-raised w-0.5 -translate-x-1/2 bg-accent" style={{ top: axisPx, left: `calc(${names} + ${(dayOffset(ax.from, today) + 0.5) * px}px)` }} />
           )}
           {arrows.length > 0 && !addingTo && (
-            <TimelineArrows top={axisPx} left={names} width={width} height={headCount * ROW_PX + scheduled * rowPx + unscheduled.length * laterPx}
+            <TimelineArrows top={axisPx} left={names} width={width} height={rowsHeight}
               arrows={arrows.map(({ from, to, a, b }) => ({ key: `${from}>${to}`, x1: x(a.span!.to) + px, y1: barY(a), x2: x(b.span!.from), y2: barY(b) }))} />
           )}
         </div>

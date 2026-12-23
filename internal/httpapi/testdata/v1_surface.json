@@ -12586,6 +12586,10 @@
     },
     "POST /api/v1/projects/{id}/dates-check": {
       "policy": "signed-in",
+      "request": {
+        "deadline": "string?",
+        "start_date": "string?"
+      },
       "response": {
         "problem": "any"
       },
