@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RADAR_TAPPABLE, radarLabel, radarPoints, scoreColor } from './statRadar'
+import { radarCollides, radarFit, radarLabelBoxes, radarPoints, scoreColor } from './statRadar'
 
 describe('radarPoints (stat-radar)', () => {
   it('spokes run clockwise from the top; a score sits out along its spoke, clamped to 0–100; no score sits at the centre', () => {
@@ -24,37 +24,26 @@ describe('scoreColor (stat-radar)', () => {
 })
 
 describe('radar labels (radar-labels)', () => {
-  // Each label's tap area at its widest and 44 px tall, in a box of `size` px.
-  // Past RADAR_TAPPABLE a label is one line of text (meta size, tight leading: under 18 px) rather than a 44 px button.
-  const boxes = (n: number, size: number) => radarPoints(Array(n).fill(50)).map((p) => {
-    const l = radarLabel(p, n)
-    const w = (l.maxWidth / 100) * size, h = n > RADAR_TAPPABLE ? 18 : 44
-    const x0 = (l.left / 100) * size - (l.x === 'right' ? 0 : l.x === 'left' ? w : w / 2)
-    const y0 = (l.top / 100) * size - (l.y === 'down' ? 0 : l.y === 'up' ? h : h / 2)
-    return { x0, x1: x0 + w, y0, y1: y0 + h }
+  const sizes = [256, 324, 448]
+  it('no two labels overlap, tap areas up to 8 spokes and one line past, at default text down to a 320 px phone', () => {
+    for (let n = 3; n <= 12; n++) for (const size of sizes) expect(radarCollides(n, size, 16), `${n} spokes in ${size} px`).toBe(false)
   })
-  const overlaps = (n: number, size: number) => {
-    const b = boxes(n, size)
-    const hit: [number, number][] = []
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      if (Math.min(b[i].x1, b[j].x1) - Math.max(b[i].x0, b[j].x0) > 1 && Math.min(b[i].y1, b[j].y1) - Math.max(b[i].y0, b[j].y0) > 1) hit.push([i, j])
+
+  it('draws only as many spokes as fit: larger text on a narrow phone draws fewer, and those never overlap', () => {
+    expect(radarFit(12, 324, 16)).toBe(12)
+    expect(radarFit(12, 256, 32)).toBeLessThan(12)
+    for (const size of sizes) for (const line of [14, 16, 18, 20, 24, 28, 32]) {
+      const n = radarFit(12, size, line)
+      expect(n === 3 || !radarCollides(n, size, line), `${n} spokes in ${size} px at ${line} px lines`).toBe(true)
     }
-    return hit
-  }
-
-  it('no two tap areas overlap, for every count of tappable spokes, down to a 320 px phone', () => {
-    for (let n = 3; n <= RADAR_TAPPABLE; n++) for (const size of [256, 324, 448]) expect(overlaps(n, size), `${n} spokes in ${size} px`).toEqual([])
-  })
-
-  it('no two one-line labels overlap past 8 spokes, down to a 320 px phone', () => {
-    for (let n = RADAR_TAPPABLE + 1; n <= 12; n++) for (const size of [256, 324, 448]) expect(overlaps(n, size), `${n} spokes in ${size} px`).toEqual([])
+    expect(radarFit(5, 256, 32)).toBeLessThanOrEqual(5)
+    expect(radarFit(2, 324, 16)).toBe(2)
   })
 
   it('every label stays inside the box', () => {
-    for (let n = 3; n <= 12; n++) for (const b of boxes(n, 324)) {
+    for (let n = 3; n <= 12; n++) for (const b of radarLabelBoxes(n, 324, 16)) {
       expect(b.x0).toBeGreaterThanOrEqual(-0.5)
       expect(b.x1).toBeLessThanOrEqual(324.5)
     }
   })
 })
-

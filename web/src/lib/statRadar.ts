@@ -55,3 +55,33 @@ export function scoreColor(score: number | null): string {
   const pct = Math.round(((score - lo) / (hi - lo)) * 100)
   return `color-mix(in oklch, ${hue(from)} ${pct}%, ${hue(to)})`
 }
+
+/** Each label's box in px in a `size` px square, `height` px tall, at its widest (radar-labels). */
+export function radarLabelBoxes(n: number, size: number, height: number): { x0: number; x1: number; y0: number; y1: number }[] {
+  return radarPoints(Array<number>(n).fill(50)).map((p) => {
+    const l = radarLabel(p, n)
+    const w = (l.maxWidth / 100) * size
+    const x0 = (l.left / 100) * size - (l.x === 'right' ? 0 : l.x === 'left' ? w : w / 2)
+    const y0 = (l.top / 100) * size - (l.y === 'down' ? 0 : l.y === 'up' ? height : height / 2)
+    return { x0, x1: x0 + w, y0, y1: y0 + height }
+  })
+}
+
+/**
+ * Whether two of `n` labels would overlap in a `size` px box with text lines `line` px tall: a tappable
+ * label is two lines and at least a 44 px tap area, a dense one a single line.
+ */
+export function radarCollides(n: number, size: number, line: number): boolean {
+  const b = radarLabelBoxes(n, size, n > RADAR_TAPPABLE ? line : Math.max(44, 2 * line))
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    if (Math.min(b[i].x1, b[j].x1) - Math.max(b[i].x0, b[j].x0) > 1 && Math.min(b[i].y1, b[j].y1) - Math.max(b[i].y0, b[j].y0) > 1) return true
+  }
+  return false
+}
+
+/** How many of `total` stats the radar draws: the most, up to RADAR_MAX, whose labels fit; never fewer than three. */
+export function radarFit(total: number, size: number, line: number): number {
+  for (let n = Math.min(total, RADAR_MAX); n > 3; n--) if (!radarCollides(n, size, line)) return n
+  return Math.min(total, 3)
+}
+

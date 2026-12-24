@@ -1,6 +1,7 @@
 // A radar of stats (stat-radar): one spoke per stat, its score out along it, each spoke and point
 // coloured by its score; each spoke's tip names its stat and score and opens it (radar-labels).
-import { radarLabel, radarPoints, RADAR_MAX, RADAR_TAPPABLE, scoreColor } from '../../lib/statRadar'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { radarFit, radarLabel, radarPoints, RADAR_TAPPABLE, scoreColor } from '../../lib/statRadar'
 import type { StatView } from '../../lib/statViews'
 import { t } from '../../lib/i18n'
 import { navigate } from '../router'
@@ -8,15 +9,32 @@ import { scoreText } from './StatParts'
 
 /** Draws nothing for fewer than three stats: two spokes are not a shape. */
 export function StatRadar({ views, label }: { views: readonly StatView[]; label: string }) {
-  if (views.length < 3) return null
-  const shown = views.slice(0, RADAR_MAX)
+  // The box's width and a label line's height, so the radar draws only as many spokes as fit (radar-labels).
+  const boxRef = useRef<HTMLDivElement>(null)
+  const lineRef = useRef<HTMLSpanElement>(null)
+  const [room, setRoom] = useState({ size: 324, line: 16 })
+  const drawn = views.length >= 3
+  useLayoutEffect(() => {
+    const box = boxRef.current, line = lineRef.current
+    if (!box) return
+    const measure = () => setRoom({ size: box.clientWidth || 324, line: line?.offsetHeight || 16 })
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(box)
+    if (line) ro.observe(line)
+    return () => ro.disconnect()
+  }, [drawn])
+  if (!drawn) return null
+  const shown = views.slice(0, radarFit(views.length, room.size, room.line))
   const points = radarPoints(shown.map((v) => v.summary.level))
   const at = (p: { x: number; y: number }, r: number) => `${p.x * r},${p.y * r}`
   // Many spokes draw a smaller plot: their labels need the room around it.
   const many = shown.length > RADAR_TAPPABLE
   return (
     <section className="surface-card mb-4 p-4" aria-label={label} data-stat-radar>
-      <div className="relative mx-auto aspect-square w-full max-w-sm sm:max-w-md">
+      <div ref={boxRef} className="relative mx-auto aspect-square w-full max-w-sm sm:max-w-md">
+        <span ref={lineRef} className="invisible absolute text-meta leading-tight" aria-hidden="true">M</span>
         <svg className={`absolute overflow-visible ${many ? 'inset-[28%] size-[44%]' : 'inset-[24%] size-[52%]'}`} viewBox="-1 -1 2 2" aria-hidden="true">
           {[1 / 3, 2 / 3, 1].map((r) => (
             <polygon key={r} points={points.map((p) => at(p, r)).join(' ')} fill="none"
