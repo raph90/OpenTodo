@@ -33,7 +33,7 @@ function pastItems(series: Task, day: DayCell | undefined): ActionItem[] {
   const check = (id: 'done' | 'tiny' | 'skipped' | 'failed', label: string): ActionItem => ({ kind: 'check', id, label, checked: state === id, onSelect: () => pick(id) })
   return [
     check('done', t('Done')), check('tiny', t('Tiny version')), check('skipped', t('Skipped')), check('failed', t('Failed')),
-    ...(state !== 'missed' && state !== 'rest' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear'), icon: 'x' as const, onSelect: () => pick('clear') }] : []),
+    ...(state !== 'missed' && state !== 'rest' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear', { context: 'value' }), icon: 'x' as const, onSelect: () => pick('clear') }] : []),
     ...(habitGoal(series) > 0 ? [{ kind: 'action' as const, id: 'set', label: t('Set amount…'), icon: 'pencil' as const, onSelect: () => openSetAmount(series.id, date) }] : []),
     { kind: 'action', id: 'note', label: t('Note…'), icon: 'pencil', onSelect: () => openDayNote(series.id, day) },
   ]
@@ -138,7 +138,6 @@ export function PhoneHabits({ id }: { id?: string }) {
         actions={(
           <>
             <IconButton icon="activity" label={t('Activities')} onClick={() => navigate({ view: 'habits', tab: 'activities' })} className="touch-target" data-open-activities />
-            <IconButton icon="plus" label={t('New habit')} onClick={() => openHabitForm()} className="touch-target" data-new-habit />
           </>
         )} />
       {model.count > 0 && <DayStrip days={strip} chosen={day} today={today} progressOf={(d) => progress.get(d) ?? { kept: 0, due: 0 }} onChoose={setChosen} />}

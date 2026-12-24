@@ -1,7 +1,7 @@
 import { type FormEvent, memo, use, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../../lib/i18n'
 import { resolveLabels } from '../../lib/labels'
-import { createSubtask } from '../../lib/ops'
+import { createSubtaskFromLine } from '../../lib/ops'
 import type { Label, Task } from '../../lib/types'
 import { Icon } from '../../ui'
 import { act } from '../actionError'
@@ -109,15 +109,26 @@ export const TaskListRow = memo(function TaskListRow({ task, labelMap, draggable
 })
 
 /**
+ * Focuses the add line where it is drawn. The browser's own scroll on focus measured a long
+ * list before its rows far away had their height (content-visibility), and sent the list to
+ * its bottom after each entry (GitHub issue #3200); the line is shown once laid out instead.
+ */
+function focusInPlace(el: HTMLElement | null): void {
+  if (!el) return
+  el.focus({ preventScroll: true })
+  requestAnimationFrame(() => { if (el.isConnected && document.activeElement === el) el.scrollIntoView?.({ block: 'nearest' }) })
+}
+
+/**
  * An inline add line in a tree list: stays focused for the next entry, Escape (or
  * leaving it empty) closes it. `add` writes one task from the typed title; `onClose`
  * hears whether Escape asked for the close, so the line can take its focus back.
  */
-export function AddLine({ depth, placeholder, label, add, onClose }: { depth: number; placeholder: string; label: string; add: (title: string) => Promise<unknown>; onClose: (escape: boolean) => void }) {
+export function AddLine({ depth, timeColumn = false, placeholder, label, add, onClose }: { depth: number; timeColumn?: boolean; placeholder: string; label: string; add: (title: string) => Promise<unknown>; onClose: (escape: boolean) => void }) {
   const [value, setValue] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
-    ref.current?.focus()
+    focusInPlace(ref.current)
   }, [])
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -125,16 +136,17 @@ export function AddLine({ depth, placeholder, label, add, onClose }: { depth: nu
     if (!title) return
     setValue('')
     await add(title)
-    ref.current?.focus()
+    focusInPlace(ref.current)
   }
   return (
     // Laid out like a row being edited in place (issue 1980): the row's padding, the "+" in
-    // the checkbox's slot and the field at the title column. The "+"
+    // the checkbox's slot and the field at the title column, time column included. The "+"
     // keeps to the field's first line when the title wraps: its box is one line of the field
     // (30 px; 44 px on a touch screen, where a field is at least 44 px tall and its padding
     // keeps one line in the middle, as the one-line input had it).
     <form data-add-line onSubmit={(e) => act(submit(e))} className="row-pad flex items-start gap-2 pe-2" style={{ paddingInlineStart: `calc(${rowIndent(depth)} + var(--row-lead))` }}>
       <span aria-hidden className="flex h-7.5 w-5 shrink-0 items-center justify-center text-accent pointer-coarse:h-11">+</span>
+      {timeColumn && <span aria-hidden data-row-time="" className="w-(--row-time-w) shrink-0" />}
       <LineField
         ref={ref}
         className="ui-input py-1 pointer-coarse:py-[11px]"
@@ -152,8 +164,8 @@ export function AddLine({ depth, placeholder, label, add, onClose }: { depth: nu
 }
 
 /** Inline "Add subtask" line under a row; each entry is the parent's last subtask. */
-export function SubtaskInput({ parent, depth, onClose }: { parent: Task; depth: number; onClose: (escape: boolean) => void }) {
-  return <AddLine depth={depth} onClose={onClose} label={t('Add a subtask')} add={(title) => createSubtask(parent.id, title)}
+export function SubtaskInput({ parent, depth, timeColumn, onClose }: { parent: Task; depth: number; timeColumn?: boolean; onClose: (escape: boolean) => void }) {
+  return <AddLine depth={depth} timeColumn={timeColumn} onClose={onClose} label={t('Add a subtask')} add={(title) => createSubtaskFromLine(parent.id, title)}
     placeholder={parent.title ? t('Add a subtask to {title}…', { title: parent.title }) : t('Add a subtask to this task…')} />
 }
 
@@ -163,7 +175,7 @@ export function SubtaskInput({ parent, depth, onClose }: { parent: Task; depth: 
  * selected parent (index.css). Laid out like a row: the "+" in
  * the child's checkbox slot and the label at the title column, time column included.
  */
-export function SubtaskAddLine({ parent, depth, selected, open, onOpen, onClose }: { parent: Task; depth: number; selected: boolean; open: boolean; onOpen: () => void; onClose: () => void }) {
+export function SubtaskAddLine({ parent, depth, timeColumn = false, selected, open, onOpen, onClose }: { parent: Task; depth: number; timeColumn?: boolean; selected: boolean; open: boolean; onOpen: () => void; onClose: () => void }) {
   const button = useRef<HTMLButtonElement>(null)
   // Escape hands the muted line back focused; a blur close leaves focus where it went.
   const returnFocus = useRef(false)
@@ -171,7 +183,7 @@ export function SubtaskAddLine({ parent, depth, selected, open, onOpen, onClose 
   return (
     <div data-subtask-add-line data-line-selected={selected || open || undefined}>
       {open
-        ? <SubtaskInput parent={parent} depth={depth} onClose={(escape) => { if (escape) returnFocus.current = true; onClose() }} />
+        ? <SubtaskInput parent={parent} depth={depth} timeColumn={timeColumn} onClose={(escape) => { if (escape) returnFocus.current = true; onClose() }} />
         : (
           <button
             ref={button}
@@ -183,6 +195,7 @@ export function SubtaskAddLine({ parent, depth, selected, open, onOpen, onClose 
           >
             <span aria-hidden className="row-lead" />
             <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center"><Icon name="plus" size="sm" /></span>
+            {timeColumn && <span aria-hidden data-row-time="" className="mt-px flex h-5 w-(--row-time-w) shrink-0 items-center" />}
             <span className="mt-0.5 flex h-5 items-center text-meta">{t('Add a subtask')}</span>
           </button>
         )}

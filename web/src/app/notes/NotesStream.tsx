@@ -187,7 +187,7 @@ export function StreamEntry({ entry, tick, project, labels, pinned, current, onO
   }, [entry.text, expanded])
   const at = entry.created || entry.updated
   return (
-    <li {...swipeSelection(tick)} data-ticked={tick?.ticked || undefined} className={`group relative rounded-control px-3 py-3 ${tick?.ticked ? 'bg-accent-soft' : current ? 'bg-selected-row' : 'hover:bg-hover'}`} data-note-key={entry.key} data-stream-entry
+    <li {...swipeSelection(tick)} data-ticked={tick?.ticked || undefined} className={`stream-entry group relative ${tick?.ticked ? 'bg-accent-soft' : current ? 'bg-selected-row' : 'hover:bg-hover'}`} data-note-key={entry.key} data-stream-entry
       onContextMenu={menu ? (e) => {
         const trigger = e.currentTarget.querySelector<HTMLButtonElement>('[data-note-menu]')
         if (!trigger || (e.target as Element).closest('[data-note-menu]')) return
@@ -196,7 +196,7 @@ export function StreamEntry({ entry, tick, project, labels, pinned, current, onO
       } : undefined}>
       {/* The entry's open control covers it; links and buttons inside sit above it. */}
       <button type="button" data-note-open aria-current={current || undefined} aria-label={name} aria-pressed={tick?.shown ? tick.ticked : undefined} onClick={tick?.shown ? () => tick.onTick(false) : onOpen}
-        className="absolute inset-0 rounded-control focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus" />
+        className="absolute inset-0 rounded-card focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus" />
       <div className="pointer-events-none relative">
         {tick?.shown && <SelectionTick ticked={tick.ticked} />}
         {entry.title.trim() && <p className="user-text text-prose font-semibold text-strong" data-stream-title>{entry.title}</p>}
@@ -305,7 +305,7 @@ export function StreamView({ composer, pending, empty, rows, entries, limit, onM
       {composer}
       {pending ? null : empty ? null : (
         <>
-          <ul ref={list} aria-label={t('Notes')} onKeyDown={onListKey} data-notes-list>
+          <ul ref={list} aria-label={t('Notes')} onKeyDown={onListKey} className="stream-list" data-notes-list>
             {visible
               ? visible.flatMap((g) => [<StreamDay key={`d:${g.day}`} day={g.day} count={g.all} />, ...g.entries.map(renderEntry)])
               : shown.map(renderEntry)}

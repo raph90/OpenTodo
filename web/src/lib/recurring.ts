@@ -211,6 +211,8 @@ export function recordFields(series: Task, date: string, now: number, today: str
     ...dates, occurrence_date: date, completed_at: null, skipped: false,
     // A habit's record says it is not failed (habit-failed), so a recreated or concurrent record converges.
     ...(series.habit ? { failed: false } : {}),
+    // Whoever created the series created its records (task-created-by D5), never the writer.
+    created_by: series.created_by ?? null,
     // Same project, same column (board-view); only sent when set.
     ...(series.section_id ? { section_id: series.section_id } : {}),
     ...(series.start === 'someday' ? { start: series.start } : {}),

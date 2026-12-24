@@ -2,18 +2,19 @@
 // Today"): one row, "Habits" and how many are kept today ("1 of 3"), that opens the
 // Habits screen, where each habit shows its full name. Long habit names never squeeze
 // into small cards here. The same habits as the wide strip (stripHabits), so both
-// count alike; up to three marks in the habits' hues lead the row.
+// count alike; up to three marks in the habits' hues lead the row. Once all are kept the
+// row moves to the end of the list, under Done today (habits-kept-below, #3422).
 import { useMemo } from 'react'
 import { useTaskFeature } from '../../lib/allWorkspaces'
 import { t } from '../../lib/i18n'
 import type { Project, Task } from '../../lib/types'
 import { Icon } from '../../ui'
 import { navigate } from '../../app/router'
-import { DayMark, habitHue, stripHabits, useHabitOptions } from '../../app/habits/TodayStrip'
+import { DayMark, habitHue, habitsPlace, stripHabits, useHabitOptions, type HabitsPlace } from '../../app/habits/TodayStrip'
 
 const MARKS = 3
 
-export function TodayHabitsRow({ tasks, projects, today }: { tasks: readonly Task[]; projects: readonly Project[]; today: string }) {
+export function TodayHabitsRow({ tasks, projects, today, place = 'top' }: { tasks: readonly Task[]; projects: readonly Project[]; today: string; place?: HabitsPlace }) {
   const taskOn = useTaskFeature()
   const opts = useHabitOptions()
   const habits = useMemo(() => stripHabits(tasks, today, opts).filter((h) => taskOn(h.task, 'habits')), [tasks, today, opts, taskOn])
@@ -25,7 +26,7 @@ export function TodayHabitsRow({ tasks, projects, today }: { tasks: readonly Tas
       state,
     }))
   }, [habits, projects])
-  if (habits.length === 0) return null
+  if (habits.length === 0 || habitsPlace(habits) !== place) return null
   const kept = habits.filter((h) => h.kept).length
   const count = t('{done} of {total}', { done: kept, total: habits.length })
   return (

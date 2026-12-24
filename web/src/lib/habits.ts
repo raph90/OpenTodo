@@ -166,7 +166,7 @@ export function scheduled(rule: Rule, dueDate: string | null, date: string): boo
   const [y, m, d] = civil(z)
   if (rule.until && date > rule.until) return false
   // `every 6 months on the last weekday` takes its months from the due date, like an interval.
-  if ((rule.kind === 'workday' || rule.kind === 'nthWeekday') && (rule.interval ?? 0) > 1 && !(dueDate && monthlyInPhase(rule, dayOf(dueDate), z))) return false
+  if ((rule.kind === 'lastDay' || rule.kind === 'workday' || rule.kind === 'nthWeekday') && (rule.interval ?? 0) > 1 && !(dueDate && monthlyInPhase(rule, dayOf(dueDate), z))) return false
   switch (rule.kind) {
     case 'weekday':
       return (rule.days & (1 << isoWeekday(z))) !== 0
@@ -617,7 +617,7 @@ function addDays(iso: string, n: number): string {
   return isoOf(dayOf(iso) + n)
 }
 
-/** Done and tiny days over the habit's lineage: "Kept for 94 days" (habits-home D7). */
+/** Kept days (done, tiny or partial) over the habit's lineage: "Kept for 94 days" (habits-home D7). */
 export function keptDays(series: Task, tasks: Iterable<Task>, opts?: HabitOptions): number {
   const m = measureOf(series, tasks, opts)
   if (!m) return 0

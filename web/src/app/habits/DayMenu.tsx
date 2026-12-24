@@ -34,7 +34,7 @@ export function DayMenu({ cell, label, onPick, onNote, noteLabel, trigger, trigg
   triggerClassName?: string
 }) {
   const items: ActionItem[] = cell.clearOnly
-    ? [{ kind: 'action', id: 'clear', label: t('Clear'), icon: 'x', onSelect: () => onPick('clear') }]
+    ? [{ kind: 'action', id: 'clear', label: t('Clear', { context: 'value' }), icon: 'x', onSelect: () => onPick('clear') }]
     : dayMenuItems(cell, onPick, onNote, noteLabel)
   return (
     <ActionMenu label={label} title={label} groups={[{ items }]} align="start" width="sm:w-48"

@@ -32,6 +32,7 @@ func TestDisclosureFieldsAreTranslatable(t *testing.T) {
 func TestDisclosureCoversEveryReadTool(t *testing.T) {
 	covers := map[string]string{
 		"list_projects":       "workspace, project, section and label names, and project descriptions",
+		"list_sections":       "workspace, project, section and label names, and project descriptions",
 		"list_task_templates": "task titles and descriptions",
 		"list_tasks":          "task titles and descriptions", "get_task": "custom fields, task locations and the links tasks came from",
 		"search_tasks": "task titles and descriptions", "today_summary": "task titles and descriptions", "list_slots": "task titles and descriptions",

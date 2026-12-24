@@ -15,7 +15,7 @@ import { RowScheduleSheet, useRowSwipe } from '../task-list/RowSwipe'
 import { ScheduleSheetDrawContext } from '../task-list/rowDraw'
 import { calendarPlanActions } from '../calendar/planActions'
 import { type FormEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { createSubtask } from '../../lib/ops'
+import { createSubtaskFromLine } from '../../lib/ops'
 import type { Task } from '../../lib/types'
 import { t } from '../../lib/i18n'
 import { Icon, LabelChips, MoveHandle, ProgressRing, ReadAs, Switch, ToneText, useMediaQuery } from '../../ui'
@@ -276,7 +276,7 @@ export function AddSubtask({ parent }: { parent: Task }) {
     const title = value.trim()
     if (!title) return
     setValue('')
-    await createSubtask(parent.id, title)
+    await createSubtaskFromLine(parent.id, title)
     ref.current?.focus()
   }
   // A pasted list (paste-to-tasks D7): one subtask per line, unparsed, in one batch with one Undo.

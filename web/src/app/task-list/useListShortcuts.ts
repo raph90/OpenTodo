@@ -6,7 +6,7 @@
 // that writes checks `writable` (or the task's own read-only state) first.
 import { useTaskFeature } from '../../lib/allWorkspaces'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { detachOccurrence, unparkTask } from '../../lib/ops'
+import { detachOccurrence } from '../../lib/ops'
 import type { ListColumn, ListRow } from '../../lib/listGroups'
 import type { Step } from '../../lib/move'
 import { toggleTracking } from '../../lib/timeEntries'
@@ -22,13 +22,14 @@ import type { useSelection } from '../selection'
 import { blockedByFocus, deadlineFocus, deferFocus, estimateFocus, placeInDay } from '../signals'
 import { isActivationTarget, isTypingTarget, useShortcutScope } from '../shortcuts'
 import { runFocusPress } from '../focus/focusRequest'
-import { deleteWithUndo, parkWithUndo, stepRowWithUndo } from '../undoable'
+import { deleteWithUndo, parkWithUndo, stepRowWithUndo, unparkWithUndo } from '../undoable'
 import type { ListRoute } from './useListModel'
 import { t } from '../../lib/i18n'
 import { eveningUndoable, parentUndoable, priorityUndoable, skipOccurrence } from '../../lib/undoActions'
 import { announceOnBoard } from '../boardShared'
 import type { AddingBelow } from './belowLine'
 import { duplicateTask } from '../../lib/duplicate'
+import { panelOpensPage } from '../../lib/rowClickPref'
 
 /** The list's transient UI state the keys open and close. */
 export interface ListUi {
@@ -211,7 +212,8 @@ export function useListShortcuts(c: ShortcutContext) {
       if (!selectedId || isActivationTarget(e.target)) return false
       // On the Inbox's split the task is already beside the list: Enter opens its page (inbox-split D1).
       // The side panel shows it first, then opens its page (task-side-panel D4).
-      if (taskSplitDocks() && (!sidePanelDocks() || panelTaskId() === selectedId)) openTaskPage(selectedId)
+      // "Double-click and Enter: Keep it in the panel" (#3311) leaves it there.
+      if (taskSplitDocks() && (!sidePanelDocks() || (panelTaskId() === selectedId && panelOpensPage()))) openTaskPage(selectedId)
       else setOpenId(selectedId)
     },
     'list.add-subtask': () => {
@@ -281,7 +283,7 @@ export function useListShortcuts(c: ShortcutContext) {
     'list.defer': openFor(deferFocus),
     'list.blocked-by': openFor(blockedByFocus),
     // Park or un-park (someday-and-evening D5).
-    'list.park': () => { if (!row || !writable) return false; act(row.task.start === 'someday' ? unparkTask(row.task.id) : parkWithUndo(row.task.id)) },
+    'list.park': () => { if (!row || !writable) return false; act(row.task.start === 'someday' ? unparkWithUndo(row.task.id) : parkWithUndo(row.task.id)) },
     'list.evening': () => { if (!row || !writable) return false; act(eveningUndoable(row.task.id, !row.task.evening)) },
     // Duplicate the task and its open subtasks right below it (project-templates D6).
     'list.duplicate': () => { if (!row || !writable) return false; act(duplicateTask(row.task.id).then((id) => setSelectedId(id))) },
