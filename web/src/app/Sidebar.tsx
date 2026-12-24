@@ -26,9 +26,9 @@ import { StartGuideMoreItem, StartGuideMoreMenuItems } from './FirstDay'
 import { SidebarSchedule } from './calendar/SidebarSchedule'
 import { useShownSpace, useSpaces } from '../lib/sidebarSpace'
 import { shell } from '../lib/shell'
-import { SpaceSwitch } from './SpaceSwitch'
 import { GoalsSidebar } from './goals/GoalsSidebar'
 import { useFeatures } from '../lib/features'
+import { openTaskTemplates } from './TemplateDialogHost'
 import { MoreMenu, useDestinations } from './sidebarDestinations'
 import { ProjectsGroup, useProjectEdits, useRevealProject } from './SidebarProjects'
 import { openTasksLabel, useSidebarCounts } from './useSidebarCounts'
@@ -143,56 +143,49 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           collapsed={collapsed} onAdd={space === 'tasks' && !drawer ? onAddTask : undefined} addLabel={t('Add task')} addShortcut={keysOf('list.quick-add')} addSlot={!drawer}
           onSearch={onSearch} searchLabel={t('Search and commands')} searchShortcut={keysOf('global.palette')}
           nav={installed && !drawer ? <Suspense fallback={HISTORY_SLOT}><HistoryButtons /></Suspense> : undefined} />
-        {/* The space switch stays pinned with the header, so it is in reach however far the sidebar scrolls (fork: drawer-nav). */}
-        <div className="ui-scroller overflow-hidden pt-1" data-space-row><SpaceSwitch space={space} collapsed={collapsed} /></div>
       </div>
       <div ref={scroller} className={`ui-scroller relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-scroll onPointerDown={holdForRowMenu} onContextMenu={contextForRowMenu}>
       {/* The block above the groups: its top padding, not the scroller's, keeps a focus ring's room at the top edge while the group headers stick at 0. */}
       <div className="pt-1">
-        {space === 'notes' ? (
-          <nav className="space-y-0.5" aria-label={t('Notes')} data-sidebar-primary>
-            {item({ view: 'notes', graph: false }, t('All notes'), 'notebook-pen')}{prefsRow?.daily_notes === true && item({ view: 'notes', day: logicalToday() }, t('Today\'s note'), 'calendar-days') /* daily-notes D5: under All notes */}
-            {item({ view: 'notes', graph: true }, t('Graph'), 'waypoints') /* notes-graph-page D1: the page's Graph mode */}
-            {item({ view: 'notes', resurface: true }, t('Resurface'), 'history', undefined, <Suspense fallback={null}><ResurfaceDot /></Suspense>) /* notes-resurface D4: a dot while notes wait, in its own chunk */}
-          </nav>
-        ) : space === 'habits' ? (
-          <nav className="space-y-0.5" aria-label={t('Habits')} data-sidebar-primary>
-            {item({ view: 'habits' }, t('Habits'), 'leaf')}
-            {item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
-            {/* Stats one click away from the Habits space too (sidebar-habits-stats). */}
-            {goalsOn && item({ view: 'goals', tab: 'stats' }, t('Stats'), 'chart-column')}
-          </nav>
-        ) : space === 'goals' ? null : <nav className="space-y-0.5" aria-label={t('Primary')} data-sidebar-primary>
+        <nav className="space-y-0.5" aria-label={t('Primary')} data-sidebar-primary>
           {primary.map((d) => <Fragment key={d.id}>{d.node}</Fragment>)}
-          {moreAsMenu && rest.length > 0 && (
-            <MoreMenu entries={rest} collapsed={collapsed} hints={hints}
-              active={rest.some((m) => m.route.view === route.view)} extra={<StartGuideMoreMenuItems />} />
-          )}
-        </nav>}
+        </nav>
       </div>
-      {all ? null : space === 'notes' ? <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>
-        : space === 'habits' ? <Suspense fallback={null}><HabitsSidebar route={route} collapsed={collapsed} /></Suspense>
-        : space === 'goals' ? <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer}
-          habits={habitsOn ? <>{item({ view: 'habits' }, t('Habits'), 'leaf')}{item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}</> : undefined} /> : <>
+      {!all && <>
+        {!finding && (habitsOn || goalsOn) && (
+          <SidebarGroup title={t('Habits and stats')} collapsible open={isOpen('habits')} onToggle={() => toggleGroup('habits')} collapsed={collapsed} tight testId="sidebar-habits-stats">
+            {habitsOn && item({ view: 'habits' }, t('Habits'), 'leaf')}
+            {habitsOn && item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
+            {goalsOn && <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} showActive={space === 'goals'} />}
+          </SidebarGroup>
+        )}
+        {moreAsMenu && (
+          <MoreMenu entries={rest} collapsed={collapsed} hints={hints}
+            active={rest.some((m) => m.route.view === route.view)} extra={<StartGuideMoreMenuItems />} />
+        )}
+        {!moreAsMenu && <SidebarGroup title={t('More')} collapsible open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} collapsed={collapsed} tight testId="sidebar-more">
+          <SidebarItem label={t('Templates')} icon="copy" collapsed={collapsed} data-destination="templates"
+            onClick={() => { onCloseDrawer?.(); openTaskTemplates() }} />
+          {rest.map((m) => <Fragment key={m.id}>{m.node}</Fragment>)}
+          {/* The first-day checklist (moments-and-onboarding D5): after the destinations, until done or hidden. */}
+          <StartGuideMoreItem collapsed={collapsed} />
+        </SidebarGroup>}
+      </>}
+      {all ? null : space === 'notes' ? <>
+        <SidebarGroup title={t('Notes')} collapsed={collapsed} tight>
+          {prefsRow?.daily_notes === true && item({ view: 'notes', day: logicalToday() }, t("Today's note"), 'calendar-days')}
+          {item({ view: 'notes', graph: true }, t('Graph'), 'waypoints')}
+          {item({ view: 'notes', resurface: true }, t('Resurface'), 'history', undefined, <Suspense fallback={null}><ResurfaceDot /></Suspense>)}
+        </SidebarGroup>
+        <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>
+      </> : space === 'habits' ? <Suspense fallback={null}><HabitsSidebar route={route} collapsed={collapsed} /></Suspense>
+        : space === 'goals' ? null : <>
       {finding && !collapsed && (
         <div className="pt-3" data-sidebar-find>
           <input ref={findInput} className="ui-input py-1.5 text-body" type="search" placeholder={t('Find a project, label or view…')} aria-label={t('Find in the sidebar')}
             value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onFindKey} enterKeyHint="go" autoComplete="off" />
           {found?.empty && <p className="px-2 pt-2 text-meta text-faint" role="status">{t('Nothing matches.')}</p>}
         </div>
-      )}
-      {!moreAsMenu && <SidebarGroup title={t('More')} collapsible open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} collapsed={collapsed} tight testId="sidebar-more">
-        {rest.map((m) => <Fragment key={m.id}>{m.node}</Fragment>)}
-        {/* The first-day checklist (moments-and-onboarding D5): after the destinations, until done or hidden. */}
-        <StartGuideMoreItem collapsed={collapsed} />
-      </SidebarGroup>}
-      {/* Habits, Activities and Stats one click away from Tasks, without switching space (sidebar-habits-stats). */}
-      {!finding && (habitsOn || goalsOn) && (
-        <SidebarGroup title={t('Habits and stats')} collapsible open={isOpen('habits')} onToggle={() => toggleGroup('habits')} collapsed={collapsed} tight testId="sidebar-habits-stats">
-          {habitsOn && item({ view: 'habits' }, t('Habits'), 'leaf')}
-          {habitsOn && item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
-          {goalsOn && item({ view: 'goals', tab: 'stats' }, t('Stats'), 'chart-column')}
-        </SidebarGroup>
       )}
       {/* Favourites first (sidebar-favourites D5); while finding, the matches show in their own groups. */}
       {groupsReady && !found && favourites.length > 0 && (

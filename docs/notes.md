@@ -11,11 +11,11 @@ order: 15
 
 <picture><source srcset="images/notes-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/notes-light.webp" alt="The Notes page: the search field, then one line per note with its kind, title, project, labels and when it changed."></picture>
 
-The **Notes** page lists your notes, such as a packing list, and your projects' notes; type `kind:task` in its search field to add tasks' notes. Switch the sidebar to **Notes** with the control under the workspace name, or press `g` then `e`.
+The **Notes** page lists your notes, such as a packing list, and your projects' notes; type `kind:task` in its search field to add tasks' notes. Choose **Notes** below **Views** in the sidebar or phone menu, or press `g` then `e`.
 
-## Spaces in the sidebar
+## Notes in the sidebar
 
-The switch at the top of the sidebar shows **Tasks** (Inbox, Today, projects, labels), **Notes** (**All notes**, your pinned notes and the five changed last) or, with [Habits](habits.md) on, **Habits**.. Opening a note shows Notes, a habit shows Habits, a task or task view shows Tasks; Each device remembers its space; on a phone the control tops the menu and the tab bar stays.
+Opening Notes shows your pinned notes and the five most recently changed notes. Your task lists stay within reach. Choose **Inbox** or **Today** to return to your tasks.
 
 ## The list
 

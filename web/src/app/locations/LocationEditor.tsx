@@ -1,3 +1,4 @@
+import { useTaskDraft } from '../task-detail/taskDraft'
 // The task panel's location editor (OpenSpec change task-locations, "Setting a
 // location"): one field that keeps a typed name even when it is not an address,
 // finds saved places and, with maps on, addresses as you type, and reads typed
@@ -95,7 +96,8 @@ export function LocationEditor({ task, onClose }: { task: Task; onClose: () => v
     return { items: placeItems }
   }, [placeItems, mapsOn])
 
-  const write = (loc: TaskLocation | null) => act(setTaskLocation(task.id, loc))
+  const draftTask = useTaskDraft()
+  const write = (loc: TaskLocation | null) => draftTask ? draftTask.patch({ location: loc }) : act(setTaskLocation(task.id, loc))
 
   const pick = async (item: Item) => {
     if (item.kind === 'place') write(locationFromPlace(item.place))
@@ -126,7 +128,7 @@ export function LocationEditor({ task, onClose }: { task: Task; onClose: () => v
       const geo = shown.lat !== undefined && shown.lon !== undefined ? { lat: shown.lat, lon: shown.lon } : null
       const id = await createPlace({ name, address: shown.address, geo })
       const loc = makeLocation({ name: name.trim(), address: shown.address, lat: geo?.lat, lon: geo?.lon, place_id: id })
-      await setTaskLocation(task.id, loc)
+      write(loc)
       setNaming(null)
     } catch (err) {
       reportActionError(err)
@@ -153,7 +155,7 @@ export function LocationEditor({ task, onClose }: { task: Task; onClose: () => v
                 {t('Unlink from {place}', { place: shown.place.name })}
               </button>
             )}
-            {!shown.place && !shown.encrypted && naming === null && (
+            {!draftTask && !shown.place && !shown.encrypted && naming === null && (
               <button type="button" className="text-meta text-muted hover:text-default hover:underline" onClick={() => setNaming(shown.name || '')}>{t('Save for reuse')}</button>
             )}
           </div>

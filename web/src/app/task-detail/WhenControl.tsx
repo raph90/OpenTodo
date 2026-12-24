@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The When control of the task panel (OpenSpec change ux-overhaul, web-app "Task
 // panel layout", design D4): one editor composing the due date and time, Start
 // (Anytime, a date, Someday), Deadline, Repeat and Reminders as segments under a
@@ -28,7 +29,7 @@ import { useViewerZone } from '../useViews'
 import { t } from '../../lib/i18n'
 import { act } from '../actionError'
 import { useResetOnChange } from '../../lib/useResetOnChange'
-import { DAY_PARTS, dayPartName, dayPartOf, dayPartsOn, type DayPart, type DoOnChoice } from '../../lib/dayParts'
+import { doOnPatch, DAY_PARTS, dayPartName, dayPartOf, dayPartsOn, type DayPart, type DoOnChoice } from '../../lib/dayParts'
 import { useUserPrefsRow } from '../../lib/localData'
 import { formatSpan, multiDayOnPatch, spanOf } from '../../lib/span'
 import { useTimeSectors } from '../../lib/sectorPrefs'
@@ -130,7 +131,8 @@ export function TimeOfDay({ task, readOnly, zone, viewer }: { task: Task; readOn
   const part = dayPartOf(task)
   const shownPart = part && offered.includes(part) ? part : null
   const selected: RowChoice = picking && !time ? 'time' : shownPart ?? (time ? 'time' : 'none')
-  const write = (choice: DoOnChoice) => act(doOnWithUndo(task.id, choice, zone))
+  const draftTask = useTaskDraft()
+  const write = (choice: DoOnChoice) => draftTask ? draftTask.patch(doOnPatch(task, choice, zone) ?? {}) : act(doOnWithUndo(task.id, choice, zone))
   const choose = (choice: RowChoice) => {
     if (choice !== 'time') { setPicking(false); write({ part: choice === 'none' ? null : choice }); return }
     // Time with a time already set keeps it and clears the part; without one it opens the line.
@@ -170,13 +172,15 @@ export function TimeOfDay({ task, readOnly, zone, viewer }: { task: Task; readOn
  * sees the range as text.
  */
 function MultiDaySwitch({ task, readOnly, root }: { task: Task; readOnly: boolean; root: RefObject<HTMLDivElement | null> }) {
+  const draftTask = useTaskDraft()
   const span = spanOf(task)
   if (readOnly) return span ? <p className="text-body text-default" data-span-text>{t('Multi-day: {range}', { range: formatSpan(span) })}</p> : null
   const turn = async (on: boolean) => {
     const patch = on ? multiDayOnPatch(task) : { span: false }
     if (!patch) return
     // One step of undo history, no toast, as for the panel's other single edits (undo-start-zone).
-    await calendarEditUndoable(task.id, patch)
+    if (draftTask) draftTask.patch(patch)
+    else await calendarEditUndoable(task.id, patch)
     if (on) root.current?.querySelector<HTMLElement>('[data-when-segment="start"] input:not([disabled])')?.focus()
   }
   return (
@@ -208,11 +212,16 @@ function DoOn({ task, readOnly }: { task: Task; readOnly: boolean }) {
   // a floating one in the viewer's.
   const zone = task.due?.tz ?? viewer
   const view = localDueOf(task.due, zone)
-  const setDate = (date: string | null) => act(setDueWithUndo(task.id, dueFromView(task.due, date ? { date, ...(view?.time ? { time: view.time } : {}) } : null, zone)))
+  const draftTask = useTaskDraft()
+  const setDate = (date: string | null) => {
+    const due = dueFromView(task.due, date ? { date, ...(view?.time ? { time: view.time } : {}) } : null, zone)
+    if (draftTask) draftTask.patch({ due })
+    else act(setDueWithUndo(task.id, due))
+  }
   return (
     <div className="space-y-3">
       <DatePicker compact label={t('Due date')} value={view?.date ?? null} choices={quickChoices('due')} emptyText={t('tomorrow 3pm, next fri')}
-        onChange={setDate} onChangeTimed={(date, time) => act(doOnWithUndo(task.id, { date, time }, zone))} />
+        onChange={setDate} onChangeTimed={(date, time) => draftTask ? draftTask.patch(doOnPatch(task, { date, time }, zone) ?? {}) : act(doOnWithUndo(task.id, { date, time }, zone))} />
       <TimeOfDay task={task} readOnly={readOnly} zone={zone} viewer={viewer} />
     </div>
   )
@@ -232,6 +241,7 @@ function RepeatPresets({ task, onOpen }: { task: Task; onOpen?: (id: string) => 
   const base = localDueOf(task.due, zone)?.date ?? logicalToday()
   const day = Number(base.slice(8))
   const wd = new Date(Number(base.slice(0, 4)), Number(base.slice(5, 7)) - 1, day).getDay()
+  const draftTask = useTaskDraft()
   const presets = [
     { id: 'daily', label: t('Every day'), rule: 'every day' },
     { id: 'weekdays', label: t('Every weekday'), rule: 'every weekday' },
@@ -250,7 +260,7 @@ function RepeatPresets({ task, onOpen }: { task: Task; onOpen?: (id: string) => 
         {presets.map((p) => (
           <button key={p.id} type="button" role="radio" aria-checked={current === p.id} data-preset={p.id}
             className={`flex min-h-8 items-center gap-2 rounded-control px-2 text-start text-body ${current === p.id ? 'bg-selected font-medium text-strong' : 'text-default hover:bg-sunken dark:hover:bg-raised'}`}
-            onClick={() => act(recurrenceUndoable(task.id, p.rule))}>
+            onClick={() => draftTask ? draftTask.patch({ recurrence: p.canonical }) : act(recurrenceUndoable(task.id, p.rule))}>
             <Icon name={current === p.id ? 'check' : 'repeat'} size="xs" className={current === p.id ? '' : 'text-faint'} />{p.label}
           </button>
         ))}
@@ -262,7 +272,7 @@ function RepeatPresets({ task, onOpen }: { task: Task; onOpen?: (id: string) => 
       </div>
       {showCustom ? <RecurrenceField task={task} onOpen={onOpen} /> : <ReopenSubtasks task={task} />}
       {/* A preset rule keeps the habit section under it too (habits-home D9); Custom… has it inside the rule editor. */}
-      {!showCustom && !task.completed_at && !task.deleted_at && habitRule(task) && <PresetHabit task={task} />}
+      {!draftTask && !showCustom && !task.completed_at && !task.deleted_at && habitRule(task) && <PresetHabit task={task} />}
     </div>
   )
 }
@@ -293,6 +303,7 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
   const root = useRef<HTMLDivElement>(null)
 
   // Focus the first control of the segment the chip asked for (and of each segment switched to).
+  const draftTask = useTaskDraft()
   const shownFocus = segment ?? focus
   useEffect(() => {
     const seg = root.current?.querySelector<HTMLElement>(`[data-when-segment="${shownFocus}"]`)
@@ -320,13 +331,13 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
         <DatePicker label={t('Start date')} value={task.start && task.start !== 'someday' ? task.start : null} choices={quickChoices('start')}
           chosen={task.start === 'someday' ? 'someday' : undefined} emptyText={t('No start date')}
           validate={(iso) => (local && iso > local.date ? t('The start must be on or before the due date.') : null)}
-          onChoice={(c) => { if (c.date === 'someday') act(parkWithUndo(task.id)) }}
-          onChange={(start) => act(calendarEditUndoable(task.id, { start: start ?? null }))} />
+          onChoice={(c) => { if (c.date === 'someday') draftTask ? draftTask.patch({ start: 'someday', due: null, evening: false }) : act(parkWithUndo(task.id)) }}
+          onChange={(start) => draftTask ? draftTask.patch({ start: start ?? null }) : act(calendarEditUndoable(task.id, { start: start ?? null }))} />
         {/* The time the start day begins at (start-time D3): only beside a start date. */}
         {task.start && task.start !== 'someday' && (
           <div className="mt-2 flex min-h-9 items-center" data-start-time>
             <TimeField label={t('Start time')} hideLabel value={task.start_time ?? null} inputClassName="w-24" disabled={readOnly}
-              onChange={(tm) => act(calendarEditUndoable(task.id, { start_time: tm }))} />
+              onChange={(tm) => draftTask ? draftTask.patch({ start_time: tm }) : act(calendarEditUndoable(task.id, { start_time: tm }))} />
           </div>
         )}
         {task.due &&<MultiDaySwitch task={task} readOnly={readOnly} root={root} />}
@@ -338,7 +349,7 @@ export function WhenControl({ task, readOnly = false, focus = 'due', segment, on
 
       {shows('deadline') && <Segment id="deadline" icon="hourglass" label={t('Deadline')} bare={!!segment}>
         <DatePicker label={t('Deadline')} value={task.deadline ?? null} choices={quickChoices('deadline')} emptyText={t('No deadline')}
-          onChange={(deadline) => act(deadlineWithUndo(task.id, deadline))} />
+          onChange={(deadline) => draftTask ? draftTask.patch({ deadline }) : act(deadlineWithUndo(task.id, deadline))} />
       </Segment>}
 
       {shows('repeat') && <Segment id="repeat" icon="repeat" label={t('Repeat')} bare={!!segment}>

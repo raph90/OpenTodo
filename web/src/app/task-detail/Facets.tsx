@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The properties of the task panel as facet lines (OpenSpec change
 // task-panel-facets): Where, When, How, Labels (task-panel-timeline D5) and Who, each a short sentence of parts in the
 // list row's words. A part opens its editor as a popover anchored to it (a bottom
@@ -212,6 +213,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
   onSegment: (s: WhenSegmentId) => void
   onClose: () => void
 }) {
+  const draftTask = useTaskDraft()
   const { task, readOnly, userId, childCount, onOpen } = props
   const frame = (icon: IconName, title: string, body: ReactNode, onClear?: () => void, extra: { header?: ReactNode; width?: string } = {}) => (
     <FacetEditor anchor={anchor} icon={icon} title={title} onClose={onClose} onClear={onClear} {...extra}>{body}</FacetEditor>
@@ -236,7 +238,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
             pinned={m.projectPins} selected={[m.currentProject?.key ?? INBOX_KEY]} rankContext="task.project"
             renderLeading={(i) => (i.project ? <ProjectMark project={i.project} /> : <Icon name="inbox" className="text-faint" />)}
             onPick={async (i) => { await m.moveTo(i.value, i.workspace); onClose() }}
-            onCreate={async (name) => { const pid = await createProject({ name: name.trim() }); await m.moveTo(pid); onClose() }}
+            onCreate={draftTask ? undefined : async (name) => { const pid = await createProject({ name: name.trim() }); await m.moveTo(pid); onClose() }}
             onClose={onClose} />
         </div>
       ))
@@ -246,7 +248,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
         : (
           <ComboboxPanel<PickerItem> label={t('Section')} placeholder={t('Find a section…')} source={sectionSource(m.sections, m.projectId ?? '')}
             getKey={itemKey} getLabel={itemLabel} pinned={[NONE_KEY]} selected={[m.sectionId ?? NONE_KEY]} rankContext="task.section"
-            onPick={async (i) => { if ((i.value ?? null) !== (m.sectionId ?? null)) await sectionMoveWithUndo(task.id, i.value, i.label).catch(reportActionError); onClose() }} onClose={onClose} />
+            onPick={async (i) => { if ((i.value ?? null) !== (m.sectionId ?? null)) draftTask ? draftTask.destination(task.project_id, i.value) : await sectionMoveWithUndo(task.id, i.value, i.label).catch(reportActionError); onClose() }} onClose={onClose} />
         ))
     case 'parent':
       return frame('corner-down-right', t('Parent task'), (
@@ -260,29 +262,29 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
       ), task.parent_id ? () => void m.changeParent(null) : undefined)
     case 'location':
       return frame('map-pin', t('Location'), <Suspense fallback={null}><LocationEditor task={task} onClose={onClose} /></Suspense>,
-        task.location != null ? () => act(setTaskLocation(task.id, null)) : undefined, { width: 'sm:w-[26rem]' })
+        task.location != null ? () => draftTask ? draftTask.patch({ location: null }) : act(setTaskLocation(task.id, null)) : undefined, { width: 'sm:w-[26rem]' })
     case 'priority':
       return frame('flag', t('Priority'), (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Priority')}>
           {PRIORITIES.map(({ p, cls }) => (
             <button key={p} type="button" aria-pressed={task.priority === p} aria-label={priorityAccessibleName(p)}
               className={`min-w-11 max-w-full truncate rounded-control border px-2.5 py-1 text-meta ${cls} ${task.priority === p ? 'bg-sunken font-semibold dark:bg-raised' : 'border-dashed hover:bg-sunken dark:hover:bg-raised'}`}
-              onClick={() => { act(priorityUndoable(task.id, p)); onClose() }}>{priorityShort(p)}</button>
+              onClick={() => { draftTask ? draftTask.patch({ priority: p }) : act(priorityUndoable(task.id, p)); onClose() }}>{priorityShort(p)}</button>
           ))}
         </div>
-      ), task.priority !== 4 ? () => act(priorityUndoable(task.id, 4)) : undefined)
+      ), task.priority !== 4 ? () => draftTask ? draftTask.patch({ priority: 4 }) : act(priorityUndoable(task.id, 4)) : undefined)
     case 'estimate':
-      return frame('clock', t('Estimate'), <EstimateField task={task} />, task.estimate_minutes !== null ? () => act(estimateUndoable(task.id, null)) : undefined)
+      return frame('clock', t('Estimate'), <EstimateField task={task} />, task.estimate_minutes !== null ? () => draftTask ? draftTask.patch({ estimate_minutes: null }) : act(estimateUndoable(task.id, null)) : undefined)
     case 'completed':
       return frame('check', t('Completed'), <Suspense fallback={null}><CompletedAtField task={task} onDone={onClose} /></Suspense>)
     case 'request':
       return frame('inbox', t('Request status'), <RequestStatusChoice task={task} onChosen={onClose} />)
     case 'energy':
-      return frame('zap', t('Energy'), <EnergyChoice task={task} onChosen={onClose} />, energyOf(task) ? () => act(setTaskEnergy(task.id, null)) : undefined)
+      return frame('zap', t('Energy'), <EnergyChoice task={task} onChosen={onClose} />, energyOf(task) ? () => draftTask ? draftTask.patch({ energy: '' }) : act(setTaskEnergy(task.id, null)) : undefined)
     case 'labels':
       return frame('tag', t('Labels'), (
         <div className="space-y-2">
-          {m.labels.length > 0 && <div className="flex flex-wrap gap-1">{m.labels.map((l) => <LabelChip key={l.id} label={l} onRemove={() => act(removeLabel(task.id, l.id))} />)}</div>}
+          {m.labels.length > 0 && <div className="flex flex-wrap gap-1">{m.labels.map((l) => <LabelChip key={l.id} label={l} onRemove={() => draftTask ? draftTask.patch({ labels: task.labels.filter(id => id !== l.id) }) : act(removeLabel(task.id, l.id))} />)}</div>}
           <LabelPicker taskId={task.id} onClose={onClose} />
         </div>
       ))
@@ -315,6 +317,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
 
 /** The Add menu (task-panel-facets D5): what is not set, grouped by facet, then Attach. */
 function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: string; m: PropertiesModel; effectsLocked: boolean }) {
+  const draftTask = useTaskDraft()
   const scope = useDetailScope()
   const { solo, offerSection, editing: ed } = m
   // Energy is offered only while the account has Energy levels on (task-energy D3).
@@ -327,13 +330,13 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
   const groups: { title: string; offers: Offer[] }[] = [
     { title: t('Where'), offers: [
       { id: 'section', label: t('Section'), icon: 'kanban', when: offerSection },
-      { id: 'parent', label: t('Parent task'), icon: 'corner-down-right' },
+      { id: 'parent', when: !draftTask, label: t('Parent task'), icon: 'corner-down-right' },
       { id: 'location', label: t('Location'), icon: 'map-pin', when: locationsOn },
     ] },
     { title: t('When'), offers: [
       { id: 'deadline', label: t('Deadline'), icon: 'hourglass', shortcut: keysOf('list.deadline') },
       { id: 'when', label: t('Start'), icon: 'calendar-range', shortcut: keysOf('list.defer') },
-      { id: 'evening', label: t('This Evening'), icon: 'moon', shortcut: keysOf('list.evening'), run: () => act(eveningUndoable(task.id, true)) },
+      { id: 'evening', label: t('This Evening'), icon: 'moon', shortcut: keysOf('list.evening'), run: () => draftTask ? draftTask.patch({ evening: true }) : act(eveningUndoable(task.id, true)) },
       { id: 'reminders', label: t('Reminder'), icon: 'alarm-clock' },
       { id: 'repeat', label: t('Repeat'), icon: 'repeat' },
     ] },
@@ -343,8 +346,8 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
       { id: 'labels', label: t('Labels'), icon: 'tag', shortcut: keysOf('list.labels') },
     ] },
     { title: t('Who'), offers: [
-      { id: 'assignee', label: solo ? t('Show in Assigned to me') : t('Assignee'), icon: 'user-check', shortcut: solo ? undefined : keysOf('list.assign'), when: !!userId, run: solo && userId ? () => act(assigneeWithUndo(task.id, userId)) : undefined },
-      { id: 'blocked-by', label: t('Blocked by'), icon: 'lock', shortcut: keysOf('list.blocked-by') },
+      { id: 'assignee', label: solo ? t('Show in Assigned to me') : t('Assignee'), icon: 'user-check', shortcut: solo ? undefined : keysOf('list.assign'), when: !!userId, run: solo && userId ? () => draftTask ? draftTask.patch({ assignee_id: userId }) : act(assigneeWithUndo(task.id, userId)) : undefined },
+      { id: 'blocked-by', when: !draftTask, label: t('Blocked by'), icon: 'lock', shortcut: keysOf('list.blocked-by') },
     ] },
     { title: t('Effects'), offers: (effectsLocked ? [] : fx.offers).map((o) => ({ ...o, id: o.id as 'activity' | 'stat', run: fx.open })) },
   ]
@@ -359,9 +362,11 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
             {g.offers.map((o) => <MenuItem key={o.id} label={o.label} icon={o.icon} shortcut={o.shortcut} onSelect={() => (o.run ? o.run() : ed.reveal(o.id as Optional))} />)}
           </MenuGroup>
         ))}
+        {!draftTask && <>
         {shown.length > 0 && <MenuSeparator />}
         <MenuItem label={t('Choose files…')} icon="paperclip" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(task.id, 'files', scope)} />
         <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(task.id, 'link', scope)} />
+        </>}
       </Menu>
     </div>
   )

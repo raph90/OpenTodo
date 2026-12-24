@@ -1,9 +1,10 @@
+import { useTaskDraft } from './task-detail/taskDraft'
 import { Button, ErrorText, Icon, Menu, NumberInput, Select } from '../ui'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
 import { useReminderRows } from '../lib/localData'
 import { addDaysISO, localDueOf, todayISO } from '../lib/dates'
-import { addReminder, deleteReminder, dismissReminder, rearmReminder, setReminderUrgent, snoozeReminder, sortReminders, updateReminder, type ReminderInput } from '../lib/reminders'
+import { shapeOf, addReminder, deleteReminder, dismissReminder, rearmReminder, setReminderUrgent, snoozeReminder, sortReminders, updateReminder, type ReminderInput } from '../lib/reminders'
 import { isLocationKind, radiusOf, reminderPoint, useGeofencesHere, type LocationKind } from '../lib/geofences'
 import { locationLabel, shownLocation, usePlaceRows } from '../lib/locations'
 import { FiresOnPhone, LocationMenuGroup, locationReminderName, radiusText } from './LocationReminders'
@@ -39,7 +40,13 @@ function defaultMoment(task: Task): { date: string; time: string } {
  * a deadline the menu also offers deadline reminders (OpenSpec change `deadlines`).
  */
 export function RemindersField({ task, onAddLocation }: { task: Task; onAddLocation?: () => void }) {
-  const rows = useReminderRows(task.id)
+  const draftTask = useTaskDraft()
+  const live = useReminderRows(task.id)
+  const rows = draftTask?.reminders ?? live
+  const put = async (input: ReminderInput, id = '') => {
+    if (!draftTask) return id ? updateReminder(id, input) : addReminder(task.id, input)
+    draftTask.reminder(id, { ...shapeOf(input, task), repeat_minutes: 'repeat_minutes' in input ? input.repeat_minutes : null })
+  }
   const reminders = useMemo(() => sortReminders(rows.filter((r) => !r.deleted_at)), [rows])
   const [adding, setAdding] = useState<'custom' | 'deadline' | 'absolute' | LocationKind | null>(null)
   // Location reminders (location-reminders D5): the task's point and the place's name.
@@ -71,7 +78,7 @@ export function RemindersField({ task, onAddLocation }: { task: Task; onAddLocat
               return (
                 <li key={r.id} className="w-full" data-reminder-id={r.id}>
                   <Suspense fallback={null}><LocationReminderEditor kind={r.kind} place={place} point={point} initial={r} onCancel={() => setEditing(null)}
-                    onSave={(input) => void run(() => updateReminder(r.id, input))} /></Suspense>
+                    onSave={(input) => void run(() => put(input, r.id))} /></Suspense>
                 </li>
               )
             }
@@ -91,23 +98,23 @@ export function RemindersField({ task, onAddLocation }: { task: Task; onAddLocat
                 </span>
                 <Menu kind="menu" label={t('Actions for reminder {name}', { name })} trigger={<Icon name="ellipsis" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm rounded-full px-1.5 py-1" width="sm:w-56">
                   <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(r.id)} />
-                  {dismissed
+                  {!draftTask && (dismissed
                     ? <MenuItem label={t('Arm again')} icon="bell" onSelect={() => void run(() => rearmReminder(r.id))} />
-                    : <MenuItem label={t('Dismiss')} icon="check" onSelect={() => void run(() => dismissReminder(r.id))} />}
+                    : <MenuItem label={t('Dismiss')} icon="check" onSelect={() => void run(() => dismissReminder(r.id))} />)}
                   <MenuSeparator />
-                  <MenuItem label={t('Delete reminder')} icon="trash-2" danger onSelect={() => void run(() => deleteReminder(r.id))} />
+                  <MenuItem label={t('Delete reminder')} icon="trash-2" danger onSelect={() => void run(() => draftTask ? Promise.resolve(draftTask.reminder(r.id, null)) : deleteReminder(r.id))} />
                 </Menu>
               </li>
             )
           }
-          const fired = r.fire_at !== null && r.fire_at <= now
+          const fired = !draftTask && r.fire_at !== null && r.fire_at <= now
           const state = r.fire_at === null ? (r.kind === 'deadline' ? t('no deadline') : t('no due date')) : isDismissed(r) ? t('dismissed') : fired ? (isDelivered(r) ? t('sent') : t('fired')) : ''
           const when = r.fire_at !== null ? formatInstant(r.fire_at, 'long') : t('Not scheduled')
           const name = r.kind === 'relative' ? offsetLabel(r.offset_minutes) : r.kind === 'deadline' ? deadlineOffsetLabel(r.offset_minutes) : when
           if (editing === r.id) {
             return (
               <li key={r.id} className="w-full" data-reminder-id={r.id}>
-                <ReminderEditor task={task} initial={r} onCancel={() => setEditing(null)} onSave={(input) => void run(() => updateReminder(r.id, input))} />
+                <ReminderEditor task={task} initial={r} onCancel={() => setEditing(null)} onSave={(input) => void run(() => put(input, r.id))} />
               </li>
             )
           }
@@ -127,11 +134,12 @@ export function RemindersField({ task, onAddLocation }: { task: Task; onAddLocat
                 {/* ios-urgent-alarms D2: rings as an alarm in the phone apps, an ordinary reminder elsewhere.
                     android-urgent-alarms D4: turning it on lets the Android app ask for what an alarm needs. */}
                 <MenuItem label={t('Urgent')} checked={r.urgent === true} onSelect={() => {
+                  if (draftTask) return draftTask.reminder(r.id, { urgent: !r.urgent })
                   if (r.urgent !== true) allowUrgentAlarms()
                   void run(() => setReminderUrgent(r.id, r.urgent !== true))
                 }} />
                 <MenuSeparator />
-                <MenuItem label={t('Delete reminder')} icon="trash-2" danger onSelect={() => void run(() => deleteReminder(r.id))} />
+                <MenuItem label={t('Delete reminder')} icon="trash-2" danger onSelect={() => void run(() => draftTask ? Promise.resolve(draftTask.reminder(r.id, null)) : deleteReminder(r.id))} />
               </Menu>
             </li>
           )
@@ -143,7 +151,7 @@ export function RemindersField({ task, onAddLocation }: { task: Task; onAddLocat
           <MenuGroup label={t('Before the due time')}>
             {RELATIVE_PRESETS.map((p) => (
               <MenuItem key={p.minutes} label={p.label} icon="bell" description={task.due ? undefined : t('Fires once the task has a due date')}
-                onSelect={() => void run(() => addReminder(task.id, { kind: 'relative', offset_minutes: p.minutes }))} />
+                onSelect={() => void run(() => put({ kind: 'relative', offset_minutes: p.minutes }))} />
             ))}
           </MenuGroup>
           {task.deadline && (
@@ -152,7 +160,7 @@ export function RemindersField({ task, onAddLocation }: { task: Task; onAddLocat
               <MenuGroup label={t('Before the deadline')}>
                 {DEADLINE_PRESETS.map((p) => (
                   <MenuItem key={p.minutes} label={p.label} icon="hourglass"
-                    onSelect={() => void run(() => addReminder(task.id, { kind: 'deadline', offset_minutes: p.minutes }))} />
+                    onSelect={() => void run(() => put({ kind: 'deadline', offset_minutes: p.minutes }))} />
                 ))}
                 <MenuItem label={t('Custom before the deadline…')} icon="pencil" onSelect={() => setAdding('deadline')} />
               </MenuGroup>
@@ -166,14 +174,14 @@ export function RemindersField({ task, onAddLocation }: { task: Task; onAddLocat
         </Menu>
       ) : adding === 'arrive' || adding === 'leave' ? (
         <Suspense fallback={null}><LocationReminderEditor kind={adding} place={place} point={point} onCancel={() => setAdding(null)}
-          onSave={(input) => void run(() => addReminder(task.id, input))} /></Suspense>
+          onSave={(input) => void run(() => put(input))} /></Suspense>
       ) : (
         <ReminderEditor
           task={task}
           initial={null}
           mode={adding === 'custom' ? 'relative' : adding}
           onCancel={() => setAdding(null)}
-          onSave={(input) => void run(() => addReminder(task.id, input))}
+          onSave={(input) => void run(() => put(input))}
         />
       )}
       {!task.due && reminders.some((r) => r.kind === 'relative') && (

@@ -25,7 +25,6 @@ import HabitsScreen from '../habits/HabitsScreen'
 import { ACTION_TOAST_MS, bulkToast } from '../bulk/toastStore'
 import { navigate, parseRoute, useRoute } from '../router'
 import { FeaturesSettings } from '../FeaturesSettings'
-import { SpaceSwitch } from '../SpaceSwitch'
 import GoalsScreen from './GoalsScreen'
 import { selectGoalsTab } from './goalsTabs'
 import { GoalTrackerStrip } from './GoalTrackers'
@@ -153,11 +152,9 @@ it('filters a long source list and adds only the task chosen with the keyboard',
   await r.unmount()
 })
 
-it('names both the space and its setting Goals and stats', async () => {
-  const r = await render(<><SpaceSwitch space="goals" collapsed={false} /><FeaturesSettings /></>)
-  await waitFor(() => !!q('[data-segment="goals"]'), 'goals space')
-  expect(q('[data-segment="goals"]')?.textContent).toBe('Goals and stats')
-  expect(q('[data-segment="goals"] [data-segment-label]')?.classList.contains('truncate')).toBe(false)
+it('names the setting Goals and stats', async () => {
+  const r = await render(<FeaturesSettings />)
+  await waitFor(() => !!q('[data-goals-switch]'), 'goals setting')
   expect(q('[data-goals-switch]')?.textContent).toContain('Goals and stats')
   await r.unmount()
 })

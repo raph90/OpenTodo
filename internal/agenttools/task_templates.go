@@ -23,10 +23,12 @@ type templateStep struct {
 	Parent    int             `json:"parent"`
 	Task      opsync.Entity   `json:"task"`
 	Reminders []opsync.Entity `json:"reminders"`
+	Stats     []opsync.Entity `json:"stats,omitempty"`
 	Activity  string          `json:"activity,omitempty"`
 }
 
 const templateFields = "title description notes_doc project_id section_id labels priority energy estimate_minutes due deadline start start_time evening span day_part recurrence location sector flow_mode assignee_id rotation reopen_subtasks tiny fields"
+const statFields = "target_id amount cap position"
 const alarmFields = "kind offset_minutes fire_at radius_m urgent repeat_minutes"
 
 func templatePick(row opsync.Entity, fields string) opsync.Entity {
@@ -199,9 +201,15 @@ func (r *Registry) captureTemplate(ctx context.Context, uid string, snap *snapsh
 			}
 		}
 		for _, e := range effects {
-			if e.String("source_kind") == "task" && e.String("source_id") == key && e.String("target_kind") == "activity" {
-				step.Activity = e.String("target_id")
-				break
+			if e.String("source_kind") == "task" && e.String("source_id") == key {
+				switch e.String("target_kind") {
+				case "activity":
+					step.Activity = e.String("target_id")
+				case "stat":
+					if !e.Bool("holds") {
+						step.Stats = append(step.Stats, templatePick(e, statFields))
+					}
+				}
 			}
 		}
 		tree.Steps = append(tree.Steps, step)
@@ -276,6 +284,14 @@ func (tree templateTree) instantiate(snap *snapshot, uid, today string, zone *ti
 				return nil, argErr("template activity unavailable")
 			}
 			changes = append(changes, Change{Entity: "effect", EntityID: ids.NameID("task-activity", uid+":"+id), Create: true, Patch: opsync.Entity{"source_kind": raw("task"), "source_id": raw(id), "target_kind": raw("activity"), "target_id": raw(step.Activity), "created_at": raw(now)}})
+		}
+		for _, stat := range step.Stats {
+			if stat.String("target_id") == "" || stat.Number("amount") == 0 {
+				return nil, argErr("invalid template effect")
+			}
+			effect := templatePick(stat, statFields)
+			effect["source_kind"], effect["source_id"], effect["target_kind"], effect["created_at"] = raw("task"), raw(id), raw("stat"), raw(now)
+			changes = append(changes, Change{Entity: "effect", EntityID: ids.New(), Create: true, Patch: effect})
 		}
 		for _, a := range step.Reminders {
 			alarm := templatePick(a, alarmFields)

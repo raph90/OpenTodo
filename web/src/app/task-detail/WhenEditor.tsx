@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The When popover of the panel (OpenSpec change task-panel-facets, design D3): the
 // When control under its segment picker, in the facet editor's frame, with what Clear
 // does for the shown segment. Loaded on first use (when-picker), so the When editor
@@ -26,13 +27,14 @@ export default function WhenEditor({ task, readOnly, anchor, segment, onSegment,
   /** Reminders' Add a location… (the panel's Location field); left out where there is none. */
   onAddLocation?: () => void
 }) {
+  const draftTask = useTaskDraft()
   const sector = useSectorSegment(task)
   const clear: Partial<Record<WhenSegmentId, () => void>> = {
-    due: task.due ? () => act(setDueWithUndo(task.id, null)) : undefined,
-    start: task.start ? () => void unparkTask(task.id) : undefined,
-    deadline: task.deadline ? () => act(deadlineWithUndo(task.id, null)) : undefined,
-    repeat: task.recurrence ? () => act(recurrenceUndoable(task.id, null)) : undefined,
-    sector: task.sector ? () => act(setSectorWithUndo(task.id, '')) : undefined,
+    due: task.due ? () => draftTask ? draftTask.patch({ due: null }) : act(setDueWithUndo(task.id, null)) : undefined,
+    start: task.start ? () => draftTask ? draftTask.patch({ start: null, start_time: null }) : void unparkTask(task.id) : undefined,
+    deadline: task.deadline ? () => draftTask ? draftTask.patch({ deadline: null }) : act(deadlineWithUndo(task.id, null)) : undefined,
+    repeat: task.recurrence ? () => draftTask ? draftTask.patch({ recurrence: null }) : act(recurrenceUndoable(task.id, null)) : undefined,
+    sector: task.sector ? () => draftTask ? draftTask.patch({ sector: '' }) : act(setSectorWithUndo(task.id, '')) : undefined,
   }
   return (
     <FacetEditor anchor={anchor} icon="calendar-days" title={t('When')} onClose={onClose} onClear={clear[segment]}

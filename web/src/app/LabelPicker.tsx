@@ -1,3 +1,4 @@
+import { useTaskDraft } from './task-detail/taskDraft'
 import { useLabels, useTask } from '../lib/localData'
 import { addLabel, createLabel, toggleLabel } from '../lib/labels'
 import type { Label } from '../lib/types'
@@ -20,7 +21,9 @@ export function LabelChip({ label, onRemove }: { label: Label; onRemove?: () => 
  * attaches it. The picker stays open for further labels.
  */
 export function LabelPicker({ taskId, onClose, inline = false }: { taskId: string; onClose?: () => void; inline?: boolean }) {
-  const task = useTask(taskId)
+  const draftTask = useTaskDraft()
+  const live = useTask(taskId)
+  const task = draftTask?.task ?? live
   const labels = useLabels()
   const { error, run } = useAction({ describe: messageOf, concurrent: true })
   const props = {
@@ -31,10 +34,11 @@ export function LabelPicker({ taskId, onClose, inline = false }: { taskId: strin
     multiple: true,
     selected: task?.labels ?? [],
     rankContext: 'label',
-    emptyText: t('No labels yet. Type a name and press Enter.'),
+    emptyText: draftTask ? t('Labels') : t('No labels yet. Type a name and press Enter.'),
     renderLeading: (l: Label) => <span aria-hidden="true" className="h-2 w-2 rounded-full bg-hue-solid" data-hue={hueFor(l.color)} />,
-    onPick: (l: Label) => run(() => toggleLabel(taskId, l.id)),
-    onCreate: (name: string) => run(async () => addLabel(taskId, await createLabel({ name }))),
+    onPick: (l: Label) => draftTask ? draftTask.patch({ labels: draftTask.task.labels.includes(l.id)
+      ? draftTask.task.labels.filter(id => id !== l.id) : [...draftTask.task.labels, l.id] }) : run(() => toggleLabel(taskId, l.id)),
+    onCreate: draftTask ? undefined : (name: string) => run(async () => addLabel(taskId, await createLabel({ name }))),
     onClose,
   }
   return (

@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The Assignee editor of the task panel: the people picker, and for a recurring
 // task of a project with two or more members "Take turns…" (OpenSpec change
 // chore-rotation, design D5), which turns the same anchored popover into the
@@ -26,6 +27,7 @@ export function AssigneeEditor({ task, userId, solo, readOnly, anchor, onClose, 
   onClose: () => void
   startWithTurns?: boolean
 }) {
+  const draftTask = useTaskDraft()
   const memberships = useMembershipMap()
   const members = memberSet(task.project_id ? memberships.get(task.project_id) : undefined)
   const offer = !readOnly && !solo && canRotate(task, members)
@@ -39,11 +41,11 @@ export function AssigneeEditor({ task, userId, solo, readOnly, anchor, onClose, 
       </FacetEditor>
     )
   }
-  const clear = task.assignee_id ? () => act(assigneeWithUndo(task.id, null)) : undefined
+  const clear = task.assignee_id ? () => draftTask ? draftTask.patch({ assignee_id: null }) : act(assigneeWithUndo(task.id, null)) : undefined
   return (
     <FacetEditor anchor={anchor} icon="user-check" title={t('Assignee')} onClose={onClose} onClear={clear}>
       {solo && userId
-        ? <Switch label={t('Show in Assigned to me')} checked={task.assignee_id === userId} disabled={readOnly} onChange={(on) => act(assigneeWithUndo(task.id, on ? userId : null))} />
+        ? <Switch label={t('Show in Assigned to me')} checked={task.assignee_id === userId} disabled={readOnly} onChange={(on) => draftTask ? draftTask.patch({ assignee_id: on ? userId : null }) : act(assigneeWithUndo(task.id, on ? userId : null))} />
         : <AssigneePicker taskId={task.id} userId={userId ?? ''} onClose={onClose} />}
       {offer && (
         <div className="mt-2 border-t border-default pt-2">

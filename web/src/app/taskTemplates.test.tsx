@@ -7,8 +7,9 @@ import * as dates from '../lib/dates'
 import tree from '../../../internal/agenttools/testdata/task_template.json'
 import { applyOps, mutateMany, createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { addReminder } from '../lib/reminders'
+import { addStatEffect, createStat } from '../lib/statActions'
 import { setCurrentUserId } from '../lib/sharing'
-import { saveTaskTemplate, deleteTaskTemplate, createFromTemplate } from '../lib/taskTemplates'
+import { saveTaskTemplate, deleteTaskTemplate, createFromTemplate, readTree, updateTaskTemplate } from '../lib/taskTemplates'
 import { click, key, render, type, waitFor } from '../ui/test-utils'
 import { QuickAdd } from './QuickAdd'
 import TaskTemplates from './TaskTemplates'
@@ -95,6 +96,65 @@ it('replays a shared tree once and keeps London wall time across the DST boundar
   const tasks = await db.tasks.toArray()
   const child = tasks.find(t => t.parent_id === root)!
   const step = tasks.find(t => t.parent_id === child.id)!
-  expect(await db.effects.toArray()).toMatchObject([{ source_id: step.id, target_id: 'monitor' }])
+  expect(await db.effects.toArray()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ source_id: step.id, target_id: 'monitor' }),
+    expect.objectContaining({ source_id: step.id, target_kind: 'stat', target_id: 'skill', amount: -3, cap: 8 }),
+  ]))
   await expect(createFromTemplate('snapshot')).rejects.toThrow()
+})
+
+it('edits a nested draft offline without changing the saved date anchor or existing tasks', async () => {
+  const root = await createTask({ title: 'Release', estimate_minutes: 20, due: { date: '2026-12-16' } })
+  const child = await createTask({ title: 'Build', parent_id: root })
+  const grandchild = await createTask({ title: 'Check output', parent_id: child, estimate_minutes: 60 })
+  const stat = await createStat({ title: 'Craft' })
+  await addStatEffect(stat, { kind: 'task', id: grandchild }, { trigger: '', amount: 7, cap: 9 })
+  const id = await saveTaskTemplate(root)
+  const first = await createFromTemplate(id)
+  const original = (await db.taskTemplates.get(id))!
+  const screen = await render(<TaskTemplates onClose={() => {}} />)
+  const edit = () => document.querySelector<HTMLElement>('[aria-label="Edit Release"]')
+  const title = () => document.querySelector<HTMLTextAreaElement>('#edit-task-template [data-task-title]')!
+  const button = (text: string) => [...document.querySelectorAll('button')].find(b => b.textContent === text)!
+  await waitFor(() => !!edit(), 'edit template')
+  await click(edit()!)
+  await type(title(), 'Discard')
+  await click(button('Cancel'))
+  expect((await db.taskTemplates.get(id))!.tree).toBe(original.tree)
+  vi.setSystemTime(new Date(2026, 11, 18, 12))
+  await click(edit()!)
+  await type(title(), 'Weekly release')
+  await click(button('Add a subtask'))
+  await type(title(), 'Discard this step')
+  await click(button('Cancel'))
+  expect(title().value).toBe('Weekly release')
+  expect(button('Discard this step')).toBeUndefined()
+  await click(document.querySelector<HTMLElement>('[data-part="estimate"]')!)
+  const duration = document.querySelector<HTMLInputElement>('input[aria-label="Estimate"]')!
+  await type(duration, '45m')
+  await key(duration, 'Enter')
+  await key(duration, 'Escape')
+  await click(button('Build'))
+  await type(title(), 'Build app')
+  await click(button('Done'))
+  await click(button('Add a subtask'))
+  await type(title(), 'Publish')
+  await click(button('Done'))
+  await click(button('Save'))
+  await waitFor(() => !!document.querySelector('[aria-label="Edit Weekly release"]'), 'saved')
+  const copy = await createFromTemplate(id)
+  expect(await db.tasks.get(copy)).toMatchObject({ title: 'Weekly release', estimate_minutes: 45, due: { date: '2026-12-20' } })
+  const tasks = await db.tasks.toArray()
+  const children = tasks.filter(task => task.parent_id === copy).sort((a, b) => a.position - b.position)
+  expect(children.map(c => c.title)).toEqual(['Build app', 'Publish'])
+  const nested = tasks.find(c => c.parent_id === children[0].id)!
+  expect(nested).toMatchObject({ title: 'Check output', estimate_minutes: 60 })
+  const effects = await db.effects.toArray()
+  expect(effects).toHaveLength(3)
+  expect(new Set(effects.map(e => e.source_id)).size).toBe(3)
+  expect(effects.find(e => e.source_id === nested.id)).toMatchObject({ target_id: stat, amount: 7, cap: 9 })
+  expect(readTree((await db.taskTemplates.get(id))!.tree).day).toBe(readTree(original.tree).day)
+  for (const old of [first, root]) expect(await db.tasks.get(old)).toMatchObject({ title: 'Release', estimate_minutes: 20 })
+  await expect(updateTaskTemplate(original, readTree(original.tree).steps)).rejects.toThrow()
+  await screen.unmount()
 })

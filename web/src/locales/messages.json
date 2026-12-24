@@ -1197,6 +1197,7 @@
     "web/src/app/SidebarProjects.tsx"
   ],
   "Add a subtask": [
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/task-detail/Subtasks.tsx",
     "web/src/app/task-list/TaskListRow.tsx"
   ],
@@ -1819,9 +1820,6 @@
   ],
   "All locations": [
     "web/src/app/task-list/ListChrome.tsx"
-  ],
-  "All notes": [
-    "web/src/app/Sidebar.tsx"
   ],
   "All occurrences": [
     "web/src/app/filter/ConditionEditor.tsx",
@@ -3377,6 +3375,7 @@
     "web/src/app/SnoozeUntil.tsx",
     "web/src/app/TaskTemplates.tsx",
     "web/src/app/TemplateDialogs.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TokensSection.tsx",
     "web/src/app/TrashView.tsx",
     "web/src/app/TwoFactorPanel.tsx",
@@ -6193,6 +6192,7 @@
     "web/src/app/OlderVersionsDialog.tsx",
     "web/src/app/RefChip.tsx",
     "web/src/app/ReminderToasts.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TokensSection.tsx",
     "web/src/app/TriageBar.tsx",
     "web/src/app/TwoFactorPanel.tsx",
@@ -6602,6 +6602,12 @@
   "Edit stat": [
     "web/src/app/goals/StatForm.tsx"
   ],
+  "Edit subtask": [
+    "web/src/app/TemplateEditor.tsx"
+  ],
+  "Edit template": [
+    "web/src/app/TemplateEditor.tsx"
+  ],
   "Edit the current goal’s description (Esc saves and closes it)": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -6651,6 +6657,7 @@
     "web/src/app/WebhooksPanel.tsx"
   ],
   "Edit {title}": [
+    "web/src/app/TaskTemplates.tsx",
     "web/src/app/assistant/ChangeSetReview.tsx",
     "web/src/app/assistant/blocks/CalendarBlock.tsx",
     "web/src/app/assistant/blocks/ProposalShapes.tsx",
@@ -6680,6 +6687,7 @@
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
   "Effects": [
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/goals/StatPage.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/EffectsLine.tsx",
@@ -8663,7 +8671,6 @@
     "web/src/app/goals/goalsTabs.ts"
   ],
   "Goals and stats": [
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/lib/settingsCopy.ts"
@@ -8903,7 +8910,6 @@
   ],
   "Habits": [
     "web/src/app/Sidebar.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/GoalPlanPanel.tsx",
@@ -11982,6 +11988,7 @@
   ],
   "Move up": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TrackerSections.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/desk/FormBuilder.tsx",
@@ -13587,7 +13594,6 @@
     "web/src/app/LinkOption.tsx",
     "web/src/app/NotesEditor.tsx",
     "web/src/app/Sidebar.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/WebhooksPanel.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/notes/DailyNote.tsx",
@@ -13600,6 +13606,7 @@
     "web/src/app/quickadd/NotesLine.tsx",
     "web/src/app/quickadd/SheetBar.tsx",
     "web/src/app/settingsSections.ts",
+    "web/src/app/sidebarDestinations.tsx",
     "web/src/app/task-detail/TaskNotes.tsx",
     "web/src/app/themes/EditorSections.tsx",
     "web/src/app/views/DisplayPanel.tsx",
@@ -16760,6 +16767,9 @@
   "Remove stored secret": [
     "web/src/app/SsoPanel.tsx"
   ],
+  "Remove subtask": [
+    "web/src/app/TemplateEditor.tsx"
+  ],
   "Remove the date from {tasks}": [
     "web/src/app/palette/registry.ts"
   ],
@@ -17753,6 +17763,7 @@
     "web/src/app/SavedViewView.tsx",
     "web/src/app/SecurityPanel.tsx",
     "web/src/app/ShareCapture.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/WebhooksPanel.tsx",
     "web/src/app/calendar/EventEditor.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
@@ -19538,9 +19549,6 @@
     "web/src/app/SettingsView.tsx",
     "web/src/lib/settingsCopy.ts"
   ],
-  "Space": [
-    "web/src/app/SpaceSwitch.tsx"
-  ],
   "Space starts and pauses, Enter completes, {b} takes a break, {n} is the next task, Esc goes back.": [
     "web/src/app/focus/FocusView.tsx"
   ],
@@ -19793,7 +19801,6 @@
   ],
   "Stats": [
     "web/src/app/DashboardView.tsx",
-    "web/src/app/Sidebar.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx",
@@ -20020,6 +20027,7 @@
     "web/src/app/TaskRow.tsx"
   ],
   "Subtasks": [
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/assistant/blocks/TaskBlock.tsx",
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/task-detail/Subtasks.tsx"
@@ -20371,7 +20379,6 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Task templates": [
-    "web/src/app/SidebarProjects.tsx",
     "web/src/app/palette/registry.ts",
     "web/src/app/quickadd/useTemplateQuery.tsx"
   ],
@@ -20396,7 +20403,6 @@
   "Tasks": [
     "web/src/app/LinkOption.tsx",
     "web/src/app/PublicListScreen.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/assistant/blocks/TasksBlock.tsx",
     "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/display/DisplayColumn.tsx",
@@ -20509,10 +20515,12 @@
     "web/src/app/TemplateDialogs.tsx"
   ],
   "Templates": [
+    "web/src/app/Sidebar.tsx",
     "web/src/app/TaskTemplates.tsx",
     "web/src/app/TemplateDialogs.tsx",
     "web/src/app/notes/TemplatePicker.tsx",
-    "web/src/app/palette/registry.ts"
+    "web/src/app/palette/registry.ts",
+    "web/src/app/sidebarDestinations.tsx"
   ],
   "Tenant": [
     "web/src/app/CalendarSyncDialogs.tsx"
@@ -22658,6 +22666,9 @@
   "This task template is unavailable.": [
     "web/src/lib/taskTemplates.ts"
   ],
+  "This template changed. Close the editor and try again.": [
+    "web/src/lib/taskTemplates.ts"
+  ],
   "This test sends the inputs to {provider} and uses about {n} tokens. Nothing is written.": [
     "web/src/app/routines/RoutineEditor.tsx"
   ],
@@ -22955,6 +22966,7 @@
   "Title": [
     "web/src/app/ImportScreen.tsx",
     "web/src/app/RelayConfirm.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TriageView.tsx",
     "web/src/app/assistant/ItemEditor.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
@@ -23905,6 +23917,7 @@
     "web/src/app/PublicListScreen.tsx",
     "web/src/app/ReminderToasts.tsx",
     "web/src/app/TaskRow.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TimelineView.tsx",
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/TriageView.tsx",

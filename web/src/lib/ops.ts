@@ -1282,7 +1282,7 @@ export function withStartTime<P extends Partial<Task>>(task: Pick<Task, 'start_t
 }
 
 /** What else a patch writes on its task: un-parking on a date, ending a repetition with no date. */
-function fullPatch(task: Task | undefined, patch: Partial<Omit<Task, 'id' | '_clock'>>): Partial<Omit<Task, 'id' | '_clock'>> {
+export function fullPatch(task: Task | undefined, patch: Partial<Omit<Task, 'id' | '_clock'>>): Partial<Omit<Task, 'id' | '_clock'>> {
   // Scheduling a parked task un-parks it in the same batch (someday-and-evening D3).
   if (!('start' in patch) && patch.due && task?.start === 'someday') patch = { ...patch, start: null }
   patch = withStartTime(task, patch)

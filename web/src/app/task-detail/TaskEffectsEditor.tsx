@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // What completing a task moves (fork: task-effects): the activity it logs, while Habits is
 // on, and the stats it moves by points, while Goals is on: the same effects an activity's
 // and a stat's page edit, with the task (a repeating one's series) as their source.
@@ -17,6 +18,7 @@ import { TaskActivityPicker } from './TaskActivityPicker'
 import { capText, liveEffortStat, useTaskEffects } from './useTaskEffects'
 
 function PointsCell({ effect }: { effect: Effect }) {
+  const draftTask = useTaskDraft()
   const [text, setText] = useState(String(effect.amount))
   // A saved or synced amount shows without remounting the field, so focus stays in it after Enter.
   const [shown, setShown] = useState(effect.amount)
@@ -24,7 +26,7 @@ function PointsCell({ effect }: { effect: Effect }) {
   const save = () => {
     const n = readSigned(text)
     if (n === null || n === 0) return setText(String(effect.amount))
-    if (n !== effect.amount) act(updateStatEffect(effect.id, { amount: n }))
+    if (n !== effect.amount) draftTask ? draftTask.points(effect.id, n) : act(updateStatEffect(effect.id, { amount: n }))
   }
   return <SignedInput aria-label={t('Points')} value={text} onValueChange={setText} onBlur={save}
     onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') { e.preventDefault(); save() } }} className="w-24" data-task-stat-points={effect.id} />
@@ -33,7 +35,9 @@ function PointsCell({ effect }: { effect: Effect }) {
 function StatEffects({ task }: { task: Task }) {
   const stats = useStatRows().filter(liveEffortStat)
   // An effect on a deleted stat is hidden until the stat is restored.
-  const effects = statEffectsOf(task, useEffectRows()).filter((e) => stats.some((s) => s.id === e.target_id))
+  const draftTask = useTaskDraft()
+  const live = useEffectRows()
+  const effects = statEffectsOf(task, draftTask?.effects ?? live).filter((e) => stats.some((s) => s.id === e.target_id))
   const [pick, setPick] = useState('')
   const [points, setPoints] = useState('')
   const n = readSigned(points)
@@ -42,13 +46,14 @@ function StatEffects({ task }: { task: Task }) {
   function add(e: FormEvent) {
     e.preventDefault()
     if (!ready) return
-    act(addStatEffect(pick, { kind: 'task', id: effectSource(task) }, { trigger: '', amount: n! }))
+    if (draftTask) draftTask.points('', n!, pick)
+    else act(addStatEffect(pick, { kind: 'task', id: effectSource(task) }, { trigger: '', amount: n! }))
     setPick('')
     setPoints('')
   }
   // Undo inside the dialog: the page's toast sits under its modal (as StatEffectsEditor).
   const [removed, setRemoved] = useState<{ label: string; undoId: string } | null>(null)
-  const remove = (e: Effect) => act(removeEffect(e.id).then((r) => { if (r) setRemoved({ label: r.label, undoId: r.entry.id }) }))
+  const remove = (e: Effect) => draftTask ? draftTask.points(e.id, 0) : act(removeEffect(e.id).then((r) => { if (r) setRemoved({ label: r.label, undoId: r.entry.id }) }))
   // Focus goes to the picker, which stays, before Undo leaves (as StatEffectsEditor.restore).
   const picker = useRef<HTMLSelectElement>(null)
   const restore = (undoId: string) => act(undoBatch(undoId).then(() => { picker.current?.focus(); setRemoved((c) => (c?.undoId === undoId ? null : c)) }))

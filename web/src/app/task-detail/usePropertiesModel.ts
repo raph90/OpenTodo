@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The data and actions behind the task panel's property chips (OpenSpec change
 // web-component-structure): live reads come from lib/liveData, every write is the
 // same op the chips wrote before. Facets renders; this hook decides.
@@ -34,7 +35,9 @@ export function usePropertiesModel({ task, userId, projects, labelMap, parent, o
   const sections = useProjectLiveSections(projectId)
   // Tasks of the same project (any state): the parent picker applies its own rules.
   const projectTasks = useProjectTasks(projectId)
-  const reminders = useReminderCount(task.id)
+  const draftTask = useTaskDraft()
+  const count = useReminderCount(task.id)
+  const reminders = draftTask?.reminders.length ?? count
   const [parentError, setParentError] = useState<string | null>(null)
   const [blockError, setBlockError] = useState<string | null>(null)
   useResetOnChange([task.id], () => { setParentError(null); setBlockError(null) })
@@ -86,6 +89,7 @@ export function usePropertiesModel({ task, userId, projects, labelMap, parent, o
   const currentProject = projectItems.find((i) => i.value === projectId)
   /** `workspace`: another workspace's "No project" (its Inbox); a project's workspace follows the project. */
   const moveTo = async (id: string | null, workspace?: string) => {
+    if (draftTask) return draftTask.destination(id, null)
     const elsewhere = id === null && workspace !== undefined && workspace !== workspaces.current
     // "No project" on a scheduled task without one still puts it in the Inbox (inbox-drop-unplaces D1).
     if (!elsewhere && !pickMoves(task, id, (pid) => taskById.get(pid))) return

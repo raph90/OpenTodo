@@ -41,3 +41,27 @@ Authenticated REST, MCP and `ot templates` SHALL offer list, save, use and delet
 #### Scenario: Invalid input
 - **WHEN** the save body is malformed or the destination is no longer writable on use
 - **THEN** the server returns a client error without creating a partial tree
+
+### Requirement: Find and edit task templates
+The app SHALL put Templates first inside More beneath Views in the sidebar and drawer, removing the task template entry from the Projects add menu. Editing SHALL keep the template ID, saved date anchor and untouched properties. Saving SHALL update only the private template through offline operations. Cancel SHALL discard the draft.
+
+#### Scenario: Edit for future copies
+- **WHEN** a person chooses Edit, changes the title, estimate and nested steps and saves
+- **THEN** Templates and Quick Add use the edited tree and existing tasks and copies stay unchanged
+
+#### Scenario: Cancel an edit
+- **WHEN** a person changes a step and cancels
+- **THEN** the saved tree remains unchanged
+
+#### Scenario: Concurrent change
+- **WHEN** another device has changed or deleted the template since the editor opened
+- **THEN** saving the stale draft fails without replacing the newer version
+
+### Requirement: Reusable task setup at every depth
+The editor SHALL offer the same reusable task properties including duration and completion effects for a root or any descendant. Editing SHALL keep drafts private until saving. Copies SHALL receive independent task and stat effect identities.
+#### Scenario: Nested stat rewards
+- **WHEN** a person saves a duration and stat points on a grandchild then creates two copies
+- **THEN** each grandchild has its own duration and points setup without changing the source
+#### Scenario: Cancel
+- **WHEN** a person cancels a draft with new effects
+- **THEN** no live tasks or effects are created

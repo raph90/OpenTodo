@@ -1,3 +1,4 @@
+import { useTaskDraft } from './task-detail/taskDraft'
 import { useEffect, useRef, useState } from 'react'
 import { formatMinutes, parseDuration } from '../lib/duration'
 import type { Task } from '../lib/types'
@@ -24,6 +25,7 @@ const MAX = 10080
  * opens the panel with this input focused.
  */
 export function EstimateField({ task }: { task: Task }) {
+  const draftTask = useTaskDraft()
   const ref = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(task.estimate_minutes ? formatMinutes(task.estimate_minutes) : '')
   const [error, setError] = useState<string | null>(null)
@@ -47,7 +49,7 @@ export function EstimateField({ task }: { task: Task }) {
 
   const set = (minutes: number | null) => {
     setError(null)
-    if (minutes !== task.estimate_minutes) act(estimateUndoable(task.id, minutes))
+    if (minutes !== task.estimate_minutes) draftTask ? draftTask.patch({ estimate_minutes: minutes }) : act(estimateUndoable(task.id, minutes))
     setDraft(minutes ? formatMinutes(minutes) : '')
   }
 

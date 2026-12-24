@@ -11,7 +11,7 @@ order: 11
 
 <picture><source srcset="images/task-detail-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/task-detail-light.webp" alt="A task open as its page: the breadcrumb and 2 / 5 at the top, the title, the notes and the subtasks on the left, and its facts on the right under Schedule, Details, Labels and Project."></picture>
 
-Choose **Save as template** from a task’s menu. Find **Task templates** in the palette or type `t:` in Quick Add. Copies include steps and shift dates relative to today.
+Choose **Save as template**. Edit via the pencil in **More → Templates**. On any step, **Add** offers **Estimate** and **Stat** for effort points. Reuse with `t:` in Quick Add. Dates shift relative to today.
 
 Click to select, then click the title or press <kbd>F2</kbd> to edit. <kbd>Enter</kbd>, double-click or [Open details](settings-app.md#tasks) opens the task.
 

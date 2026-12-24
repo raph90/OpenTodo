@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The zone control next to a timed due (OpenSpec task-detail-redesign, design D4):
 // a chip reading "Floating" or "New York · UTC−4" that opens a small panel which
 // explains both modes, fixes the due to the viewer's zone or releases it, and fixes
@@ -88,7 +89,8 @@ export function ZoneControl({ task, readOnly = false, viewerZone, defaultOpen = 
   const chip = useRef<HTMLButtonElement>(null)
 
   // One step of undo history, no toast, as for the panel's other single edits (undo-start-zone).
-  const write = (next: Due | null) => { if (next) act(calendarEditUndoable(task.id, { due: next })) }
+  const draftTask = useTaskDraft()
+  const write = (next: Due | null) => { if (next) draftTask ? draftTask.patch({ due: next }) : act(calendarEditUndoable(task.id, { due: next })) }
   const toggleZone = () => {
     if (!due?.time) return
     write(zoned ? releaseDue(due, zone) : fixDueToZone(due, zone))

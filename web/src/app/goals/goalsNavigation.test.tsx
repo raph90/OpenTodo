@@ -29,7 +29,7 @@ it.each([1280, 390])('offers tab links while Active goals is pending at %i px', 
   const close = vi.fn()
   const r = await render(<Sidebar route={{ view: 'goals', tab: 'stats' }} user={{ id: 'u1', name: 'Ada' } as User} onCloseDrawer={close} />)
   await waitFor(() => vi.mocked(useGoalsModel).mock.calls.length > 0, 'pending goal tree')
-  const links = [...r.container.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')]
+  const links = [...r.container.querySelectorAll<HTMLButtonElement>('[data-testid="sidebar-habits-stats"] [data-goals-links] [data-sidebar-item]')]
   expect(links.map((el) => el.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
   expect(links[0].getAttribute('aria-current')).toBe('page')
   await click(links[2])

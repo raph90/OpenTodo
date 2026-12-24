@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The Energy editor of the task page and the docked panel (OpenSpec change
 // task-energy, design D6): Deep, Medium and Low as one choice. A tap or a click
 // chooses; with the keyboard the arrows move between the levels and Enter or Space
@@ -10,12 +11,13 @@ import { act } from '../actionError'
 import { inlineKey } from '../../lib/direction'
 
 export function EnergyChoice({ task, onChosen }: { task: Pick<Task, 'id' | 'energy'>; onChosen?: () => void }) {
+  const draftTask = useTaskDraft()
   const current = energyOf(task)
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   // The focused level takes the tab stop: the chosen one, else the first.
   const stop = current ? ENERGY_LEVELS.indexOf(current) : 0
   const choose = (e: Energy) => {
-    act(setTaskEnergy(task.id, e))
+    draftTask ? draftTask.patch({ energy: e }) : act(setTaskEnergy(task.id, e))
     onChosen?.()
   }
   const onKeyDown = (ev: KeyboardEvent<HTMLButtonElement>, i: number) => {

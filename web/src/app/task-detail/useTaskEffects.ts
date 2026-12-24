@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // What completing a task moves, in words, and what Add offers for it (fork: task-effects):
 // shared by the panel's Effects line, the task page's facts and the phone task page.
 import { useGoalsEnabled } from '../../lib/goalPrefs'
@@ -14,7 +15,9 @@ import { activityLinkOf, pointsText, statEffectsOf } from './taskEffects'
 export const liveEffortStat = (s: Stat) => !s.deleted_at && s.kind === 'effort'
 
 export function useTaskEffects(task: Task) {
-  const effects = useEffectRows()
+  const draftTask = useTaskDraft()
+  const live = useEffectRows()
+  const effects = draftTask?.effects ?? live
   const rows = useAllTaskRows()
   // Points move effort stats only (statViews); a deleted stat or activity moves nothing, its effect kept for a restore.
   const stats = useStatRows().filter(liveEffortStat)
@@ -47,7 +50,7 @@ export function useTaskEffects(task: Task) {
     activityOn: habitsOn && (anyActivity || !!link),
     goalsOn,
     /** Opens the task's Effects dialog, after the menu that asked gave focus back. */
-    open: () => requestAnimationFrame(() => showTaskDialog(task.id, 'effects')),
+    open: draftTask?.openEffects ?? (() => requestAnimationFrame(() => showTaskDialog(task.id, 'effects'))),
   }
 }
 
