@@ -181,7 +181,10 @@ describe('habit rows in Upcoming', () => {
     const r = await open()
     await waitFor(() => !!check(id))
     expect(check(id)?.disabled).toBe(true)
-    expect(row(id)?.hasAttribute('data-draggable')).toBe(false)
+    // The day order belongs to the viewer. upcomingDrag covers the date and project boundaries.
+    expect(row(id)?.hasAttribute('data-draggable')).toBe(true)
+    check(id)?.click()
+    expect(await db.tasks.get(id)).toMatchObject({ project_id: project, due: { date: today }, completed_at: null })
     await r.unmount()
   })
 

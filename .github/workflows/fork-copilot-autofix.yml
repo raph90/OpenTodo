@@ -7,7 +7,9 @@
 name: Fork Copilot autofix
 
 on:
-  workflow_run:
+  # Only this repository's runs on an open PR's current head qualify. No checkout,
+  # artifacts or caches. The job passes metadata through env and posts via gh.
+  workflow_run: # zizmor: ignore[dangerous-triggers] metadata only, same-repository guard below
     workflows: ['CI', 'Fork deploy']
     types: [completed]
   pull_request_review:
