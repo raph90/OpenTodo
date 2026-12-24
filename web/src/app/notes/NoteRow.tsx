@@ -8,6 +8,7 @@
 // least 48 px tall on phones; a note with attachments (a standalone note's or a task's) shows
 // a paperclip and their number after its title (GitHub issue 1477); a standalone note's menu holds Pin, Turn into task and Delete (no
 // swipe actions), and a long press opens it.
+import { swipeSelection } from '../swipeSelection'
 import type { ReactNode } from 'react'
 import type { SnippetSegment } from '../../lib/noteSearch'
 import type { NoteEntry } from '../../lib/noteList'
@@ -60,7 +61,7 @@ export function NoteRow({ entry, snippet, project, labels, updated, updatedTitle
   const taskFiles = useAttachmentCount(entry.source === 'task' ? entry.id : '')
   const files = entry.source === 'note' ? noteFiles : entry.source === 'task' ? taskFiles : 0
   return (
-    <li className={`group relative flex min-h-12 items-center gap-1 rounded-control @container/note max-md:items-start md:min-h-(--size-row) ${tick?.ticked ? 'bg-accent-soft' : current ? 'bg-selected-row' : cursor ? 'bg-sunken dark:bg-raised' : 'hover:bg-sunken dark:hover:bg-raised'}`}
+    <li {...swipeSelection(tick)} className={`group relative flex min-h-12 items-center gap-1 rounded-control @container/note max-md:items-start md:min-h-(--size-row) ${tick?.ticked ? 'bg-accent-soft' : current ? 'bg-selected-row' : cursor ? 'bg-sunken dark:bg-raised' : 'hover:bg-sunken dark:hover:bg-raised'}`}
       data-note-key={entry.key} data-note-source={entry.source} data-cursor={cursor || undefined} data-ticked={tick?.ticked || undefined}
       // A long press (a right click on a computer) opens the row's menu (notes-home D6).
       onContextMenu={menu ? (e) => {

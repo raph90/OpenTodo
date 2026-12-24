@@ -1,4 +1,5 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { swipeSelection } from '../../swipeSelection'
+import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
@@ -16,7 +17,8 @@ import { composing } from '../../../lib/composeKey'
 import { categoryOptions, useGrouping } from '../../CategoryMenu'
 import { AddTrackerSection, TrackerSectionHeader } from '../../TrackerSections'
 import { sectionGroups } from '../../../lib/trackerSections'
-import type { TrackerSection } from '../../../lib/types'
+import type { Label, TrackerSection } from '../../../lib/types'
+import type { ActivityTick } from './activityBulk'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
@@ -47,8 +49,33 @@ const COL = {
   labels: 'hidden @min-[48rem]/activities:table-cell',
   effects: 'hidden @min-[60rem]/activities:table-cell',
 } as const
-function ActivityRow({ activity, model, ask, tracking }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
+/** The table's selection, from the page (activities-select): each row's tick and the keys. */
+export interface ActivitiesBulk {
+  tickOf: (id: string) => ActivityTick
+  onKey: (e: KeyboardEvent, id: string) => { handled: boolean; move?: number }
+}
+
+function ActivityRow({ activity, model, ask, tracking, bulk }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void; bulk?: ActivitiesBulk }) {
   const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
+  const tk = bulk?.tickOf(activity.id)
+  // A click opens the activity; with Ctrl, ⌘ or Shift, or while the boxes show, it ticks the row instead.
+  const onOpenClick = (e: MouseEvent) => {
+    if (tk && (tk.shown || e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); tk.onTick(e.shiftKey); return }
+    open.onClick()
+  }
+  const onOpenKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const sel = bulk?.onKey(e, activity.id)
+    if (sel?.handled) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (sel.move) {
+        const opens = [...document.querySelectorAll<HTMLElement>('[data-activities-list] [data-activity-open]')]
+        opens[opens.indexOf(e.currentTarget) + sel.move]?.focus()
+      }
+      return
+    }
+    open.onKeyDown(e)
+  }
   // Every workspace's labels: the list shows activities from every workspace.
   const allLabels = useLabelsOfEveryWorkspace()
   const unit = activity.habit_unit ?? ''
@@ -58,11 +85,14 @@ function ActivityRow({ activity, model, ask, tracking }: { activity: Task; track
   const labels = (activity.labels ?? []).map((id) => allLabels.find((l) => l.id === id && !l.deleted_at)).filter((l) => !!l)
   const amount = (n: number) => n ? amountText(n, unit) : <span className="text-faint">–</span>
   return (
-    <tr className="group hover:bg-hover" data-activity-row={activity.id}>
+    <tr {...swipeSelection(tk)} className={`group ${tk?.ticked ? 'bg-accent-soft' : 'hover:bg-hover'}`} data-activity-row={activity.id} data-ticked={tk?.ticked || undefined}>
       <td className="py-0">
-        <button type="button" {...open} data-activity-open
+        <button type="button" {...open} onClick={onOpenClick} onKeyDown={onOpenKey} data-activity-open={activity.id} aria-pressed={tk?.shown ? tk.ticked : undefined}
           className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-control px-2 py-2 text-start">
-          <ActivityIcon activity={activity} />
+          {/* While the boxes show, a row's box stands where its icon is (as on the All projects table). */}
+          {tk?.shown
+            ? <span className="flex size-7 shrink-0 items-center justify-center"><span aria-hidden className={`flex h-4 w-4 items-center justify-center rounded-[4px] border ${tk.ticked ? 'border-accent bg-accent text-on-accent' : 'border-strong'}`} data-activity-tick>{tk.ticked && <Icon name="check" size={12} />}</span></span>
+            : <ActivityIcon activity={activity} />}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
             {/* Under the name until the table has room for its own column. */}
@@ -70,7 +100,14 @@ function ActivityRow({ activity, model, ask, tracking }: { activity: Task; track
           </span>
         </button>
       </td>
-      <td className="px-2 text-end text-body font-medium tabular-nums text-strong" data-activity-today>{c.d ? amountText(c.d, unit) : ''}</td>
+      <td className="py-0 text-end" data-activity-today>
+        {/* Today's total, corrected in place (activities-select: the day totals under the list are gone). */}
+        {c.d > 0 && (
+          <button type="button" onClick={() => ask(activity, { kind: 'total', date: model.today, total: c.d })} data-activity-total={activity.id}
+            aria-label={t('{title} today: {amount}', { title: activity.title, amount: amountText(c.d, unit) })}
+            className="min-h-11 rounded-control px-2 text-body font-medium tabular-nums text-strong hover:bg-surface">{amountText(c.d, unit)}</button>
+        )}
+      </td>
       <td className={`${COL.week} px-2 text-end text-body tabular-nums text-default`} data-activity-week>{amount(c.w)}</td>
       <td className={`${COL.month} px-2 text-end text-body tabular-nums text-default`} data-activity-month>{amount(c.m)}</td>
       <td className={`${COL.trend} px-2`} data-activity-trend>
@@ -133,20 +170,26 @@ function ActivityIcon({ activity }: { activity: Task }) {
 // the tiles line up with the page title and the search field.
 const headerAlignment = '[&_[data-group-chevron-slot]]:hidden ps-2!'
 
-function DayTotals({ title, date, model, ask }: { title: string; date: string; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
-  const rows = model.logged.map((a) => ({ a, total: model.totals(a.id).get(date) ?? 0 })).filter((x) => x.total > 0)
+/**
+ * One-offs logged today or yesterday (activities-select): they have no row of their own, so they are
+ * listed here, each total corrected in place. Listed activities show today's total in the table.
+ */
+function OneOffs({ model, ask }: { model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void }) {
+  const days = [{ date: model.today, name: t('Today') }, { date: model.yesterday, name: t('Yesterday') }]
+  const rows = model.logged.filter((a) => a.habit_one_off).flatMap((a) => days.map((d) => ({ a, ...d, total: model.totals(a.id).get(d.date) ?? 0 }))).filter((x) => x.total > 0)
   if (rows.length === 0) return null
   return (
-    <section className="mb-6" aria-label={title} data-activity-day={date}>
-      <ListGroupHeader title={title} bar className={headerAlignment} />
+    <section className="mb-6" aria-label={t('One-offs')} data-activity-one-offs>
+      <ListGroupHeader title={t('One-offs')} bar className={headerAlignment} />
       <ul>
-        {rows.map(({ a, total }) => (
-          <li key={a.id}>
-            <button type="button" onClick={() => ask(a, { kind: 'total', date, total })} data-activity-total={a.id}
-              aria-label={t('{title}: {amount}', { title: a.title, amount: amountText(total, a.habit_unit ?? '') })}
+        {rows.map(({ a, date, name, total }) => (
+          <li key={`${a.id}:${date}`}>
+            <button type="button" onClick={() => ask(a, { kind: 'total', date, total })} data-activity-total={a.id} data-activity-day={date}
+              aria-label={t('{title}, {day}: {amount}', { title: a.title, day: name, amount: amountText(total, a.habit_unit ?? '') })}
               className="flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-1.5 text-start text-body hover:bg-hover">
               <ActivityIcon activity={a} />
               <span className="min-w-0 flex-1 truncate text-default">{tileTitle(a, '')}</span>
+              <span className="shrink-0 text-meta text-muted">{name}</span>
               <span className="shrink-0 font-medium tabular-nums text-strong">{amountText(total, a.habit_unit ?? '')}</span>
             </button>
           </li>
@@ -165,7 +208,32 @@ export function searchActivities(activities: readonly Task[], query: string): Ta
     .map((x) => x.a)
 }
 
-export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew: () => void }) {
+type ActivityGroup = { id?: string; title: string; activities: Task[]; section?: TrackerSection | null }
+
+/** The list's groups for a grouping, or null for one list (by section, stat or label). */
+function activityGroups(model: ActivitiesModel, grouped: string | null | undefined, sections: readonly TrackerSection[], labels: readonly Label[]): ActivityGroup[] | null {
+  return grouped === 'section'
+    ? sectionGroups(model.activities, sections).map(({ section, items }) => ({ id: section?.id, title: section?.name ?? t('No section'), activities: items, section }))
+    : grouped === 'stat'
+    ? model.statGroups().map(({ stat, activities }) => ({ id: stat?.id, title: stat?.title ?? t('No stat'), activities }))
+    : grouped === 'category' ? categoryGroups(model.activities, labels).map(({ label, items }) => ({
+        id: label?.id, title: label?.name ?? t('No label'), activities: items,
+      })) : null
+}
+
+/** The activities in the order the list shows them, each once (a range selection follows it, activities-select). */
+export function useActivityOrder(model: ActivitiesModel): Task[] {
+  const labels = useLabels()
+  const grouped = useGrouping('activities')
+  const sections = useTrackerSections('activities')
+  const order = categoryOptions.activities.order.use()
+  const groups = activityGroups(model, grouped, sections, labels)
+  const flat = groups ? groups.flatMap((g) => sortByName(g.activities, order)) : sortByName(model.activities, order)
+  const seen = new Set<string>()
+  return flat.filter((a) => (seen.has(a.id) ? false : (seen.add(a.id), true)))
+}
+
+export function ActivitiesTab({ model, onNew, bulk }: { model: ActivitiesModel; onNew: () => void; bulk?: ActivitiesBulk }) {
   const [asking, setAsking] = useState<{ activity: Task; mode: LogMode } | null>(null)
   const [query, setQuery] = useState('')
   const ask = (activity: Task, mode: LogMode) => setAsking({ activity, mode })
@@ -175,7 +243,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
   const order = categoryOptions.activities.order.use()
   const tracking = useFeature('time-tracking')
   const running = useRunningEntry()
-  const rows = (items: Task[], ranked = false) => <ActivitiesTable tracking={!!tracking}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
+  const rows = (items: Task[], ranked = false) => <ActivitiesTable tracking={!!tracking}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} bulk={bulk} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
   // Grouped by section, the sections and Add section stay even with no activity in them.
   if (model.activities.length === 0 && grouped !== 'section') {
     // A one-off logged today or yesterday still shows, and corrects, under the empty state.
@@ -188,8 +256,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
               <Button size="sm" variant="ghost" onClick={(e) => openHelp('activities', e.currentTarget)} data-activities-help>{t('How activities work')}</Button>
             </div>
           )} />
-        <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
-        <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
+        <OneOffs model={model} ask={ask} />
         {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}
       </>
     )
@@ -218,13 +285,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
       </div>
     )
   }
-  const groups: { id?: string; title: string; activities: Task[]; section?: TrackerSection | null }[] | null = grouped === 'section'
-    ? sectionGroups(model.activities, sections).map(({ section, items }) => ({ id: section?.id, title: section?.name ?? t('No section'), activities: items, section }))
-    : grouped === 'stat'
-    ? model.statGroups().map(({ stat, activities }) => ({ id: stat?.id, title: stat?.title ?? t('No stat'), activities }))
-    : grouped === 'category' ? categoryGroups(model.activities, labels).map(({ label, items }) => ({
-        id: label?.id, title: label?.name ?? t('No label'), activities: items,
-      })) : null
+  const groups = activityGroups(model, grouped, sections, labels)
   return (
     <div data-activities-list>
       {search}
@@ -237,8 +298,7 @@ export function ActivitiesTab({ model, onNew }: { model: ActivitiesModel; onNew:
         </section>
       }) : rows(model.activities)}
       {grouped === 'section' && <AddTrackerSection tab="activities" />}
-      <DayTotals title={t('Today')} date={model.today} model={model} ask={ask} />
-      <DayTotals title={t('Yesterday')} date={model.yesterday} model={model} ask={ask} />
+      <OneOffs model={model} ask={ask} />
       {asking && <LogDialog activity={asking.activity} mode={asking.mode} today={model.today} onClose={() => setAsking(null)} />}
     </div>
   )

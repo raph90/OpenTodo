@@ -193,6 +193,7 @@ func init() {
 		{"measures", "measures: list, show", measuresUsage, cmdMeasures},
 		{"stats", "stats: list, show one", statsUsage, cmdStats},
 		{"measure", "record a reading of a measure", measureUsage, cmdMeasure},
+		{"templates", "list, save, use or delete task templates", templatesUsage, cmdTemplates},
 		{"activities", "list activities with today's total", activitiesUsage, cmdActivities},
 		{"log", "log an activity", logUsage, cmdLog},
 		{"away", "set or end an away period: skip repeating tasks and pause reminders", awayUsage, cmdAway},

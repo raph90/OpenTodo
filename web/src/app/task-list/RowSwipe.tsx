@@ -27,14 +27,14 @@ const EDGE = 'data-swipe-edge'
 /** Every child of the row but the edge: what the finger moves. */
 const movable = (row: HTMLElement) => [...row.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.hasAttribute(EDGE))
 
-function place(row: HTMLElement, offset: number, animate: boolean) {
+function place(row: HTMLElement, offset: number, animate: boolean, selectable = false) {
   const ease = animate ? `transform ${SWIPE.returnMs}ms var(--ease-calm)` : ''
   for (const c of movable(row)) { c.style.transition = ease; c.style.transform = offset ? `translateX(${inlineDelta(offset, row)}px)` : '' }
   const edge = row.querySelector<HTMLElement>(`[${EDGE}]`)
   if (edge) {
     edge.style.transition = animate ? `width ${SWIPE.returnMs}ms var(--ease-calm)` : ''
     edge.style.width = `${Math.abs(offset)}px`
-    edge.toggleAttribute('data-revealed', revealed(offset))
+    edge.toggleAttribute('data-revealed', selectable && offset < 0 ? offset <= -SWIPE.select : revealed(offset))
     edge.toggleAttribute('data-full-swipe', offset <= -SWIPE.commit)
   }
 }
@@ -48,15 +48,15 @@ export interface RowSwipe {
 
 /**
  * Swipe right completes (or reopens). On eligible phone rows, a short left swipe
- * edits the title on release and a full left swipe opens Schedule.
+ * selects the row on release and a full left swipe opens Schedule.
  * `enabled` is false on a fine pointer, read-only rows, while anything is ticked, in
  * the Trash, on cards and while the inline editor is open (design D3).
  */
-export function useRowSwipe({ task, enabled, onComplete, onEditTitle, onSchedule, force, rowEl }: {
+export function useRowSwipe({ task, enabled, onComplete, onSelect, onSchedule, force, rowEl }: {
   task: Task
   enabled: boolean
   onComplete: () => void
-  onEditTitle?: () => void
+  onSelect?: () => void
   /** What a swipe to the left opens; by default the Schedule sheet (the phone UI opens its date sheet, phone-ui-trial D10). */
   onSchedule?: () => void
   /** Stories: hold the row at this offset (positive: the complete edge, negative: schedule). */
@@ -70,7 +70,7 @@ export function useRowSwipe({ task, enabled, onComplete, onEditTitle, onSchedule
     el.style.overflow = 'hidden'
     place(el, force, false)
   }, [force, rowEl, dir])
-  const canEdit = enabled && !!onEditTitle
+  const canSelect = enabled && !!onSelect
   // A long press that ticked the row turns swipes off mid-gesture; the lock reads the latest value.
   const live = useRef(enabled)
   live.current = enabled
@@ -80,14 +80,14 @@ export function useRowSwipe({ task, enabled, onComplete, onEditTitle, onSchedule
     if (!enabled) return
     const el = e.currentTarget
     beginSwipe(e, {
-      titleOnLeft: canEdit,
+      selectOnLeft: canSelect,
       canStart: () => live.current,
       onLock: (d) => { el.style.overflow = 'hidden'; setDir(d) },
       onMove: (offset) => {
         const at = Math.abs(offset) >= SWIPE.commit
         if (at && !armed.current) tick()
         armed.current = at
-        place(el, offset, false)
+        place(el, offset, false, canSelect)
       },
       onEnd: (fire) => {
         armed.current = false
@@ -98,25 +98,25 @@ export function useRowSwipe({ task, enabled, onComplete, onEditTitle, onSchedule
         else setTimeout(done, SWIPE.returnMs)
         if (fire === 'right') onComplete()
         if (fire === 'left') { if (onSchedule) onSchedule(); else openRowSchedule(task.id) }
-        if (fire === 'edit-title' && live.current) onEditTitle?.()
+        if (fire === 'select' && live.current) onSelect?.()
       },
     })
-  }, [canEdit, enabled, onComplete, onEditTitle, onSchedule, task.id])
+  }, [canSelect, enabled, onComplete, onSelect, onSchedule, task.id])
   const doneTask = !!task.completed_at
-  const editOnLeft = dir === 'left' && canEdit
+  const selectOnLeft = dir === 'left' && canSelect
   const edgeTone = dir === 'right' ? 'inset-s-0 bg-success-soft text-on-success-soft'
-    : editOnLeft ? 'inset-e-0 bg-info-soft text-on-info-soft data-[full-swipe]:bg-accent-soft data-[full-swipe]:text-on-accent-soft'
+    : selectOnLeft ? 'inset-e-0 bg-info-soft text-on-info-soft data-[full-swipe]:bg-accent-soft data-[full-swipe]:text-on-accent-soft'
       : 'inset-e-0 bg-accent-soft text-on-accent-soft'
-  const fullOnly = editOnLeft ? 'hidden group-data-[full-swipe]/edge:block' : undefined
+  const fullOnly = selectOnLeft ? 'hidden group-data-[full-swipe]/edge:block' : undefined
   const layers = dir && (
     <span aria-hidden="true" {...{ [EDGE]: dir }}
       // The icon over its word, so both fit from the reveal distance (64 px) on.
       className={`group/edge pointer-events-none absolute inset-y-0 flex w-0 flex-col items-center justify-center gap-0.5 overflow-hidden px-1 text-hint font-medium ${edgeTone}`}>
-      {editOnLeft && <Icon name="pencil" size="sm" className="group-data-[full-swipe]/edge:hidden" />}
+      {selectOnLeft && <Icon name="check" size="sm" className="group-data-[full-swipe]/edge:hidden" />}
       <Icon name={dir === 'right' ? (doneTask ? 'rotate-ccw' : 'check') : 'calendar-days'} size="sm"
         className={fullOnly} />
       <span className="whitespace-nowrap opacity-0 transition-opacity duration-(--duration-ui) group-data-revealed/edge:opacity-100">
-        {editOnLeft && <span className="group-data-[full-swipe]/edge:hidden">{t('Edit')}</span>}
+        {selectOnLeft && <span className="group-data-[full-swipe]/edge:hidden">{t('Select')}</span>}
         <span className={fullOnly}>{dir === 'right' ? (doneTask ? t('Reopen') : t('Complete')) : t('Schedule')}</span>
       </span>
     </span>
@@ -238,7 +238,7 @@ export function useSwipeCue(root: React.RefObject<HTMLElement | null>, enabled: 
         const peek = inlineDelta(40, first)
         for (const c of movable(first)) c.animate?.([{ transform: 'translateX(0)' }, { transform: `translateX(${peek}px)` }, { transform: 'translateX(0)' }], { duration: 400, easing: 'ease-in-out' })
       }
-      showBulkToast(t('Swipe right to complete, left to schedule. Also in a task\'s menu.'), null)
+      showBulkToast(t('Swipe right to complete. Swipe left to select, further to schedule.'), null)
     }
     look()
     return () => clearTimeout(timer)

@@ -9,7 +9,9 @@ import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
 import { Button, EmptyState, Icon, IconButton, type IconName, ListGroupHeader, MenuItem, PageBody, PageHeader, SegmentedControl, useMediaQuery, type HueName } from '../../ui'
 import { habitsTabOf, storedHabitsTab, type HabitsTab } from './habitsTab'
-import { ActivitiesTab } from './activities/ActivitiesTab'
+import { useLabelsOfEveryWorkspace, useTrackerSections } from '../../lib/localData'
+import { ActivitiesTab, useActivityOrder } from './activities/ActivitiesTab'
+import { useActivityBulk } from './activities/activityBulk'
 import { CategoryMenu } from '../CategoryMenu'
 import { ActivityForm } from './activities/ActivityForm'
 import { OneOffDialog } from './activities/OneOffDialog'
@@ -68,6 +70,8 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
   const today = useToday()
   const stored = storedHabitsTab.use()
   const activities = useActivitiesModel(today)
+  // The Activities table's selection (activities-select): its bar, its rows' ticks and its menu items.
+  const activityBulk = useActivityBulk(useActivityOrder(activities), { sections: useTrackerSections('activities'), labels: useLabelsOfEveryWorkspace(), today })
   const [creatingActivity, setCreatingActivity] = useState(false)
   const [loggingOneOff, setLoggingOneOff] = useState(false)
   // A bare /habits opens the tab chosen last; /habits/activities opens Activities.
@@ -92,6 +96,7 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
             <>
               <MenuItem label={t('Log a one-off…')} icon="sparkles" onSelect={() => setLoggingOneOff(true)} data-log-one-off />
               <CategoryMenu tab="activities" />
+              {activities.activities.length > 0 && <>{activityBulk.selectItem}{activityBulk.selectAllItem}</>}
             </>
           )}
           actions={phone ? (
@@ -105,7 +110,8 @@ export default function HabitsScreen({ id, tab: routeTab, activity }: { id?: str
               <Button variant="primary" size="sm" icon="plus" onClick={() => setCreatingActivity(true)} data-new-activity>{t('New activity')}</Button>
             </div>
           )} />
-        <ActivitiesTab model={activities} onNew={() => setCreatingActivity(true)} />
+        <ActivitiesTab model={activities} onNew={() => setCreatingActivity(true)} bulk={activityBulk} />
+        {activityBulk.bar}
         {creatingActivity && <ActivityForm onClose={() => setCreatingActivity(false)} />}
         {loggingOneOff && <OneOffDialog model={activities} onClose={() => setLoggingOneOff(false)} />}
       </PageBody>

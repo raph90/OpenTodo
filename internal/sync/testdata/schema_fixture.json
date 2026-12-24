@@ -423,6 +423,12 @@
       "tracker_section_id",
       "workspace_id"
     ],
+    "task_template": [
+      "created_at",
+      "deleted_at",
+      "name",
+      "tree"
+    ],
     "theme": [
       "created_at",
       "deleted_at",
@@ -686,6 +692,10 @@
       "origin",
       "requester",
       "title"
+    ],
+    "task_template": [
+      "name",
+      "tree"
     ],
     "time_entry": [
       "note"

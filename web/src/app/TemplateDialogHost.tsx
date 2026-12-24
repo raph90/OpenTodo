@@ -24,3 +24,16 @@ export function TemplateDialogHost() {
   useEffect(() => { if (requests !== seen) { setSeen(requests); setOpen(true) } }, [requests, seen])
   return useMemo(() => (open ? <PanelBoundary><Suspense fallback={null}><TemplateDialog onClose={() => setOpen(false)} /></Suspense></PanelBoundary> : null), [open])
 }
+
+const TaskTemplates = lazy(() => import('./TaskTemplates'))
+const taskTemplatesOpen = createStore('taskTemplatesOpen', false)
+export const openTaskTemplates = () => taskTemplatesOpen.set(true)
+
+export function saveAsTemplate(id: string) {
+  return import('../lib/taskTemplates').then(m => m.saveTaskTemplate(id)).then(openTaskTemplates)
+}
+
+export function TaskTemplatesHost() {
+  const open = taskTemplatesOpen.use()
+  return open ? <PanelBoundary><Suspense fallback={null}><TaskTemplates onClose={() => taskTemplatesOpen.set(false)} /></Suspense></PanelBoundary> : null
+}

@@ -23,6 +23,7 @@ export const SECTIONS_MAX = 60
 
 /** What a row is drawn from: the list model's maps and the person's settings. */
 export interface RowInput {
+  list?: 'inbox' | 'upcoming' | 'project' | 'label'
   today: string
   zone?: string
   dateTime?: ResolvedDateTime
@@ -76,7 +77,7 @@ export const hueHex = (color: string | null | undefined): string | undefined => 
   return HUES.find((h) => h.name === name)?.hex
 }
 
-/** The hold menu's and the swipes' actions (native-today-android D3): `complete` swipes right, `schedule` left. */
+/** The hold menu's and the swipes' actions (native-today-android D3): `complete` swipes right, `select` a short left, `schedule` a long left. */
 export function rowActions(task: Task, focus = false): ShellRowAction[] {
   const id = task.id, done = !!task.completed_at
   const actions: ShellRowAction[] = [
@@ -105,6 +106,10 @@ export function rowView(r: ListRow, input: RowInput): ShellRowView {
   const facts = factsOf(task, r.implied, {
     today: input.today, zone: input.zone, dateTime: input.dateTime, project: input.showProject === false && !(input.subProjectsOf && task.project_id !== input.subProjectsOf) ? undefined : project, progress: input.progress.get(task.id), labels, omitLabel: input.omitLabel, hidden: input.hidden, deadlineDates: input.deadlineDates,
   })
+  const actions = input.readOnly ? [] : rowActions(task, input.focus?.(task) ?? false)
+  if (!input.readOnly && !r.contextual && !task.completed_at) {
+    actions.push({ id: 'select', label: t('Select'), icon: 'check-square', task: intent('sheet', [task.id], { sheet: 'select', view: input.list ?? 'today' }) })
+  }
   const shellFacts: ShellRowFact[] = facts.map((f) => ({
     kind: f.id, text: f.text,
     ...(f.tone === 'danger' || f.tone === 'accent' ? { tone: f.tone } : {}),
@@ -114,7 +119,7 @@ export function rowView(r: ListRow, input: RowInput): ShellRowView {
   const title = shownTitle(task)
   const a11y = [title, ...facts.map((f) => f.label ?? f.text), priority < 4 ? priorityName(priority) : '', task.completed_at ? t('Completed') : ''].filter(Boolean).join(', ')
   return {
-    id: task.id, title, done: !!task.completed_at, priority, facts: shellFacts, actions: input.readOnly ? [] : rowActions(task, input.focus?.(task) ?? false),
+    id: task.id, title, done: !!task.completed_at, priority, facts: shellFacts, actions,
     route: routePath({ view: 'task', id: task.id }), a11y,
     ...(r.depth ? { depth: r.depth } : {}), ...(r.contextual ? { contextual: true } : {}),
     ...(input.folds && r.hasChildren ? { fold: { open: !r.collapsed, collapse: t('Collapse subtasks'), expand: t('Expand subtasks') } } : {}),

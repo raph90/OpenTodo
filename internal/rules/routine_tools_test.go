@@ -11,6 +11,9 @@ import (
 // (routines-engine 2.2): a new write tool fails this test until it is a step
 // or listed here.
 var notAStep = map[string]string{
+	"save_task_template":    "personal templates are managed explicitly",
+	"remove_task_template":  "a routine cannot delete a personal template",
+	"use_task_template":     "a stored tree may expand to many tasks outside the routine preview",
 	"add_reminders":         "reminders follow a task's due; a routine changes the due",
 	"record_measure":        "a measure records what a person read or OpenTodo counted each day, never a routine's guess (measures D7)",
 	"create_measure":        "as record_measure",

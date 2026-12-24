@@ -168,6 +168,7 @@ func (s *Server) registerFeatureRoutes(mux *routes) {
 	s.registerHabitRoutes(mux)
 	s.registerMeasureRoutes(mux)
 	s.registerActivityRoutes(mux)
+	s.registerTaskTemplates(mux)
 	s.registerStatRoutes(mux)
 	// End-to-end encryption (OpenSpec `e2ee`): wrapped key record and history purge.
 	s.registerEncryptionRoutes(mux)

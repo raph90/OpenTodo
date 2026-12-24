@@ -4,6 +4,8 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 
 | Change | What differs | Why | Upstream |
 | --- | --- | --- | --- |
+| Task templates | Save a task and its steps, then reuse it from Templates or Quick Add with `t:` | Repeat a workflow without keeping a live task | Fork only |
+| Swipe to select | A short left swipe starts selection on tasks, notes, projects and activities. A longer swipe still schedules tasks | Select rows one-handed | Fork only |
 | Fly.io deploy (`fly.toml`, `fork/`, `fork-*.yml`) | The fork deploys itself; every hour it merges a new upstream release and its tag, and merges that pull request once every check passes | Self-hosting the fork, always on upstream's latest release | Fork only |
 | Slot tasks sort at their slot's start | Today and Upcoming order a slotted task by its slot's start (OpenSpec `slot-list-order`) | Rows showed 13:30 above 08:00 | Issue #2608; pull request not yet opened |
 | No strip under the status bar in the iPhone app | `data-native-shell` on `<html>`, the backdrop transparent there (OpenSpec `native-shell-edges` D1) | A visible seam under the clock | Plan in draft #2584 |
@@ -87,6 +89,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Add a sub-project from its parent | A + on a sidebar project row and Add sub-project in its menu open the New project form under it (OpenSpec `sidebar-add-subproject`) | One step instead of picking the parent | Fork only |
 | Goal plans: chart first, months | The goal page shows the chart above the plan; a plan over several months groups weeks under month headings with a score (OpenSpec `goal-plan-months`) | Long plans read by month | Fork only |
 | Stats radar (`stat-radar`) | A radar of core stats on the Stats tab and of a composite's parts on its page, spokes coloured green to red by score | The owner wants every score at a glance | Fork only |
+| Activities: selection, no day blocks | The Activities tab drops the Today and Yesterday blocks under a grouped list (today's cell corrects it, one-offs under One-offs) and gets a selection: Log, Move to section, Labels (activities-select) | The owner: grouping by section looked grouped by day; they want to act on several at once | Fork only |
 | Radar labels at the tips | Each spoke of the stats radar names its stat and score at its tip; no legend (radar-labels) | The owner: the legend was pointless, labels belong at the points | Fork only |
 | All projects on a timeline | The Projects page shows as a timeline of every project's dates, and a goal's plan shows its linked projects' deadlines | Stage (c) of the approved project-dates design | Fork proposal `projects-timeline` |
 | Sub-projects on the timeline | A project's Timeline leads with its sub-projects as bars, moved and resized through the project-dates rule | Stage (b) of the approved project-dates design: a roadmap without a second timeline | Fork proposal `project-roadmap` |

@@ -2674,3 +2674,7 @@ html[data-bg-picture="header"] [data-phone-header]:not([data-titled]):has(+ [dat
   --ot-hover: rgb(255 255 255 / 0.16);
   color: #fff;
 }
+
+/* Table rows do not participate in touch-action. Apply it to their cells too. */
+[data-swipe-enabled], tr[data-swipe-enabled] > td { touch-action: pan-y pinch-zoom; }
+[data-swipe-select] { @apply bg-accent-soft; }

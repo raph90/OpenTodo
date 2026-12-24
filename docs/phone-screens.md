@@ -20,7 +20,7 @@ Every screen narrower than 768 px shows them, and a wider one the screens of a c
 Every list shows the same tasks, groups and order as on a computer.
 
 - **Rows.** Each group is one card. Under a task's title, one line holds its time or date, subtasks, repeat and project. Subtasks sit under their task; the arrow at its end folds them.
-- **Tap, swipe, hold.** Tap a task to open it or its circle to complete it with **Undo**. Swipe right to complete. Swipe left briefly to edit the title in place or farther to schedule. Hold and release for the task menu, or hold and move to reorder a list you order by hand.
+- **Tap, swipe, hold.** Tap a task to open it or its circle to complete it with **Undo**. Swipe right to complete. Swipe left to select, farther to schedule. Tap other rows to select more. Hold and release for the task menu, or hold and move to reorder a list you order by hand.
 - **The menu.** The bar's menu holds **Display options**, filters, **Select tasks** and the list's own items, such as Today's limit and a project's layout.
 - **Selecting.** **Select tasks** turns the circles into tick boxes. The bar at the bottom acts on the ticked tasks; **Close** ends the selection.
 - **Adding.** The add button adds to the list on screen; lists have no add field. A task's menu has **Add task below** and **Add subtask**.

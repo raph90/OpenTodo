@@ -1296,6 +1296,14 @@ var Schema = map[string]map[string]Field{
 		"zero":       {Kind: kNullableNumber, Default: `null`},
 		"hundred":    {Kind: kNullableNumber, Default: `null`},
 	},
+	// A personal snapshot. Its versioned tree is a single encrypted content field
+	// so concurrent writes cannot splice steps from different trees together.
+	"task_template": {
+		"name":       {Kind: kString, Default: `""`, Content: true},
+		"tree":       {Kind: kString, Default: `""`, Content: true},
+		"created_at": {Kind: kNumber, Default: `0`},
+		"deleted_at": {Kind: kNullableNumber, Default: `null`},
+	},
 	// tracker_section: a named group of activities or measures (OpenSpec change
 	// tracker-sections, D1), ordered by position, kept while empty. Personal
 	// scope, unique id on the server; an item names it in tracker_section_id.

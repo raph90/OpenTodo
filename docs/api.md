@@ -325,6 +325,10 @@ Auth column: **none** = public; **yes** = any session or token (a `read` token o
 | GET | `/api/v1/measures/{id}` | yes | one measure (or habit number `habit:<task>:<number>`) and its readings (`get_measure`'s shape); `from`, `to` (at most 400 days apart, the last 90 by default), `timezone` |
 | POST | `/api/v1/measures/{id}/readings` | yes (not `read`; `agent` through the [agent routes](#agent-tokens)) | `{value, add?, date?, note?, timezone?}` records a reading as the app does → `record_measure`'s answer with the new value |
 | POST | `/api/v1/measures/readings` | yes (not `read`; `agent` through the [agent routes](#agent-tokens)) | the same with `name` instead of the id: the measure whose name, or a word of it, starts with it; 400 listing them when more than one does |
+| GET | `/api/v1/task_templates` | yes | personal templates with `id` and `untrusted_text.name` |
+| POST | `/api/v1/task_templates` | yes | save `{task_id}` and its subtasks, returning the template ID |
+| POST | `/api/v1/task_templates/{id}/use` | yes | create an independent copy with shifted dates and return the new task ID |
+| DELETE | `/api/v1/task_templates/{id}` | yes | remove a template and keep existing tasks |
 | GET | `/api/v1/activities` | yes | your activities with today's total and their effects (`list_activities`' shape); `timezone`; see [Activities](#activities) |
 | POST | `/api/v1/activities` | yes (not `read`; `agent` through the [agent routes](#agent-tokens)) | `{title, unit?, serving?, icon?, effects?: [{target_kind, target_id, amount}]}` creates an activity as `create_activity` does |
 | POST | `/api/v1/activities/{id}/log` | yes (not `read`; `agent` through the [agent routes](#agent-tokens)) | `{amount?, set_total?, date?, timezone?}` logs an activity (one usual serving by default) → `log_activity`'s answer with the day's new total |

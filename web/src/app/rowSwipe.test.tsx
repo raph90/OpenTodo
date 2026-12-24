@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Swipe actions on a touch list (OpenSpec change phone-v2, design D3, D4, D8): right
-// completes with Undo, left opens the Schedule sheet, short pulls and diagonal moves
+// completes with Undo, left selects or opens Schedule, tiny pulls and diagonal moves
 // do nothing, a selection turns swipes off, the one-time cue, and the grip's tap and
 // long press select (the row body's own long press is the menu's, not a tick).
 import 'fake-indexeddb/auto'
@@ -18,6 +18,7 @@ import { hideBulkToast } from './bulk/toastStore'
 import { UndoToast } from './bulk/UndoToast'
 import { panelTaskId, resetPanel } from './panel'
 import { TaskListView } from './TaskListView'
+import { Subtasks } from './task-detail/Subtasks'
 import { TaskRow } from './TaskRow'
 
 
@@ -75,16 +76,41 @@ async function swipe(el: HTMLElement, xs: number[], { y = 0, ms = 120, settles =
 }
 
 describe('swipe actions on a touch list', () => {
-  it('releasing a short left swipe edits the title immediately', async () => {
+  it('releasing a short left swipe selects the row and enables multi-select', async () => {
     const [a, b] = await inbox('First task', 'Second task')
-    await swipe(row(b), [-20, -64], { settles: false })
-    const editor = row(b).querySelector<HTMLInputElement>('[data-inline-title]')
-    expect(editor?.value).toBe('Second task')
-    expect(document.activeElement).toBe(editor)
+    await swipe(row(b), [-20, -100, -64], { settles: false })
+    await waitFor(() => row(b).hasAttribute('data-ticked'))
+    expect(document.querySelector('[data-selection-bar]')).toBeTruthy()
+    await flush()
+    await act(async () => row(a).click())
+    expect(row(a).hasAttribute('data-ticked')).toBe(true)
+    expect(row(b).hasAttribute('data-ticked')).toBe(true)
     expect(row(a).querySelector('[data-inline-title]')).toBeNull()
     expect(document.querySelector('[data-swipe-edge]')).toBeNull()
     expect(document.querySelector('[data-testid="row-schedule-sheet"]')).toBeNull()
     expect(panelTaskId()).toBeNull()
+  })
+  it('selects subtask checklist rows without writing and schedules a long pull', async () => {
+    const parent = await createTask({ title: 'Release' })
+    const ids = await Promise.all(['Build', 'Test'].map(title => createTask({ title, parent_id: parent })))
+    const items = (await db.tasks.bulkGet(ids)).map(item => item!)
+    const onToggle = vi.fn(), onOpen = vi.fn()
+    const screen = await render(<Subtasks task={(await db.tasks.get(parent))!} items={items} progress={{ done: 0, total: 2 }}
+      readOnly={false} boxed onToggle={onToggle} onOpen={onOpen} />)
+    mounted.push(screen)
+    const before = await db.outbox.count()
+    const steps = screen.container.querySelectorAll<HTMLElement>('[data-subtask-row]')
+    await swipe(steps[0], [-14, -60])
+    await flush()
+    await act(async () => steps[1].querySelector<HTMLButtonElement>('button:last-of-type')!.click())
+    expect(screen.container.querySelectorAll('[data-ticked]')).toHaveLength(2)
+    expect(onToggle).not.toHaveBeenCalled()
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(await db.outbox.count()).toBe(before)
+    await act(async () => screen.container.querySelector<HTMLButtonElement>('[data-selection-bar] button:last-child')!.click())
+    expect(screen.container.querySelector('[data-selection-bar]')).toBeNull()
+    await swipe(steps[0], [-14, -100])
+    await waitFor(() => !!document.querySelector('[data-testid="row-schedule-sheet"]'))
   })
   it('swipe right completes the task and offers Undo; offline the op waits in the outbox', async () => {
     const [id] = await inbox('Water plants')
@@ -202,7 +228,7 @@ describe('swipe actions on a touch list', () => {
   it('the one-time cue: shown once per device, the toast names the gesture and its menu twin', async () => {
     await inbox('First')
     await waitFor(() => !!document.querySelector('[data-bulk-toast]'))
-    expect(document.querySelector('[data-bulk-toast]')!.textContent).toContain('Swipe right to complete, left to schedule. Also in a task\'s menu.')
+    expect(document.querySelector('[data-bulk-toast]')!.textContent).toContain('Swipe right to complete. Swipe left to select, further to schedule.')
     expect(localStorage.getItem('opentodo.swipe-cue')).toBe('1')
     for (const r of mounted.splice(0)) await r.unmount()
     hideBulkToast()

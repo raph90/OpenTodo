@@ -897,6 +897,15 @@
           "(type)": "ref:task"
         }
       },
+      "templates": {
+        "args": {
+          "id": "optional",
+          "operation": "optional"
+        },
+        "output": {
+          "(type)": "object"
+        }
+      },
       "time export": {
         "flags": {
           "from": "string",
@@ -3225,6 +3234,7 @@
       "sections": "array",
       "slots": "array",
       "stats": "array",
+      "task_templates": "array",
       "tasks": "array",
       "themes": "array",
       "time_entries": "array",
@@ -3687,6 +3697,13 @@
         "weeks": "number"
       }
     },
+    "list_task_templates": {
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "task_templates": "array"
+      }
+    },
     "list_tasks": {
       "arguments": {
         "available": "boolean?",
@@ -3833,6 +3850,12 @@
       },
       "kind": "write"
     },
+    "remove_task_template": {
+      "arguments": {
+        "id": "string"
+      },
+      "kind": "write"
+    },
     "reopen_tasks": {
       "arguments": {
         "ids": "array"
@@ -3852,6 +3875,12 @@
         "routine": "string",
         "task_id": "string?",
         "test": "boolean?"
+      },
+      "kind": "write"
+    },
+    "save_task_template": {
+      "arguments": {
+        "task_id": "string"
       },
       "kind": "write"
     },
@@ -4141,6 +4170,12 @@
         "updates[].id": "string",
         "updates[].note": "string?",
         "updates[].started_at": "string?"
+      },
+      "kind": "write"
+    },
+    "use_task_template": {
+      "arguments": {
+        "id": "string"
       },
       "kind": "write"
     }
@@ -4567,6 +4602,12 @@
       "title": "string",
       "tracker_section_id": "nullable_string",
       "workspace_id": "nullable_string"
+    },
+    "task_template": {
+      "created_at": "number",
+      "deleted_at": "nullable_number",
+      "name": "string",
+      "tree": "string"
     },
     "theme": {
       "created_at": "number",
@@ -5085,6 +5126,13 @@
     },
     "DELETE /api/v1/stats/{id}": {
       "policy": "signed-in"
+    },
+    "DELETE /api/v1/task_templates/{id}": {
+      "policy": "signed-in",
+      "statuses": [
+        "200",
+        "201"
+      ]
     },
     "DELETE /api/v1/tasks/{id}": {
       "policy": "signed-in"
@@ -8251,6 +8299,13 @@
       },
       "statuses": [
         "200"
+      ]
+    },
+    "GET /api/v1/task_templates": {
+      "policy": "signed-in",
+      "statuses": [
+        "200",
+        "201"
       ]
     },
     "GET /api/v1/tasks": {
@@ -13570,6 +13625,20 @@
       },
       "statuses": [
         "200"
+      ]
+    },
+    "POST /api/v1/task_templates": {
+      "policy": "signed-in",
+      "statuses": [
+        "200",
+        "201"
+      ]
+    },
+    "POST /api/v1/task_templates/{id}/use": {
+      "policy": "signed-in",
+      "statuses": [
+        "200",
+        "201"
       ]
     },
     "POST /api/v1/tasks": {

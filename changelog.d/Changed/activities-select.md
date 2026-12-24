@@ -1,0 +1,1 @@
+- **Activities: no day blocks, several at once.** A grouped Activities list no longer repeats logged activities under Today and Yesterday: today's amount in the table corrects it, and one-offs show under One-offs. Tick several activities to log them, move them to a section or label them in one go.

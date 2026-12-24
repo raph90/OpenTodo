@@ -27,7 +27,7 @@ import { sectionMenuGroups } from '../Sections'
 import { projectFlowPicker } from '../menus/flowMenu'
 import { reviewEveryPicker, setMaintenance, setNoNextAction } from '../menus/reviewMenu'
 import { inMaintenance } from '../../lib/reviewCadence'
-import { requestTemplateDialog } from '../TemplateDialogHost'
+import { openTaskTemplates, requestTemplateDialog } from '../TemplateDialogHost'
 import { visibleSections } from '../settingsSections'
 import { renameProject, setProjectColour } from '../menus/projectAppearance'
 import { blockedByFocus, deadlineFocus, deferFocus, estimateFocus, locationFocus, logWinRequest, openReplan, placeInDay, sidebarFind } from '../signals'
@@ -475,6 +475,7 @@ export function commands(ctx: PaletteContext): Command[] {
   out.push(
     { id: 'new:task', label: t('Quick add a task'), icon: 'plus', shortcut: keysOf('list.quick-add'), keywords: 'new task add create', run: () => { if (!ctx.focusQuickAdd()) navigate({ view: 'inbox' }) } },
     { id: 'new:project', label: t('New project'), icon: 'plus', keywords: 'add create', run: () => prompt(t('New project'), t('Project name'), '', async (name) => navigate({ view: 'project', id: await createProject({ name }) })) },
+    { id: 'task-templates', label: t('Task templates'), icon: 'copy', keywords: t('Templates'), run: openTaskTemplates },
     { id: 'new:from-template', label: t('New project from a template'), icon: 'copy', keywords: t('template library add create'), run: () => requestTemplateDialog() },
     { id: 'new:label', label: t('New label'), icon: 'tag', keywords: 'add create', run: () => prompt(t('New label'), t('Label name'), '', async (name) => navigate({ view: 'label', id: await createLabel({ name }) })) },
     { id: 'new:dashboard', label: t('New dashboard'), icon: 'table', keywords: 'add create', run: () => prompt(t('New dashboard'), t('Dashboard name'), '', async (name) => navigate({ view: 'view', id: await createView({ name, kind: 'dashboard' }) })) },

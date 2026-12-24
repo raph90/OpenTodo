@@ -152,6 +152,10 @@ func recordExamples(t *testing.T) (map[string]recordedExample, map[string]any) {
 	x.call("GET /api/v1/tasks/{id}", "/api/v1/tasks/"+task, nil, 200)
 	x.call("PATCH /api/v1/tasks/{id}", "/api/v1/tasks/"+task, map[string]any{"priority": 1, "estimate_minutes": 30}, 200)
 	x.call("GET /api/v1/tasks", "/api/v1/tasks", nil, 200)
+	template := x.call("POST /api/v1/task_templates", "/api/v1/task_templates", map[string]any{"task_id": task}, 201)["id"].(string)
+	x.call("GET /api/v1/task_templates", "/api/v1/task_templates", nil, 200)
+	x.call("POST /api/v1/task_templates/{id}/use", "/api/v1/task_templates/"+template+"/use", nil, 201)
+	x.call("DELETE /api/v1/task_templates/{id}", "/api/v1/task_templates/"+template, nil, 201)
 
 	reminder := x.call("POST /api/v1/reminders", "/api/v1/reminders", map[string]any{"task_id": task, "kind": "relative", "offset_minutes": -60}, 201)["id"].(string)
 	x.call("GET /api/v1/reminders/{id}", "/api/v1/reminders/"+reminder, nil, 200)

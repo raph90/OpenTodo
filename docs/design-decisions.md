@@ -13,6 +13,7 @@ Each row is a design choice the maintainer made, newest first. Read this page be
 
 | Date | Decision | From |
 | --- | --- | --- |
+| 2026-12-24 | Templates shows compact rows with project, estimate and Use. Tap the title to see the steps. | `add-task-templates` |
 | 2026-12-19 | Activities uses aligned rows rather than inset groups to leave more room for names beside daily amounts and controls. | `activity-appearance` |
 | 2026-12-18 | Quick add sets a reminder by touch with a bell after the Date tool, on every quick add with a tool row (the phone's sheet, a list's line, the native sheets): one row of one-tap presets (At due time, 15 min, 1 hour and 1 day before while the line has a due, Tomorrow 09:00) and Custom…, which starts the reminder word. A pick writes reminder words into the line, as the Date tool writes date words. Chosen over a bell with a small picker and a Remind me row in the Date tool. | `quick-add-reminder`, #3059 |
 | 2026-12-18 | Widgets on a home screen show the day as a ring (done of all) with the next task first and a Done button; the Lock Screen and the Apple Watch show it as a dial (tasks with a time as dots on the clock, the minutes to the next). Chosen from a prototype over "Calma" (plain lists everywhere) and the dial everywhere. | `widget-ring-dial` |

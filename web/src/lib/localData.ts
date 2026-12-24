@@ -393,6 +393,10 @@ export function useTrackerSections(tab: 'activities' | 'measures'): TrackerSecti
   return useLiveQuery(async () => (await db.trackerSections.toArray()).filter((s) => !s.deleted_at && s.tab === tab).sort(compareByPosition), [tab], NO_TRACKER_SECTIONS)
 }
 
+export function useTaskTemplates(active = true) {
+  return useLiveQuery(() => active ? db.taskTemplates.filter(x => !x.deleted_at).sortBy('name') : [], [active])
+}
+
 const NO_STATS: Stat[] = []
 /** Every stat on the device, deleted ones too (stats D1). */
 export function useStatRows(): Stat[] {

@@ -55,7 +55,12 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
   const coarse = useMediaQuery('(pointer: coarse)')
   // The native Today's Select (native-today-android D5): this list starts selection mode.
   const selectAsk = useSelectRequest()
-  useEffect(() => { if (selectAsk?.view === route.view) { setSelectMode(true); takeSelectRequest() } }, [selectAsk, route.view, setSelectMode])
+  useEffect(() => {
+    if (selectAsk?.view !== route.view) return
+    takeSelectRequest()
+    if (selectAsk.id) selection.set([selectAsk.id])
+    setSelectMode(true)
+  }, [selectAsk, route.view, selection, setSelectMode])
   // A native list's Move to project (native-lists-android D4): the row's actions, opened into the picker.
   const pickerAsk = useRowPickerRequest()
   const { setSelectedId, ui: listUi } = s
@@ -73,7 +78,6 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
     showCheckbox: selectMode, selectMode, fieldColumns: false, projectFieldDefs: m.projectFieldDefs, siblingPos: m.siblingPos,
     timeColumn: false, slotsOff: m.slotsOff, rowLayout: m.display?.rowLayout, hidden: m.display?.hidden, actions: s.rowActions, ...useAddLines(rows, ui), edgeOf: s.edgeOf, cardNotes: s.cardNotes,
     inlineId: inline?.id ?? null, renderInline: s.renderInline, expandedId: null, swipe: useListSwipe(s.listRoot, coarse && selection.ticked.size === 0 && !selectMode, rows.length),
-    swipeEditTitle: true,
   })
 
   const isToday = route.view === 'today'

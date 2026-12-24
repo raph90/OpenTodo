@@ -6,6 +6,7 @@
 // of the List (docked beside on a computer, its own page on a phone); its open
 // button is the entry's `[data-note-open]`, so `j`/`k`, Enter and `p` work as in the List.
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { SelectionTick, swipeSelection } from '../swipeSelection'
 import { noteParent } from '../../lib/attachments'
 import { readString, writeString } from '../../lib/deviceStorage'
 import { t } from '../../lib/i18n'
@@ -157,6 +158,7 @@ function ChipTag({ chip, project, label, onDismiss }: { chip: CaptureChip; proje
 }
 
 export interface StreamEntryProps {
+  tick?: { ticked: boolean; shown: boolean; onTick: (range: boolean) => void }
   entry: NoteEntry
   project?: Project
   labels: readonly Label[]
@@ -172,7 +174,7 @@ export interface StreamEntryProps {
 }
 
 /** One entry: the note's text, then one meta line; the whole entry opens the note. */
-export function StreamEntry({ entry, project, labels, pinned, current, onOpen, menu, onPin, onMakeTask, tasks = 0 }: StreamEntryProps) {
+export function StreamEntry({ entry, tick, project, labels, pinned, current, onOpen, menu, onPin, onMakeTask, tasks = 0 }: StreamEntryProps) {
   const dt = useDateTimeFormat()
   const body = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
@@ -185,7 +187,7 @@ export function StreamEntry({ entry, project, labels, pinned, current, onOpen, m
   }, [entry.text, expanded])
   const at = entry.created || entry.updated
   return (
-    <li className={`group relative rounded-control px-3 py-3 ${current ? 'bg-selected-row' : 'hover:bg-hover'}`} data-note-key={entry.key} data-stream-entry
+    <li {...swipeSelection(tick)} data-ticked={tick?.ticked || undefined} className={`group relative rounded-control px-3 py-3 ${tick?.ticked ? 'bg-accent-soft' : current ? 'bg-selected-row' : 'hover:bg-hover'}`} data-note-key={entry.key} data-stream-entry
       onContextMenu={menu ? (e) => {
         const trigger = e.currentTarget.querySelector<HTMLButtonElement>('[data-note-menu]')
         if (!trigger || (e.target as Element).closest('[data-note-menu]')) return
@@ -193,9 +195,10 @@ export function StreamEntry({ entry, project, labels, pinned, current, onOpen, m
         trigger.click()
       } : undefined}>
       {/* The entry's open control covers it; links and buttons inside sit above it. */}
-      <button type="button" data-note-open aria-current={current || undefined} aria-label={name} onClick={onOpen}
+      <button type="button" data-note-open aria-current={current || undefined} aria-label={name} aria-pressed={tick?.shown ? tick.ticked : undefined} onClick={tick?.shown ? () => tick.onTick(false) : onOpen}
         className="absolute inset-0 rounded-control focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus" />
       <div className="pointer-events-none relative">
+        {tick?.shown && <SelectionTick ticked={tick.ticked} />}
         {entry.title.trim() && <p className="user-text text-prose font-semibold text-strong" data-stream-title>{entry.title}</p>}
         {/* Cut after 8 lines, the last one fading out so a cut block never reads as broken. */}
         <div ref={body} className={`stream-text user-text max-w-[42rem] text-prose text-default [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_pre]:pointer-events-auto [&_[data-voice-player]]:pointer-events-auto ${expanded ? '' : 'overflow-hidden'}`}

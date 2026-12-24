@@ -23,7 +23,7 @@ import { navigateFromSidebar, type Route } from './router'
 import { SidebarAppearance } from './sidebarAppearanceLazy'
 import { MAX_INDENT } from './TaskRow'
 import { taskDrop } from './taskDrop'
-import { requestTemplateDialog } from './TemplateDialogHost'
+import { openTaskTemplates, requestTemplateDialog } from './TemplateDialogHost'
 import { openTasksLabel } from './useSidebarCounts'
 import type { SidebarFind } from './useSidebarFind'
 
@@ -304,6 +304,7 @@ function ProjectsGroupMenu({ projects, sortable, onNew }: { projects: Project[];
     <Menu kind="menu" label={t('Add or fold projects')} title={t('Projects')} trigger={<Icon name="plus" size="xs" />}
       triggerClassName={SIDEBAR_GROUP_ACTION} width="sm:w-56">
       <MenuItem label={t('New project')} icon="plus" onSelect={onNew} />
+      <MenuItem label={t('Task templates')} icon="copy" onSelect={openTaskTemplates} />
       <MenuItem label={t('From a template…')} icon="copy" onSelect={requestTemplateDialog} />
       <MenuSeparator />
       <MenuItem label={t('Collapse all')} icon="chevrons-down-up" onSelect={() => void collapseAllProjects(projects)} />

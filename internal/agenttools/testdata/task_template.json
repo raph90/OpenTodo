@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "day": "2026-03-28",
+  "steps": [
+    {"parent": -1, "task": {"title": "Release", "deadline": "2026-03-29"}, "reminders": [{"kind": "absolute", "fire_at": 1774688400000}]},
+    {"parent": 0, "task": {"title": "Deploy"}, "reminders": []},
+    {"parent": 1, "task": {"title": "Check status"}, "activity": "monitor", "reminders": []}
+  ]
+}

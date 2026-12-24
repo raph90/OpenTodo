@@ -11,7 +11,11 @@ import { compareDue } from '../../lib/dates'
 import { useFeature, type FeatureId } from '../../lib/features'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { t } from '../../lib/i18n'
-import { useAllTaskRows, useProjects, useProjectsLoaded } from '../../lib/localData'
+import { SelectionTick, swipeSelection } from '../../app/swipeSelection'
+import { useProjectBulk, type ProjectTick } from '../../app/projectBulk'
+import { canTrashTogether } from '../../lib/projectsTrash'
+import { canEditProject, roleOf } from '../../lib/sharing'
+import { useMembershipMap, useAllTaskRows, useProjects, useProjectsLoaded } from '../../lib/localData'
 import { createProject } from '../../lib/ops'
 import { compareByPosition } from '../../lib/ordering'
 import { summarizeProjects, type ProjectSummary } from '../../lib/projectHealth'
@@ -61,6 +65,9 @@ export function PhoneProjects() {
   // A card is the project with its sub-projects, as a folded row of the desktop table sums them.
   const summaries = useMemo(() => summarizeProjects({ projects: all, tasks, today, now, zone, rollUp: () => true }), [all, tasks, today, now, zone])
   const cards = useMemo(() => projectCards(all, tasks, summaries, zone), [all, tasks, summaries, zone])
+  const members = useMembershipMap()
+  const ids = useMemo(() => cards.map(c => c.project.id), [cards])
+  const bulk = useProjectBulk(ids, id => canEditProject(roleOf(id, members)), id => canTrashTogether(id, members))
   const tiles: { id: FeatureId; label: string; icon: IconName; on: boolean; to: Route }[] = [
     { id: 'notes', label: t('Notes'), icon: 'notebook-pen', on: useFeature('notes'), to: { view: 'notes' } },
     { id: 'habits', label: t('Habits'), icon: 'leaf', on: useHabitsEnabled(), to: { view: 'habits' } },
@@ -73,6 +80,7 @@ export function PhoneProjects() {
       <PageHeader title={t('Projects')} help="projects" barActions
         actions={<IconButton icon="plus" size="sm" label={t('New project')} className="touch-target" onClick={() => setCreating(true)} />}
         overflow={<>
+          {cards.length > 0 && bulk.selectItem}
           <MenuItem label={t('From a template…')} icon="copy" onSelect={requestTemplateDialog} />
           <MenuItem label={t('Archived projects')} icon="archive" onSelect={() => navigate({ view: 'projects', archived: true })} />
         </>} />
@@ -83,7 +91,7 @@ export function PhoneProjects() {
       )}
       {loaded && cards.length > 0 && (
         <ul className="flex flex-col gap-3" aria-label={t('Projects')}>
-          {cards.map((c) => <li key={c.project.id}><ProjectCard {...c} /></li>)}
+          {cards.map((c) => <li key={c.project.id}><ProjectCard {...c} tick={bulk.tickOf(c.project.id)} /></li>)}
         </ul>
       )}
       {shown.length > 0 && (
@@ -113,21 +121,23 @@ export function PhoneProjects() {
             navigate({ view: 'project', id })
           }} />
       )}
+      {bulk.bar}
     </PageBody>
   )
 }
 
-function ProjectCard({ project, done, total, open, area, next }: ProjectCardModel) {
+function ProjectCard({ project, done, total, open, area, next, tick }: ProjectCardModel & { tick?: ProjectTick }) {
   const name = project.name || t('Untitled')
   // An area never finishes (project-flow "Areas"): what is left, as the sidebar counts it, and no bar.
   const count = area ? t('{n, plural, one {# open task} other {# open tasks}}', { n: open }) : t('{done} of {total}', { done, total })
   const segments = area ? 0 : Math.min(total, SEGMENTS)
   const filled = total > SEGMENTS ? Math.round((done / total) * SEGMENTS) : done
   return (
-    <button type="button" onClick={() => navigate({ view: 'project', id: project.id })} data-project-card={project.id}
+    <button type="button" {...swipeSelection(tick)} aria-pressed={tick?.shown ? tick.ticked : undefined} data-ticked={tick?.ticked || undefined}
+      onClick={() => tick?.shown ? tick.onTick(false) : navigate({ view: 'project', id: project.id })} data-project-card={project.id}
       className="flex w-full flex-col gap-3 rounded-phone-card border border-default bg-surface px-4 py-3.5 text-start hover:bg-hover dark:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <span className="flex w-full items-center gap-2.5">
-        <ProjectMark project={project} />
+        {tick?.shown ? <SelectionTick ticked={tick.ticked} /> : <ProjectMark project={project} />}
         <span className="min-w-0 flex-1 truncate text-body font-semibold text-strong">{name}</span>
         {(area ? open : total) > 0 && <span className="shrink-0 text-meta text-faint tabular-nums" data-project-count>{count}</span>}
       </span>

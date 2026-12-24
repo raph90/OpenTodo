@@ -27,8 +27,8 @@ describe('the gesture table', () => {
     expect(releaseOf(dx, v)).toBe(out)
   })
 
-  it.each([[-47, 0, null], [-48, 0, 'edit-title'], [-80, -2, 'edit-title'], [-96, 0, 'left'], [80, 2, 'right']] as const)(
-    'release with title editing: dx %i at %s px/ms → %s', (dx, v, out) => {
+  it.each([[-47, 0, null], [-48, 0, 'select'], [-60, 0, 'select'], [-95, -2, 'select'], [-100, 0, 'left'], [-96, 0, 'left'], [80, 2, 'right']] as const)(
+    'release with selection: dx %i at %s px/ms → %s', (dx, v, out) => {
       expect(releaseOf(dx, v, true)).toBe(out)
     },
   )

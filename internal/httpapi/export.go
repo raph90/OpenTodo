@@ -156,7 +156,7 @@ func (s *Server) streamExport(ctx context.Context, r *http.Request, w io.Writer,
 		{key: "review", entity: "review", prep: identity}, {key: "resurface", entity: "resurface", prep: identity},
 		// Personal per-project preferences (activity-feed D1, open-loops-method D4).
 		{key: "project_prefs", entity: "project_prefs", prep: identity},
-		{key: "forms", entity: "form", prep: identity}, // desks' request forms (desk-forms), their links stay out
+		{key: "task_templates", entity: "task_template", prep: identity}, {key: "forms", entity: "form", prep: identity}, // desks' request forms (desk-forms), their links stay out
 	}
 	// The REST collections: each page is annotated like a REST read, then the
 	// body version — a read's precondition, not data — is dropped, keeping the

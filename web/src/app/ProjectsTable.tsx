@@ -6,6 +6,7 @@
 // name and the health word on a phone. Arrow keys (and j, k) move between rows,
 // Left and Right fold and unfold, Alt+Up and Alt+Down reorder (not while a header sorts), Enter opens. Where the health detail is dropped, the
 // word says why in a tooltip and on a tap (briefing-links D5).
+import { swipeSelection } from './swipeSelection'
 import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { addDaysISO, describeDue, logicalDay } from '../lib/dates'
 import type { HealthWord, ProjectSortKey, ProjectSummary } from '../lib/projectHealth'
@@ -227,7 +228,7 @@ export function ProjectsTable({ rows, summaries, memberships, dimmed, folded, fo
             const members = memberships.get(n.id)?.members ?? []
             const tk = tick?.(n.id)
             return (
-              <tr key={n.id} data-projects-row={n.id} data-ticked={tk?.ticked || undefined} onClick={(e) => onRowClick(e, n.id)}
+              <tr {...swipeSelection(tk)} key={n.id} data-projects-row={n.id} data-ticked={tk?.ticked || undefined} onClick={(e) => onRowClick(e, n.id)}
                 className={`group cursor-pointer border-b border-soft ${tk?.ticked ? 'bg-accent-soft' : 'row-hover focus-within:bg-selected'}`}>
                 <td className="min-w-0 py-0">
                   <div className="flex min-h-11 min-w-0 items-center" style={{ paddingInlineStart: `${Math.min(n.depth, MAX_INDENT) * 1.25}rem` }}>

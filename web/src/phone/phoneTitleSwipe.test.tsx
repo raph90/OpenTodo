@@ -44,7 +44,7 @@ async function swipeLeft(row: HTMLElement, travel: number) {
   await act(async () => window.dispatchEvent(pointer('pointermove', 300 - travel)))
 }
 
-it.each(['today', 'project'] as const)('focuses the title editor on a short swipe in the phone %s list', async (view) => {
+it.each(['today', 'project'] as const)('selects the task on a short swipe in the phone %s list', async (view) => {
   const project = await createProject({ name: 'Work' })
   const id = await createTask({ title: 'Order the tiles', project_id: project, due: { date: logicalToday() } })
   navigate(view === 'today' ? { view } : { view, id: project })
@@ -54,9 +54,8 @@ it.each(['today', 'project'] as const)('focuses the title editor on a short swip
     await waitFor(() => !!row(), 'phone row')
     await swipeLeft(row(), 72)
     await act(async () => window.dispatchEvent(pointer('pointerup', 228)))
-    const editor = () => row().querySelector<HTMLInputElement>('[data-inline-title]')
-    await waitFor(() => editor() !== null && document.activeElement === editor(), 'focused inline title')
-    expect(editor()?.value).toBe('Order the tiles')
+    await waitFor(() => !!document.querySelector('[data-selection-bar]'), 'selection bar')
+    expect(row().querySelector('[data-inline-title]')).toBeNull()
     expect(document.querySelector('[data-testid="phone-date-sheet"]')).toBeNull()
   } finally {
     await app.unmount()
@@ -72,7 +71,7 @@ it('switches the revealed action at full travel and opens the phone date sheet',
   try {
     await waitFor(() => !!row(), 'phone row')
     await swipeLeft(row(), 72)
-    expect(edge()?.textContent).toContain('Edit')
+    expect(edge()?.textContent).toContain('Select')
     expect(edge()?.hasAttribute('data-full-swipe')).toBe(false)
     await act(async () => window.dispatchEvent(pointer('pointermove', 192)))
     expect(edge()?.textContent).toContain('Schedule')

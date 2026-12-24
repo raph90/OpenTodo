@@ -68,6 +68,7 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 		// (plan-objectives D7), tombstones included.
 		Objectives []map[string]json.RawMessage `json:"objectives"`
 		// TrackerSections are the Activities and Measures tabs' sections (tracker-sections).
+		TaskTemplates   []map[string]json.RawMessage `json:"task_templates"`
 		TrackerSections []map[string]json.RawMessage `json:"tracker_sections"`
 		// Memory is what the assistant remembers (assistant-memory D1), tombstones included.
 		Memory []map[string]json.RawMessage `json:"memory"`
@@ -141,6 +142,7 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 	add(KindRule, "name", doc.Rules)
 	add(KindTheme, "", doc.Themes)
 	add(KindObjective, "title", doc.Objectives)
+	add(KindTaskTemplate, "name", doc.TaskTemplates)
 	add(KindTrackerSection, "name", doc.TrackerSections)
 	add(KindMemory, "text", doc.Memory)
 	add(KindUserPrefs, "", doc.UserPrefs)

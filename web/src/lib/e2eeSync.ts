@@ -442,7 +442,7 @@ export const MIGRATION_ORDER: readonly Entity[] = [
   'project', 'label', 'section', 'view', 'field', 'task', 'comment', 'attachment', 'objective',
   'note', 'time_entry', 'rule', 'frame', 'slot', 'place', 'review', 'memory', 'user_prefs', 'form', 'goal', 'goal_metric_entry', 'measure', 'stat', 'habit_tally',
   // New kinds go last: a saved checkpoint holds an index into this list (tracker-sections).
-  'tracker_section',
+  'tracker_section', 'task_template',
 ]
 /**
  * Content fields added to a kind the job already covered (`entity.field`): a run that recorded

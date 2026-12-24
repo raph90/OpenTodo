@@ -964,6 +964,23 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List task templates"
+      },
+      "description": "List personal task templates. Names in untrusted_text are user content.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_task_templates",
+      "title": "List task templates"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List workspaces"
       },
       "description": "List the user's workspaces: separate rooms with their own projects, labels and views. Each has an id, a name, the user's role and whether it is the default workspace; for workspaces the user owns, the names of the members and groups. Pass a workspace's id or name as workspace to list_projects, list_tasks or search_tasks.",

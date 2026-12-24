@@ -65,7 +65,10 @@ export function logActivity(id: string, how?: AmountChange, opts: { date?: strin
   return withTallyLock(() => logActivityNow(id, how, opts))
 }
 
-async function logActivityNow(id: string, how: AmountChange | undefined, opts: { date?: string; today?: string; now?: number; note?: string }) {
+type LogOpts = { date?: string; today?: string; now?: number; note?: string }
+
+/** One activity's log as changes, with the toast's words and the habits it settled today; null when nothing would be logged. */
+async function planLog(id: string, how: AmountChange | undefined, opts: LogOpts, settled: Set<string>) {
   const activity = await db.tasks.get(id)
   if (!activity) return null
   const today = opts.today ?? logicalToday()
@@ -77,19 +80,50 @@ async function logActivityNow(id: string, how: AmountChange | undefined, opts: {
   const label = 'add' in change
     ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
     : t('{title}: {amount}', { title: activity.title, amount: amountText(plan.total, unit) })
-  const settled = new Set<string>()
   if ('add' in change) plan.changes.push(...await checkLinkedHabits(id, opts.date ?? today, today, opts.now ?? Date.now(), ACTIVITY_CHECK_IN + plan.changes[0].entityId, undefined, undefined, settled))
-  if ((opts.date ?? today) !== today) return applyChanges(plan.changes, label, { linksPlanned: true })
-  // A habit this checks in today was settled here: its open list keeps it in place (fork: habits-synced-settle).
+  return { changes: plan.changes, label }
+}
+
+/** Applies a log's changes; a habit it checks in today keeps its place in its open list (fork: habits-synced-settle). */
+async function applyLog(changes: Change[], label: string, settled: Set<string>, onToday: boolean) {
+  if (!onToday) return applyChanges(changes, label, { linksPlanned: true })
   const ends = [...settled].map(touchHabit)
   try {
-    const r = await applyChanges(plan.changes, label, { linksPlanned: true })
+    const r = await applyChanges(changes, label, { linksPlanned: true })
     for (const end of ends) end(!!r?.entry)
     return r
   } catch (err) {
     for (const end of ends) end(false)
     throw err
   }
+}
+
+async function logActivityNow(id: string, how: AmountChange | undefined, opts: LogOpts) {
+  const settled = new Set<string>()
+  const plan = await planLog(id, how, opts, settled)
+  if (!plan) return null
+  const today = opts.today ?? logicalToday()
+  return applyLog(plan.changes, plan.label, settled, (opts.date ?? today) === today)
+}
+
+/**
+ * Logs the usual serving of each of `ids` today as one batch with one Undo (activities-select).
+ * Returns the undo entry and its label, or null when nothing was logged.
+ */
+export function logActivities(ids: readonly string[], opts: { today?: string; now?: number } = {}) {
+  return withTallyLock(async () => {
+    const settled = new Set<string>()
+    const changes: Change[] = []
+    let n = 0
+    for (const id of ids) {
+      const plan = await planLog(id, undefined, opts, settled)
+      if (!plan) continue
+      changes.push(...plan.changes)
+      n++
+    }
+    if (n === 0) return null
+    return applyLog(changes, t('{n, plural, one {Logged # activity} other {Logged # activities}}', { n }), settled, true)
+  })
 }
 
 type EntryEdit = { date: string; amount: number; note: string }

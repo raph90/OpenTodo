@@ -37,7 +37,7 @@ export interface RowActions {
   contextAt: (task: Task, x: number, y: number, row: HTMLElement) => void
 }
 
-type TaskListRowProps = Omit<TaskRowProps, 'motion' | 'labels' | 'onToggle' | 'onOpen' | 'onOpenPage' | 'onEditTitle' | 'onEdit' | 'onTick' | 'onToggleCollapse' | 'onPointerDown' | 'onGripDown' | 'onGripClick' | 'dropKey' | 'actions' | 'onMore' | 'onExpand'> & {
+type TaskListRowProps = Omit<TaskRowProps, 'motion' | 'labels' | 'onToggle' | 'onOpen' | 'onOpenPage' | 'onEdit' | 'onTick' | 'onToggleCollapse' | 'onPointerDown' | 'onGripDown' | 'onGripClick' | 'dropKey' | 'actions' | 'onMore' | 'onExpand'> & {
   labelMap: Map<string, Label>
   /** The row can be picked up (to a sidebar project or label, ux-feedback-2 D4). */
   draggable: boolean
@@ -47,7 +47,6 @@ type TaskListRowProps = Omit<TaskRowProps, 'motion' | 'labels' | 'onToggle' | 'o
   collapsible: boolean
   /** The row can show its details under it (row-expand): list rows, not cards or departing rows. */
   expandable: boolean
-  swipeEditTitle?: boolean
   /** The list edits rows in place: the revealed Edit action (row-edit-action D1). */
   editInPlace?: boolean
   handlers: RowActions
@@ -70,7 +69,7 @@ export function rowMotion(task: Task, departure: ReturnType<typeof useDeparture>
  * rows whose `selected` changed. The row follows its own task's completion sequence,
  * so a click on its checkbox draws this row only (list-rendering-at-scale D7).
  */
-export const TaskListRow = memo(function TaskListRow({ task, labelMap, draggable, reorderable, collapsible, expandable, swipeEditTitle, editInPlace, handlers: actions, ...rest }: TaskListRowProps) {
+export const TaskListRow = memo(function TaskListRow({ task, labelMap, draggable, reorderable, collapsible, expandable, editInPlace, handlers: actions, ...rest }: TaskListRowProps) {
   const labels = useMemo(() => resolveLabels(task.labels, labelMap), [task.labels, labelMap])
   const departure = useDeparture(task.id)
   // Scheduled out of the Inbox while it is on screen: dimmed until the user leaves (inbox-scheduled-held D2).
@@ -91,7 +90,7 @@ export const TaskListRow = memo(function TaskListRow({ task, labelMap, draggable
       labels={labels}
       onPointerDown={draggable ? (e) => actions.drag(e, task) : undefined}
       onGripDown={draggable ? (e) => actions.grip(e, task) : undefined}
-      onGripClick={draggable ? () => actions.gripTap(task) : undefined}
+      onGripClick={rest.contextual ? undefined : () => actions.gripTap(task)}
       onContextMenu={(e) => actions.context(e, task)}
       onRowMenu={(x, y, row) => actions.contextAt(task, x, y, row)}
       dropKey={reorderable ? `task:${task.id}` : undefined}
@@ -100,7 +99,6 @@ export const TaskListRow = memo(function TaskListRow({ task, labelMap, draggable
       selectOnClick
       onOpen={(e, intent) => actions.open(task.id, e, intent)}
       onOpenPage={() => actions.openPage(task.id)}
-      onEditTitle={swipeEditTitle ? () => actions.editTitle(task.id) : undefined}
       onEdit={editInPlace ? () => actions.editTitle(task.id) : undefined}
       onTick={rest.contextual ? undefined : (range) => actions.tick(task.id, range)}
       onMore={(from) => actions.more(task.id, from)}

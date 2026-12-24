@@ -1873,7 +1873,7 @@
                     {
                       "effects": [],
                       "icon": "",
-                      "id": "00000000-0000-4000-8000-000000000017",
+                      "id": "00000000-0000-4000-8000-000000000019",
                       "section_id": null,
                       "serving": 20,
                       "today": 45,
@@ -1931,7 +1931,7 @@
                   "results": [
                     {
                       "effects": [],
-                      "id": "00000000-0000-4000-8000-000000000017",
+                      "id": "00000000-0000-4000-8000-000000000019",
                       "serving": 20,
                       "status": "created",
                       "untrusted_text": {
@@ -1988,7 +1988,7 @@
                   "results": [
                     {
                       "date": "2026-11-17",
-                      "id": "00000000-0000-4000-8000-000000000017",
+                      "id": "00000000-0000-4000-8000-000000000019",
                       "serving": 20,
                       "status": "logged",
                       "total": 45,
@@ -2055,7 +2055,7 @@
                   "results": [
                     {
                       "date": "2026-11-16",
-                      "id": "00000000-0000-4000-8000-000000000017",
+                      "id": "00000000-0000-4000-8000-000000000019",
                       "serving": 20,
                       "status": "logged",
                       "total": 20,
@@ -12435,10 +12435,10 @@
                 "example": {
                   "author_id": "00000000-0000-4000-8000-000000000001",
                   "body": "The shop opens at ten.",
-                  "created_at": 1794906000051,
+                  "created_at": 1794906000073,
                   "deleted_at": null,
-                  "edited_at": 1794906000057,
-                  "id": "00000000-0000-4000-8000-000000000007",
+                  "edited_at": 1794906000079,
+                  "id": "00000000-0000-4000-8000-000000000009",
                   "mentions": [],
                   "my_reactions": [],
                   "parent_id": null,
@@ -12506,10 +12506,10 @@
                 "example": {
                   "author_id": "00000000-0000-4000-8000-000000000001",
                   "body": "The shop opens at ten.",
-                  "created_at": 1794906000051,
+                  "created_at": 1794906000073,
                   "deleted_at": null,
-                  "edited_at": 1794906000057,
-                  "id": "00000000-0000-4000-8000-000000000007",
+                  "edited_at": 1794906000079,
+                  "id": "00000000-0000-4000-8000-000000000009",
                   "mentions": [],
                   "my_reactions": [
                     "heart"
@@ -12568,13 +12568,13 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000118:server:0a1b2c3d",
-                  "created_at": 1794906000117,
+                  "body_version": "1794906000140:server:0a1b2c3d",
+                  "created_at": 1794906000139,
                   "day": "2026-11-17",
                   "description": "## Plan\n- [ ] \n\n## Notes\n\n## How it went\n",
-                  "id": "00000000-0000-4000-8000-000000000012",
+                  "id": "00000000-0000-4000-8000-000000000014",
                   "labels": [],
-                  "position": 1794906000117,
+                  "position": 1794906000139,
                   "project_id": null,
                   "title": "Tuesday 11/17/2026"
                 }
@@ -12757,9 +12757,9 @@
             "application/json": {
               "example": {
                 "amount": -0.1,
-                "source_id": "00000000-0000-4000-8000-000000000017",
+                "source_id": "00000000-0000-4000-8000-000000000019",
                 "source_kind": "activity",
-                "target_id": "00000000-0000-4000-8000-000000000018",
+                "target_id": "00000000-0000-4000-8000-000000000020",
                 "target_kind": "stat"
               },
               "schema": {
@@ -12828,12 +12828,12 @@
               "application/json": {
                 "example": {
                   "amount": -0.1,
-                  "created_at": 1794906000189,
-                  "id": "00000000-0000-4000-8000-000000000019",
-                  "position": 1794906000189,
-                  "source_id": "00000000-0000-4000-8000-000000000017",
+                  "created_at": 1794906000211,
+                  "id": "00000000-0000-4000-8000-000000000021",
+                  "position": 1794906000211,
+                  "source_id": "00000000-0000-4000-8000-000000000019",
                   "source_kind": "activity",
-                  "target_id": "00000000-0000-4000-8000-000000000018",
+                  "target_id": "00000000-0000-4000-8000-000000000020",
                   "target_kind": "stat"
                 },
                 "schema": {
@@ -16621,7 +16621,7 @@
                       "current_date": "2026-11-17",
                       "day_part": null,
                       "graduated_at": null,
-                      "id": "00000000-0000-4000-8000-000000000013",
+                      "id": "00000000-0000-4000-8000-000000000015",
                       "kept": 0,
                       "kept_days": 0,
                       "kept_of": 0,
@@ -16696,7 +16696,7 @@
                     "current_date": "2026-11-17",
                     "day_part": null,
                     "graduated_at": null,
-                    "id": "00000000-0000-4000-8000-000000000013",
+                    "id": "00000000-0000-4000-8000-000000000015",
                     "kept": 0,
                     "kept_days": 0,
                     "kept_of": 0,
@@ -23710,11 +23710,11 @@
                 "example": {
                   "grants": [
                     {
-                      "clientId": "00000000-0000-4000-8000-000000000026",
+                      "clientId": "00000000-0000-4000-8000-000000000028",
                       "clientName": "Gemini",
-                      "createdAt": 1794906000247,
-                      "id": "00000000-0000-4000-8000-000000000027",
-                      "lastUsedAt": 1794906000250,
+                      "createdAt": 1794906000269,
+                      "id": "00000000-0000-4000-8000-000000000029",
+                      "lastUsedAt": 1794906000272,
                       "scope": "agent",
                       "workspaces": []
                     }
@@ -27886,7 +27886,7 @@
                       "direction": "down",
                       "display": "81.4 kg",
                       "format": "number",
-                      "id": "00000000-0000-4000-8000-000000000014",
+                      "id": "00000000-0000-4000-8000-000000000016",
                       "kind": "read",
                       "section_id": null,
                       "untrusted_text": {
@@ -28012,12 +28012,12 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000135,
+                  "created_at": 1794906000157,
                   "direction": "down",
-                  "id": "00000000-0000-4000-8000-000000000014",
+                  "id": "00000000-0000-4000-8000-000000000016",
                   "kind": "read",
                   "places": 1,
-                  "position": 1794906000135,
+                  "position": 1794906000157,
                   "title": "Body weight",
                   "unit": "kg"
                 },
@@ -28070,8 +28070,8 @@
                   "results": [
                     {
                       "date": "2026-11-17",
-                      "id": "00000000-0000-4000-8000-000000000016",
-                      "measure_id": "00000000-0000-4000-8000-000000000014",
+                      "id": "00000000-0000-4000-8000-000000000018",
+                      "measure_id": "00000000-0000-4000-8000-000000000016",
                       "new_display": "81.4 kg",
                       "new_value": 81.4,
                       "status": "recorded",
@@ -28160,7 +28160,7 @@
                     "direction": "down",
                     "display": "81.4 kg",
                     "format": "number",
-                    "id": "00000000-0000-4000-8000-000000000014",
+                    "id": "00000000-0000-4000-8000-000000000016",
                     "kind": "read",
                     "section_id": null,
                     "untrusted_text": {
@@ -28171,9 +28171,9 @@
                   },
                   "readings": [
                     {
-                      "created_at": 1794906000142,
+                      "created_at": 1794906000164,
                       "date": "2026-11-16",
-                      "id": "00000000-0000-4000-8000-000000000015",
+                      "id": "00000000-0000-4000-8000-000000000017",
                       "value": 81.6
                     }
                   ],
@@ -28397,8 +28397,8 @@
                   "results": [
                     {
                       "date": "2026-11-16",
-                      "id": "00000000-0000-4000-8000-000000000015",
-                      "measure_id": "00000000-0000-4000-8000-000000000014",
+                      "id": "00000000-0000-4000-8000-000000000017",
+                      "measure_id": "00000000-0000-4000-8000-000000000016",
                       "new_display": "81.6 kg",
                       "new_value": 81.6,
                       "status": "recorded",
@@ -28929,15 +28929,15 @@
                     {
                       "appends": [
                         {
-                          "id": "00000000-0000-4000-8000-000000000009",
+                          "id": "00000000-0000-4000-8000-000000000011",
                           "text": "- decided: green"
                         }
                       ],
-                      "body_version": "1794906000073:server:0a1b2c3d",
-                      "created_at": 1794906000065,
+                      "body_version": "1794906000095:server:0a1b2c3d",
+                      "created_at": 1794906000087,
                       "description": "- fence\n- beds",
-                      "id": "00000000-0000-4000-8000-000000000008",
-                      "position": 1794906000065,
+                      "id": "00000000-0000-4000-8000-000000000010",
+                      "position": 1794906000087,
                       "title": "Garden plan 2027"
                     }
                   ]
@@ -29080,11 +29080,11 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000066:server:0a1b2c3d",
-                  "created_at": 1794906000065,
+                  "body_version": "1794906000088:server:0a1b2c3d",
+                  "created_at": 1794906000087,
                   "description": "- fence\n- beds",
-                  "id": "00000000-0000-4000-8000-000000000008",
-                  "position": 1794906000065,
+                  "id": "00000000-0000-4000-8000-000000000010",
+                  "position": 1794906000087,
                   "title": "Garden plan"
                 },
                 "schema": {
@@ -29190,11 +29190,11 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000066:server:0a1b2c3d",
-                  "created_at": 1794906000065,
+                  "body_version": "1794906000088:server:0a1b2c3d",
+                  "created_at": 1794906000087,
                   "description": "- fence\n- beds",
-                  "id": "00000000-0000-4000-8000-000000000008",
-                  "position": 1794906000065,
+                  "id": "00000000-0000-4000-8000-000000000010",
+                  "position": 1794906000087,
                   "title": "Garden plan"
                 },
                 "schema": {
@@ -29333,11 +29333,11 @@
               "application/json": {
                 "example": {
                   "appends": [],
-                  "body_version": "1794906000066:server:0a1b2c3d",
-                  "created_at": 1794906000065,
+                  "body_version": "1794906000088:server:0a1b2c3d",
+                  "created_at": 1794906000087,
                   "description": "- fence\n- beds",
-                  "id": "00000000-0000-4000-8000-000000000008",
-                  "position": 1794906000065,
+                  "id": "00000000-0000-4000-8000-000000000010",
+                  "position": 1794906000087,
                   "title": "Garden plan 2027"
                 },
                 "schema": {
@@ -29470,10 +29470,10 @@
             "content": {
               "application/json": {
                 "example": {
-                  "append_id": "00000000-0000-4000-8000-000000000009",
-                  "body_version": "1794906000073:server:0a1b2c3d",
+                  "append_id": "00000000-0000-4000-8000-000000000011",
+                  "body_version": "1794906000095:server:0a1b2c3d",
                   "entity": "note",
-                  "entity_id": "00000000-0000-4000-8000-000000000008"
+                  "entity_id": "00000000-0000-4000-8000-000000000010"
                 },
                 "schema": {
                   "properties": {
@@ -30489,18 +30489,18 @@
                 "example": {
                   "appends": [
                     {
-                      "id": "00000000-0000-4000-8000-000000000009",
+                      "id": "00000000-0000-4000-8000-000000000011",
                       "text": "- decided: green"
                     }
                   ],
-                  "body_version": "1794906000114:server:0a1b2c3d",
-                  "created_at": 1794906000113,
+                  "body_version": "1794906000136:server:0a1b2c3d",
+                  "created_at": 1794906000135,
                   "description": "- fence\n- beds",
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000011",
+                  "id": "00000000-0000-4000-8000-000000000013",
                   "origin": null,
-                  "position": 1794906000113,
+                  "position": 1794906000135,
                   "priority": 4,
                   "rotation": [],
                   "sector": null,
@@ -39021,12 +39021,12 @@
                 "example": {
                   "reminders": [
                     {
-                      "created_at": 1794906000042,
+                      "created_at": 1794906000064,
                       "deleted_at": null,
                       "delivered_at": null,
                       "dismissed_at": null,
                       "fire_at": 1795167000000,
-                      "id": "00000000-0000-4000-8000-000000000006",
+                      "id": "00000000-0000-4000-8000-000000000008",
                       "kind": "relative",
                       "offset_minutes": -30,
                       "task_id": "00000000-0000-4000-8000-000000000005"
@@ -39163,12 +39163,12 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000042,
+                  "created_at": 1794906000064,
                   "deleted_at": null,
                   "delivered_at": null,
                   "dismissed_at": null,
                   "fire_at": 1795165200000,
-                  "id": "00000000-0000-4000-8000-000000000006",
+                  "id": "00000000-0000-4000-8000-000000000008",
                   "kind": "relative",
                   "offset_minutes": -60,
                   "task_id": "00000000-0000-4000-8000-000000000005"
@@ -39249,12 +39249,12 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000042,
+                  "created_at": 1794906000064,
                   "deleted_at": null,
                   "delivered_at": null,
                   "dismissed_at": null,
                   "fire_at": 1795165200000,
-                  "id": "00000000-0000-4000-8000-000000000006",
+                  "id": "00000000-0000-4000-8000-000000000008",
                   "kind": "relative",
                   "offset_minutes": -60,
                   "task_id": "00000000-0000-4000-8000-000000000005"
@@ -39383,12 +39383,12 @@
             "content": {
               "application/json": {
                 "example": {
-                  "created_at": 1794906000042,
+                  "created_at": 1794906000064,
                   "deleted_at": null,
                   "delivered_at": null,
                   "dismissed_at": null,
                   "fire_at": 1795167000000,
-                  "id": "00000000-0000-4000-8000-000000000006",
+                  "id": "00000000-0000-4000-8000-000000000008",
                   "kind": "relative",
                   "offset_minutes": -30,
                   "task_id": "00000000-0000-4000-8000-000000000005"
@@ -48787,7 +48787,7 @@
                     {
                       "band": "ok",
                       "change": -0.2,
-                      "id": "00000000-0000-4000-8000-000000000018",
+                      "id": "00000000-0000-4000-8000-000000000020",
                       "kind": "effort",
                       "level": 54.8,
                       "sparkline": [
@@ -48923,11 +48923,11 @@
               "application/json": {
                 "example": {
                   "baseline": 55,
-                  "created_at": 1794906000185,
-                  "id": "00000000-0000-4000-8000-000000000018",
+                  "created_at": 1794906000207,
+                  "id": "00000000-0000-4000-8000-000000000020",
                   "kind": "effort",
                   "lasts": "weeks",
-                  "position": 1794906000185,
+                  "position": 1794906000207,
                   "title": "Nutrition"
                 },
                 "schema": {
@@ -49014,9 +49014,9 @@
                       {
                         "count": 2.25,
                         "points": 0,
-                        "source_id": "00000000-0000-4000-8000-000000000017",
+                        "source_id": "00000000-0000-4000-8000-000000000019",
                         "source_kind": "activity",
-                        "stat_id": "00000000-0000-4000-8000-000000000018",
+                        "stat_id": "00000000-0000-4000-8000-000000000020",
                         "untrusted_text": {
                           "source": "Chocolate",
                           "stat": "Nutrition"
@@ -49028,9 +49028,9 @@
                   "drift": 0,
                   "effects": [
                     {
-                      "id": "00000000-0000-4000-8000-000000000019",
+                      "id": "00000000-0000-4000-8000-000000000021",
                       "points": -0.1,
-                      "source_id": "00000000-0000-4000-8000-000000000017",
+                      "source_id": "00000000-0000-4000-8000-000000000019",
                       "source_kind": "activity",
                       "trigger": "",
                       "untrusted_text": {
@@ -49038,7 +49038,7 @@
                       }
                     }
                   ],
-                  "id": "00000000-0000-4000-8000-000000000018",
+                  "id": "00000000-0000-4000-8000-000000000020",
                   "kind": "effort",
                   "lasts": "weeks",
                   "level": 54.8,
@@ -49048,7 +49048,7 @@
                       "parts": [
                         {
                           "count": 2.25,
-                          "effect_id": "00000000-0000-4000-8000-000000000019",
+                          "effect_id": "00000000-0000-4000-8000-000000000021",
                           "points": -0.225
                         }
                       ],
@@ -49264,7 +49264,7 @@
           "content": {
             "application/json": {
               "example": {
-                "cursor": 53,
+                "cursor": 67,
                 "device": "laptop",
                 "ops": [
                   {
@@ -49363,7 +49363,7 @@
               "application/json": {
                 "example": {
                   "applied": 1,
-                  "cursor": 54,
+                  "cursor": 68,
                   "duplicates": 0,
                   "generation": "0a1b2c3d4e5f60718293a4b5c6d7e8f9",
                   "hasMore": false,
@@ -49371,7 +49371,7 @@
                   "ops": [],
                   "purged": [],
                   "rejected": [],
-                  "serverTime": 1794906000085,
+                  "serverTime": 1794906000107,
                   "trashRetentionDays": 0,
                   "workspaces": [
                     {
@@ -49388,7 +49388,7 @@
                       },
                       "groups": [],
                       "icon": "",
-                      "id": "00000000-0000-4000-8000-000000000010",
+                      "id": "00000000-0000-4000-8000-000000000012",
                       "members": [
                         {
                           "name": "Ada",
@@ -49904,6 +49904,184 @@
           "Tasks, projects and other synced data"
         ],
         "x-opentodo-policy": "signed-in.full-tokens"
+      }
+    },
+    "/api/v1/task_templates": {
+      "get": {
+        "description": "personal templates with `id` and `untrusted_text.name`",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "getTaskTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "task_templates": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000006",
+                      "untrusted_text": {
+                        "name": "Buy paint for the fence"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List task templates",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      },
+      "post": {
+        "description": "save `{task_id}` and its subtasks, returning the template ID",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postTaskTemplates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "task_id": "00000000-0000-4000-8000-000000000005"
+              }
+            }
+          },
+          "description": "The body's fields are not described yet; the example shows one."
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "id": "00000000-0000-4000-8000-000000000006"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a task template",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/task_templates/{id}": {
+      "delete": {
+        "description": "remove a template and keep existing tasks",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "deleteTaskTemplatesById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "id": "00000000-0000-4000-8000-000000000006"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a task template",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/task_templates/{id}/use": {
+      "post": {
+        "description": "create an independent copy with shifted dates and return the new task ID",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postTaskTemplatesByIdUse",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "changed": 1,
+                  "id": "00000000-0000-4000-8000-000000000007"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Task template use",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
       }
     },
     "/api/v1/tasks": {
@@ -51379,10 +51557,10 @@
                     {
                       "author_id": "00000000-0000-4000-8000-000000000001",
                       "body": "The shop opens at nine.",
-                      "created_at": 1794906000051,
+                      "created_at": 1794906000073,
                       "deleted_at": null,
                       "edited_at": null,
-                      "id": "00000000-0000-4000-8000-000000000007",
+                      "id": "00000000-0000-4000-8000-000000000009",
                       "mentions": [],
                       "my_reactions": [],
                       "parent_id": null,
@@ -51462,10 +51640,10 @@
                 "example": {
                   "author_id": "00000000-0000-4000-8000-000000000001",
                   "body": "The shop opens at nine.",
-                  "created_at": 1794906000051,
+                  "created_at": 1794906000073,
                   "deleted_at": null,
                   "edited_at": null,
-                  "id": "00000000-0000-4000-8000-000000000007",
+                  "id": "00000000-0000-4000-8000-000000000009",
                   "mentions": [],
                   "my_reactions": [],
                   "parent_id": null,
@@ -51917,23 +52095,23 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000207,
+                  "created_at": 1794906000229,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-27"
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000020",
+                  "id": "00000000-0000-4000-8000-000000000022",
                   "occurrence_date": "2026-11-27",
                   "origin": null,
-                  "position": 1794906000203,
+                  "position": 1794906000225,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000021",
+                  "series_id": "00000000-0000-4000-8000-000000000023",
                   "skipped": false,
                   "title": "Water the plants and the herbs"
                 }
@@ -51987,9 +52165,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000217,
+                  "completed_at": 1794906000239,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000217,
+                  "created_at": 1794906000239,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-20"
@@ -51997,16 +52175,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000023",
+                  "id": "00000000-0000-4000-8000-000000000025",
                   "occurrence_date": "2026-11-20",
                   "origin": null,
-                  "position": 1794906000203,
+                  "position": 1794906000225,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000021",
+                  "series_id": "00000000-0000-4000-8000-000000000023",
                   "skipped": false,
                   "title": "Water the plants"
                 }
@@ -52060,9 +52238,9 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
-                  "completed_at": 1794906000212,
+                  "completed_at": 1794906000234,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
-                  "created_at": 1794906000212,
+                  "created_at": 1794906000234,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-12-04"
@@ -52070,16 +52248,16 @@
                   "energy": null,
                   "failed": false,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000022",
+                  "id": "00000000-0000-4000-8000-000000000024",
                   "occurrence_date": "2026-12-04",
                   "origin": null,
-                  "position": 1794906000203,
+                  "position": 1794906000225,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": null,
                   "rotation": [],
                   "sector": null,
-                  "series_id": "00000000-0000-4000-8000-000000000021",
+                  "series_id": "00000000-0000-4000-8000-000000000023",
                   "skipped": true,
                   "title": "Water the plants"
                 }
@@ -52781,7 +52959,7 @@
                   "appends": [],
                   "body_version": "0",
                   "completed_at": null,
-                  "created_at": 1794906000226,
+                  "created_at": 1794906000248,
                   "deleted_at": null,
                   "due": {
                     "date": "2026-11-25",
@@ -52789,9 +52967,9 @@
                   },
                   "energy": null,
                   "fields": {},
-                  "id": "00000000-0000-4000-8000-000000000024",
+                  "id": "00000000-0000-4000-8000-000000000026",
                   "origin": null,
-                  "position": 1794906000222,
+                  "position": 1794906000244,
                   "priority": 4,
                   "project_id": null,
                   "recurrence": "every weekday",
@@ -52801,7 +52979,7 @@
                   "skipped": false,
                   "split_from": {
                     "date": "2026-11-25",
-                    "series": "00000000-0000-4000-8000-000000000025"
+                    "series": "00000000-0000-4000-8000-000000000027"
                   },
                   "title": "Study with Ada"
                 }

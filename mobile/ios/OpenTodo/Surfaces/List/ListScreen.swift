@@ -184,7 +184,7 @@ struct ListScreen: View {
         }
     }
 
-    /// A row on its group's card: swipe right completes, left schedules, a hold shows its menu (and
+    /// A row on its group's card: swipe right completes, left selects or schedules, a hold shows its menu (and
     /// a move after the hold drags it in a reorderable section), a tap opens the task.
     @ViewBuilder
     private func row(_ item: ListItem) -> some View {
@@ -220,12 +220,10 @@ struct ListScreen: View {
                     .tint(kit.color("success"))
                 }
             }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                if let schedule {
-                    Button { surface.act(schedule, section: section) } label: { Label(schedule.label, systemImage: "calendar") }
-                        .tint(kit.color("accent"))
-                }
-            }
+            .modifier(SelectSwipe(select: r.actions.first { $0.id == "select" }.map { a in
+                { surface.act(a, section: section) }
+            }, schedule: schedule.map { a in { surface.act(a, section: section) } },
+            selectLabel: r.actions.first { $0.id == "select" }?.label, scheduleLabel: schedule?.label))
             .contextMenu {
                 ForEach(r.actions, id: \.id) { a in
                     Button(role: a.destructive == true ? .destructive : nil) { surface.act(a, section: section) } label: { Text(a.label) }
@@ -297,6 +295,47 @@ private extension View {
         listRowInsets(insets)
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+}
+
+/// Resolve the action on release so pulling back from Schedule selects instead.
+private struct SelectSwipe: ViewModifier {
+    let select: (() -> Void)?
+    let schedule: (() -> Void)?
+    let selectLabel: String?
+    let scheduleLabel: String?
+    @GestureState private var travel: CGFloat = 0
+    @Environment(\.layoutDirection) private var direction
+
+    private func distance(_ value: DragGesture.Value) -> CGFloat {
+        let d = value.translation
+        guard abs(d.width) > abs(d.height) * 2 else { return 0 }
+        return max(0, direction == .rightToLeft ? d.width : -d.width)
+    }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let select {
+            content.offset(x: min(travel, 120) * (direction == .rightToLeft ? 1 : -1))
+                .background(alignment: .trailing) {
+                    if travel >= 48 {
+                        Text((travel >= 96 ? scheduleLabel : selectLabel) ?? "")
+                            .font(.caption).foregroundStyle(Color.accentColor)
+                    }
+                }
+                .simultaneousGesture(DragGesture(minimumDistance: 12)
+                    .updating($travel) { value, state, _ in state = distance(value) }
+                    .onEnded { value in
+                        let dx = distance(value)
+                        if dx >= 96, let schedule { schedule() }
+                        else if dx >= 48 { select() }
+                    })
+        } else if let schedule {
+            content.swipeActions(edge: .trailing) {
+                Button(action: schedule) { Label(scheduleLabel ?? "", systemImage: "calendar") }
+            }
+        } else {
+            content
+        }
     }
 }
 #endif
