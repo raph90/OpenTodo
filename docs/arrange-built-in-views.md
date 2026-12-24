@@ -10,7 +10,7 @@ order: 22
 
 <picture><source srcset="images/today-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/today-light.webp" alt="The Today view with an Earlier group above today's tasks."></picture>
 
-**Display options**, the sliders button in the header (bottom bar on phones), arrange the list without changing its tasks or counts. [Projects and labels](group-and-order.md) use that panel; **Anytime**, **Someday** and **Assigned to me** offer only **Nest subtasks** and **Reset** there, keeping fixed grouping and orders.
+**Display options**, in the header (bottom bar on phones) arrange the list without changing tasks or counts. [Projects and labels](group-and-order.md) use that panel; **Anytime**, **Someday** and **Assigned to me** offer only **Nest subtasks** and **Reset** there, keeping fixed grouping and orders.
 
 ## What each view offers
 

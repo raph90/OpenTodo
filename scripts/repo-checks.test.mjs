@@ -1329,6 +1329,10 @@ test('no two importable web modules differ only in letter case', () => {
 // so a change that adds a secret, an environment, a write permission or a risky trigger
 // shows up as an edit to this file and gets the review that the most sensitive paths get.
 const workflowTrust = {
+  'fork-copilot-autofix.yml': { secrets: ['COPILOT_FIX_TOKEN'] },
+  'fork-deploy.yml': { secrets: ['FLY_API_TOKEN'], environments: ['production'] },
+  'fork-update-prs.yml': { secrets: ['SYNC_TOKEN'] },
+  'fork-upstream-sync.yml': { secrets: ['SYNC_TOKEN'] },
   'ci.yml': {
     secrets: ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD', 'CLAUDE_PLUGIN_DEPLOY_KEY', 'GITHUB_TOKEN', 'OBSIDIAN_DEPLOY_KEY', 'PLAY_SERVICE_ACCOUNT_JSON', 'PLAY_UPLOAD_KEYSTORE_BASE64', 'PLAY_UPLOAD_KEYSTORE_PASSWORD', 'PLAY_UPLOAD_KEY_ALIAS', 'PLAY_UPLOAD_KEY_PASSWORD', 'WEB_SIGNING_KEY'],
     write: ['docker:id-token', 'docker:packages', 'release:attestations', 'release:contents', 'release:id-token'],
@@ -1377,12 +1381,13 @@ test('workflows hold only the listed secrets, environments and write permissions
   }
 })
 
-test('no workflow runs on pull_request_target, and workflow_run only for the nightly retry', () => {
+test('no workflow runs on pull_request_target, and workflow_run only for same-repository retry and fork review', () => {
   for (const f of workflowFiles()) {
     const text = read(f)
     assert.doesNotMatch(text, /^\s+pull_request_target:/m, `${f}: pull_request_target runs untrusted code with secrets`)
     if (/^\s+workflow_run:/m.test(text)) {
-      assert.equal(path.basename(f), 'nightly-retry.yml', `${f}: workflow_run is allowed only for the nightly retry`)
+      assert.ok(['nightly-retry.yml', 'fork-copilot-autofix.yml'].includes(path.basename(f)), `${f}: unexpected workflow_run`)
+      if (f.endsWith('fork-copilot-autofix.yml')) assert.doesNotMatch(text, /uses:|git checkout|gh pr checkout/)
       assert.match(text, /workflow_run\.head_repository\.full_name == github\.repository/, `${f}: check the run came from this repository`)
     }
   }

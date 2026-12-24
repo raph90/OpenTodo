@@ -10,7 +10,7 @@ order: 63
 
 <picture><source srcset="images/slots-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/slots-light.webp" alt="The Day calendar with an Admin slot in the afternoon: one block with a stack icon, a count and a checklist of small tasks inside it."></picture>
 
-A **slot** groups small tasks into a checklist in one [calendar](calendar-views.md) block, such as *Admin · 16:00–16:45*.
+A **slot** groups tasks in a [calendar](calendar-views.md) checklist.
 
 ## Make a slot
 

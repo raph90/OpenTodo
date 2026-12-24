@@ -44,7 +44,7 @@ export function useListDisplay(display: ListDisplay | undefined, scope: DisplayS
   useDisplayKeys(keyed ? { value: display!, groupOptions: groups, sortOptions: sorts, sortFields: fields, set: (patch) => setListDisplay(scope, patch) } : null)
   // A project's layout (and the timeline's scale, the columns) opens the panel: every layout has the button (header-diet).
   const panel = (lead?: ReactNode, trigger?: ReactNode) => on ? (
-    <DisplayPanel<ListDisplay & { foldWaiting?: boolean }> lead={lead} trigger={trigger} value={board ? value! : { ...display, foldWaiting }}
+    <DisplayPanel<ListDisplay & { foldWaiting?: boolean }> lead={lead} trigger={trigger} value={board || kind.onlyNest ? value! : { ...display, foldWaiting }}
       onChange={({ foldWaiting: fold, ...patch }) => (fold !== undefined ? setFoldWaiting(scope, fold) : act(setListDisplay(scope, patch)))}
       groupOptions={groups} sortOptions={sorts} sortFields={fields} tiles={tiles.option} alsoShow={alsoShow} startHold={startHold}
       onReset={isBuiltinScope(scope) && (todayChanged || !isDefaultDisplay(scope.kind, display, account)) ? () => act(resetListDisplay(scope)) : undefined} />
