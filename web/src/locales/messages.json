@@ -29498,6 +29498,9 @@
   "{name}, {n, plural, one {# task} other {# tasks}}, folded": [
     "web/src/app/views/ViewResults.tsx"
   ],
+  "{name}, {score}": [
+    "web/src/app/goals/StatRadar.tsx"
+  ],
   "{name}: a proposal is waiting for your review": [
     "web/src/app/palette/routineCommand.ts"
   ],

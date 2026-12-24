@@ -1001,7 +1001,7 @@ it('Day, Week and Month set the chart\'s span, and the arrows step it (stat-page
   await r.unmount()
 })
 
-it('the Stats tab shows a radar of the core stats, each spoke coloured by its score; a name opens its stat (stat-radar)', async () => {
+it('the Stats tab shows a radar of the core stats, each spoke coloured by its score and named at its tip; a name opens its stat (stat-radar, radar-labels)', async () => {
   const ids = []
   for (const [title, baseline] of [['Sleep', 90], ['Food', 50], ['Focus', 20]] as const) ids.push(await createStat({ title, baseline }))
   const r = await render(<GoalsScreen tab="stats" />)
@@ -1010,14 +1010,30 @@ it('the Stats tab shows a radar of the core stats, each spoke coloured by its sc
   const spoke = (id: string) => q(`[data-radar-spoke="${id}"]`)!.getAttribute('stroke')
   expect(spoke(ids[2])).toBe('var(--ot-hue-red-solid)')
   expect(spoke(ids[0])).toContain('--ot-hue-green-solid')
-  // Names are in the legend under the radar, never over the plot: only scores sit at the spokes.
-  expect(document.querySelectorAll('[data-radar-legend] [data-radar-stat]')).toHaveLength(3)
-  expect(document.querySelectorAll('[data-stat-radar] > div [data-radar-stat]')).toHaveLength(0)
-  expect(document.querySelectorAll('[data-radar-score]')).toHaveLength(3)
+  // Each spoke's tip names its stat and its score; there is no legend (radar-labels).
+  expect(q('[data-radar-legend]')).toBeNull()
+  expect(document.querySelectorAll('[data-stat-radar] > div > [data-radar-stat]')).toHaveLength(3)
+  for (const id of ids) expect(q(`[data-radar-stat="${id}"] [data-radar-score="${id}"]`)).not.toBeNull()
+  // Clockwise from the top: the top label grows up from its tip, centred; the others away from the plot, to the side.
+  const [top, right, left] = [...document.querySelectorAll<HTMLElement>('[data-stat-radar] > div > [data-radar-stat]')].map((b) => b.className.split(' '))
+  expect(top).toEqual(expect.arrayContaining(['-translate-y-full', '-translate-x-1/2']))
+  expect(right).toContain('translate-x-0')
+  expect(left).toContain('-translate-x-full')
   const open = q<HTMLElement>(`[data-radar-stat="${ids[1]}"]`)!
   expect(open.getAttribute('aria-label')).toContain('Food')
   await click(open)
   expect(location.pathname).toBe(`/goals/stats/${ids[1]}`)
+  await r.unmount()
+})
+
+it('a stat with no reading shows a dash at its tip, read in full as No reading (radar-labels)', async () => {
+  await createStat({ title: 'Sleep', baseline: 90 })
+  await createStat({ title: 'Food', baseline: 50 })
+  const missing = await createStat({ title: 'Weight', kind: 'measured' })
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-stat-radar] [data-radar-stat]').length === 3, 'three spokes')
+  expect(q(`[data-radar-score="${missing}"]`)!.textContent).toBe('–')
+  expect(q(`[data-radar-stat="${missing}"]`)!.getAttribute('aria-label')).toBe('Open Weight, No reading')
   await r.unmount()
 })
 
@@ -1254,15 +1270,17 @@ it("a composite's radar keeps a part without a reading, at the centre (stat-rada
   await r.unmount()
 })
 
-it('a full radar names its stats in the legend under it; past 12, the rest are counted (stat-radar)', async () => {
+it('a full radar names its 12 stats at their tips; past 12, the rest are counted (stat-radar, radar-labels)', async () => {
   const ids = []
   for (let i = 0; i < 13; i++) ids.push(await createStat({ title: `A rather long stat name number ${i + 1}`, baseline: 50 }))
   const r = await render(<GoalsScreen tab="stats" />)
-  await waitFor(() => document.querySelectorAll('[data-radar-legend] [data-radar-stat]').length === 12, 'the legend')
-  // Around the radar: scores only, not buttons, so nothing overlaps a tap target.
-  expect(document.querySelectorAll('[data-stat-radar] > div [data-radar-stat]')).toHaveLength(0)
+  await waitFor(() => document.querySelectorAll('[data-stat-radar] > div > [data-radar-stat]').length === 12, 'the labels')
   expect(document.querySelectorAll('[data-radar-score]')).toHaveLength(12)
-  expect(q('[data-radar-score]')!.getAttribute('aria-hidden')).toBe('true')
+  // Twelve tips sit closer than a tap target is tall: the labels are text, not buttons (radar-labels).
+  expect(document.querySelectorAll('[data-stat-radar] button')).toHaveLength(0)
+  // Twelve tips are closer than two lines are tall: a long name is cut on one line, within the room to the card's edge.
+  expect(q('[data-radar-stat] span')!.className).toContain('truncate')
+  expect(q<HTMLElement>('[data-radar-stat]')!.style.maxWidth).toMatch(/%$/)
   expect(q('[data-stat-radar]')!.textContent).toContain('1 more stat in the list')
   await r.unmount()
 })
