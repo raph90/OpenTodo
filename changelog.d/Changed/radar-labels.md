@@ -1,0 +1,1 @@
+- The stats radar names each stat, with its score, at the tip of its spoke instead of in a legend under the chart.
