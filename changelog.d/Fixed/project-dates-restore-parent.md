@@ -1,0 +1,1 @@
+- Restoring a trashed parent project now checks its live sub-projects' dates against its own, and refuses a restore they no longer fit.

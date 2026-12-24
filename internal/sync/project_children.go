@@ -2,7 +2,9 @@ package sync
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 )
@@ -39,7 +41,7 @@ func (s *Service) ProjectChildren(ctx context.Context, userID, parentID string) 
 		// review): the edge is not followed, as the hierarchy's own walk does (ownerSeesParent).
 		var id string
 		_ = json.Unmarshal(r.Entity["id"], &id)
-		if ok, err := ownerSeesParent(ctx, s.reader(), strings.TrimPrefix(r.scope, "user:"), id, parentID); err != nil {
+		if ok, err := ownerHoldsParent(ctx, s.reader(), strings.TrimPrefix(r.scope, "user:"), id, parentID); err != nil {
 			return nil, err
 		} else if !ok {
 			continue
@@ -103,4 +105,24 @@ func (s *Service) projectDateRows(ctx context.Context, userID, where string, arg
 		}
 	}
 	return out, nil
+}
+
+// ownerHoldsParent is ownerSeesParent, except that an unshared parent its owner
+// has trashed still counts: restoring it keeps its dates, which must still hold
+// its live sub-projects (PR #168 review). The removed-member filter is unchanged.
+func ownerHoldsParent(ctx context.Context, q querier, actorID, child, parent string) (bool, error) {
+	if ok, err := ownerSeesParent(ctx, q, actorID, child, parent); ok || err != nil {
+		return ok, err
+	}
+	owner := actorID
+	if err := q.QueryRowContext(ctx, `SELECT owner_id FROM project_scopes WHERE project_id = ?`, child).Scan(&owner); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	var shared int
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM project_scopes WHERE project_id = ?`, parent).Scan(&shared); err != nil || shared > 0 {
+		return false, err
+	}
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM scope_fields WHERE scope_id = ? AND entity = 'project' AND entity_id = ?`, PersonalScope(owner), parent).Scan(&n)
+	return n > 0, err
 }

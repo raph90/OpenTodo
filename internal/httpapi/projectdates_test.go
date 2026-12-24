@@ -174,3 +174,29 @@ func TestProjectDatesRestoreChecked(t *testing.T) {
 	resp, out = e.do("PATCH", "/api/v1/projects/"+site, map[string]any{"deleted_at": nil})
 	e.mustStatus(resp, 200, out)
 }
+
+// TestProjectDatesRestoreParentHoldsChildren (PR #168 review): restoring a
+// trashed parent keeps its dates, which must still hold its live sub-projects,
+// moved later while it was in the Trash.
+func TestProjectDatesRestoreParentHoldsChildren(t *testing.T) {
+	e := ownerEnv(t)
+	create := func(body map[string]any) string {
+		t.Helper()
+		resp, out := e.do("POST", "/api/v1/projects", body)
+		e.mustStatus(resp, 201, out)
+		return out["id"].(string)
+	}
+	launch := create(map[string]any{"name": "Launch", "deadline": "2027-03-31"})
+	site := create(map[string]any{"name": "Site", "parent_id": launch, "deadline": "2027-02-28"})
+	resp, out := e.do("DELETE", "/api/v1/projects/"+launch, nil)
+	if resp.StatusCode >= 300 {
+		t.Fatalf("trash: %d %v", resp.StatusCode, out)
+	}
+	resp, out = e.do("PATCH", "/api/v1/projects/"+site, map[string]any{"deadline": "2027-05-31"})
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("PATCH", "/api/v1/projects/"+launch, map[string]any{"deleted_at": nil})
+	e.mustStatus(resp, 400, out)
+	if errCode(out) != "invalid_input" || !strings.Contains(errMessage(out), "Site") {
+		t.Fatalf("restore around a sub-project that no longer fits: %v", out)
+	}
+}
