@@ -193,9 +193,7 @@ func TestProjectDatesRestoreParentHoldsChildren(t *testing.T) {
 		t.Fatalf("trash: %d %v", resp.StatusCode, out)
 	}
 	resp, out = e.do("PATCH", "/api/v1/projects/"+site, map[string]any{"deadline": "2027-05-31"})
-	if resp.StatusCode != 200 {
-		t.Skipf("the sub-project is not editable while its parent is in the Trash: %d %v", resp.StatusCode, out)
-	}
+	e.mustStatus(resp, 200, out)
 	resp, out = e.do("PATCH", "/api/v1/projects/"+launch, map[string]any{"deleted_at": nil})
 	e.mustStatus(resp, 400, out)
 	if errCode(out) != "invalid_input" || !strings.Contains(errMessage(out), "Site") {
