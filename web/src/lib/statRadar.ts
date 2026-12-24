@@ -23,6 +23,28 @@ export function radarPoints(scores: readonly (number | null)[]): RadarPoint[] {
 
 const round = (v: number) => Math.round(v * 1e6) / 1e6
 
+/** Past this many spokes the plot draws smaller and the labels are text, not buttons: neighbouring tips sit closer than a tap target is tall. */
+export const RADAR_TAPPABLE = 8
+
+/** Where a spoke's label sits, in % of the radar's square box, and which way it grows from there (radar-labels). */
+export interface RadarLabel {
+  left: number
+  top: number
+  /** The most it may be wide: the room to the box's edge, or for a centred label the gap its neighbours leave. */
+  maxWidth: number
+  x: 'right' | 'left' | 'centre'
+  y: 'up' | 'down' | 'middle'
+}
+
+/** The label of spoke `p` of `n`: just past the outer ring, growing away from the plot. */
+export function radarLabel(p: Pick<RadarPoint, 'x' | 'y'>, n: number): RadarLabel {
+  const reach = n > RADAR_TAPPABLE ? 25 : 29
+  const left = 50 + p.x * reach
+  const x = p.x > 0.25 ? 'right' : p.x < -0.25 ? 'left' : 'centre'
+  const room = x === 'right' ? 100 - left : x === 'left' ? left : Math.min(2 * Math.min(left, 100 - left), 2 * reach * Math.sin((2 * Math.PI) / n))
+  return { left, top: 50 + p.y * reach, maxWidth: Math.min(room, 40), x, y: p.y < -0.25 ? 'up' : p.y > 0.25 ? 'down' : 'middle' }
+}
+
 /** A score's colour as CSS: green at 100 and over, amber (the yellow hue) at 66, red at 33 and below, mixed between. */
 export function scoreColor(score: number | null): string {
   if (score === null) return 'var(--ot-faint)'

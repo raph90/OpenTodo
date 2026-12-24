@@ -1,6 +1,6 @@
 // A radar of stats (stat-radar): one spoke per stat, its score out along it, each spoke and point
 // coloured by its score; each spoke's tip names its stat and score and opens it (radar-labels).
-import { radarPoints, RADAR_MAX, scoreColor } from '../../lib/statRadar'
+import { radarLabel, radarPoints, RADAR_MAX, RADAR_TAPPABLE, scoreColor } from '../../lib/statRadar'
 import type { StatView } from '../../lib/statViews'
 import { t } from '../../lib/i18n'
 import { navigate } from '../router'
@@ -12,10 +12,8 @@ export function StatRadar({ views, label }: { views: readonly StatView[]; label:
   const shown = views.slice(0, RADAR_MAX)
   const points = radarPoints(shown.map((v) => v.summary.level))
   const at = (p: { x: number; y: number }, r: number) => `${p.x * r},${p.y * r}`
-  // Many spokes draw a smaller plot: their labels need the room around it. Half the plot's width, and the labels' distance, in % of the box.
-  const many = shown.length > 8
-  const half = many ? 22 : 26
-  const reach = half + 3
+  // Many spokes draw a smaller plot: their labels need the room around it.
+  const many = shown.length > RADAR_TAPPABLE
   return (
     <section className="surface-card mb-4 p-4" aria-label={label} data-stat-radar>
       <div className="relative mx-auto aspect-square w-full max-w-sm sm:max-w-md">
@@ -35,25 +33,30 @@ export function StatRadar({ views, label }: { views: readonly StatView[]; label:
           ))}
         </svg>
         {shown.map((v, i) => {
-          const p = points[i]
-          // Just past the outer ring, on the drawing's spokes (physical: they do not mirror). The label grows
-          // away from the plot: right of a spoke on the right, left of one on the left, centred at top and bottom.
-          const left = 50 + p.x * reach
-          // As wide as the room between the tip and the box's edge, so a long name wraps rather than leaves the card.
-          // A label at the top or bottom is centred: no wider than the space its neighbours, growing sideways, leave it.
-          const room = p.x > 0.25 ? 100 - left : p.x < -0.25 ? left : Math.min(2 * Math.min(left, 100 - left), 2 * reach * Math.sin((2 * Math.PI) / shown.length))
-          const place = { left: `${left}%`, top: `${50 + p.y * reach}%`, maxWidth: `${Math.min(room, 40)}%` }
-          const x = p.x > 0.25 ? 'translate-x-0 justify-start text-start' : p.x < -0.25 ? '-translate-x-full justify-end text-end' : '-translate-x-1/2 justify-center text-center'
-          const y = p.y < -0.25 ? '-translate-y-full' : p.y > 0.25 ? 'translate-y-0' : '-translate-y-1/2'
+          // Just past the outer ring, growing away from the plot (lib/statRadar radarLabel).
+          const l = radarLabel(points[i], shown.length)
+          const place = { left: `${l.left}%`, top: `${l.top}%`, maxWidth: `${l.maxWidth}%` }
+          // physical: the labels sit on the drawing's spokes, which do not mirror right to left.
+          const x = l.x === 'right' ? 'translate-x-0 justify-start text-start' : l.x === 'left' ? '-translate-x-full justify-end text-end' : '-translate-x-1/2 justify-center text-center'
+          const y = l.y === 'up' ? '-translate-y-full' : l.y === 'down' ? 'translate-y-0' : '-translate-y-1/2'
+          // The name and its score on one line, two for a long name: three would stack into the next label.
+          // No reading is a dash on screen, so a side label keeps its room for the name; it is read in full.
+          const score = v.summary.level === null ? '–' : scoreText(v.summary.level)
+          const parts = <>
+            <span className="line-clamp-2 min-w-0 break-words text-meta leading-tight text-default">{v.stat.title}</span>
+            <span className="shrink-0 text-meta font-medium tabular-nums text-strong" data-radar-score={v.stat.id}>{score}</span>
+          </>
+          const box = `absolute flex items-center gap-1 px-1 ${x} ${y}`
+          // Past 8 spokes neighbouring tips sit closer than a tap target is tall: the labels are text, and the list opens a stat.
+          if (many) return (
+            <div key={v.stat.id} style={place} data-radar-stat={v.stat.id} className={box}
+              role="img" aria-label={t('{name}, {score}', { name: v.stat.title, score: scoreText(v.summary.level) })}>{parts}</div>
+          )
           return (
             <button key={v.stat.id} type="button" style={place} data-radar-stat={v.stat.id}
               onClick={() => navigate({ view: 'goals', tab: 'stats', stat: v.stat.id })}
               aria-label={t('Open {name}, {score}', { name: v.stat.title, score: scoreText(v.summary.level) })}
-              className={`absolute flex min-h-11 items-center gap-1 rounded-control px-1 hover:bg-hover ${x} ${y}`}>
-              {/* The name and its score on one line, two for a long name: three would stack into the next label. */}
-              <span className="line-clamp-2 min-w-0 break-words text-meta leading-tight text-default">{v.stat.title}</span>
-              <span className="shrink-0 text-meta font-medium tabular-nums text-strong" data-radar-score={v.stat.id}>{scoreText(v.summary.level)}</span>
-            </button>
+              className={`${box} min-h-11 rounded-control hover:bg-hover`}>{parts}</button>
           )
         })}
       </div>

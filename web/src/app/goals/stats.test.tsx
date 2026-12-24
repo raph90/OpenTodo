@@ -1026,6 +1026,17 @@ it('the Stats tab shows a radar of the core stats, each spoke coloured by its sc
   await r.unmount()
 })
 
+it('a stat with no reading shows a dash at its tip, read in full as No reading (radar-labels)', async () => {
+  await createStat({ title: 'Sleep', baseline: 90 })
+  await createStat({ title: 'Food', baseline: 50 })
+  const missing = await createStat({ title: 'Weight', kind: 'measured' })
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-stat-radar] [data-radar-stat]').length === 3, 'three spokes')
+  expect(q(`[data-radar-score="${missing}"]`)!.textContent).toBe('–')
+  expect(q(`[data-radar-stat="${missing}"]`)!.getAttribute('aria-label')).toBe('Open Weight, No reading')
+  await r.unmount()
+})
+
 it('two stats draw no radar (stat-radar)', async () => {
   await createStat({ title: 'Sleep', baseline: 90 })
   const b = await createStat({ title: 'Food', baseline: 50 })
@@ -1265,6 +1276,8 @@ it('a full radar names its 12 stats at their tips; past 12, the rest are counted
   const r = await render(<GoalsScreen tab="stats" />)
   await waitFor(() => document.querySelectorAll('[data-stat-radar] > div > [data-radar-stat]').length === 12, 'the labels')
   expect(document.querySelectorAll('[data-radar-score]')).toHaveLength(12)
+  // Twelve tips sit closer than a tap target is tall: the labels are text, not buttons (radar-labels).
+  expect(document.querySelectorAll('[data-stat-radar] button')).toHaveLength(0)
   // A long name wraps to two lines within the room to the card's edge, then is cut.
   expect(q('[data-radar-stat] span')!.className).toContain('line-clamp-2')
   expect(q<HTMLElement>('[data-radar-stat]')!.style.maxWidth).toMatch(/%$/)
