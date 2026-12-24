@@ -21,7 +21,7 @@ beforeEach(async () => {
   navigate({ view: 'inbox' })
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
 })
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 it('Show as timeline draws every project as a row, sub-projects indented, and remembers the choice', async () => {
   const today = logicalToday()
@@ -78,6 +78,9 @@ it('an undated parent keeps its place above its dated sub-project, which keeps i
 })
 
 it("a goal's plan shows its linked project's deadlines, and its sub-projects', on their days", async () => {
+  // A Tuesday, so today + 3 is in today's week (open) whatever day the locale starts weeks on.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
   const today = logicalToday()
   const launch = await createProject({ name: 'Launch' })
   await updateProject(launch, { deadline: addDaysISO(today, 3) })
@@ -99,6 +102,9 @@ it("a goal's plan shows its linked project's deadlines, and its sub-projects', o
 })
 
 it("a goal's plan keeps a linked project's deadline while another workspace is open (PR 166 review)", async () => {
+  // A Tuesday, so today + 3 is in today's week (open) whatever day the locale starts weeks on.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
   const today = logicalToday()
   await db.workspaces.bulkPut([
     { id: 'home', name: 'Personal', icon: '', color: '', default: true, role: 'owner', ownerId: 'u1' },
