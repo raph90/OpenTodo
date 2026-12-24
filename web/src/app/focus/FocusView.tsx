@@ -9,14 +9,14 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { lazy } from '../../lib/lazy'
 import { Button, EmptyState, IconButton, MenuItem, MenuSeparator, Notice, PageBody, PageHeader } from '../../ui'
-import { useReviewRow, useSubtasks, useUserPrefsRow } from '../../lib/localData'
+import { getTask, useReviewRow, useSubtasks, useUserPrefsRow } from '../../lib/localData'
 import { orderedFocusIds } from '../../lib/bento'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { FOCUS_MODES, setFocusPref, useFocusPrefs } from '../../lib/focus/prefs'
 import { focusTarget, nextFocusTask } from '../../lib/focus/select'
-import { breakSession, canExtend, completeSession, EXTEND_MINUTES, extendSession, leaveSession, pauseSession, resumeSession, stopSession } from '../../lib/focus/session'
+import { breakSession, canExtend, completeSession, EXTEND_MINUTES, extendSession, holdForPick, leaveSession, pauseSession, resumeSession, stopSession } from '../../lib/focus/session'
 import { useFocusState } from '../../lib/focus/state'
-import { announcementAt, inRun, isRunning, type FocusState } from '../../lib/focus/timer'
+import { announcementAt, carriesOn, inRun, isRunning, type FocusState } from '../../lib/focus/timer'
 import { openHelp } from '../../lib/helpRequest'
 import { keysOf } from '../../lib/shortcuts'
 import type { Task } from '../../lib/types'
@@ -165,6 +165,8 @@ export function FocusView({ id }: { id?: string }) {
   const running = inRun(session)
   const mode = running ? session!.mode : prefs.mode
   const [picker, setPicker] = useState(false)
+  // The Flowtime task completed with nothing after it, while the picker chooses the next (focus-phone-flowtime D2).
+  const [holding, setHolding] = useState<string | null>(null)
   const [askLength, setAskLength] = useState(false)
   const [sessions, setSessions] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -194,6 +196,14 @@ export function FocusView({ id }: { id?: string }) {
   const complete = async () => {
     if (!task) return
     const after = nextFocusTask(focusIds, list, task.id)
+    // Flowtime keeps counting after the last task of today's focus: the picker chooses the next.
+    if (!after && carriesOn(session)) {
+      holdForPick(task.id)
+      setHolding(task.id)
+      await completeWithUndo(task.id, true)
+      setPicker(true)
+      return
+    }
     await completeSession(task.id, after, prefs)
     await completeWithUndo(task.id, true)
     if (id) navigate({ view: 'focus', ...(after ? { id: after } : {}) }, { replace: true })
@@ -205,8 +215,26 @@ export function FocusView({ id }: { id?: string }) {
     await leaveSession(after, prefs)
     navigate({ view: 'focus', id: after })
   }
+  const release = () => { holdForPick(null); setHolding(null) }
+  // Leaving the screen with the picker open ends the held session as closing it would.
+  const held = useRef(holding)
+  held.current = holding
+  useEffect(() => () => {
+    const h = held.current
+    if (!h) return
+    holdForPick(null)
+    void getTask(h).then((x) => (x?.completed_at ? completeSession(h, null, prefs) : null))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- on unmount only, with the prefs of that moment
+  // Closed without a choice: the session ends with the done state, unless the completion was undone.
+  const closePicker = async () => {
+    setPicker(false)
+    if (!holding) return
+    release()
+    if ((await getTask(holding))?.completed_at) await completeSession(holding, null, prefs)
+  }
   const pick = async (x: Task) => {
     setPicker(false)
+    release()
     if (x.id !== task?.id) await leaveSession(x.id, prefs)
     navigate({ view: 'focus', id: x.id })
   }
@@ -284,7 +312,7 @@ export function FocusView({ id }: { id?: string }) {
           {!task.completed_at && <FocusDetails task={task} subtasks={subtasks} />}
         </FocusStage>
       )}
-      {picker && <TaskPickerDialog tasks={list} onPick={(x) => act(pick(x))} onClose={() => setPicker(false)} />}
+      {picker && <TaskPickerDialog tasks={list} onPick={(x) => act(pick(x))} onClose={() => act(closePicker())} />}
       {askLength && task && <LengthDialog initial={state?.lengthMinutes ?? 25} presets={prefs.presets} onStart={(m) => begin(m)} onClose={() => setAskLength(false)} />}
       {sessions && <PanelBoundary><Suspense fallback={null}><FocusSessions onClose={() => setSessions(false)} /></Suspense></PanelBoundary>}
     </PageBody>

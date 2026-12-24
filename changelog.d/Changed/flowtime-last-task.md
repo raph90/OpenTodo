@@ -1,0 +1,1 @@
+- In Flowtime, completing the last task of today's focus keeps the timer counting and opens the task picker; closing the picker ends the session as before.

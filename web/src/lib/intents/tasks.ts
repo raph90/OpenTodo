@@ -28,6 +28,8 @@ export interface IntentContext {
   foldRow: (id: string, open: boolean) => void
   /** Saves the layout of the project a route names, as the web menu does (native-lists-polish D5): false when it names none. */
   layout: (route: string, layout: string) => boolean
+  /** Starts focus on one task and opens its Focus screen, as the web menus' Start focus does (focus-phone-flowtime D1). */
+  startFocus: (id: string) => Promise<void>
 }
 
 const status = (): ShellIntentResult['status'] => (typeof navigator !== 'undefined' && navigator.onLine === false ? 'queued' : 'applied')
@@ -95,6 +97,12 @@ export async function runTaskIntent(args: ShellTaskIntent, ctx: IntentContext): 
       const { moveInViewOrder } = await import('../viewOrderMove')
       const r = await moveInViewOrder({ entity: 'user_prefs', id: USER_PREFS_ID, page: 'today' }, order, ids[0], at)
       return answer(r?.label ?? '', r?.entry?.id)
+    }
+    case 'focus': {
+      const task = ids.length === 1 ? known.get(ids[0]) : undefined
+      if (!task || task.completed_at) return { error: 'invalid', message: 'focus needs one open task' }
+      await ctx.startFocus(task.id)
+      return { status: 'applied' }
     }
     case 'fold-row':
       if (args.open === undefined || ids.length !== 1) return { error: 'invalid', message: 'fold-row needs one task and open' }

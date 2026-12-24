@@ -96,7 +96,7 @@ describe('the today view', () => {
     expect(row(ids.report).a11y).toContain('Write report')
 
     // The swipes' actions lead; a done task reopens.
-    expect(row(ids.call).actions.slice(0, 2).map((a) => a.id)).toEqual(['complete', 'schedule'])
+    expect(row(ids.call).actions.slice(0, 3).map((a) => a.id)).toEqual(['complete', 'schedule', 'focus'])
     expect(row(ids.call).actions[0].task).toEqual({ action: 'complete', ids: [ids.call] })
     // A task done today leaves the list, as on the web, and counts in Done today, as the phone's glance counts it.
     expect(view.sections.flatMap((s) => s.rows).some((r) => r.id === ids.done)).toBe(false)
