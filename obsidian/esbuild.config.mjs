@@ -45,6 +45,7 @@ export async function build({ watch = false, outdir = here('./dist') } = {}) {
     format: 'cjs',
     platform: 'browser',
     target: 'es2022',
+    charset: 'utf8',
     minify: !watch,
     sourcemap: watch ? 'inline' : false,
     treeShaking: true,

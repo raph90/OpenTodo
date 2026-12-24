@@ -26,7 +26,7 @@ jobs:
   ask:
     if: >-
       github.repository_owner != 'OpenTodoApp' && (
-        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure') ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure') ||
         (github.event_name == 'pull_request_review' && github.event.review.user.login == 'copilot-pull-request-reviewer[bot]' && github.event.review.state == 'commented')
       )
     runs-on: ubuntu-latest

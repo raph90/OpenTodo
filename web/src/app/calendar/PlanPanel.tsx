@@ -8,6 +8,7 @@ import { useActivityMap } from '../../lib/activityMap'
 import { Button, ComboboxPanel, EmptyState, hueFor, Icon, Kbd, Popover, useMediaQuery, type IconName } from '../../ui'
 import { applyPanelWidth, closePanel, openPanel, panelOccupant, panelPage, PLAN_PANEL_WIDTH, SPLIT_QUERY, usePanelOccupantKey, watchPanelTaskId } from '../panel'
 import { PanelFrame } from '../PanelFrame'
+import { resettable } from '../../lib/moduleState'
 import { activityDragId } from '../../lib/scheduleActivity'
 import { useRoute } from '../router'
 import { useViewData } from '../useViews'
@@ -41,6 +42,7 @@ const asActivity = (): PlanActions | null => {
  * place changes. Null while no calendar view offers one: the list is the usual sheet.
  */
 let splitHost: HTMLElement | null = null
+resettable('planSplitHost', () => setPlanSplitHost(null))
 const splitListeners = new Set<() => void>()
 function setPlanSplitHost(el: HTMLElement | null): void {
   if (splitHost === el) return

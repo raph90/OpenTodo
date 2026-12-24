@@ -166,5 +166,5 @@ test('fork: the switch is on and the shipped catalogs pass with it', async () =>
   assert.equal(FORK_ENGLISH_ONLY, true)
   const { problems, summary } = await check()
   assert.deepEqual(problems, [])
-  assert.ok(summary.every((l) => /^[a-z]{2,3}: \d+ of \d+ /.test(l)), summary.join('\n'))
+  assert.ok(summary.every((l) => /^[a-z]{2,3}(?:-[A-Z]{2})?: \d+ of \d+ /.test(l)), summary.join('\n'))
 })
