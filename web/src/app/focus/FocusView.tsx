@@ -6,10 +6,13 @@
 // Daily check), and after a session moves on to the next one. The running session
 // is the device-local row (lib/focus/state.ts); the engine that ends it on time runs
 // in the shell (BreakReminder), so leaving this screen keeps it running.
+import { descendants } from '../../lib/tree'
+import { seriesRule } from '../../lib/recurring'
+import { keepsOpenSubtasks } from '../../lib/subtasks'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { lazy } from '../../lib/lazy'
 import { Button, EmptyState, IconButton, MenuItem, MenuSeparator, Notice, PageBody, PageHeader } from '../../ui'
-import { useReviewRow, useSubtasks, useUserPrefsRow } from '../../lib/localData'
+import { getTask, useReviewRow, useSubtasks, useUserPrefsRow } from '../../lib/localData'
 import { orderedFocusIds } from '../../lib/bento'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { FOCUS_MODES, setFocusPref, useFocusPrefs } from '../../lib/focus/prefs'
@@ -39,6 +42,16 @@ import { FocusMenuItem } from './focusRequest'
 const FocusSessions = lazy(() => import('./FocusSessions'))
 
 /** The done state's line and next steps for the session that ended; the first step is the one primary button (focus-redesign D4). */
+/** The Complete waiting on the picker: the task, its run, and its due as it was (a series moves it on). */
+interface Held { id: string; startedAt: number; due: string }
+
+/** The picker's tasks while a Complete waits on it: not the held task, nor the subtasks its completion closes. */
+function pickable(list: readonly Task[], heldId: string, keep: boolean): Task[] {
+  const held = list.find((x) => x.id === heldId)
+  const closed = keep || seriesRule(held) ? new Set<string>() : descendants(heldId, [...list])
+  return list.filter((x) => x.id !== heldId && !closed.has(x.id))
+}
+
 function doneContent(s: FocusState, nextOpen: boolean, run: { start: () => void; startBreak: () => void; complete: () => void; next: () => void; choose: () => void }): { heading: string; actions: DoneAction[] } {
   const e = s.ended
   if (e?.kind === 'complete') {
@@ -167,7 +180,9 @@ export function FocusView({ id }: { id?: string }) {
   const [picker, setPicker] = useState(false)
   // The Flowtime task whose Complete waits on the picker (focus-phone-flowtime D2): a ref, so a pick and the
   // picker's close that follows it cannot both finish it.
-  const holding = useRef<string | null>(null)
+  // It keeps the run and the task's due as they were, so a run or a completion from elsewhere meanwhile is told apart.
+  const holding = useRef<Held | null>(null)
+  const [heldId, setHeldId] = useState<string | null>(null)
   const prefsNow = useRef(prefs)
   prefsNow.current = prefs
   const [askLength, setAskLength] = useState(false)
@@ -201,7 +216,8 @@ export function FocusView({ id }: { id?: string }) {
     const after = nextFocusTask(focusIds, list, task.id)
     // Flowtime keeps counting after the last task of today's focus: the picker chooses the next.
     if (!after && carriesOn(session)) {
-      holding.current = task.id
+      holding.current = { id: task.id, startedAt: session.startedAt, due: JSON.stringify(task.due ?? null) }
+      setHeldId(task.id)
       setPicker(true)
       return
     }
@@ -220,13 +236,18 @@ export function FocusView({ id }: { id?: string }) {
   // the done state; then the task is completed. Only while the session is still on that task (another device may
   // have moved it): otherwise the task is completed and the session left alone.
   const finishHeld = async (next: Task | null) => {
-    const id = holding.current
-    if (!id) return false
+    const held = holding.current
+    if (!held) return false
     holding.current = null
-    const mine = (await readFocus())?.taskId === id
+    setHeldId(null)
+    const id = held.id
+    const run = await readFocus()
+    const mine = run?.taskId === id && run.startedAt === held.startedAt
     if (mine && next) await leaveSession(next.id, prefsNow.current)
     else if (mine) await completeSession(id, null, prefsNow.current)
-    await completeWithUndo(id, true)
+    // Completed (or its series moved on) elsewhere meanwhile: completing again would reopen it, or roll it twice.
+    const now = await getTask(id)
+    if (now && !now.completed_at && !now.deleted_at && JSON.stringify(now.due ?? null) === held.due) await completeWithUndo(id, true)
     if (next) navigate({ view: 'focus', id: next.id })
     return true
   }
@@ -316,7 +337,7 @@ export function FocusView({ id }: { id?: string }) {
           {!task.completed_at && <FocusDetails task={task} subtasks={subtasks} />}
         </FocusStage>
       )}
-      {picker && <TaskPickerDialog tasks={list} onPick={(x) => act(pick(x))} onClose={() => act(closePicker())} />}
+      {picker && <TaskPickerDialog tasks={heldId ? pickable(list, heldId, keepsOpenSubtasks(userPrefs)) : list} onPick={(x) => act(pick(x))} onClose={() => act(closePicker())} />}
       {askLength && task && <LengthDialog initial={state?.lengthMinutes ?? 25} presets={prefs.presets} onStart={(m) => begin(m)} onClose={() => setAskLength(false)} />}
       {sessions && <PanelBoundary><Suspense fallback={null}><FocusSessions onClose={() => setSessions(false)} /></Suspense></PanelBoundary>}
     </PageBody>

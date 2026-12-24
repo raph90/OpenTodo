@@ -104,6 +104,31 @@ describe('Flowtime after the last task of today’s focus', () => {
     await r.unmount()
   })
 
+  it('does not complete again a task completed elsewhere while the picker was open', async () => {
+    const { id, r } = await focusing('flowtime')
+    await click(document.querySelector<HTMLElement>('[data-focus-complete]')!)
+    await waitFor(() => !!picker(), 'the picker')
+    const at = T0 + 41 * MIN
+    await mutate('task', id, { completed_at: at })
+    await click(picker()!.querySelector<HTMLElement>('button[aria-label="Close"]')!)
+    await waitFor(() => !picker(), 'the picker closes')
+    await flush()
+    // Completing it again would have reopened it (a batch of completed tasks reopens).
+    expect((await db.tasks.get(id))!.completed_at).toBe(at)
+    await r.unmount()
+  })
+
+  it('offers neither the task nor the subtasks its completion closes', async () => {
+    const { id, r } = await focusing('flowtime')
+    await createTask({ title: 'Draft the summary', parent_id: id })
+    await click(document.querySelector<HTMLElement>('[data-focus-complete]')!)
+    await waitFor(() => !!picker(), 'the picker')
+    const names = [...picker()!.querySelectorAll<HTMLElement>('[role="option"]')].map((o) => o.textContent ?? '')
+    expect(names.some((n) => n.includes('Email Anna'))).toBe(true)
+    expect(names.some((n) => n.includes('Write the report') || n.includes('Draft the summary'))).toBe(false)
+    await r.unmount()
+  })
+
   it('Pomodoro still ends at once, with no picker', async () => {
     const { r } = await focusing('pomodoro')
     await click(document.querySelector<HTMLElement>('[data-focus-complete]')!)
