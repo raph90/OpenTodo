@@ -29,6 +29,7 @@ import type { InstancesView } from './useHabitsModel'
 import { habitTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { HabitTile, tileTitle } from './HabitTile'
+import { openHabitForm } from './habitFormStore'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
 export type CheckState = 'kept' | 'due' | 'later'
@@ -90,6 +91,15 @@ function instanceItems(series: Task, state: CheckState): ActionItem[] {
     { kind: 'action', id: 'tiny', label: series.habit_tiny ? t('Log the tiny version (next): {tiny}', { tiny: series.habit_tiny }) : t('Log the tiny version (next)'), icon: 'circle', shortcut: 'Shift+Space', onSelect: () => checkInInstanceWithUndo(series.id, null, true) },
     // Skip as the plain branch offers it: due today or earlier.
     ...(state === 'due' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip next'), icon: 'arrow-right' as const, onSelect: () => skipInstanceWithUndo(series.id, null) }] : []),
+  ]
+}
+
+/** The habit's full actions, shared by the board and Today's cards. */
+export function habitActionItems(series: Task, state: CheckState, today: string, instances = false): ActionItem[] {
+  return [
+    ...checkInItems(series, state, today, { instances }),
+    { kind: 'action', id: 'open', label: t('Open'), icon: 'panel-right', onSelect: () => openHabit(series.id) },
+    { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: series.id }) },
   ]
 }
 

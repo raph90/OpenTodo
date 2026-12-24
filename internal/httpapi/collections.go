@@ -12,6 +12,7 @@ import (
 
 	"github.com/OpenTodoApp/opentodo/internal/agenttools"
 	"github.com/OpenTodoApp/opentodo/internal/habits"
+	"github.com/OpenTodoApp/opentodo/internal/iconset"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
@@ -160,7 +161,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !valuesOK(w, entity, body) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || (entity == "measure" && !measureWriteOK(w, body, nil)) || (entity == "tracker_section" && !trackerSectionWriteOK(w, body)) || !s.deskOK(r.Context(), w, uid, entity, body) {
+	if !valuesOK(w, entity, body) || !createdByOK(w, entity, uid, body, nil) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || (entity == "measure" && !measureWriteOK(w, body, nil)) || (entity == "tracker_section" && !trackerSectionWriteOK(w, body)) || !s.deskOK(r.Context(), w, uid, entity, body) {
 		return
 	}
 	if entity == "task" {
@@ -298,6 +299,12 @@ func (s *Server) checkReferences(ctx context.Context, uid, entity string, body m
 			var name string
 			if err := json.Unmarshal(raw, &name); err == nil && strings.TrimSpace(name) == "" {
 				return "label.name must not be empty", nil
+			}
+		}
+		if raw, has := body["icon"]; has && string(raw) != "null" {
+			var name string
+			if json.Unmarshal(raw, &name) != nil || !iconset.Valid(name) {
+				return fmt.Sprintf("label.icon must be a name from the icon catalogue or null, got %s", raw), nil
 			}
 		}
 	}
@@ -483,7 +490,7 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	if !valuesOK(w, entity, body) || (entity == "task" && !s.rotationOK(r.Context(), w, body, existing)) || !s.deskOK(r.Context(), w, userFrom(r.Context()).ID, entity, body) {
+	if !valuesOK(w, entity, body) || !createdByOK(w, entity, userFrom(r.Context()).ID, body, existing) || (entity == "task" && !s.rotationOK(r.Context(), w, body, existing)) || !s.deskOK(r.Context(), w, userFrom(r.Context()).ID, entity, body) {
 		return
 	}
 	if entity == "objective" && !s.objectiveWriteOK(r.Context(), w, userFrom(r.Context()).ID, r.PathValue("id"), body, existing) {
@@ -592,7 +599,7 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) taskCompletionOps(ctx context.Context, uid, id string, body, existing opsync.Entity, ts int64) ([]opsync.Op, error) {
 	// Completing a recurring task records the occurrence and moves the series.
-	recordID, record, ok, err := s.recurringCompletion(ctx, uid, id, body, existing, localToday(s.now()))
+	recordID, record, ok, err := s.recurringCompletion(ctx, uid, id, body, existing, s.seriesToday(ctx, uid))
 	if err != nil {
 		return nil, err
 	}
@@ -710,6 +717,8 @@ var collectionRefusals = refusals{
 		"task.occurrence_date: only an occurrence record (a task with series_id) has one, and it never changes once set"),
 	opsync.ReasonInvalidSplit: refuse(http.StatusBadRequest, "invalid_input",
 		"task.split_from: only a recurring task names the series it continues, in the same project sharing, and it never changes once set"),
+	opsync.ReasonCreatedBySet: refuse(http.StatusBadRequest, "invalid_input",
+		"task.created_by is set by the server when the task is created and never changes"),
 	opsync.ReasonNotAMember: notAMember,
 	otherRefusal: func(w http.ResponseWriter, rej *opsync.RejectedError) {
 		writeError(w, http.StatusForbidden, "forbidden", "your role on this project does not allow changing "+rej.Op.Entity+"."+rej.Op.Field)

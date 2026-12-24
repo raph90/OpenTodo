@@ -20,7 +20,7 @@ import { TabBarSection } from './TabBarSection'
 import { BackupsPanel } from './BackupsPanel'
 import { AddPositionSection, QuickAddSettingsSection } from './QuickAddSettings'
 import { QuickAddNotificationSection } from './QuickAddNotificationSettings'
-import { DefaultRemindersSection, ReminderSoundSection } from './DefaultRemindersSettings'
+import { DefaultRemindersSection, ReminderCardsSection, ReminderSoundSection } from './DefaultRemindersSettings'
 import { RoutineRunsSection } from './routines/RoutineRunsSection'
 import { VoiceSettingsSection } from './VoiceSettings'
 import { CalendarSettingsSection } from './CalendarSettings'
@@ -111,7 +111,7 @@ const PAGES: Record<string, (p: PageProps) => ReactNode> = {
   'general/tasks': () => <TasksSection />,
   'features/notes': () => <><DailyNotesSection /><ResurfaceSection /></>,
   'features/maps': () => <MapsUserSection />,
-  'features/all': () => <FeaturesSettings />,
+  'features/all': ({ user }) => <FeaturesSettings isOwner={user.role === 'owner'} />,
   // Settings → Language and region (settings-calm D2): the language, the formats and the calendar grid on one page.
   'account/language': () => <><LanguageSection /><DateTimeSection /><CalendarSettingsSection /></>,
   // The phone UI's switch sits with how the app looks; it shows only on a phone (phone-ui-trial D3).
@@ -119,7 +119,7 @@ const PAGES: Record<string, (p: PageProps) => ReactNode> = {
   // The phone tab bar's destinations sit with the sidebar's (fork: tab-bar-choice).
   'appearance/layout': () => <><SidebarSection /><TabBarSection /><TaskDetailsSection /></>,
   // Default reminders touch no server feature, so they stay usable on the demo (default-reminders D8).
-  'notifications/reminders': () => <><DefaultRemindersSection /><ReminderSoundSection /></>,
+  'notifications/reminders': () => <><DefaultRemindersSection /><ReminderSoundSection /><ReminderCardsSection /></>,
   'notifications/push': ({ demo }) => <><DemoDisabled on={demo}><NotificationsSettings /></DemoDisabled><Suspense fallback={null}><LocationRemindersSection /></Suspense><AppBadgeSection /><RoutineRunsSection /></>,
   'notifications/channels': ({ user, demo }) => <DemoDisabled on={demo}><NotificationChannelsCard isOwner={user.role === 'owner'} /></DemoDisabled>,
   'notifications/digest': ({ demo }) => <DemoDisabled on={demo}><DigestCard /></DemoDisabled>,

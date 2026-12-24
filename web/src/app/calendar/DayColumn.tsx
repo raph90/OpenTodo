@@ -187,7 +187,7 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
             className={`ui-block ui-block--row relative flex w-full touch-manipulation items-center gap-1 truncate px-1.5 py-0.5 text-start text-meta ${task.completed_at || day.date < today ? 'ui-block--past' : ''} ${selectedId === task.id ? 'ring-1 ring-accent' : ''}`}
             data-hue={hueOf(task)}
           >
-            <span dir="auto" className={`truncate ${task.completed_at ? 'line-through' : ''}`}>{task.title || t('Untitled')}</span>
+            <span dir="auto" className={`truncate ${task.completed_at && !task.skipped ? 'line-through' : ''}`}>{task.title || t('Untitled')}</span>
             {task.completed_at ? <span className="sr-only">{task.skipped ? t('Skipped') : t('(completed)')}</span> : null}
             {task.deadline === day.date && !task.completed_at && <><DeadlineDiamond past={day.date < today} /><span className="sr-only">, {deadlineMark(task, day.date)}</span></>}
             {task.estimate_minutes ? <span className="ms-auto shrink-0 text-hint tabular-nums">{formatMinutes(task.estimate_minutes)}</span> : null}
@@ -266,6 +266,20 @@ export interface ReplanGhosts {
   ghosts: (Preview & { hue?: string })[]
   /** Task id → its proposed start. */
   movesTo: Map<string, number>
+}
+
+/** One Re-plan proposal ghost: short blocks stay on one truncated line so long titles never wrap out of sight. */
+export function ReplanGhost({ ghost: g }: { ghost: ReplanGhosts['ghosts'][number] }) {
+  const pxPerMin = useGridScale()
+  const height = Math.max(SLOT_MINUTES, Math.min(g.length, DAY_MINUTES - g.start)) * pxPerMin
+  const short = height < 36
+  return (
+    <div data-replan-ghost={g.id} data-hue={g.hue} aria-hidden
+      className={`ui-block ui-block--ghost pointer-events-none absolute inset-x-0.5 z-panel overflow-hidden px-1.5 py-0.5 text-meta ${short ? 'flex items-center gap-1' : ''}`}
+      style={{ top: g.start * pxPerMin, height }}>
+      <span className="shrink-0 text-hint tabular-nums">{formatTime(g.start)}</span> <span dir="auto" className={short ? 'min-w-0 flex-1 truncate font-medium' : 'truncate font-medium'}>{g.title || t('Untitled')}</span>
+    </div>
+  )
 }
 
 export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, taskMap, hueOf, projectionHue, subMap, zone, selectedId, draggingId, slotDrop = null, expanded, setExpanded, preview, replan, frames, gestures, onTapTime, onSelect, onOpen, onDragStart, eventCommands }: {
@@ -367,11 +381,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
       })}
 
       {replan?.ghosts.map((g) => (
-        <div key={g.id} data-replan-ghost={g.id} data-hue={g.hue} aria-hidden
-          className="ui-block ui-block--ghost pointer-events-none absolute inset-x-0.5 z-panel overflow-hidden px-1.5 py-0.5 text-meta"
-          style={{ top: g.start * pxm, height: Math.max(minBlockHeight(pxm), Math.min(g.length, DAY_MINUTES - g.start) * pxm) }}>
-          <span className="text-hint tabular-nums">{formatTime(g.start)}</span> <span dir="auto" className="truncate font-medium">{g.title || t('Untitled')}</span>
-        </div>
+        <ReplanGhost key={g.id} ghost={g} />
       ))}
 
       {day.layout.overflow.map((o) => (
@@ -462,7 +472,7 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
       <span className="sr-only">{[task.title || t('Untitled'), task.completed_at ? (task.skipped ? t('Skipped') : t('(completed)')) : '', block.estimated ? t('{time} for {duration}', { time: formatTime(block.start), duration: formatMinutes(task.estimate_minutes!) }) : t('{time}, no estimate', { time: formatTime(block.start) }), b.overlap ? t('overlaps another item') : '', movesTo !== undefined ? t('moves to {time}', { time: formatTime(movesTo) }) : '', task.completed_at ? '' : deadlineMark(task, date)].filter(Boolean).join(', ')}</span>
       <div aria-hidden className="flex items-start gap-1">
         {/* As much of the title as the block's height holds, then an ellipsis (rows-one-system D7). */}
-        <span dir="auto" className={`min-w-0 flex-1 font-medium ${lines > 1 ? 'break-words' : 'truncate'} ${task.completed_at ? 'line-through' : ''}`}
+        <span dir="auto" className={`min-w-0 flex-1 font-medium ${lines > 1 ? 'break-words' : 'truncate'} ${task.completed_at && !task.skipped ? 'line-through' : ''}`}
           style={lines > 1 ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden' } : undefined}>{task.title || t('Untitled')}</span>
         {task.deadline === date && !task.completed_at && <DeadlineDiamond past={past} className="mt-1" />}
         {b.overlap && <span data-overlap-marker className="shrink-0 text-warning" aria-hidden>⧉</span>}
@@ -558,8 +568,8 @@ function OverflowStack({ o, day, isToday, taskMap, selectedId, expanded, setExpa
                   className={`flex w-full gap-1 truncate rounded-control px-1 py-0.5 text-start text-meta ${selectedId === selectionId ? 'bg-selected-row' : 'hover:bg-hover'}`}
                 >
                   <span className="text-hint tabular-nums text-muted">{blk ? formatTime(blk.start) : ''}</span>
-                  <span dir="auto" className={`truncate ${tk?.completed_at ? 'line-through' : ''}`}>{tk?.title || t('Untitled')}</span>
-                  {tk?.completed_at ? <span className="sr-only">{t('(completed)')}</span> : null}
+                  <span dir="auto" className={`truncate ${tk?.completed_at && !tk?.skipped ? 'line-through' : ''}`}>{tk?.title || t('Untitled')}</span>
+                  {tk?.completed_at ? <span className="sr-only">{tk?.skipped ? t('Skipped') : t('(completed)')}</span> : null}
                 </button>
               </CalendarTaskItem>
             )

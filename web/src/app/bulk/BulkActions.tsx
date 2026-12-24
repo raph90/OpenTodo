@@ -30,7 +30,7 @@ import { DateForTasksDialog } from './DateForTasksDialog'
 import { openRowSchedule } from '../task-list/RowSwipe'
 import { RowPreviewContext } from '../task-list/rowDraw'
 import { showBulkToast, showUndoToast } from './toastStore'
-import { moveToNewProjectWithUndo } from '../undoable'
+import { moveToNewProjectWithUndo, unparkWithUndo } from '../undoable'
 import { navigate } from '../router'
 import { createStore } from '../../lib/store'
 import { startFocusOn } from '../focus/startFocus'
@@ -83,7 +83,7 @@ export async function runBulk(ids: readonly string[], action: BulkAction): Promi
   if (r.completed) cue?.()
   // Trash keeps its offer longer and offers the way back: a new offer replaces the
   // previous one, so the shorter window must be enough to undo a big delete.
-  if (action.kind === 'trash') showBulkToast(r.label, r.undoId, { ttl: TRASH_TOAST_MS, action: { label: t('Show Trash'), run: () => navigate({ view: 'trash' }) } })
+  if (action.kind === 'trash' && !r.skippedOnly) showBulkToast(r.label, r.undoId, { ttl: TRASH_TOAST_MS, action: { label: t('Show Trash'), run: () => navigate({ view: 'trash' }) } })
   else showBulkToast(r.label, r.undoId)
 }
 
@@ -230,6 +230,15 @@ export interface ListReorder {
   edges: (id: string) => Promise<{ first: boolean; last: boolean } | null>
   /** A tree list (a project, the Inbox): open an inline add line after the task or under it (add-below). */
   add?: { below: (id: string) => void; under: (id: string) => void }
+  /**
+   * A tree list (native-list-move, #3373): the task above it the task would become a subtask of (Tab), and the parent it
+   * would leave (Shift+Tab), with their titles; `into` and `out` write them with Undo.
+   */
+  nest?: {
+    of: (id: string) => { under: { id: string; title: string } | null; parent: { id: string; title: string } | null }
+    into: (id: string, parent: string) => void
+    out: (id: string) => void
+  }
   contextActions?: (task: Task) => ActionItem[]
 }
 export const ListReorderContext = createContext<ListReorder | null>(null)
@@ -263,6 +272,21 @@ export function addItems(id: string | undefined, r: ListReorder | null | undefin
   return [
     { kind: 'action', id: 'add-below', label: t('Add task below'), icon: 'plus', onSelect: () => add.below(id) },
     { kind: 'action', id: 'add-subtask', label: t('Add subtask'), icon: 'corner-down-right', shortcut: keysOf('list.add-subtask'), onSelect: () => add.under(id) },
+  ]
+}
+
+/**
+ * "Make subtask of …" and "Move out of …" for one task of a tree list (native-list-move, #3373): Tab and
+ * Shift+Tab from a menu, for a touch screen with no sideways drag; nothing where neither applies.
+ */
+export function nestItems(id: string | undefined, r: ListReorder | null | undefined, edges: { first: boolean; last: boolean } | null | undefined): ActionItem[] {
+  const nest = r?.nest
+  if (!id || !nest || !edges) return []
+  const { under, parent } = nest.of(id)
+  const clip = (s: string) => (s.length > 40 ? s.slice(0, 39) + '…' : s) || t('Untitled')
+  return [
+    ...(under ? [{ kind: 'action' as const, id: 'indent', label: t('Make subtask of “{task}”', { task: clip(under.title) }), icon: 'corner-down-right' as const, onSelect: () => nest.into(id, under.id) }] : []),
+    ...(parent ? [{ kind: 'action' as const, id: 'outdent', label: t('Move out of “{task}”', { task: clip(parent.title) }), icon: 'arrow-left' as const, onSelect: () => nest.out(id) }] : []),
   ]
 }
 
@@ -304,6 +328,9 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
   const projectId = d.tasks[0]?.project_id ?? null
   const oneProject = n > 0 && d.tasks.every((tk) => (tk.project_id ?? null) === projectId)
   const shared = commonSharedProject(d.tasks, d.memberships)
+  const anyShared = d.tasks.some((tk) => !!tk.project_id && d.memberships.has(tk.project_id))
+  // A parked task comes back in one click (#3503), beside Date; N and the palette do the same.
+  const parked = n === 1 && d.tasks[0]?.start === 'someday' && canEditTask(d.tasks[0], d.memberships)
   const members = shared ? d.memberships.get(shared)?.members ?? [] : []
   const run = (action: BulkAction) => () => runBulk(ids, action)
   const complete: ActionItem = { kind: 'action', id: 'complete', label: reopen ? t('Reopen') : t('Complete'), icon: 'check', shortcut: keysOf('list.complete'), onSelect: run({ kind: 'complete' }) }
@@ -320,6 +347,8 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
     ...(openDetails ? [{ kind: 'action' as const, id: 'open-details', label: t('Open details'), icon: 'chevron-right' as const, shortcut: keysOf('list.open'), onSelect: () => openDetails(ids[0]) }] : []),
     // Duplicate (row-duplicate, GitHub issue #2490): the task page's action and Shift+D, with its open subtasks.
     ...(editTitle ? [{ kind: 'action' as const, id: 'duplicate', label: t('Duplicate'), icon: 'copy' as const, shortcut: keysOf('list.duplicate'), onSelect: () => { act(duplicateTask(ids[0])) } }] : []),
+    // Copy as text (#3472): the titles, one per line with open subtasks indented, to paste anywhere.
+    ...(n > 0 ? [{ kind: 'action' as const, id: 'copy-text', label: t('Copy as text'), icon: 'clipboard-check' as const, onSelect: () => { act(copyTicked(ids)) } }] : []),
   ]
   // Deadline… and Blocked by… (row-menu-deadline-blocker, issue #3105): open the task with that field's picker, as d and b do.
   const pickIn = (focus: { request(id: string): void }) => () => { focus.request(ids[0]); openDetails?.(ids[0]) }
@@ -346,6 +375,7 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
           { kind: 'action', id: 'pick-date', label: t('Pick a date…'), icon: 'calendar-days', onSelect: a.pickDate },
         ] },
       ] as ActionItem[]),
+      ...(parked ? [{ kind: 'action', id: 'unpark', label: t('Bring back from Someday'), icon: 'archive', shortcut: keysOf('list.park'), onSelect: () => { act(unparkWithUndo(ids[0])) } } as ActionItem] : []),
       ...fieldItems,
       ...energyItem(ids, d),
       ...dayPartItem(ids, d),
@@ -359,7 +389,7 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
       } },
     ] },
     { items: [
-      ...(n === 1 ? [...addItems(ids[0], a.reorder, d.edges), ...reorderItem(ids[0], a.reorder, d.edges), ...(a.reorder?.contextActions?.(d.tasks[0]) ?? [])] : []),
+      ...(n === 1 ? [...addItems(ids[0], a.reorder, d.edges), ...reorderItem(ids[0], a.reorder, d.edges), ...nestItems(ids[0], a.reorder, d.edges), ...(a.reorder?.contextActions?.(d.tasks[0]) ?? [])] : []),
       { kind: 'picker', id: 'move', label: t('Move to project'), icon: 'folder-input', picker: {
         title: t('Move to project'), placeholder: t('Find a project…'),
         // Every workspace's projects, grouped, the current one first, as in the task's project picker (move-menu-every-workspace).
@@ -379,14 +409,22 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
         getKey: itemKey, getLabel: itemLabel,
         onPick: (i: PickerItem) => { a.review(i.value ? t('Move {tasks} to {target}', { tasks: tasksWord(n), target: i.label }) : t('Move {tasks} to “No section”', { tasks: tasksWord(n) }), reviewMove(ids, { projectId, sectionId: i.value })) },
       } },
-      { kind: 'picker', id: 'assign', label: t('Assign'), icon: 'user-check', shortcut: keysOf('list.assign'), disabled: !shared, reason: t('Tasks must be in one shared project'), picker: {
+      // Assign only where a task is in a shared project (#3503): for someone who shares nothing it is not offered at all.
+      ...(!anyShared ? [] : [{ kind: 'picker', id: 'assign', label: t('Assign'), icon: 'user-check', shortcut: keysOf('list.assign'), disabled: !shared, reason: t('Tasks must be in one shared project'), picker: {
         title: t('Assign'), placeholder: t('Find a member…'), source: [{ userId: '', name: t('Unassigned'), email: '' }, ...members] as { userId: string; name: string; email: string }[],
         getKey: (m: { userId: string }) => m.userId || 'none', getLabel: (m: { name: string; email: string }) => m.name || m.email, rankContext: `assignee:${shared ?? ''}`,
         onPick: (m: { userId: string; name: string; email: string }) => { a.review(m.userId ? t('Assign {tasks} to {name}', { tasks: tasksWord(n), name: m.name || m.email }) : t('Unassign {tasks}', { tasks: tasksWord(n) }), reviewAssign(ids, m.userId || null)) },
-      } },
+      } } as ActionItem]),
     ] },
     { items: [{ kind: 'action', id: 'trash', label: t('Move to Trash'), icon: 'trash-2', shortcut: keysOf('list.delete'), tone: 'danger', onSelect: run({ kind: 'trash' }) }] },
   ]
+}
+
+/** The ticked tasks as text on the clipboard (#3472), said in a toast; the code loads on use. */
+async function copyTicked(ids: readonly string[]): Promise<void> {
+  const [{ tickedAsText }, { copyText }] = await Promise.all([import('../../lib/copyTasks'), import('../../lib/clipboard')])
+  await copyText(await tickedAsText(ids))
+  showBulkToast(ids.length === 1 ? t('Copied') : t('{n, plural, one {# task copied} other {# tasks copied}}', { n: ids.length }), null)
 }
 
 /**
@@ -618,7 +656,7 @@ export function SelectionBar({ ids, onClear, menuOpen, onMenuOpenChange, startPi
             trigger={<>{t('Actions')} <Kbd hint k={keysOf('list.actions')} only className="ms-1" /></>} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm px-2 py-1 text-body" />)}
         {ids.length > 0 && (
           <Tooltip label={t('Clear the selection')} shortcut="Esc">
-            <Button variant="ghost" size="sm" icon="x" className="px-2 py-1 text-body" onClick={onClear}>{t('Clear')}</Button>
+            <Button variant="ghost" size="sm" icon="x" className="px-2 py-1 text-body" onClick={onClear}>{t('Clear', { context: 'selection' })}</Button>
           </Tooltip>
         )}
         {onDone && <Button variant="ghost" size="sm" className="touch-target px-2 py-1 text-body font-medium" onClick={onDone} data-select-done>{t('Close')}</Button>}
