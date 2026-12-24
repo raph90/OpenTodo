@@ -40,7 +40,7 @@ export interface RowInput {
   subProjectsOf?: string
   /** The label whose list this is: its rows leave its name out. */
   omitLabel?: string
-  /** Focus is on for the task's workspace (focus-phone-flowtime D1): its row menu offers Start focus. */
+  /** Focus is on for the task's workspace and the person may edit the task (focus-phone-flowtime D1): its row menu offers Start focus. */
   focus?: (task: Task) => boolean
   /** The list nests subtasks foldably (the list model's tree): a parent row carries its fold (native-lists-polish D2). */
   folds?: boolean

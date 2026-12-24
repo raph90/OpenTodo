@@ -99,7 +99,7 @@ export async function runTaskIntent(args: ShellTaskIntent, ctx: IntentContext): 
       return answer(r?.label ?? '', r?.entry?.id)
     }
     case 'focus': {
-      const task = ids.length === 1 ? known.get(ids[0]) : undefined
+      const task = args.ids.length === 1 && ids.length === 1 ? known.get(ids[0]) : undefined
       if (!task || task.completed_at) return { error: 'invalid', message: 'focus needs one open task' }
       await ctx.startFocus(task.id)
       return { status: 'applied' }

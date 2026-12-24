@@ -162,6 +162,8 @@ describe('the task intent', () => {
     expect(focused).toEqual([a])
     expect(await runTaskIntent({ action: 'focus', ids: [a, b] }, ctx())).toMatchObject({ error: 'invalid' })
     expect(await runTaskIntent({ action: 'focus', ids: ['gone'] }, ctx())).toEqual({ error: 'not-found' })
+    // One open task and a gone one is still two: refused, not reduced to one.
+    expect(await runTaskIntent({ action: 'focus', ids: [a, 'gone'] }, ctx())).toMatchObject({ error: 'invalid' })
     await runTaskIntent({ action: 'complete', ids: [b] }, ctx())
     await refresh()
     expect(await runTaskIntent({ action: 'focus', ids: [b] }, ctx())).toMatchObject({ error: 'invalid' })

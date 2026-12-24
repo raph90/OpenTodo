@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
-// Flowtime after the last task of today's focus (focus-phone-flowtime D2): completing it
-// keeps the count running and opens the picker; a pick carries the session, closing the
-// picker ends it with the done state, and Pomodoro still ends at once.
+// Flowtime after the last task of today's focus (focus-phone-flowtime D2): Complete opens the
+// picker with the count still running; a pick carries the running session on and completes
+// the task, closing the picker ends the session with the done state and completes it, a
+// session another device moved meanwhile is left alone, and Pomodoro still ends at once.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
 import { FOCUS_DEFAULTS, type FocusPrefs } from '../../lib/focus/prefs'
-import { startSession } from '../../lib/focus/session'
+import { leaveSession, startSession } from '../../lib/focus/session'
 import { readFocus } from '../../lib/focus/state'
+import { isRunning } from '../../lib/focus/timer'
 import { createTask, mutate, resetDeviceId } from '../../lib/ops'
 import { setCurrentUserId } from '../../lib/sharing'
 import type { User } from '../../lib/types'
@@ -53,33 +55,52 @@ async function focusing(mode: FocusPrefs['mode']) {
 const picker = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((d) => d.textContent?.includes('Choose a task'))
 const done = async (id: string) => !!(await db.tasks.get(id))?.completed_at
 
+const running = async (taskId: string) => (await db.timeEntries.where('task_id').equals(taskId).toArray()).filter((e) => e.ended_at === null).length
+
 describe('Flowtime after the last task of today’s focus', () => {
-  it('keeps counting and opens the picker; a pick carries the session', async () => {
+  it('keeps counting while the picker is open; a pick carries the running session on and completes the task', async () => {
     const { id, r } = await focusing('flowtime')
     await click(document.querySelector<HTMLElement>('[data-focus-complete]')!)
     await waitFor(() => !!picker(), 'the picker')
-    expect(await done(id)).toBe(true)
-    // A beat later the session still runs on the completed task: nothing ended it.
+    // Minutes later the session still runs on the task, its entry open: nothing stopped it.
+    vi.setSystemTime(T0 + 45 * MIN)
     await flush()
-    expect(await readFocus()).toMatchObject({ taskId: id, mode: 'flowtime', phase: 'work' })
+    expect(isRunning(await readFocus())).toBe(true)
+    expect(await running(id)).toBe(1)
+    expect(await done(id)).toBe(false)
     const anna = [...picker()!.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('Email Anna'))!
     await click(anna)
-    await waitFor(async () => (await readFocus())?.taskId !== id, 'the session moves to Email Anna')
-    expect(picker()).toBeUndefined()
+    await waitFor(async () => await done(id), 'the task completed')
     const s = await readFocus()
-    expect(s).toMatchObject({ mode: 'flowtime', phase: 'work' })
     expect(s!.taskId).not.toBe(id)
     expect(s!.startedAt).toBe(T0)
+    expect(isRunning(s)).toBe(true)
+    expect(await running(id)).toBe(0)
+    expect(await running(s!.taskId)).toBe(1)
+    expect(picker()).toBeUndefined()
     await r.unmount()
   })
 
-  it('closing the picker ends the session with the done state', async () => {
+  it('closing the picker ends the session with the done state and completes the task', async () => {
     const { id, r } = await focusing('flowtime')
     await click(document.querySelector<HTMLElement>('[data-focus-complete]')!)
     await waitFor(() => !!picker(), 'the picker')
     await click(picker()!.querySelector<HTMLElement>('button[aria-label="Close"]')!)
-    await waitFor(async () => (await readFocus())?.phase === 'done', 'the done state')
+    await waitFor(async () => (await readFocus())?.phase === 'done' && (await done(id)), 'the done state')
     expect(await readFocus()).toMatchObject({ taskId: id, ended: { kind: 'complete' } })
+    await r.unmount()
+  })
+
+  it('leaves alone a session another device moved while the picker was open', async () => {
+    const { id, r } = await focusing('flowtime')
+    const other = (await db.tasks.toArray()).find((x) => x.title === 'Email Anna')!.id
+    await click(document.querySelector<HTMLElement>('[data-focus-complete]')!)
+    await waitFor(() => !!picker(), 'the picker')
+    await leaveSession(other, { ...FOCUS_DEFAULTS, mode: 'flowtime' })
+    await click(picker()!.querySelector<HTMLElement>('button[aria-label="Close"]')!)
+    await waitFor(async () => await done(id), 'the task completed')
+    expect(await readFocus()).toMatchObject({ taskId: other, phase: 'work' })
+    expect(isRunning(await readFocus())).toBe(true)
     await r.unmount()
   })
 

@@ -7,7 +7,6 @@
 // writes nothing and logs nothing, so no effect is doubled. Work is logged, breaks
 // never are: starting or resuming work starts an entry, pausing, finishing,
 // taking a break, completing or leaving stops it.
-import { resettable } from '../moduleState'
 import { focusLogger } from './index'
 import { reportEntryFailure } from './failures'
 import type { FocusPrefs } from './prefs'
@@ -202,15 +201,6 @@ export async function completeSession(taskId: string, nextTaskId: string | null,
   }
   return step((r) => (r.taskId === taskId && !(r.phase === 'done' && r.ended?.kind === 'complete') ? complete(r, now, nextTaskId, elsewhere) : null), () => now, opts)
 }
-
-/**
- * A Flowtime task completed with nothing after it waits on the picker (focus-phone-flowtime D2):
- * while held, its completion does not end the session. Device-local, not synced.
- */
-let held: string | null = null
-export const holdForPick = (taskId: string | null): void => { held = taskId }
-export const heldForPick = (taskId: string): boolean => held === taskId
-resettable('focusHeldForPick', () => { held = null })
 
 /** Next task or another task chosen: the run ends without a done state and nothing runs on `taskId` yet, except that a Flowtime session goes on with it (#2130). */
 export async function leaveSession(taskId: string | null, prefs: FocusPrefs, now = serverNow()): Promise<void> {

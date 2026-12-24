@@ -19,7 +19,7 @@ import { has, shell } from '../../lib/shell'
 import { readString, writeString } from '../../lib/deviceStorage'
 import { useFocusPrefs, useNoiseVolume, type FocusAlert, type FocusPrefs } from '../../lib/focus/prefs'
 import { nextFocusTask } from '../../lib/focus/select'
-import { adoptSession, completeSession, finishIfDue, heldForPick, noteEntryStopped, settlePending } from '../../lib/focus/session'
+import { adoptSession, completeSession, finishIfDue, noteEntryStopped, settlePending } from '../../lib/focus/session'
 import { useSyncStatus } from '../../lib/sync'
 import { useEntryRunning } from '../../lib/focus/live'
 import { useFocusState } from '../../lib/focus/state'
@@ -267,8 +267,7 @@ function useTaskGone(state: FocusState | null | undefined, prefs: FocusPrefs, no
   const task = watching && tasks ? tasks.find((x) => x.id === watching) : undefined
   const gone = !!watching && !!tasks && (!task || !!task.completed_at)
   useEffect(() => {
-    // Completed on the Focus screen in Flowtime, waiting on the picker: the screen ends it (focus-phone-flowtime D2).
-    if (!gone || !watching || !tasks || heldForPick(watching)) return
+    if (!gone || !watching || !tasks) return
     void completeSession(watching, nextFocusTask(focusIds, tasks, watching), prefs, now, true)
   }, [gone]) // eslint-disable-line react-hooks/exhaustive-deps -- once when the task goes, with the values of that moment
 }
