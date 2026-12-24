@@ -71,7 +71,7 @@ export function useTodayView(now: number): LiveToday {
   const view = useMemo(() => (!ready && !locked ? null : todayView({
     title: t('Today'),
     subtitle: [lead.text, lead.tracked].filter(Boolean).join(' · '),
-    groups, today, zone: m.zone, dateTime: m.dt.resolved, projectMap: m.projectMap, labelMap: m.labelMap, progress: m.progress, hidden: m.display?.hidden, deadlineDates,
+    groups, today, zone: m.zone, dateTime: m.dt.resolved, projectMap: m.projectMap, labelMap: m.labelMap, progress: m.progress, hidden: m.display?.hidden, deadlineDates, focus: (task) => taskOn(task, 'focus') && !m.isReadOnly(task),
     collapsedGroups,
     reorderable: (g: ListGroup) => g.key !== 'done' && (byProject ? isTodayProjectGroup(g) : !!g.daySlot),
     glance: m.tilesShown ? glanceOf(listed, m.allTasks, late, today, now) : null, now,
@@ -83,7 +83,7 @@ export function useTodayView(now: number): LiveToday {
     habitsKept,
     ...(closed && review ? { closedAt: formatInstant(review.closed_at, 'time') } : {}),
     locked,
-  })), [ready, locked, m, lead, events, groups, today, collapsedGroups, byProject, listed, late, now, briefing, habits, habitsKept, closed, review, agenda.toggle, deadlineDates])
+  })), [ready, locked, m, lead, events, groups, today, collapsedGroups, byProject, listed, late, now, briefing, habits, habitsKept, closed, review, agenda.toggle, deadlineDates, taskOn])
   const dayOrder = useMemo(() => dayOrderRows(groups).map((r) => r.task), [groups])
   const { toggleCollapsed } = m
   const fold = useCallback((section: string, open: boolean): boolean => {

@@ -40,6 +40,8 @@ export interface RowInput {
   subProjectsOf?: string
   /** The label whose list this is: its rows leave its name out. */
   omitLabel?: string
+  /** Focus is on for the task's workspace and the person may edit the task (focus-phone-flowtime D1): its row menu offers Start focus. */
+  focus?: (task: Task) => boolean
   /** The list nests subtasks foldably (the list model's tree): a parent row carries its fold (native-lists-polish D2). */
   folds?: boolean
 }
@@ -75,7 +77,7 @@ export const hueHex = (color: string | null | undefined): string | undefined => 
 }
 
 /** The hold menu's and the swipes' actions (native-today-android D3): `complete` swipes right, `schedule` left. */
-export function rowActions(task: Task): ShellRowAction[] {
+export function rowActions(task: Task, focus = false): ShellRowAction[] {
   const id = task.id, done = !!task.completed_at
   const actions: ShellRowAction[] = [
     done
@@ -84,6 +86,8 @@ export function rowActions(task: Task): ShellRowAction[] {
   ]
   if (done) return [...actions, { id: 'delete', label: t('Move to Trash'), icon: 'trash', destructive: true, task: intent('delete', [id]) }]
   actions.push({ id: 'schedule', label: t('Schedule…'), icon: 'calendar-days', task: intent('sheet', [id], { sheet: 'date' }) })
+  // Start focus from the hold menu (focus-phone-flowtime D1): after the swipes' two, so they keep their places.
+  if (focus) actions.push({ id: 'focus', label: t('Start focus'), icon: 'clock', task: intent('focus', [id]) })
   for (const p of [1, 2, 3, 4] as const) {
     if (p !== task.priority) actions.push({ id: `priority:${p}`, label: priorityName(p), icon: 'flag', task: intent('priority', [id], { priority: p }) })
   }
@@ -110,7 +114,7 @@ export function rowView(r: ListRow, input: RowInput): ShellRowView {
   const title = shownTitle(task)
   const a11y = [title, ...facts.map((f) => f.label ?? f.text), priority < 4 ? priorityName(priority) : '', task.completed_at ? t('Completed') : ''].filter(Boolean).join(', ')
   return {
-    id: task.id, title, done: !!task.completed_at, priority, facts: shellFacts, actions: input.readOnly ? [] : rowActions(task),
+    id: task.id, title, done: !!task.completed_at, priority, facts: shellFacts, actions: input.readOnly ? [] : rowActions(task, input.focus?.(task) ?? false),
     route: routePath({ view: 'task', id: task.id }), a11y,
     ...(r.depth ? { depth: r.depth } : {}), ...(r.contextual ? { contextual: true } : {}),
     ...(input.folds && r.hasChildren ? { fold: { open: !r.collapsed, collapse: t('Collapse subtasks'), expand: t('Expand subtasks') } } : {}),

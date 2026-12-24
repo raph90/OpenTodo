@@ -7,6 +7,7 @@ import type { ShellListView } from '../../generated/bridge'
 import { act } from '../actionError'
 import { briefingHead } from '../Briefing'
 import { useDeadlineDates } from '../../lib/deadlineDates'
+import { useTaskFeature } from '../../lib/allWorkspaces'
 import { useEncryption } from '../../lib/e2ee'
 import { formatInstant } from '../../lib/dates'
 import { percentOf, projectProgressOf, shareOf, showsProgress } from '../../lib/progress'
@@ -55,6 +56,7 @@ export function useListView(path: string): LiveList {
   const route = known ?? INBOX
   const list = route.view as NativeList
   const deadlineDates = useDeadlineDates()
+  const taskOn = useTaskFeature()
   const m = useListModel(route, userId)
   const enc = useEncryption()
   const locked = enc.enabled && !enc.unlocked
@@ -105,7 +107,7 @@ export function useListView(path: string): LiveList {
     return listView({
       list, route: path, title,
       subtitle: list === 'inbox' && inboxCount > 0 ? t('{n} to sort', { n: inboxCount }) : list === 'label' ? String(m.rows.length) : projectMeta || (briefing ? briefingHead(briefing) : undefined),
-      groups, today: m.today, zone: m.zone, dateTime: m.dt.resolved, projectMap: m.projectMap, labelMap: m.labelMap, progress: m.progress, hidden: m.display?.hidden, deadlineDates,
+      groups, today: m.today, zone: m.zone, dateTime: m.dt.resolved, projectMap: m.projectMap, labelMap: m.labelMap, progress: m.progress, hidden: m.display?.hidden, deadlineDates, focus: (task) => taskOn(task, 'focus') && !m.isReadOnly(task),
       readOnly: m.projectReadOnly,
       folds: m.treeView,
       sectionAdd: m.sectionsEditable,
@@ -130,7 +132,7 @@ export function useListView(path: string): LiveList {
       ...(quiet ? { empty: filtered ? t('No task matches this filter.') : emptyTitle(list) } : {}),
       locked,
     })
-  }, [known, list, project, m, locked, path, inboxCount, groups, upcomingCal.hasEvents, foldCtx, eventsFor, routines, briefing, projectMeta, upcoming, cal.toggle, deadlineDates])
+  }, [known, list, project, m, locked, path, inboxCount, groups, upcomingCal.hasEvents, foldCtx, eventsFor, routines, briefing, projectMeta, upcoming, cal.toggle, deadlineDates, taskOn])
 
   const fold = useCallback((section: string, open: boolean): boolean => {
     if (section === COMPLETED_SECTION && m.projectId) {

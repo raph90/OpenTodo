@@ -1,0 +1,1 @@
+- On a phone, a task's long-press menu offers Start focus, opening Focus on that task.

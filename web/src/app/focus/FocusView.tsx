@@ -15,8 +15,8 @@ import { useLiveTasks } from '../../lib/liveTasks'
 import { FOCUS_MODES, setFocusPref, useFocusPrefs } from '../../lib/focus/prefs'
 import { focusTarget, nextFocusTask } from '../../lib/focus/select'
 import { breakSession, canExtend, completeSession, EXTEND_MINUTES, extendSession, leaveSession, pauseSession, resumeSession, stopSession } from '../../lib/focus/session'
-import { useFocusState } from '../../lib/focus/state'
-import { announcementAt, inRun, isRunning, type FocusState } from '../../lib/focus/timer'
+import { readFocus, useFocusState } from '../../lib/focus/state'
+import { announcementAt, carriesOn, inRun, isRunning, type FocusState } from '../../lib/focus/timer'
 import { openHelp } from '../../lib/helpRequest'
 import { keysOf } from '../../lib/shortcuts'
 import type { Task } from '../../lib/types'
@@ -165,6 +165,11 @@ export function FocusView({ id }: { id?: string }) {
   const running = inRun(session)
   const mode = running ? session!.mode : prefs.mode
   const [picker, setPicker] = useState(false)
+  // The Flowtime task whose Complete waits on the picker (focus-phone-flowtime D2): a ref, so a pick and the
+  // picker's close that follows it cannot both finish it.
+  const holding = useRef<string | null>(null)
+  const prefsNow = useRef(prefs)
+  prefsNow.current = prefs
   const [askLength, setAskLength] = useState(false)
   const [sessions, setSessions] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -194,6 +199,12 @@ export function FocusView({ id }: { id?: string }) {
   const complete = async () => {
     if (!task) return
     const after = nextFocusTask(focusIds, list, task.id)
+    // Flowtime keeps counting after the last task of today's focus: the picker chooses the next.
+    if (!after && carriesOn(session)) {
+      holding.current = task.id
+      setPicker(true)
+      return
+    }
     await completeSession(task.id, after, prefs)
     await completeWithUndo(task.id, true)
     if (id) navigate({ view: 'focus', ...(after ? { id: after } : {}) }, { replace: true })
@@ -205,8 +216,29 @@ export function FocusView({ id }: { id?: string }) {
     await leaveSession(after, prefs)
     navigate({ view: 'focus', id: after })
   }
+  // The held Complete, once the picker is done: a chosen task takes the session on, else the session ends with
+  // the done state; then the task is completed. Only while the session is still on that task (another device may
+  // have moved it): otherwise the task is completed and the session left alone.
+  const finishHeld = async (next: Task | null) => {
+    const id = holding.current
+    if (!id) return false
+    holding.current = null
+    const mine = (await readFocus())?.taskId === id
+    if (mine && next) await leaveSession(next.id, prefsNow.current)
+    else if (mine) await completeSession(id, null, prefsNow.current)
+    await completeWithUndo(id, true)
+    if (next) navigate({ view: 'focus', id: next.id })
+    return true
+  }
+  // Leaving the screen with the picker open finishes it as closing the picker would (on unmount; it reads refs).
+  useEffect(() => () => { void finishHeld(null) }, [])
+  const closePicker = async () => {
+    setPicker(false)
+    await finishHeld(null)
+  }
   const pick = async (x: Task) => {
     setPicker(false)
+    if (await finishHeld(x)) return
     if (x.id !== task?.id) await leaveSession(x.id, prefs)
     navigate({ view: 'focus', id: x.id })
   }
@@ -284,7 +316,7 @@ export function FocusView({ id }: { id?: string }) {
           {!task.completed_at && <FocusDetails task={task} subtasks={subtasks} />}
         </FocusStage>
       )}
-      {picker && <TaskPickerDialog tasks={list} onPick={(x) => act(pick(x))} onClose={() => setPicker(false)} />}
+      {picker && <TaskPickerDialog tasks={list} onPick={(x) => act(pick(x))} onClose={() => act(closePicker())} />}
       {askLength && task && <LengthDialog initial={state?.lengthMinutes ?? 25} presets={prefs.presets} onStart={(m) => begin(m)} onClose={() => setAskLength(false)} />}
       {sessions && <PanelBoundary><Suspense fallback={null}><FocusSessions onClose={() => setSessions(false)} /></Suspense></PanelBoundary>}
     </PageBody>

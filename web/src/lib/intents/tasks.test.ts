@@ -21,7 +21,9 @@ const ctx = (order: readonly Task[] = []): IntentContext => ({
   fold: (...a) => { folds.push(a); return a[1] !== 'gone' },
   foldRow: (...a) => void rowFolds.push(a),
   layout: (...a) => { layouts.push(a); return a[1] !== 'gone' },
+  startFocus: async (id) => void focused.push(id),
 })
+const focused: string[] = []
 const rowFolds: unknown[][] = []
 const layouts: unknown[][] = []
 const folds: unknown[][] = []
@@ -38,6 +40,7 @@ beforeEach(async () => {
   folds.length = 0
   rowFolds.length = 0
   layouts.length = 0
+  focused.length = 0
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -149,6 +152,22 @@ describe('the task intent', () => {
     expect(layouts).toEqual([['/project/p1', 'board']])
     expect(await runTaskIntent({ action: 'layout', ids: [], layout: 'gone', route: '/project/p1' }, ctx())).toMatchObject({ error: 'invalid' })
     expect(await runTaskIntent({ action: 'layout', ids: [] }, ctx())).toMatchObject({ error: 'invalid' })
+  })
+
+  it('starts focus on one open task, and refuses two, a completed or a gone task (focus-phone-flowtime D1)', async () => {
+    const a = await createTask({ title: 'Write the report' })
+    const b = await createTask({ title: 'Email Anna' })
+    await refresh()
+    expect(await runTaskIntent({ action: 'focus', ids: [a] }, ctx())).toEqual({ status: 'applied' })
+    expect(focused).toEqual([a])
+    expect(await runTaskIntent({ action: 'focus', ids: [a, b] }, ctx())).toMatchObject({ error: 'invalid' })
+    expect(await runTaskIntent({ action: 'focus', ids: ['gone'] }, ctx())).toEqual({ error: 'not-found' })
+    // One open task and a gone one is still two: refused, not reduced to one.
+    expect(await runTaskIntent({ action: 'focus', ids: [a, 'gone'] }, ctx())).toMatchObject({ error: 'invalid' })
+    await runTaskIntent({ action: 'complete', ids: [b] }, ctx())
+    await refresh()
+    expect(await runTaskIntent({ action: 'focus', ids: [b] }, ctx())).toMatchObject({ error: 'invalid' })
+    expect(focused).toEqual([a])
   })
 
   it('shows or hides the calendar events of Today and Upcoming (today-agenda, #2849)', async () => {

@@ -1,0 +1,1 @@
+- In Flowtime, Complete on the last task of today's focus keeps the timer counting and opens the task picker; the task is completed once you choose the next one or close the picker.
