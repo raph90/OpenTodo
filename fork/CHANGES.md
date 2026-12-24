@@ -5,7 +5,7 @@ Changes that differ from upstream OpenTodo. A fix that also went upstream is lis
 | Change | What differs | Why | Upstream |
 | --- | --- | --- | --- |
 | Task templates | Save a task and its steps, then reuse it from Templates or Quick Add with `t:` | Repeat a workflow without keeping a live task | Fork only |
-| Swipe to select | A short left swipe starts selection on tasks, notes, projects and activities. A longer swipe still schedules tasks | Select rows one-handed | Fork only |
+| Swipe to select | A short right swipe starts selection on tasks, notes, projects and activities. Swipe farther right to complete a task or left to schedule it | Select rows one-handed | Fork only |
 | Fly.io deploy (`fly.toml`, `fork/`, `fork-*.yml`) | The fork deploys itself; every hour it merges a new upstream release and its tag, and merges that pull request once every check passes | Self-hosting the fork, always on upstream's latest release | Fork only |
 | Slot tasks sort at their slot's start | Today and Upcoming order a slotted task by its slot's start (OpenSpec `slot-list-order`) | Rows showed 13:30 above 08:00 | Issue #2608; pull request not yet opened |
 | No strip under the status bar in the iPhone app | `data-native-shell` on `<html>`, the backdrop transparent there (OpenSpec `native-shell-edges` D1) | A visible seam under the clock | Plan in draft #2584 |

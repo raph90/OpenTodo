@@ -15,7 +15,7 @@ Choose **Save as template** from a task’s menu. Find **Task templates** in the
 
 Click to select, then click the title or press <kbd>F2</kbd> to edit. <kbd>Enter</kbd>, double-click or [Open details](settings-app.md#tasks) opens the task.
 
-On touch, tap to open. Swipe left to select, further to schedule. Tap more rows to select them. The menu offers **Edit**.
+On touch, tap to open. Swipe right to select, further to complete. Swipe left to schedule. Tap more rows to select them. The menu offers **Edit**.
 
 ## Moving around
 

@@ -27,7 +27,7 @@ describe('the gesture table', () => {
     expect(releaseOf(dx, v)).toBe(out)
   })
 
-  it.each([[-47, 0, null], [-48, 0, 'select'], [-60, 0, 'select'], [-95, -2, 'select'], [-100, 0, 'left'], [-96, 0, 'left'], [80, 2, 'right']] as const)(
+  it.each([[47, 0, null], [48, 0, 'select'], [60, 0, 'select'], [95, 2, 'select'], [100, 0, 'right'], [96, 0, 'right'], [-80, -2, null], [-96, 0, 'left']] as const)(
     'release with selection: dx %i at %s px/ms → %s', (dx, v, out) => {
       expect(releaseOf(dx, v, true)).toBe(out)
     },
@@ -48,6 +48,23 @@ describe('beginSwipe', () => {
     beginSwipe(down, { onLock: (d) => calls.lock.push(d), onMove: (o) => calls.moves.push(o), onEnd: (f) => calls.end.push(f), ...extra })
     return calls
   }
+
+  it('mirrors selection and scheduling in right-to-left layouts', () => {
+    const root = document.documentElement
+    const original = root.getAttribute('dir')
+    root.setAttribute('dir', 'rtl')
+    try {
+      const short = track({ selectOnRight: true })
+      move(40); up(40)
+      expect(short.end).toEqual(['select'])
+      const long = track({ selectOnRight: true })
+      move(210); up(210)
+      expect(long.end).toEqual(['left'])
+    } finally {
+      if (original === null) root.removeAttribute('dir')
+      else root.setAttribute('dir', original)
+    }
+  })
 
   it('a slow pull past 96 px commits right; the row stops at 120 px', () => {
     let now = 0

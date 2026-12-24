@@ -4,7 +4,7 @@ import { beginSwipe, SWIPE } from './rowSwipe'
 import { inlineDelta } from '../lib/direction'
 import { tick } from './motion'
 
-/** Notes, projects and activities have one left action, even at full travel. */
+/** Notes, projects and activities have one right action, even at full travel. */
 export function swipeSelection(selection?: { shown: boolean; onTick: (range: boolean) => void }) {
   if (!selection || selection.shown) return
   return {
@@ -14,19 +14,19 @@ export function swipeSelection(selection?: { shown: boolean; onTick: (range: boo
       const row = e.currentTarget
       let armed = false
       beginSwipe(e, {
-        selectOnLeft: true,
+        selectOnRight: true,
         onLock() {},
         onMove(dx) {
-          const ready = dx <= -SWIPE.select
+          const ready = dx >= SWIPE.select
           if (ready && !armed) tick()
           armed = ready
-          row.style.translate = inlineDelta(Math.max(-SWIPE.select, Math.min(dx, 0)), row) + 'px'
+          row.style.translate = inlineDelta(Math.min(SWIPE.select, Math.max(dx, 0)), row) + 'px'
           row.toggleAttribute('data-swipe-select', ready)
         },
         onEnd(action) {
           row.style.translate = ''
           row.removeAttribute('data-swipe-select')
-          if (action === 'select' || action === 'left') selection.onTick(false)
+          if (action === 'select' || action === 'right') selection.onTick(false)
         },
       })
     },

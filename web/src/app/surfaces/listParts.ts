@@ -77,7 +77,7 @@ export const hueHex = (color: string | null | undefined): string | undefined => 
   return HUES.find((h) => h.name === name)?.hex
 }
 
-/** The hold menu's and the swipes' actions (native-today-android D3): `complete` swipes right, `select` a short left, `schedule` a long left. */
+/** The hold menu's and the swipes' actions (native-today-android D3): `complete` swipes right, `select` a short right, `schedule` a long left. */
 export function rowActions(task: Task, focus = false): ShellRowAction[] {
   const id = task.id, done = !!task.completed_at
   const actions: ShellRowAction[] = [

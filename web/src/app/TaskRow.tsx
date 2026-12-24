@@ -914,7 +914,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   const rowRef = useRowHeight(departing)
   // In a long list's block (incremental-list-updates D5) the lists around the row are presentational: it says it is an item.
   const inBlock = use(RowBlockContext)
-  // Swipe right completes, left schedules, on touch rows the user may edit (phone-v2 D3).
+  // Swipe right selects or completes, left schedules, on touch rows the user may edit (phone-v2 D3).
   const swiping = useRowSwipe({ task, enabled: swipe && !card && !readOnly && !inline && !departing, onComplete: onToggle, onSelect: onTick ? onGripClick ?? (() => onTick(false)) : undefined, force: forceSwipe, rowEl: rowRef })
   const feedback = dragFeedback(prefersReducedMotion())
   const lift = dragging ? feedback.lift : ''

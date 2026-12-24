@@ -45,13 +45,13 @@ function pointer(type: string, x: number, y = 100, { pointerType = 'touch', poin
   return e
 }
 
-/** A finger drags the row left by `dx` px and lifts. */
-async function swipeLeft(el: HTMLElement, dx: number) {
+/** A finger drags the row right by `dx` px and lifts. */
+async function swipeRight(el: HTMLElement, dx: number) {
   await act(async () => {
-    el.dispatchEvent(pointer('pointerdown', 300))
-    for (let x = 300; x >= 300 - dx; x -= 8) window.dispatchEvent(pointer('pointermove', x))
-    window.dispatchEvent(pointer('pointermove', 300 - dx))
-    window.dispatchEvent(pointer('pointerup', 300 - dx))
+    el.dispatchEvent(pointer('pointerdown', 100))
+    for (let x = 100; x <= 100 + dx; x += 8) window.dispatchEvent(pointer('pointermove', x))
+    window.dispatchEvent(pointer('pointermove', 100 + dx))
+    window.dispatchEvent(pointer('pointerup', 100 + dx))
   })
 }
 
@@ -148,7 +148,7 @@ describe('touch title editing', () => {
 
   it('a short swipe selects the subtask alone', async () => {
     const { a, sub, r } = await list()
-    await swipeLeft(row(sub), 70)
+    await swipeRight(row(sub), 70)
     await waitFor(() => row(sub).hasAttribute('data-ticked'))
     expect(row(a).hasAttribute('data-ticked')).toBe(false)
     expect(editor()).toBeNull()

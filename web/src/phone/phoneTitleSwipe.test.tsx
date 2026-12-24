@@ -38,10 +38,10 @@ function pointer(type: string, clientX: number) {
   return new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 7, isPrimary: true, button: 0, clientX, clientY: 100 })
 }
 
-async function swipeLeft(row: HTMLElement, travel: number) {
-  await act(async () => row.dispatchEvent(pointer('pointerdown', 300)))
-  await act(async () => window.dispatchEvent(pointer('pointermove', 280)))
-  await act(async () => window.dispatchEvent(pointer('pointermove', 300 - travel)))
+async function swipeRight(row: HTMLElement, travel: number) {
+  await act(async () => row.dispatchEvent(pointer('pointerdown', 150)))
+  await act(async () => window.dispatchEvent(pointer('pointermove', 170)))
+  await act(async () => window.dispatchEvent(pointer('pointermove', 150 + travel)))
 }
 
 it.each(['today', 'project'] as const)('selects the task on a short swipe in the phone %s list', async (view) => {
@@ -52,8 +52,8 @@ it.each(['today', 'project'] as const)('selects the task on a short swipe in the
   const row = () => document.querySelector<HTMLElement>(`[data-phone-row="${id}"]`)!
   try {
     await waitFor(() => !!row(), 'phone row')
-    await swipeLeft(row(), 72)
-    await act(async () => window.dispatchEvent(pointer('pointerup', 228)))
+    await swipeRight(row(), 72)
+    await act(async () => window.dispatchEvent(pointer('pointerup', 222)))
     await waitFor(() => !!document.querySelector('[data-selection-bar]'), 'selection bar')
     expect(row().querySelector('[data-inline-title]')).toBeNull()
     expect(document.querySelector('[data-testid="phone-date-sheet"]')).toBeNull()
@@ -62,25 +62,27 @@ it.each(['today', 'project'] as const)('selects the task on a short swipe in the
   }
 })
 
-it('switches the revealed action at full travel and opens the phone date sheet', async () => {
+it('switches from Select to Complete and reverses to Schedule when pulled left', async () => {
   const id = await createTask({ title: 'Order the tiles' })
   navigate({ view: 'inbox' })
   const app = await render(<Shell user={user} onLogout={() => {}} />)
   const row = () => document.querySelector<HTMLElement>(`[data-phone-row="${id}"]`)!
-  const edge = () => row().querySelector('[data-swipe-edge="left"]')
+  const edge = () => row().querySelector('[data-swipe-edge]')
   try {
     await waitFor(() => !!row(), 'phone row')
-    await swipeLeft(row(), 72)
+    await swipeRight(row(), 72)
     expect(edge()?.textContent).toContain('Select')
     expect(edge()?.hasAttribute('data-full-swipe')).toBe(false)
-    await act(async () => window.dispatchEvent(pointer('pointermove', 192)))
-    expect(edge()?.textContent).toContain('Schedule')
+    await act(async () => window.dispatchEvent(pointer('pointermove', 258)))
+    expect(edge()?.textContent).toContain('Complete')
     expect(edge()?.hasAttribute('data-full-swipe')).toBe(true)
-    await act(async () => window.dispatchEvent(pointer('pointerup', 192)))
+    await act(async () => window.dispatchEvent(pointer('pointermove', 42)))
+    expect(edge()?.textContent).toContain('Schedule')
+    await act(async () => window.dispatchEvent(pointer('pointerup', 42)))
     await waitFor(() => !!document.querySelector('[data-testid="phone-date-sheet"]'), 'phone date sheet')
     expect(row().querySelector('[data-inline-title]')).toBeNull()
   } finally {
-    await act(async () => window.dispatchEvent(pointer('pointercancel', 192)))
+    await act(async () => window.dispatchEvent(pointer('pointercancel', 42)))
     await app.unmount()
   }
 })

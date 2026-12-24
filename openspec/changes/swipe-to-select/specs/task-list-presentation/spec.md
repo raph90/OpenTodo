@@ -5,7 +5,7 @@ In the list layout of the Inbox, Today, Upcoming, Anytime, Someday, Completed, A
 
 The existing single-row actions menu SHALL offer **Edit** in those lists for one writable task or subtask. On touch, the menu is reachable with the existing hold gesture and through More actions where available. The action SHALL select the row and focus the title field in the same row without opening the task. The compact touch editor SHALL provide visible and accessible **Save** and **Cancel** controls. It uses the existing title operation, leaves the checkbox and nesting controls in place and restores focus to the list after saving or cancelling. The bulk menu and viewers SHALL have no Edit action.
 
-On a phone, Edit in the menu SHALL open the compact title editor. A short left swipe SHALL select and a full left swipe SHALL open Schedule.
+On a phone, Edit in the menu SHALL open the compact title editor. A short right swipe SHALL select and a full left swipe SHALL open Schedule.
 
 #### Scenario: Fix a typo in place
 - **WHEN** "Renew pasport" is the selected row and the user clicks inside its title between "pas" and "port", types `s` and presses Enter
@@ -41,8 +41,8 @@ On a phone, Edit in the menu SHALL open the compact title editor. A short left s
 
 #### Scenario: Short and full left swipes on a phone
 - **WHEN** the user swipes a writable row 60 px left
-- **THEN** the row is selected and the bulk bar appears
-- **WHEN** the person exits selection and swipes a row 100 px left
+- **THEN** the row settles without selecting or editing
+- **WHEN** the person swipes a row 100 px left
 - **THEN** Schedule opens without selecting or editing the row
 
 #### Scenario: Cancel a title edit on touch
@@ -90,35 +90,35 @@ On a phone, Edit in the menu SHALL open the compact title editor. A short left s
 - **THEN** the task moves and the panel does not open
 
 ### Requirement: Swipe actions on rows
-On a touch screen a swipe right SHALL complete a task or reopen it in Completed. A swipe left on a selectable task or subtask SHALL show Select and, on release from 48 px up to but excluding 96 px, tick that row once, enter Select mode and show the bulk bar. At 96 px or more the action SHALL change to Schedule and release SHALL open the sheet without selecting. Below 48 px left pulls SHALL cancel. A subsequent tap on another eligible row SHALL toggle it. Selection SHALL work offline without writing, syncing or recording Undo. The gesture SHALL mirror in right-to-left layouts. Lock after 12 px horizontal movement with less than 8 px vertical travel. Translate up to 120 px with a tinted icon and action word. For right swipes reveal at 64 px and commit at 96 px or faster than 0.5 px/ms past 64 px. Return within the UI duration on cancellation. Keep completion feedback and Undo. Provide menu alternatives for Complete, Select and Schedule. Disable row swipes while selecting, editing, read-only, on fine pointers, in Trash, on cards and calendar blocks. Preserve hold and drag. On first use per device peek the first eligible row 40 px right and back unless reduced motion is enabled and explain both actions in a toast.
+On a touch screen a full left swipe of at least 96 px SHALL open Schedule. A swipe right on a selectable task or subtask SHALL show Select and, on release from 48 px up to but excluding 96 px, tick that row once, enter Select mode and show the bulk bar. At 96 px or more the action SHALL change to Complete or Reopen and release SHALL apply it without selecting. Below 48 px right pulls SHALL cancel. A subsequent tap on another eligible row SHALL toggle it. Selection SHALL work offline without writing, syncing or recording Undo. The gesture SHALL mirror in right-to-left layouts. Lock after 12 px horizontal movement with less than 8 px vertical travel. Translate up to 120 px with a tinted icon and action word. On selectable rows a fast flick SHALL respect the same distance thresholds. Return within the UI duration on cancellation. Keep completion feedback and Undo. Provide menu alternatives for Complete, Select and Schedule. Disable row swipes while selecting, editing, read-only, on fine pointers, in Trash, on cards and calendar blocks. Preserve hold and drag. On first use per device peek the first eligible row 40 px right and back unless reduced motion is enabled and explain both actions in a toast.
 
 #### Scenario: Swipe right completes
 - **WHEN** the user drags a Today row 100 px to the right and lifts the finger
 - **THEN** the task is completed with the completion feedback, the Undo toast appears, and the counts update
 
 #### Scenario: Short pull cancels
-- **WHEN** the user drags a row 50 px to the right and lets go
+- **WHEN** the user drags a row 47 px to the right and lets go
 - **THEN** the row returns to its place and nothing changes
 
 #### Scenario: Flick commits
 - **WHEN** the user flicks a row to the right, releasing at 70 px after a fast move
-- **THEN** the task is completed as with a full pull
+- **THEN** the task is selected and remains open
 
 #### Scenario: Swipe left schedules
 - **WHEN** a person swipes 100 px left and chooses Tomorrow
 - **THEN** the date changes to tomorrow, Undo appears and the row remains unselected
 
-#### Scenario: Swipe left selects offline
-- **WHEN** a person swipes a subtask 60 px left offline and taps a second task
+#### Scenario: Swipe right selects offline
+- **WHEN** a person swipes a subtask 60 px right offline and taps a second task
 - **THEN** both are ticked, the bar shows two and neither task is opened or changed
 
-#### Scenario: Cancel a left swipe
+#### Scenario: Cancel a right swipe
 - **WHEN** a person returns to 30 px before release or receives pointer cancellation
 - **THEN** the row settles without entering selection
 
 #### Scenario: Select from the subtask checklist
-- **WHEN** a person swipes left on an open subtask in task details
-- **THEN** a short swipe starts selection within the checklist, another tap toggles another subtask and a long swipe outside selection opens Schedule
+- **WHEN** a person swipes right on an open subtask in task details
+- **THEN** a short swipe starts selection within the checklist, another tap toggles another subtask and a long left swipe outside selection opens Schedule
 
 #### Scenario: Vertical scroll is never a swipe
 - **WHEN** the user drags a finger 30 px down and 10 px sideways over a row
@@ -137,7 +137,7 @@ On a touch screen a swipe right SHALL complete a task or reopen it in Completed.
 - **THEN** the row does not move and the task stays open
 
 #### Scenario: Offline swipe
-- **WHEN** the device is offline and the user swipes a row right
+- **WHEN** the device is offline and the user swipes a row 100 px right
 - **THEN** the task is completed at once, the op is queued, and other devices converge on the completed state after sync
 
 #### Scenario: The cue runs once

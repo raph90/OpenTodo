@@ -1,19 +1,19 @@
 ## ADDED Requirements
 
 ### Requirement: Swipe to select across mobile lists
-Every mobile list with multi-select SHALL let a user swipe a selectable row left at least 48 px to tick it and enter multi-select on release. At 96 px or more Schedule takes precedence where supported. The final distance determines the action. Selection SHALL work offline, remain local and produce no write or Undo entry. Further taps SHALL toggle rows until selection ends.
+Every mobile list with multi-select SHALL let a user swipe a selectable row right at least 48 px to tick it and enter multi-select on release. At 96 px or more Complete or Reopen takes precedence where supported. The final distance determines the action. Selection SHALL work offline, remain local and produce no write or Undo entry. Further taps SHALL toggle rows until selection ends.
 
 #### Scenario: Notes and projects
-- **WHEN** a person swipes a writable standalone note in Stream or List, or a phone project card or project row, left 60 px then taps a second row
+- **WHEN** a person swipes a writable standalone note in Stream or List, or a phone project card or project row, right 60 px then taps a second row
 - **THEN** both rows are selected in that list and neither opens
 
 #### Scenario: Activities
-- **WHEN** a person swipes an activity left 100 px
+- **WHEN** a person swipes an activity right 100 px
 - **THEN** the activity is selected, bulk actions are available and nothing is logged
 
 #### Scenario: Pull back
-- **WHEN** a person swipes a task left 110 px and returns to 80 px before releasing
-- **THEN** the task is selected without opening Schedule
+- **WHEN** a person swipes a task right 110 px and returns to 80 px before releasing
+- **THEN** the task is selected without completing it
 
 ## MODIFIED Requirements
 

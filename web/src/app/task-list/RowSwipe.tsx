@@ -34,8 +34,8 @@ function place(row: HTMLElement, offset: number, animate: boolean, selectable = 
   if (edge) {
     edge.style.transition = animate ? `width ${SWIPE.returnMs}ms var(--ease-calm)` : ''
     edge.style.width = `${Math.abs(offset)}px`
-    edge.toggleAttribute('data-revealed', selectable && offset < 0 ? offset <= -SWIPE.select : revealed(offset))
-    edge.toggleAttribute('data-full-swipe', offset <= -SWIPE.commit)
+    edge.toggleAttribute('data-revealed', selectable && offset > 0 ? offset >= SWIPE.select : revealed(offset))
+    edge.toggleAttribute('data-full-swipe', offset >= SWIPE.commit)
   }
 }
 
@@ -47,8 +47,8 @@ export interface RowSwipe {
 }
 
 /**
- * Swipe right completes (or reopens). On eligible phone rows, a short left swipe
- * selects the row on release and a full left swipe opens Schedule.
+ * Swipe left schedules. On eligible phone rows, a short right swipe
+ * selects the row on release and a full right swipe completes or reopens.
  * `enabled` is false on a fine pointer, read-only rows, while anything is ticked, in
  * the Trash, on cards and while the inline editor is open (design D3).
  */
@@ -80,7 +80,7 @@ export function useRowSwipe({ task, enabled, onComplete, onSelect, onSchedule, f
     if (!enabled) return
     const el = e.currentTarget
     beginSwipe(e, {
-      selectOnLeft: canSelect,
+      selectOnRight: canSelect,
       canStart: () => live.current,
       onLock: (d) => { el.style.overflow = 'hidden'; setDir(d) },
       onMove: (offset) => {
@@ -103,20 +103,20 @@ export function useRowSwipe({ task, enabled, onComplete, onSelect, onSchedule, f
     })
   }, [canSelect, enabled, onComplete, onSelect, onSchedule, task.id])
   const doneTask = !!task.completed_at
-  const selectOnLeft = dir === 'left' && canSelect
-  const edgeTone = dir === 'right' ? 'inset-s-0 bg-success-soft text-on-success-soft'
-    : selectOnLeft ? 'inset-e-0 bg-info-soft text-on-info-soft data-[full-swipe]:bg-accent-soft data-[full-swipe]:text-on-accent-soft'
+  const selectOnRight = dir === 'right' && canSelect
+  const edgeTone = selectOnRight ? 'inset-s-0 bg-info-soft text-on-info-soft data-[full-swipe]:bg-success-soft data-[full-swipe]:text-on-success-soft'
+    : dir === 'right' ? 'inset-s-0 bg-success-soft text-on-success-soft'
       : 'inset-e-0 bg-accent-soft text-on-accent-soft'
-  const fullOnly = selectOnLeft ? 'hidden group-data-[full-swipe]/edge:block' : undefined
+  const fullOnly = selectOnRight ? 'hidden group-data-[full-swipe]/edge:block' : undefined
   const layers = dir && (
     <span aria-hidden="true" {...{ [EDGE]: dir }}
       // The icon over its word, so both fit from the reveal distance (64 px) on.
       className={`group/edge pointer-events-none absolute inset-y-0 flex w-0 flex-col items-center justify-center gap-0.5 overflow-hidden px-1 text-hint font-medium ${edgeTone}`}>
-      {selectOnLeft && <Icon name="check" size="sm" className="group-data-[full-swipe]/edge:hidden" />}
+      {selectOnRight && <Icon name="list-checks" size="sm" className="group-data-[full-swipe]/edge:hidden" />}
       <Icon name={dir === 'right' ? (doneTask ? 'rotate-ccw' : 'check') : 'calendar-days'} size="sm"
         className={fullOnly} />
       <span className="whitespace-nowrap opacity-0 transition-opacity duration-(--duration-ui) group-data-revealed/edge:opacity-100">
-        {selectOnLeft && <span className="group-data-[full-swipe]/edge:hidden">{t('Select')}</span>}
+        {selectOnRight && <span className="group-data-[full-swipe]/edge:hidden">{t('Select')}</span>}
         <span className={fullOnly}>{dir === 'right' ? (doneTask ? t('Reopen') : t('Complete')) : t('Schedule')}</span>
       </span>
     </span>
@@ -238,7 +238,7 @@ export function useSwipeCue(root: React.RefObject<HTMLElement | null>, enabled: 
         const peek = inlineDelta(40, first)
         for (const c of movable(first)) c.animate?.([{ transform: 'translateX(0)' }, { transform: `translateX(${peek}px)` }, { transform: 'translateX(0)' }], { duration: 400, easing: 'ease-in-out' })
       }
-      showBulkToast(t('Swipe right to complete. Swipe left to select, further to schedule.'), null)
+      showBulkToast(t('Swipe right to select, further to complete. Swipe left to schedule.'), null)
     }
     look()
     return () => clearTimeout(timer)

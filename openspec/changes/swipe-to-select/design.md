@@ -10,13 +10,13 @@ Enter normal multi-select with the first swipe, then use normal taps and bulk ac
 
 ## Decisions
 
-- Use final left travel on release across mobile lists. From 48 CSS pixels, show Select and enter multi-select on release. At 96 px switch to Schedule on schedulable tasks and subtasks. Never select before release. On notes, activities, projects and other selectable rows without scheduling keep Select through full travel. An accidental short pull springs back. Preserve direction mirroring and the existing right thresholds. Use each list’s selection callback and swallow the synthetic click. Disable row actions while selecting.
+- Use final right travel on release across mobile lists. From 48 CSS pixels, show Select and enter multi-select on release. At 96 px switch to Complete or Reopen on tasks and subtasks. Keep Schedule on the left at 96 px. Never select before release. On notes, activities, projects and other selectable rows without completion keep Select through full travel. An accidental short pull springs back. Preserve direction mirroring and ignore velocity when a short pull can select. Use each list’s selection callback and swallow the synthetic click. Disable row actions while selecting.
 - Update the icon, word, haptic threshold, first-use hint, accessibility map and menu alternatives together. Reuse existing row and selection bar. No layout or new pattern, shortcut, chrome row, property, destination or scroll region.
 - On native lists use the engine's existing selection via a hosted list handoff where needed. Keep task semantics in the web engine. No persistent data, schema, dependency, image or material memory change.
 
 ## Risks / Trade-offs
 
-Dragging back from Schedule to Select must update the icon and action before release. Preserve horizontal table scrolling in scrollable regions. Keep scheduling and editing available from the menu. Test cancellation, direction reversal and the transition to bulk controls.
+Dragging back from Complete to Select must update the icon and action before release. Preserve horizontal table scrolling in scrollable regions. Keep scheduling and editing available from the menu. Test cancellation, direction reversal and the transition to bulk controls.
 
 ## Migration Plan
 

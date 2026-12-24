@@ -1,14 +1,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: Native Today on Android
-Android native Today SHALL match phone Today (`phone-ui` "Today at a glance", "A calm Today on a phone", "A quieter Today and Upcoming on a phone" and "Phone details that say a thing once"): the tiles, the Earlier group with its Reschedule action, the day's groups, today's events, Done today when it is shown, and the empty state, in the same order and with the same words. A row SHALL complete with a tap on its circle or a swipe to the right, SHALL select on short and schedule on long left swipes, SHALL show its actions in a menu on a hold, SHALL be reordered by a drag where the phone allows it, and SHALL open the task's page on a tap. Every change SHALL be an intent the web app applies through its own operations with Undo, as the phone's actions are. Offline, the changes are stored as operations and synced with the next sync, and they converge through the op log like the phone's.
+Android native Today SHALL match phone Today (`phone-ui` "Today at a glance", "A calm Today on a phone", "A quieter Today and Upcoming on a phone" and "Phone details that say a thing once"): the tiles, the Earlier group with its Reschedule action, the day's groups, today's events, Done today when it is shown, and the empty state, in the same order and with the same words. A row SHALL complete with a tap on its circle or a long swipe to the right, SHALL select on short right swipes and schedule on long left swipes, SHALL show its actions in a menu on a hold, SHALL be reordered by a drag where the phone allows it, and SHALL open the task's page on a tap. Every change SHALL be an intent the web app applies through its own operations with Undo, as the phone's actions are. Offline, the changes are stored as operations and synced with the next sync, and they converge through the op log like the phone's.
 
 #### Scenario: Select offline
-- **WHEN** a person swipes a short distance left on an eligible native task offline and taps a second row
+- **WHEN** a person swipes a short distance right on an eligible native task offline and taps a second row
 - **THEN** both are selected without a write or sync
 
 #### Scenario: Complete by swipe
-- **WHEN** the person swipes "Water the plants" to the right in the native Today
+- **WHEN** the person swipes "Water the plants" 100 px to the right in the native Today
 - **THEN** the circle fills, the row leaves, a message offers Undo, and the laptop shows the task completed after the next sync
 
 #### Scenario: Reschedule the late tasks
@@ -28,10 +28,10 @@ Android native Today SHALL match phone Today (`phone-ui` "Today at a glance", "A
 - **THEN** the task's page opens as a page of the app, and Back returns to the native Today at the same scroll position
 
 ### Requirement: Native lists on Android
-Android native Inbox, Upcoming, project List and label screens SHALL match phone lists, in the same order and with the same words: the groups and sections with their headings and counts, the rows with their details, the empty state, Upcoming's week of days under its title (drawn as the phone draws it: fixed circles that stay pinned under the header), each Upcoming day's events, a project's colour, sections, folds and completed tasks, and a label's colour. Rows SHALL behave as in the native Today: complete with a tap on the circle or a swipe right, select on short and schedule on long left swipes, the row's actions on a hold (Move to project among them), the task's page on a tap, and Undo; reordering these lists stays in the web list. Folding a section SHALL be stored where the web list stores it. Every change SHALL be an intent the web app applies through its own operations, offline included. Lists in other layouts and the other lists stay web pages inside the native frame.
+Android native Inbox, Upcoming, project List and label screens SHALL match phone lists, in the same order and with the same words: the groups and sections with their headings and counts, the rows with their details, the empty state, Upcoming's week of days under its title (drawn as the phone draws it: fixed circles that stay pinned under the header), each Upcoming day's events, a project's colour, sections, folds and completed tasks, and a label's colour. Rows SHALL behave as in the native Today: complete with a tap on the circle or a long swipe right, select on short right swipes and schedule on long left swipes, the row's actions on a hold (Move to project among them), the task's page on a tap, and Undo; reordering these lists stays in the web list. Folding a section SHALL be stored where the web list stores it. Every change SHALL be an intent the web app applies through its own operations, offline included. Lists in other layouts and the other lists stay web pages inside the native frame.
 
 #### Scenario: Complete in the Inbox
-- **WHEN** the person swipes a task to the right in the native Inbox
+- **WHEN** the person swipes a task 100 px to the right in the native Inbox
 - **THEN** the row leaves, a message offers Undo, and the laptop shows the task completed after the next sync
 
 #### Scenario: Upcoming's week

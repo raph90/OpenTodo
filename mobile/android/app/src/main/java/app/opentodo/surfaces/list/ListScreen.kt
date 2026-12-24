@@ -256,7 +256,7 @@ internal fun rowModel(row: ShellRowView): RowModel = RowModel(
 )
 
 /**
- * A row that swipes (phone-ui row swipes): right completes, left selects or schedules, each past the reveal
+ * A row that swipes (phone-ui row swipes): right selects or completes, left schedules, each past the reveal
  * distance; a hold opens its menu. Under reduced motion it does not follow the finger, and the
  * release still acts, and the same actions stay in the menu and the screen reader's actions.
  */
@@ -288,8 +288,8 @@ private fun SwipeRow(
     val right = row.actions.firstOrNull { it.id == "complete" }
     val select = row.actions.firstOrNull { it.id == "select" }
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    val shortLeft = with(density) { 48.dp.toPx() }
-    val fullLeft = with(density) { 96.dp.toPx() }
+    val shortRight = with(density) { 48.dp.toPx() }
+    val fullSwipe = with(density) { 96.dp.toPx() }
     val left = row.actions.firstOrNull { it.id == "schedule" }
     val indent = ((row.depth ?: 0L).coerceAtMost(4L).toInt() * 24).dp
     // A hold tints the row; releasing opens its menu, a move after the hold drags it (app-shell's
@@ -343,7 +343,7 @@ private fun SwipeRow(
             .draggable(
                 rememberDraggableState { d ->
                     val next = travel[0] + d * sign
-                    if ((next > 0 && right != null) || (next < 0 && (left != null || select != null)) || next == 0f) {
+                    if ((next > 0 && (right != null || select != null)) || (next < 0 && left != null) || next == 0f) {
                         travel[0] = next
                         // Under reduced motion the row stays put; the release still acts.
                         if (!reduced) scope.launch { offset.snapTo(next) }
@@ -355,10 +355,9 @@ private fun SwipeRow(
                     val o = travel[0]
                     travel[0] = 0f
                     when {
-                        o >= reveal && right != null -> onAction(right.id)
-                        o <= -fullLeft && left != null -> onAction(left.id)
-                        o <= -shortLeft && select != null -> onAction(select.id)
-                        o <= -reveal && select == null && left != null -> onAction(left.id)
+                        o >= (if (select == null) reveal else fullSwipe) && right != null -> onAction(right.id)
+                        o >= shortRight && select != null -> onAction(select.id)
+                        o <= -(if (select == null) reveal else fullSwipe) && left != null -> onAction(left.id)
                     }
                     offset.animateTo(0f, tween(Tokens.Duration.UI))
                 },
@@ -366,9 +365,9 @@ private fun SwipeRow(
     ) {
         val o = offset.value
         if (o != 0f) {
-            val doing = if (o > 0) right else if (o <= -fullLeft) left else select ?: left
+            val doing = if (o < 0) left else if (o >= fullSwipe) right else select ?: right
             Row(
-                Modifier.matchParentSize().background(kit.color(if (o > 0) "success" else "accent")).padding(horizontal = 20.dp),
+                Modifier.matchParentSize().background(kit.color(if (doing == right) "success" else "accent")).padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (o > 0) Arrangement.Start else Arrangement.End,
             ) {

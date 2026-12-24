@@ -6,8 +6,8 @@ Selecting several items on a phone takes a trip through a menu or a hold. A left
 
 ## What Changes
 
-- Short left swipes select in every mobile list with multi-select, including tasks, subtasks, notes, projects and activities. Long left swipes still open Schedule on tasks and subtasks. Tap further rows to change the selection.
-- Keep Edit and Schedule in the row menu. Keep right swipe completion and Undo.
+- Short right swipes select in every mobile list with multi-select, including tasks, subtasks, notes, projects and activities. Long left swipes still open Schedule on tasks and subtasks. Tap further rows to change the selection.
+- Keep Edit and Schedule in the row menu. Keep long right swipe completion and Undo.
 - Exclude boards, calendars, review decks, pointer gestures on desktop.
 
 ## Capabilities

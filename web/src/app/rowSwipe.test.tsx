@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Swipe actions on a touch list (OpenSpec change phone-v2, design D3, D4, D8): right
-// completes with Undo, left selects or opens Schedule, tiny pulls and diagonal moves
+// selects or completes with Undo, left opens Schedule, tiny pulls and diagonal moves
 // do nothing, a selection turns swipes off, the one-time cue, and the grip's tap and
 // long press select (the row body's own long press is the menu's, not a tick).
 import 'fake-indexeddb/auto'
@@ -76,9 +76,9 @@ async function swipe(el: HTMLElement, xs: number[], { y = 0, ms = 120, settles =
 }
 
 describe('swipe actions on a touch list', () => {
-  it('releasing a short left swipe selects the row and enables multi-select', async () => {
+  it('releasing a short right swipe selects the row and enables multi-select', async () => {
     const [a, b] = await inbox('First task', 'Second task')
-    await swipe(row(b), [-20, -100, -64], { settles: false })
+    await swipe(row(b), [20, 100, 64], { settles: false })
     await waitFor(() => row(b).hasAttribute('data-ticked'))
     expect(document.querySelector('[data-selection-bar]')).toBeTruthy()
     await flush()
@@ -100,7 +100,7 @@ describe('swipe actions on a touch list', () => {
     mounted.push(screen)
     const before = await db.outbox.count()
     const steps = screen.container.querySelectorAll<HTMLElement>('[data-subtask-row]')
-    await swipe(steps[0], [-14, -60])
+    await swipe(steps[0], [14, 60])
     await flush()
     await act(async () => steps[1].querySelector<HTMLButtonElement>('button:last-of-type')!.click())
     expect(screen.container.querySelectorAll('[data-ticked]')).toHaveLength(2)
@@ -122,13 +122,13 @@ describe('swipe actions on a touch list', () => {
     expect(await db.outbox.count()).toBeGreaterThan(0)
   })
 
-  it('a short pull springs back and changes nothing; a flick past 64 px commits', async () => {
+  it('a short pull springs back and changes nothing; a fast short right flick still selects', async () => {
     const [a, b] = await inbox('Short', 'Flick')
-    await swipe(row(a), [20, 50], { ms: 400 })
+    await swipe(row(a), [20, 40], { ms: 400 })
     expect((await db.tasks.get(a))!.completed_at).toBeNull()
     await swipe(row(b), [20, 80], { ms: 20 })
-    await waitFor(() => !!document.querySelector('[data-bulk-toast]'))
-    await waitFor(async () => (await db.tasks.get(b))!.completed_at !== null, 'the completion written')
+    await waitFor(() => row(b).hasAttribute('data-ticked'))
+    expect((await db.tasks.get(b))!.completed_at).toBeNull()
   })
 
   it('ticks each time the swipe reaches the distance where letting go acts (phone-ease D8)', async () => {
@@ -140,7 +140,7 @@ describe('swipe actions on a touch list', () => {
     await vi.waitFor(() => expect(vibrate).toHaveBeenCalledTimes(2))
     expect((await db.tasks.get(id))!.completed_at).toBeNull()
     // A pull that never reaches the distance does not tick.
-    await swipe(row(id), [20, 50], { ms: 400 })
+    await swipe(row(id), [20, 40], { ms: 400 })
     await flush()
     expect(vibrate).toHaveBeenCalledTimes(2)
   })
@@ -228,7 +228,7 @@ describe('swipe actions on a touch list', () => {
   it('the one-time cue: shown once per device, the toast names the gesture and its menu twin', async () => {
     await inbox('First')
     await waitFor(() => !!document.querySelector('[data-bulk-toast]'))
-    expect(document.querySelector('[data-bulk-toast]')!.textContent).toContain('Swipe right to complete. Swipe left to select, further to schedule.')
+    expect(document.querySelector('[data-bulk-toast]')!.textContent).toContain('Swipe right to select, further to complete. Swipe left to schedule.')
     expect(localStorage.getItem('opentodo.swipe-cue')).toBe('1')
     for (const r of mounted.splice(0)) await r.unmount()
     hideBulkToast()

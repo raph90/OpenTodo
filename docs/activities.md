@@ -42,7 +42,7 @@ Add labels and a **Section** in the editor. **More actions** sorts by name or gr
 
 ## Several at once
 
-Ctrl-click, ⌘-click or press Space to tick activities; on a phone, swipe left. **Actions** logs each usual amount, moves them to a section or labels them, with one **Undo**.
+Ctrl-click, ⌘-click or press Space to tick activities; on a phone, swipe right. **Actions** logs each usual amount, moves them to a section or labels them, with one **Undo**.
 
 Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the total.
 

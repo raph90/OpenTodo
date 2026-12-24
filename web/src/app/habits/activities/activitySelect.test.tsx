@@ -126,15 +126,15 @@ it('moves ticked activities to a section, and labels them all', async () => {
   await r.unmount()
 })
 
-it('a full left swipe selects an activity without logging it', async () => {
+it('a full right swipe selects an activity without logging it', async () => {
   const id = await createActivity({ title: 'Walk', unit: '', serving: 1 })
   const r = await render(<HabitsScreen tab="activities" />)
   const row = () => q(`[data-activity-row="${id}"]`)
   await waitFor(() => !!row(), 'activity')
   const event = (name: string, clientX: number) => new PointerEvent(name, { bubbles: true, clientX, clientY: 40, pointerType: 'touch', isPrimary: true, pointerId: 7 })
-  row()!.dispatchEvent(event('pointerdown', 210))
-  window.dispatchEvent(event('pointermove', 100))
-  window.dispatchEvent(event('pointerup', 100))
+  row()!.dispatchEvent(event('pointerdown', 100))
+  window.dispatchEvent(event('pointermove', 210))
+  window.dispatchEvent(event('pointerup', 210))
   await waitFor(() => !!q('[data-selection-bar]'), 'selection bar')
   expect(row()?.hasAttribute('data-ticked')).toBe(true)
   expect(await total(id)).toBe(0)

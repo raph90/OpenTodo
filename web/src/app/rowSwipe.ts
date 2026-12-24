@@ -16,7 +16,7 @@ export const SWIPE = {
   reveal: 64,
   /** The action fires on release. */
   commit: 96,
-  /** Minimum left travel to select the row in an eligible list. */
+  /** Minimum right travel to select the row in an eligible list. */
   select: 48,
   /** Or a release this fast (px per ms) past `reveal`. */
   flick: 0.5,
@@ -46,11 +46,11 @@ export function offsetOf(dx: number): number {
 }
 
 /** What a release does: fire the action in the swipe's direction, or spring back. */
-export function releaseOf(dx: number, velocity: number, selectOnLeft = false): SwipeAction | null {
+export function releaseOf(dx: number, velocity: number, selectOnRight = false): SwipeAction | null {
   const d = Math.abs(dx)
-  if (selectOnLeft && dx < 0) {
-    if (d >= SWIPE.commit) return 'left'
-    return d >= SWIPE.select ? 'select' : null
+  if (selectOnRight) {
+    if (d >= SWIPE.commit) return dx > 0 ? 'right' : 'left'
+    return dx >= SWIPE.select ? 'select' : null
   }
   if (d < SWIPE.cancel) return null
   if (d >= SWIPE.commit || (d > SWIPE.reveal && Math.abs(velocity) > SWIPE.flick)) return dx > 0 ? 'right' : 'left'
@@ -61,8 +61,8 @@ export function releaseOf(dx: number, velocity: number, selectOnLeft = false): S
 export const revealed = (dx: number): boolean => Math.abs(dx) >= SWIPE.reveal
 
 export interface SwipeHandlers {
-  /** A short left swipe selects this row. */
-  selectOnLeft?: boolean
+  /** A short right swipe selects this row. */
+  selectOnRight?: boolean
   /** Asked when the move locks: false leaves the row alone (a hold already selected it). */
   canStart?: () => boolean
   /** The gesture took the row, in this direction (once per gesture; the direction may flip). */
@@ -116,7 +116,7 @@ export function beginSwipe(e: { pointerId: number; pointerType: string; clientX:
     stop()
     if (state !== 'swipe') return
     swallowClick()
-    h.onEnd(releaseOf(dx, velocity, h.selectOnLeft))
+    h.onEnd(releaseOf(dx, velocity, h.selectOnRight))
   }
   const cancel = (ev: PointerEvent) => {
     if (ev.pointerId !== e.pointerId) return
