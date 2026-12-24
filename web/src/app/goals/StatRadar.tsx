@@ -39,11 +39,11 @@ export function StatRadar({ views, label }: { views: readonly StatView[]; label:
           // physical: the labels sit on the drawing's spokes, which do not mirror right to left.
           const x = l.x === 'right' ? 'translate-x-0 justify-start text-start' : l.x === 'left' ? '-translate-x-full justify-end text-end' : '-translate-x-1/2 justify-center text-center'
           const y = l.y === 'up' ? '-translate-y-full' : l.y === 'down' ? 'translate-y-0' : '-translate-y-1/2'
-          // The name and its score on one line, two for a long name: three would stack into the next label.
+          // The name and its score on one line, two for a long name; past 8 spokes one, as neighbouring tips sit closer than two lines are tall.
           // No reading is a dash on screen, so a side label keeps its room for the name; it is read in full.
           const score = v.summary.level === null ? '–' : scoreText(v.summary.level)
           const parts = <>
-            <span className="line-clamp-2 min-w-0 break-words text-meta leading-tight text-default">{v.stat.title}</span>
+            <span className={`min-w-0 text-meta leading-tight text-default ${many ? 'truncate' : 'line-clamp-2 break-words'}`}>{v.stat.title}</span>
             <span className="shrink-0 text-meta font-medium tabular-nums text-strong" data-radar-score={v.stat.id}>{score}</span>
           </>
           const box = `absolute flex items-center gap-1 px-1 ${x} ${y}`

@@ -1278,8 +1278,8 @@ it('a full radar names its 12 stats at their tips; past 12, the rest are counted
   expect(document.querySelectorAll('[data-radar-score]')).toHaveLength(12)
   // Twelve tips sit closer than a tap target is tall: the labels are text, not buttons (radar-labels).
   expect(document.querySelectorAll('[data-stat-radar] button')).toHaveLength(0)
-  // A long name wraps to two lines within the room to the card's edge, then is cut.
-  expect(q('[data-radar-stat] span')!.className).toContain('line-clamp-2')
+  // Twelve tips are closer than two lines are tall: a long name is cut on one line, within the room to the card's edge.
+  expect(q('[data-radar-stat] span')!.className).toContain('truncate')
   expect(q<HTMLElement>('[data-radar-stat]')!.style.maxWidth).toMatch(/%$/)
   expect(q('[data-stat-radar]')!.textContent).toContain('1 more stat in the list')
   await r.unmount()

@@ -25,9 +25,10 @@ describe('scoreColor (stat-radar)', () => {
 
 describe('radar labels (radar-labels)', () => {
   // Each label's tap area at its widest and 44 px tall, in a box of `size` px.
+  // Past RADAR_TAPPABLE a label is one line of text (meta size, tight leading: under 18 px) rather than a 44 px button.
   const boxes = (n: number, size: number) => radarPoints(Array(n).fill(50)).map((p) => {
     const l = radarLabel(p, n)
-    const w = (l.maxWidth / 100) * size, h = 44
+    const w = (l.maxWidth / 100) * size, h = n > RADAR_TAPPABLE ? 18 : 44
     const x0 = (l.left / 100) * size - (l.x === 'right' ? 0 : l.x === 'left' ? w : w / 2)
     const y0 = (l.top / 100) * size - (l.y === 'down' ? 0 : l.y === 'up' ? h : h / 2)
     return { x0, x1: x0 + w, y0, y1: y0 + h }
@@ -43,6 +44,10 @@ describe('radar labels (radar-labels)', () => {
 
   it('no two tap areas overlap, for every count of tappable spokes, down to a 320 px phone', () => {
     for (let n = 3; n <= RADAR_TAPPABLE; n++) for (const size of [256, 324, 448]) expect(overlaps(n, size), `${n} spokes in ${size} px`).toEqual([])
+  })
+
+  it('no two one-line labels overlap past 8 spokes, down to a 320 px phone', () => {
+    for (let n = RADAR_TAPPABLE + 1; n <= 12; n++) for (const size of [256, 324, 448]) expect(overlaps(n, size), `${n} spokes in ${size} px`).toEqual([])
   })
 
   it('every label stays inside the box', () => {
