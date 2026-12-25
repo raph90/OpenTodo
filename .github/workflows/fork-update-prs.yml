@@ -11,7 +11,9 @@ on:
   push:
     branches: [main]
   # A pull request that turns auto-merge on after main moved is behind already.
-  pull_request:
+  # The updater must also work for contributor forks. Only the base workflow runs.
+  # It uses repository metadata from gh, never a checkout or PR-supplied values.
+  pull_request_target: # zizmor: ignore[dangerous-triggers] metadata-only update, guarded by repo-checks
     types: [auto_merge_enabled]
     branches: [main]
   workflow_dispatch:
