@@ -6,7 +6,6 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import * as grouping from '../lib/listGroups'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import { setUpcomingStartsWithToday } from '../lib/userPrefs'
 import type { Task, User } from '../lib/types'
@@ -130,10 +129,6 @@ describe('a drop line in the day order', () => {
     const id = await createTask({ title: 'Stretch', project_id: project, due, recurrence: 'every day' })
     await updateTask(id, { habit: true })
     await db.memberships.put({ projectId: project, role: 'viewer', ownerId: 'someone', members: [] } as never)
-    // Start with Today normally has no day slot. Exercise the binding with an eligible group.
-    const groups = grouping.listGroups
-    const eligible = vi.spyOn(grouping, 'listGroups').mockImplementation((p) =>
-      groups(p).map((g) => g.key === 'today' ? { ...g, daySlot: due } : g))
     const r = await shell()
     try {
       await waitFor(() => !!row(id)?.querySelector('[data-entry-check]:disabled') && !!row(other) && !!row(tomorrow))
@@ -142,7 +137,7 @@ describe('a drop line in the day order', () => {
       expect((await drag(row(id), row(tomorrow))).line).toBe(false)
       await drag(row(id), document.querySelector(`[data-task-drop="project:${destination}"]`)!)
       expect(await task(id)).toMatchObject({ due, project_id: project })
-    } finally { eligible.mockRestore(); await r.unmount() }
+    } finally { await r.unmount() }
   })
 
   it('Today: a drop on another row places the task there and switches to Manual order, with Undo', async () => {

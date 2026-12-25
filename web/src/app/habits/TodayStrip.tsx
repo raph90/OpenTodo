@@ -31,10 +31,13 @@ import { habitTrends, type Trend } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { useSeenOpen } from './DoneToday'
 import { deckCount, HabitDeck } from './HabitDeck'
+import { amountTarget } from './amountStore'
+import { useRowMenuShortcut } from '../menus/useRowMenuShortcut'
 
 // The phone's one Habits row (calm-mobile) draws the same marks; it may import from this file only (phone-ui-trial D1).
 export { DayMark, habitHue, useHabitOptions }
 
+const HabitCardMenu = lazy(() => import('./HabitCardMenu'))
 const AmountHost = lazy(() => import('./AmountDialog').then((m) => ({ default: m.AmountHost })))
 
 /** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
@@ -64,6 +67,14 @@ export function stripHabits(tasks: readonly Task[], today: string, opts?: HabitO
     if (kept || habitViewDate(x, x.due.date, opts) <= today || habitTarget(x) || openRecordOn(x, rowsOf(x), today)) out.push({ task: x, state, kept, skipped: false })
   }
   return out.sort((a, b) => PART_ORDER(a.task) - PART_ORDER(b.task) || (a.task.due?.time ?? '99').localeCompare(b.task.due?.time ?? '99') || a.task.title.localeCompare(b.task.title))
+}
+
+/** Where Today shows its habits (habits-kept-below): at the top while one is still to do, at the end of the list once all are kept. */
+export type HabitsPlace = 'top' | 'end'
+
+/** The place the habits belong in: the end once there are habits and every one is kept. */
+export function habitsPlace(habits: readonly StripHabit[]): HabitsPlace {
+  return habits.length > 0 && habits.every((h) => h.kept) ? 'end' : 'top'
 }
 
 /** The grid (today-habits-cards D2): a card's least width in rem, wide and stacked, the gap, the "+N" cell's width, and the list width below which cards stack. */
@@ -105,7 +116,7 @@ function remPx(): number {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 }
 
-export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[]; projects: readonly Project[]; today: string }) {
+export function TodayStrip({ tasks, projects, today, place = 'top' }: { tasks: readonly Task[]; projects: readonly Project[]; today: string; place?: HabitsPlace }) {
   // In All workspaces a habit of a workspace with Habits off stays out (all-workspaces D5).
   const taskOn = useTaskFeature()
   // Every habit of the day keeps its card, also one drawn as rows in Today's list (fork: today-habit-cards).
@@ -121,8 +132,9 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
   const habits = useMemo(() => strip.filter((h) => deck || (!h.kept && !h.skipped) || seen.has(h.task.id)), [strip, seen, deck])
   const rowsOf = useMemo(() => habitRowsOf(tasks), [tasks])
   const colours = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects])
-  const any = habits.length > 0
-  const anyToday = strip.length > 0
+  const any = habits.length > 0 && habitsPlace(strip) === place
+  const amountDialog = amountTarget.use()
+  const anyToday = strip.length > 0 && habitsPlace(strip) === place
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
@@ -176,10 +188,10 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
         <HabitDeck key={today} cards={deckCards} today={today}
           lift={(id, e, onLift) => { const c = cards.find((x) => x.task.id === id); // Only a touch hold lifts from the deck: a mouse or pen drag there is the swipe (right-click places).
             if (c && c.toPlace > 0 && e.pointerType === 'touch') liftCard(id, c.task.title || t('Untitled'), e, onLift) }}
-          render={(id) => { const c = cards.find((x) => x.task.id === id); return c ? <HabitCard {...c} stacked={false} measured big /> : null }} />
+          render={(id) => { const c = cards.find((x) => x.task.id === id); return c ? <HabitCard today={today} {...c} stacked={false} measured big /> : null }} />
       ) : (
       <ul className="grid gap-2" style={columns ? { gridTemplateColumns: columns } : { gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)' }} data-strip>
-        {shown.map((c) => <HabitCard key={c.task.id} {...c} stacked={stacked} measured={measured} lift />)}
+        {shown.map((c) => <HabitCard today={today} key={c.task.id} {...c} stacked={stacked} measured={measured} lift />)}
         {more > 0 && (
           <li data-strip-chip="more" className="flex">
             {/* A narrow cell, not a card: it reads as "and more", never as an empty habit. */}
@@ -192,7 +204,7 @@ export function TodayStrip({ tasks, projects, today }: { tasks: readonly Task[];
       </div>
     </section>
     <WhenHost />
-    {habits.some(({ task }) => task.habit_ask) && <Suspense fallback={null}><AmountHost /></Suspense>}
+    {amountDialog && <Suspense fallback={null}><AmountHost /></Suspense>}
     {/* "How did it go?" under the strip for the habit just checked in (habit-notes D2). */}
     {habits.map(({ task }) => <CheckInNoteSlot key={task.id} seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} className="-mt-2 mb-4 max-w-md px-2" />)}
     </>
@@ -221,7 +233,7 @@ function cardMeasure(stats: HabitStats | null, unit?: string): string | null {
  * the check-in back (habits-complete D4); an amount habit's mark keeps adding and fills
  * by its share. The title's button covers the rest of the card and opens the habit.
  */
-function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, state, hue, big = false, toPlace = 0, lift = false }: { task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; trend: Trend; state: DayState; hue: string; big?: boolean; toPlace?: number; lift?: boolean }) {
+function HabitCard({ today, task, kept, skipped, day, stacked, measured, stats, trend, state, hue, big = false, toPlace = 0, lift = false }: { today: string; task: Task; kept: boolean; skipped: boolean; day: DayShare | null; stacked: boolean; measured: boolean; stats: HabitStats | null; trend: Trend; state: DayState; hue: string; big?: boolean; toPlace?: number; lift?: boolean }) {
   // `big`: the deck's card (today-habit-deck D1): the habit's tile, the title without its leading emoji, and a large ring at the end.
   const title = big ? tileTitle(task, t('Untitled')) : task.title || t('Untitled')
   const amount = habitGoal(task) > 0
@@ -232,9 +244,22 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
   const emojiTitle = EMOJI_START.test(title)
   const mark: DayState = kept || skipped ? state : 'pending'
   // A skip has no check-in to take back here: the mark only shows it; Undo or the habit's page changes it (fork: habit-skip-card).
+  const [menu, setMenu] = useState<{ x: number; y: number; control: HTMLElement } | null>(null)
+  const openMenu = useRowMenuShortcut({ openMenu: () => {
+    const control = document.activeElement
+    if (!(control instanceof HTMLElement)) return
+    const rect = control.getBoundingClientRect()
+    setMenu({ x: rect.left, y: rect.bottom, control })
+  } })
   const ringEl = skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size={big ? 'xl' : 'lg'} /><span className="sr-only">{mark === 'failed' ? t('Failed') : t('Skipped')}</span></span> : (
       <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title, task.habit_ask) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
+        onKeyDown={(e) => {
+          if (e.key !== ' ' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || kept || amount || day) return
+          e.preventDefault()
+          e.stopPropagation()
+          if (!e.repeat) act(checkInWithUndo(task.id, true))
+        }}
         onClick={check}
         className={`touch-target relative z-1 flex shrink-0 items-center justify-center rounded-full ${kept ? '[&>span]:ring-2 [&>span]:ring-surface' : ''} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&>[data-ring=due]]:hover:bg-hue-soft`}>
         <DayMark state={mark} later={false} share={share} size={big ? 'xl' : 'lg'} />
@@ -244,7 +269,16 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
     <li data-strip-chip={task.id} data-hue={hue} data-to-place={toPlace || undefined} data-drag-id="habit-card"
       // A row card lifts to be placed into the day (today-habit-deck D5); the deck lifts its top card itself.
       onPointerDown={lift && toPlace > 0 ? (e) => liftCard(task.id, task.title || t('Untitled'), e) : undefined}
-      onContextMenu={toPlace > 0 ? (e) => { e.preventDefault(); askWhen(task.id, task.title || t('Untitled')) } : undefined} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
+      onKeyDown={openMenu}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        // The card places the habit. Its check-in control opens the check-in menu.
+        if (toPlace > 0 && !(e.target as Element).closest('[data-strip-check]')) { askWhen(task.id, task.title || t('Untitled')); return }
+        const control = (e.target as Element).closest<HTMLElement>('button') ?? e.currentTarget.querySelector<HTMLElement>('[data-strip-open]')
+        if (!control) return
+        setMenu({ x: e.clientX, y: e.clientY, control })
+      }} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
       className={`relative flex min-w-0 rounded-card border max-md:rounded-phone-card transition-colors duration-(--duration-moment)
         ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : big ? 'items-center gap-3 px-3 py-3' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
         ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
@@ -269,6 +303,10 @@ function HabitCard({ task, kept, skipped, day, stacked, measured, stats, trend, 
           : measured && <span aria-hidden className="text-hint">{'\u00a0'}</span>}
       </div>
       {big && ringEl}
+      {menu && <Suspense fallback={null}><HabitCardMenu task={task} kept={kept || skipped} instances={!!day} today={today} at={menu} onClose={() => {
+        setMenu(null)
+        menu.control.focus({ preventScroll: true })
+      }} /></Suspense>}
     </li>
   )
 }

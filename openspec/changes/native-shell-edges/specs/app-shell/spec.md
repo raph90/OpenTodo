@@ -58,3 +58,11 @@ Below 768 px the web shell SHALL show three tabs chosen on this device, by defau
 #### Scenario: The bar in the iPhone app
 - **WHEN** the Inbox is open in the iPhone app on an iPhone with a home indicator
 - **THEN** the gap between the tab bar and the bottom edge matches the gap under a system app's floating tab bar on the same phone, within 2 pt, the add button sits at the bar's end on the same baseline, and the last row of a long list is still fully visible above both
+
+#### Scenario: Projects returns to the project last shown
+- **WHEN** the user opens a sub-project from Projects on a phone, taps Today, then taps Projects
+- **THEN** the sub-project's task view opens again
+
+#### Scenario: Projects from a project
+- **WHEN** a project is open on a phone and the user taps Projects
+- **THEN** the top-level Projects page opens, and after Today the tab returns to that page

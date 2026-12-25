@@ -4,7 +4,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { resetPanel, setPanelTaskId } from './panel'
 import { navigate } from './router'
-import { openTaskPage, settleTrail, taskTrail } from './taskTrail'
+import { openTaskPage, settleTrail, taskTrail, resetTaskTrail, trailFromEntry } from './taskTrail'
 
 afterEach(() => { document.body.innerHTML = '' })
 
@@ -56,4 +56,17 @@ it('keeps Open as a task through both occurrence scopes, only for the same habit
   setPanelTaskId('other')
   expect(location.pathname + location.search).toBe('/task/other')
   resetPanel()
+})
+it('a reload of the page keeps where Back goes, without a place in the list (task-back-returns)', async () => {
+  history.replaceState(null, '', '/today')
+  document.body.innerHTML = '<main id="content"><h1 data-page-title>Today</h1><div data-task-id="a">a</div><div data-task-id="b">b</div></main>'
+  openTaskPage('a')
+  openTaskPage('b', undefined, true)
+  const { from, label, depth } = taskTrail()!
+  resetTaskTrail()
+  expect(trailFromEntry()).toEqual({ from, label, depth, ids: [], scroll: 0, list: false })
+  expect([from, label]).toEqual(['/today', 'Today'])
+  // Any other page's entry carries none.
+  history.pushState(null, '', '/today')
+  expect(trailFromEntry()).toBeNull()
 })

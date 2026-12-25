@@ -29,3 +29,9 @@ describe('Start focus in a native row menu', () => {
     expect(ids(task(), { focus: () => true, readOnly: true })).toEqual([])
   })
 })
+
+it('keeps focus and reordering within the native row menu limit', () => {
+  const row = rowView(flatRow(task()), { ...base, focus: () => true }, true)
+  expect(row.actions.length).toBeLessThanOrEqual(12)
+  expect(row.actions.map((a) => a.id)).toEqual(expect.arrayContaining(['focus', 'move-up', 'move-down', 'more', 'delete']))
+})

@@ -244,7 +244,10 @@ export function allDayEvents(events: readonly CalendarEvent[], date: string): Ca
     .sort((a, b) => (a.start.date < b.start.date ? -1 : a.start.date > b.start.date ? 1 : a.summary.localeCompare(b.summary)))
 }
 
-/** Live tasks due in [from, to], or spans covering a day of it, optionally including completed work; archived projects stay excluded. An open habit whose due day has a record is not drawn there, the record is (fork: calendar-habit-record). */
+/**
+ * Live tasks due in [from, to], or spans covering a day of it, optionally including completed work; archived projects stay excluded.
+ * A skipped occurrence shows only with completed work, marked Skipped rather than struck through (#3489), so Reopen can bring it back.
+ */
 export function calendarTasks(tasks: readonly Task[], projects: readonly Pick<Project, 'id' | 'archived'>[], from: string, to: string, showCompleted = false): Task[] {
   const archived = archivedIds(projects)
   // A span is on screen when any of its days is (multi-day-tasks D3).
