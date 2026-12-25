@@ -66,6 +66,12 @@ describe('beginSwipe', () => {
     }
   })
 
+  it('selects when the finger pulls back from Complete before lifting', () => {
+    const c = track({ selectOnRight: true })
+    move(210); up(170)
+    expect(c.end).toEqual(['select'])
+  })
+
   it('a slow pull past 96 px commits right; the row stops at 120 px', () => {
     let now = 0
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 100))
@@ -87,6 +93,17 @@ describe('beginSwipe', () => {
     const slow = track()
     move(90); move(175); up(175)
     expect(slow.end).toEqual([null])
+  })
+
+  it('a slow release past reveal does not inherit the speed of the previous move', () => {
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const c = track()
+    now = 10
+    move(160)
+    now = 100
+    up(170)
+    expect(c.end).toEqual([null])
   })
 
   it('a vertical move belongs to the list: no lock, no end', () => {

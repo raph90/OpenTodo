@@ -84,7 +84,6 @@ export function beginSwipe(e: { pointerId: number; pointerType: string; clientX:
   const y0 = e.clientY
   let state: 'pending' | 'swipe' | 'scroll' = 'pending'
   let dir: SwipeDir | null = null
-  let dx = 0
   let last = { x: x0, t: performance.now() }
   let velocity = 0
 
@@ -95,9 +94,9 @@ export function beginSwipe(e: { pointerId: number; pointerType: string; clientX:
   }
   const move = (ev: PointerEvent) => {
     if (ev.pointerId !== e.pointerId) return
-    const mx = inlineDelta(ev.clientX - x0)
+    const dx = inlineDelta(ev.clientX - x0)
     if (state === 'pending') {
-      const lock = lockOf(mx, ev.clientY - y0)
+      const lock = lockOf(dx, ev.clientY - y0)
       if (lock === 'scroll') { state = 'scroll'; stop(); return }
       if (lock !== 'swipe') return
       if (h.canStart && !h.canStart()) { state = 'scroll'; stop(); return }
@@ -106,7 +105,6 @@ export function beginSwipe(e: { pointerId: number; pointerType: string; clientX:
     const now = performance.now()
     if (now > last.t) velocity = inlineDelta(ev.clientX - last.x) / (now - last.t)
     last = { x: ev.clientX, t: now }
-    dx = mx
     const next: SwipeDir = dx >= 0 ? 'right' : 'left'
     if (next !== dir) { dir = next; h.onLock(next) }
     h.onMove(offsetOf(dx))
@@ -116,7 +114,11 @@ export function beginSwipe(e: { pointerId: number; pointerType: string; clientX:
     stop()
     if (state !== 'swipe') return
     swallowClick()
-    h.onEnd(releaseOf(dx, velocity, h.selectOnRight))
+    if (ev.clientX !== last.x) {
+      const elapsed = performance.now() - last.t
+      velocity = elapsed > 0 ? inlineDelta(ev.clientX - last.x) / elapsed : 0
+    }
+    h.onEnd(releaseOf(inlineDelta(ev.clientX - x0), velocity, h.selectOnRight))
   }
   const cancel = (ev: PointerEvent) => {
     if (ev.pointerId !== e.pointerId) return
