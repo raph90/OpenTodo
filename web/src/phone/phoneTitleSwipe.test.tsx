@@ -52,7 +52,8 @@ it.each(['today', 'project'] as const)('selects the task on a short swipe in the
   const row = () => document.querySelector<HTMLElement>(`[data-phone-row="${id}"]`)!
   try {
     await waitFor(() => !!row(), 'phone row')
-    await swipeRight(row(), 72)
+    // The last move can arrive before the finger crosses the selection threshold.
+    await swipeRight(row().querySelector<HTMLElement>('[data-phone-open]')!, 40)
     await act(async () => window.dispatchEvent(pointer('pointerup', 222)))
     await waitFor(() => !!document.querySelector('[data-selection-bar]'), 'selection bar')
     expect(row().querySelector('[data-inline-title]')).toBeNull()

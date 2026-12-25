@@ -66,6 +66,12 @@ describe('beginSwipe', () => {
     }
   })
 
+  it('selects when the finger pulls back from Complete before lifting', () => {
+    const c = track({ selectOnRight: true })
+    move(210); up(170)
+    expect(c.end).toEqual(['select'])
+  })
+
   it('a slow pull past 96 px commits right; the row stops at 120 px', () => {
     let now = 0
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 100))
