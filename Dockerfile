@@ -17,6 +17,7 @@ COPY web/ ./
 # Shared test fixtures the web type check imports (Go and TS activity rules and
 # statistics definitions, synced and encrypted fields must agree).
 COPY internal/activity/testdata/activity_fixture.json /src/internal/activity/testdata/activity_fixture.json
+COPY internal/agenttools/testdata/task_template.json /src/internal/agenttools/testdata/task_template.json
 COPY internal/digest/testdata/stats_fixture.json /src/internal/digest/testdata/stats_fixture.json
 COPY internal/digest/testdata/next_action_fixture.json /src/internal/digest/testdata/next_action_fixture.json
 COPY internal/flow/testdata/flow_fixture.json /src/internal/flow/testdata/flow_fixture.json
