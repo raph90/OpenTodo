@@ -78,13 +78,13 @@ export function habitsPlace(habits: readonly StripHabit[]): HabitsPlace {
 }
 
 /** The grid (today-habits-cards D2): a card's least width in rem, wide and stacked, the gap, the "+N" cell's width, and the list width below which cards stack. */
-const WIDE_REM = 8.5
+const WIDE_REM = 13.5
 const STACKED_REM = 4.5
 const GAP_REM = 0.5
 const MORE_REM = 2.75
 const STACK_BELOW_REM = 30
 /** A wide card's greatest width in rem: past it a long title truncates (fork: habit-cards-fit). */
-const WIDE_MAX_CLASS = 'max-w-64'
+const WIDE_MAX_CLASS = 'max-w-76'
 
 /**
  * The row at a list width in px (D2, D3): whether the cards stack, how many columns
@@ -280,7 +280,7 @@ function HabitCard({ today, task, kept, skipped, day, stacked, measured, stats, 
         setMenu({ x: e.clientX, y: e.clientY, control })
       }} data-kept-card={kept || undefined} data-skipped-card={skipped || undefined}
       className={`relative flex min-w-0 rounded-card border max-md:rounded-phone-card transition-colors duration-(--duration-moment)
-        ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : big ? 'items-center gap-3 px-3 py-3' : `items-center gap-2 px-2 py-2 ${WIDE_MAX_CLASS}`}
+        ${stacked ? 'flex-col items-center gap-1.5 px-1.5 pt-2.5 pb-2' : big ? 'items-center gap-3 px-3 py-3' : `items-center gap-3 px-3 py-2.5 ${WIDE_MAX_CLASS}`}
         ${kept ? 'ui-group-tint border-transparent' : 'border-default bg-surface hover:bg-hover dark:bg-raised dark:hover:bg-hover'}`}>
       {big && <span className="relative z-1 shrink-0"><HabitTile series={task} /></span>}
       {!big && ringEl}
