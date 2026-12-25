@@ -1381,10 +1381,14 @@ test('workflows hold only the listed secrets, environments and write permissions
   }
 })
 
-test('no workflow runs on pull_request_target, and workflow_run only for same-repository retry and fork review', () => {
+test('privileged event triggers are limited to metadata-only jobs and same-repository retry', () => {
   for (const f of workflowFiles()) {
     const text = read(f)
-    assert.doesNotMatch(text, /^\s+pull_request_target:/m, `${f}: pull_request_target runs untrusted code with secrets`)
+    if (path.basename(f) === 'fork-update-prs.yml') {
+      assert.match(text, /^  pull_request_target:.*\n    types: \[auto_merge_enabled\]\n    branches: \[main\]/m)
+      assert.doesNotMatch(text, /uses:|git checkout|gh pr checkout|github\.event|github\.head_ref|github\.base_ref|git fetch|gh repo clone/m)
+      assert.match(text, /gh api -X PUT "repos\/\$REPO\/pulls\/\$pr\/update-branch"/)
+    } else assert.doesNotMatch(text, /^\s+pull_request_target:/m, `${f}: unexpected pull_request_target`)
     if (/^\s+workflow_run:/m.test(text)) {
       assert.ok(['nightly-retry.yml', 'fork-copilot-autofix.yml'].includes(path.basename(f)), `${f}: unexpected workflow_run`)
       if (f.endsWith('fork-copilot-autofix.yml')) assert.doesNotMatch(text, /uses:|git checkout|gh pr checkout/)
