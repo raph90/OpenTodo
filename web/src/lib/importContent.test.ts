@@ -115,7 +115,7 @@ const ALL_KINDS: Record<string, Entity> = {
   labels: 'label', places: 'place', projects: 'project', sections: 'section', fields: 'field', tasks: 'task', notes: 'note', comments: 'comment',
   reminders: 'reminder', views: 'view', rules: 'rule', themes: 'theme', objectives: 'objective', memory: 'memory', user_prefs: 'user_prefs',
   review: 'review', project_prefs: 'project_prefs', attachments: 'attachment', time_entries: 'time_entry',
-  habit_tallies: 'habit_tally', habit_instances: 'habit_instance', tracker_sections: 'tracker_section',
+  habit_tallies: 'habit_tally', habit_instances: 'habit_instance', task_templates: 'task_template', tracker_sections: 'tracker_section',
 }
 
 /** The server's job: the structure's rows as ops of device "import", and its item list. */

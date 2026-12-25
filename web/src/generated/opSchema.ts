@@ -2,7 +2,7 @@
 // Declare a field in internal/sync/ops.go, then run
 // UPDATE_OP_SCHEMA=1 go test ./internal/sync -run TestGeneratedOpSchema
 import type {
-  ActivityRestore, Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormAccent, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Stat, Task, TaskLocation, ThemeDocument, TimeEntry, TrackerSection, UserPrefs, View,
+  ActivityRestore, Attachment, Comment, CustomTheme, Due, Effect, Entity, FieldDef, Form, FormAccent, FormField, FormPresets, Frame, Geo, Goal, GoalLink, GoalMetricEntry, HabitInstance, HabitTally, Label, Measure, MemoryItem, Note, Objective, OnDropRule, Origin, Place, Priority, Project, ProjectPrefs, Reminder, ReminderKind, Requester, Resurface, Review, RoutineStep, Rule, RuleActions, RuleCondition, RuleTrigger, Section, Slot, SplitFrom, Stat, Task, TaskLocation, TaskTemplate, ThemeDocument, TimeEntry, TrackerSection, UserPrefs, View,
 } from '../lib/types'
 
 /**
@@ -1799,6 +1799,18 @@ export interface StatFields {
 }
 
 /**
+ * A personal snapshot. Its versioned tree is a single encrypted content field
+ * so concurrent writes cannot splice steps from different trees together.
+ * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
+ */
+export interface TaskTemplateFields {
+  name?: string
+  tree?: string
+  created_at?: number
+  deleted_at?: number | null
+}
+
+/**
  * tracker_section: a named group of activities or measures (OpenSpec change
  * tracker-sections, D1), ordered by position, kept while empty. Personal
  * scope, unique id on the server; an item names it in tracker_section_id.
@@ -2017,6 +2029,9 @@ export const OP_DEFAULTS = {
   stat: {
     title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null, measure_id: null, read: 'estimate', fade: 'normal', floor: null, zero: null, hundred: null,
   } satisfies Omit<Stat, 'id' | '_clock'>,
+  task_template: {
+    name: '', tree: '', created_at: 0, deleted_at: null,
+  } satisfies Omit<TaskTemplate, 'id' | '_clock'>,
   tracker_section: {
     name: '', tab: 'activities', position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<TrackerSection, 'id' | '_clock'>,
@@ -2060,6 +2075,7 @@ export const OP_CONTENT_FIELDS: Partial<Record<Entity, readonly string[]>> = {
   goal_metric_entry: ['note'],
   measure: ['title', 'unit', 'auto_match'],
   stat: ['title'],
+  task_template: ['name', 'tree'],
   tracker_section: ['name'],
   memory: ['text'],
   review: ['tomorrow_note'],

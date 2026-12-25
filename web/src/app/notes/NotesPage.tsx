@@ -53,7 +53,7 @@ const DailyNotePage = lazy(() => import('./DailyNote').then((m) => ({ default: m
 const Journal = lazy(() => import('./Journal'))
 import { createNoteWithUndo, deleteNote, makeTask, turnNoteIntoTask } from './noteActions'
 import { NoteMenu, NoteRow } from './NoteRow'
-import { StreamComposer, StreamView, StreamEntry } from './NotesStream'
+import { StreamComposer, StreamView, StreamEntry, streamGroups } from './NotesStream'
 import { TemplatePicker } from './TemplatePicker'
 import { mutate } from '../../lib/ops'
 import { shelveTickedNotes, useNoteBulk } from './NoteBulkActions'
@@ -356,11 +356,12 @@ function NotesListRow({ entry, snippet, cursored, openId, pinned, editable, proj
 }
 
 /** One note in the Stream, with the row menu of the List (notes-stream D3). */
-function NotesStreamEntry({ entry, openId, pinned, editable, projectById, labelById, onPin, tasks }: {
+function NotesStreamEntry({ entry, tick, openId, pinned, editable, projectById, labelById, onPin, tasks }: {
   entry: NoteEntry; openId?: string; pinned: boolean; editable: boolean
   projectById: Map<string, Project>; labelById: Map<string, Label>; onPin: (noteId: string) => void; tasks: number
+  tick: ReturnType<ReturnType<typeof useNoteBulk>['tickOf']>
 }) {
-  return <StreamEntry entry={entry} current={entry.id === openId} pinned={pinned} tasks={tasks} onMakeTask={editable ? () => void makeTask(entry.id) : undefined}
+  return <StreamEntry tick={tick} entry={entry} current={entry.id === openId} pinned={pinned} tasks={tasks} onMakeTask={editable ? () => void makeTask(entry.id) : undefined}
     project={entry.projectId ? projectById.get(entry.projectId) : undefined}
     labels={entry.labels.map((l) => labelById.get(l)).filter((l): l is Label => !!l && !l.deleted_at)}
     onOpen={() => openNote(entry)} onPin={() => onPin(entry.id)}
@@ -447,7 +448,7 @@ export function NotesPage({ id, day, journal = false }: { id?: string; day?: str
   const recentShown = recent.slice(0, limit)
   const shown = [...pinnedRows, ...recentShown]
   // Ticking standalone notes the user may write (notes-bulk-actions D1, D2); none in Graph mode.
-  const bulk = useNoteBulk({ rows: shown.map((r) => r.entry), enabled: mode === 'list', projects, labels, memberships, favourites: prefs?.favourites })
+  const bulk = useNoteBulk({ rows: useStreamRows(streamMode && !typed, kept, limit) ?? shown.map(r => r.entry), enabled: !graphMode, projects, labels, memberships, favourites: prefs?.favourites })
   // The cursor starts on the first match, else on New note; the arrows in the field move it.
   const at = typed ? Math.min(cursor ?? (shown.length > 0 ? 1 : 0), shown.length) : -1
   useNotesMarks(entries.length > 0, query, rows)
@@ -583,7 +584,7 @@ export function NotesPage({ id, day, journal = false }: { id?: string; day?: str
   // The header's menu: Sort in List mode, the graph's display choices (D2) in Graph mode, which ignores the order.
   const templateItem = !desktop && <FromTemplateItem onOpen={fromTemplate.open} />
   const [shelf, toggleShelf] = shelfOf(tokens, changeTokens) // the shelf (notes-shelve D2): its count, no composer, no per-row word
-  const overflow = mode === 'list' ? <>{templateItem}{bulk.selectItem}<ShelfItem on={shelf} onToggle={toggleShelf} /><MenuSeparator /><NotesSortItems sort={sort} onSort={changeSort} /></> : streamMode ? <>{templateItem}<ShelfItem on={shelf} onToggle={toggleShelf} /></> : <>{templateItem}<GraphShowItems show={show} /></>
+  const overflow = mode === 'list' ? <>{templateItem}{bulk.selectItem}<ShelfItem on={shelf} onToggle={toggleShelf} /><MenuSeparator /><NotesSortItems sort={sort} onSort={changeSort} /></> : streamMode ? <>{templateItem}{bulk.selectItem}<ShelfItem on={shelf} onToggle={toggleShelf} /></> : <>{templateItem}<GraphShowItems show={show} /></>
 
   return (
     <PageBody width="list" data-page="notes" flush={graphMode} className={graphMode ? 'page-fill flex flex-col' : undefined} data-notes-mode={mode} data-shelf={shelf || undefined}>
@@ -598,7 +599,7 @@ export function NotesPage({ id, day, journal = false }: { id?: string; day?: str
           onSave={(f) => createNoteWithUndo({ ...placeOfNew(), ...f, project_id: f.project_id ?? placeOfNew().project_id, labels: f.labels.length ? f.labels : placeOfNew().labels })} />}
           pending={pending} empty={listed.length === 0 && !typed && tokens.length === 0}
           rows={typed ? shown.map((r) => r.entry) : null} entries={kept} limit={limit} onMore={() => setLimit((n) => n + NOTES_PAGE)}
-          list={list} onListKey={onListKey} renderEntry={(entry) => <NotesStreamEntry key={entry.key} entry={entry} openId={id} pinned={pinnedIds.includes(entry.id)}
+          list={list} onListKey={onListKey} renderEntry={(entry) => <NotesStreamEntry tick={bulk.tickOf(entry.key)} key={entry.key} entry={entry} openId={id} pinned={pinnedIds.includes(entry.id)}
             editable={canEditTasks(roleOf(entry.projectId, memberships))} projectById={projectById} labelById={labelById} onPin={togglePin} tasks={noteTasks.get(entry.id) ?? 0} />} />
       ) : listed.length === 0 && !typed && tokens.length === 0 ? <NotesEmpty onNew={newNote} /> : graphMode ? (
         <Suspense fallback={<div className="notes-graph" data-notes-graph />}>
@@ -616,7 +617,7 @@ export function NotesPage({ id, day, journal = false }: { id?: string; day?: str
           <NotesListFoot none={shown.length === 0 && !typed} more={recent.length > recentShown.length} shown={shown.length} total={pinnedRows.length + recent.length} onMore={() => setLimit((n) => n + NOTES_PAGE)} />
         </>
       )}
-      {mode === 'list' && bulk.bar}
+      {!graphMode && bulk.bar}
     </PageBody>
   )
 }
@@ -665,4 +666,10 @@ function GraphShowItems({ show }: { show: ReturnType<typeof graphShow.use> }) {
       <MenuItem label={t('Tasks and projects without notes')} checked={show.secondary} onSelect={() => graphShow.set({ ...show, secondary: !show.secondary })} data-notes-graph-show="secondary" />
     </>
   )
+}
+
+function useStreamRows(grouped: boolean, entries: readonly NoteEntry[], limit: number) {
+  return useMemo(() => grouped
+    ? streamGroups(entries.filter(e => e.source === 'note')).flatMap(group => group.entries).slice(0, limit)
+    : null, [grouped, entries, limit])
 }

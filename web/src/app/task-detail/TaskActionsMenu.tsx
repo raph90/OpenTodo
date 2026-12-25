@@ -20,6 +20,7 @@ import { useFeature } from '../../lib/features'
 import { openConnections, useConnected } from '../signals'
 import type { TaskDetailModel } from './useTaskDetail'
 import type { TaskPathCrumb } from './TaskPath'
+import { saveAsTemplate } from '../TemplateDialogHost'
 import { duplicateTask } from '../../lib/duplicate'
 import { useDetailScope } from './detailScope'
 
@@ -76,6 +77,7 @@ export function TaskActionsMenu({ m, page, readOnly, onOpen, step, projectLink, 
       {habits && !readOnly && !done && !task.deleted_at && !task.habit && !task.series_id && (
         <MenuItem label={t('Make it a habit')} icon="leaf" onSelect={() => openHabitForm({ taskId: task.id })} data-make-habit />
       )}
+      {!task.habit && <MenuItem label={t('Save as template')} icon="copy" onSelect={() => act(saveAsTemplate(task.id))} />}
       {!readOnly && <MenuItem label={t('Duplicate')} icon="copy" shortcut={keysOf('list.duplicate')} onSelect={() => void duplicateTask(task.id).then((id) => onOpen?.(id))} />}
       {/* The phone page's Attach chip holds both (phone-ease D6). */}
       {!readOnly && !step && <MenuItem label={t('Attach')} icon="paperclip" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(task.id, 'files', scope)} />}

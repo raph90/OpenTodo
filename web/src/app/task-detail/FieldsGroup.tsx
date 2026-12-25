@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The "Fields" group of the task panel (OpenSpec custom-fields, "Fields in the
 // detail panel"): one row per field that applies to the task's project (its
 // ancestors' fields first, inherited-custom-fields), in position order, each with an editor for its type. Every edit is one `fields.<id>` op,
@@ -15,6 +16,7 @@ import { composing } from '../../lib/composeKey'
 const NOT_A = translatedMap<string>({ number: msg('not a number'), date: msg('not a date'), checkbox: msg('not on or off'), text: msg('not text'), link: msg('not a link'), choice: msg('not an option') })
 
 export function FieldsGroup({ task, readOnly }: { task: Task; readOnly: boolean }) {
+  const draftTask = useTaskDraft()
   const projectId = task.project_id
   const live = useApplicableFields()(projectId)
   if (live.length === 0) return null
@@ -25,7 +27,7 @@ export function FieldsGroup({ task, readOnly }: { task: Task; readOnly: boolean 
         <Icon name="list" className="text-faint" />{t('Fields')}
       </h3>
       <div className="space-y-1.5">
-        {live.map((def) => <FieldRow key={def.id} def={def} value={values[def.id]} readOnly={readOnly} onSet={(v) => setFieldValue(task.id, def.id, v)} />)}
+        {live.map((def) => <FieldRow key={def.id} def={def} value={values[def.id]} readOnly={readOnly} onSet={async (v) => draftTask ? draftTask.patch({ fields: { ...values, [def.id]: v } }) : setFieldValue(task.id, def.id, v)} />)}
       </div>
     </section>
   )

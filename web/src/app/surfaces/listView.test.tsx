@@ -87,6 +87,7 @@ describe('the list view', () => {
     expect(view.strip).toBeUndefined()
     const row = view.sections.flatMap((s) => s.rows)[0]
     expect(row.actions.map((a) => a.id)).toContain('move')
+    expect(row.actions.find((a) => a.id === 'select')!.task).toEqual({ action: 'sheet', ids: [row.id], sheet: 'select', view: 'inbox' })
     expect(row.actions.find((a) => a.id === 'move')!.task).toEqual({ action: 'sheet', ids: [row.id], sheet: 'move' })
     // Process, as the phone's bar offers it while the Inbox holds tasks (native-lists-polish D1).
     expect(view.primary).toEqual({ label: 'Process', icon: 'inbox', route: '/triage' })

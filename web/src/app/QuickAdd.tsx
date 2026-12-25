@@ -1,4 +1,4 @@
-import { type FormEvent, forwardRef, useCallback, type KeyboardEvent, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, type KeyboardEvent, type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useMe } from '../lib/sharing'
 import { keysOf } from '../lib/shortcuts'
 import { useShortcutHints } from '../lib/shortcutHints'
@@ -15,6 +15,7 @@ import {
   type ParseContext, type ProjectRef, type QuickAddInput, type QuickAddSettings, rebaseDismissed, resolveDayMonthOrder, resolveLanguages, type Span, toTaskInput,
 } from '../lib/nlp'
 import { useDictation } from './useDictation'
+import { useTemplateQuery } from './quickadd/useTemplateQuery'
 import { useTokenSuggest } from './TokenSuggest'
 import { ParseChips, type ParseChipsProps } from './ParseChips'
 import { QuickAddTint } from './QuickAddTint'
@@ -289,7 +290,8 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   // `#` and `@` suggestions (smart-title-tokens D1): a listbox under the field for the token at the caret.
   const energyOn = energyLevelsOn(useUserPrefsRow())
   const target = parsed?.projectId ?? projectId, people = useMemo(() => members.filter((m) => m.projectId === target), [members, target]) // `&` suggests the line's project's members, else the field's (quick-add-assignee D5)
-  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, quiet: activitySpans(chips), enabled: settings.enabled, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
+  const templates = useTemplateQuery(value, change)
+  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, quiet: activitySpans(chips), enabled: settings.enabled && !templates.active, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
     choices: choices && { items: choices.items, onPick: (choice) => { change(''); setDismissed([]); choices.onPick(choice) } } })
   // Unmatched #tokens are explained once the caret has left them (natural-language-capture "Unmatched tokens are explained").
   const misses = (parsed?.unmatched ?? []).filter((m) => !suggest.open || caretOutside(inputRef.current, m.span))
@@ -326,12 +328,9 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
     else caretTo(next.caret)
   }
 
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    void add(false)
-  }
 
   async function add(open: boolean, title?: string) { // `title`: a picked ticked item (reusable-suggest) in place of the typed title, tokens kept
+    if (templates.active) { templates.pick(); return }
     const line = value.trim()
     if (!line || (parsed && !parsed.title && !title)) return // only attributes typed so far; wait for a title
     const snapshot = await withActivities(parsed, value, context(), dismissed, !!logDone), description = notesField.notes?.trim() // read again with the activities before the field clears
@@ -400,7 +399,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   // The marks beside the field stay on its first line when the line wraps (quick-add-notes D1).
   const lead = `quick-add-lead ${size || 'text-body'}`
   return (
-    <form id={formId} onSubmit={submit} data-quick-add-layout={layout}>
+    <form id={formId} onSubmit={e => { e.preventDefault(); void add(false) }} data-quick-add-layout={layout}>
       <div className={`relative flex items-start ${palette ? 'gap-2.5 border-b border-default px-4 py-2.5 sm:pe-11' : layout === 'sheet' ? 'gap-2 px-3 pb-2' : 'quick-add-surface gap-2'}`}>
         {palette ? <span className={lead}><Icon name="plus" className="text-faint" /></span> : layout === 'line' && <span className={lead}><span className="text-h2 leading-none text-accent">+</span></span>}
         {/* The recognised spans tinted behind the text (moments-and-onboarding D8, QuickAddTint). */}
@@ -422,7 +421,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
             if (composingEnter(e)) { e.preventDefault(); return }
             if (composing(e)) return
             if (lineDate.escape(e) || lineReminder.escape(e)) return
-            if (suggest.onKeyDown(e)) return
+            if (templates.key(e) || suggest.onKeyDown(e)) return
             if (onAddAndOpen && addOpenKey(e)) { e.preventDefault(); void add(true); return } // in a list's line and the command bar alike (#3138)
             if (palette && fieldKeys(e)) return
             if (e.key === 'Enter') {
@@ -463,6 +462,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
         {!hideHint && hints && <span className={`${lead} max-sm:hidden`} data-kbd-hint><Kbd k={keysOf('list.quick-add')} only data-quick-add-hint /></span>}
         {layout !== 'sheet' && suggest.list}{suggest.live}{paste.offer}
       </div>
+      {templates.list}
       {layout === 'line' && webCalendar && <><LineDatePopover date={lineDate} field={inputRef} /><LineReminderPicker reminder={lineReminder} floating /></>}
       {layout === 'sheet' && suggest.list && <div className="px-3 pb-2 [&>ul]:static [&>ul]:mt-0 [&>ul]:w-full" data-sheet-suggestions>{suggest.list}</div>}
       {notesField.notes !== null && (

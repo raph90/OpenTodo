@@ -32,7 +32,7 @@ beforeEach(async () => {
   history.replaceState(null, '', '/')
 })
 
-const segment = (c: HTMLElement, id: 'tasks' | 'notes' | 'habits') => c.querySelector<HTMLButtonElement>(`[data-space-switch] [data-segment="${id}"]`)!
+const destination = (c: HTMLElement, id: 'today' | 'notes' | 'habits') => c.querySelector<HTMLButtonElement>(`[data-destination="${id}"]`)!
 
 describe('spaceOfView (D3)', () => {
   it('maps notes to Notes, task screens to Tasks and keeps neutral screens', () => {
@@ -58,37 +58,18 @@ describe('spaceOfView (D3)', () => {
   })
 })
 
-describe('the switch', () => {
-  it('Switch to Notes: opens /notes and shows All notes instead of the task destinations', async () => {
+describe('shared sidebar destinations', () => {
+  it('opens Notes immediately below Views and keeps task navigation', async () => {
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    await waitFor(() => !!segment(r.container, 'notes'), 'the switch')
-    expect(segment(r.container, 'tasks').getAttribute('aria-checked')).toBe('true')
-    expect(r.container.querySelector('[data-destination="inbox"]')).not.toBeNull()
-    await click(segment(r.container, 'notes'))
+    await waitFor(() => !!destination(r.container, 'notes'), 'Notes')
+    expect(r.container.querySelector('[data-space-switch]')).toBeNull()
+    const ids = [...r.container.querySelectorAll('[data-sidebar-primary] [data-destination]')].map(x => x.getAttribute('data-destination'))
+    expect(ids.indexOf('notes')).toBe(ids.indexOf('views') + 1)
+    await click(destination(r.container, 'notes'))
     expect(location.pathname).toBe('/notes')
+    await r.rerender(<Sidebar route={{ view: 'notes' }} user={user} />)
     expect(currentSpace()).toBe('notes')
-    await r.unmount()
-  })
-
-  it('the switch fills the row in every space (sidebar-edge-toggle D1, habits-space D1)', async () => {
-    await setHabitsOn(true)
-    const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    await waitFor(() => !!segment(r.container, 'habits'), 'the switch')
-    const row = () => r.container.querySelector<HTMLElement>('[data-space-switch]')!
-    const before = row().className
-    expect(before.split(' ')).toContain('w-full')
-    const named = () => [...row().querySelectorAll('[data-segment-label]')].map((el) => el.textContent)
-    expect(named()).toEqual(['Tasks'])
-    for (const [view, label] of [['notes', 'Notes'], ['habits', 'Habits']] as const) {
-      await r.rerender(<Sidebar route={{ view }} user={user} />)
-      await waitFor(() => segment(r.container, view).getAttribute('aria-checked') === 'true', `the ${label} space`)
-      expect(row().className).toBe(before)
-      expect(named()).toEqual([label])
-    }
-    // Pinned above the scroller, so it stays in reach however far the sidebar scrolls; its row keeps
-    // the scroller's scrollbar room (index.css, `[data-space-row]`).
-    expect(row().closest('[data-sidebar-scroll]')).toBeNull()
-    expect(row().closest('[data-space-row]')).not.toBeNull()
+    expect(destination(r.container, 'today')).toBeTruthy()
     await r.unmount()
   })
 
@@ -103,7 +84,7 @@ describe('the switch', () => {
     const r = await render(<Sidebar route={{ view: 'notes' }} user={user} />)
     await waitFor(() => !!r.container.querySelector('[data-testid="sidebar-notes-collections"]'), 'the Notes groups')
     expect(r.container.querySelector('[data-destination="notes"]')!.getAttribute('aria-current')).toBe('page')
-    expect(r.container.querySelector('[data-destination="inbox"]')).toBeNull()
+    expect(r.container.querySelector('[data-destination="inbox"]')).not.toBeNull()
     expect(r.container.querySelector('[data-project-id]')).toBeNull()
     const pinned = [...r.container.querySelectorAll('[data-testid="sidebar-notes-pinned"] [data-space-note]')].map((e) => e.textContent)
     expect(pinned).toEqual(['Packing list', 'Wi-Fi'])
@@ -115,10 +96,10 @@ describe('the switch', () => {
   it('Settings keeps the space; a task screen shows Tasks', async () => {
     setSpace('notes')
     const r = await render(<Sidebar route={{ view: 'settings' }} user={user} />)
-    await waitFor(() => !!segment(r.container, 'notes'), 'the switch')
-    expect(segment(r.container, 'notes').getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => !!destination(r.container, 'notes'), 'the destination')
+    expect(currentSpace()).toBe('notes')
     await r.rerender(<Sidebar route={{ view: 'project', id: 'p1' }} user={user} />)
-    await waitFor(() => segment(r.container, 'tasks').getAttribute('aria-checked') === 'true')
+    await waitFor(() => currentSpace() === 'tasks')
     expect(currentSpace()).toBe('tasks')
     await r.unmount()
   })
@@ -157,8 +138,6 @@ async function notesOff() {
   await storeWorkspaces([{ id: 'w-p', name: 'Personal', icon: '', color: '', default: true, role: 'owner', ownerId: 'u1', members: [{ userId: 'u1', name: 'Ada', role: 'owner' }], groups: [], features: { notes: false } }])
 }
 
-const switchOptions = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-space-switch] [data-segment]')].map((b) => b.dataset.segment)
-
 describe('which spaces are on (habits-space D3)', () => {
   it('Notes and Habits off: no switch', async () => {
     await notesOff()
@@ -174,7 +153,7 @@ describe('which spaces are on (habits-space D3)', () => {
     await notesOff()
     await setHabitsOn(true)
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    await waitFor(() => switchOptions(r.container).join() === 'tasks,habits', 'Tasks and Habits')
+    await waitFor(() => !!destination(r.container, 'habits') && !destination(r.container, 'notes'), 'Tasks and Habits')
     await r.unmount()
   })
 
@@ -182,22 +161,20 @@ describe('which spaces are on (habits-space D3)', () => {
     setSpace('habits')
     await setHabitsOn(false)
     const r = await render(<Sidebar route={{ view: 'settings' }} user={user} />)
-    await waitFor(() => switchOptions(r.container).join() === 'tasks,notes', 'Tasks and Notes')
-    expect(segment(r.container, 'tasks').getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => !!destination(r.container, 'notes') && !destination(r.container, 'habits'), 'Tasks and Notes')
+    expect(destination(r.container, 'today')).toBeTruthy()
     expect(r.container.querySelector('[data-destination="inbox"]')).not.toBeNull()
     // Nothing written: the device keeps what it stored.
     expect(localStorage.getItem(SPACE_KEY)).toBe('habits')
     await r.unmount()
   })
 
-  it('the rail stacks three named icons', async () => {
+  it('the rail offers named Notes and Habits links', async () => {
     await setHabitsOn(true)
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} collapsed />)
-    await waitFor(() => switchOptions(r.container).length === 3, 'three icons')
-    const buttons = [...r.container.querySelectorAll<HTMLElement>('[data-space-switch] [data-segment]')]
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Notes', 'Habits'])
-    expect(buttons.map((b) => b.getAttribute('data-tip'))).toEqual(['Tasks', 'Notes', 'Habits'])
-    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    await waitFor(() => !!destination(r.container, 'habits'), 'Habits')
+    expect(destination(r.container, 'notes').querySelector('.sr-only')?.textContent).toBe('Notes')
+    expect(destination(r.container, 'habits').querySelector('.sr-only')?.textContent).toBe('Habits')
     await r.unmount()
   })
 })
@@ -217,13 +194,13 @@ describe('the Habits space (habits-space D4, D5)', () => {
     const read = await habit('Read', { evening: true })
     const floss = await habit('Floss', { habit_graduated_at: 1 })
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    await waitFor(() => !!segment(r.container, 'habits'), 'the switch')
-    await click(segment(r.container, 'habits'))
+    await waitFor(() => !!destination(r.container, 'habits'), 'the destination')
+    await click(destination(r.container, 'habits'))
     expect(location.pathname).toBe('/habits')
     await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
     await waitFor(() => !!habitRow(r.container, read), 'the habit rows')
     expect(r.container.querySelector('[data-destination="habits"]')!.getAttribute('aria-current')).toBe('page')
-    expect(r.container.querySelector('[data-destination="inbox"]')).toBeNull()
+    expect(r.container.querySelector('[data-destination="inbox"]')).not.toBeNull()
     expect(r.container.querySelector('[data-testid="sidebar-habits-morning"]')!.contains(habitRow(r.container, run))).toBe(true)
     expect(r.container.querySelector('[data-testid="sidebar-habits-evening"]')!.contains(habitRow(r.container, read))).toBe(true)
     expect(habitRow(r.container, run)!.querySelector('[data-today-mark]')!.getAttribute('data-today-mark')).toBe('done')
@@ -276,7 +253,7 @@ describe('the Habits space (habits-space D4, D5)', () => {
     expect(location.pathname).toBe(`/habits/${read}`)
     await r.rerender(<Sidebar route={{ view: 'habits', id: read }} user={user} />)
     await waitFor(() => habitRow(r.container, read)?.getAttribute('aria-current') === 'page', 'the row current')
-    expect(segment(r.container, 'habits').getAttribute('aria-checked')).toBe('true')
+    expect(destination(r.container, 'habits')).toBeTruthy()
     expect(currentSpace()).toBe('habits')
     await r.unmount()
   })
@@ -284,8 +261,8 @@ describe('the Habits space (habits-space D4, D5)', () => {
   it('Activities sits under Habits and stays current on the tab and an activity\'s page', async () => {
     await habit('Read', { evening: true })
     const r = await render(<Sidebar route={{ view: 'habits' }} user={user} />)
-    const nav = () => r.container.querySelector('[data-sidebar-primary]')!
-    const entry = () => nav().querySelectorAll<HTMLElement>('[data-destination="habits"]')[1]
+    const nav = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')!
+    const entry = () => nav()?.querySelectorAll<HTMLElement>('[data-destination="habits"]')[1]
     await waitFor(() => !!entry(), 'the Activities entry')
     expect(entry().textContent).toContain('Activities')
     await click(entry())
@@ -315,8 +292,8 @@ describe('the Habits space (habits-space D4, D5)', () => {
       await habit('Read', { evening: true })
       storedHabitsTab.set('activities')
       const r = await render(<Sidebar route={{ view: 'habits' }} user={user} />)
-      const nav = () => r.container.querySelector('[data-sidebar-primary]')!
-      await waitFor(() => nav().querySelectorAll('[data-destination="habits"]').length === 2, 'both entries')
+      const nav = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')!
+      await waitFor(() => nav()?.querySelectorAll('[data-destination="habits"]').length === 2, 'both entries')
       const [habits, activities] = nav().querySelectorAll('[data-destination="habits"]')
       expect(habits.getAttribute('aria-current')).toBe('page')
       expect(activities.getAttribute('aria-current')).toBeNull()
@@ -330,10 +307,10 @@ describe('the Habits space (habits-space D4, D5)', () => {
     const read = await habit('Read', { evening: true })
     setSpace('tasks')
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    await waitFor(() => !!segment(r.container, 'habits'), 'the switch')
+    await waitFor(() => !!destination(r.container, 'habits'), 'the destination')
     await completeTask(read, { today: todayISO() })
     await r.rerender(<Sidebar route={{ view: 'today' }} user={user} />)
-    expect(segment(r.container, 'tasks').getAttribute('aria-checked')).toBe('true')
+    expect(destination(r.container, 'today')).toBeTruthy()
     expect(currentSpace()).toBe('tasks')
     await r.unmount()
   })
@@ -343,8 +320,8 @@ describe('the Habits space (habits-space D4, D5)', () => {
     const fetch = vi.fn(async () => { throw new TypeError('offline') })
     vi.stubGlobal('fetch', fetch)
     const r = await render(<Sidebar route={{ view: 'notes' }} user={user} />)
-    await waitFor(() => !!segment(r.container, 'habits'), 'the switch')
-    await click(segment(r.container, 'habits'))
+    await waitFor(() => !!destination(r.container, 'habits'), 'the destination')
+    await click(destination(r.container, 'habits'))
     await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
     await waitFor(() => !!habitRow(r.container, read), 'the rows')
     expect(fetch).not.toHaveBeenCalled()
@@ -361,18 +338,25 @@ describe('Habits, Activities and Stats as entries (sidebar-habits-stats)', () =>
     await setGoalsOn(true)
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
     const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
-    await waitFor(() => entries(group()).length === 3, 'the group')
-    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats'])
+    await waitFor(() => entries(group()).length === 5, 'the group')
+    const more = r.container.querySelector('[data-sidebar-more-menu], [data-testid="sidebar-more"]')!
+    expect(group()!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
     rememberGoalsTab('measures')
     await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][2])
     expect(location.pathname).toBe('/goals/stats')
-    // The Goals space opens on Stats next time (PR #149 review).
     expect(preferredGoalsTab()).toBe('stats')
-    // In the Habits space, Stats sits under Habits and Activities; in the Goals space, Habits and Activities under its own.
+    await r.rerender(<Sidebar route={{ view: 'notes' }} user={user} />)
+    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
+    await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][4])
+    expect(location.pathname).toBe('/goals/measures')
+    expect(preferredGoalsTab()).toBe('measures')
     await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
-    await waitFor(() => entries(r.container.querySelector('[data-sidebar-primary]')).join() === 'Habits,Activities,Stats', 'Stats in the Habits space')
+    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
+    await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][3])
+    expect(preferredGoalsTab()).toBe('goals')
     await r.rerender(<Sidebar route={{ view: 'goals', tab: 'stats' }} user={user} />)
-    await waitFor(() => entries(r.container.querySelector('[data-sidebar-goals] nav')).join().endsWith('Habits,Activities'), 'Habits in the Goals space')
+    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
     await r.unmount()
   })
 

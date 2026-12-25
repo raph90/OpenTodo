@@ -2899,6 +2899,33 @@
       }
     },
     {
+      "name": "templates",
+      "aliases": [
+        "templates list"
+      ],
+      "summary": "list task templates, save TASK_ID, use ID or delete ID",
+      "args": [
+        {
+          "name": "operation",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "name": "id",
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "flags": [],
+      "writes": true,
+      "destructive": false,
+      "dry_run": true,
+      "idempotency_key": false,
+      "output_schema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "time export",
       "summary": "download the server's time entries CSV in the local time zone",
       "args": [],

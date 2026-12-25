@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// touch-title-editing (#1554): the short left swipe at any width on touch, Return reads
+// touch-title-editing (#1554): the Edit menu action at any width on touch, Return reads
 // Done and saves, a tap outside saves and does nothing else, Cancel discards, subtasks
 // like their parents.
 import 'fake-indexeddb/auto'
@@ -45,13 +45,13 @@ function pointer(type: string, x: number, y = 100, { pointerType = 'touch', poin
   return e
 }
 
-/** A finger drags the row left by `dx` px and lifts. */
-async function swipeLeft(el: HTMLElement, dx: number) {
+/** A finger drags the row right by `dx` px and lifts. */
+async function swipeRight(el: HTMLElement, dx: number) {
   await act(async () => {
-    el.dispatchEvent(pointer('pointerdown', 300))
-    for (let x = 300; x >= 300 - dx; x -= 8) window.dispatchEvent(pointer('pointermove', x))
-    window.dispatchEvent(pointer('pointermove', 300 - dx))
-    window.dispatchEvent(pointer('pointerup', 300 - dx))
+    el.dispatchEvent(pointer('pointerdown', 100))
+    for (let x = 100; x <= 100 + dx; x += 8) window.dispatchEvent(pointer('pointermove', x))
+    window.dispatchEvent(pointer('pointermove', 100 + dx))
+    window.dispatchEvent(pointer('pointerup', 100 + dx))
   })
 }
 
@@ -85,17 +85,20 @@ async function list() {
   return { a, b, sub, r }
 }
 
-async function editBySwipe(id: string) {
-  await swipeLeft(row(id), 70)
+async function editByMenu(id: string) {
+  await act(async () => { row(id).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+  const edit = () => document.querySelector<HTMLElement>('[data-action="edit-title"]')
+  await waitFor(() => !!edit(), 'Edit in menu')
+  await act(async () => edit()!.click())
   await waitFor(() => !!editor() && document.activeElement === editor(), 'focused touch title editor')
   expect(row(id).contains(editor())).toBe(true)
 }
 
 describe('touch title editing', () => {
-  it.each([390, 1024])('a short left swipe edits the title at %i px', async (w) => {
+  it.each([390, 1024])('the menu edits the title at %i px', async (w) => {
     width = w
     const { a, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     expect(editor()!.getAttribute('enterkeyhint')).toBe('done')
     expect([...row(a).querySelectorAll('button')].map(visibleText)).toEqual(expect.arrayContaining(['Save', 'Cancel']))
     expect(openedTask()).toBeNull()
@@ -104,7 +107,7 @@ describe('touch title editing', () => {
 
   it('Return saves and ends the edit', async () => {
     const { a, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await type('Order more tiles')
     await act(async () => { editor()!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })) })
     await waitFor(() => !editor(), 'editor closed')
@@ -114,7 +117,7 @@ describe('touch title editing', () => {
 
   it('a tap on another row saves and does not open it', async () => {
     const { a, b, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await type('Order more tiles')
     await tap(title(b))
     await waitFor(() => !editor(), 'editor closed')
@@ -125,7 +128,7 @@ describe('touch title editing', () => {
 
   it('a scroll that starts outside leaves the editor open', async () => {
     const { a, b, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await tap(title(b), { moveBy: 40 })
     expect(editor()).not.toBeNull()
     expect(openedTask()).toBeNull()
@@ -134,7 +137,7 @@ describe('touch title editing', () => {
 
   it('Cancel discards the change', async () => {
     const { a, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await type('Order more tiles')
     const cancel = [...row(a).querySelectorAll('button')].find((button) => visibleText(button) === 'Cancel')!
     await act(async () => cancel.click())
@@ -143,9 +146,18 @@ describe('touch title editing', () => {
     await r.unmount()
   })
 
+  it('a short swipe selects the subtask alone', async () => {
+    const { a, sub, r } = await list()
+    await swipeRight(row(sub), 70)
+    await waitFor(() => row(sub).hasAttribute('data-ticked'))
+    expect(row(a).hasAttribute('data-ticked')).toBe(false)
+    expect(editor()).toBeNull()
+    await r.unmount()
+  })
+
   it('a subtask edits like its parent', async () => {
     const { a, sub, r } = await list()
-    await editBySwipe(sub)
+    await editByMenu(sub)
     await type('Measure the hall')
     await tap(title(a))
     await waitFor(async () => (await db.tasks.get(sub))?.title === 'Measure the hall', 'saved subtask title')
@@ -157,7 +169,7 @@ describe('touch title editing', () => {
   it('a mouse or trackpad click outside saves and goes on as usual', async () => {
     width = 1024
     const { a, b, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await type('Order more tiles')
     await tap(title(b), { pointerType: 'mouse' })
     await waitFor(async () => (await db.tasks.get(a))?.title === 'Order more tiles', 'saved title')
@@ -169,7 +181,7 @@ describe('touch title editing', () => {
 
   it('a tap outside the list saves and the control still acts', async () => {
     const { a, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await type('Order more tiles')
     const tabBar = document.createElement('button')
     const pressed = vi.fn()
@@ -187,7 +199,7 @@ describe('touch title editing', () => {
     ['a long press', { heldMs: 700 }],
   ] as const)('%s leaves the editor open', async (_, how) => {
     const { a, b, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await tap(title(b), how)
     expect(editor()).not.toBeNull()
     expect(openedTask()).toBeNull()
@@ -196,7 +208,7 @@ describe('touch title editing', () => {
 
   it('a press that starts or ends in an overlay leaves the editor open', async () => {
     const { a, b, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     const overlay = document.createElement('div')
     overlay.setAttribute('data-overlay-root', '')
     document.body.append(overlay)
@@ -209,7 +221,7 @@ describe('touch title editing', () => {
 
   it('a second finger leaves the editor open', async () => {
     const { a, b, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     await act(async () => {
       title(b).dispatchEvent(pointer('pointerdown', 200, 100, { pointerId: 9, isPrimary: false }))
       title(b).dispatchEvent(pointer('pointerup', 200, 100, { pointerId: 9, isPrimary: false }))
@@ -220,7 +232,7 @@ describe('touch title editing', () => {
 
   it('only the click that follows the tap is swallowed', async () => {
     const { a, b, r } = await list()
-    await editBySwipe(a)
+    await editByMenu(a)
     // Only the swallow's window runs on fake time; the rest of the list keeps real timers.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await act(async () => {

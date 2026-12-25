@@ -1,3 +1,4 @@
+import { useTaskDraft } from './task-detail/taskDraft'
 import { useMemo } from 'react'
 import { useTask, useMembershipMap } from '../lib/localData'
 import { assigneeWithUndo } from './undoable'
@@ -42,7 +43,9 @@ export function AssigneePicker({ taskId, userId, onClose, inline = false }: {
   onClose?: () => void
   inline?: boolean
 }) {
-  const task = useTask(taskId)
+  const draftTask = useTaskDraft()
+  const live = useTask(taskId)
+  const task = draftTask?.task ?? live
   const memberships = useMembershipMap()
 
   const lang = useLanguageVersion()
@@ -74,7 +77,7 @@ export function AssigneePicker({ taskId, userId, onClose, inline = false }: {
     renderLeading: (p: Person) => (p.id === NONE ? <span className="flex h-6 w-6 items-center justify-center text-faint"><Icon name="circle" /></span> : <PersonAvatar id={p.id} name={p.name} size="sm" />),
     onPick: async (p: Person) => {
       const id = p.id === NONE ? null : p.id
-      if (id !== current) await assigneeWithUndo(task.id, id)
+      if (id !== current) draftTask ? draftTask.patch({ assignee_id: id }) : await assigneeWithUndo(task.id, id)
     },
     onClose,
   }

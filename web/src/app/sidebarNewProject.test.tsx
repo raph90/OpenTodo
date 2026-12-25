@@ -192,11 +192,11 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     const name = () => r.container.querySelector<HTMLInputElement>('form[data-new-project-form] input[placeholder="Project name"]')
     await waitFor(() => !!name(), 'the form')
     await type(name()!, 'Garden')
-    const segment = (id: string) => r.container.querySelector<HTMLElement>(`[data-space-switch] [data-segment="${id}"]`)!
+    const segment = (id: string) => r.container.querySelector<HTMLElement>(`[data-destination="${id}"]`)!
     await click(segment('notes'))
     await r.rerender(<aside data-sidebar><Sidebar route={{ view: 'notes' }} user={user} /></aside>)
     await waitFor(() => !name(), 'Notes space')
-    await click(segment('tasks'))
+    await click(segment('inbox'))
     await r.rerender(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
     await waitFor(() => !!name(), 'the form back')
     expect(name()!.value).toBe('Garden')

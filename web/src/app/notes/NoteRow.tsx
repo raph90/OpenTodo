@@ -3,7 +3,8 @@
 // lines of the note's text as plain text (while searching, the matched passage with its words
 // highlighted) under it; then where the note lives and its labels. A note with attachments
 // shows a paperclip and their number after its title (GitHub issue 1477); a standalone note's
-// menu holds Pin, Turn into task and Delete (no swipe actions), and a long press opens it.
+// menu holds Pin, Turn into task and Delete (swipe right to select), and a long press opens it.
+import { swipeSelection } from '../swipeSelection'
 import type { ReactNode } from 'react'
 import type { SnippetSegment } from '../../lib/noteSearch'
 import type { NoteEntry } from '../../lib/noteList'
@@ -65,7 +66,7 @@ export function NoteRow({ entry, snippet, project, labels, updated, updatedTitle
   // Two lines of the text as plain text (notes-foglio D1); a note named by its first line starts after it.
   const preview = previewOf(entry.text, !entry.title.trim() && entry.source === 'note')
   return (
-    <li className={`group relative flex min-h-12 items-start gap-1 rounded-control @container/note md:min-h-(--size-row) ${tick?.ticked ? 'bg-accent-soft' : current ? 'bg-selected-row' : cursor ? 'bg-sunken dark:bg-raised' : 'hover:bg-sunken dark:hover:bg-raised'}`}
+    <li {...swipeSelection(tick)} className={`group relative flex min-h-12 items-start gap-1 rounded-control @container/note md:min-h-(--size-row) ${tick?.ticked ? 'bg-accent-soft' : current ? 'bg-selected-row' : cursor ? 'bg-sunken dark:bg-raised' : 'hover:bg-sunken dark:hover:bg-raised'}`}
       data-note-key={entry.key} data-note-source={entry.source} data-cursor={cursor || undefined} data-ticked={tick?.ticked || undefined}
       // A long press (a right click on a computer) opens the row's menu (notes-home D6).
       onContextMenu={menu ? (e) => {

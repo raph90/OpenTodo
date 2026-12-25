@@ -103,7 +103,6 @@ export interface RowContext {
   subtaskAddEnds: ReadonlyMap<string, string>
   /** The row being edited in place, and its editor (inline-task-editing). */
   inlineId?: string | null
-  swipeEditTitle?: boolean
   /** The list edits rows in place, so a row reveals Edit (row-edit-action D1). */
   editInPlace?: boolean
   renderInline?: (task: Task) => ReactNode
@@ -303,7 +302,6 @@ export function rowRenderer(c: RowContext): RenderRow {
           handlers={c.actions}
           swipe={!!c.swipe && !ghost && !editing && !c.board}
           inline={editing ? c.renderInline?.(r.task) : undefined}
-          swipeEditTitle={c.swipeEditTitle && !c.draggingId}
           editInPlace={!!c.editInPlace && !c.board}
           edge={c.board ? c.edgeOf?.(r.task) : undefined}
           notes={c.board && !!c.cardNotes}

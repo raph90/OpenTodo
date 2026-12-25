@@ -1016,6 +1016,9 @@
   "Actions for webhook {url}": [
     "web/src/app/WebhooksPanel.tsx"
   ],
+  "Actions for {activities}": [
+    "web/src/app/habits/activities/activityBulk.tsx"
+  ],
   "Actions for {browserName}": [
     "web/src/app/AppSessions.tsx",
     "web/src/app/TwoFactorPanel.tsx"
@@ -1205,6 +1208,7 @@
     "web/src/app/SidebarProjects.tsx"
   ],
   "Add a subtask": [
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/task-detail/Subtasks.tsx",
     "web/src/app/task-list/TaskListRow.tsx"
   ],
@@ -1539,6 +1543,7 @@
   ],
   "Add to all, or remove from all…": [
     "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/habits/activities/activityBulk.tsx",
     "web/src/app/notes/NoteBulkActions.tsx"
   ],
   "Add to focus": [
@@ -1839,7 +1844,6 @@
     "web/src/app/task-list/ListChrome.tsx"
   ],
   "All notes": [
-    "web/src/app/Sidebar.tsx",
     "web/src/app/notes/NotesPage.tsx"
   ],
   "All occurrences": [
@@ -3432,7 +3436,9 @@
     "web/src/app/ShareCapture.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/SnoozeUntil.tsx",
+    "web/src/app/TaskTemplates.tsx",
     "web/src/app/TemplateDialogs.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TokensSection.tsx",
     "web/src/app/TrashView.tsx",
     "web/src/app/TwoFactorPanel.tsx",
@@ -3818,6 +3824,9 @@
   ],
   "Choose": [
     "web/src/app/palette/BarParts.tsx"
+  ],
+  "Choose Save as template from a task’s menu.": [
+    "web/src/app/TaskTemplates.tsx"
   ],
   "Choose a JPEG, PNG or WebP picture under 15 MB.": [
     "web/src/app/AppearanceSection.tsx"
@@ -4608,6 +4617,9 @@
   ],
   "Confirm deleting permanently": [
     "web/src/lib/shortcuts.ts"
+  ],
+  "Confirm deletion": [
+    "web/src/app/TaskTemplates.tsx"
   ],
   "Confirm email": [
     "web/src/app/EmailScreens.tsx",
@@ -5824,6 +5836,9 @@
   "Delete task": [
     "web/src/lib/shortcuts.ts"
   ],
+  "Delete template": [
+    "web/src/app/TaskTemplates.tsx"
+  ],
   "Delete the field “{name}”?": [
     "web/src/app/FieldsDialog.tsx"
   ],
@@ -6292,6 +6307,7 @@
     "web/src/app/OlderVersionsDialog.tsx",
     "web/src/app/RefChip.tsx",
     "web/src/app/ReminderToasts.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TokensSection.tsx",
     "web/src/app/TriageBar.tsx",
     "web/src/app/TwoFactorPanel.tsx",
@@ -6639,7 +6655,6 @@
     "web/src/app/task-detail/CommentsTab.tsx",
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/app/task-list/RowActionCluster.tsx",
-    "web/src/app/task-list/RowSwipe.tsx",
     "web/src/app/themes/YourThemes.tsx"
   ],
   "Edit activity": [
@@ -6711,6 +6726,12 @@
   "Edit stat": [
     "web/src/app/goals/StatForm.tsx"
   ],
+  "Edit subtask": [
+    "web/src/app/TemplateEditor.tsx"
+  ],
+  "Edit template": [
+    "web/src/app/TemplateEditor.tsx"
+  ],
   "Edit the current goal’s description (Esc saves and closes it)": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -6760,6 +6781,7 @@
     "web/src/app/WebhooksPanel.tsx"
   ],
   "Edit {title}": [
+    "web/src/app/TaskTemplates.tsx",
     "web/src/app/assistant/ChangeSetReview.tsx",
     "web/src/app/assistant/blocks/CalendarBlock.tsx",
     "web/src/app/assistant/blocks/ProposalShapes.tsx",
@@ -6793,6 +6815,7 @@
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
   "Effects": [
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/goals/StatPage.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/EffectsLine.tsx",
@@ -7986,6 +8009,7 @@
   ],
   "Find a section…": [
     "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/habits/activities/activityBulk.tsx",
     "web/src/app/routines/words.tsx",
     "web/src/app/task-detail/Facets.tsx"
   ],
@@ -8804,7 +8828,6 @@
     "web/src/app/goals/goalsTabs.ts"
   ],
   "Goals and stats": [
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/lib/settingsCopy.ts"
@@ -9044,7 +9067,6 @@
   ],
   "Habits": [
     "web/src/app/Sidebar.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/GoalPlanPanel.tsx",
@@ -9900,6 +9922,7 @@
     "web/src/app/ProjectActivity.tsx",
     "web/src/app/SampleNotice.tsx",
     "web/src/app/SyncScopeField.tsx",
+    "web/src/app/TaskTemplates.tsx",
     "web/src/app/TriageView.tsx",
     "web/src/app/WorkspaceActivity.tsx",
     "web/src/app/assistant/AssistantPanel.tsx",
@@ -10292,7 +10315,6 @@
     "web/src/app/ProjectInviteScreen.tsx"
   ],
   "Journal": [
-    "web/src/app/Sidebar.tsx",
     "web/src/app/notes/DailyNote.tsx",
     "web/src/app/notes/Journal.tsx"
   ],
@@ -10514,6 +10536,7 @@
     "web/src/app/goals/GoalPlanPanel.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
+    "web/src/app/habits/activities/activityBulk.tsx",
     "web/src/app/notes/NoteBulkActions.tsx",
     "web/src/app/notes/NoteEditor.tsx",
     "web/src/app/palette/entries.ts",
@@ -11252,7 +11275,8 @@
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/habits/activities/LogActivityHost.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
-    "web/src/app/habits/activities/OneOffDialog.tsx"
+    "web/src/app/habits/activities/OneOffDialog.tsx",
+    "web/src/app/habits/activities/activityBulk.tsx"
   ],
   "Log a habit": [
     "web/src/lib/rules/sentence.ts"
@@ -12129,7 +12153,8 @@
     "web/src/app/surfaces/listParts.ts"
   ],
   "Move to section": [
-    "web/src/app/bulk/BulkActions.tsx"
+    "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/habits/activities/activityBulk.tsx"
   ],
   "Move to the Trash": [
     "web/src/lib/rules/sentence.ts"
@@ -12170,6 +12195,7 @@
   ],
   "Move up": [
     "web/src/app/AppearanceSection.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TrackerSections.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/desk/FormBuilder.tsx",
@@ -13094,6 +13120,9 @@
   "No matches. Try a shorter or different word.": [
     "web/src/app/help/HelpView.tsx"
   ],
+  "No matching templates": [
+    "web/src/app/quickadd/useTemplateQuery.tsx"
+  ],
   "No member matches.": [
     "web/src/app/AssigneePicker.tsx",
     "web/src/app/WorkspaceGroups.tsx",
@@ -13309,6 +13338,7 @@
     "web/src/app/filter/conditionText.ts",
     "web/src/app/goals/MeasuresTab.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
+    "web/src/app/habits/activities/activityBulk.tsx",
     "web/src/app/method/chooseNext.ts",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/surfaces/listParts.ts",
@@ -13786,7 +13816,6 @@
     "web/src/app/LinkOption.tsx",
     "web/src/app/NotesEditor.tsx",
     "web/src/app/Sidebar.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/WebhooksPanel.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/notes/DailyNote.tsx",
@@ -13800,6 +13829,7 @@
     "web/src/app/quickadd/NotesLine.tsx",
     "web/src/app/quickadd/SheetBar.tsx",
     "web/src/app/settingsSections.ts",
+    "web/src/app/sidebarDestinations.tsx",
     "web/src/app/task-detail/TaskNotes.tsx",
     "web/src/app/themes/EditorSections.tsx",
     "web/src/app/views/rowPropertyLabels.ts",
@@ -14579,6 +14609,9 @@
   ],
   "One task, or one task per line": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "One-offs": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Ongoing": [
     "web/src/app/goals/goalDates.ts"
@@ -16986,6 +17019,9 @@
   "Remove stored secret": [
     "web/src/app/SsoPanel.tsx"
   ],
+  "Remove subtask": [
+    "web/src/app/TemplateEditor.tsx"
+  ],
   "Remove the date from {tasks}": [
     "web/src/app/palette/registry.ts"
   ],
@@ -17990,6 +18026,7 @@
     "web/src/app/SavedViewView.tsx",
     "web/src/app/SecurityPanel.tsx",
     "web/src/app/ShareCapture.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/WebhooksPanel.tsx",
     "web/src/app/calendar/EventEditor.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
@@ -18020,7 +18057,9 @@
     "web/src/ui/patterns/SaveBar.tsx"
   ],
   "Save as template": [
-    "web/src/app/TemplateDialogs.tsx"
+    "web/src/app/TemplateDialogs.tsx",
+    "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/task-detail/TaskActionsMenu.tsx"
   ],
   "Save as template…": [
     "web/src/app/menus/projectMenu.tsx"
@@ -18403,9 +18442,12 @@
     "web/src/lib/features.ts"
   ],
   "Select": [
+    "web/src/app/surfaces/listParts.ts",
     "web/src/app/surfaces/listView.ts",
     "web/src/app/surfaces/todayView.ts",
-    "web/src/app/task-list/ListChrome.tsx"
+    "web/src/app/task-detail/Subtasks.tsx",
+    "web/src/app/task-list/ListChrome.tsx",
+    "web/src/app/task-list/RowSwipe.tsx"
   ],
   "Select a task to decide where it goes, or press {key} to process {count, plural, one {it} other {all #, one at a time}}.": [
     "web/src/app/InboxEmptyPane.tsx"
@@ -18413,7 +18455,11 @@
   "Select a task to see its details here.": [
     "web/src/app/sidePanel.tsx"
   ],
+  "Select activities": [
+    "web/src/app/habits/activities/activityBulk.tsx"
+  ],
   "Select all": [
+    "web/src/app/habits/activities/activityBulk.tsx",
     "web/src/app/projectBulk.tsx"
   ],
   "Select notes": [
@@ -19787,9 +19833,6 @@
     "web/src/app/SettingsView.tsx",
     "web/src/lib/settingsCopy.ts"
   ],
-  "Space": [
-    "web/src/app/SpaceSwitch.tsx"
-  ],
   "Space starts and pauses, Enter completes, {b} takes a break, {n} is the next task, Esc goes back.": [
     "web/src/app/focus/FocusView.tsx"
   ],
@@ -20042,7 +20085,6 @@
   ],
   "Stats": [
     "web/src/app/DashboardView.tsx",
-    "web/src/app/Sidebar.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx",
@@ -20269,6 +20311,7 @@
     "web/src/app/TaskRow.tsx"
   ],
   "Subtasks": [
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/assistant/blocks/TaskBlock.tsx",
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/task-detail/Subtasks.tsx"
@@ -20387,7 +20430,7 @@
   "Swatches": [
     "web/src/ui/ColourField.tsx"
   ],
-  "Swipe right to complete, left to schedule. Also in a task's menu.": [
+  "Swipe right to select, further to complete. Swipe left to schedule.": [
     "web/src/app/task-list/RowSwipe.tsx"
   ],
   "Switch to All workspaces": [
@@ -20559,6 +20602,8 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Task created": [
+    "web/src/app/TaskTemplates.tsx",
+    "web/src/app/quickadd/useTemplateQuery.tsx",
     "web/src/lib/webhooks.ts"
   ],
   "Task deleted": [
@@ -20622,6 +20667,10 @@
     "web/src/app/AppearanceSection.tsx",
     "web/src/lib/settingsCopy.ts"
   ],
+  "Task templates": [
+    "web/src/app/palette/registry.ts",
+    "web/src/app/quickadd/useTemplateQuery.tsx"
+  ],
   "Task title": [
     "web/src/app/ShareCapture.tsx"
   ],
@@ -20643,7 +20692,6 @@
   "Tasks": [
     "web/src/app/LinkOption.tsx",
     "web/src/app/PublicListScreen.tsx",
-    "web/src/app/SpaceSwitch.tsx",
     "web/src/app/assistant/blocks/TasksBlock.tsx",
     "web/src/app/calendar/CalendarShowMenu.tsx",
     "web/src/app/display/DisplayColumn.tsx",
@@ -20761,8 +20809,12 @@
     "web/src/app/TemplateDialogs.tsx"
   ],
   "Templates": [
+    "web/src/app/Sidebar.tsx",
+    "web/src/app/TaskTemplates.tsx",
     "web/src/app/TemplateDialogs.tsx",
-    "web/src/app/notes/TemplatePicker.tsx"
+    "web/src/app/notes/TemplatePicker.tsx",
+    "web/src/app/palette/registry.ts",
+    "web/src/app/sidebarDestinations.tsx"
   ],
   "Tenant": [
     "web/src/app/CalendarSyncDialogs.tsx"
@@ -21919,6 +21971,9 @@
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/task-list/useListDrag.ts"
   ],
+  "The template project is unavailable.": [
+    "web/src/lib/taskTemplates.ts"
+  ],
   "The test failed": [
     "web/src/app/OutgoingEmailPanel.tsx"
   ],
@@ -22085,7 +22140,11 @@
   ],
   "There are no labels yet": [
     "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/habits/activities/activityBulk.tsx",
     "web/src/app/notes/NoteBulkActions.tsx"
+  ],
+  "There are no sections yet": [
+    "web/src/app/habits/activities/activityBulk.tsx"
   ],
   "There is no account for this identity yet, and this server does not create accounts automatically. Ask the owner for access.": [
     "web/src/app/sso.ts"
@@ -22902,10 +22961,19 @@
   "This task is shown live on its page; it needs no snapshot.": [
     "web/src/lib/i18n/errors.ts"
   ],
+  "This task is too large to save as a template.": [
+    "web/src/lib/taskTemplates.ts"
+  ],
   "This task no longer exists.": [
     "web/src/app/CompleteLinkConfirm.tsx",
     "web/src/app/TaskPage.tsx",
     "web/src/lib/noteOps.ts"
+  ],
+  "This task template is unavailable.": [
+    "web/src/lib/taskTemplates.ts"
+  ],
+  "This template changed. Close the editor and try again.": [
+    "web/src/lib/taskTemplates.ts"
   ],
   "This test sends the inputs to {provider} and uses about {n} tokens. Nothing is written.": [
     "web/src/app/routines/RoutineEditor.tsx"
@@ -23209,6 +23277,7 @@
   "Title": [
     "web/src/app/ImportScreen.tsx",
     "web/src/app/RelayConfirm.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TriageView.tsx",
     "web/src/app/assistant/ItemEditor.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
@@ -23909,6 +23978,9 @@
     "web/src/lib/undoActions.ts",
     "web/src/lib/views.ts"
   ],
+  "Unavailable": [
+    "web/src/app/TaskTemplates.tsx"
+  ],
   "Unavailable custom field": [
     "web/src/app/views/DisplayOptionsBody.tsx",
     "web/src/app/views/useDisplayKeys.ts"
@@ -24166,6 +24238,7 @@
     "web/src/app/PublicListScreen.tsx",
     "web/src/app/ReminderToasts.tsx",
     "web/src/app/TaskRow.tsx",
+    "web/src/app/TemplateEditor.tsx",
     "web/src/app/TimelineView.tsx",
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/TriageView.tsx",
@@ -24486,6 +24559,9 @@
   ],
   "Usage: {usage}": [
     "web/src/app/vim/commands.ts"
+  ],
+  "Use": [
+    "web/src/app/TaskTemplates.tsx"
   ],
   "Use 1 to 64 letters, digits, - or _.": [
     "web/src/app/NotificationChannelEditor.tsx"
@@ -28930,6 +29006,9 @@
   "{n, plural, one {# account} other {# accounts}}": [
     "web/src/app/UsersPanel.tsx"
   ],
+  "{n, plural, one {# activity} other {# activities}}": [
+    "web/src/app/habits/activities/activityBulk.tsx"
+  ],
   "{n, plural, one {# admin} other {# admins}}": [
     "web/src/app/UsersPanel.tsx"
   ],
@@ -29573,6 +29652,9 @@
   "{n, plural, one {Label removed from # task} other {Label removed from # tasks}}": [
     "web/src/lib/bulk.ts"
   ],
+  "{n, plural, one {Logged # activity} other {Logged # activities}}": [
+    "web/src/lib/activityActions.ts"
+  ],
   "{n, plural, one {Looked at # note} other {Looked at # notes}}": [
     "web/src/app/assistant/blocks/SourcesLine.tsx"
   ],
@@ -29586,6 +29668,9 @@
     "web/src/app/assistant/blocks/MapBlock.tsx",
     "web/src/app/assistant/blocks/ProposalShapes.tsx",
     "web/src/lib/assistantBlocks.ts"
+  ],
+  "{n, plural, one {Moved # item to {section}} other {Moved # items to {section}}}": [
+    "web/src/lib/trackerSections.ts"
   ],
   "{n, plural, one {Moving this task moves its subtask too.} other {Moving this task moves its subtasks too.}}": [
     "web/src/app/task-detail/Facets.tsx"
@@ -30005,6 +30090,7 @@
   ],
   "{n} min": [
     "web/src/app/ParseChips.tsx",
+    "web/src/app/TaskTemplates.tsx",
     "web/src/app/focus/FocusParts.tsx"
   ],
   "{n} min after": [
@@ -30380,6 +30466,9 @@
   "{title} today at": [
     "web/src/app/habits/HabitPlace.tsx"
   ],
+  "{title} today: {amount}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "{title} total": [
     "web/src/app/habits/activities/LogDialog.tsx"
   ],
@@ -30398,6 +30487,9 @@
   "{title}, waits for {blockers}": [
     "web/src/app/TimelineView.tsx"
   ],
+  "{title}, {day}: {amount}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "{title}, {kind, select, note {note} task {task} other {project}}, {n, plural, one {# link} other {# links}}": [
     "web/src/app/notes-graph/GraphView.tsx"
   ],
@@ -30408,7 +30500,6 @@
     "web/src/app/goals/GoalPlan.tsx"
   ],
   "{title}: {amount}": [
-    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/lib/activityActions.ts"
   ],
   "{title}: {before} → {after}": [

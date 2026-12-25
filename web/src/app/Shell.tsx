@@ -54,7 +54,7 @@ import { showActionToast } from './bulk/toastStore'
 import { PanelBoundary } from './PanelBoundary'
 import { setCurrentUserId } from '../lib/sharing'
 import type { HelpSection } from './ShortcutHelp'
-import { TemplateDialogHost } from './TemplateDialogHost'
+import { TaskTemplatesHost, TemplateDialogHost } from './TemplateDialogHost'
 import { preloadProjectMenu } from './menus/useProjectMenu'
 import { FeedbackHost } from './FeedbackHost'
 import { openFeedback } from '../lib/feedbackRequest'
@@ -562,6 +562,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
       <BreakReminder />
       <ActionToasts />
       <TemplateDialogHost />
+      <TaskTemplatesHost />
       <ArchivePrompt /><WorkspaceHost route={route} panelTask={panelTaskId()} /><AppLinkConfirm /><CompleteLinkHost />
       <FramesHost /><FocusPickerHost />
     </div>

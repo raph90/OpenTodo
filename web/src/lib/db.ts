@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { FocusState } from './focus/timer'
 import { platform } from './platform'
 import { forgetShellData } from './shell'
-import { ENTITIES, type Attachment, type Clock, type Entity, type FieldDef, type Form, type CalendarEvent, type CalendarSubscription, type EventCommand, type ActivityEntry, type AppNotification, type Comment, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Measure, type Stat, type TrackerSection, type Effect, type Label, type Membership, type Op, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type ProjectPrefs, type Reminder, type Resurface, type Review, type RowEncryption, type Note, type Section, type Slot, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View, type Workspace, type WorkspaceGroup, type WorkspaceMember } from './types'
+import { ENTITIES, type Attachment, type Clock, type Entity, type FieldDef, type Form, type CalendarEvent, type CalendarSubscription, type EventCommand, type ActivityEntry, type AppNotification, type Comment, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Measure, type Stat, type TaskTemplate, type TrackerSection, type Effect, type Label, type Membership, type Op, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type ProjectPrefs, type Reminder, type Resurface, type Review, type RowEncryption, type Note, type Section, type Slot, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View, type Workspace, type WorkspaceGroup, type WorkspaceMember } from './types'
 import { createStore } from './store'
 
 export interface OutboxOp extends Op {
@@ -224,6 +224,7 @@ class OpenTodoDB extends Dexie {
   goalMetricEntries!: Table<GoalMetricEntry, string>
   measures!: Table<Measure, string>
   stats!: Table<Stat, string>
+  taskTemplates!: Table<TaskTemplate, string>
   trackerSections!: Table<TrackerSection, string>
   effects!: Table<Effect, string>
   /** When each note comes back in Resurface (notes-resurface D1): the synced personal `resurface` entity, keyed by note id. */
@@ -300,6 +301,7 @@ class OpenTodoDB extends Dexie {
     // would upload them as plaintext, closes its connection on this upgrade (watchVersionChange).
     this.version(42).stores({})
     this.version(43).stores({ trackerSections: 'id, position' }) // v43 (tracker-sections): sections of activities and measures.
+    this.version(44).stores({ taskTemplates: 'id' })
   }
 }
 
@@ -377,7 +379,7 @@ function tableMap(d: OpenTodoDB) {
   return {
     project: d.projects, task: d.tasks, label: d.labels, view: d.views, reminder: d.reminders, section: d.sections,
     field: d.fields, comment: d.comments, project_prefs: d.prefs, user_prefs: d.userPrefs, attachment: d.attachments, review: d.review,
-    time_entry: d.timeEntries, place: d.places, rule: d.rules, frame: d.frames, slot: d.slots, note: d.notes, theme: d.themes, objective: d.objectives, memory: d.memories, habit_tally: d.habitTallies, habit_instance: d.habitInstances, form: d.forms, goal: d.goals, goal_link: d.goalLinks, goal_metric_entry: d.goalMetricEntries, measure: d.measures, effect: d.effects, stat: d.stats, tracker_section: d.trackerSections, resurface: d.resurface,
+    time_entry: d.timeEntries, place: d.places, rule: d.rules, frame: d.frames, slot: d.slots, note: d.notes, theme: d.themes, objective: d.objectives, memory: d.memories, habit_tally: d.habitTallies, habit_instance: d.habitInstances, form: d.forms, goal: d.goals, goal_link: d.goalLinks, goal_metric_entry: d.goalMetricEntries, measure: d.measures, effect: d.effects, stat: d.stats, task_template: d.taskTemplates, tracker_section: d.trackerSections, resurface: d.resurface,
   } satisfies Record<Entity, Table<unknown, string>>
 }
 

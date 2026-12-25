@@ -1,12 +1,12 @@
 // Shared data types. Field names mirror the server op schema exactly
 // (internal/sync/ops.go); never rename a field without a migration plan.
 
-import type { AttachmentFields, CommentFields, FieldDefFields, FormFields, FrameFields, CustomThemeFields, GoalFields, GoalLinkFields, GoalMetricEntryFields, HabitInstanceFields, MeasureFields, EffectFields, StatFields, TrackerSectionFields, HabitTallyFields, ObjectiveFields, MemoryItemFields, LabelFields, NoteFields, PlaceFields, ProjectFields, ProjectPrefsFields, ReminderFields, ResurfaceFields, ReviewFields, RuleFields, SectionFields, SlotFields, TaskFields, TimeEntryFields, UserPrefsFields, ViewFields } from '../generated/opSchema'
+import type { AttachmentFields, CommentFields, FieldDefFields, FormFields, FrameFields, CustomThemeFields, GoalFields, GoalLinkFields, GoalMetricEntryFields, HabitInstanceFields, MeasureFields, EffectFields, StatFields, TaskTemplateFields, TrackerSectionFields, HabitTallyFields, ObjectiveFields, MemoryItemFields, LabelFields, NoteFields, PlaceFields, ProjectFields, ProjectPrefsFields, ReminderFields, ResurfaceFields, ReviewFields, RuleFields, SectionFields, SlotFields, TaskFields, TimeEntryFields, UserPrefsFields, ViewFields } from '../generated/opSchema'
 import type { LanguageCode } from '../locales'
 import type { ThemeDocument } from './theme/format'
 
-export type Entity = 'project' | 'task' | 'label' | 'view' | 'reminder' | 'section' | 'comment' | 'project_prefs' | 'user_prefs' | 'attachment' | 'field' | 'review' | 'time_entry' | 'place' | 'rule' | 'frame' | 'slot' | 'note' | 'theme' | 'objective' | 'memory' | 'habit_tally' | 'habit_instance' | 'form' | 'goal' | 'goal_link' | 'goal_metric_entry' | 'measure' | 'effect' | 'stat' | 'tracker_section' | 'resurface'
-export const ENTITIES: readonly Entity[] = ['project', 'task', 'label', 'view', 'reminder', 'section', 'comment', 'project_prefs', 'user_prefs', 'attachment', 'field', 'review', 'time_entry', 'place', 'rule', 'frame', 'slot', 'note', 'theme', 'objective', 'memory', 'habit_tally', 'habit_instance', 'form', 'goal', 'goal_link', 'goal_metric_entry', 'measure', 'effect', 'stat', 'tracker_section', 'resurface']
+export type Entity = 'project' | 'task' | 'label' | 'view' | 'reminder' | 'section' | 'comment' | 'project_prefs' | 'user_prefs' | 'attachment' | 'field' | 'review' | 'time_entry' | 'place' | 'rule' | 'frame' | 'slot' | 'note' | 'theme' | 'objective' | 'memory' | 'habit_tally' | 'habit_instance' | 'form' | 'goal' | 'goal_link' | 'goal_metric_entry' | 'measure' | 'effect' | 'stat' | 'task_template' | 'tracker_section' | 'resurface'
+export const ENTITIES: readonly Entity[] = ['project', 'task', 'label', 'view', 'reminder', 'section', 'comment', 'project_prefs', 'user_prefs', 'attachment', 'field', 'review', 'time_entry', 'place', 'rule', 'frame', 'slot', 'note', 'theme', 'objective', 'memory', 'habit_tally', 'habit_instance', 'form', 'goal', 'goal_link', 'goal_metric_entry', 'measure', 'effect', 'stat', 'task_template', 'tracker_section', 'resurface']
 
 export interface Op {
   id: string
@@ -497,6 +497,12 @@ export interface Stat extends StatFields {
   position: number
   created_at: number
   deleted_at: number | null
+  _clock: Clock
+  _e2ee?: RowEncryption
+}
+
+export interface TaskTemplate extends Required<TaskTemplateFields> {
+  id: string
   _clock: Clock
   _e2ee?: RowEncryption
 }

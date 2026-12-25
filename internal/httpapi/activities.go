@@ -32,8 +32,8 @@ func (s *Server) handleListActivities(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// activityBody reads a body whose keys are among allowed.
-func activityBody(w http.ResponseWriter, r *http.Request, allowed ...string) (map[string]json.RawMessage, bool) {
+// allowedPlanBody reads a body whose keys are among allowed.
+func allowedPlanBody(w http.ResponseWriter, r *http.Request, allowed ...string) (map[string]json.RawMessage, bool) {
 	var body map[string]json.RawMessage
 	if err := readJSON(r, &body); err != nil {
 		badBody(w, err)
@@ -49,18 +49,18 @@ func activityBody(w http.ResponseWriter, r *http.Request, allowed ...string) (ma
 }
 
 func (s *Server) handleCreateActivity(w http.ResponseWriter, r *http.Request) {
-	body, ok := activityBody(w, r, "id", "title", "unit", "serving", "icon", "effects")
+	body, ok := allowedPlanBody(w, r, "id", "title", "unit", "serving", "icon", "effects")
 	if !ok {
 		return
 	}
-	s.applyActivityPlan(w, r, func(encrypted bool) (agenttools.Plan, error) {
+	s.applyCreationPlan(w, r, func(encrypted bool) (agenttools.Plan, error) {
 		uid := userFrom(r.Context()).ID
 		return s.agentTools.PlanActivityCreate(r.Context(), uid, httpx.TokenFrom(r.Context()).ID, encrypted, mustJSON(body))
 	})
 }
 
 func (s *Server) handleLogActivity(w http.ResponseWriter, r *http.Request) {
-	body, ok := activityBody(w, r, "name", "amount", "set_total", "date", "timezone")
+	body, ok := allowedPlanBody(w, r, "name", "amount", "set_total", "date", "timezone")
 	if !ok {
 		return
 	}
@@ -70,14 +70,14 @@ func (s *Server) handleLogActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	// The log reads the caller's tally and writes it back: one at a time per account.
 	defer s.agentTools.LockTallies()()
-	s.applyActivityPlan(w, r, func(encrypted bool) (agenttools.Plan, error) {
+	s.applyCreationPlan(w, r, func(encrypted bool) (agenttools.Plan, error) {
 		uid := userFrom(r.Context()).ID
 		return s.agentTools.PlanActivityLog(r.Context(), uid, httpx.TokenFrom(r.Context()).ID, encrypted, r.PathValue("id"), mustJSON(body))
 	})
 }
 
-// applyActivityPlan writes a plan's changes as the caller's ops and answers 201.
-func (s *Server) applyActivityPlan(w http.ResponseWriter, r *http.Request, plan func(encrypted bool) (agenttools.Plan, error)) {
+// applyCreationPlan writes a plan's changes as the caller's ops and answers 201.
+func (s *Server) applyCreationPlan(w http.ResponseWriter, r *http.Request, plan func(encrypted bool) (agenttools.Plan, error)) {
 	ctx := r.Context()
 	uid := userFrom(ctx).ID
 	encrypted, err := s.keys().Enabled(ctx, uid)

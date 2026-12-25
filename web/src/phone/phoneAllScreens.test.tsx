@@ -6,6 +6,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
+import { requestSelect } from '../lib/surfaceRequests'
+import { logicalToday } from '../lib/dates'
 import { createProject, createTask, resetDeviceId } from '../lib/ops'
 import { saveViewMode } from '../lib/sections'
 import { createView } from '../lib/views'
@@ -169,7 +171,7 @@ describe('the page menu under the phone header', () => {
   const PAGES: [Route, string, { menu: string[] | null; help: boolean }][] = [
     // A phone's one add is in the bar; the rest of the create actions are menu items (header-diet).
     // The Projects tab is cards (calm-mobile): the template and the archived projects in its menu.
-    [{ view: 'projects' }, 'Projects', { menu: ['Archived projects', 'From a template…', 'Help'], help: false }],
+    [{ view: 'projects' }, 'Projects', { menu: ['Archived projects', 'From a template…', 'Help', 'Select projects'], help: false }],
     [{ view: 'labels' }, 'Labels', NO_MENU], [{ view: 'views' }, 'Views', { menu: ['Help', 'New dashboard'], help: false }], [{ view: 'anytime', first: true }, 'Anytime', { menu: ['First task per project', 'Help'], help: false }], [{ view: 'waiting' }, 'ViewsWaiting', NO_MENU],
   ]
   for (const [route, name, offered] of PAGES) {
@@ -183,4 +185,21 @@ describe('the page menu under the phone header', () => {
       await r.unmount()
     })
   }
+})
+
+it.each(['today', 'inbox'] as const)('selects the swiped native %s task before the next tap', async view => {
+  const due = view === 'today' ? { date: logicalToday() } : undefined
+  const first = await createTask({ title: 'Release notes', due })
+  const second = await createTask({ title: 'Deploy release', due })
+  navigate({ view })
+  requestSelect(view, first)
+  const screen = await render(<Shell user={user} onLogout={() => {}} />)
+  try {
+    const count = () => document.querySelector('[data-selection-bar]')?.textContent
+    await waitFor(() => !!count()?.includes('1 selected'), 'swiped task selected')
+    const row = () => document.querySelector<HTMLElement>(`[data-task-id="${second}"]`)
+    await waitFor(() => !!row(), 'another task')
+    await click(row()!.querySelector('[data-phone-open]')!)
+    await waitFor(() => !!count()?.includes('2 selected'), 'second task selected')
+  } finally { await screen.unmount() }
 })

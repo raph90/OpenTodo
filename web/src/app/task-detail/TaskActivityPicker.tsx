@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 import { isListedActivity } from '../../lib/activities'
 import { taskActivityEdit } from '../../lib/activityLinks'
 import { t } from '../../lib/i18n'
@@ -8,9 +9,11 @@ import { act } from '../actionError'
 
 export function TaskActivityPicker({ taskId, userId, close }: { taskId: string; userId: string; close: () => void }) {
   const activities = useAllTaskRows().filter((a) => isListedActivity(a) && !a.project_id)
-  const link = useEffectRows().find((e) => e.source_kind === 'task' && e.source_id === taskId && e.target_kind === 'activity')
+  const draftTask = useTaskDraft()
+  const live = useEffectRows()
+  const link = (draftTask?.effects ?? live).find((e) => e.source_kind === 'task' && e.source_id === taskId && e.target_kind === 'activity')
   const selected = link && !link.deleted_at ? activities.find((a) => a.id === link.target_id) : null
-  const save = (id: string | null) => act(mutateMany([taskActivityEdit(taskId, id, userId, link?.id)]).then(close))
+  const save = (id: string | null) => draftTask ? draftTask.activity(id) : act(mutateMany([taskActivityEdit(taskId, id, userId, link?.id)]).then(close))
   return <div className="space-y-2">
     {link && !link.deleted_at && <div className="flex items-center justify-between gap-2">
       <span>{selected?.title ?? t('Deleted')}</span>

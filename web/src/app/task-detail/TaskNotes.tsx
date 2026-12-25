@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The task's notes (collaborative-rich-text): the rich-text editor, fetched as its own
 // chunk when a note is first opened (task 3.1), the rendered Markdown while it loads,
 // and plain text when it cannot load. Notes are shown in full in the panel and on the
@@ -40,6 +41,7 @@ function NotesPreview({ text }: { text: string }) {
 
 /** Plain-text notes, the fallback when the editor cannot load (e.g. its chunk is missing offline). */
 function PlainNotes({ task, readOnly }: { task: Task; readOnly: boolean }) {
+  const draftTask = useTaskDraft()
   const [text, setText] = useState(task.description)
   useResetOnChange([task.id, task.description], () => setText(task.description))
   return (
@@ -50,7 +52,7 @@ function PlainNotes({ task, readOnly }: { task: Task; readOnly: boolean }) {
       disabled={readOnly}
       onChange={(e) => setText(e.target.value)}
       onBlur={() => {
-        if (text !== task.description) act(updateTask(task.id, { description: text }))
+        if (text !== task.description) draftTask ? draftTask.patch({ description: text, notes_doc: undefined }) : act(updateTask(task.id, { description: text }))
       }}
       aria-label={t('Notes')}
     />

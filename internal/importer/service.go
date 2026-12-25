@@ -225,7 +225,7 @@ func (s *Service) prepare(ctx context.Context, uid string, data []byte, opts Opt
 func (s *Service) loadState(ctx context.Context, uid, profile string) (*State, error) {
 	st := &State{Remembered: map[string][]string{}, UserID: uid}
 	for kind, dst := range map[string]*[]opsync.Entity{KindProject: &st.Projects, KindLabel: &st.Labels, KindTask: &st.Tasks,
-		KindSection: &st.Sections, KindReminder: &st.Reminders, KindView: &st.Views, KindRule: &st.Rules, KindUserPrefs: &st.UserPrefs, KindAttachment: &st.Attachments, KindTimeEntry: &st.TimeEntries, KindHabitTally: &st.HabitTallies, KindHabitInstance: &st.HabitInstances, KindPlace: &st.Places, KindField: &st.Fields, KindReview: &st.Review, KindProjectPrefs: &st.ProjectPrefs, KindNote: &st.Notes, KindTheme: &st.Themes, KindObjective: &st.Objectives, KindTrackerSection: &st.TrackerSections, KindMemory: &st.Memory} {
+		KindSection: &st.Sections, KindReminder: &st.Reminders, KindView: &st.Views, KindRule: &st.Rules, KindUserPrefs: &st.UserPrefs, KindAttachment: &st.Attachments, KindTimeEntry: &st.TimeEntries, KindHabitTally: &st.HabitTallies, KindHabitInstance: &st.HabitInstances, KindPlace: &st.Places, KindField: &st.Fields, KindReview: &st.Review, KindProjectPrefs: &st.ProjectPrefs, KindNote: &st.Notes, KindTheme: &st.Themes, KindObjective: &st.Objectives, KindTaskTemplate: &st.TaskTemplates, KindTrackerSection: &st.TrackerSections, KindMemory: &st.Memory} {
 		list, err := s.sync.List(ctx, uid, kind, true)
 		if err != nil {
 			return nil, err
@@ -630,7 +630,7 @@ func (s *Service) Undo(ctx context.Context, uid, id string) (*Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	undoKinds := []string{KindHabitTally, KindHabitInstance, KindComment, KindAttachment, KindTimeEntry, KindReminder, KindTask, KindNote, KindField, KindSection, KindProject, KindLabel, KindView, KindRule, KindPlace, KindTheme, KindObjective, KindTrackerSection, KindMemory}
+	undoKinds := []string{KindHabitTally, KindHabitInstance, KindComment, KindAttachment, KindTimeEntry, KindReminder, KindTask, KindNote, KindField, KindSection, KindProject, KindLabel, KindView, KindRule, KindPlace, KindTheme, KindObjective, KindTaskTemplate, KindTrackerSection, KindMemory}
 	created := map[string]map[string]bool{}
 	for _, k := range undoKinds {
 		created[k] = map[string]bool{}

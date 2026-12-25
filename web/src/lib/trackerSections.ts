@@ -53,6 +53,17 @@ export async function deleteTrackerSection(s: Pick<TrackerSection, 'id' | 'name'
   return entry?.id ?? null
 }
 
+/**
+ * Puts several activities or measures in a section, or in none (`name` names it for the toast), as one
+ * batch with Undo (activities-select). Returns the undo entry's id and the toast's words.
+ */
+export async function setTrackerSections(tab: TrackerTab, ids: readonly string[], sectionId: string | null, name: string): Promise<{ undoId: string | null; label: string }> {
+  await getDeviceId()
+  const label = t('{n, plural, one {Moved # item to {section}} other {Moved # items to {section}}}', { n: ids.length, section: name })
+  const entry = await applyBatch(await toProposed(ids.map((id) => ({ entity: ITEM[tab], entityId: id, patch: { tracker_section_id: sectionId } }))), { source: 'action', label })
+  return { undoId: entry?.id ?? null, label }
+}
+
 /** Puts an activity or a measure in a section, or in none. */
 export function setTrackerSection(tab: TrackerTab, itemId: string, sectionId: string | null): Promise<void> {
   return mutateMany([{ entity: ITEM[tab], entityId: itemId, patch: { tracker_section_id: sectionId } }])

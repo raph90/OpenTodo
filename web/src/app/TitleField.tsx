@@ -4,6 +4,7 @@
 // the edit began is never re-read), shows the chips quick add shows, and offers the
 // `#` and `@` suggestions; on commit it hands the caller the plan to apply. With
 // parsing off, or for viewers, it is a plain field.
+import { useTaskDraft } from './task-detail/taskDraft'
 import { type FocusEvent, type KeyboardEvent, type ReactNode, type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { parseClock } from '../lib/dates'
 import { useMe } from '../lib/sharing'
@@ -72,7 +73,8 @@ export function TitleField({ title, due, value, onChange, onCommit, onCancel, pr
   // The `~deep` tokens only while the account offers energy (task-energy D3).
   const energy = energyLevelsOn(prefs)
   // Links need an author for their attachment: before the first sign-in they stay text (quick-add-links D2).
-  const signedIn = !!useMe()
+  const draftTask = useTaskDraft()
+  const signedIn = !!useMe() && !draftTask
 
   const parsed = useMemo(() => {
     if (!parsing || !focused || value === base.current) return null

@@ -497,7 +497,7 @@ In the list layout of the Inbox, Today, Upcoming, Anytime, Someday, Completed, A
 
 The existing single-row actions menu SHALL offer **Edit** in those lists for one writable task or subtask. On touch, the menu is reachable with the existing hold gesture and through More actions where available. The action SHALL select the row and focus the title field in the same row without opening the task. The compact touch editor SHALL provide visible and accessible **Save** and **Cancel** controls. It uses the existing title operation, leaves the checkbox and nesting controls in place and restores focus to the list after saving or cancelling. The bulk menu and viewers SHALL have no Edit action.
 
-In the phone preview below 768 px, a short left swipe released at 48 px or more and below 96 px on a writable row SHALL open and focus its compact title editor during the release gesture. The pencil is feedback during the swipe. A release at 96 px or more SHALL open Schedule. The title swipe SHALL be unavailable during bulk selection or while the row is editing, and SHALL not open the task page.
+On a phone, Edit in the menu SHALL open the compact title editor. A short right swipe SHALL select and a full left swipe SHALL open Schedule.
 
 #### Scenario: Fix a typo in place
 - **WHEN** "Renew pasport" is the selected row and the user clicks inside its title between "pas" and "port", types `s` and presses Enter
@@ -533,9 +533,9 @@ In the phone preview below 768 px, a short left swipe released at 48 px or more 
 
 #### Scenario: Short and full left swipes on a phone
 - **WHEN** the user swipes a writable row 60 px left
-- **THEN** the row opens and focuses the compact title editor on release
-- **WHEN** the user swipes a row 100 px left
-- **THEN** the existing Schedule sheet opens
+- **THEN** the row settles without selecting or editing
+- **WHEN** the person swipes a row 100 px left
+- **THEN** Schedule opens without selecting or editing the row
 
 #### Scenario: Cancel a title edit on touch
 - **WHEN** the user changes the inline draft and taps Cancel
@@ -916,23 +916,35 @@ Below 768 px a list SHALL show its actions in the shell's bar and its overflow m
 - **THEN** the header shows the Filter action and a "Quick wins" chip with a clear control, and the project menu has no "Filter by duration" group
 
 ### Requirement: Swipe actions on rows
-On a touch screen a task row SHALL offer two swipe actions: swiped right it completes the task (reopens it in Completed); swiped left it opens a Schedule sheet with Today, Tomorrow, Next week, Pick a day and Someday. A swipe SHALL take the row only after the finger has moved 12 px horizontally with less than 8 px of vertical movement, so a vertical scroll never moves a row. While the finger moves the row SHALL translate up to 120 px and show the action's edge as a soft tint with its icon and word; the action SHALL be named at 64 px, fire at 96 px or on a release faster than 0.5 px per ms past 64 px, and be cancelled, with the row returning within the ui duration, when the finger releases or returns under 32 px. A completed swipe SHALL run the completion feedback and SHALL offer the same Undo as a tap on the checkbox. Every swipe action SHALL also be the first items of the row's menu ("Complete", "Schedule…"), so no action needs a gesture. Rows SHALL NOT swipe while any row is ticked, when the user cannot edit the task, in the Trash, on board cards and calendar blocks, while the inline editor is open, or with a fine pointer. A long press without movement SHALL still start the drag. The first time a touch device shows a list with a swipeable row the first row SHALL peek 40 px to the right and back once (not under reduced motion) and a toast SHALL say what swiping does; the cue SHALL run once per device. Each action is the same local operation as its menu item, so it works offline and converges like any other edit.
+On a touch screen a full left swipe of at least 96 px SHALL open Schedule. A swipe right on a selectable task or subtask SHALL show Select and, on release from 48 px up to but excluding 96 px, tick that row once, enter Select mode and show the bulk bar. At 96 px or more the action SHALL change to Complete or Reopen and release SHALL apply it without selecting. Below 48 px right pulls SHALL cancel. A subsequent tap on another eligible row SHALL toggle it. Selection SHALL work offline without writing, syncing or recording Undo. The gesture SHALL mirror in right-to-left layouts. Lock after 12 px horizontal movement with less than 8 px vertical travel. Translate up to 120 px with a tinted icon and action word. On selectable rows a fast flick SHALL respect the same distance thresholds. Return within the UI duration on cancellation. Keep completion feedback and Undo. Completion and scheduling use the same local operations as the menu and converge per field after reconnecting. Provide menu alternatives for Complete, Select and Schedule. Disable row swipes while selecting, editing, read-only, on fine pointers, in Trash, on cards and calendar blocks. Preserve hold and drag. On first use per device peek the first eligible row 40 px right and back unless reduced motion is enabled and explain both actions in a toast.
 
 #### Scenario: Swipe right completes
 - **WHEN** the user drags a Today row 100 px to the right and lifts the finger
 - **THEN** the task is completed with the completion feedback, the Undo toast appears, and the counts update
 
 #### Scenario: Short pull cancels
-- **WHEN** the user drags a row 50 px to the right and lets go
+- **WHEN** the user drags a row 47 px to the right and lets go
 - **THEN** the row returns to its place and nothing changes
 
 #### Scenario: Flick commits
 - **WHEN** the user flicks a row to the right, releasing at 70 px after a fast move
-- **THEN** the task is completed as with a full pull
+- **THEN** the task is selected and remains open
 
 #### Scenario: Swipe left schedules
-- **WHEN** the user drags a row 100 px to the left and lifts, then taps Tomorrow in the sheet
-- **THEN** the task's do-on date is tomorrow, the row re-sorts or leaves the view, and Undo is offered
+- **WHEN** a person swipes 100 px left and chooses Tomorrow
+- **THEN** the date changes to tomorrow, Undo appears and the row remains unselected
+
+#### Scenario: Swipe right selects offline
+- **WHEN** a person swipes a subtask 60 px right offline and taps a second task
+- **THEN** both are ticked, the bar shows two and neither task is opened or changed
+
+#### Scenario: Cancel a right swipe
+- **WHEN** a person returns to 30 px before release or receives pointer cancellation
+- **THEN** the row settles without entering selection
+
+#### Scenario: Select from the subtask checklist
+- **WHEN** a person swipes right on an open subtask in task details
+- **THEN** a short swipe starts selection within the checklist, another tap toggles another subtask and a long left swipe outside selection opens Schedule
 
 #### Scenario: Vertical scroll is never a swipe
 - **WHEN** the user drags a finger 30 px down and 10 px sideways over a row
@@ -944,19 +956,19 @@ On a touch screen a task row SHALL offer two swipe actions: swiped right it comp
 
 #### Scenario: The menu has the same actions
 - **WHEN** a touch user opens a row's menu
-- **THEN** its first items are Complete and Schedule…, which do what the two swipes do
+- **THEN** Complete, Select and Schedule are available without swiping
 
 #### Scenario: Viewer cannot swipe
 - **WHEN** a member with the viewer role drags a row of a shared project to the right
 - **THEN** the row does not move and the task stays open
 
 #### Scenario: Offline swipe
-- **WHEN** the device is offline and the user swipes a row right
+- **WHEN** the device is offline and the user swipes a row 100 px right
 - **THEN** the task is completed at once, the op is queued, and other devices converge on the completed state after sync
 
 #### Scenario: The cue runs once
 - **WHEN** a touch device shows its first list with tasks
-- **THEN** the first row peeks right and back once and a toast explains the two swipes, and no later list on that device shows the cue
+- **THEN** the first row peeks right and back once and a toast explains Select, Schedule and Complete, and no later list on that device shows the cue
 
 #### Scenario: Reduced motion cue
 - **WHEN** reduced motion is requested on a device that has not seen the cue
@@ -1332,7 +1344,7 @@ The default SHALL be changed with `PUT /api/v1/settings/row-click` `{default}` (
 - **THEN** the block is selected and nothing opens, and a double-click opens the task
 
 ### Requirement: Touch title editing
-On a touch screen of any width, without a fine pointer, a writable task or subtask row in a list SHALL turn its title into the compact editor when a left swipe is released at 48 px or more and below 96 px. A release at 96 px or more SHALL open Schedule, and a tap on the title SHALL still open the task. The compact editor SHALL show the title field with **Save** and **Cancel**, and the keyboard's return key SHALL read Done.
+On touch screens the Edit menu action on a writable task or subtask SHALL open the compact title editor with Save, Cancel and a Done return key. Tapping the title outside selection SHALL open the task.
 
 Each way of ending the edit SHALL do one thing:
 - Return, Save, or a tap or click that starts outside the editor and outside the pickers it opened SHALL save the title.
@@ -1344,7 +1356,7 @@ Each way of ending the edit SHALL do one thing:
 While the on-screen keyboard is open, the editor with its **Save** and **Cancel** SHALL stay in view above it. The edit is the task's title operation, so it SHALL apply locally at once, work offline and converge per field like any title edit. Viewers SHALL get no swipe and no editor.
 
 #### Scenario: On an iPad
-- **WHEN** the user swipes "Order the tiles" 70 px to the left on a 1024 px touch screen and lifts the finger
+- **WHEN** the user chooses Edit for "Order the tiles" on a 1024 px touch screen
 - **THEN** the title becomes the compact editor in the row with the keyboard's return key reading Done, and the task does not open
 
 #### Scenario: A tap outside saves
@@ -1372,7 +1384,7 @@ While the on-screen keyboard is open, the editor with its **Save** and **Cancel*
 - **THEN** the title is unchanged and the editor closes
 
 #### Scenario: A subtask
-- **WHEN** the user swipes a subtask a short way left on a phone, changes its title and taps outside
+- **WHEN** the user chooses Edit on a subtask on a phone, changes its title and taps outside
 - **THEN** the subtask's title is saved and its parent is unchanged
 
 #### Scenario: Above the keyboard
@@ -1480,7 +1492,7 @@ This SHALL apply to the list layout of the Inbox, Today, Upcoming, Anytime, Some
 
 A double-click on a task row of those lists or a board card SHALL open the task's page, including when the side panel or the Inbox's split is shown, unless the account has switched off "Double-click opens the page" in Settings → Appearance → Task details: that switch, on by default and shown while Open tasks is In a side panel, is the synced `user_prefs.panel_page` ("never" when off), written as one op that works offline and converges by last-writer-wins; while it is off and the side panel is shown, a double-click SHALL show the task in the side panel and Enter on the task the panel already shows SHALL keep it there (GitHub issue #3311). The second click of a double-click SHALL do nothing of its own, so a double-click on a row that was not selected never shows a title field; a double-click on the selected row whose first click turned the title into a field SHALL open the page and close the field with nothing changed. A double-click on a row's controls (the checkbox, the chevron, the selection box, the revealed actions, the disclosure, the edit bar) SHALL keep their own meaning, and a double-click inside a title already being edited SHALL select a word and open nothing.
 
-Shift or Ctrl/⌘ clicks and Select mode SHALL keep ticking rows, a press that moves into a drag or a swipe SHALL not select or edit on release, and a row's controls keep their actions. Enter or Space on the row's open control, assistive-technology activation of it, and a click without a matching pointer press SHALL open the task as Enter does. A finger tap, including on a hybrid device with a fine pointer connected, and a click below 768 px SHALL open the task as before. The destination is the page, the side panel or the Inbox's split where they show. The keyboard SHALL be unchanged: Enter opens the task, `F2` edits the title, → shows the details and `a` adds a subtask. This rule SHALL be what a click does under the account's "Select, then edit the title", the server's default until the owner changes it; under "Open details" a click SHALL open the task as Enter does ("Click a task to: the account's choice and the server's default"). Selection works offline and performs no data write.
+Shift or Ctrl/⌘ clicks and Select mode SHALL keep ticking rows, drags and non-Select swipes SHALL not select or edit on release, and a row's controls keep their actions. Enter or Space on the row's open control, assistive-technology activation of it, and a click without a matching pointer press SHALL open the task as Enter does. A finger tap, including on a hybrid device with a fine pointer connected, and a click below 768 px SHALL open the task as before. The destination is the page, the side panel or the Inbox's split where they show. The keyboard SHALL be unchanged: Enter opens the task, `F2` edits the title, → shows the details and `a` adds a subtask. This rule SHALL be what a click does under the account's "Select, then edit the title", the server's default until the owner changes it; under "Open details" a click SHALL open the task as Enter does ("Click a task to: the account's choice and the server's default"). Selection works offline and performs no data write.
 
 #### Scenario: First click selects in Today
 - **WHEN** Today is shown with the task page preference on a 1280 px screen with a mouse, and the user clicks the title of "Pay rent", which is not selected

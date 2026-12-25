@@ -67,8 +67,8 @@ describe('the phone drawer at 390 px', () => {
   ] as const)('marks $label as current only after leaving its detail for the list', async ({ tab, label, detail }) => {
     await setGoalsOn(true)
     const r = await render(<Sidebar route={{ view: 'goals', tab, ...detail }} user={user} />)
-    await waitFor(() => primary().includes(label), 'drawer list links')
-    const current = () => [...r.container.querySelectorAll('nav[data-sidebar-primary] [aria-current="page"]')].map((link) => link.textContent)
+    await waitFor(() => !!r.container.querySelector('[data-goals-links]')?.textContent?.includes(label), 'drawer list links')
+    const current = () => [...r.container.querySelectorAll('nav[data-goals-links] [aria-current="page"]')].map((link) => link.textContent)
     expect(current()).toEqual([])
     await r.rerender(<Sidebar route={{ view: 'goals', tab }} user={user} />)
     expect(current()).toEqual([label])
@@ -84,8 +84,8 @@ describe('the phone drawer at 390 px', () => {
     await act(async () => menuButton()!.focus())
     await click(menuButton()!)
     await waitFor(() => !!document.querySelector('[data-sidebar-goals]') && !!document.activeElement?.closest('aside[data-sidebar]'), 'focus in drawer')
-    expect(primary()).toEqual(['Stats', 'Goals', 'Measures'])
-    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')
+    expect([...document.querySelectorAll('[data-goals-links] [data-sidebar-item]')].map(b => b.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
+    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')
     const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')!
     scroller.scrollTop = 450
     await click(links[1])
@@ -128,7 +128,7 @@ describe('the phone drawer at 390 px', () => {
       const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
       await waitFor(() => primary().length >= 5)
       // Today, Calendar and Upcoming stay in the drawer even while the tab bar holds them (fork: drawer-nav).
-      expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Upcoming', 'Anytime', 'Calendar', 'Views'])
+      expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Upcoming', 'Anytime', 'Calendar', 'Views', 'Notes'])
       await r.unmount()
     }
   })
@@ -138,7 +138,7 @@ describe('the phone drawer at 390 px', () => {
     await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'today,inbox,views,upcoming,calendar', ts: Date.now() + 1000, device: 'laptop' }] as never)
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
     await waitFor(() => primary().length >= 5 && primary()[1].startsWith('Views'))
-    expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Views', 'Upcoming', 'Calendar', 'Anytime'])
+    expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Views', 'Notes', 'Upcoming', 'Calendar', 'Anytime'])
     await r.unmount()
   })
 
@@ -333,7 +333,7 @@ describe('the sidebar at 1280 px', () => {
     navigate({ view: 'goals' })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!document.querySelector('[data-stats-page]') && !!document.querySelector('[data-sidebar-goals]'), 'Stats and sidebar')
-    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')
+    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')
     const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')!
     scroller.scrollTop = 250
     await click(links[1])

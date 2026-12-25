@@ -1,3 +1,4 @@
+import { useTaskDraft } from './task-detail/taskDraft'
 // The rich-text notes editor (OpenSpec changes `collaborative-rich-text` and
 // `editor-everywhere`). This module is loaded with React.lazy from TaskDetail and
 // ProjectNote, so ProseMirror and Yjs are a separate chunk fetched when a note is
@@ -22,7 +23,7 @@ import { encryptionSnapshot } from '../lib/e2ee'
 import { checkLinesIn, linesToLinks, mentionIds, sameIds } from '../lib/editorNotes'
 import { planLineHabits, planLineTasks, type NoteTaskHome } from '../lib/noteTasks'
 import { foldNote, mutateMany, saveNote, type Change, type PushTiming } from '../lib/ops'
-import { activeBody, activeBodyName, decodeDoc, docBytes, encodeDoc, MAX_DOC_CHARS, renderMarkdown, toModel, WARN_DOC_CHARS } from '../lib/richtext'
+import { activeBody, activeBodyName, foldText, decodeDoc, docBytes, encodeDoc, MAX_DOC_CHARS, renderMarkdown, toModel, WARN_DOC_CHARS } from '../lib/richtext'
 import { appLinkStops, applyBody, createState, insertBlocks, linkHrefAt, linkSpaceKey, pastedText, pmToModel, remoteKey, schema, writeBody, type EditorHooks } from '../lib/richtextEditor'
 import { pushPendingNotes } from '../lib/sync'
 import { useDetailScope } from './task-detail/detailScope'
@@ -369,6 +370,8 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
   /** Called on Escape after the editor lost focus (the project note returns to its rendered view). */
   onEscape?: () => void
 }) {
+  const draftTask = useTaskDraft()
+  const draftRef = useLatest(draftTask)
   const task = note
   const host = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -390,7 +393,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
   const [linkAsk, setLinkAsk] = useState<{ current: string; answer: (href: string | null) => void } | null>(null)
   const askLink = (current: string) => new Promise<string | null>((answer) => setLinkAsk({ current, answer }))
   const isTask = entity === 'task'
-  const imageParent = imageParentOf(entity, taskId)
+  const imageParent = draftTask ? null : imageParentOf(entity, taskId)
   // People, then the workspace's groups (group-mentions D4); a standalone note has nobody to notify.
   const targets = useMentionTargets(isTask ? note.project_id : null)
   const members = entity === 'note' || entity === 'goal' ? NO_TARGETS : targets
@@ -411,8 +414,8 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
     dirty.current = false
     await mutateMany([...changes, { entity, entityId: taskId, patch: notePatch() }])
   }
-  const makeSubtask = makeTasksCommand({ enabled: !readOnly, notify: (m) => chrome.notify(m), save: saveCreated('task'), home: () => (isTask ? { subtasksOf: taskId, projectId: projectId.current } : { projectId: entity === 'project' ? taskId : projectId.current, workspaceId: workspace.current }) })
-  const linkTo = useLinkPicker({ self: `${entity}:${taskId}`, projectId: entity === 'project' ? taskId : note.project_id ?? null, enabled: !readOnly, save: (change, id, depth) => saveCreated('note')([change], [id], depth) })
+  const makeSubtask = makeTasksCommand({ enabled: !draftTask && !readOnly, notify: (m) => chrome.notify(m), save: saveCreated('task'), home: () => (isTask ? { subtasksOf: taskId, projectId: projectId.current } : { projectId: entity === 'project' ? taskId : projectId.current, workspaceId: workspace.current }) })
+  const linkTo = useLinkPicker({ self: `${entity}:${taskId}`, projectId: entity === 'project' ? taskId : note.project_id ?? null, enabled: !draftTask && !readOnly, save: (change, id, depth) => saveCreated('note')([change], [id], depth) })
   const source = useSourceMode(view, readOnly, () => onEscapeRef.current?.())
   const coarse = useMediaQuery('(pointer: coarse)')
   // The formatting row sticks just under the page's own sticky header while a long note scrolls (#2014).
@@ -420,7 +423,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
   const { others, comments } = useWritingTogether(view, frame, entity === 'note' ? taskId : null, readOnly, note.project_id)
   const env: CommandEnv = {
     notes: isTask, members: members.length > 0, askLink, notify: (m) => chrome.notify(m),
-    pickImage: imageParent && !readOnly ? () => picker.current?.click() : undefined, record: recordInto(view, imageParent, readOnly), scan: entity === 'note' ? scanInto(view, { noteId: taskId, parent: imageParent, readOnly, notify: (m) => chrome.notify(m) }) : undefined, makeSubtask: readOnly ? undefined : makeSubtask, linkTo, source: () => sourceRef.current.toggle(), comment: comments.enabled ? comments.start : undefined, plan: entity === 'note' && !readOnly ? makePlanCommand({ noteId: taskId, workspaceId: () => workspace.current, notify: (m) => chrome.notify(m), save: saveCreated('project') }) : undefined, makeHabits: useMakeHabits(!isTask && !readOnly, { notify: (m) => chrome.notify(m), save: saveCreated('task'), home: () => ({ projectId: entity === 'project' ? taskId : projectId.current, workspaceId: workspace.current }) }),
+    pickImage: imageParent && !readOnly ? () => picker.current?.click() : undefined, record: recordInto(view, imageParent, readOnly), scan: entity === 'note' ? scanInto(view, { noteId: taskId, parent: imageParent, readOnly, notify: (m) => chrome.notify(m) }) : undefined, makeSubtask: draftTask || readOnly ? undefined : makeSubtask, linkTo, source: () => sourceRef.current.toggle(), comment: comments.enabled ? comments.start : undefined, plan: entity === 'note' && !readOnly ? makePlanCommand({ noteId: taskId, workspaceId: () => workspace.current, notify: (m) => chrome.notify(m), save: saveCreated('project') }) : undefined, makeHabits: useMakeHabits(!isTask && !readOnly, { notify: (m) => chrome.notify(m), save: saveCreated('task'), home: () => ({ projectId: entity === 'project' ? taskId : projectId.current, workspaceId: workspace.current }) }),
   }
   const chrome = useEditorChrome({ id: `${useId()}-notes`, env, members, me })
   const envRef = useLatest(env)
@@ -428,15 +431,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
   const outlineRef = useLatest(outline)
   const sourceRef = useLatest(source)
 
-  // Lazy upgrade of a legacy note and folding of plain-text writes (REST, older
-  // clients) happen when the note is opened, and again whenever its text changes
-  // without a matching document (design D2).
-  const descClock = task._clock?.description
-  const docClock = task._clock?.notes_doc
-  useEffect(() => {
-    if (readOnly) return
-    void foldNote(entity, taskId)
-  }, [entity, taskId, readOnly, descClock?.ts, descClock?.device, docClock?.ts, docClock?.device])
+  useFoldNote(note, readOnly || !!draftTask)
 
   const onEscapeRef = useLatest(onEscape)
   // The note, and for a task the members it mentions, in one mutation (design D7).
@@ -454,6 +449,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
   flush.current = (push) => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
+    if (draftTask) return
     if (!dirty.current || !ydoc.current) return void (push === 'now' && pushPendingNotes())
     dirty.current = false
     saveNote(entity, taskId, notePatch(), { push }, ownScope).then(
@@ -464,7 +460,7 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
 
   // Create the editor once per task.
   useEffect(() => {
-    const doc = decodeDoc(task.notes_doc ?? '')
+    const doc = decodeDoc(task.notes_doc || (draftRef.current && task.description ? foldText('', task.description, 1, 'draft') : ''))
     if (!doc) {
       setUnreadable(true)
       return
@@ -530,6 +526,10 @@ export default function NotesEditor({ note, readOnly, autoFocus = false, onEscap
         d.transact(() => writeBody(activeBody(d), next.doc), LOCAL)
         size.current = usage(d, next.doc)
         setSizeNote(size.current >= WARN_DOC_CHARS ? t('This note is {percent}% of the size limit.', { percent: Math.round((size.current / MAX_DOC_CHARS) * 100) }) : null)
+        if (draftRef.current) {
+          draftRef.current.patch({ notes_doc: encodeDoc(d), description: renderMarkdown(pmToModel(next.doc)) })
+          return
+        }
         dirty.current = true
         if (timer.current) clearTimeout(timer.current)
         timer.current = setTimeout(() => flush.current('deferred'), SAVE_MS)
@@ -768,4 +768,17 @@ function SourceButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 /** Images belong to the task or the standalone note (note-attachments); a project's or goal's note has none. */
 function imageParentOf(entity: NoteTarget['entity'], id: string): string | null {
   return entity === 'task' ? id : entity === 'note' ? noteParent(id) : null
+}
+
+function useFoldNote(task: NoteTarget, readOnly: boolean) {
+  const { entity, id: taskId } = task
+  // Lazy upgrade of a legacy note and folding of plain-text writes (REST, older
+  // clients) happen when the note is opened, and again whenever its text changes
+  // without a matching document (design D2).
+  const descClock = task._clock?.description
+  const docClock = task._clock?.notes_doc
+  useEffect(() => {
+    if (readOnly) return
+    void foldNote(entity, taskId)
+  }, [entity, taskId, readOnly, descClock?.ts, descClock?.device, docClock?.ts, docClock?.device])
 }

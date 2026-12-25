@@ -475,6 +475,10 @@ ot measure savings 50 --add                  # add an amount to a running total 
 
 A name matches a measure's name or the start of a word in it; more than one match exits 2 and names them. Values are written in the measure's terms (`£50`, `7h 20m`, `40%`). A measure from tasks refuses a reading. `ot measure` writes, so `--dry-run`, `--read-only` and token scope apply. See [Measures](measures.md).
 
+## Task templates
+
+Run `ot templates` to list saved templates. Use `ot templates save TASK_ID`, `ot templates use ID` or `ot templates delete ID`. On encrypted accounts, save and use templates in the app.
+
 ## Activities
 
 ```sh

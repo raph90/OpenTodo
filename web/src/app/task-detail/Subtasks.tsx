@@ -8,12 +8,17 @@
 // has its add line, each open subtask has a handle that moves it (subtask-panel-order).
 // An open subtask shows its do date and its labels after its title, in the list row's
 // words and tones (subtask-row-facts, GitHub issue #2791).
+import { useSelection } from '../selection'
+import { SelectionTick } from '../swipeSelection'
+import { BulkActionsMenu, SelectionBar } from '../bulk/BulkActions'
+import { RowScheduleSheet, useRowSwipe } from '../task-list/RowSwipe'
+import { ScheduleSheetDrawContext } from '../task-list/rowDraw'
 import { calendarPlanActions } from '../calendar/planActions'
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createSubtaskFromLine } from '../../lib/ops'
 import type { Task } from '../../lib/types'
 import { t } from '../../lib/i18n'
-import { Icon, LabelChips, MoveHandle, ProgressRing, ReadAs, Switch, ToneText } from '../../ui'
+import { Icon, LabelChips, MoveHandle, ProgressRing, ReadAs, Switch, ToneText, useMediaQuery } from '../../ui'
 import { describeDue, localDueOf, logicalToday } from '../../lib/dates'
 import { useLabels } from '../../lib/localData'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
@@ -126,19 +131,37 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
     target?.focus()
   })
   const onCalendar = calendarDrag && !readOnly && calendarPlanActions() !== null
-  const movable = add && !readOnly && !task.completed_at && items.filter((c) => !c.completed_at).length > 1
+  const coarse = useMediaQuery('(pointer: coarse)')
+  const enabled = coarse && !readOnly && !onCalendar && !task.completed_at
+  const ids = useMemo(() => enabled ? open.map(c => c.id) : [], [enabled, open])
+  const selection = useSelection(ids, () => !enabled)
+  const selected = [...selection.ticked]
+  const [manual, setManual] = useState(false)
+  const selecting = enabled && (selected.length > 0 || manual)
+  const clear = () => { setManual(false); setMenu(false); selection.clear() }
+  const [menu, setMenu] = useState(false)
+  const [schedule, setSchedule] = useState<Task | null>(null)
+  const draw = useContext(ScheduleSheetDrawContext)
+  const close = () => setSchedule(null)
+  const movable = !selecting && add && !readOnly && !task.completed_at && items.filter((c) => !c.completed_at).length > 1
   const setInOrder = async (on: boolean) => {
     const r = await flowUndoable('task', task.id, on ? 'sequential' : '', on ? t('Subtasks one at a time') : t('Subtasks in any order'))
     if (r.entry) showUndoToast(r.label, r.entry.id)
   }
   const subtaskRow = (c: Task, ref?: (el: HTMLLIElement | null) => void) => {
+          const picking = selecting && !c.completed_at
+          const ticked = selection.ticked.has(c.id)
+          const pick = () => selection.toggle(c.id)
           const after = c.completed_at ? null : flowView.waitsFor(c.id)
           const own = nested.get(c.id)
           const due = c.completed_at ? null : describeDue(c.due, today, undefined, dt.resolved)
           const chips = c.completed_at ? [] : (c.labels ?? []).flatMap((id) => labelMap.get(id) ?? [])
           return (
-          <li key={c.id} ref={ref} data-subtask-row={c.id} className={`${row}${order.dragging === c.id ? ' bg-sunken dark:bg-raised' : ''}`}>
-            <button
+          <SubtaskRow key={c.id} rowRef={ref} task={c} enabled={enabled && !selecting && !c.completed_at}
+            onComplete={() => onToggle(c)} onSelect={pick} onSchedule={() => setSchedule(c)}
+            ticked={ticked} className={`${row}${order.dragging === c.id ? ' bg-sunken dark:bg-raised' : ''}`}>
+            {picking ? <button type="button" className="touch-target inline-flex size-5 shrink-0 items-center justify-center"
+              aria-label={c.title} aria-pressed={ticked} onClick={pick}><SelectionTick ticked={ticked} /></button> : <button
               type="button"
               aria-label={c.completed_at ? t('Reopen {title}', { title: c.title }) : t('Complete {title}', { title: c.title })}
               aria-pressed={!!c.completed_at}
@@ -150,16 +173,16 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
               <span data-check-mark className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${c.completed_at ? 'border-accent bg-accent text-on-accent' : `${PRIORITY_RING[c.priority]} hover:bg-success-soft`}`}>
                 {c.completed_at && <Icon name="check" size={10} />}
               </span>
-            </button>
+            </button>}
             {/* Beside a calendar, an open subtask drags onto a time as the planning list's tasks do. */}
             {onCalendar && !c.completed_at ? (
               <span data-drag-id="subtask-to-calendar" className="flex min-w-0 flex-1 cursor-grab select-none" onPointerDown={(e) => { scrimThrough(); calendarPlanActions()?.onPointerDown(e, c.id, 'panel') }}>
-                <button type="button" className={`min-w-0 flex-1 truncate cursor-grab text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
+                <button type="button" className={`min-w-0 flex-1 truncate cursor-grab text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => picking ? pick() : onOpen?.(c.id)} aria-pressed={picking ? ticked : undefined} data-waiting={after ? '' : undefined}>
               {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
             </button>
               </span>
             ) : (
-              <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => onOpen?.(c.id)} data-waiting={after ? '' : undefined}>
+              <button type="button" className={`min-w-0 flex-1 truncate text-start text-body ${c.completed_at ? 'text-faint line-through' : after ? 'text-muted' : 'text-default'}`} onClick={() => picking ? pick() : onOpen?.(c.id)} aria-pressed={picking ? ticked : undefined} data-waiting={after ? '' : undefined}>
               {c.title || <span className="italic text-faint">{t('Untitled')}</span>}
             </button>
             )}
@@ -178,11 +201,14 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
             )}
             {/* Shown with the row under a mouse, always on a touch screen (hover-reveal). */}
             {movable && !c.completed_at && <MoveHandle className="hover-reveal" data-drag-id="subtask" {...order.handle(c)} />}
-          </li>
+          </SubtaskRow>
           )
   }
   return (
     <section ref={section} aria-label={t('Subtasks')} data-subtasks className={boxed ? 'overflow-hidden rounded-card border border-default' : undefined}>
+      {selecting && <SelectionBar ids={selected} onClear={clear} onDone={manual ? clear : undefined} menuOpen={menu} onMenuOpenChange={setMenu} menu={(trigger, triggerClassName) =>
+        <BulkActionsMenu ids={selected} open={menu} onOpenChange={setMenu} trigger={trigger} triggerClassName={triggerClassName} noSchedule />} />}
+      {schedule && (draw ? draw(schedule, close) : <RowScheduleSheet task={schedule} onClose={close} />)}
       {(items.length > 0 || boxed) && (
         // The switch sits beside the heading, never inside it, so the heading reads as its name and count.
         <div className={`flex min-h-8 items-center gap-2 text-meta ${boxed ? 'px-3' : 'px-1'}`} data-subtasks-head>
@@ -190,6 +216,7 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
             {t('Subtasks')}
             {items.length > 0 && <span className="font-normal tabular-nums text-faint" data-subtask-count>{t('{done} of {total}', progress)}</span>}
           </h3>
+          {enabled && open.length > 0 && !selecting && <button type="button" className="touch-target text-accent" onClick={() => setManual(true)}>{t('Select')}</button>}
           {flow && (
             <span className="ms-auto" data-subtask-flow>
               <Switch checked={inOrder} onChange={(on) => { void setInOrder(on) }} label={t('One at a time')} disabled={readOnly} />
@@ -282,4 +309,17 @@ export function AddSubtask({ parent }: { parent: Task }) {
       {paste.offer}
     </form>
   )
+}
+
+function SubtaskRow({ children, rowRef, ticked, className, ...props }: {
+  task: Task; enabled: boolean; onSelect: () => void; onSchedule: () => void; onComplete: () => void
+  children: ReactNode; className: string; ticked: boolean; rowRef?: (el: HTMLLIElement | null) => void
+}) {
+  const swipe = useRowSwipe(props)
+  return <li ref={rowRef} data-subtask-row={props.task.id} data-drag-id="task-row" data-ticked={ticked || undefined}
+    className={`${className} relative ${ticked ? 'bg-accent-soft' : ''}`} data-swipe-enabled={props.enabled || undefined}
+    onPointerDown={e => { if (!(e.target as Element).closest('[data-move-handle]')) swipe.onPointerDown(e) }}>
+    {swipe.layers}
+    {children}
+  </li>
 }

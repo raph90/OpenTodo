@@ -19,9 +19,9 @@ A habit is a repeating task you want to keep, such as reading every evening. [Nu
 
 **Off means off**: no Habits screen, Today cards or habit controls; habits show as plain repeating tasks. Nothing is deleted, and completing a habit still records the day.
 
-## Open Habits from the space switch
+## Open Habits
 
-Choose the leaf at the top of the sidebar, press `g` then `Shift+H` or use the command palette.
+Choose **Habits** under **Habits and stats** in the sidebar, press `g` then `Shift+H` or use the command palette.
 
 ## The Habits screen
 

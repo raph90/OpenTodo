@@ -3,7 +3,7 @@ title: The task page
 summary: "A task's page: the breadcrumb, the next and previous task, the title and menu, the notes, the facts, what a viewer can do, going back, and the side panel beside the list."
 audience: user
 section: Guides
-specs: [task-management, entity-pickers, web-app]
+specs: [task-management, task-templates, entity-pickers, web-app]
 screens: [task-panel]
 order: 11
 ---
@@ -11,7 +11,11 @@ order: 11
 
 <picture><source srcset="images/task-detail-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/task-detail-light.webp" alt="A task open as its page: the breadcrumb and 2 / 5 at the top, the title, the notes and the subtasks on the left, and its facts on the right under Schedule, Details, Labels and Project."></picture>
 
-On desktop, click to select. Click the selected title, press <kbd>F2</kbd> or choose the row's **Edit** to edit; with [**Click a task to: Open details**](settings-app.md#tasks) a click opens the task instead. <kbd>Enter</kbd> or the row menu's **Open details** opens it. Double-click opens the page. On touch, a tap opens. A short left swipe edits the title; a tap outside saves. A full swipe opens **Schedule**.
+Choose **Save as template**. Edit via the pencil in **More → Templates**. On any step, **Add** offers **Estimate** and **Stat** for effort points. Reuse with `t:` in Quick Add. Dates shift relative to today.
+
+Click to select, then click the title or press <kbd>F2</kbd> to edit. <kbd>Enter</kbd>, double-click or [Open details](settings-app.md#tasks) opens the task.
+
+On touch, tap to open. Swipe right to select, further to complete. Swipe left to schedule. Tap more rows to select them. The menu offers **Edit**.
 
 ## Moving around
 

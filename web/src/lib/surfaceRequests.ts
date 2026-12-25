@@ -2,11 +2,11 @@
 // D5): selection is web, so the native Today's Select asks the web Today to start it.
 import { createStore } from './store'
 
-const selectAsked = createStore<{ view: string; n: number } | null>('surfaceSelect', null)
+const selectAsked = createStore<{ view: string; id?: string; n: number } | null>('surfaceSelect', null)
 
 /** Asks the web list `view` to start selection mode. */
-export function requestSelect(view: string): void {
-  selectAsked.set({ view, n: Date.now() })
+export function requestSelect(view: string, id?: string): void {
+  selectAsked.set({ view, id, n: Date.now() })
 }
 
 /** The pending selection request, read by the web list. */

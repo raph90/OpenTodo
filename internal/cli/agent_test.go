@@ -623,6 +623,7 @@ func TestDryRunSendsNoWrites(t *testing.T) {
 		{"routine", "edit", "Sweep", "--file", writeTemp(t, "dry2.json", `{"enabled": false}`)},
 		{"routine", "rm", "Sweep"},
 		{"routine", "undo", "Sweep", "r1"},
+		{"templates", "save", "dry-task"},
 		{"frames", "add", "Dry frame", "--days", "mon-fri"},
 		{"frames", "rm", "Admin"},
 		{"slots", "add", "Dry slot", "--date", "2026-11-05"},

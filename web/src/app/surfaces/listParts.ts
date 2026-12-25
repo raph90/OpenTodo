@@ -31,6 +31,7 @@ export const SECTIONS_MAX = 60
 
 /** What a row is drawn from: the list model's maps and the person's settings. */
 export interface RowInput {
+  list?: 'inbox' | 'upcoming' | 'project' | 'label'
   today: string
   zone?: string
   dateTime?: ResolvedDateTime
@@ -184,6 +185,15 @@ export function rowView(r: ListRow, input: RowInput, reorderable = false): Shell
   const facts = factsOf(task, r.implied, {
     today: input.today, zone: input.zone, dateTime: input.dateTime, project: input.showProject === false && !(input.subProjectsOf && task.project_id !== input.subProjectsOf) ? undefined : project, progress: input.progress.get(task.id), labels, omitLabel: input.omitLabel, hidden: input.hidden, deadlineDates: input.deadlineDates, all: input.details?.layout === 'detailed',
   })
+  const actions = input.readOnly ? [] : rowActions(task, { today: input.today, reorderable: reorderable && !r.contextual, route: input.route }, input.focus?.(task) ?? false)
+  if (!input.readOnly && !r.contextual && !task.completed_at) {
+    // Select drives the swipe. Make room in a full menu with actions also in Schedule or More.
+    if (actions.length >= 12) {
+      const index = actions.findIndex(a => a.id === 'tomorrow' || a.id === 'move')
+      if (index >= 0) actions.splice(index, 1)
+    }
+    actions.push({ id: 'select', label: t('Select'), icon: 'check-square', task: intent('sheet', [task.id], { sheet: 'select', view: input.list ?? 'today' }) })
+  }
   const shellFacts: ShellRowFact[] = facts.map((f) => ({
     kind: f.id, text: f.text,
     ...(f.tone === 'danger' || f.tone === 'accent' ? { tone: f.tone } : {}),
@@ -198,7 +208,7 @@ export function rowView(r: ListRow, input: RowInput, reorderable = false): Shell
   const title = shownTitle(task)
   const a11y = [title, ...facts.map((f) => f.label ?? f.text), ...extra.map((f) => f.label ?? f.text), priority < 4 ? priorityName(priority) : '', task.completed_at ? t('Completed') : ''].filter(Boolean).join(', ')
   return {
-    id: task.id, title, done: !!task.completed_at, priority, facts: [...shellFacts, ...extra.map(({ kind, text }) => ({ kind, text }))], actions: input.readOnly ? [] : rowActions(task, { today: input.today, reorderable: reorderable && !r.contextual, ...(input.route !== undefined ? { route: input.route } : {}) }, input.focus?.(task) ?? false),
+    id: task.id, title, done: !!task.completed_at, priority, facts: [...shellFacts, ...extra.map(({ kind, text }) => ({ kind, text }))], actions,
     ...(detailed ? { detailed: true } : {}), ...(notes ? { notes } : {}),
     route: routePath({ view: 'task', id: task.id }), a11y,
     ...(r.depth ? { depth: r.depth } : {}), ...(r.contextual ? { contextual: true } : {}),

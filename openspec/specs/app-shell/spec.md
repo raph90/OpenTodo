@@ -17,9 +17,9 @@ From 768 px wide the shell SHALL fill the viewport height with the sidebar and t
 - **THEN** it fails if more than three elements can scroll vertically, naming the screen and the extra element
 
 ### Requirement: Sidebar structure
-The sidebar SHALL show, top to bottom: the workspace control (the current workspace's picture and name, opening the workspace switcher, see "Workspace picture") with a search button beside it (search and commands), pinned at the top; then, in one scroller, the primary destinations Inbox, Today, Upcoming, Anytime, Calendar (Day, Week, Month, Quarter or Plan, as last used) and Views, then a "More" group collapsed by default (Completed, Review, Statistics, Focus, Habits while on, Updates when a project is shared, Locations, Routines, Trash, New view, Ask when available, then Add features while the current workspace has a feature off, opening Settings → Features), the Favourites group when the user has pinned anything in the current workspace, then Projects, Labels and Views, each collapsible with its state remembered on the device and its item count on the header while collapsed; then one pinned footer row holding the account (avatar and name, opening the account menu), the assistant launcher when the assistant is available, notifications; then, under it, the brand line (see "Brand line in the sidebar footer"), whose place the sync status takes while it needs attention (see "Sync status is quiet"). Every group, row and count SHALL be those of the current workspace. On a device that has not stored a state for a group, Projects SHALL start open and Labels and Views SHALL start closed. From 768 px with a fine pointer, More SHALL instead be a row after the primary destinations that opens a menu of those destinations, carrying the same marker on the row. On a desktop window from 768 px wide, while pinning them leaves the scroller at least 200 px (at least 640 px tall before the sidebar is measured), the space switch and the primary destinations (with the More row when More is a menu) SHALL also be pinned, under the workspace control, so that only the part from Favourites down scrolls; the More group, when it is a group, and the sidebar's find field SHALL stay in the scroller. On a shorter window and in the phone drawer, only the workspace control, and the footer with the day's schedule above it, SHALL be pinned, so promoted destinations never take the scroller's room. On a screen where everything fits, nothing scrolls. The Views group SHALL be shown only once the user has a saved view in the current workspace and the Labels group only once the user has a label there; an empty group shows nothing, not a placeholder sentence.
+The sidebar SHALL show, top to bottom: the workspace control (the current workspace's picture and name, opening the workspace switcher, see "Workspace picture") with a search button beside it (search and commands), pinned at the top; then, in one scroller, the primary destinations Inbox, Today, Upcoming, Anytime, Calendar (Day, Week, Month, Quarter or Plan, as last used), Views and Notes while enabled, then a "More" group collapsed by default (Templates, Completed, Review, Statistics, Focus, Updates when a project is shared, Locations, Routines, Trash, New view, Ask when available, then Add features while the current workspace has a feature off, opening Settings → Features), the Favourites group when the user has pinned anything in the current workspace, then Projects, Labels and Views, each collapsible with its state remembered on the device and its item count on the header while collapsed; then one pinned footer row holding the account (avatar and name, opening the account menu), the assistant launcher when the assistant is available, notifications; then, under it, the brand line (see "Brand line in the sidebar footer"), whose place the sync status takes while it needs attention (see "Sync status is quiet"). Every group, row and count SHALL be those of the current workspace. On a device that has not stored a state for a group, Projects SHALL start open and Labels and Views SHALL start closed. From 768 px with a fine pointer, More SHALL instead be a row after the primary destinations that opens a menu of those destinations, carrying the same marker on the row. On a desktop window from 768 px wide, while pinning them leaves the scroller at least 200 px (at least 640 px tall before the sidebar is measured), the space switch and the primary destinations (with the More row when More is a menu) SHALL also be pinned, under the workspace control, so that only the part from Favourites down scrolls; the More group, when it is a group, and the sidebar's find field SHALL stay in the scroller. On a shorter window and in the phone drawer, only the workspace control, and the footer with the day's schedule above it, SHALL be pinned, so promoted destinations never take the scroller's room. On a screen where everything fits, nothing scrolls. The Views group SHALL be shown only once the user has a saved view in the current workspace and the Labels group only once the user has a label there; an empty group shows nothing, not a placeholder sentence.
 
-The primary destinations SHALL be the same six in every "How you work" mode, within the interface budget of six (`web/src/app/budget.json`), and SHALL be listed in the user's destination order (`appearance-preferences` "Primary destination order"); the list above gives the default order. All projects is opened from the Projects group's "All" action and `g Shift+P`, not from a seventh destination. Waiting, Someday and Assigned to me are built-in views on the Views page (`custom-views` "Built-in views"), pinned to Favourites like any view; the Loop home, Next, the Daily check and the Calendar's Year are not destinations (their addresses open Today, Anytime, Today and Month).
+The primary destinations SHALL be the same set in every "How you work" mode, within the interface budget of seven (`web/src/app/budget.json`), and SHALL be listed in the user's destination order (`appearance-preferences` "Primary destination order"); the list above gives the default order. All projects is opened from the Projects group's "All" action and `g Shift+P`, not from a seventh destination. Waiting, Someday and Assigned to me are built-in views on the Views page (`custom-views` "Built-in views"), pinned to Favourites like any view; the Loop home, Next, the Daily check and the Calendar's Year are not destinations (their addresses open Today, Anytime, Today and Month).
 
 Counts SHALL follow the user's sidebar counts preference (`appearance-preferences` "Sidebar counts preference").
 
@@ -35,11 +35,11 @@ With every count on:
 
 Every row that has a count SHALL carry it in its accessible name. The unread badges of shared projects and of Updates are governed by `activity-feed` and are unchanged. The workspace control SHALL carry one accent dot while another workspace has unread updates, with the workspace names in its tooltip and accessible name.
 
-Promoted destinations (`appearance-preferences` "Sidebar destinations preference") SHALL follow the six and leave the More group. The workspace control is not a destination and SHALL not count against the six. A stored promotion or order entry naming a destination that no longer exists SHALL be ignored and kept in the row unchanged.
+Promoted destinations (`appearance-preferences` "Sidebar destinations preference") SHALL follow the default destinations and leave the More group. The workspace control is not a destination and SHALL not count against the six. A stored promotion or order entry naming a destination that no longer exists SHALL be ignored and kept in the row unchanged.
 
 #### Scenario: Default sidebar
 - **WHEN** a user with projects, labels, saved views and no favourites opens the app on a 1280×800 screen on a device that never stored a group state
-- **THEN** the workspace control, six primary destinations and the More group are visible above Projects (open), Labels (closed, "Labels 3") and Views (closed, "Views 2"), no Favourites group is shown, the footer is one row that is visible without scrolling, and only the part between the workspace control and the footer scrolls when the project tree is long
+- **THEN** the workspace control, primary destinations and the More group are visible above Projects (open), Labels (closed, "Labels 3") and Views (closed, "Views 2"), no Favourites group is shown, the footer is one row that is visible without scrolling, and only the part between the workspace control and the footer scrolls when the project tree is long
 
 #### Scenario: One workspace
 - **WHEN** an account that never created a workspace opens the app
@@ -59,7 +59,7 @@ Promoted destinations (`appearance-preferences` "Sidebar destinations preference
 
 #### Scenario: Promote a destination
 - **WHEN** the user turns on "Show in sidebar" for Completed in Settings → Appearance
-- **THEN** Completed appears after the six primary destinations on every device of that user after sync, and leaves the More group
+- **THEN** Completed appears after the primary destinations on every device of that user after sync, and leaves the More group
 
 #### Scenario: Collapse a group
 - **WHEN** the user has six saved views and collapses the Views group, then reloads the app on the same device
@@ -95,11 +95,11 @@ Promoted destinations (`appearance-preferences` "Sidebar destinations preference
 
 #### Scenario: Promotions kept across modes
 - **WHEN** a user who promoted Completed switches to Open Loops first and later back to Companion
-- **THEN** Completed follows the six primary destinations in both modes, on every device after sync, and the stored promotion list is unchanged
+- **THEN** Completed follows the primary destinations in both modes, on every device after sync, and the stored promotion list is unchanged
 
 #### Scenario: A removed destination was promoted
 - **WHEN** a user had promoted Loop home, Next and Someday before this version and opens the app
-- **THEN** the primary destinations are the six, Someday is listed in the Favourites group as a pinned built-in view, nothing names the Loop home or Next, and the stored promotion list is unchanged
+- **THEN** the primary destinations include Notes when enabled, Someday is listed in the Favourites group as a pinned built-in view, nothing names the Loop home or Next, and the stored promotion list is unchanged
 
 #### Scenario: Unread in another workspace
 - **WHEN** the user is in "Personal" and a shared project in "Work" receives activity the user has not seen
@@ -135,7 +135,7 @@ Promoted destinations (`appearance-preferences` "Sidebar destinations preference
 
 #### Scenario: Destinations pinned on a desktop
 - **WHEN** a user with forty projects opens the app on a 1280×800 window with a mouse and scrolls the sidebar to the last project
-- **THEN** the workspace control, the space switch, Inbox, Today, Upcoming, Anytime, Calendar, Views and the More row stay in place, Favourites and Projects move, and the sidebar still has one scroller
+- **THEN** the workspace control stays pinned while the destinations, More, Favourites and Projects scroll together, and the sidebar still has one scroller
 
 ### Requirement: Page template
 Every view SHALL render a page header and, below it, its content, inside one inset content surface (precision-shell D1). There SHALL be two page heads:
@@ -867,18 +867,18 @@ The sidebar SHALL end with one quiet line under the footer row: the instance's m
 - **THEN** "Offline" takes the line's place at the same height while offline, and the mark and "OpenTodo 0.22.0" return once the sync lands
 
 ### Requirement: Sidebar spaces
-The sidebar SHALL have up to three spaces, Tasks, Notes and Habits, in that order, each shown only while its feature is on (Tasks always), chosen with the space switch under the workspace control, pinned with it above the sidebar's scroller so that scrolling the sidebar never moves it, which is not a destination and does not count against the six primary destinations; with fewer than two spaces on, the switch SHALL NOT be shown. In the Tasks space the sidebar SHALL be as "Sidebar structure" describes. In the Notes space the primary destinations and the groups SHALL be replaced by **All notes** (opening `/notes`), a **Pinned** group listing the user's pinned standalone notes of the current workspace in the favourites order, and a **Recent** group listing the five most recently changed standalone notes that are not pinned; each note row SHALL show the note icon and the title (when the title is empty, the note's first line of words without its Markdown, and "Untitled note" when it has none) and open the note. In the Habits space they SHALL be replaced by **Habits** (opening `/habits`), **Activities** (opening `/habits/activities`, current on Activities and not on Habits), one group per part of the day that has an open habit (Morning, Afternoon, This Evening, then Any time), and a folded **Graduated** group when a habit has graduated; each habit row SHALL show the habit's colour, its title on one line and a mark for today's check-in (done, or due today, or nothing when today has no occurrence), and SHALL open the habit's page. The workspace control, search, the schedule and the footer SHALL be the same in every space. Choosing a space SHALL open its home (Tasks: the device's start view; Notes: `/notes`; Habits: `/habits`); choosing the space already shown SHALL do nothing. The space SHALL be kept on the device only, never synced; when storage is unavailable it SHALL hold for the visit, and a stored space that is off SHALL read as Tasks. Opening the Notes page or a note, by any means, SHALL show the Notes space; opening the Habits screen or a habit's page SHALL show the Habits space; opening a task, a project, a label, a view or any other task screen SHALL show the Tasks space; Settings, Help, Import, the theme editor, the Assistant page and the Trash SHALL keep the space as it was. In the icon rail the switch SHALL be one icon per space, stacked and named in their tooltips; in the phone drawer it SHALL be at the top, under the workspace control; the phone tab bar SHALL be the same in every space. Every space reads local data only, so it works offline, and its rows follow pins, renames, new notes, new habits and check-ins from other devices after sync.
+The sidebar SHALL show direct navigation instead of a space switch. Notes SHALL follow Views, or appear at the end of the primary list if Views is absent. Shared navigation SHALL remain available when contextual groups change. Disabled features SHALL stay hidden. The workspace selector SHALL stay pinned. All workspaces SHALL retain its restricted destinations. Neutral pages SHALL remember the last available context locally.
 
 #### Scenario: Switch to Notes
-- **WHEN** the user in Today selects Notes in the sidebar's switch
-- **THEN** the Notes page opens, the sidebar shows All notes, Pinned and Projects instead of the task destinations and projects, and the workspace control and footer stay where they were
+- **WHEN** the user in Today selects Notes below Views
+- **THEN** the Notes page opens, the sidebar shows Pinned and Recent below the shared navigation, and the workspace control and footer stay where they were
 
 #### Scenario: Back to Tasks
-- **WHEN** the user whose start view is Today selects Tasks while a note is open
+- **WHEN** the user whose start view is Today selects Today while a note is open
 - **THEN** Today opens and the sidebar shows the task destinations and groups as before
 
 #### Scenario: Switch to Habits
-- **WHEN** the user has "Run" (Morning, done today), "Read" (This Evening, due today) and a graduated "Floss", and selects Habits in the switch
+- **WHEN** the user has "Run" (Morning, done today), "Read" (This Evening, due today) and a graduated "Floss", and selects Habits in Habits and stats
 - **THEN** the Habits screen opens, and the sidebar shows Habits, a Morning group with Run marked done, a This Evening group with Read marked due, and a folded Graduated group with Floss
 
 #### Scenario: A habit from the sidebar
@@ -907,7 +907,7 @@ The sidebar SHALL have up to three spaces, Tasks, Notes and Habits, in that orde
 
 #### Scenario: A stored space that is off
 - **WHEN** the device stored the Habits space and the user then turned Habits off
-- **THEN** the sidebar shows the Tasks space and the switch has no Habits option
+- **THEN** the sidebar shows the Tasks space and there is no Habits link
 
 #### Scenario: Pinned and recent
 - **WHEN** the user has pinned "Wi-Fi" and "Packing list" and edited "Trip" a minute ago
@@ -919,7 +919,7 @@ The sidebar SHALL have up to three spaces, Tasks, Notes and Habits, in that orde
 
 #### Scenario: Phone drawer
 - **WHEN** the user on a 390 px phone opens the drawer
-- **THEN** the switch is at the top of the drawer under the workspace control, and the tab bar below the page reads Inbox, Today, Upcoming and Search in every space
+- **THEN** the drawer offers the shared navigation including Notes below Views while enabled
 
 #### Scenario: Offline
 - **WHEN** the device is offline and the user switches to Notes, then to Habits
@@ -927,7 +927,7 @@ The sidebar SHALL have up to three spaces, Tasks, Notes and Habits, in that orde
 
 #### Scenario: The switch stays in reach
 - **WHEN** a user with forty projects scrolls the sidebar, or the phone drawer, to the last project
-- **THEN** the space switch stays where it was under the workspace control, and its row lines up with the rows below it
+- **THEN** the workspace control stays pinned and the shared navigation scrolls with the groups
 
 ### Requirement: Edge swipe goes back or opens the phone menu
 On a phone, a touch that starts within 20 pixels of the left edge and moves right past the reveal distance of the row swipes (64 pixels), or flicks right, SHALL go back exactly as the bar's Back does when the page has one (a task, a note, a nested page), and SHALL otherwise open the closed menu drawer, unless a dialog is open. A swipe that turns into a scroll or moves left SHALL do nothing, a mouse SHALL never start it, and a task or note row SHALL never take a press that starts in that strip. The iOS shell SHALL not offer the web view's history back gesture. The installed web app on an iPhone or iPad (Safari's standalone mode) SHALL not watch the edge, so the system's own back swipe is the only edge gesture there. The gesture changes nothing stored, works offline and has nothing to converge.
@@ -1565,16 +1565,11 @@ Tab controls SHALL retain keyboard focus, whereas sidebar and drawer navigation 
 - **AND** dismissing the drawer without navigating restores focus to the menu button
 
 ### Requirement: Habits and stats in every space
-Habits, Activities and Stats SHALL each be one click away from the sidebar of every space they can be used in, without switching space first.
-
-- The Tasks space SHALL show a **Habits and stats** group after More and before Favourites, listing Habits and Activities while the Habits space is on, and Stats while the Goals space is on. It SHALL fold like the other groups, open until folded, and remember that on the device. With both spaces off, or while finding in the sidebar, it SHALL not show.
-- The Habits space SHALL list Stats after Habits and Activities while the Goals space is on.
-- The Goals space SHALL list Habits and Activities after Stats, Goals and Measures while the Habits space is on.
-- Each entry SHALL open the same screen its own space opens and SHALL be marked current there, and opening it SHALL show that screen's space as before.
+The Habits and stats group SHALL list Habits and Activities when enabled, and Stats, Goals and Measures when enabled. The group SHALL precede More in the sidebar and drawer. Each link SHALL open the named screen directly. Active goals SHALL stay accessible in the Goals context. The group SHALL hide when neither feature is enabled.
 
 #### Scenario: Stats from Tasks
 - **WHEN** the Habits and Goals spaces are on and the owner, on Today, chooses Stats under Habits and stats
-- **THEN** the Stats tab opens, and the sidebar lists Stats, Goals and Measures, then Habits and Activities
+- **THEN** the Stats tab opens, and Goals and Measures remain available
 
 #### Scenario: Folded
 - **WHEN** the owner folds Habits and stats and reloads
@@ -1583,6 +1578,10 @@ Habits, Activities and Stats SHALL each be one click away from the sidebar of ev
 #### Scenario: Habits only
 - **WHEN** the Habits space is on and the Goals space is off
 - **THEN** Habits and stats lists Habits and Activities only, and the Habits space lists no Stats
+
+#### Scenario: Measures from Notes
+- **WHEN** Goals is enabled and a person selects Measures from the Notes sidebar or drawer
+- **THEN** Measures opens directly without first visiting Stats
 
 ### Requirement: A list keeps to a column on a very wide surface
 A list page that shows rows SHALL keep its content to a 64 rem column, aligned to the surface's left edge, while its surface is at least 100 rem wide; below that it SHALL span the surface as before. A board, a timeline and the Columns layout SHALL keep the whole surface.

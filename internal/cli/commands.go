@@ -371,6 +371,7 @@ var cmdSpecs = []cmdSpec{
 			{Name: "date", Type: "string", Description: "the day: YYYY-MM-DD, today or yesterday (default today)"},
 			{Name: "note", Type: "string", Description: "a note on the reading"},
 		}, Writes: true, DryRun: true, Output: ref("measure_reading")},
+	{Name: "templates", Aliases: []string{"templates list"}, Summary: "list task templates, save TASK_ID, use ID or delete ID", Args: []argSpec{{Name: "operation"}, {Name: "id"}}, Writes: true, DryRun: true, Output: map[string]any{"type": "object"}},
 	{Name: "activities", Aliases: []string{"activities list", "activities ls"}, Summary: "list activities with their usual serving and today's total", Output: arrayOf("activity")},
 	{Name: "stats", Aliases: []string{"stats list", "stats ls"}, Summary: "list stats with their level, band and change over the period, or show one stat's effects, what moved it by day and its drift",
 		Args:   []argSpec{{Name: "ref", Repeatable: true}},

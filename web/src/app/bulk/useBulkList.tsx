@@ -26,6 +26,7 @@ export interface BulkList {
   /** The bar and, with nothing ticked, the cursor task's menu. */
   render: (cursor: string | null) => ReactNode
   rowProps: (task: Task) => {
+    swipe: boolean
     ticked: boolean
     showCheckbox: boolean
     /** On a touch screen a ticked row puts the list in selection mode: a tap ticks (the phone's rows draw boxes only then). */
@@ -65,6 +66,7 @@ export function useBulkList(tasks: readonly Task[]): BulkList {
       </>
     ),
     rowProps: (task) => ({
+      swipe: coarsePrimary() && !selection.ticked.size && !readOnly(task.id),
       ticked: selection.ticked.has(task.id), showCheckbox: selection.ticked.size > 0, selectMode: selection.ticked.size > 0 && coarsePrimary(),
       onTick: (range) => { if (range) selection.extendTo(task.id); else selection.toggle(task.id) },
       // A right-click: the shared rule at the pointer. A link, a field or the row's

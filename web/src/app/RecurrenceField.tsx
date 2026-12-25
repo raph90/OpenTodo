@@ -1,3 +1,4 @@
+import { useTaskDraft } from './task-detail/taskDraft'
 import { Button, Checkbox, ErrorText, Icon } from '../ui'
 import { keysOf } from '../lib/shortcuts'
 import { Tooltip } from '../ui'
@@ -47,10 +48,11 @@ function useRepeatLanguages(today: string): RepeatPhraseContext {
 
 /** "Reopen subtasks when it repeats" (recurring-checklists D1), under any rule of a repeating task that is not a habit. */
 export function ReopenSubtasks({ task }: { task: Task }) {
+  const draftTask = useTaskDraft()
   if (!task.recurrence || task.completed_at || task.habit) return null
   return (
     <Checkbox label={t('Reopen subtasks when it repeats')} checked={!!task.reopen_subtasks} className="pt-1"
-      onChange={(e) => act(updateTask(task.id, { reopen_subtasks: e.target.checked }))} data-reopen-subtasks />
+      onChange={(e) => draftTask ? draftTask.patch({ reopen_subtasks: e.target.checked }) : act(updateTask(task.id, { reopen_subtasks: e.target.checked }))} data-reopen-subtasks />
   )
 }
 
@@ -70,6 +72,7 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
 
   // Occurrence records of this series: the `for N times` count and the exception
   // dates the preview leaves out (series-exceptions).
+  const draftTask = useTaskDraft()
   const related = useSeriesRecords(task.id)
   const today = logicalToday()
   const budget = useMemo(() => seriesBudget(task, related, task.due?.date, today), [task, related, today])
@@ -93,6 +96,12 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
 
   const commit = async () => {
     setNotice(null)
+    if (draftTask) {
+      if (parsed && !parsed.ok) return setError(parsed.error)
+      setError(null)
+      draftTask.patch({ recurrence: parsed?.canonical ?? null })
+      return
+    }
     const res = await recurrenceUndoable(task.id, read ?? draft)
     if (!res.ok) setError(res.error)
     else {
@@ -101,7 +110,7 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
     }
   }
 
-  const recurring = !!task.recurrence && !task.completed_at
+  const recurring = !draftTask && !!task.recurrence && !task.completed_at
   // Habits (OpenSpec habits): only a calendar rule has a schedule to measure.
   const habitOffered = recurring && !task.deleted_at && habitRule(task) !== null
   const skip = async () => {
@@ -134,7 +143,7 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
           }}
         />
         {task.recurrence && (
-          <Button variant="ghost" aria-label={t('Stop repeating')} onClick={() => { setDraft(''); act(recurrenceUndoable(task.id, null)) }}><Icon name="x" /></Button>
+          <Button variant="ghost" aria-label={t('Stop repeating')} onClick={() => { setDraft(''); draftTask ? draftTask.patch({ recurrence: null }) : act(recurrenceUndoable(task.id, null)) }}><Icon name="x" /></Button>
         )}
       </div>
       <datalist id="recurrence-suggestions">

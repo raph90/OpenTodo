@@ -61,6 +61,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -270,7 +272,7 @@ internal fun rowModel(row: ShellRowView): RowModel = RowModel(
 )
 
 /**
- * A row that swipes (phone-ui row swipes): right completes, left schedules, each past the reveal
+ * A row that swipes (phone-ui row swipes): right selects or completes, left schedules, each past the reveal
  * distance; a hold opens its menu. Under reduced motion it does not follow the finger, and the
  * release still acts, and the same actions stay in the menu and the screen reader's actions.
  */
@@ -300,6 +302,10 @@ private fun SwipeRow(
     val travel = remember(row.id) { floatArrayOf(0f) }
     val scope = rememberCoroutineScope()
     val right = row.actions.firstOrNull { it.id == "complete" }
+    val select = row.actions.firstOrNull { it.id == "select" }
+    val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val shortRight = with(density) { 48.dp.toPx() }
+    val fullSwipe = with(density) { 96.dp.toPx() }
     val left = row.actions.firstOrNull { it.id == "schedule" }
     val indent = ((row.depth ?: 0L).coerceAtMost(4L).toInt() * 24).dp
     // A hold tints the row; releasing opens its menu, a move after the hold drags it (app-shell's
@@ -352,8 +358,8 @@ private fun SwipeRow(
             .clip(shape)
             .draggable(
                 rememberDraggableState { d ->
-                    val next = travel[0] + d
-                    if ((next > 0 && right != null) || (next < 0 && left != null) || next == 0f) {
+                    val next = travel[0] + d * sign
+                    if ((next > 0 && (right != null || select != null)) || (next < 0 && left != null) || next == 0f) {
                         travel[0] = next
                         // Under reduced motion the row stays put; the release still acts.
                         if (!reduced) scope.launch { offset.snapTo(next) }
@@ -365,8 +371,9 @@ private fun SwipeRow(
                     val o = travel[0]
                     travel[0] = 0f
                     when {
-                        o >= reveal && right != null -> onAction(right.id)
-                        o <= -reveal && left != null -> onAction(left.id)
+                        o >= (if (select == null) reveal else fullSwipe) && right != null -> onAction(right.id)
+                        o >= shortRight && select != null -> onAction(select.id)
+                        o <= -(if (select == null) reveal else fullSwipe) && left != null -> onAction(left.id)
                     }
                     offset.animateTo(0f, tween(Tokens.Duration.UI))
                 },
@@ -374,9 +381,9 @@ private fun SwipeRow(
     ) {
         val o = offset.value
         if (o != 0f) {
-            val doing = if (o > 0) right else left
+            val doing = if (o < 0) left else if (o >= fullSwipe) right else select ?: right
             Row(
-                Modifier.matchParentSize().background(kit.color(if (o > 0) "success" else "accent")).padding(horizontal = 20.dp),
+                Modifier.matchParentSize().background(kit.color(if (doing == right) "success" else "accent")).padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (o > 0) Arrangement.Start else Arrangement.End,
             ) {
@@ -385,7 +392,7 @@ private fun SwipeRow(
         }
         val card = cardColor()
         val hairline = kit.color("borderSoft")
-        Box(Modifier.graphicsLayer { translationX = offset.value }.background(if (held || selected) kit.color("selected") else card)
+        Box(Modifier.graphicsLayer { translationX = offset.value * sign }.background(if (held || selected) kit.color("selected") else card)
             // The line between rows of a card starts after the circle (FactRow's `inset-s-12`).
             // A subtask is indented inside the card, which stays whole (3.2: a padded card looked notched).
             .drawBehind { if (divider) drawLine(hairline, Offset((48.dp + indent).toPx(), 0f), Offset(size.width, 0f), 1.dp.toPx()) }

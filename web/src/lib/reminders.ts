@@ -34,7 +34,7 @@ export function checkRepeat(m: number | null | undefined): number | null {
 }
 
 /** The kind-dependent fields of a reminder: a location kind never has a time or offset, other kinds no radius. */
-function shapeOf(input: ReminderInput, task: Pick<Task, 'due' | 'deadline'> | undefined): Pick<Reminder, 'kind' | 'offset_minutes' | 'fire_at' | 'radius_m'> {
+export function shapeOf(input: ReminderInput, task: Pick<Task, 'due' | 'deadline'> | undefined): Pick<Reminder, 'kind' | 'offset_minutes' | 'fire_at' | 'radius_m'> {
   if ('radius_m' in input) {
     checkRadius(input.radius_m)
     return { kind: input.kind, offset_minutes: null, fire_at: null, radius_m: input.radius_m }

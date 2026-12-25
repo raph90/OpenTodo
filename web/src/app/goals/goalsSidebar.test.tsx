@@ -44,7 +44,7 @@ describe('goals tree in the sidebar', () => {
     localStorage.setItem('ot.goals.tab', 'stats')
     navigate({ view: 'settings' })
     const r = await render(<><DirtySettings /><GoalsSidebar route={{ view: 'settings' }} collapsed={false} /></>)
-    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')[2]
+    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')[2]
     const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === name)!
     await click(measures)
     await click(button('Cancel'))
@@ -62,7 +62,7 @@ describe('goals tree in the sidebar', () => {
   it('only saves a tab once Settings allows navigation', async () => {
     navigate({ view: 'settings' })
     const r = await render(<GoalsSidebar route={{ view: 'settings' }} collapsed={false} />)
-    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')[2]
+    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')[2]
     let proceed!: () => void
     setLeaveGuard((go) => { proceed = go; return true })
     try {
@@ -91,7 +91,7 @@ describe('goals tree in the sidebar', () => {
   it('puts tab links above Active goals and highlights the remembered tab', async () => {
     localStorage.setItem('ot.goals.tab', 'measures')
     const r = await mount()
-    const links = [...document.querySelectorAll<HTMLButtonElement>('nav[data-sidebar-primary] [data-sidebar-item]')]
+    const links = [...document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')]
     expect(links.map((el) => el.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
     expect(links[2].getAttribute('aria-current')).toBe('page')
     await waitFor(() => !!document.querySelector('[data-sidebar-new-goal]'), 'Active goals')

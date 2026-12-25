@@ -504,8 +504,6 @@ export interface TaskRowProps {
   onOpen: (e?: React.MouseEvent, intent?: RowClickIntent) => void
   /** Use the select-then-edit click rule in the main task lists. */
   selectOnClick?: boolean
-  /** Enables compact title editing from a short left swipe. */
-  onEditTitle?: () => void
   /** The revealed Edit action (row-edit-action D1): the list's inline editor, in Show details' place. */
   onEdit?: () => void
   /** A double-click on the row opens the task's page (row-click-modes D2); without it a double-click is two clicks. */
@@ -801,7 +799,7 @@ function rowDeadline(task: Task, off: boolean, asDate: boolean, resolved: Resolv
   return { deadline: asDate ? { ...countdown, label: formatDate(task.deadline!, 'compact', resolved) } : countdown, deadlineLabel }
 }
 
-function FullRow({ task, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEditTitle, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onHoldSelect, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, workspace: space, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
+function FullRow({ task, contextual = false, project, labels = [], assignee, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onHoldSelect, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, workspace: space, logbook = false, expanded = false, onExpand, layout, edge, notes = false, score }: TaskRowProps) {
   const card = shape === 'card'
   // The row's layout (row-layouts D1): the list's own choice, else the account's; a card keeps its shape.
   const accountLayout = useAccountRowLayout()
@@ -912,8 +910,8 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   const rowRef = useRowHeight(departing)
   // In a long list's block (incremental-list-updates D5) the lists around the row are presentational: it says it is an item.
   const inBlock = use(RowBlockContext)
-  // Swipe right completes, left schedules, on touch rows the user may edit (phone-v2 D3).
-  const swiping = useRowSwipe({ task, enabled: swipe && !card && !readOnly && !inline && !departing, onComplete: onToggle, onEditTitle, force: forceSwipe, rowEl: rowRef })
+  // Swipe right selects or completes, left schedules, on touch rows the user may edit (phone-v2 D3).
+  const swiping = useRowSwipe({ task, enabled: swipe && !card && !readOnly && !inline && !departing, onComplete: onToggle, onSelect: onTick ? onGripClick ?? (() => onTick(false)) : undefined, force: forceSwipe, rowEl: rowRef })
   const feedback = dragFeedback(prefersReducedMotion())
   const lift = dragging ? feedback.lift : ''
   // The origin is a link, so it never sits inside the open button: on a card it ends the

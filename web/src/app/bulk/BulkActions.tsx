@@ -45,6 +45,7 @@ import { focusMenuLabel, focusMenuState, runFocusPress, type FocusMenuState } fr
 import { useToday } from '../useViews'
 import { UrgencyContext } from '../useUrgency'
 import type { Urgency } from '../../lib/urgency'
+import { saveAsTemplate } from '../TemplateDialogHost'
 import { duplicateTask } from '../../lib/duplicate'
 
 // The review of a move or an assignment (bulk-edit D6) renders the assistant's change
@@ -346,6 +347,7 @@ export function bulkMenuGroups(ids: readonly string[], d: Data, a: RowMenuItems 
     ...(showDetails ? [{ kind: 'action' as const, id: 'show-details', label: shown ? t('Hide details') : t('Show details'), icon: 'chevron-down' as const, shortcut: keysOf(shown ? 'list.collapse' : 'list.expand'), onSelect: () => showDetails(ids[0]) }] : []),
     ...(openDetails ? [{ kind: 'action' as const, id: 'open-details', label: t('Open details'), icon: 'chevron-right' as const, shortcut: keysOf('list.open'), onSelect: () => openDetails(ids[0]) }] : []),
     // Duplicate (row-duplicate, GitHub issue #2490): the task page's action and Shift+D, with its open subtasks.
+    ...(n === 1 && d.tasks[0] && !d.tasks[0].habit ? [{ kind: 'action' as const, id: 'save-template', label: t('Save as template'), icon: 'copy' as const, onSelect: () => act(saveAsTemplate(ids[0])) }] : []),
     ...(editTitle ? [{ kind: 'action' as const, id: 'duplicate', label: t('Duplicate'), icon: 'copy' as const, shortcut: keysOf('list.duplicate'), onSelect: () => { act(duplicateTask(ids[0])) } }] : []),
     // Copy as text (#3472): the titles, one per line with open subtasks indented, to paste anywhere.
     ...(n > 0 ? [{ kind: 'action' as const, id: 'copy-text', label: t('Copy as text'), icon: 'clipboard-check' as const, onSelect: () => { act(copyTicked(ids)) } }] : []),

@@ -20,7 +20,7 @@ import { openTaskFromList } from '../transition'
 import { TaskDateSheet } from './TaskDateSheet'
 
 export function PhoneTaskRow({ task, selected = false, contextual, depth = 0, inSlot = false, project, showProject = true, progress, labels, omitLabel, hidden, workspace, implied, hasChildren, collapsed, readOnly = false, swipe = false, selectMode = false, ticked = false, dragging = false, held = false,
-  dropIndicator, dropDepth, dropNote, dropKey, inline, treeItem, motion, logbook = false, onToggle, onTick, onToggleCollapse, onPointerDown, onRowMenu, onHoldSelect, onContextMenu, onEditTitle }: TaskRowProps) {
+  dropIndicator, dropDepth, dropNote, dropKey, inline, treeItem, motion, logbook = false, onToggle, onTick, onToggleCollapse, onPointerDown, onRowMenu, onHoldSelect, onContextMenu, onGripClick }: TaskRowProps) {
   const today = useToday()
   const zone = useViewerZone()
   const dateTime = useDateTimeFormat().resolved
@@ -29,7 +29,7 @@ export function PhoneTaskRow({ task, selected = false, contextual, depth = 0, in
   const schedule = useCallback(() => setDating(true), [])
   const departing = motion === 'leave'
   const swipes = swipe && !readOnly && !inline && !departing
-  const swiping = useRowSwipe({ task, enabled: swipes, onComplete: onToggle, onEditTitle, onSchedule: schedule })
+  const swiping = useRowSwipe({ task, enabled: swipes, onComplete: onToggle, onSelect: onTick ? onGripClick ?? (() => onTick(false)) : undefined, onSchedule: schedule })
   // The tick shows with the tap, before the write has come back through the list, as the desktop row's does
   // (a completion draws only its own row; found by the phone profile of the time benchmark).
   const checked = usePendingDone(task) || departing

@@ -232,7 +232,7 @@ The selection of this capability SHALL also be available on the Notes page in Li
 - **THEN** `m` and `p` on the Notes page conflict with no other key of that scope or of the global scope
 
 ### Requirement: Select with a pointer, a hold or the grip
-Each row SHALL show a selection checkbox whenever any row is ticked; it SHALL NOT appear on hover or on the cursor row alone. With a pointer, `Ctrl`/`⌘`+click on a row SHALL tick it without opening it and Shift+click SHALL select the range from where ticking started. On a touch screen, selection lives on the row's grip — a marker at the row's right edge, shown only where a coarse pointer is the primary one — and, where a coarse pointer is the primary one, holding the row body still for the hold interval SHALL do what holding the grip does on a row that can be ticked (it starts selection; see action-menus for the rows that keep their menu). A tap on the grip SHALL tick the row (or untick it when it is already ticked), show the checkboxes on every row and the selection bar, and give one short haptic pulse where the device supports it; holding the grip still for the hold interval SHALL do the same, and SHALL be idempotent on a row that is already ticked. Movement on the grip SHALL start the drag immediately — a grip is never a scroll — dragging the whole ticked selection once the press is on a ticked row, with the usual lift feedback. "Select tasks" in the page's overflow menu SHALL show the checkboxes without ticking a row. The row body's press SHALL arm during the hold interval with held feedback on the row, and a long press on a row that is already ticked SHALL arm without ticking anything new; a long press on a row that is already ticked, followed by movement, SHALL start the drag of the selection once the hold has elapsed: movement before the hold is a scroll, and the drag lifts only on movement after it, never under a still finger. The checkboxes SHALL stay shown until Done in the selection bar, or until the selection is cleared or used. Checkboxes SHALL be at least 48×48 px on touch screens and announce their state, and the box SHALL occupy the same 20 px control slot as the completion circle it stands in for, drawn by the app rather than by the platform's native control, so its alignment is identical on every device. Selection is device state and never an operation; it works offline and is never synced.
+Each row SHALL show a selection checkbox whenever any row is ticked; it SHALL NOT appear on hover or on the cursor row alone. With a pointer, `Ctrl`/`⌘`+click on a row SHALL tick it without opening it and Shift+click SHALL select the range from where ticking started. On a touch screen, selection includes the grip — a marker at the row's right edge, shown only where a coarse pointer is the primary one — and, where a coarse pointer is the primary one, holding the row body still for the hold interval SHALL do what holding the grip does on a row that can be ticked (it starts selection; see action-menus for the rows that keep their menu). A tap on the grip SHALL tick the row (or untick it when it is already ticked), show the checkboxes on every row and the selection bar, and give one short haptic pulse where the device supports it; holding the grip still for the hold interval SHALL do the same, and SHALL be idempotent on a row that is already ticked. Movement on the grip SHALL start the drag immediately — a grip is never a scroll — dragging the whole ticked selection once the press is on a ticked row, with the usual lift feedback. "Select tasks" in the page's overflow menu SHALL show the checkboxes without ticking a row. The row body's press SHALL arm during the hold interval with held feedback on the row, and a long press on a row that is already ticked SHALL arm without ticking anything new; a long press on a row that is already ticked, followed by movement, SHALL start the drag of the selection once the hold has elapsed: movement before the hold scrolls or swipes, and the drag lifts only on movement after it, never under a still finger. The checkboxes SHALL stay shown until Done in the selection bar, or until the selection is cleared or used. Checkboxes SHALL be at least 48×48 px on touch screens and announce their state, and the box SHALL occupy the same 20 px control slot as the completion circle it stands in for, drawn by the app rather than by the platform's native control, so its alignment is identical on every device. Selection is device state and never an operation; it works offline and is never synced.
 
 #### Scenario: Range by Shift+click
 - **WHEN** the user `Ctrl`+clicks the first row and Shift+clicks the fifth row
@@ -268,7 +268,7 @@ Each row SHALL show a selection checkbox whenever any row is ticked; it SHALL NO
 
 #### Scenario: A move before the hold is a scroll
 - **WHEN** a user on a phone presses a row's body and moves past the drag threshold before the hold interval elapses
-- **THEN** the page scrolls (or the swipe runs), the row is not ticked and no drag starts
+- **THEN** no drag starts and only a committed Select swipe ticks the row
 
 #### Scenario: The checkbox sits in the row's control slot on every device
 - **WHEN** a phone user enters Select mode and compares a row's selection box with where its completion circle sits
@@ -299,3 +299,18 @@ The bulk menu SHALL offer "Remove origin" while two or more tasks are ticked, at
 #### Scenario: Not for one task
 - **WHEN** one task is ticked
 - **THEN** the bulk menu does not offer "Remove origin"; the task panel's header menu does
+
+### Requirement: Swipe to select across mobile lists
+Every mobile list with multi-select SHALL let a user swipe a selectable row right at least 48 px to tick it and enter multi-select on release. At 96 px or more Complete or Reopen takes precedence where supported. The final distance determines the action. Selection SHALL work offline, remain local and produce no write or Undo entry. Further taps SHALL toggle rows until selection ends.
+
+#### Scenario: Notes and projects
+- **WHEN** a person swipes a writable standalone note in Stream or List, or a phone project card or project row, right 60 px then taps a second row
+- **THEN** both rows are selected in that list and neither opens
+
+#### Scenario: Activities
+- **WHEN** a person swipes an activity right 100 px
+- **THEN** the activity is selected, bulk actions are available and nothing is logged
+
+#### Scenario: Pull back
+- **WHEN** a person swipes a task right 110 px and returns to 80 px before releasing
+- **THEN** the task is selected without completing it

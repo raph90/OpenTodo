@@ -18,6 +18,7 @@ import { navigateFromSidebar, type Route } from './router'
 import { selectGoalsTab } from './goals/goalsTabs'
 import { ROUTE_FEATURES } from './screens'
 import { COMBINED_VIEWS } from './combinedViews'
+import { openTaskTemplates } from './TemplateDialogHost'
 import { taskDrop } from './taskDrop'
 import { openTasksLabel } from './useSidebarCounts'
 
@@ -51,7 +52,10 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   // A `tip` on a destination (the Review entry's rhythm text, weekly-review "Rhythm markers") is its tooltip.
   // A Goals-space tab goes through selectGoalsTab, which remembers it once the move happens (PR 149 review).
   const openRoute = (r: Route) => {
-    if (r.view === 'goals' && r.tab) { selectGoalsTab(r.tab, navigateFromSidebar); return }
+    if (r.view === 'goals') {
+      const tab = r.tab ?? r.entryTab
+      if (tab) { selectGoalsTab(tab, navigateFromSidebar); return }
+    }
     if (r.view === 'habits') storedHabitsTab.set(r.tab ?? 'habits')
     navigateFromSidebar(r)
   }
@@ -89,6 +93,14 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const tabs = useTabBarTabs()
   const primary = orderedPrimary([...primaryDestinations(calendarMode, counts).filter((d) => routeOn(d.route, on) && (!all || COMBINED_VIEWS.has(d.route.view))).map((d) => ({ id: d.id, node: item(d.route, d.label, d.icon, d.count), view: d.route.view, route: d.route, label: d.label, icon: d.icon, count: d.count })),
     ...primaryExtra.map((m) => ({ id: m.id, node: m.node, view: m.route.view, route: m.route, label: m.label, icon: m.icon }))], prefsRow?.sidebar_order ?? '', drawer ? tabs : null)
+  if (!all && on('notes')) {
+    const at = primary.findIndex(d => d.id === 'views')
+    const notes = { view: 'notes', graph: false } as const
+    const label = t('Notes')
+    primary.splice(at < 0 ? primary.length : at + 1, 0, {
+      id: 'notes', view: 'notes', route: notes, label, icon: 'notebook-pen', node: item(notes, label, 'notebook-pen'),
+    })
+  }
   return { item, primary, rest }
 }
 
@@ -213,6 +225,7 @@ export function MoreMenu({ entries, active, collapsed, hints, extra }: {
           <span aria-hidden="true"><Icon name="chevron-right" size="xs" /></span>
           <span className="min-w-0 flex-1 truncate">{t('More')}</span>
         </>}>
+        <MenuItem icon="copy" label={t('Templates')} onSelect={openTaskTemplates} />
         {entries.map((m) => (
           <MenuItem key={m.id} icon={m.icon} label={m.label} description={m.note} marker={m.badge}
             shortcut={hints ? GO_KEYS[m.route.view] : undefined} onSelect={() => navigateFromSidebar(m.route)} />

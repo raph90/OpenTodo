@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The rotation editor (OpenSpec change chore-rotation, design D5), inside the
 // Assignee popover: the people who take turns in order, reordered by dragging a
 // handle (pointer or touch) or with Alt+Up/Alt+Down on it, filled from the
@@ -20,6 +21,7 @@ export default function RotationEditor({ task, userId, onBack }: { task: Task; u
   const memberships = useMembershipMap()
   const groups = useWorkspaceGroups()
   const m = task.project_id ? memberships.get(task.project_id) : undefined
+  const draftTask = useTaskDraft()
   const stored = useMemo(() => task.rotation ?? [], [task.rotation])
   // The list as last written here, so quick changes build on each other before the
   // live row catches up; a change from elsewhere replaces it. One of this editor's own
@@ -62,7 +64,7 @@ export default function RotationEditor({ task, userId, onBack }: { task: Task; u
   const save = (next: string[]) => {
     setLocal(next)
     setPending((p) => [...p, next.join('\n')])
-    act(updateTask(task.id, { rotation: next }))
+    draftTask ? draftTask.patch({ rotation: next }) : act(updateTask(task.id, { rotation: next }))
   }
   const move = (id: string, delta: number) => {
     const from = list.indexOf(id)

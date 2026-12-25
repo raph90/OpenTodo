@@ -77,7 +77,7 @@ it('the phone drawer lists what the chosen tabs leave out, and Today, Calendar a
   const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
   const primary = () => [...r.container.querySelectorAll('nav[data-sidebar-primary] [data-sidebar-item]')].map((b) => b.getAttribute('data-destination'))
   await waitFor(() => primary().length > 0, 'the drawer')
-  expect(primary()).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'day'])
+  expect(primary()).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'day', 'notes'])
   await r.unmount()
   window.matchMedia = original
 })

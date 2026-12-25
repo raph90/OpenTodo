@@ -31,9 +31,10 @@ func TestDisclosureFieldsAreTranslatable(t *testing.T) {
 // disclosure entry that covers it, before it reaches a provider unannounced.
 func TestDisclosureCoversEveryReadTool(t *testing.T) {
 	covers := map[string]string{
-		"list_projects": "workspace, project, section and label names, and project descriptions",
-		"list_sections": "workspace, project, section and label names, and project descriptions",
-		"list_tasks":    "task titles and descriptions", "get_task": "custom fields, task locations and the links tasks came from",
+		"list_projects":       "workspace, project, section and label names, and project descriptions",
+		"list_sections":       "workspace, project, section and label names, and project descriptions",
+		"list_task_templates": "task titles and descriptions",
+		"list_tasks":          "task titles and descriptions", "get_task": "custom fields, task locations and the links tasks came from",
 		"search_tasks": "task titles and descriptions", "today_summary": "task titles and descriptions", "list_slots": "task titles and descriptions",
 		"list_icons": "", "list_notes": "notes", "search_notes": "notes", "get_note": "notes",
 		"list_routines": "your routines and calendar frames", "get_routine": "your routines and calendar frames",

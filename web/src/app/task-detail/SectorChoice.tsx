@@ -1,3 +1,4 @@
+import { useTaskDraft } from './taskDraft'
 // The When popover's Sector segment (OpenSpec change time-sectors, design D6):
 // This week to Next quarter, each with its period and dates in muted text, then
 // "Later…", a small period picker for a week, a month or a quarter further out.
@@ -44,6 +45,7 @@ export function SectorChoice({ task, readOnly, onChosen }: { task: Task; readOnl
   const dt = useDateTimeFormat()
   const today = logicalToday()
   const current = sectorLabel(task.sector, today, dt.resolved)
+  const draftTask = useTaskDraft()
   const [later, setLater] = useState<Period['kind'] | null>(null)
   useResetOnChange([task.id], () => setLater(null))
   if (readOnly) return <p className="text-body text-default" data-sector-text>{current?.text ?? t('No time sector')}</p>
@@ -55,7 +57,7 @@ export function SectorChoice({ task, readOnly, onChosen }: { task: Task; readOnl
       </div>
     )
   }
-  const pick = (sector: string, name: string) => act(setSectorWithUndo(task.id, sector, name).then(() => onChosen?.()))
+  const pick = (sector: string, name: string) => draftTask ? (draftTask.patch({ sector }), onChosen?.()) : act(setSectorWithUndo(task.id, sector, name).then(() => onChosen?.()))
   const choices = sectorChoices(today, dt.resolved)
   return (
     <div className="space-y-2" data-sector-segment>

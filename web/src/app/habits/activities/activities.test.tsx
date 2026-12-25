@@ -74,8 +74,9 @@ it('the plus logs the usual serving; right-click asks for an amount; a total is 
   await click(q('[data-activity-log-save]')!)
   await waitFor(async () => (await total(choc)) === 65, 'logged 45')
   await waitFor(() => !q('[data-activity-log-save]'), 'log closed')
-  await waitFor(() => !!q(`[data-activity-day="${today}"] [data-activity-total="${choc}"]`), 'today group')
-  await click(q(`[data-activity-total="${choc}"]`)!)
+  // Today's total is corrected from its cell in the table (activities-select).
+  await waitFor(() => q(`[data-activity-row="${choc}"] [data-activity-total="${choc}"]`)?.textContent === '65 g', 'today cell')
+  await click(q(`[data-activity-row="${choc}"] [data-activity-total="${choc}"]`)!)
   await waitFor(() => !!q('[data-activity-date]:disabled'), 'total editor')
   await type(q<HTMLInputElement>('[data-activity-amount]')!, '30')
   await click(q('[data-activity-log-save]')!)
@@ -147,7 +148,7 @@ it('resets just the colour while another device changes the icon', async () => {
   await r.unmount()
 })
 
-it('logs a one-off with its effects: in the day totals and the stat, in no list or picker', async () => {
+it('logs a one-off with its effects: under One-offs and in the stat, in no list or picker', async () => {
   const pizza = await createActivity({ title: 'Pizza', serving: 1, unit: '' })
   const mood = await createStat({ title: 'Mood' })
   const r = await render(<HabitsScreen tab="activities" />)
@@ -169,17 +170,17 @@ it('logs a one-off with its effects: in the day totals and the stat, in no list 
   const effects = (await db.effects.toArray()).filter((e) => e.source_id === made.id)
   expect(effects.map((e) => [e.target_kind, e.target_id, e.amount])).toEqual([['stat', mood, -6]])
   expect(dayTotals(made.id, await db.habitTallies.toArray()).get('2026-12-15')).toBe(1)
-  await waitFor(() => !!q(`[data-activity-day="2026-12-15"] [data-activity-total="${made.id}"]`), 'yesterday’s totals')
+  await waitFor(() => !!q(`[data-activity-one-offs] [data-activity-day="2026-12-15"][data-activity-total="${made.id}"]`), 'yesterday’s one-off')
   expect(q(`[data-activity-row="${made.id}"]`)).toBeNull()
   await r.unmount()
 })
 
-it('shows a one-off in the day totals when there are no other activities', async () => {
+it('shows a one-off under One-offs when there are no other activities', async () => {
   const { logOneOff } = await import('../../../lib/activityActions')
   await logOneOff({ title: 'Wedding', date: today, effects: [] }, { today })
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => !!q('[data-activities-help]'), 'the empty state')
-  await waitFor(() => !!q(`[data-activity-day="${today}"] [data-activity-total]`), 'the one-off in Today')
+  await waitFor(() => !!q(`[data-activity-one-offs] [data-activity-day="${today}"][data-activity-total]`), 'the one-off, today')
   await r.unmount()
 })
 
@@ -211,8 +212,9 @@ it('switches from the saved stat view to sorted categories without duplicating a
   expect(rows()).toEqual([run, run, bike])
   const before = location.pathname
   await click(q('[data-activity-log]')!)
-  await waitFor(() => !!q(`[data-activity-total="${run}"]`), 'logged')
-  expect(document.querySelectorAll(`[data-activity-total="${run}"]`)).toHaveLength(1)
+  // Run sits under both labels: each of its rows shows the one log.
+  await waitFor(() => document.querySelectorAll(`[data-activity-total="${run}"]`).length === 2, 'logged')
+  expect([...document.querySelectorAll(`[data-activity-total="${run}"]`)].map((b) => b.textContent)).toEqual(['1', '1'])
   expect(await total(run)).toBe(1)
   expect(location.pathname).toBe(before)
   const second = document.querySelectorAll(`[data-activity-row="${run}"]`)[1]
@@ -257,14 +259,14 @@ it('groups by every affected stat, remembers the choice, and logs from either ro
   await waitFor(() => groups().length === 3, 'stat groups')
   expect(groups()).toEqual([['Strength', [gym]], ['Fitness', [gym]], ['No stat', [coffee]]])
   for (const button of document.querySelectorAll<HTMLButtonElement>(`[data-activity-row="${gym}"] [data-activity-log]`)) await click(button)
-  await waitFor(() => q(`[data-activity-total="${gym}"]`)?.textContent === 'Gym2', 'one daily total')
-  expect(document.querySelectorAll(`[data-activity-total="${gym}"]`)).toHaveLength(1)
-  const tiles = `:is([data-activity-row="${gym}"], [data-activity-total="${gym}"]) [data-hue="green"] [data-icon="bike"]`
-  await waitFor(() => document.querySelectorAll(tiles).length === 3, 'matching tiles in both groups and Today')
+  await waitFor(() => [...document.querySelectorAll(`[data-activity-total="${gym}"]`)].map((b) => b.textContent).join() === '2,2', 'one daily total')
+  expect(document.querySelectorAll(`[data-activity-total="${gym}"]`)).toHaveLength(2)
+  const tiles = `[data-activity-row="${gym}"] [data-hue="green"] [data-icon="bike"]`
+  await waitFor(() => document.querySelectorAll(tiles).length === 2, 'matching tiles in both groups')
   expect(q(`[data-activity-row="${coffee}"] [data-habit-tile]`)?.textContent).toBe('☕')
   await click(q(`[data-activity-row="${coffee}"] [data-activity-log]`)!)
   await waitFor(() => !!q(`[data-activity-total="${coffee}"]`), 'coffee summary')
-  expect(q(`[data-activity-total="${coffee}"]`)?.getAttribute('aria-label')).toBe('☕ Coffee: 1')
+  expect(q(`[data-activity-total="${coffee}"]`)?.getAttribute('aria-label')).toBe('☕ Coffee today: 1')
   await r.unmount()
   const again = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => groups().length === 3, 'remembered groups')
@@ -655,7 +657,7 @@ it('groups by section once one exists: empty sections show, Add section and the 
   expect(q('[data-activity-group][aria-label="No section"]')!.querySelector(`[data-activity-row="${choc}"]`)).not.toBeNull()
   // The menu says how it is grouped, and Ungrouped stays chosen.
   await click(q('button[aria-label="More actions"]')!)
-  expect(q('[data-menu-label="Group by section"]')!.getAttribute('aria-checked')).toBe('true')
+  await waitFor(() => q('[data-menu-label="Group by section"]')?.getAttribute('aria-checked') === 'true', 'section preference loaded')
   await click(q('[data-menu-label="Ungrouped"]')!)
   await waitFor(() => groups().length === 0, 'ungrouped')
   await r.unmount()

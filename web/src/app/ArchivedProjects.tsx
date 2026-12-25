@@ -1,6 +1,7 @@
 // Archived projects (OpenSpec `unarchive-projects`; on the All projects page since
 // `sidebar-favourites`, linked from Settings → Data): every archived project with a Restore button. Restore is one op through `mutate()`
 // (archive.ts), so it applies at once offline and converges like any edit.
+import { swipeSelection } from './swipeSelection'
 import { useMemo, useRef, type KeyboardEvent } from 'react'
 import { archivedProjects, unarchiveProject, type ArchivedProject } from '../lib/archive'
 import { useMembershipMap, useProjects, useTaskRowsOfProjects } from '../lib/localData'
@@ -76,7 +77,7 @@ export function ArchivedProjectsList({ rows, onRestore, listRef, headingRef, bar
           {rows.map((r, i) => {
             const tk = tick?.(r.project.id)
             return (
-            <li key={r.project.id} data-archived-row={r.project.id} data-ticked={tk?.ticked || undefined}>
+            <li {...swipeSelection(tk)} key={r.project.id} data-archived-row={r.project.id} data-ticked={tk?.ticked || undefined}>
               <ListRow
                 className={tk?.ticked ? 'bg-accent-soft' : undefined}
                 onClick={tick ? (e) => onRowClick(e, r.project.id) : undefined}
