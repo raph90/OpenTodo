@@ -17,3 +17,13 @@ describe('previewOf (notes-atlas D5)', () => {
     expect(previewOf('Intro\n\n```math\n\\frac{1}{2}')).toBe('Intro')
   })
 })
+
+it.each(['LaTeX', 'TeX', 'MeRmAiD', 'math'])('removes %s up to a matching fence at least as long', (lang) => {
+  const md = ['Intro', '~~~~' + lang, 'source', '~~~', 'still source', '````', '~~~~~', 'After'].join('\n')
+  expect(previewOf(md)).toBe('Intro After')
+})
+
+it('keeps prose after a longer closing backtick fence and ordinary code with a similar name', () => {
+  expect(previewOf('```math\nx\n````\nAfter')).toBe('After')
+  expect(previewOf('```math-example\nliteral\n```')).toContain('literal')
+})
