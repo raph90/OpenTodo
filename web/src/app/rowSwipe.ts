@@ -114,6 +114,10 @@ export function beginSwipe(e: { pointerId: number; pointerType: string; clientX:
     stop()
     if (state !== 'swipe') return
     swallowClick()
+    if (ev.clientX !== last.x) {
+      const elapsed = performance.now() - last.t
+      velocity = elapsed > 0 ? inlineDelta(ev.clientX - last.x) / elapsed : 0
+    }
     h.onEnd(releaseOf(inlineDelta(ev.clientX - x0), velocity, h.selectOnRight))
   }
   const cancel = (ev: PointerEvent) => {

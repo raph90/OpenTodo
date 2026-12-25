@@ -95,6 +95,17 @@ describe('beginSwipe', () => {
     expect(slow.end).toEqual([null])
   })
 
+  it('a slow release past reveal does not inherit the speed of the previous move', () => {
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const c = track()
+    now = 10
+    move(160)
+    now = 100
+    up(170)
+    expect(c.end).toEqual([null])
+  })
+
   it('a vertical move belongs to the list: no lock, no end', () => {
     const c = track()
     move(104, 112); move(150, 160); up(150, 160)
