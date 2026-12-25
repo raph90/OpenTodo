@@ -101,7 +101,10 @@ describe('the today view', () => {
     expect(row(ids.call).actions[0].task).toEqual({ action: 'complete', ids: [ids.call] })
     // The web row menu's quick dates, Reorder where the group takes it, Duplicate and More actions (native-row-menu).
     const menu = row(ids.call).actions.map((a) => a.id)
-    expect(menu).toEqual(expect.arrayContaining(['tomorrow', 'move-up', 'move-down', 'move', 'more', 'delete']))
+    expect(menu).toEqual(expect.arrayContaining(['select', 'move-up', 'move-down', 'move', 'more', 'delete']))
+    // On a full row the Tomorrow shortcut stays in Schedule so Select can drive the short swipe.
+    expect(menu).not.toContain('tomorrow')
+    expect(row(ids.call).actions.find((a) => a.id === 'select')!.task).toEqual({ action: 'sheet', ids: [ids.call], view: 'today', sheet: 'select' })
     expect(menu.length).toBeLessThanOrEqual(12)
     expect(menu).not.toContain('today')
     expect(row(ids.call).actions.find((a) => a.id === 'more')!.task).toEqual({ action: 'row-menu', ids: [ids.call] })

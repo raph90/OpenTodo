@@ -2,7 +2,7 @@
 
 ## Why
 
-Selecting several items on a phone takes a trip through a menu or a hold. A left swipe can select the first row and expose the existing bulk controls in one motion.
+Selecting several items on a phone takes a trip through a menu or a hold. A short right swipe can select the first row and expose the existing bulk controls in one motion.
 
 ## What Changes
 
@@ -16,7 +16,7 @@ Selecting several items on a phone takes a trip through a menu or a hold. A left
 None.
 
 ### Modified Capabilities
-- `task-list-presentation` changes the left action, feedback and title editing gesture.
+- `task-list-presentation` changes the short right action, feedback and title editing gesture.
 - `bulk-actions` permits a deliberate swipe to start selection.
 - `native-surfaces` aligns native task lists.
 - `undo-history` retains Undo after long-swipe scheduling.

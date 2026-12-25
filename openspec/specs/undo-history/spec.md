@@ -182,10 +182,10 @@ Moving one task's dates with the keyboard in Month, Plan, Day or Week (including
 - **THEN** the series moves as before, and one step is added that Undo takes back
 
 ### Requirement: The Schedule sheet and Park in Someday are steps
-Choosing Today, Tomorrow, Next week or a picked day in the phone's Schedule sheet (from a left swipe on a row or Schedule… in the touch menu) SHALL record one step in the undo history named "Rescheduled" and SHALL show the Undo toast; a task parked in Someday SHALL come back in the same step. Choosing Someday in that sheet, the command palette's "Park … in Someday", and the park key in every list (task lists, saved views, the Daily check, the reviews and the method lists) SHALL record one step named "Moved to Someday" and SHALL show the Undo toast. Undoing a step SHALL restore the task's previous date, start and This Evening, and redoing it SHALL apply the change again. A repeating task's new date SHALL follow "Repeating tasks' edits are steps"; parking a repeating task SHALL end its repetition as before, without a step. The change SHALL be written locally first, offline too, as an ordinary op that converges through sync.
+Choosing Today, Tomorrow, Next week or a picked day in the phone's Schedule sheet (from a long left swipe or Schedule… in the touch menu) SHALL record one step in the undo history named "Rescheduled" and SHALL show the Undo toast; a task parked in Someday SHALL come back in the same step. Choosing Someday in that sheet, the command palette's "Park … in Someday", and the park key in every list (task lists, saved views, the Daily check, the reviews and the method lists) SHALL record one step named "Moved to Someday" and SHALL show the Undo toast. Undoing a step SHALL restore the task's previous date, start and This Evening, and redoing it SHALL apply the change again. A repeating task's new date SHALL follow "Repeating tasks' edits are steps"; parking a repeating task SHALL end its repetition as before, without a step. The change SHALL be written locally first, offline too, as an ordinary op that converges through sync.
 
 #### Scenario: Undo a swipe to Tomorrow
-- **WHEN** a person swipes a task without a date left on a phone, chooses Tomorrow, and then chooses Undo on the toast
+- **WHEN** a person swipes an undated task 100 px left on a phone, chooses Tomorrow, and then chooses Undo on the toast
 - **THEN** the task has no date again
 
 #### Scenario: Park from the palette
