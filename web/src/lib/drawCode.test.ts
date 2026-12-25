@@ -96,3 +96,7 @@ describe('what reaches the page', () => {
     }
   })
 })
+
+it.each(['constructor', '__proto__'])('treats %s as ordinary code', (lang) => {
+  expect(drawKind(lang)).toBeNull()
+})

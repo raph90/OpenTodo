@@ -7,5 +7,6 @@ const KINDS: Record<string, DrawKind> = { math: 'math', latex: 'math', tex: 'mat
 
 /** What a code block's language draws, or null for ordinary code. */
 export function drawKind(lang: string | null | undefined): DrawKind | null {
-  return KINDS[(lang ?? '').trim().toLowerCase()] ?? null
+  const key = (lang ?? '').trim().toLowerCase()
+  return Object.hasOwn(KINDS, key) ? KINDS[key] : null
 }
