@@ -232,10 +232,10 @@ describe('the Today strip', () => {
     await r.unmount()
   })
   it('Cards on one row: wide cards beside each other, stacked ones on a phone, the rest in "+N" (today-habits-cards D2, D3)', () => {
-    // A laptop's 950 px list: six wide cards, or all three of three; seven habits leave room for "+1".
-    expect(stripGrid(950, 16, 3)).toEqual({ cols: 6, shown: 3, stacked: false })
-    expect(stripGrid(950, 16, 7)).toEqual({ cols: 6, shown: 6, stacked: false })
-    expect(stripGrid(500, 16, 4)).toEqual({ cols: 3, shown: 3, stacked: false })
+    // A laptop's 950 px list: four wide cards, or all three of three; seven habits leave room for "+3".
+    expect(stripGrid(950, 16, 3)).toEqual({ cols: 4, shown: 3, stacked: false })
+    expect(stripGrid(950, 16, 7)).toEqual({ cols: 4, shown: 4, stacked: false })
+    expect(stripGrid(500, 16, 4)).toEqual({ cols: 2, shown: 2, stacked: false })
     // A 358 px and a 328 px phone list: three stacked cards and "+N"; 200% text: one and "+N".
     expect(stripGrid(358, 16, 7)).toEqual({ cols: 3, shown: 3, stacked: true })
     expect(stripGrid(328, 16, 9)).toEqual({ cols: 3, shown: 3, stacked: true })
@@ -248,8 +248,8 @@ describe('the Today strip', () => {
   it('"+N" counts the folded habits still to do, and goes once they are all kept (today-habits-left)', async () => {
     const ids: string[] = []
     for (const title of ['A', 'B', 'C', 'D', 'E']) ids.push(await habit(title, 'every day', '2026-11-11'))
-    // At 500 px the fork shows three cards before the overflow link; narrower lists use the deck.
-    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+    // At 750 px the fork shows three cards before the overflow link; narrower lists use the deck.
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(750)
     try {
       const r = await render(<TaskListView route={{ view: 'today' }} />)
       const more = () => document.querySelector<HTMLElement>('[data-strip-more]')
@@ -267,10 +267,10 @@ describe('the Today strip', () => {
   })
 
   it('Wide cards are as wide as their content, from the start of the row, with no empty columns (fork: habit-cards-fit)', () => {
-    // Three habits on a laptop list that has room for six: three columns that grow to their card, not six even ones.
-    expect(stripColumns(stripGrid(950, 16, 3), 0)).toBe('repeat(3, minmax(8.5rem, max-content))')
-    // Seven habits: the six that fit at the least width, then the "+1" cell.
-    expect(stripColumns(stripGrid(950, 16, 7), 1)).toBe('repeat(6, minmax(8.5rem, max-content)) auto')
+    // Three habits on a laptop list that has room for four: three content-sized columns.
+    expect(stripColumns(stripGrid(950, 16, 3), 0)).toBe('repeat(3, minmax(13.5rem, max-content))')
+    // Seven habits: the four that fit at the least width, then the "+3" cell.
+    expect(stripColumns(stripGrid(950, 16, 7), 3)).toBe('repeat(4, minmax(13.5rem, max-content)) auto')
     // Stacked cards on a phone share the row evenly, as before.
     expect(stripColumns(stripGrid(358, 16, 7), 4)).toBe('repeat(3, minmax(0, 1fr)) auto')
     expect(stripColumns(stripGrid(358, 16, 4), 0)).toBe('repeat(4, minmax(0, 1fr))')
