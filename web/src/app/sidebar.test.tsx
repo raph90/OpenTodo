@@ -332,7 +332,7 @@ describe('the desktop sidebar (sidebar-compact-desktop)', () => {
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
     await waitFor(() => !!r.container.querySelector('[data-sidebar-group="Projects"]'), 'the groups')
     const groups = () => [...r.container.querySelectorAll('[data-sidebar-group]')].map((g) => g.getAttribute('data-sidebar-group'))
-    expect(groups()).toEqual(['Projects'])
+    expect(groups()).toEqual(['Primary', 'Projects'])
     expect(r.container.textContent).not.toContain('Save a filter')
     expect(r.container.textContent).not.toContain('No labels yet')
     await createView({ name: 'Errands', query: 'today', pinned: false })
@@ -340,7 +340,7 @@ describe('the desktop sidebar (sidebar-compact-desktop)', () => {
     await createLabel({ name: 'errand' })
     await waitFor(() => groups().includes('Labels'))
     // The order is Projects, Labels, Filters (sidebar-favourites D5); an unpinned filter adds no Favourites group.
-    expect(groups()).toEqual(['Projects', 'Labels', 'Views'])
+    expect(groups()).toEqual(['Primary', 'Projects', 'Labels', 'Views'])
     await r.unmount()
   })
 
@@ -834,6 +834,36 @@ describe('favourites (sidebar-favourites 2.2, 2.3, 3.2)', () => {
   })
   const groups = (root: ParentNode) => [...root.querySelectorAll('[data-sidebar-group]')].map((g) => g.getAttribute('data-sidebar-group'))
 
+  it('remembers Primary and Favourites independently while the rail keeps their icons', async () => {
+    const { pin } = await import('../lib/favourites')
+    const project = await createProject({ name: 'Website launch' })
+    await pin('project', project)
+    const show = (collapsed = false) => render(<Sidebar route={{ view: 'inbox' }} user={user} collapsed={collapsed} />)
+    const primary = '[data-sidebar-primary] [data-destination="inbox"]'
+    const favourite = '[data-favourite-row]'
+    let r = await show()
+    await waitFor(() => !!r.container.querySelector(favourite))
+    const toggle = (group: string) => click(r.container.querySelector(`[data-sidebar-group="${group}"] button[aria-expanded]`)!)
+    await toggle('Favourites')
+    expect(r.container.querySelector(favourite)).toBeNull()
+    expect(r.container.querySelector(primary)).not.toBeNull()
+    await toggle('Primary')
+    await r.unmount()
+    r = await show(true)
+    await waitFor(() => !!r.container.querySelector(favourite))
+    expect(r.container.querySelector(primary)).not.toBeNull()
+    await r.unmount()
+    r = await show()
+    await waitFor(() => !!r.container.querySelector('[data-sidebar-group="Favourites"]'))
+    expect(r.container.querySelector(favourite)).toBeNull()
+    expect(r.container.querySelector(primary)).toBeNull()
+    await toggle('Primary')
+    await toggle('Favourites')
+    expect(r.container.querySelector(primary)).not.toBeNull()
+    expect(r.container.querySelector(favourite)).not.toBeNull()
+    await r.unmount()
+  })
+
   it('Mixed kinds in order: each with its own count, Move up from the menu, and each row opens its view', async () => {
     const { pin } = await import('../lib/favourites')
     const site = await createProject({ name: 'Website launch' })
@@ -850,7 +880,7 @@ describe('favourites (sidebar-favourites 2.2, 2.3, 3.2)', () => {
     await waitFor(() => favRows(r.container).length === 3)
     // The Website launch count is its whole subtree's (5), whatever the tree's fold state.
     await waitFor(() => favRows(r.container).join('|') === 'Website launch 5|Deep work 4|errand 3')
-    expect(groups(r.container)).toEqual(['Favourites', 'Projects', 'Labels', 'Views'])
+    expect(groups(r.container)).toEqual(['Primary', 'Favourites', 'Projects', 'Labels', 'Views'])
     // Move "Deep work" to the top from its menu in the Favourites group.
     const deepRow = r.container.querySelector(`[data-favourite-row="view:${deep}"]`)!
     await click(deepRow.querySelector('button[aria-label="Menu for view Deep work"]')!)

@@ -257,6 +257,7 @@ describe('chips and tools (palette-quick-add D7; natural-language-capture "Quick
     })
 
     it('its × leaves this task undated and brings the date chips back; the next task has the day again', async () => {
+      pinDay('2026-11-04') // Today, Tomorrow and Next week are distinct.
       const r = await openSheet()
       await type(field()!, 'Call Anna')
       await click(implied()!.querySelector('button[aria-label="No date"]')!)
