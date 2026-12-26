@@ -116,7 +116,7 @@ export function StatusDot({ label, className, ...rest }: { label: string } & HTM
 }
 
 /** A titled group of items: Filters, Projects, Labels. */
-export function SidebarGroup({ title, collapsible = false, open = true, onToggle, actions, label, badge, count, collapsed = false, tight = false, children, testId }: SidebarGroupProps) {
+export function SidebarGroup({ title, collapsible = false, open = true, onToggle, actions, label, badge, count, collapsed = false, tight = false, children, testId, ...navProps }: SidebarGroupProps) {
   // "Projects, 12 items" in every state; the visible number only while closed.
   const spoken = count !== undefined ? <span className="sr-only">{`, ${t('{n, plural, one {# item} other {# items}}', { n: count })}`}</span> : null
   const heading = collapsible ? (
@@ -128,7 +128,7 @@ export function SidebarGroup({ title, collapsible = false, open = true, onToggle
     </button>
   ) : <span className="flex min-h-6 min-w-0 items-center"><span className="truncate">{title}</span>{spoken}</span>
   return (
-    <nav aria-label={label ?? title} data-sidebar-group={title} data-testid={testId}>
+    <nav {...navProps} aria-label={label ?? title} data-sidebar-group={title} data-testid={testId}>
       {/* The heading sticks to the top of the sidebar's scroller while its rows scroll (app-shell "Sticky sidebar group headers"); the top padding, not a margin, keeps the column's colour behind it (--sidebar-bg, set by the shell: sidebar-v2 D8). The actions show on hover and focus (D5). */}
       {!collapsed && (
         <div data-sidebar-group-header className={`${tight ? 'pt-2' : 'pt-5 pointer-fine:pt-4'} sticky top-0 z-raised flex items-center justify-between bg-(--sidebar-bg,var(--color-canvas)) px-2 pb-1 ${SIDEBAR_HEADING}`}>

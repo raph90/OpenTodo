@@ -1,8 +1,8 @@
 // The Favourites group (sidebar-favourites D4, app-shell "Favourites group"): the
 // user's pinned projects, labels, saved filters, built-in views (fewer-destinations D2) and notes (notes-home D4), mixed, in the user's order, each
 // with the mark of its own group, its count by the rule of its kind (a project's on
-// hover, none on a label or a filter: quiet-sidebar D2) and the same menu. It has no chevron
-// and no actions; Alt+↑ / Alt+↓ on a row moves it among the favourites.
+// hover, none on a label or a filter: quiet-sidebar D2) and the same menu.
+// Alt+↑ / Alt+↓ on a row moves it among the favourites.
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react'
 import { favouriteEdges, moveFavourite, setFavourite, type Favourite } from '../lib/favourites'
 import { projectPath, rollUpCounts, type ProjectTree } from '../lib/projects'
@@ -37,7 +37,9 @@ export function NoteFavouriteMenu({ id, name, favourites, className, kind = 'not
   )
 }
 
-export function FavouritesGroup({ favourites, route, collapsed, projects, tree, ownCounts, labelCounts, viewCounts, projectCountMode = 'hover', countsAll = false }: {
+export function FavouritesGroup({ open, onToggle, favourites, route, collapsed, projects, tree, ownCounts, labelCounts, viewCounts, projectCountMode = 'hover', countsAll = false }: {
+  open: boolean
+  onToggle: () => void
   favourites: Favourite[]
   route: Route
   /** The icon rail. */
@@ -81,7 +83,7 @@ export function FavouritesGroup({ favourites, route, collapsed, projects, tree, 
   const isActive = (f: Favourite) => (f.kind === 'note' ? route.view === 'notes' && route.id === f.id : f.kind === 'list' ? route.view === f.id : route.view === f.kind && 'id' in route && route.id === f.id)
 
   return (
-    <SidebarGroup title={t('Favourites')} collapsed={collapsed} testId="sidebar-favourites">
+    <SidebarGroup title={t('Favourites')} collapsible open={open} onToggle={onToggle} count={favourites.length} collapsed={collapsed} testId="sidebar-favourites">
       {favourites.map((f) => {
         const common = {
           'data-favourite': keyOf(f), active: isActive(f), collapsed, onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => onKey(e, f),
