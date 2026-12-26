@@ -38,6 +38,8 @@ Switch one of them on to show it next to Inbox and Today; it takes its place in 
 
 On a phone the tab bar shows Inbox, Today and Upcoming in this same order; Search is the magnifier in the top bar. The drawer lists the other destinations in that order and does not repeat the three. With nothing reordered, the bar is Inbox, Today, Upcoming, and the drawer lists Anytime, Calendar and Views. To put other destinations there (Anytime, Calendar, Habits, Views or Focus), choose them under **Settings → Appearance → Layout → Tab bar**; that choice is for this device only. The order is the same in every [How you work](method/set-up.md) choice. When two devices change the order offline, the one written last wins, whole.
 
-## Fold the sidebar to icons
+## Fold the sidebar
 
-From 1024 px, a small round button on the sidebar's edge, by the workspace name, folds it to a column of icons and back; press <kbd>[</kbd> for the same. With a mouse it shows while you point at the sidebar; on a touch screen and while folded it is always there. The width you dragged the edge to comes back when it opens.
+Click **Primary** or **Favourites** to fold or reopen that section. Each remembers your choice on this device.
+
+From 1024 px, press <kbd>[</kbd> or click the round button beside the workspace name to switch between the sidebar and its icon rail. The button appears on hover with a mouse and stays visible on touchscreens and in the rail. Reopening restores your chosen width.

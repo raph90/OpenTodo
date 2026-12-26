@@ -147,9 +147,10 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
       <div ref={scroller} className={`ui-scroller relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-scroll onPointerDown={holdForRowMenu} onContextMenu={contextForRowMenu}>
       {/* The block above the groups: its top padding, not the scroller's, keeps a focus ring's room at the top edge while the group headers stick at 0. */}
       <div className="pt-1">
-        <nav className="space-y-0.5" aria-label={t('Primary')} data-sidebar-primary>
+        <SidebarGroup title={t('Primary')} data-sidebar-primary collapsible tight collapsed={collapsed}
+          open={groupOpen.primary} onToggle={() => toggleGroup('primary')} count={primary.length}>
           {primary.map((d) => <Fragment key={d.id}>{d.node}</Fragment>)}
-        </nav>
+        </SidebarGroup>
       </div>
       {!all && <>
         {!finding && (habitsOn || goalsOn) && (
@@ -189,7 +190,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
       )}
       {/* Favourites first (sidebar-favourites D5); while finding, the matches show in their own groups. */}
       {groupsReady && !found && favourites.length > 0 && (
-        <FavouritesGroup favourites={favourites} route={route} collapsed={collapsed} projects={projects}
+        <FavouritesGroup open={groupOpen.favourites} onToggle={() => toggleGroup('favourites')} favourites={favourites} route={route} collapsed={collapsed} projects={projects}
           tree={tree} ownCounts={own.own} labelCounts={labelCounts} viewCounts={viewCounts} projectCountMode={projectCountMode} countsAll={countsAll} />
       )}
       {/* Projects stays while finding: its header holds the field's opener. */}
