@@ -482,10 +482,10 @@ export function useListModel(route: ListRoute, userId?: string) {
   }, [closed.fill, tasks, taskMap, waitingNow])
   // Done today stays Today's own: Upcoming looks ahead (upcoming-start-with-today D3).
   // A habit done today stays a filled chip in the strip, so it is not listed again (habits-home D3).
-  const doneToday = useMemo(() => {
-    const done = route.view === 'today' ? closed.doneToday ?? undefined : undefined
-    return done && todayHabits ? done.filter((x) => !(x.series_id && taskMap.get(x.series_id)?.habit)) : done
-  }, [route.view, closed.doneToday, todayHabits, taskMap])
+  const completedToday = useMemo(() => todayHabits
+    ? closed.completedToday.filter((x) => !(x.series_id && taskMap.get(x.series_id)?.habit))
+    : closed.completedToday, [closed.completedToday, todayHabits, taskMap])
+  const doneToday = route.view === 'today' && closed.doneToday ? completedToday : undefined
   // Today's focus (fewer-destinations D5): the tasks pinned with `f` or a task's menu, first on Today, in their order.
   const review = useReviewRow()
   const focus = useMemo(() => {
@@ -553,7 +553,7 @@ export function useListModel(route: ListRoute, userId?: string) {
     showCompleted, completedTasks, completedTree, completedOpen, display, displayScope, listDisplay, urgency, nested, dayParts, closed, upcomingToday, upcomingThrough,
     queryFilter: queryKey ? queryFilter : null,
     /** Habits is on and this is Today (habits-home D3): the strip lists its habits. */
-    todayHabits, tilesShown: listDisplay.tilesShown,
+    todayHabits, doneTodayCount: completedToday.length, tilesShown: listDisplay.tilesShown,
     asHabitRow: hiddenRecord ? drawsAsHabitRow : upcomingHabits?.asHabitRow,
   }
 }

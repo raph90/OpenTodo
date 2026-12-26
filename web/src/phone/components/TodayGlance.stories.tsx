@@ -19,18 +19,17 @@ const listed = [
   task('c', 'Pick up groceries', { due: { date: DAY, time: '18:00' } }),
   task('d', 'Status page'),
 ]
-const done = [task('e', 'Book the dentist', { completed_at: at('09:10') }), task('f', 'Pay the electricity bill', { completed_at: at('09:40') })]
 
 const box = (children: ReactNode) => <PhoneFrame height={300}><div className="px-4 pt-4">{children}</div></PhoneFrame>
 
 export const Day: StoryObj = {
   name: 'Today, a day in progress',
-  render: () => box(<TodayGlance listed={listed} all={[...listed, ...done]} late={3} today={DAY} at={at('12:30')} onLate={noop} />),
+  render: () => box(<TodayGlance listed={listed} done={2} late={3} today={DAY} at={at('12:30')} onLate={noop} />),
 }
 
 export const NothingLate: StoryObj = {
   name: 'Today, nothing late',
-  render: () => box(<TodayGlance listed={listed} all={listed} late={0} today={DAY} at={at('12:30')} onLate={noop} />),
+  render: () => box(<TodayGlance listed={listed} done={0} late={0} today={DAY} at={at('12:30')} onLate={noop} />),
 }
 
 export const Week: StoryObj = {

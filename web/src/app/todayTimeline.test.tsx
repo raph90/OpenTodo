@@ -168,7 +168,7 @@ describe('Up next', () => {
     const task = { id: 't1', title: 'Tidy the desk', due: { date: '2026-11-11' }, completed_at: null } as unknown as Task
     const event = { id: 'e1', subscriptionId: 'work', uid: 'e1', summary: 'Standup', location: '', allDay: false, free: false, start: { date: '2026-11-11', time: '09:30' }, end: { date: '2026-11-11', time: '09:45' } } as CalendarEvent
     const entries: DayEntry[] = [{ kind: 'event', key: 'event:e1', time: '09:30', end: '09:45', block: { id: 'e1', start: 570, end: 585, event } }]
-    const r = await render(<TodayGlance listed={[task]} all={[task]} late={0} today="2026-11-11" onLate={() => {}} entries={entries} at={new Date(2026, 10, 11, 7, 0).getTime()} />)
+    const r = await render(<TodayGlance listed={[task]} done={0} late={0} today="2026-11-11" onLate={() => {}} entries={entries} at={new Date(2026, 10, 11, 7, 0).getTime()} />)
     await waitFor(() => !!document.querySelector('[data-glance="next"]'), 'the card')
     expect(document.querySelector('[data-glance="next"]')!.getAttribute('data-up-next')).toBe('event')
     expect(document.querySelector('[data-glance="next"]')!.textContent).toContain('Standup')

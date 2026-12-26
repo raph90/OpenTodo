@@ -5,7 +5,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDatabase } from '../../lib/db'
-import { setDateTime } from '../../lib/dates'
+import { currentDayStart, setDateTime, setDayStart } from '../../lib/dates'
 import { publishEncryption } from '../../lib/e2ee'
 import { createLabel } from '../../lib/labels'
 import { completeTask, createProject, createTask, resetDeviceId } from '../../lib/ops'
@@ -120,6 +120,20 @@ describe('the today view', () => {
     expect(view.cards.at(-1)).toMatchObject({ kind: 'close-day', end: true })
     expect(view.empty).toBeUndefined()
     expect(view.locked).toBe(false)
+  })
+
+  it('sends the native tile only completions since the configured start of day', async () => {
+    const original = currentDayStart()
+    setDayStart(240)
+    try {
+      vi.setSystemTime(new Date(2026, 9, 30, 2))
+      await completeTask(await createTask({ title: 'Late night task' }))
+      vi.setSystemTime(new Date(2026, 9, 30, 8))
+      await completeTask(await createTask({ title: 'Morning task' }))
+      await open()
+      await waitFor(() => !!seen?.tiles.some((tile) => tile.kind === 'done'), 'native progress')
+      expect(seen!.tiles.find((tile) => tile.kind === 'done')).toMatchObject({ done: 1, total: 1 })
+    } finally { setDayStart(original) }
   })
 
   it('gives a nested Today parent its fold when Nest subtasks is on (nest-subtasks-more-views)', async () => {

@@ -25,26 +25,26 @@ describe('Today at a glance', () => {
       task('untimed'),
       task('earlier', { due: { date: '2026-11-25' } }),
     ]
-    const g = glanceOf(listed, [...listed, task('elsewhere', { completed_at: at('09:30'), due: null }), task('skipped', { completed_at: at('09:30'), skipped: true })], 1, TODAY, at('10:30'))
+    const g = glanceOf(listed, 2, 1, TODAY, at('10:30'))
     // Every task completed today counts, a skipped one does not; the earlier one is the Late tile's.
     expect([g.done, g.total, g.late]).toEqual([2, 6, 1])
     expect(g.next?.id).toBe('soon')
   })
 
   it('falls back to the first task of the day without a time once every time has passed', () => {
-    const g = glanceOf([task('past', { due: { date: TODAY, time: '09:00' } }), task('untimed')], [], 0, TODAY, at('20:00'))
+    const g = glanceOf([task('past', { due: { date: TODAY, time: '09:00' } }), task('untimed')], 0, 0, TODAY, at('20:00'))
     expect(g.next?.id).toBe('untimed')
   })
 
   it('shows nothing on a day with no task and nothing late', async () => {
-    const r = await render(<TodayGlance listed={[]} all={[]} late={0} today={TODAY} onLate={() => {}} />)
+    const r = await render(<TodayGlance listed={[]} done={0} late={0} today={TODAY} onLate={() => {}} />)
     expect(r.container.querySelector('[data-today-glance]')).toBeNull()
     await r.unmount()
   })
 
   it('opens the next task, and the Late tile goes to the earlier tasks', async () => {
     const onLate = vi.fn()
-    const r = await render(<TodayGlance listed={[task('a', { due: { date: TODAY, time: '23:59' } }), task('b', { due: { date: TODAY } })]} all={[]} late={2} today={TODAY} onLate={onLate} />)
+    const r = await render(<TodayGlance listed={[task('a', { due: { date: TODAY, time: '23:59' } }), task('b', { due: { date: TODAY } })]} done={0} late={2} today={TODAY} onLate={onLate} />)
     expect([...r.container.querySelectorAll('[data-glance]')].map((el) => el.getAttribute('data-glance'))).toEqual(['next', 'done', 'late'])
     await click(r.container.querySelector('[data-glance="next"]')!)
     expect(opened).toEqual(['a'])
@@ -59,7 +59,7 @@ describe('Upcoming\'s week', () => {
     setDateTime({ date_format: 'day-month', time_format: '12h', week_start: 'mon' }, { order: 'DM', hour12: true, weekStart: 1 })
     try {
       const at = new Date(`${TODAY}T08:00:00`).getTime()
-      const r = await render(<TodayGlance listed={[task('a', { due: { date: TODAY, time: '19:15' } }), task('b', { due: { date: TODAY } })]} all={[]} late={0} today={TODAY} onLate={() => {}} at={at} />)
+      const r = await render(<TodayGlance listed={[task('a', { due: { date: TODAY, time: '19:15' } }), task('b', { due: { date: TODAY } })]} done={0} late={0} today={TODAY} onLate={() => {}} at={at} />)
       expect(r.container.querySelector('[data-glance-time]')!.textContent).toMatch(/^7:15\s?PM$/)
       await r.unmount()
     } finally {

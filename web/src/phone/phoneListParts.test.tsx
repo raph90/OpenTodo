@@ -149,6 +149,24 @@ describe('Today in the phone list', () => {
       expect(allInList('[data-habits-row] [data-ring]').map((mark) => mark.dataset.ring)).toEqual(['skipped', 'failed', 'done'])
     } finally { await r.unmount() }
   })
+  it.each([true, false])('counts two tasks and two habit check-ins as 2/2 with Done today shown=%s', async (shown) => {
+    await setDoneTodayShown(shown)
+    for (const title of ['Call Anna', 'Buy milk']) {
+      const id = await createTask({ title, due: { date: today } })
+      await setTaskCompleted(id, true)
+    }
+    for (const title of ['Stretch', 'Walk']) {
+      const id = await createTask({ title, due: { date: today }, recurrence: 'every day' })
+      await updateTask(id, { habit: true })
+      await checkIn(id)
+    }
+    const r = await open({ view: 'today' })
+    try {
+      await waitFor(() => inList('[data-habits-count]')?.textContent === '2 of 2', 'habit check-ins')
+      expect(inList('[data-glance="done"]')?.textContent).toContain('2/2')
+    } finally { await r.unmount() }
+  })
+
   it('moves the habits row under Done today once every habit is kept, and back on top when one is taken back (habits-kept-below, #3422)', async () => {
     const stretch = await createTask({ title: 'Stretch', due: { date: today }, recurrence: 'every day' })
     await updateTask(stretch, { habit: true })

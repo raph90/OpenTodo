@@ -41,11 +41,11 @@ afterEach(() => { window.matchMedia = original; vi.unstubAllGlobals() })
 
 describe('Today and Upcoming (D1 to D3)', () => {
   it('shows Up next only while two open tasks or more are listed', async () => {
-    const one = await render(<TodayGlance listed={[task('a')]} all={[]} late={0} today={today} onLate={() => {}} />)
+    const one = await render(<TodayGlance listed={[task('a')]} done={0} late={0} today={today} onLate={() => {}} />)
     expect(one.container.querySelector('[data-glance="next"]')).toBeNull()
     expect(one.container.querySelector('[data-glance="done"]')).not.toBeNull()
     await one.unmount()
-    const two = await render(<TodayGlance listed={[task('a'), task('b')]} all={[]} late={0} today={today} onLate={() => {}} />)
+    const two = await render(<TodayGlance listed={[task('a'), task('b')]} done={0} late={0} today={today} onLate={() => {}} />)
     expect(two.container.querySelector('[data-glance="next"]')).not.toBeNull()
     await two.unmount()
   })
