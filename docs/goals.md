@@ -61,6 +61,7 @@ A goal with an end date has a **Plan** on its page, below its breakdown: one wee
 
 - On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
+- To plan the same thing on several days, tick them: tick a week's or a month's heading for its days from today on, or Shift-tick for a run of days. Choose **Plan…** in the bar that appears, or drop a row onto a ticked day. A task goes on the first day with a copy on each of the others.
 
 When the goal is linked to a project, the plan shows that project's deadline, and its sub-projects', on their days; choose one to open the project.
 

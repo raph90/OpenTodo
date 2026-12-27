@@ -7,7 +7,8 @@ import { isListedActivity } from '../../lib/activities'
 import { formatDateHeading, formatDateParts, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
 import { readString, writeString } from '../../lib/deviceStorage'
 import { goalPlan, onPlanOf, planDay, planGoals, planMonths, planScore, planStatus, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanStatus, type PlanWeek } from '../../lib/goalPlan'
-import { completePlanned, movePlanned, planOnDay, unplan, type PlanSource } from '../../lib/goalPlanActions'
+import { completePlanned, movePlanned, unplan, type PlanSource } from '../../lib/goalPlanActions'
+import { DayTick, PickedBar, planOnPicked, tickDay, tickDays, usePickedDays } from './planSelection'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { parseAway } from '../../lib/away'
@@ -47,9 +48,9 @@ export function planSources(tasks: readonly Task[], goalId: string): SourceRow[]
   return [...habits.sort(byTitle), ...activities.sort(byTitle), ...open.sort(byTitle)]
 }
 
-/** Plan a source on a day, with Undo. */
+/** Plan a source on a day, or on every ticked day when the day is ticked (goal-plan-days), with Undo. */
 export function planSourceOn(goalId: string, source: PlanSource, date: string): void {
-  act(planOnDay(goalId, source, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
+  planOnPicked(goalId, source, date)
 }
 
 /** Begin dragging something onto a day of the plan (or, for a planned item, back to the panel). */
@@ -138,8 +139,10 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   // Goals and their links are account-wide: a linked project in another workspace keeps its deadlines here (PR 166 review).
   const projects = useProjectsOfEveryWorkspace()
   const deadlines = useMemo(() => goalDeadlines(goal.id, links, projects), [goal.id, links, projects])
+  const ticked = usePickedDays(goal.id)
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
+  const picking = { goalId: goal.id, ticked, order: days, today }
   const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} goalId={goal.id} />
   // Month sections once the plan spans more than one month (goal-plan-months).
   const months = planMonths(plan.weeks)
@@ -151,10 +154,10 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       </h2>
       {plan.weeks.map((w) => (
         <Fragment key={w.start}>
-          {months.length > 1 && months.find((m) => m.weeks[0] === w) && <MonthHeader month={months.find((m) => m.weeks[0] === w)!} />}
-          <WeekGroup week={w} level={months.length > 1 ? 4 : 3} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current}>
+          {months.length > 1 && months.find((m) => m.weeks[0] === w) && <MonthHeader month={months.find((m) => m.weeks[0] === w)!} picking={picking} />}
+          <WeekGroup week={w} level={months.length > 1 ? 4 : 3} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current} picking={picking}>
             {w.days.map((d) => (
-              <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0 && !deadlines.has(d.date)}>
+              <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0 && !deadlines.has(d.date)} picking={picking}>
                 {deadlines.get(d.date)?.map((x) => <DeadlineRow key={x.id} deadline={x} />)}
                 {d.items.map(row)}
               </PlanDay>
@@ -166,15 +169,29 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       {plan.after.length > 0 && <ul data-plan-after>{plan.after.map(row)}</ul>}
       {plan.noDay.length > 0 && <ListGroupHeader title={t('No day')} bar level={3} />}
       {plan.noDay.length > 0 && <ul data-plan-no-day>{plan.noDay.map(row)}</ul>}
+      <PickedBar goalId={goal.id} sources={sources} />
     </section>
   )
 }
 
+/** The ticks a plan's headings and days share (goal-plan-days). */
+interface Picking { goalId: string; ticked: ReadonlySet<string>; order: readonly string[]; today: string }
+
+/** A tick box for a run of days from today on: none when they are all past. */
+function GroupTick({ picking: p, days, label }: { picking: Picking; days: readonly string[]; label: string }) {
+  const ahead = days.filter((d) => d >= p.today)
+  if (!ahead.length) return null
+  const n = ahead.filter((d) => p.ticked.has(d)).length
+  return <DayTick label={label} checked={n === ahead.length} mixed={n > 0 && n < ahead.length} reveal={false} onTick={() => tickDays(p.goalId, ahead)} data-plan-tick-group="" />
+}
+
 /** A month's heading over its weeks: its name, and kept of counted with its score once anything counts. */
-function MonthHeader({ month: m }: { month: PlanMonth }) {
+function MonthHeader({ month: m, picking }: { month: PlanMonth; picking: Picking }) {
   const name = formatDateParts(`${m.month}-01`, { month: 'long', year: 'numeric' })
+  const days = m.weeks.flatMap((w) => w.days.map((d) => d.date)).filter((d) => d.startsWith(m.month))
   return (
-    <h3 className="mt-4 mb-1 flex items-baseline gap-2 text-body font-semibold text-strong first:mt-0" data-plan-month={m.month}>
+    <h3 className="mt-4 mb-1 flex items-center gap-2 text-body font-semibold text-strong first:mt-0" data-plan-month={m.month}>
+      <GroupTick picking={picking} days={days} label={t('Tick the days of {month}', { month: name })} />
       {name}
       {m.score !== null && <span className="text-meta font-normal tabular-nums text-muted" data-plan-month-score>{t('{kept} of {counted} · {score}', { kept: m.kept, counted: m.counted, score: planScoreText(m.score) })}</span>}
     </h3>
@@ -194,7 +211,7 @@ function DeadlineRow({ deadline }: { deadline: PlanDeadline }) {
   )
 }
 
-function WeekGroup({ week, open, onToggle, future, level, children }: { week: PlanWeek; open: boolean; onToggle: () => void; future: boolean; level: 3 | 4; children: React.ReactNode }) {
+function WeekGroup({ week, open, onToggle, future, level, picking, children }: { week: PlanWeek; open: boolean; onToggle: () => void; future: boolean; level: 3 | 4; picking: Picking; children: React.ReactNode }) {
   const planned = week.days.reduce((n, d) => n + d.items.length, 0)
   const range = formatDateRange(week.start, week.end, { day: 'numeric', month: 'short' })
   const detail = future && week.counted === 0
@@ -202,13 +219,14 @@ function WeekGroup({ week, open, onToggle, future, level, children }: { week: Pl
     : week.score === null ? range : t('{range} · {kept} of {counted} · {score}', { range, kept: week.kept, counted: week.counted, score: planScoreText(week.score) })
   return (
     <div data-plan-week={week.start}>
-      <ListGroupHeader title={t('Week {n}', { n: week.n })} detail={detail} bar level={level} collapsed={!open} onToggle={onToggle} />
+      <ListGroupHeader title={t('Week {n}', { n: week.n })} detail={detail} bar level={level} collapsed={!open} onToggle={onToggle} actionsAlwaysVisible
+        actions={<GroupTick picking={picking} days={week.days.map((d) => d.date)} label={t('Tick the days of week {n}', { n: week.n })} />} />
       {open && <ul className="mb-2">{children}</ul>}
     </div>
   )
 }
 
-function PlanDay({ date, today, goalId, sources, empty, children }: { date: string; today: string; goalId: string; sources: SourceRow[]; empty: boolean; children: React.ReactNode }) {
+function PlanDay({ date, today, goalId, sources, empty, picking, children }: { date: string; today: string; goalId: string; sources: SourceRow[]; empty: boolean; picking: Picking; children: React.ReactNode }) {
   const [adding, setAdding] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const name = formatDateHeading(date, today)
@@ -216,6 +234,9 @@ function PlanDay({ date, today, goalId, sources, empty, children }: { date: stri
     <li className="rounded-control px-2 py-0.5 data-[drop-active]:bg-selected" data-drop-target={`${PLAN_DAY}${date}`} data-plan-day={date}>
       {/* An empty day stays a drop target, one quiet line; a mouse shows its + on hover (the touch screen always). */}
       <div className={`group flex items-center gap-2 ${empty ? 'min-h-7' : 'min-h-9'}`}>
+        {/* A tick on hover (always on touch, and on every day once one is ticked); Shift ticks a run of days (goal-plan-days). */}
+        <DayTick label={t('Tick {day}', { day: name })} checked={picking.ticked.has(date)} reveal={picking.ticked.size === 0}
+          onTick={(range) => tickDay(goalId, date, range, picking.order)} data-plan-tick={date} />
         <span className={`min-w-0 flex-1 text-meta ${date === today ? 'font-semibold text-strong' : empty ? 'text-faint' : 'text-muted'}`}>{name}</span>
         <IconButton ref={anchor} icon="plus" size="sm" className="ui-reveal" label={t('Plan something on {day}', { day: name })} onClick={() => setAdding(true)} data-plan-add={date} />
       </div>

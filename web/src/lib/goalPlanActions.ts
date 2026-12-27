@@ -14,7 +14,7 @@ import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
 import { t } from './i18n'
 import type { Due, Task } from './types'
-import { planGoals, withGoal, withoutGoal } from './goalPlan'
+import { onPlanOf, planGoals, withGoal, withoutGoal } from './goalPlan'
 
 export type PlanSource = { kind: 'habit' | 'activity' | 'task'; id: string }
 
@@ -59,29 +59,75 @@ async function checkInChanges(series: Task, goalId: string, date: string, now: n
 
 /** Put a habit's check-in, an activity or a task on `date` of a goal's plan. */
 export async function planOnDay(goalId: string, source: PlanSource, date: string, opts: { userId?: string; now?: number; today?: string } = {}): Promise<PlanResult | null> {
+  return planOnDays(goalId, source, [date], opts)
+}
+
+/**
+ * Put a habit's check-in, an activity or a task on each of `dates` of a goal's plan, as one
+ * undoable batch (goal-plan-days). A day that already has it on this plan is left as it is.
+ * A task goes on the first day and a copy of it on each of the others; an activity is a
+ * new task on each day; a habit's check-in is each day's record.
+ */
+export async function planOnDays(goalId: string, source: PlanSource, dates: readonly string[], opts: { userId?: string; now?: number; today?: string } = {}): Promise<PlanResult | null> {
   const now = opts.now ?? Date.now()
   const today = opts.today ?? logicalToday()
   const row = await db.tasks.get(source.id)
   if (!row || row.deleted_at) return null
+  const days = [...new Set(dates)].sort()
+  if (!days.length) return null
+  const label = days.length > 1 ? t('Planned {title} on {n} days', { title: row.title, n: days.length }) : t('Planned {title}', { title: row.title })
+  const changes: Change[] = []
+  let first: string | null = null
   if (source.kind === 'habit' || (source.kind === 'task' && row.recurrence)) {
-    const { id, changes } = await checkInChanges(row, goalId, date, now, today)
-    const label = t('Planned {title}', { title: row.title })
-    return { id, entry: await commit(changes, label), label }
+    for (const date of days) {
+      const record = await db.tasks.get(occurrenceId(row.id, date))
+      if (record && !record.deleted_at && onPlanOf(record, goalId) && record.due?.date === date) { first ??= record.id; continue }
+      const next = await checkInChanges(row, goalId, date, now, today)
+      first ??= next.id
+      changes.push(...next.changes)
+    }
+  } else if (source.kind === 'activity') {
+    const userId = opts.userId ?? (((await db.meta.get('userId'))?.value as string | undefined) ?? '')
+    const taken = await plannedActivityDays(goalId, row)
+    for (const date of days) {
+      if (taken.has(date)) continue
+      // D3: a task named as the activity, due that day, that logs it when completed.
+      const planned = await planTask({ title: row.title, project_id: null, due: { date } })
+      first ??= planned.id
+      changes.push(
+        { entity: 'task', entityId: planned.id, patch: { ...planned.change.patch, plan_goal_id: goalId } },
+        // Named for the plan, so removing it knows the plan made this task (an existing task's own link is named otherwise).
+        taskActivityEdit(planned.id, row.id, userId, planLinkId(planned.id)),
+      )
+    }
+  } else {
+    if (row.completed_at) return null
+    const [day, ...rest] = days
+    first = row.id
+    if (!(onPlanOf(row, goalId) && row.due?.date === day)) changes.push({ entity: 'task', entityId: row.id, patch: { due: dueOn(day, row.due), ...withGoal(row, goalId) } })
+    // The other days get a copy of the task each (goal-plan-days): its title, notes, project, section, labels and priority.
+    for (const date of rest) {
+      const copy = await planTask({
+        title: row.title, description: row.description, project_id: row.project_id, section_id: row.section_id ?? null,
+        labels: row.labels, priority: row.priority, estimate_minutes: row.estimate_minutes ?? null, due: dueOn(date, row.due),
+      })
+      const patch: Record<string, unknown> = { ...copy.change.patch, plan_goal_id: goalId }
+      if (row.workspace_id) patch.workspace_id = row.workspace_id
+      changes.push({ entity: 'task', entityId: copy.id, patch })
+    }
   }
-  if (source.kind === 'activity') {
-    // D3: a task named as the activity, due that day, that logs it when completed.
-    const planned = await planTask({ title: row.title, project_id: null, due: { date } })
-    const changes: Change[] = [
-      { entity: 'task', entityId: planned.id, patch: { ...planned.change.patch, plan_goal_id: goalId } },
-      // Named for the plan, so removing it knows the plan made this task (an existing task's own link is named otherwise).
-      taskActivityEdit(planned.id, row.id, opts.userId ?? (((await db.meta.get('userId'))?.value as string | undefined) ?? ''), planLinkId(planned.id)),
-    ]
-    const label = t('Planned {title}', { title: row.title })
-    return { id: planned.id, entry: await commit(changes, label), label }
+  if (!changes.length) return first ? { id: first, entry: null, label } : null
+  return { id: first ?? row.id, entry: await commit(changes, label), label }
+}
+
+/** The days an activity already has a task the plan made on this goal's plan. */
+async function plannedActivityDays(goalId: string, activity: Task): Promise<Set<string>> {
+  const links = await db.effects.filter((e) => !e.deleted_at && e.source_kind === 'task' && e.target_kind === 'activity' && e.target_id === activity.id && e.id === planLinkId(e.source_id)).toArray()
+  const out = new Set<string>()
+  for (const x of await db.tasks.bulkGet(links.map((l) => l.source_id))) {
+    if (x && !x.deleted_at && onPlanOf(x, goalId) && x.due?.date) out.add(x.due.date)
   }
-  if (row.completed_at) return null
-  const label = t('Planned {title}', { title: row.title })
-  return { id: row.id, entry: await commit([{ entity: 'task', entityId: row.id, patch: { due: dueOn(date, row.due), ...withGoal(row, goalId) } }], label), label }
+  return out
 }
 
 /**

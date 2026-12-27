@@ -144,3 +144,25 @@ it('a plan over more than one month has a heading per month above its weeks; wit
   expect(q('[data-plan-week] h3')).not.toBeNull()
   await again.unmount()
 })
+
+it('ticks this week from today on and another day, plans a habit on all of them from the bar, and the ticks clear (goal-plan-days)', async () => {
+  const today = logicalToday()
+  const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: today } })
+  await updateTask(gym, { habit: true })
+  const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
+  const page = await render(<GoalPage id={id} />)
+  const week = () => document.querySelectorAll('[data-plan-week]')[0]
+  await waitFor(() => !!week()?.querySelector('[data-plan-tick-group]'), 'the week tick')
+  await click(week().querySelector<HTMLElement>('[data-plan-tick-group]')!)
+  const ahead = [...week().querySelectorAll<HTMLElement>('[data-plan-day]')].map((d) => d.dataset.planDay!).filter((d) => d >= today)
+  await waitFor(() => !!q('[data-plan-picked]'), 'the bar')
+  expect(q('[data-plan-picked-count]')!.textContent).toBe(ahead.length === 1 ? '1 day' : `${ahead.length} days`)
+  // Every day of the week now shows its tick, the past ones unticked.
+  for (const d of week().querySelectorAll<HTMLInputElement>('[data-plan-tick]')) expect(d.checked).toBe(d.dataset.planTick! >= today)
+  await click(q('[data-plan-picked-plan]')!)
+  await waitFor(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent?.includes('Gym')), 'Gym offered')
+  await click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('Gym'))!)
+  for (const d of ahead) await waitFor(async () => (await db.tasks.get(occurrenceId(gym, d)))?.plan_goal_id === id, `planned on ${d}`)
+  await waitFor(() => !q('[data-plan-picked]'), 'the ticks cleared')
+  await page.unmount()
+})

@@ -1,0 +1,1 @@
+- Plan a habit, activity or task on several days of a goal's plan at once: tick days, weeks or months, then choose Plan….

@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { createActivity } from './activityActions'
 import { dayTotals } from './activities'
 import { db, useDatabase } from './db'
-import { completePlanned, movePlanned, planOnDay, unplan } from './goalPlanActions'
+import { completePlanned, movePlanned, planOnDay, planOnDays, unplan } from './goalPlanActions'
 import { recordsByDate } from './habits'
 import { occurrenceId } from './ids'
 import { actOnOccurrence } from './occurrenceActions'
@@ -165,4 +165,34 @@ it('a check-in planned for a second goal is on both plans; taking it off one kee
   // Off the last one: the open check-in the plan made goes.
   await unplan(moved.id, Date.now(), 'calm')
   expect((await db.tasks.get(moved.id))!.deleted_at).not.toBeNull()
+})
+
+it('plans a habit on several days in one step, skipping a day it is already planned, and one Undo takes them all back (goal-plan-days)', async () => {
+  await planOnDay('goal', { kind: 'habit', id: gym }, wednesday, opts)
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday, thursday, '2026-10-16'], opts))!
+  expect(r.label).toBe('Planned Gym on 3 days')
+  for (const d of [wednesday, thursday, '2026-10-16']) expect((await db.tasks.get(occurrenceId(gym, d)))!.plan_goal_id).toBe('goal')
+  await undoBatch(r.entry!.id)
+  expect((await db.tasks.get(occurrenceId(gym, wednesday)))!.plan_goal_id).toBe('goal')
+  for (const d of [thursday, '2026-10-16']) {
+    const row = await db.tasks.get(occurrenceId(gym, d))
+    expect(!row || !!row.deleted_at || !row.plan_goal_id).toBe(true)
+  }
+})
+
+it('a task planned on three days is the task on the first and a copy on each of the others', async () => {
+  const id = await createTask({ title: 'Stretch', description: 'Ten minutes', labels: ['l1'], priority: 2 })
+  await planOnDays('goal', { kind: 'task', id }, ['2026-10-16', wednesday, thursday], opts)
+  const planned = (await db.tasks.toArray()).filter((x) => x.plan_goal_id === 'goal' && !x.deleted_at)
+  expect(planned.map((x) => x.due?.date).sort()).toEqual([wednesday, thursday, '2026-10-16'])
+  expect((await db.tasks.get(id))!.due?.date).toBe(wednesday)
+  for (const x of planned) expect([x.title, x.description, x.labels, x.priority]).toEqual(['Stretch', 'Ten minutes', ['l1'], 2])
+})
+
+it('an activity planned on two days is a task on each, and planning it again adds none', async () => {
+  const salad = await createActivity({ title: 'Salad', serving: 1, unit: '' })
+  await planOnDays('goal', { kind: 'activity', id: salad }, [wednesday, thursday], opts)
+  await planOnDays('goal', { kind: 'activity', id: salad }, [wednesday, thursday], opts)
+  const planned = (await db.tasks.toArray()).filter((x) => x.plan_goal_id === 'goal' && !x.deleted_at && x.title === 'Salad')
+  expect(planned.map((x) => x.due?.date).sort()).toEqual([wednesday, thursday])
 })
