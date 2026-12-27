@@ -57,6 +57,14 @@ describe('This and following', () => {
     expect(edited.changes.find((c) => c.entityId === edited.pieceId)!.patch).toMatchObject({ habit_icon: 'leaf' })
   })
 
+  it('an avoidance habit\'s piece keeps its mode unless the edit clears it', () => {
+    const quit = series({ habit: true, habit_mode: 'avoid', recurrence: 'every day', due: { date: '2026-10-12' } } as Partial<Task>)
+    const kept = planSplit(quit, '2026-10-14', { title: 'No sugar' }, [quit], 1000, TODAY)!
+    expect(kept.changes.find((c) => c.entityId === kept.pieceId)!.patch).toMatchObject({ habit_mode: 'avoid' })
+    const cleared = planSplit(quit, '2026-10-14', { habit_mode: '' }, [quit], 1000, TODAY)!
+    expect(cleared.changes.find((c) => c.entityId === cleared.pieceId)!.patch).toMatchObject({ habit_mode: '' })
+  })
+
   it('offers no split at the current occurrence or for a completion-relative rule', () => {
     expect(splittable(study, '2026-10-12', [study], TODAY)).toBe(false)
     expect(splittable(study, '2026-10-14', [study], TODAY)).toBe(true)

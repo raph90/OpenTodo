@@ -3,6 +3,7 @@
 // task can be in several Next groups, so rows are keyed by group and task.
 import { openBlockers } from '../dependencies'
 import { t } from '../i18n'
+import { taskPeople } from '../people'
 import { memberName } from '../sharing'
 import type { Label, Membership, Task } from '../types'
 import { contextsOf, MethodRules, nextActions, waitingTasks, type MethodInput } from './rules'
@@ -44,9 +45,11 @@ export function waitingGroups(input: MethodInput): MethodGroup[] {
   const blocked: Task[] = []
   for (const task of waitingTasks(input)) {
     if (rules.delegated(task)) {
-      const list = people.get(task.assignee_id!) ?? []
+      // The first of its people: a task with only co-assignees groups by the first of them.
+      const who = taskPeople(task)[0]
+      const list = people.get(who) ?? []
       list.push(task)
-      people.set(task.assignee_id!, list)
+      people.set(who, list)
     } else blocked.push(task)
   }
   const nameOf = (id: string) => memberName(id, memberships) ?? t('Someone else')
