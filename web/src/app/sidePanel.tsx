@@ -5,7 +5,8 @@
 // width is set by the handle on its left edge and kept on this device (D3).
 import { type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../lib/i18n'
-import { useTask, useUserPrefsRow } from '../lib/localData'
+import { everyTask, taskIndexOf } from '../lib/liveTasks'
+import { useUserPrefsRow } from '../lib/localData'
 import { readTaskOpen } from '../lib/userPrefs'
 import { Icon, IconButton, useMediaQuery } from '../ui'
 import { InboxEmptyPane } from './InboxEmptyPane'
@@ -52,12 +53,14 @@ export function useSidePanel({ on, selectedTaskId, ticking, hasRows, inboxCount 
   // then skips the task it passed: a j or k paints as fast as without the panel (#3629).
   // A habit series opens its own page (PanelHost): the cursor resting on one, or a drag that lands
   // it, keeps the list, and only an explicit open leaves for the habit.
-  const cursor = useTask(active && open ? selectedTaskId : null)
-  const loaded = cursor !== undefined
-  const habit = !!cursor?.habit && !cursor.series_id
+  // Read from the rows the list already holds, so the check costs no render of its own.
   useEffect(() => {
-    if (active && open && wide && !ticking && selectedTaskId && loaded && !habit) return followTaskAfterPaint(selectedTaskId)
-  }, [active, open, wide, ticking, selectedTaskId, loaded, habit])
+    if (!active || !open || !wide || ticking || !selectedTaskId) return
+    const rows = everyTask.read()
+    const cursor = rows ? taskIndexOf(rows).get(selectedTaskId) : undefined
+    if (cursor?.habit && !cursor.series_id) return
+    return followTaskAfterPaint(selectedTaskId)
+  }, [active, open, wide, ticking, selectedTaskId])
   return active
 }
 
