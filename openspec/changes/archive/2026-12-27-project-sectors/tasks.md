@@ -16,7 +16,7 @@
 - [x] 3.1 Test first: Dates… offers Planned for while Time sectors is on or the project has one, saves the period, clears it
 - [x] 3.2 Test first: the header reads the sector when the project has no dates
 - [x] 3.3 Test first: the roadmap bar of an undated project spans its period
-- [ ] 3.4 Shots of Dates… and the roadmap at 1280 and 390 px, light and dark
+- [x] 3.4 Shots of Dates… and the roadmap at 1280 and 390 px, light and dark
 
 ## 4. Docs
 
