@@ -6,7 +6,7 @@ import { Fragment, useMemo, useRef, useState, type PointerEvent as ReactPointerE
 import { isListedActivity } from '../../lib/activities'
 import { formatDateHeading, formatDateParts, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
 import { readString, writeString } from '../../lib/deviceStorage'
-import { goalPlan, planDay, planMonths, planScore, planStatus, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanStatus, type PlanWeek } from '../../lib/goalPlan'
+import { goalPlan, onPlanOf, planDay, planGoals, planMonths, planScore, planStatus, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanStatus, type PlanWeek } from '../../lib/goalPlan'
 import { completePlanned, movePlanned, planOnDay, unplan, type PlanSource } from '../../lib/goalPlanActions'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -28,7 +28,7 @@ export interface SourceRow { key: string; source: PlanSource; title: string; gro
 
 /** A plain open task this goal's plan can take: not a habit, check-in or activity, nor on the plan already. */
 export function plannableTask(x: Task, goalId: string): boolean {
-  return !x.deleted_at && !x.habit && !x.completed_at && !x.series_id && !x.habit_activity && x.plan_goal_id !== goalId
+  return !x.deleted_at && !x.habit && !x.completed_at && !x.series_id && !x.habit_activity && !onPlanOf(x, goalId)
 }
 
 /** A task as a plan source row. */
@@ -110,10 +110,14 @@ export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], to
     const ended = new Set(goals.filter((g) => g.target_date).map((g) => g.id))
     const byGoal = new Map<string, PlanStatus[]>()
     for (const x of tasks) {
-      if (!x.plan_goal_id || x.deleted_at || !ended.has(x.plan_goal_id) || !planDay(x)) continue
-      const list = byGoal.get(x.plan_goal_id)
-      if (list) list.push(planStatus(x, ctx))
-      else byGoal.set(x.plan_goal_id, [planStatus(x, ctx)])
+      if (x.deleted_at || !planDay(x)) continue
+      // Scored on each goal's plan it is on (goal-plan-goals).
+      for (const g of planGoals(x)) {
+        if (!ended.has(g)) continue
+        const list = byGoal.get(g)
+        if (list) list.push(planStatus(x, ctx))
+        else byGoal.set(g, [planStatus(x, ctx)])
+      }
     }
     const out = new Map<string, number>()
     for (const [id, statuses] of byGoal) {
@@ -136,7 +140,7 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   const deadlines = useMemo(() => goalDeadlines(goal.id, links, projects), [goal.id, links, projects])
   if (!plan) return null
   const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
-  const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} />
+  const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} goalId={goal.id} />
   // Month sections once the plan spans more than one month (goal-plan-months).
   const months = planMonths(plan.weeks)
   return (
@@ -225,12 +229,12 @@ function PlanDay({ date, today, goalId, sources, empty, children }: { date: stri
   )
 }
 
-function PlanItemRow({ item, days, today }: { item: PlanItem; days: string[]; today: string }) {
+function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: string[]; today: string; goalId: string }) {
   const task = item.task
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
   // A check-in completes as its own record (completePlanned): its series may stand past its day.
   const complete = () => act(completePlanned(task.id, { done: !done }).then((r) => showUndoToast(r.label, r.entry?.id ?? null)))
-  const remove = () => act(unplan(task.id).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
+  const remove = () => act(unplan(task.id, Date.now(), goalId).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   return (
     <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="goal-plan-item"

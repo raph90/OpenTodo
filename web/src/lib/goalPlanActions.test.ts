@@ -144,3 +144,25 @@ it('an extra planned check-in shows on Today on its day', async () => {
   await mutateMany([{ entity: 'task', entityId: gym, patch: { due: { date: '2026-10-19' } } }])
   expect(stripHabits(await db.tasks.toArray(), wednesday).map((h) => h.task.id)).toContain(gym)
 })
+
+it('a check-in planned for a second goal is on both plans; taking it off one keeps it on the other (goal-plan-goals)', async () => {
+  const a = (await planOnDay('fit', { kind: 'habit', id: gym }, wednesday, opts))!
+  const b = (await planOnDay('calm', { kind: 'habit', id: gym }, wednesday, opts))!
+  expect(b.id).toBe(a.id)
+  let record = (await db.tasks.get(a.id))!
+  expect([record.plan_goal_id, record.plan_goal_ids]).toEqual(['fit', ['calm']])
+  // Planning it again for the same goal changes nothing.
+  await planOnDay('calm', { kind: 'habit', id: gym }, wednesday, opts)
+  expect((await db.tasks.get(a.id))!.plan_goal_ids).toEqual(['calm'])
+  // Moved, the new day's check-in keeps both goals.
+  const moved = (await movePlanned(a.id, thursday, { today }))!
+  record = (await db.tasks.get(moved.id))!
+  expect([record.plan_goal_id, record.plan_goal_ids]).toEqual(['fit', ['calm']])
+  // Off the first goal's plan: still open, on the second's, which takes the first place.
+  await unplan(moved.id, Date.now(), 'fit')
+  record = (await db.tasks.get(moved.id))!
+  expect([record.deleted_at, record.plan_goal_id, record.plan_goal_ids]).toEqual([null, 'calm', []])
+  // Off the last one: the open check-in the plan made goes.
+  await unplan(moved.id, Date.now(), 'calm')
+  expect((await db.tasks.get(moved.id))!.deleted_at).not.toBeNull()
+})

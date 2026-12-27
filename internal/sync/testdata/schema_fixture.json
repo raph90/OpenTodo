@@ -405,6 +405,7 @@
       "origin",
       "parent_id",
       "plan_goal_id",
+      "plan_goal_ids",
       "position",
       "priority",
       "project_id",

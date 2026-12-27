@@ -1,0 +1,1 @@
+- A habit, activity or task can be on several goals' plans. On Today, a planned item shows a flag and the names of its goals.

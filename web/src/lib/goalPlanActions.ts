@@ -14,6 +14,7 @@ import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
 import { t } from './i18n'
 import type { Due, Task } from './types'
+import { planGoals, withGoal, withoutGoal } from './goalPlan'
 
 export type PlanSource = { kind: 'habit' | 'activity' | 'task'; id: string }
 
@@ -44,7 +45,8 @@ async function checkInChanges(series: Task, goalId: string, date: string, now: n
   if (row && !row.deleted_at) {
     // The Calendar may have moved this day's record elsewhere: planning it on its day brings it back.
     const back = row.due?.date !== date ? { due: dueOn(date, row.due) } : {}
-    return { id, changes: [{ entity: 'task', entityId: id, patch: { plan_goal_id: goalId, ...back } }] }
+    // Already on another goal's plan: it is on this one too (goal-plan-goals).
+    return { id, changes: [{ entity: 'task', entityId: id, patch: { ...withGoal(row, goalId), ...back } }] }
   }
   const fields: Record<string, unknown> = occurrenceFields(series, date, now, today)
   // A record this device has not seen yet may be done on another: a new one writes no
@@ -79,7 +81,7 @@ export async function planOnDay(goalId: string, source: PlanSource, date: string
   }
   if (row.completed_at) return null
   const label = t('Planned {title}', { title: row.title })
-  return { id: row.id, entry: await commit([{ entity: 'task', entityId: row.id, patch: { due: dueOn(date, row.due), plan_goal_id: goalId } }], label), label }
+  return { id: row.id, entry: await commit([{ entity: 'task', entityId: row.id, patch: { due: dueOn(date, row.due), ...withGoal(row, goalId) } }], label), label }
 }
 
 /**
@@ -113,24 +115,26 @@ function scheduledOn(series: Task | undefined, date: string): boolean {
   return !!rule && !rule.afterCompletion && scheduled(rule, series?.due?.date ?? null, date)
 }
 
-/** The changes that take a planned item off its goal's plan (D2-D4). */
-async function unplanChanges(task: Task, now: number): Promise<Change[]> {
+/** The changes that take a planned item off its goal's plan (D2-D4), or off one of its goals' plans (goal-plan-goals). */
+async function unplanChanges(task: Task, now: number, goalId?: string): Promise<Change[]> {
+  // On other goals' plans too: it stays, on theirs.
+  if (goalId && planGoals(task).some((g) => g !== goalId)) return [{ entity: 'task', entityId: task.id, patch: withoutGoal(task, goalId) }]
   // An open check-in or an open planned activity was made for the plan: it goes with it.
   const record = isOccurrenceRecord(task)
   const series = record && task.series_id ? await db.tasks.get(task.series_id) : undefined
   if (!task.completed_at && ((record && !scheduledOn(series, task.occurrence_date ?? task.due?.date ?? '')) || (await madeByPlan(task.id)))) {
     // The tag goes too, so a check-in written later on that day (the same id) is not on the plan.
-    return [{ entity: 'task', entityId: task.id, patch: { deleted_at: now, plan_goal_id: null } }]
+    return [{ entity: 'task', entityId: task.id, patch: { deleted_at: now, plan_goal_id: null, plan_goal_ids: [] } }]
   }
-  return [{ entity: 'task', entityId: task.id, patch: { plan_goal_id: null } }]
+  return [{ entity: 'task', entityId: task.id, patch: { plan_goal_id: null, plan_goal_ids: [] } }]
 }
 
-/** Take a planned item off its goal's plan. A removed item is not a miss. */
-export async function unplan(taskId: string, now = Date.now()): Promise<PlanResult | null> {
+/** Take a planned item off a goal's plan (off every plan without `goalId`). A removed item is not a miss. */
+export async function unplan(taskId: string, now = Date.now(), goalId?: string): Promise<PlanResult | null> {
   const task = await db.tasks.get(taskId)
   if (!task || task.deleted_at || !task.plan_goal_id) return null
   const label = t('Removed {title} from the plan', { title: task.title })
-  return { id: taskId, entry: await commit(await unplanChanges(task, now), label), label }
+  return { id: taskId, entry: await commit(await unplanChanges(task, now, goalId), label), label }
 }
 
 /**
@@ -147,7 +151,9 @@ export async function movePlanned(taskId: string, date: string, opts: { now?: nu
     const series = await db.tasks.get(task.series_id)
     if (!series || series.deleted_at) return null
     const next = await checkInChanges(series, task.plan_goal_id, date, now, today)
-    const changes = [...(await unplanChanges(task, now)), ...next.changes]
+    // The new day's check-in keeps every goal the old one was planned for (goal-plan-goals).
+    const goals = { plan_goal_id: task.plan_goal_id, plan_goal_ids: task.plan_goal_ids ?? [] }
+    const changes = [...(await unplanChanges(task, now)), ...next.changes.map((c) => ({ ...c, patch: { ...c.patch, ...goals } }))]
     return { id: next.id, entry: await commit(changes, label), label }
   }
   return { id: taskId, entry: await commit([{ entity: 'task', entityId: taskId, patch: { due: dueOn(date, task.due) } }], label), label }

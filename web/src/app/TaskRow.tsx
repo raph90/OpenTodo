@@ -37,6 +37,8 @@ import { describeDeadline, describeDue, formatDate, formatTime, localDueOf, logi
 import { formatMinutes } from '../lib/duration'
 import type { Progress } from '../lib/subtasks'
 import { streakLabel, type HabitStats } from '../lib/habits'
+import { planGoals } from '../lib/goalPlan'
+import { useGoalRows } from '../lib/localData'
 import type { Label, Project, RowProperty, Task, Workspace } from '../lib/types'
 import { AssigneeChip } from './AssigneePicker'
 import { rowTakesTurns } from '../lib/rotation'
@@ -216,6 +218,8 @@ function FieldBadgeText({ b, rowItem = false }: { b: FieldBadge; rowItem?: boole
 
 /** The values of the metadata line, computed once by the row. */
 interface MetaValues {
+  /** The goals whose plans the item is on (goal-plan-goals): their names under it, comma separated. */
+  planned?: Pick<Task, 'plan_goal_id' | 'plan_goal_ids'> | null
   /** A start guide sample (moments-and-onboarding D4): the muted word, a fact rather than a chip. */
   sample?: boolean
   breadcrumb?: string | null
@@ -257,7 +261,7 @@ interface MetaValues {
 
 /** How many items the line has to show (the project and the repeat mark are placed apart). */
 function metaItems(m: MetaValues): number {
-  return [m.sample, m.breadcrumb, m.date, m.hint, m.repeat, m.deadline, m.startText, m.estimate, m.energy, m.request, m.blockedBy > 0 || !!m.waitsFor, m.streak, m.badges.length > 0, m.assignee, m.origin, m.space, m.labels, m.counts, m.progress].filter(Boolean).length
+  return [m.planned, m.sample, m.breadcrumb, m.date, m.hint, m.repeat, m.deadline, m.startText, m.estimate, m.energy, m.request, m.blockedBy > 0 || !!m.waitsFor, m.streak, m.badges.length > 0, m.assignee, m.origin, m.space, m.labels, m.counts, m.progress].filter(Boolean).length
 }
 
 /**
@@ -304,6 +308,15 @@ function repeatLabelOf(task: Task): string | null {
   return task.series_id ? t('One occurrence of {title}', { title: task.title || t('a repeating task') }) : null
 }
 
+/** The goals a planned item is for (goal-plan-goals): a flag and their names, comma separated. Only a planned row reads the goals. */
+export function PlanGoalsText({ task, rowItem = false }: { task: Pick<Task, 'plan_goal_id' | 'plan_goal_ids'>; rowItem?: boolean }) {
+  const goals = useGoalRows()
+  const names = planGoals(task).map((id) => goals.find((g) => g.id === id && !g.deleted_at)?.title).filter((n): n is string => !!n)
+  if (!names.length) return null
+  const text = names.join(', ')
+  return <ToneText icon="flag" data-plan-goals="" data-row-item={rowItem ? '' : undefined} label={t('For {goals}', { goals: text })}>{text}</ToneText>
+}
+
 function CardMeta({ m }: { m: MetaValues }) {
   const more = m.badges.slice(MAX_FIELD_BADGES)
   return (
@@ -314,6 +327,7 @@ function CardMeta({ m }: { m: MetaValues }) {
       {m.request && <RequestWord status={m.request} />}
       {m.energy && <EnergyWord energy={m.energy} />}
       {m.sample && <ToneText data-sample="">{t('Sample')}</ToneText>}
+      {m.planned && <PlanGoalsText task={m.planned} />}
       {m.breadcrumb && <ToneText icon="corner-down-right" label={t('In {breadcrumb}', { breadcrumb: m.breadcrumb })} data-breadcrumb="">{m.breadcrumb}</ToneText>}
       {m.hint && <ToneText tone="faint" data-zone-hint="" label={t('fixed to {zone}', { zone: m.zone })}>{m.hint}</ToneText>}
       {m.repeat && <ToneText icon="repeat" data-repeat="" data-recurring={m.recurring ? '' : undefined} label={m.repeatLabel ?? undefined}>{m.repeat}</ToneText>}
@@ -434,6 +448,7 @@ function RowLine({ m, projectMark, projectColumn, slotsOff }: { m: MetaValues; p
     m.request && <RequestWord key="request" status={m.request} rowItem />,
     m.energy && <EnergyWord key="energy" energy={m.energy} rowItem />,
     m.sample && <ToneText key="sample" data-sample="" data-row-item="">{t('Sample')}</ToneText>,
+    m.planned && <PlanGoalsText key="goals" task={m.planned} rowItem />,
     m.breadcrumb && <ToneText key="crumb" icon="corner-down-right" label={t('In {breadcrumb}', { breadcrumb: m.breadcrumb })} data-breadcrumb="" data-row-item="">{m.breadcrumb}</ToneText>,
     m.deadline && <span key="deadline" className="contents">{deadline(true)}</span>,
     m.startText && <ToneText key="start" icon={m.someday ? 'archive' : 'calendar-days'} data-start="" data-row-item="">{m.startText}</ToneText>,
@@ -862,7 +877,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   // A task without a do-on date shows its time sector in the date slot (time-sectors D4); a dated task never does.
   const sector = !task.due && !hides('date') ? sectorLabel(task.sector, logicalToday(), dt.resolved) : null
   const m: MetaValues = {
-    sample: isSample(task),
+    sample: isSample(task), planned: task.plan_goal_id ? task : null,
     breadcrumb,
     date: hides('date') ? null : sector ? sector.text : span ? formatSpan(span) : rowDateText(due, dueDay, partInColumn ? null : part, implied, timeInColumn),
     dateTone: dueDay ? ladderTone(dueDay, logicalToday()) : sector?.carried ? 'faint' : 'muted',

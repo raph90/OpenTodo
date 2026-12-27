@@ -234,7 +234,11 @@ var Schema = map[string]map[string]Field{
 		// fork change goal-plans D1: the goal whose plan this task (or habit
 		// occurrence) is on; its day is the due date. Not content.
 		"plan_goal_id": {Kind: kNullableString, Default: `null`},
-		"habit_value":  {Kind: kNullableNumber, Default: `null`},
+		// fork change goal-plan-goals D1: the other goals whose plans this
+		// task is on, beside plan_goal_id (each a goal id, none of them
+		// plan_goal_id). Not content.
+		"plan_goal_ids": {Kind: kIDList, Default: `[]`},
+		"habit_value":   {Kind: kNullableNumber, Default: `null`},
 		// habit-times D1: the habit's times of day, sorted "HH:MM"; not content.
 		"habit_times": {Kind: kStringList, Default: `[]`},
 		// habit-ask-amount D1: the check button asks how much instead of

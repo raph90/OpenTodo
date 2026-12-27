@@ -95,7 +95,7 @@ export function planActOn(
   const at = standOn(series, current, today)
   const base = occurrenceFields(at, on, now, today)
   // A removed record of that day that was on a goal's plan comes back off it (an undone plan leaves its tag).
-  if (list.some((t) => t.id === recordId && t.deleted_at && t.plan_goal_id)) base.plan_goal_id = null
+  if (list.some((t) => t.id === recordId && t.deleted_at && t.plan_goal_id)) { base.plan_goal_id = null; base.plan_goal_ids = [] }
   const state = statePatch(action, now)
   if (action.kind === 'complete' && series.habit) state.tiny = !!action.tiny
   if (existing) {

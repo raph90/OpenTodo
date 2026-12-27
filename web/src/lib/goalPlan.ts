@@ -79,10 +79,37 @@ export interface GoalPlanView {
   score: number | null
 }
 
+type Planned = Pick<Task, 'plan_goal_id' | 'plan_goal_ids'>
+
+/**
+ * The goals whose plans a task is on (goal-plan-goals D1): `plan_goal_id` first, then
+ * `plan_goal_ids`, each once. A task on any plan always has `plan_goal_id`.
+ */
+export function planGoals(task: Planned): string[] {
+  if (!task.plan_goal_id) return []
+  return [...new Set([task.plan_goal_id, ...(task.plan_goal_ids ?? [])])]
+}
+
+/** Whether a task is on a goal's plan. */
+export const onPlanOf = (task: Planned, goalId: string): boolean => planGoals(task).includes(goalId)
+
+/** The patch that puts a task on a goal's plan as well as on the plans it is on. */
+export function withGoal(task: Planned, goalId: string): Partial<Task> {
+  const goals = planGoals(task)
+  if (!goals.length) return { plan_goal_id: goalId, plan_goal_ids: [] }
+  return goals.includes(goalId) ? {} : { plan_goal_ids: [...goals.slice(1), goalId] }
+}
+
+/** The patch that takes a task off one goal's plan and keeps it on the others: the next goal takes the first place. */
+export function withoutGoal(task: Planned, goalId: string): Partial<Task> {
+  const rest = planGoals(task).filter((g) => g !== goalId)
+  return { plan_goal_id: rest[0] ?? null, plan_goal_ids: rest.slice(1) }
+}
+
 /** The tasks on a goal's plan: live, carrying its id. */
 export function planTasks(goalId: string, tasks: Iterable<Task>): Task[] {
   const out: Task[] = []
-  for (const t of tasks) if (t.plan_goal_id === goalId && !t.deleted_at) out.push(t)
+  for (const t of tasks) if (!t.deleted_at && onPlanOf(t, goalId)) out.push(t)
   return out
 }
 

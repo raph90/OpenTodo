@@ -38,3 +38,20 @@ func TestGoalPlanField(t *testing.T) {
 		t.Fatalf("due lost: %s", raw)
 	}
 }
+
+// TestGoalPlanGoals (fork change goal-plan-goals): get_task names every goal whose plan a
+// task is on, plan_goal_id first and the others in plan_goal_ids.
+func TestGoalPlanGoals(t *testing.T) {
+	f := newFixture(t)
+	c := agent("u1")
+	f.task("u1", "t-run", "Run", map[string]any{"plan_goal_id": "g-fit", "plan_goal_ids": []any{"g-calm"}})
+	raw, _ := json.Marshal(f.mustCall(c, "get_task", map[string]any{"id": "t-run"}))
+	if !strings.Contains(string(raw), `"plan_goal_id":"g-fit"`) || !strings.Contains(string(raw), `"plan_goal_ids":["g-calm"]`) {
+		t.Fatalf("get_task = %s", raw)
+	}
+	f.task("u1", "t-read", "Read", nil)
+	raw, _ = json.Marshal(f.mustCall(c, "get_task", map[string]any{"id": "t-read"}))
+	if strings.Contains(string(raw), "plan_goal_ids") {
+		t.Fatalf("unplanned task names goals: %s", raw)
+	}
+}
