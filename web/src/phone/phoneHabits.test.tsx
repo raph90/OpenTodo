@@ -108,6 +108,25 @@ describe('Habits on a phone', () => {
     await r.unmount()
   })
 
+  it('An overdue habit is listed on its own day and the days after it, and the ring sets them', async () => {
+    // Kept on Sunday, then not since Monday: a habit with no record yet has no missed days (fork: habit-overdue-today).
+    const stretch = await habit('Stretch', 'every day', '2026-11-08')
+    await completeTask(stretch, { today: '2026-11-08' })
+    const r = await open()
+    await waitFor(() => !!ring(stretch), 'the rows')
+    await click(document.querySelector<HTMLElement>('[data-strip-day="2026-11-10"]')!)
+    await waitFor(() => !!ring(stretch), 'listed on Tuesday')
+    await click(ring(stretch)!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(stretch, '2026-11-10')))?.completed_at, 'Tuesday done')
+    expect((await db.tasks.get(stretch))!.due?.date).toBe('2026-11-09')
+    await click(document.querySelector<HTMLElement>('[data-strip-day="2026-11-09"]')!)
+    await waitFor(() => !!ring(stretch), 'listed on Monday')
+    await click(ring(stretch)!)
+    await waitFor(async () => (await db.tasks.get(stretch))!.due?.date === '2026-11-11', 'due today')
+    expect((await db.tasks.get(occurrenceId(stretch, '2026-11-09')))?.completed_at).toBeTruthy()
+    await r.unmount()
+  })
+
   it('A hold opens the row\'s actions with Skip this day, Mark as failed, Open and Edit', async () => {
     const read = await habit('Read', 'every day', '2026-11-11', { habit_tiny: 'One page' })
     const r = await open()

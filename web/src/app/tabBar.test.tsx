@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 // The phone tab bar (OpenSpec change ux-overhaul, app-shell "Phone navigation"):
-// Inbox, Today and Upcoming below 768 px, Search in the top bar (fork: three-tabs; precision-phone D3; the drawer opens
+// Inbox, Today, Upcoming and Search below 768 px (precision-phone D3; the drawer opens
 // from the top bar's menu button), two taps to any primary view, hidden while a sheet
 // or the task page is open, 44 px tabs above the bottom safe area.
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { applyOps, createProject, createTask, resetDeviceId } from '../lib/ops'
+import { applyOps, createProject, createTask, resetDeviceId, updateProject } from '../lib/ops'
 import type { User } from '../lib/types'
 import { click, key, render, minWidthPx, type, waitFor } from '../ui/test-utils'
 import { createNote } from '../lib/noteOps'
@@ -19,7 +19,6 @@ import { openTaskPanel, resetPanel } from './panel'
 import { frameActions, setFrameOut, setFrameState } from './nativeFrame'
 import { navigate, NOTES_VIEW_KEY } from './router'
 import { Shell } from './Shell'
-import { TabletRail } from './TabBar'
 
 
 const user = { id: 'u1', email: 'a@example.com', name: 'Ada', role: 'owner', created_at: 0 } as unknown as User
@@ -44,10 +43,10 @@ const bar = () => document.querySelector('[data-tab-bar]')
 const tab = (id: string) => document.querySelector<HTMLButtonElement>(`[data-tab="${id}"]`)!
 
 describe('the tab bar', () => {
-  it('offers three icons, marks the current view in the accent on a pill and is at least 44 px tall', async () => {
+  it('offers Inbox, Today, Upcoming and Projects as icons, marks the current view in the accent on a pill and is at least 44 px tall', async () => {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
-    await waitFor(() => document.querySelectorAll('[data-tab]').length === 3, 'the tab bar')
-    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Inbox', 'Today', 'Upcoming'])
+    await waitFor(() => document.querySelectorAll('[data-tab]').length === 4, 'the tab bar')
+    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Inbox', 'Today', 'Upcoming', 'Projects'])
     // The names are for assistive technology only (calm-mobile D2).
     for (const l of document.querySelectorAll('[data-tab-label]')) expect(l.className).toContain('sr-only')
     expect(tab('inbox').getAttribute('aria-current')).toBe('page')
@@ -69,23 +68,11 @@ describe('the tab bar', () => {
     await r.unmount()
   })
 
-  it('follows the sidebar destination order', async () => {
+  it('follows the sidebar destination order, with Projects last', async () => {
     await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'upcoming,today,inbox,calendar', ts: Date.now(), device: 'laptop' }] as never)
     const r = await render(<Shell user={user} onLogout={() => {}} />)
-    await waitFor(() => [...document.querySelectorAll('[data-tab]')].map((t) => t.getAttribute('data-tab')).join() === 'upcoming,today,inbox', 'the reordered tabs')
-    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Upcoming', 'Today', 'Inbox'])
-    await r.unmount()
-  })
-
-  it('keeps Projects last on the tablet rail and marks it current in a project', async () => {
-    await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'upcoming,today,inbox,calendar', ts: Date.now(), device: 'laptop' }] as never)
-    const r = await render(<TabletRail route={{ view: 'project', id: 'work' }} onMenu={() => {}} onSearch={() => {}} onAdd={() => {}} />)
-    const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[data-rail-tab]')]
-    await waitFor(() => tabs().map((t) => t.dataset.railTab).join() === 'upcoming,today,inbox,projects', 'the reordered tabs')
-    expect(tabs().map((t) => t.textContent)).toEqual(['Upcoming', 'Today', 'Inbox', 'Projects'])
-    expect(tabs()[3].getAttribute('aria-current')).toBe('page')
-    await click(tabs()[3])
-    await waitFor(() => location.pathname === '/projects', 'Projects open')
+    await waitFor(() => [...document.querySelectorAll('[data-tab]')].map((t) => t.getAttribute('data-tab')).join() === 'upcoming,today,inbox,projects', 'the reordered tabs')
+    expect([...document.querySelectorAll('[data-tab]')].map((t) => t.textContent)).toEqual(['Upcoming', 'Today', 'Inbox', 'Projects'])
     await r.unmount()
   })
 
@@ -93,8 +80,8 @@ describe('the tab bar', () => {
     applyCatalog('fr', 'fr', fr as Record<string, string>)
     try {
       const r = await render(<Shell user={user} onLogout={() => {}} />)
-      await waitFor(() => document.querySelectorAll('[data-tab]').length === 3, 'the tab bar')
-      expect([...document.querySelectorAll('[data-tab-label]')].map((t) => t.textContent)).toEqual(['Réception', 'Aujourd’hui', 'À venir'])
+      await waitFor(() => document.querySelectorAll('[data-tab]').length === 4, 'the tab bar')
+      expect([...document.querySelectorAll('[data-tab-label]')].map((t) => t.textContent)).toEqual(['Réception', 'Aujourd’hui', 'À venir', 'Projets'])
       expect(t('Inbox')).toBe('Boîte de réception')
       await r.unmount()
     } finally {
@@ -102,7 +89,7 @@ describe('the tab bar', () => {
     }
   })
 
-  it('Today opens Today without the drawer; the bar\'s menu button opens the sidebar as a drawer; the top bar\'s Search opens the palette', async () => {
+  it('Today opens Today without the drawer; the bar\'s menu button opens the sidebar as a drawer; Search on the page\'s bar opens the palette', async () => {
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     await waitFor(() => !!bar(), 'the tab bar')
     await click(tab('today'))
@@ -120,10 +107,11 @@ describe('the tab bar', () => {
     await click(document.querySelector<HTMLElement>('.bg-scrim')!)
     await waitFor(() => document.querySelector('aside[data-sidebar]')!.className.includes('-translate-x-full'), 'the drawer closed')
     expect(tab('search')).toBeNull()
-    const search = () => document.querySelector<HTMLButtonElement>('[data-phone-header] button[data-phone-search][data-bar-search]')
-    await waitFor(() => !!search(), 'the top bar\'s Search')
-    expect(search()!.getAttribute('aria-label')).toBe('Search')
-    expect(search()!.getAttribute('aria-haspopup')).toBe('dialog')
+    await click(tab('projects'))
+    await waitFor(() => location.pathname === '/projects' && tab('projects').getAttribute('aria-current') === 'page', 'Projects open')
+    await click(tab('today'))
+    const search = () => document.querySelector<HTMLButtonElement>('[data-phone-header] [data-bar-search]')
+    await waitFor(() => !!search(), 'Search on the page\'s bar')
     await click(search()!)
     await waitFor(() => !!document.querySelector('[data-testid="command-palette"]'))
     // A sheet is open: the bar and the add button are gone.
@@ -406,6 +394,23 @@ describe('hosted in the native frame', () => {
     await r.unmount()
   })
 
+  it('keeps the native sheet out of a reusable list, whose add suggests its ticked items (#3602)', async () => {
+    const shop = await createProject({ name: 'Shopping' })
+    await updateProject(shop, { reusable: true })
+    const work = await createProject({ name: 'Work' })
+    const chrome: { addTask?: boolean }[] = []
+    const off = setFrameOut({ chrome: (c) => void chrome.push(c), setting: () => {} })
+    setFrameState({ available: true, setting: true, hosted: true, insetBottom: 64 })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await act(async () => { navigate({ view: 'project', id: work }) })
+    await waitFor(() => chrome.at(-1)?.addTask === true, 'the native sheet on a list')
+    await act(async () => { navigate({ view: 'project', id: shop }) })
+    await waitFor(() => chrome.at(-1)?.addTask === false, 'the web sheet on a reusable list')
+    await act(async () => { navigate({ view: 'today' }) })
+    off()
+    await r.unmount()
+  })
+
   it('leaves out its tab bar and add button, keeps the room the native bar takes, and answers its taps', async () => {
     const chrome: { shown: boolean; minimised: boolean; add: boolean; addTask?: boolean; projects?: boolean }[] = []
     const offOut = setFrameOut({ chrome: (c) => void chrome.push(c), setting: () => {} })
@@ -453,6 +458,17 @@ describe('hosted in the native frame', () => {
     expect(document.querySelector('[data-app-frame]')!.hasAttribute('inert')).toBe(false)
     await act(async () => { setFrameState({ available: true, setting: true, hosted: true, insetBottom: 0 }) })
     await waitFor(() => !!document.querySelector('#sidebar'), 'the web sidebar back')
+    await r.unmount()
+  })
+
+  it('keeps the page clear of the frame\'s rail when it is drawn under it (#3622)', async () => {
+    width = 1024
+    setFrameState({ available: true, setting: true, hosted: true, insetBottom: 0, sidebar: true, insetStart: 96 })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!document.querySelector('[data-app-frame]'), 'the page')
+    expect((document.querySelector('[data-app-frame]') as HTMLElement).style.marginInlineStart).toBe('96px')
+    await act(async () => { setFrameState({ available: true, setting: true, hosted: true, insetBottom: 0, sidebar: true }) })
+    expect((document.querySelector('[data-app-frame]') as HTMLElement).style.marginInlineStart).toBe('')
     await r.unmount()
   })
 })

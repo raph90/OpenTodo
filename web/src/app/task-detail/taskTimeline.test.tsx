@@ -294,7 +294,7 @@ describe('Shift+C', () => {
     expect(document.activeElement).toBe(note)
     const inside = v.container.querySelector<HTMLElement>('[data-inside]')!
     // With Single-key shortcuts off it is no shortcut there either.
-    const { setSingleKeys } = await import('../shortcuts/singleKeys')
+    const { setSingleKeys } = await import('../../lib/singleKeys')
     setSingleKeys(false)
     try {
       inside.focus()

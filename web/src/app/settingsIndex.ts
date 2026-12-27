@@ -104,6 +104,8 @@ export const CARD_LOCATIONS: Readonly<Record<SettingsCopyId, CardLocation | null
   // Workspaces
   'workspaces-list': { section: 'workspaces', keywords: 'workspace team' },
   'workspace-identity': { section: 'workspaces', keywords: 'workspace name colour color' },
+  'workspace-priorities': { section: 'workspaces', keywords: 'workspace priority priorities rename names levels' },
+  'workspace-look': { section: 'workspaces', keywords: 'workspace theme background picture wallpaper tab title' },
   'workspace-members': { section: 'workspaces' },
   'workspace-groups': { section: 'workspaces' },
   'workspace-invites': { section: 'workspaces' },
@@ -127,8 +129,7 @@ export const CARD_LOCATIONS: Readonly<Record<SettingsCopyId, CardLocation | null
     keywords: 'promote more group order reorder move count badge',
     rowAnchors: { destinations: 'sidebar-destinations', counts: 'sidebar-counts' },
   },
-  // The phone tab bar's three tabs, on this device (fork: tab-bar-choice).
-  'tab-bar': { section: 'appearance', page: 'layout', keywords: 'tab bar bottom phone tabs destinations' },
+  'tab-bar': { section: 'appearance', page: 'layout', keywords: 'tab bar bottom bar navigation phone calendar view' },
   'task-details': { section: 'appearance', page: 'layout', keywords: 'task details' },
   // General
   'start-view': { section: 'general', page: 'start', keywords: 'launch open on' },
@@ -145,7 +146,7 @@ export const CARD_LOCATIONS: Readonly<Record<SettingsCopyId, CardLocation | null
   tasks: { section: 'general', page: 'tasks', keywords: 'subtask subtasks parent complete keep open done cascade' },
   'daily-notes': { section: 'features', page: 'notes', keywords: 'daily note journal diary day template g j' },
   'resurface': { section: 'features', page: 'notes', keywords: 'resurface older notes per day bring back remember g b' },
-  'maps-user': { section: 'features', page: 'maps', keywords: 'map location address places' },
+  'maps-user': { section: 'features', page: 'maps', keywords: 'map location address places open in maps google apple openstreetmap link' },
   // Language and region
   language: { section: 'account', page: 'language', keywords: 'language locale translation sprache langue idioma lingua' },
   'date-time': { section: 'account', page: 'language', keywords: 'time zone timezone clock week start monday sunday day start night owl midnight' },

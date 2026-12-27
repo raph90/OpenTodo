@@ -80,7 +80,7 @@ export function planSplit(
   Object.assign(fields, rest, {
     // The form a 1.0 client reads when one means the same thing (recurrence-1-0-compatible).
     due, recurrence: compatibleRule(text, first), series_id: null, split_from: { series: series.id, date }, created_at: now, completed_at: null, deleted_at: null,
-    ...(series.habit ? { habit: true } : {}),
+    ...(series.habit ? { habit: true, ...(series.habit_mode ? { habit_mode: series.habit_mode } : {}) } : {}),
     // A measured habit goes on measuring in its unit (habit-measure D1), unless the edit says otherwise.
     ...(series.habit_measure && patch.habit_measure === undefined ? { habit_measure: true } : {}),
     ...(series.habit_measure && patch.habit_unit === undefined ? { habit_unit: series.habit_unit } : {}),

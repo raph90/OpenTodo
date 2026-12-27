@@ -47,6 +47,9 @@ final class AppModel: ObservableObject {
         WidgetPublication.publish("{\"updatedAt\":0,\"locked\":false,\"count\":0,\"overdue\":0,\"tasks\":[],\"badge\":{\"counts\":{}}}")
         Reminders.showBadge()
         ShareInbox.clear()
+        // The lines from Siri were for the old server's account (apple-shortcuts D1).
+        CaptureQueue.clear()
+        prefs.capturesRead = false
         BiometricKeyStore.forget()
         FocusLive.shared.clear()
         prefs.serverOrigin = nil
@@ -95,6 +98,11 @@ final class AppModel: ObservableObject {
         case "voice-note":
             // The icon's Voice note (notes-on-the-go): the notes page with the recording sheet up.
             pendingPath = "/notes?record=1"
+        case "day" where WidgetPublication.isDay(id):
+            // The Calendar widget's day (calendar-widget-titles), as on Android.
+            pendingPath = Self.path("/day/" + id, task: query)
+        case "upcoming":
+            pendingPath = Self.path("/upcoming", task: query)
         case "inbox":
             // The Inbox widget opens the Inbox (inbox-widget D1).
             pendingPath = Self.path("/inbox", task: query)

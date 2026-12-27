@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDaysISO } from '../../lib/dates'
 import { dayProgress, dayStateOf } from '../../lib/habitDay'
-import { dayKey, editableDay, habitGoal, habitStats, habitTarget, measureUnit, type DayCell, type HabitOptions } from '../../lib/habits'
+import { dayKey, editableDay, habitGoal, habitStats, habitTarget, isAvoidHabit, measureUnit, shownState, type DayCell, type HabitOptions } from '../../lib/habits'
 import { hasInstances } from '../../lib/habitTimes'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
 import { targetThread } from '../../lib/habitTargets'
@@ -17,7 +17,7 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Button, EmptyState, Icon, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, cardMeasureText, DayMark, DoneToday, Thread, HabitTile, tileTitle, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, STARTERS, TargetBar, checkInInstanceWithUndo, checkInItems, checkStateOf, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, useHabitsModel, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, cardMeasureText, CheeringSection, DayMark, DoneToday, Thread, HabitTile, tileTitle, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, InvitationsSection, PartnerPage, STARTERS, TargetBar, TogetherSection, checkInInstanceWithUndo, checkInItems, checkStateOf, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, togetherIds, useHabitsModel, usePartners, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
 import { habitTrends } from '../../lib/trends'
@@ -29,11 +29,18 @@ function pastItems(series: Task, day: DayCell | undefined): ActionItem[] {
   const date = dayKey(day)
   if (!date) return []
   const { state } = day
-  const pick = (c: 'done' | 'tiny' | 'skipped' | 'failed' | 'clear') => act(pickDay(series.id, date, c))
-  const check = (id: 'done' | 'tiny' | 'skipped' | 'failed', label: string): ActionItem => ({ kind: 'check', id, label, checked: state === id, onSelect: () => pick(id) })
+  const pick = (c: 'done' | 'tiny' | 'skipped' | 'failed' | 'slipped' | 'clear') => act(pickDay(series.id, date, c))
+  const check = (id: 'done' | 'tiny' | 'skipped' | 'failed' | 'slipped', label: string): ActionItem => ({ kind: 'check', id, label, checked: state === id, onSelect: () => pick(id) })
+  if (isAvoidHabit(series)) {
+    return [
+      check('slipped', t('Slipped')), check('skipped', t('Skipped')),
+      ...(state === 'slipped' || state === 'skipped' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear'), icon: 'x' as const, onSelect: () => pick('clear') }] : []),
+      { kind: 'action', id: 'note', label: t('Note…'), icon: 'pencil', onSelect: () => openDayNote(series.id, day) },
+    ]
+  }
   return [
     check('done', t('Done')), check('tiny', t('Tiny version')), check('skipped', t('Skipped')), check('failed', t('Failed')),
-    ...(state !== 'missed' && state !== 'rest' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear', { context: 'value' }), icon: 'x' as const, onSelect: () => pick('clear') }] : []),
+    ...(state !== 'missed' && state !== 'rest' && state !== 'pending' && state !== 'upcoming' ? [{ kind: 'action' as const, id: 'clear', label: t('Clear', { context: 'value' }), icon: 'x' as const, onSelect: () => pick('clear') }] : []),
     ...(habitGoal(series) > 0 ? [{ kind: 'action' as const, id: 'set', label: t('Set amount…'), icon: 'pencil' as const, onSelect: () => openSetAmount(series.id, date) }] : []),
     { kind: 'action', id: 'note', label: t('Note…'), icon: 'pencil', onSelect: () => openDayNote(series.id, day) },
   ]
@@ -51,7 +58,8 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   // Today's next instance only when the habit is due today; one due later checks in early, as before.
   const next = check === 'due' && hasInstances(series, instances.timesOf(series))
   const selected = days.find((d) => d.date === day)
-  const state = selected?.state ?? 'blank'
+  // As the day reads (overdue-habit-past-days): an overdue habit's open day reads missed, its today due.
+  const state = shownState({ date: day, state: selected?.state ?? 'blank' }, today)
   const goal = habitGoal(series)
   const amount = past ? selected?.amount : stats?.amount
   const kept = state === 'done' || state === 'tiny'
@@ -59,11 +67,14 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   const share = goal > 0 ? Math.min(1, (amount ?? 0) / goal) : part && !kept ? part.done / part.total : undefined
   const bar = habitTarget(series) ? targetThread(series, rows, today, opts) : null
   // Today: check in or take back, as the desktop button does (D3). An earlier day: kept is cleared, anything else is done; an amount opens Set amount.
+  const avoid = isAvoidHabit(series)
   const tap = () => {
-    if (!past) return act(next ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check))
+    if (!past) return act(next ? checkInInstanceWithUndo(series.id, null) : onCheck(series, check, today))
     if (goal > 0) return openSetAmount(series.id, day)
     const key = selected && dayKey(selected)
-    if (key) act(pickDay(series.id, key, kept ? 'clear' : 'done'))
+    if (!key) return
+    if (avoid) return act(pickDay(series.id, key, state === 'slipped' ? 'clear' : 'slipped'))
+    act(pickDay(series.id, key, kept ? 'clear' : 'done'))
   }
   const items: ActionItem[] = [
     ...(past ? pastItems(series, selected) : checkInItems(series, check, today, { instances: next })),
@@ -98,7 +109,7 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
         {!past && bar && <span className="mt-1 min-w-0 max-w-full overflow-hidden" data-phone-week><TargetBar thread={bar} /></span>}
       </button>
       <button type="button" onClick={tap} data-check-in={series.id} data-kept={kept || undefined} data-later={!past && check === 'later' || undefined}
-        aria-label={t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
+        aria-label={avoid ? (kept ? t('Log slip for {title}', { title }) : t('Clear slip for {title}', { title })) : t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
         className="press-selected flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-clip-content p-2 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
         <DayMark state={state} later={!past && check === 'later'} share={share} size="xl" />
       </button>
@@ -112,7 +123,7 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
   )
 }
 
-export function PhoneHabits({ id }: { id?: string }) {
+export function PhoneHabits({ id, partner }: { id?: string; partner?: string }) {
   const on = useHabitsEnabled()
   const today = useToday()
   const [chosen, setChosen] = useState(today)
@@ -125,13 +136,17 @@ export function PhoneHabits({ id }: { id?: string }) {
   const progress = useMemo(() => new Map(strip.map((d) => [d, dayProgress(model.open, model.rowsOf, d, today, model.opts)])), [strip, model.open, model.rowsOf, today, model.opts])
   // Habits done or skipped today wait in a folded group (fork: habits-done-today).
   const split = useDoneSplit(model.groups, model.open, model.rowsOf, today, model.opts, id ?? null)
+  const views = usePartners() ?? []
+  if (partner) return <PartnerPage key={partner} id={partner} />
   if (!on) return model.loaded ? <HabitsOff /> : null
   if (id) return <HabitPage key={id} id={id} />
   const past = day !== today
+  // The cards of habits done together show today; an earlier day lists them as rows (habit-partners).
+  const together = togetherIds(views, model.open)
   // An earlier day lists the habits with that day in their history (D2).
   const groups = past
     ? model.groups.map((g) => ({ ...g, items: g.items.filter((x) => editableDay({ date: day, state: dayStateOf(x, model.rowsOf(x), day, today, model.opts) }, today, !!habitTarget(x))) })).filter((g) => g.items.length > 0)
-    : split.groups
+    : split.groups.map((g) => ({ ...g, items: g.items.filter((x) => !together.has(x.id)) })).filter((g) => g.items.length > 0)
   return (
     <PageBody width="form" data-habits-page data-phone-habits>
       <PageHeader title={t('Habits')} help="habits" meta={progressText(model.progress, !past)} barActions
@@ -141,7 +156,7 @@ export function PhoneHabits({ id }: { id?: string }) {
           </>
         )} />
       {model.count > 0 && <DayStrip days={strip} chosen={day} today={today} progressOf={(d) => progress.get(d) ?? { kept: 0, due: 0 }} onChoose={setChosen} />}
-      {model.count === 0 && model.graduated.length === 0 && (
+      {model.count === 0 && model.graduated.length === 0 && views.length === 0 && (
         <EmptyState title={t('Start with something small')}
           control={(
             <div className="flex flex-wrap justify-center gap-2" data-habit-starters>
@@ -149,6 +164,8 @@ export function PhoneHabits({ id }: { id?: string }) {
             </div>
           )} />
       )}
+      {!past && <InvitationsSection views={views} />}
+      {!past && <TogetherSection views={views} together={together} rowsOf={model.rowsOf} hue={model.hue} today={today} opts={model.opts} />}
       {groups.map(({ g, items }) => (
         <section key={g} aria-label={GROUP_TITLE[g]()} data-habit-group={g} className="mb-3">
           <ListGroupHeader title={GROUP_TITLE[g]()} />
@@ -164,6 +181,7 @@ export function PhoneHabits({ id }: { id?: string }) {
           {(x) => <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances} />}
         </DoneToday>
       ))}
+      {!past && <CheeringSection views={views} />}
       {!past && <GraduatedGroup habits={model.graduated} rowsOf={model.rowsOf} hue={model.hue} />}
       <DayNoteHost />
       <AmountHost />

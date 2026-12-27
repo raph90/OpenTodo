@@ -47,6 +47,8 @@ By default the line keeps its text and gains a link to the task, a [Dataview](ht
 Call the plumber tomorrow 9am p2 [opentodo:: https://todo.example.com/?task=8c2a…]
 ```
 
+In reading view and Live Preview the field shows as a short **OpenTodo** link that opens the task; in Live Preview the full text comes back while the cursor is on that line, and the file always keeps it as above.
+
 **After sending** in the plugin's settings can instead **mark the line done** (`- [x]`, with Tasks' own `✅` date when the line uses Tasks fields) or **remove the line**. For ten seconds the notice **Sent to OpenTodo** offers **Undo**, which puts every line back exactly and moves the task to OpenTodo's [Trash](trash-and-history.md).
 
 A line that already carries an `[opentodo:: …]` link (or a vault `🆔`) is not sent again; the notice offers **Open in OpenTodo** instead. Ticking a sent line in Obsidian does not complete the task: the line is a capture, not a copy.
@@ -85,7 +87,7 @@ To keep every task line of your vault in sync where it is, with your folders as 
 
 Only task lines change: a new line gets `🆔 <id>` at its end, and a line whose task changed in OpenTodo is written again. The text around them, your front matter and your notes stay as they are, and each note is copied to `.opentodo/backup/` before its first change. Tasks made in OpenTodo go to `OpenTodo.md`. Your templates folder, excluded files, code blocks and quotes are never read, and the Tasks plugin's global filter is respected. The rules are those of [a whole vault](vault.md#a-whole-obsidian-vault).
 
-If more than 20 task lines disappear at once, nothing is changed and the settings tab says so; **Move them to the Trash** trashes their tasks, or put the lines back.
+A task deleted in OpenTodo loses its line. If more than 20 task lines disappear at once, nothing is changed and the settings tab says so; **Move them to the Trash** trashes their tasks, or put the lines back. The same goes for more than 20 tasks deleted in OpenTodo at once: **Take them out** removes their lines.
 
 ## How it differs from `ot vault`
 

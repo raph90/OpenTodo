@@ -2,7 +2,6 @@ package agenttools
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/OpenTodoApp/opentodo/internal/habits"
@@ -426,6 +425,8 @@ type taskText struct {
 	Assignee    string   `json:"assignee,omitempty"`
 	// Rotation names the people who take turns, in order (chore-rotation).
 	Rotation []string `json:"rotation,omitempty"`
+	// CoAssignees names the other people assigned, in the order of co_assignees.
+	CoAssignees []string `json:"co_assignees,omitempty"`
 	// Fields holds the string custom field values (text, link, date, choice)
 	// keyed by definition id: people wrote them (custom-fields).
 	Fields map[string]string `json:"fields,omitempty"`
@@ -483,8 +484,11 @@ type taskOut struct {
 	AssigneeID *string  `json:"assignee_id,omitempty"`
 	// Rotation is the account ids of the people who take turns on a recurring
 	// task, in order; completing it assigns the next (chore-rotation).
-	Rotation   []string `json:"rotation,omitempty"`
-	Recurrence *string  `json:"recurrence,omitempty"`
+	Rotation []string `json:"rotation,omitempty"`
+	// CoAssignees is the account ids of the other people assigned besides the
+	// assignee (multiple-assignees).
+	CoAssignees []string `json:"co_assignees,omitempty"`
+	Recurrence  *string  `json:"recurrence,omitempty"`
 	// NextOccurrences are the next three projected dates of an open recurring
 	// task (floating YYYY-MM-DD), from the calculator every device draws
 	// with (OpenSpec change series-occurrences, design D7).
@@ -629,6 +633,14 @@ func (snap *snapshot) render(t opsync.Entity, loc *time.Location, today string, 
 		out.AssigneeID = &aid
 		out.Untrusted.Assignee = snap.people[aid]
 	}
+	if people := opsync.RowPeople(t); out.AssigneeID != nil {
+		out.CoAssignees = people[1:]
+	} else {
+		out.CoAssignees = people
+	}
+	for _, id := range out.CoAssignees {
+		out.Untrusted.CoAssignees = append(out.Untrusted.CoAssignees, snap.people[id])
+	}
 	snap.rotationView(t, &out)
 	if m := int(t.Number("estimate_minutes")); m > 0 {
 		out.EstimateMinutes = &m
@@ -745,7 +757,7 @@ func (snap *snapshot) renderFields(pid string) []fieldOut {
 		} else if owner := d.String("project_id"); owner != pid {
 			f.InheritedFrom = owner
 		}
-		if f.Type == "choice" {
+		if opsync.HasOptions(f.Type) {
 			if opts := rawStr(d, "options"); e2ee.IsCiphertext(opts) {
 				f.Untrusted.Options = []string{e2ee.Placeholder}
 			} else {
@@ -907,67 +919,6 @@ func sortableFloat(f float64) string {
 	}
 	return fmt.Sprintf("%016x", b)
 }
-
-type keyed[T any] struct {
-	key, id string
-	v       T
-}
-
-type cursorData struct {
-	K string `json:"k"`
-	I string `json:"i"`
-}
-
-func encodeCursor(key, id string) string {
-	b, _ := json.Marshal(cursorData{K: key, I: id})
-	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-func decodeCursor(c string) (cursorData, error) {
-	var d cursorData
-	b, err := base64.RawURLEncoding.DecodeString(c)
-	if err != nil || json.Unmarshal(b, &d) != nil || d.I == "" {
-		return d, argErr("cursor: invalid cursor")
-	}
-	return d, nil
-}
-
-// page sorts items by (key, id) and returns at most limit of them after the
-// cursor, with the cursor of the next page ("" when this is the last).
-func page[T any](items []keyed[T], cursor string, limit int) ([]T, string, error) {
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].key != items[j].key {
-			return items[i].key < items[j].key
-		}
-		return items[i].id < items[j].id
-	})
-	start := 0
-	if cursor != "" {
-		c, err := decodeCursor(cursor)
-		if err != nil {
-			return nil, "", err
-		}
-		start = sort.Search(len(items), func(i int) bool {
-			if items[i].key != c.K {
-				return items[i].key > c.K
-			}
-			return items[i].id > c.I
-		})
-	}
-	end := min(start+limit, len(items))
-	out := make([]T, 0, end-start)
-	for _, it := range items[start:end] {
-		out = append(out, it.v)
-	}
-	next := ""
-	if end < len(items) && end > start {
-		last := items[end-1]
-		next = encodeCursor(last.key, last.id)
-	}
-	return out, next, nil
-}
-
-// ---- argument parsing ----
 
 type args map[string]json.RawMessage
 

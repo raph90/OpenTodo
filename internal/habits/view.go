@@ -59,6 +59,8 @@ type Habit struct {
 	TodayAmount *float64 `json:"today_amount,omitempty"`
 	// A measured habit (habit-measure D4): one number a day in its unit.
 	Measure bool `json:"measure,omitempty"`
+	// Mode is "avoid" for an avoidance habit, omitted for a build habit (habit-avoidance D1).
+	Mode string `json:"mode,omitempty"`
 }
 
 // DayText is a day's check-in note.
@@ -131,7 +133,10 @@ func View(id string, row opsync.Entity, tasks []opsync.Entity, today string, tex
 	} else if Measured(row) {
 		h.Measure, h.Untrusted.Unit = true, text(row, "habit_unit")
 	}
-	h.KeptDays = KeptDays(id, row, tasks)
+	if IsAvoid(row) {
+		h.Mode = ModeAvoid
+	}
+	h.KeptDays = KeptDays(id, row, tasks, today)
 	return h
 }
 
@@ -251,15 +256,17 @@ const (
 	LogTiny    = "tiny"
 	LogSkipped = "skipped"
 	// LogFailed is a skip that counts against the habit (habit-failed D1).
-	LogFailed = "failed"
-	LogClear  = "clear"
+	LogFailed  = "failed"
+	LogSlipped = "slipped"
+	LogClear   = "clear"
 )
 
 // Errors of PlanLog; callers turn them into their own codes.
 var (
-	ErrNotAHabit = errors.New("not a habit")
-	ErrFuture    = errors.New("the date is after today")
-	ErrNotADay   = errors.New("the date is not a scheduled day of the habit")
+	ErrNotAHabit    = errors.New("not a habit")
+	ErrFuture       = errors.New("the date is after today")
+	ErrNotADay      = errors.New("the date is not a scheduled day of the habit")
+	ErrInvalidState = errors.New("the log state does not match the habit mode")
 )
 
 // Write is one write of a log: its entity ("" for a task), its fields and
@@ -274,9 +281,9 @@ type Write struct {
 // PlanLog plans logging the habit id (stored row) on date as state with an
 // optional note, as the app does: the current occurrence (its own date, or
 // today while the series is overdue) completes or skips and moves the series;
-// an extra check-in today or an earlier scheduled day writes its record alone; clear tombstones the day's
-// record. note "" leaves a record's note as it is. Nothing to write returns no
-// writes and no error.
+// an extra check-in today or an earlier scheduled day (or any day of an avoidance
+// habit) writes its record alone; clear tombstones the day's record. note "" leaves a record's note as
+// it is. Nothing to write returns no writes and no error.
 func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64, today string) ([]Write, error) {
 	return planLog(id, row, tasks, date, state, note, now, today, false)
 }
@@ -291,9 +298,25 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	if date > today {
 		return nil, ErrFuture
 	}
+	avoid := IsAvoid(row)
+	if avoid && (state == LogDone || state == LogTiny) {
+		return nil, ErrInvalidState
+	}
+	if !avoid && state == LogSlipped {
+		return nil, ErrInvalidState
+	}
 	due := dueDate(row)
-	if due != "" && (date == due || (!linked && date == today && due < today)) && state != LogClear {
-		return planCurrent(id, row, tasks, state, note, now, today)
+	if !avoid && due != "" && (date == due || (!linked && date == today && due < today)) && state != LogClear {
+		// An overdue habit's own day is acted on as on that day, so the series moves to
+		// its next day without a record and never passes today unrecorded
+		// (overdue-habit-past-days); a target habit's series keeps the planner's today.
+		at := today
+		if date == due && due < today {
+			if _, _, isTarget := Target(row); !isTarget {
+				at = date
+			}
+		}
+		return planCurrent(id, row, tasks, state, note, now, at)
 	}
 	extra := date == today && (date < due || linked) && (state == LogDone || state == LogTiny)
 	if !extra {
@@ -319,7 +342,7 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		}
 		return []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}, nil
 	}
-	patch := map[string]json.RawMessage{"completed_at": opsync.JSONOf(now), "skipped": opsync.JSONOf(state == LogSkipped || state == LogFailed), "failed": opsync.JSONOf(state == LogFailed), "tiny": opsync.JSONOf(state == LogTiny)}
+	patch := map[string]json.RawMessage{"completed_at": opsync.JSONOf(now), "skipped": opsync.JSONOf(state == LogSkipped || state == LogFailed), "failed": opsync.JSONOf(state == LogFailed), "slipped": opsync.JSONOf(state == LogSlipped), "tiny": opsync.JSONOf(state == LogTiny)}
 	if note != "" {
 		patch["description"] = opsync.JSONOf(note)
 	}

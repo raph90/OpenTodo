@@ -94,7 +94,7 @@ A habit's scheduled dates SHALL be the dates its calendar rule matches plus any 
 - **THEN** the 15th shows as done in the grid, the streak is unchanged until the 14th is done, and completing the 14th moves the series to the 16th
 
 ### Requirement: Month history
-The detail panel of a habit SHALL show a grid of one month's days, starting with the current month, navigable to other months with buttons and the keyboard. Each scheduled day SHALL read as done, tiny, skipped, missed (scheduled before the current occurrence, no record), pending or upcoming; unscheduled days are blank. Colours SHALL come from the design tokens, states SHALL also differ by glyph, and each day's state SHALL be exposed to assistive technology. The grid is local. While Habits is on, a scheduled day before the current occurrence, in the grid or in the thread, SHALL open Done, Tiny, Skipped and Clear: Done, Tiny and Skipped SHALL write that date's occurrence record (the derived id, `completed_at`, `skipped` and `tiny` as chosen) without moving the series, and Clear SHALL tombstone it so the day reads as missed; each SHALL work offline with one Undo and converge like any occurrence record. Dates before the series starts and future dates without records SHALL stay read-only. A saved future record SHALL offer only Clear in month history. Clearing it SHALL leave the next due date unchanged. Unmarked future dates SHALL NOT count as missed.
+The detail panel of a habit SHALL show a grid of one month's days, starting with the current month, navigable to other months with buttons and the keyboard. Each scheduled day SHALL read as done, tiny, skipped, missed (scheduled before the current occurrence, no record), pending or upcoming; unscheduled days are blank. Colours SHALL come from the design tokens, states SHALL also differ by glyph, and each day's state SHALL be exposed to assistive technology. The grid is local. While Habits is on, a scheduled day before the current occurrence, in the grid or in the thread, SHALL open Done, Tiny, Skipped and Clear: Done, Tiny and Skipped SHALL write that date's occurrence record (the derived id, `completed_at`, `skipped` and `tiny` as chosen) without moving the series, and Clear SHALL tombstone it so the day reads as missed; each SHALL work offline with one Undo and converge like any occurrence record. While a habit is overdue, its current occurrence and the scheduled days after it up to the day before the logical today SHALL open Done, Tiny and Skipped too, and Clear only where a record exists. On a later day they SHALL write that day's record without moving the series. On the current occurrence, for a habit without a target or an amount, they SHALL act on it as on its own day: the record is written and the series moves to its next scheduled date without a record. That date may still be before the logical today, but the series SHALL NOT pass the logical today without a record. The habits route, the CLI, MCP's `log_habit` and routines SHALL log these days the same way. Dates before the series starts and future dates without records SHALL stay read-only, and the logical today stays with the check-in. A saved future record SHALL offer only Clear in month history. Clearing it SHALL leave the next due date unchanged. Unmarked future dates SHALL NOT count as missed. On screen, in the grid, the thread, the week board, the year and the day's counts, those open days of an overdue habit SHALL read as missed and its logical today as pending, as for a habit that is not overdue, while its streaks and numbers keep counting the current occurrence as pending.
 
 #### Scenario: October at a glance
 - **WHEN** a habit with `every weekday` was done on every weekday of October up to the 13th except the 6th, which was skipped, and the user opens it on the 14th
@@ -127,6 +127,14 @@ The detail panel of a habit SHALL show a grid of one month's days, starting with
 #### Scenario: An early check-in
 - **WHEN** a person clears a future completion or skip and chooses Undo
 - **THEN** the record returns and the current schedule is unchanged
+
+#### Scenario: Fill in an overdue habit
+- **WHEN** Stretch, `every day`, was last checked in on Sunday and stands on Monday, today is Wednesday, and the user chooses Done on Tuesday and then on Monday in the grid
+- **THEN** before that, Monday and Tuesday read as missed and today as due; Tuesday becomes done and Stretch still stands on Monday; then Monday is done and Stretch is due today, not late; each change has one Undo, and Clear is not offered on Monday or Tuesday before they hold a record
+
+#### Scenario: Logged by date through the route
+- **WHEN** a script posts `{"date": "<Monday>", "state": "skipped"}` to Stretch's log route while Stretch stands on Monday, today is Wednesday and Tuesday is done
+- **THEN** Monday is skipped and Stretch is due today, not tomorrow
 
 ### Requirement: Habits in lists and the detail panel
 A habit SHALL be an ordinary row in Upcoming, its project and saved views, with a streak chip next to the repeat indicator, and in Today as specified in "Habits strip in Today". While Habits is off, the chip SHALL not be shown. While Habits is not on, the detail panel SHALL show the habit switch, the current and best streak, the month history and the existing Skip control together under the repeat rule, all reachable with the keyboard; while Habits is on, a habit series SHALL open its habit page instead (see "Habit page"), and the task page reached through Open as a task SHALL show the same habit section with the measure and strength, the tiny version, the anchor and Graduate. The Habits screen is the built-in view of habits; the `habit` filter keyword still lists habits.
@@ -475,7 +483,7 @@ The server SHALL compute a habit's scheduled dates, day states, kept, strength, 
 - **THEN** today's Run is done with that note and the command prints the new kept and strength
 
 ### Requirement: Target habits
-A task SHALL have the additive fields `habit_target` (a whole number, 0 for none, at most 31) and `habit_period` (`""`, `week` or `month`), converging by last-writer-wins and editable offline. A habit with a target and a period SHALL have the rule `every day`; it SHALL be offered (in the Today strip and as pending on the Habits screen) on every day of a period until the period holds `habit_target` done records (tiny included), and then rest until the next period begins. A period SHALL begin on the user's first day of the week, or on the first of the month, in their logical today. Days of a target habit SHALL never read as missed. Kept SHALL read "N of T this week" (or "this month"); a period is **met** when it holds at least the target. Strength SHALL be computed over periods with each period adding the share of the target it holds, at most one; the current and best streaks SHALL count consecutive met periods, the current period not counted until met or over. **At risk** SHALL be true when the days left in the current period are fewer than the done records it still needs, or when the two latest periods were both not met. Skipping SHALL not be offered for a target habit.
+A task SHALL have the additive fields `habit_target` (a whole number, 0 for none, at most 31) and `habit_period` (`""`, `week` or `month`), converging by last-writer-wins and editable offline. A habit with a target and a period SHALL have the rule `every day`; it SHALL be offered (in the Today strip and as pending on the Habits screen) on every day of a period until the period holds `habit_target` done records (tiny included), and then rest until the next period begins. A period SHALL begin on the user's first day of the week, or on the first of the month, in their logical today. Days of a target habit SHALL never read as missed. Kept SHALL read "N of T this week" (or "this month"); a period is **met** when it holds at least the target. Strength SHALL be computed over periods with each period adding the share of the target it holds, at most one; the current and best streaks SHALL count consecutive met periods, the current period not counted until met or over. A past period that was not met and holds a skipped day (an [away period](away.md) or a skipped record written through the API) SHALL count as neither met nor not met: it SHALL not break or extend a streak, move strength or count toward at risk; a period that met its target SHALL count as met whatever else it holds. **At risk** SHALL be true when the days left in the current period are fewer than the done records it still needs, or when the two latest periods were both not met. Skipping SHALL not be offered for a target habit.
 
 #### Scenario: Gym three times a week
 - **WHEN** Gym has a target of 3 per week, the week starts on Monday, and the user checked in on Monday and Thursday
@@ -492,6 +500,10 @@ A task SHALL have the additive fields `habit_target` (a whole number, 0 for none
 #### Scenario: Same week on two devices
 - **WHEN** two offline devices each check in Gym on a different day and both sync
 - **THEN** every device reads "2 of 3 this week"
+
+#### Scenario: A week away
+- **WHEN** Gym has a target of 3 per week, the user met it in the four past weeks except the third, and sets Away for that third week afterwards
+- **THEN** Gym's current streak is 3
 
 ### Requirement: Amount habits
 A task SHALL have the additive fields `habit_amount` (a positive number, 0 for none), `habit_unit` (text, user-written content) and `habit_step` (a positive number, 1 by default), converging by last-writer-wins and editable offline. For an amount habit, the check button SHALL add `habit_step` to the day's amount and show "N of A unit"; a day whose amount reaches `habit_amount` SHALL be done and complete the occurrence as a check-in does, a day with a positive amount below it SHALL be a **partial** day that counts as tiny for kept, strength and streaks and shows the share filled, and a day with none SHALL follow the habit's schedule as before. A menu on the button SHALL subtract a step or set an exact amount. The day's amount SHALL be the sum of the tallies of every device (see "Exact amounts across devices"). Amounts SHALL be editable on past days like any state.
@@ -553,7 +565,7 @@ On a device whose main pointer is coarse, the control of a habit's row that open
 - **THEN** the control is not drawn
 
 ### Requirement: Habits on a phone
-While Habits is on and the phone screens are on below 768 px, the Habits screen SHALL be drawn for the phone: the phone header with **New habit** in its bar and the day's progress as its lead line; a strip of the seven days ending on the logical today, today chosen; then the habits grouped by part of the day, each as one row with a ring of at least 44 px in the habit's hue, the title on up to two lines, one line with the anchor and the measure, and the last seven days as small read-only marks. A tap on the ring SHALL act on the chosen day; a hold on the row SHALL open the row's actions as a sheet; a tap on the title SHALL open the habit page. Choosing an earlier day SHALL list only the habits with that day in their history, draw each ring with that day's state, and let a tap set it: a missed, skipped or rest day becomes done, a done or tiny day is cleared, and an amount habit opens Set amount for that day. Each action SHALL be one batch with one Undo, SHALL work offline, and SHALL converge as the same action does on the desktop screen. With the switch off or from 768 px the screen SHALL be the desktop screen.
+While Habits is on and the phone screens are on below 768 px, the Habits screen SHALL be drawn for the phone: the phone header with **New habit** in its bar and the day's progress as its lead line; a strip of the seven days ending on the logical today, today chosen; then the habits grouped by part of the day, each as one row with a ring of at least 44 px in the habit's hue, the title on up to two lines, one line with the anchor and the measure, and the last seven days as small read-only marks. A tap on the ring SHALL act on the chosen day; a hold on the row SHALL open the row's actions as a sheet; a tap on the title SHALL open the habit page. Choosing an earlier day SHALL list only the habits with that day in their history, an overdue habit included on the day it stands on and on the scheduled days after it, draw each ring with that day's state, and let a tap set it: a missed, skipped or rest day, or such a day of an overdue habit, becomes done, a done or tiny day is cleared, and an amount habit opens Set amount for that day. Each action SHALL be one batch with one Undo, SHALL work offline, and SHALL converge as the same action does on the desktop screen. With the switch off or from 768 px the screen SHALL be the desktop screen.
 
 #### Scenario: Check in with a thumb
 - **WHEN** the phone screens are on at 390 px and the person taps the ring of Read
@@ -570,6 +582,10 @@ While Habits is on and the phone screens are on below 768 px, the Habits screen 
 #### Scenario: Off
 - **WHEN** the phone screens are off, or the window is 768 px wide
 - **THEN** the Habits screen is the desktop screen
+
+#### Scenario: An overdue habit on an earlier day
+- **WHEN** Stretch, `every day`, has stood on Monday since it was last checked in, and on Wednesday the person chooses Tuesday in the day strip and taps Stretch's ring, then chooses Monday and taps it
+- **THEN** Stretch is listed on both days; Tuesday becomes done without moving Stretch, and Monday becomes done and Stretch due today
 
 ### Requirement: Today's progress on the Habits screen
 While Habits is on, the Habits screen's header SHALL read how many of the habits due on the chosen day are kept, "3 of 5 today" for today, counting each non-graduated habit whose day is due, done, the tiny version, partial or missed (a skipped day is a rest, and a target habit counts only until its period is met or when kept that day), and as kept the done and tiny days. With no habit due the line SHALL not be shown. It SHALL be derived from the device's rows, offline too.
@@ -624,7 +640,7 @@ While Habits is on, a habit's page SHALL show, under the month history, its last
 - **THEN** the day before today is focused and named with its date and state
 
 ### Requirement: The week board
-While Habits is on, the Habits screen from 640 px up SHALL use the width of the window and show its open habits as a week board: a column per day of the seven days ending on the logical today, headed with the weekday and the date and today marked, and per habit one row with its colour, title, anchor and measure, a mark per day, its current streak and its menu, in the groups of the part of the day. A day's mark SHALL draw the day's state, differing by shape as well as colour, and SHALL be named with its date and state. Today's mark SHALL check in, take back or add a step exactly as the check button does. An earlier scheduled day's mark SHALL set the day to done, or clear a done or tiny day, without moving the habit; an amount habit's mark SHALL open Set amount for that day. A day the habit does not repeat SHALL not be a control. Every change SHALL be one batch with one Undo, SHALL work offline and SHALL converge as the same change does elsewhere. Below 640 px the screen SHALL keep its rows.
+While Habits is on, the Habits screen from 640 px up SHALL use the width of the window and show its open habits as a week board: a column per day of the seven days ending on the logical today, headed with the weekday and the date and today marked, and per habit one row with its colour, title, anchor and measure, a mark per day, its current streak and its menu, in the groups of the part of the day. A day's mark SHALL draw the day's state, differing by shape as well as colour, and SHALL be named with its date and state. Today's mark SHALL check in, take back or add a step exactly as the check button does. An earlier scheduled day's mark SHALL set the day to done, or clear a done or tiny day, without moving the habit, except on the day an overdue habit stands on, which moves it as "Month history" says; an amount habit's mark SHALL open Set amount for that day. An overdue habit's days from the one it stands on up to yesterday SHALL be such earlier scheduled days, and its today's mark SHALL check in as the check button does. A day the habit does not repeat SHALL not be a control. Every change SHALL be one batch with one Undo, SHALL work offline and SHALL converge as the same change does elsewhere. Below 640 px the screen SHALL keep its rows.
 
 #### Scenario: Tick yesterday from the board
 - **WHEN** the person opens Habits at 1280 px and clicks yesterday's mark of Stretch, which was missed
@@ -641,6 +657,10 @@ While Habits is on, the Habits screen from 640 px up SHALL use the width of the 
 #### Scenario: Narrow
 - **WHEN** the window is 600 px wide with the phone screens off
 - **THEN** the screen shows the habit rows, not the board
+
+#### Scenario: An overdue habit on the board
+- **WHEN** Stretch, `every day`, has stood on Monday since it was last checked in, and the person opens Habits on Wednesday at 1280 px
+- **THEN** Monday's, Tuesday's and today's marks are controls; clicking Tuesday's makes it done without moving Stretch, clicking Monday's makes it done and Stretch due today, and clicking today's checks Stretch in
 
 ### Requirement: The week at a glance
 While Habits is on and at least one habit is open, the Habits screen SHALL show above its habits a row of three tiles: **Today**, a ring and how many of today's due habits are kept; **Last 7 days**, the share of the due days of the last seven that were kept; and **Streak**, the longest current streak among the open habits, with that habit's title. A tile with nothing to count SHALL show a dash. The tiles SHALL be derived from the device's rows, offline too.
@@ -1111,3 +1131,71 @@ While Habits is on and Today shows habits, once every habit Today shows is kept 
 #### Scenario: A check-in taken back
 - **WHEN** every habit is kept and the person takes back Read's check-in
 - **THEN** Habits returns above the first task group
+
+### Requirement: Completing an overdue habit as a task
+While a habit without a target or an amount is overdue and the logical today is one of its scheduled days, completing it from a list row, the task panel or page, a list shortcut or Close the day SHALL be its check-in as "Checking in an overdue habit" says: today gets the record, the days it skipped over stay without one, and the habit moves to its next scheduled day after today, with one Undo. A running time entry on it SHALL stop in the same batch. Completion through the REST API, CalDAV or an assistant tool is unchanged. The writes SHALL be ordinary field operations that work offline and converge as any edit.
+
+#### Scenario: Ticked in a project list
+- **WHEN** Stretch, every day, is due 22 December and the person ticks its row on 24 December
+- **THEN** 24 December reads done, 22 and 23 December read missed, Stretch is due 25 December, and one Undo makes it due 22 December again with no record for the 24th
+
+### Requirement: Picking a past day's state again clears it
+In a past day's menu in the thread and the month grid, choosing the state the day already holds (Done, Tiny version or Skipped) SHALL clear the day as Clear does, as the week board's mark does for a kept day, with one Undo; it SHALL NOT write the same state again.
+
+#### Scenario: Untick a past day
+- **WHEN** the person opens 20 December, which reads done, and chooses Done
+- **THEN** the day is cleared and reads missed, and the toast offers Undo
+
+### Requirement: Avoidance habit mode
+A habit series SHALL support an optional `habit_mode` field (`""` for a standard build habit, `"avoid"` for an avoidance habit). Any unknown value SHALL be read as a build habit. An occurrence record SHALL support an optional boolean `slipped` field (default `false`). Both fields SHALL be additive, non-content op-log fields so end-to-end encrypted accounts and offline devices compute identical habit statistics.
+
+#### Scenario: Creating an avoidance habit offline and syncing
+- **WHEN** a user creates a habit with `habit_mode: "avoid"` and a calendar recurrence while offline
+- **THEN** the client writes the task through `mutate()` with `habit: true`, `habit_mode: "avoid"`, and `due.date` set to the first scheduled date
+- **AND** after syncing, every device and the server compute the same avoidance habit statistics without requiring any daily check-in ops
+
+#### Scenario: Concurrent slips on two devices converge
+- **WHEN** two offline devices both log a slip on the same scheduled date of an avoidance habit
+- **THEN** both devices write to the same deterministic occurrence record id (`occurrenceId(pieceId, date)`) with `slipped: true`
+- **AND** syncing converges to a single slipped day record without duplicates or conflict
+
+### Requirement: Avoidance day states and streak calculation
+For a habit with `habit_mode: "avoid"`, an unlogged scheduled day from the habit's first day up to `today` SHALL read as clean (`done`). A day with a record marked `slipped: true` SHALL read as `slipped`, reset the current streak to `0`, and count as `0` in strength. A day with a record marked `skipped: true` SHALL read as `skipped` and neither increment nor break the streak. The current streak SHALL count consecutive completed clean scheduled days strictly before `today` (`firstDay <= d < today`), and SHALL reset to `0` immediately if `today` is marked `slipped`. An avoidance habit SHALL never report `pending: true` or `overdue: true`.
+
+#### Scenario: Brand-new avoidance habit starts at 0 and ticks up after a clean day
+- **WHEN** a daily avoidance habit starts on `2026-12-10` with no occurrence records
+- **THEN** on `2026-12-10` its `current` streak is `0`, `pending` is `false`, `overdue` is `false`, and `2026-12-10` has state `done`
+- **AND** on `2026-12-11` with no records its `current` streak is `1` and `kept` is `1` of `1`
+
+#### Scenario: Logging a slip resets the streak and clearing restores it
+- **WHEN** a daily avoidance habit started on `2026-12-07` has no records on `2026-12-07` through `2026-12-10` and a `slipped` record is logged on `2026-12-10`
+- **THEN** on `2026-12-10` its `current` streak is `0`, `best` is `3`, and `2026-12-10` has state `slipped`
+- **AND** when `2026-12-10` is cleared (record tombstoned), its `current` streak returns to `3`
+
+#### Scenario: Logging a slip does not move the series anchor date
+- **WHEN** a user logs a slip on `today` or any past scheduled day of an avoidance habit
+- **THEN** the occurrence record is written with `slipped: true` and `completed_at` set
+- **AND** the series' `due` date is unchanged so `firstDay` remains stable
+
+### Requirement: Avoidance habits in REST API, CLI, and MCP
+Authenticated calls to `GET /api/v1/habits` and `GET /api/v1/habits/{id}` (and `list_habits` / `get_habit` MCP tools) SHALL include `"mode": "avoid"` on avoidance habits and omit `"mode"` on build habits. `POST /api/v1/habits/{id}/log` (and `log_habit`) SHALL accept `"state": "slipped"` on avoidance habits and `"state": "clear"` to undo a slip.
+
+#### Scenario: Authenticated slip log via REST
+- **WHEN** an authenticated client sends `POST /api/v1/habits/{id}/log` with `{"state": "slipped"}` for an avoidance habit
+- **THEN** the server applies the occurrence record write through `ApplyStrict` and returns HTTP 200 with the updated habit view showing `streak: 0`
+
+#### Scenario: Unauthenticated or invalid state is rejected
+- **WHEN** an unauthenticated client calls `POST /api/v1/habits/{id}/log`
+- **THEN** the server returns HTTP 401
+- **AND** when an authenticated client sends `{"state": "slipped"}` for a build habit (or `{"state": "tiny"}` for an avoidance habit), the server returns HTTP 400 with `invalid_input`
+
+### Requirement: Avoidance habits in native widgets
+Native widget publications (`publishToday` via `widgetTasks`) SHALL exclude every task with `habit_mode: "avoid"` from the Today, Upcoming, Calendar, Project, and Inbox widget lists and their counts. Build habits SHALL remain in widgets exactly as before. The exclusion SHALL apply before overdue/count computation, so an avoidance habit never contributes to a widget's overdue count.
+
+#### Scenario: An overdue-anchored avoidance habit does not appear in the Today widget
+- **WHEN** an avoidance habit's series is due `2026-12-14` and today is `2026-12-17`
+- **THEN** the published Today widget contains no row for that habit, its `count` does not include it, and its `overdue` count does not include it
+
+#### Scenario: A build habit still appears in the Today widget
+- **WHEN** a build habit is due today
+- **THEN** the published Today widget lists it with its title, time, and priority as before

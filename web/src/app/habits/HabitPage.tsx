@@ -8,7 +8,7 @@
 // rows only, offline too.
 import { useMemo } from 'react'
 import { graduate, resume } from '../../lib/habitActions'
-import { habitRowsOf, habitStats, isGraduated, keptDays, measureUnit, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { habitRowsOf, habitStats, isAvoidHabit, isGraduated, keptDays, measureUnit, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { useHabitsChoice } from '../../lib/habitPrefs'
 import { trackAsHabit } from '../../lib/habitPrefs'
 import { currentLocale, t } from '../../lib/i18n'
@@ -45,6 +45,7 @@ import { habitTrends } from '../../lib/trends'
 import { TrendPair } from '../TrendChange'
 import { useTodayPinned } from '../../lib/todayPins'
 import { pinToTodayAction } from '../today/TodayPins'
+import { HabitPartnersRow } from './partners/HabitPartnersRow'
 
 
 type Undoable = Promise<{ entry: { id: string } | null; label: string } | null>
@@ -94,6 +95,21 @@ function Tiles({ task, stats, rows, today, opts, total }: { task: Task; stats: H
  */
 function LogToday({ task, state, today, tally }: { task: Task; state: CheckState; today: string; tally?: string }) {
   const kept = state === 'kept'
+  if (isAvoidHabit(task)) {
+    return (
+      <div className="flex flex-wrap items-center gap-2" data-habit-log>
+        <Button size="sm" variant={kept ? 'secondary' : 'ghost'} icon={kept ? 'x' : 'rotate-ccw'} aria-pressed={!kept}
+          onClick={() => act(onCheck(task, state, today))} data-check-in={task.id} data-kept={kept || undefined}>
+          {kept ? t('Log slip') : t('Slipped today')}
+        </Button>
+        {kept && (
+          <Tooltip label={t('Skip this day')}>
+            <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => act(skipToday(task, today))} data-log-skip>{t('Skip')}</Button>
+          </Tooltip>
+        )}
+      </div>
+    )
+  }
   // An amount habit adds its step (habit-targets D2).
   const step = task.habit_amount ? task.habit_step || 1 : 0
   const tiny = !kept && !step
@@ -105,7 +121,7 @@ function LogToday({ task, state, today, tally }: { task: Task; state: CheckState
   return (
     <div className="flex flex-wrap items-center gap-2" data-habit-log>
       <Button size="sm" variant={kept && !step ? 'ghost' : 'secondary'} icon={step ? 'plus' : 'check'} aria-pressed={step ? undefined : kept}
-        onClick={() => act(multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state))} data-check-in={task.id} data-kept={kept || undefined}>
+        onClick={() => act(multi ? checkInInstanceWithUndo(task.id, null) : onCheck(task, state, today))} data-check-in={task.id} data-kept={kept || undefined}>
         {kept ? t('Done today') : step ? t('Add {step}', { step }) : state === 'later' ? t('Check in early') : t('Check in')}
       </Button>
       {tally && <span className="text-meta tabular-nums text-muted">{tally}</span>}
@@ -177,7 +193,7 @@ export function HabitPage({ id }: { id: string }) {
     )
   }
   const graduated = isGraduated(task)
-  const total = keptDays(task, rows, opts)
+  const total = keptDays(task, rows, opts, today)
   const stats = graduated ? null : habitStats(task, rows, today, opts)
   const colour = task.project_id ? projects.find((p) => p.id === task.project_id)?.color : null
   const state = checkStateOf(task, rows, today, opts)
@@ -192,6 +208,7 @@ export function HabitPage({ id }: { id: string }) {
           {!graduated && <LogToday task={task} state={state} today={today}
             tally={stats?.goal ? amountText(stats.amount ?? 0, stats.goal, task.habit_unit) : undefined} />}
           <CheckInNote seriesId={task.id} title={task.title || t('Untitled')} measure={measureUnit(task)} />
+          <HabitPartnersRow task={task} />
           {graduated && (
             <div className="flex items-center gap-2" data-habit-graduated>
               <p className="min-w-0 flex-1 text-meta text-muted">{t('Graduated')} · {t('{n, plural, one {Kept for # day} other {Kept for # days}}', { n: total })}</p>

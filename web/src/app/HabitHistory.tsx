@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon, IconButton, type IconName } from '../ui'
 import { addDaysISO, daysInMonth, logicalToday, weekday, weekdayLabel, monthName } from '../lib/dates'
-import { editableDay, habitTarget, measureUnit, monthGrid, type DayCell, type DayState, type HabitOptions } from '../lib/habits'
+import { editableDay, habitTarget, measureUnit, isAvoidHabit, monthGrid, shownState, type DayCell, type DayState, type HabitOptions } from '../lib/habits'
 import { dayValuesOf, noteDatesOf } from '../lib/habitNotes'
 import type { DayChoice } from '../lib/habitActions'
 import type { Task } from '../lib/types'
@@ -33,6 +33,8 @@ const CELL: Record<DayState, string> = {
   skipped: 'border border-input bg-sunken text-muted',
   // Marked failed (habit-failed D5): a bold cross in the danger tone, apart from a skip and a missed day.
   failed: 'border border-danger bg-surface text-danger',
+  // Avoidance habit slip (habit-avoidance D4): calm bordered cell with an x glyph.
+  slipped: 'border border-strong bg-sunken text-muted',
   // No danger colour for a missed day (habits-home "Forgiving measure"): a dashed outline.
   missed: 'border border-dashed border-strong bg-surface text-muted',
   // A target habit's day without a check-in (habit-targets D1): never missed, so no outline.
@@ -48,7 +50,7 @@ const HUED: Partial<Record<DayState, string>> = {
   partial: 'border border-dotted border-hue-solid bg-[linear-gradient(0deg,var(--hue-soft)_50%,transparent_50%)] text-default',
   pending: 'bg-hue-soft text-default',
 }
-const GLYPH: Partial<Record<DayState, IconName>> = { done: 'check', skipped: 'minus', failed: 'x', pending: 'circle' }
+const GLYPH: Partial<Record<DayState, IconName>> = { done: 'check', skipped: 'minus', failed: 'x', slipped: 'x', pending: 'circle' }
 
 function monthOf(iso: string): { year: number; month: number } {
   const [y, m] = iso.split('-').map(Number)
@@ -96,7 +98,7 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
   // A measured habit's numbers (habit-measure D3): a kept day shows its number in place of the check.
   const unit = measureUnit(series)
   const values = useMemo(() => (unit === null ? new Map<string, number>() : dayValuesOf(series, records)), [unit, series, records])
-  const labelOf = (c: DayCell) => dayLabel(c.date, c.state, notes.has(c.date), values.has(c.date) ? valueText(values.get(c.date)!, unit ?? '') : undefined)
+  const labelOf = (c: DayCell) => dayLabel(c.date, shownState(c, today), notes.has(c.date), values.has(c.date) ? valueText(values.get(c.date)!, unit ?? '') : undefined)
 
   // Leading blanks so the first day falls under its weekday (week start follows the preference).
   const first = days[0].date
@@ -169,13 +171,13 @@ export function HabitHistory({ series, records, today = logicalToday(), onPick, 
                   if ((e.key === 'Enter' || e.key === ' ') && e.currentTarget.querySelector('button')) { e.preventDefault(); e.currentTarget.querySelector('button')!.click() }
                 }}
                 className={`relative flex ${box} items-center justify-center rounded-chip focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus
-                  ${cellOf(c.state)} ${c.today ? 'ring-1 ring-focus' : ''}`}
+                  ${cellOf(shownState(c, today))} ${c.today ? 'ring-1 ring-focus' : ''}`}
               >
                 {onPick && (c.clearOnly || editableDay(c, today, !!habitTarget(series)))
-                  ? <DayMenu cell={c} label={labelOf(c)} onPick={(choice) => onPick(c.date, choice)} noteLabel={unit !== null ? t('Value and note…') : undefined}
+                  ? <DayMenu cell={c} avoid={isAvoidHabit(series)} label={labelOf(c)} onPick={(choice) => onPick(c.date, choice)} noteLabel={unit !== null ? t('Value and note…') : undefined}
                     onNote={onNote ? () => onNote(c.date) : undefined}
-                    trigger={<Glyph state={c.state} date={c.date} value={values.get(c.date)} />} triggerClassName={`flex ${hued ? 'h-full w-full' : 'h-6 w-6'} items-center justify-center rounded-chip`} />
-                  : <Glyph state={c.state} date={c.date} value={values.get(c.date)} />}
+                    trigger={<Glyph state={shownState(c, today)} date={c.date} value={values.get(c.date)} />} triggerClassName={`flex ${hued ? 'h-full w-full' : 'h-6 w-6'} items-center justify-center rounded-chip`} />
+                  : <Glyph state={shownState(c, today)} date={c.date} value={values.get(c.date)} />}
                 {notes.has(c.date) && <span aria-hidden="true" className="pointer-events-none absolute -bottom-0.5 inset-e-0 h-1.5 w-1.5 rounded-full border border-surface bg-accent" />}
               </span>
             ) : <span key={`blank-${w}-${i}`} role="gridcell" aria-hidden="true" className={box} />)}

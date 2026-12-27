@@ -4,7 +4,6 @@ import { DESKTOP_HEADER_QUERY, Icon, type IconName, Kbd, Menu, MenuItem, ReadAs,
 import { orderDestinations, readAppearance, type DestinationId, type Promotable } from '../lib/appearance'
 import { useAssistantStatus } from '../lib/assistantStatus'
 import { readCalendarMode } from '../lib/calendarMode'
-import { useTabBarTabs } from './tabBarTabs'
 import { formatInstant } from '../lib/dates'
 import { formatUnread } from '../lib/feed'
 import { t } from '../lib/i18n'
@@ -21,6 +20,7 @@ import { COMBINED_VIEWS } from './combinedViews'
 import { openTaskTemplates } from './TemplateDialogHost'
 import { taskDrop } from './taskDrop'
 import { openTasksLabel } from './useSidebarCounts'
+import { useTabBarPlaces } from './tabBarPlaces'
 
 /** The `g` key of each destination, from the registry's `go.*` rows. */
 const GO_KEYS: Record<string, string> = Object.fromEntries(SHORTCUTS.filter((s) => s.id.startsWith('go.')).map((s) => [s.id.slice(3), s.keys[0]]))
@@ -47,6 +47,8 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const habitsTab = storedHabitsTab.use()
   const phone = !useMediaQuery(DESKTOP_HEADER_QUERY)
   const assistant = useAssistantStatus()
+  // The places the phone tab bar holds (tab-bar-places D4): the drawer leaves them out.
+  const barPlaces = useTabBarPlaces()
   // Promoted destinations (appearance preferences, synced): read with the rest of the row.
   const appearance = useMemo(() => readAppearance(prefsRow), [prefsRow])
   // A `tip` on a destination (the Review entry's rhythm text, weekly-review "Rhythm markers") is its tooltip.
@@ -88,11 +90,10 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const more = moreEntries.map((m) => ({ ...m, node: item(m.route, m.label, m.icon, undefined, m.badge, m.tip) }))
   const primaryExtra = all ? [] : more.filter((m) => m.id !== 'ask' && promoted.includes(m.id as Promotable))
   const rest = all ? [] : more.filter((m) => !primaryExtra.includes(m))
-  // The phone drawer lists what the tab bar lacks (phone-v2 D7), whichever tabs this device chose (fork: tab-bar-choice),
+  // The phone drawer lists what the tab bar lacks (phone-v2 D7, tab-bar-places D4),
   // and Today, Calendar and Upcoming always (fork: drawer-nav).
-  const tabs = useTabBarTabs()
   const primary = orderedPrimary([...primaryDestinations(calendarMode, counts).filter((d) => routeOn(d.route, on) && (!all || COMBINED_VIEWS.has(d.route.view))).map((d) => ({ id: d.id, node: item(d.route, d.label, d.icon, d.count), view: d.route.view, route: d.route, label: d.label, icon: d.icon, count: d.count })),
-    ...primaryExtra.map((m) => ({ id: m.id, node: m.node, view: m.route.view, route: m.route, label: m.label, icon: m.icon }))], prefsRow?.sidebar_order ?? '', drawer ? tabs : null)
+    ...primaryExtra.map((m) => ({ id: m.id, node: m.node, view: m.route.view, route: m.route, label: m.label, icon: m.icon }))], prefsRow?.sidebar_order ?? '', drawer ? new Set(barPlaces.map((p) => p.id)) : null)
   if (!all && on('notes')) {
     const at = primary.findIndex(d => d.id === 'views')
     const notes = { view: 'notes', graph: false } as const
@@ -114,7 +115,7 @@ function UnreadBadge({ n, label }: { n: number; label: string }) {
 }
 
 // Each More destination once, as data: an item in the inline group, or a menu item.
-export type MoreEntry = { id: Promotable | 'ask' | 'review' | 'stats' | 'places' | 'rules' | 'features'; route: Route; label: string; icon: IconName; badge?: ReactNode; note?: string; tip?: string }
+export type MoreEntry = { id: Promotable | 'ask' | 'review' | 'stats' | 'places' | 'nearby' | 'rules' | 'features'; route: Route; label: string; icon: IconName; badge?: ReactNode; note?: string; tip?: string }
 
 /** Whether a destination's route is on in the current workspace (workspace-feature-switches D4). */
 const routeOn = (r: Route, on: (id: FeatureId | null | undefined) => boolean) => on(ROUTE_FEATURES[r.view])
@@ -135,6 +136,8 @@ export function moreEntriesOf(o: { shared: boolean; reviewDot: ReactNode; review
     ...(o.shared ? [{ id: 'feed' as const, route: { view: 'feed' } as Route, label: t('Updates'), icon: 'newspaper' as IconName, badge: o.unreadBadge, note: o.unreadTotal > 0 ? `${formatUnread(o.unreadTotal)} ${t('unread updates')}` : undefined }] : []),
     // Saved locations (task-locations "Locations page"): in More in every mode, never primary.
     { id: 'places', route: { view: 'places' }, label: t('Locations'), icon: 'map-pin' },
+    // Nearby (nearby-tasks D4): right after Locations, never primary; it can go in the phone's tab bar.
+    { id: 'nearby', route: { view: 'nearby' }, label: t('Nearby', { context: 'tasks' }), icon: 'locate-fixed' },
     // Automation rules (automation-rules "Rules page"): after Locations in every mode.
     { id: 'rules', route: { view: 'rules' }, label: t('Routines'), icon: 'zap' },
     { id: 'trash', route: { view: 'trash' }, label: t('Trash'), icon: 'trash-2' },
@@ -175,13 +178,13 @@ type PrimaryRow = { id: string; node: ReactNode; view: Route['view']; route: Rou
 
 /**
  * The primary destinations as drawn (sidebar-polish D3): the fixed six and the promoted
- * ones follow the user's order; the phone drawer (`tabs`) then leaves out what the tab bar holds,
+ * ones follow the user's order; the phone drawer (`bar`) then leaves out the places the tab bar holds,
  * except Today, Calendar and Upcoming.
  */
-function orderedPrimary(rows: PrimaryRow[], order: string, tabs: readonly string[] | null): PrimaryRow[] {
+function orderedPrimary(rows: PrimaryRow[], order: string, bar: ReadonlySet<string> | null): PrimaryRow[] {
   const byId = new Map(rows.map((d) => [d.id, d]))
   const ordered = orderDestinations(rows.map((d) => d.id as DestinationId), order).map((id) => byId.get(id)!)
-  return ordered.filter((d) => !tabs?.includes(d.id) || IN_DRAWER_TOO.has(d.id))
+  return ordered.filter((d) => !bar?.has(d.id) || IN_DRAWER_TOO.has(d.id))
 }
 
 /** Destinations the phone drawer lists even when the tab bar holds them (fork: drawer-nav). */

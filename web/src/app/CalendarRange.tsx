@@ -10,7 +10,8 @@ import { useEffect, useState } from 'react'
 import { composing } from '../lib/composeKey'
 import { resettable } from '../lib/moduleState'
 import { DAYS_SHOWN, daysShown } from '../lib/calendarMode'
-import { DESKTOP_HEADER_QUERY, Icon, Input, Menu, MenuItem, MenuTailContext, useMediaQuery } from '../ui'
+import type { ReactNode } from 'react'
+import { Button, DESKTOP_HEADER_QUERY, Icon, Input, Menu, MenuItem, MenuTailContext, useMediaQuery } from '../ui'
 
 export type CalendarRangeMode = 'day' | 'week' | 'days' | 'month' | 'quarter' | 'plan'
 
@@ -85,4 +86,57 @@ function DaysCount({ count, onDone }: { count: number; onDone: () => void }) {
       <span className="text-meta text-muted">{t('{min}–{max}', { min, max })}</span>
     </div>
   )
+}
+
+/**
+ * The calendar's controls in its page header: from 768 px the other calendars, Previous, Today, Next and the
+ * switch; below, one row of Previous, the switch and Next, with Today returned for the shell's bar (`today`),
+ * unless the calendar sits in a project's page, whose row keeps Today.
+ */
+export function useCalendarRangeRow({ mode, date, prev, next, onPrev, onNext, onToday, calendars, inProject }: {
+  mode: CalendarRangeMode
+  date?: string
+  /** Accessible names: "Previous week", "Next month". */
+  prev: string
+  next: string
+  onPrev: () => void
+  onNext: () => void
+  onToday: () => void
+  /** The Calendars toggle (it shows itself only where it belongs). */
+  calendars?: ReactNode
+  inProject?: boolean
+}): { actions: ReactNode; today?: ReactNode } {
+  const desktop = useMediaQuery(DESKTOP_HEADER_QUERY)
+  const today = <Button variant="ghost" size="sm" onClick={onToday}>{t('Today')}</Button>
+  if (desktop || inProject) {
+    return {
+      actions: <>
+        {calendars}
+        <span className="flex items-center" role="group" aria-label={t('Range')}>
+          <Button variant="ghost" size="sm" icon="chevron-left" aria-label={prev} onClick={onPrev} />
+          {today}
+          <Button variant="ghost" size="sm" icon="chevron-right" aria-label={next} onClick={onNext} />
+        </span>
+        <CalendarRangeSwitch mode={mode} date={date} />
+      </>,
+    }
+  }
+  return {
+    actions: (
+      <span className="flex w-full items-center justify-between gap-2" data-calendar-nav>
+        <Button variant="ghost" icon="chevron-left" aria-label={prev} onClick={onPrev} />
+        <CalendarRangeSwitch mode={mode} date={date} />
+        <Button variant="ghost" icon="chevron-right" aria-label={next} onClick={onNext} />
+      </span>
+    ),
+    today,
+  }
+}
+
+/**
+ * Upstream lists Quarter and Plan in the page's menu (calm-calendar); the fork's range menu lists every
+ * view, Days included (fork: calendar-range-menu), so the page's menu adds none.
+ */
+export function CalendarRangeMenuItems(_: { mode: CalendarRangeMode; date?: string }) {
+  return null
 }

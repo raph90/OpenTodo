@@ -447,6 +447,13 @@ var notInApp = map[string]bool{"update_project": true, "set_favourite": true, "c
 	"list_activities": true, "create_activity": true, "log_activity": true,
 	// Stats likewise (stats D5), until the disclosure names them.
 	"list_stats": true, "stat_summary": true,
+	// The app has its own Undo for what the assistant applied (undo-history);
+	// undo_write is for external agents' own writes (mcp-undo-write).
+	"undo_write": true,
+	// Saved views are listed and changed by external agents (mcp-views D3): the
+	// app's disclosure names view names only for Describe it. Creating one is
+	// offered, and the review shows its name and query.
+	"list_views": true, "update_view": true,
 	// Today's focus is set in the Daily check; the review screen does not
 	// describe a focus change (mcp-set-today-focus).
 	"set_today_focus": true,

@@ -13,7 +13,7 @@ The Calendar's range menu, named after the view you're on, lists **Day**, **Week
 
 ## See the quarter
 
-**Quarter** (choose it in the range switch, or press <kbd>g</kbd> <kbd>q</kbd>) shows the three calendar months of the quarter holding that date: Q1 is January–March, Q2 April–June, Q3 July–September and Q4 October–December. The title is a translated `Q{n} {year}` (`T4` in French, Spanish, Italian and Portuguese). It reads local rows only and works offline.
+**Quarter** (choose it in the **More actions** menu, or press <kbd>g</kbd> <kbd>q</kbd>) shows the three calendar months of the quarter holding that date: Q1 is January–March, Q2 April–June, Q3 July–September and Q4 October–December. The title is a translated `Q{n} {year}` (`T4` in French, Spanish, Italian and Portuguese). It reads local rows only and works offline.
 
 - The three months sit side by side (stacked on a phone, opening at the current month), each shaped like the [Month](calendar-views.md#see-the-month), and they fill the page's height. A day shows its first three planned things as small bars in their [Colour by](calendar-add-and-colour.md) colour: solid for a task, dashed for an occurrence of a [repeating task](recurrence.md), then **+N** for the rest. On a wide enough screen the bars show their titles. A red dot marks a day over your day length and a small ring a day with [calendar events](other-calendars.md), counted the same way as the Month's planned total. Hover or focus a day to see its first titles.
 - It is read-only. Choose a day to open it in Day, or a month's name to open it in Month. On a phone each month is one touch target opening Month.

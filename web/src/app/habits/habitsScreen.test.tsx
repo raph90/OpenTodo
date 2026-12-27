@@ -170,7 +170,8 @@ describe('the Habits screen', () => {
     await waitFor(() => document.querySelector<HTMLElement>(`[data-habit-row="${walk}"] [data-day="2026-11-11"]`)?.dataset.state === 'tiny', 'the half-filled day')
     // A kept habit's button is a pressed toggle (habits-complete D4).
     expect(document.querySelector(`[data-habit-row="${read}"] [data-check-in]`)!.getAttribute('aria-pressed')).toBe('true')
-    expect(fetch).not.toHaveBeenCalled()
+    // Checking in is local; the only thing the screen reads is the list of habit partners.
+    expect(vi.mocked(fetch).mock.calls.map(([path, init]) => [init?.method, path]).filter(([, path]) => path !== '/api/v1/habit-partners')).toEqual([])
     await r.unmount()
   })
 
@@ -288,7 +289,7 @@ describe('the Today strip', () => {
     await r.unmount()
   })
 
-  it('A card shows the measure and keeps the mark of the day: tinted when kept, an amount filled by its share (today-habits-cards D1)', async () => {
+  it('A pill reads its measure and keeps the mark of the day: tinted when kept, an amount filled by its share (today-habits-pills D1, D2)', async () => {
     const read = await habit('Read', 'every day', '2026-11-08')
     for (const d of ['08', '09', '10']) await completeTask(read, { today: `2026-11-${d}` })
     const water = await habit('Water', 'every day', '2026-11-11', { habit_amount: 8, habit_unit: 'glasses' })

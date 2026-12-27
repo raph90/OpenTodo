@@ -5,11 +5,11 @@
 // width is set by the handle on its left edge and kept on this device (D3).
 import { type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../lib/i18n'
-import { useUserPrefsRow } from '../lib/localData'
+import { useTask, useUserPrefsRow } from '../lib/localData'
 import { readTaskOpen } from '../lib/userPrefs'
 import { Icon, IconButton, useMediaQuery } from '../ui'
 import { InboxEmptyPane } from './InboxEmptyPane'
-import { closeTaskPanel, followTask, panelTaskId, type PanelWidthStore, setPanelTaskId, setPanelWidth, setTaskSplit, sidePanelDocks, SPLIT_QUERY, TASK_PANEL_WIDTH, useSidePanelOpen } from './panel'
+import { closeTaskPanel, followTaskAfterPaint, panelTaskId, type PanelWidthStore, settleFollow, setPanelTaskId, setPanelWidth, setTaskSplit, sidePanelDocks, SPLIT_QUERY, TASK_PANEL_WIDTH, useSidePanelOpen } from './panel'
 import { openTaskPage } from './taskTrail'
 import { useTabletUi } from './tablet'
 import type { RowClickIntent } from './rowClick'
@@ -48,9 +48,16 @@ export function useSidePanel({ on, selectedTaskId, ticking, hasRows, inboxCount 
   }, [active, hasRows, inboxCount])
   const open = useSidePanelOpen()
   const wide = useMediaQuery(SPLIT_QUERY)
+  // The panel follows once the moved cursor has been painted, and a cursor that moves on before
+  // then skips the task it passed: a j or k paints as fast as without the panel (#3629).
+  // A habit series opens its own page (PanelHost): the cursor resting on one, or a drag that lands
+  // it, keeps the list, and only an explicit open leaves for the habit.
+  const cursor = useTask(active && open ? selectedTaskId : null)
+  const loaded = cursor !== undefined
+  const habit = !!cursor?.habit && !cursor.series_id
   useEffect(() => {
-    if (active && open && wide && !ticking && selectedTaskId) followTask(selectedTaskId)
-  }, [active, open, wide, ticking, selectedTaskId])
+    if (active && open && wide && !ticking && selectedTaskId && loaded && !habit) return followTaskAfterPaint(selectedTaskId)
+  }, [active, open, wide, ticking, selectedTaskId, loaded, habit])
   return active
 }
 
@@ -61,6 +68,7 @@ export function useSidePanel({ on, selectedTaskId, ticking, hasRows, inboxCount 
  */
 export function openFromRow(id: string, e?: { detail: number }, intent?: RowClickIntent): void {
   if (intent === 'edit' || (intent === 'select' && !sidePanelDocks())) return
+  settleFollow()
   if (e?.detail === 0 && sidePanelDocks() && panelTaskId() === id) openTaskPage(id)
   else setPanelTaskId(id)
 }

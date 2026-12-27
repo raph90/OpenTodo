@@ -1,11 +1,11 @@
 // A day across every habit (OpenSpec change habits-complete, design D2, D9): how many
 // of the habits due on a date are kept, for the Habits screen's lead line and the
 // phone's day strip. Pure, from the device's rows, offline too.
-import { dayKey, habitDays, habitGoal, isGraduated, type DayState, type HabitOptions } from './habits'
+import { dayKey, habitDays, habitGoal, isGraduated, shownState, type DayState, type HabitOptions } from './habits'
 import type { Task } from './types'
 
 /** A day's state that counts as due: what the person was expected to do that day. A skip is a rest, not due; a failed day is due and not kept (habit-failed). */
-const DUE: ReadonlySet<DayState> = new Set(['pending', 'done', 'tiny', 'partial', 'missed', 'failed'])
+const DUE: ReadonlySet<DayState> = new Set(['pending', 'done', 'tiny', 'partial', 'missed', 'failed', 'slipped'])
 
 export interface DayProgress { kept: number; due: number }
 
@@ -26,7 +26,8 @@ export function dayProgress(habits: readonly Task[], rowsOf: (t: Task) => readon
   let due = 0
   for (const x of habits) {
     if (isGraduated(x)) continue
-    const s = dayStateOf(x, rowsOf(x), date, today, opts)
+    // As the day reads (overdue-habit-past-days): an overdue habit is due today and was due on its open days.
+    const s = shownState({ date, state: dayStateOf(x, rowsOf(x), date, today, opts) }, today)
     if (!DUE.has(s)) continue
     due++
     if (s === 'done' || s === 'tiny') kept++
@@ -57,7 +58,7 @@ export function recentKept(series: Task, rows: readonly Task[], today: string, n
   let kept = 0
   let of = 0
   for (const c of habitDays(series, rows, addDays(today, 1 - n), today, today, opts)) {
-    if (KEPT.has(c.state)) { kept++; of++ } else if (c.state === 'missed' || c.state === 'failed') of++
+    if (KEPT.has(c.state)) { kept++; of++ } else if (c.state === 'missed' || c.state === 'failed' || c.state === 'slipped') of++
   }
   return { kept, of }
 }
@@ -70,7 +71,7 @@ export function weekdayRates(series: Task, rows: readonly Task[], today: string,
   const out = Array.from({ length: 7 }, () => ({ kept: 0, of: 0 }))
   for (const c of habitDays(series, rows, addDays(today, 1 - weeks * 7), today, today, opts)) {
     const wd = new Date(`${c.date}T00:00:00Z`).getUTCDay()
-    if (KEPT.has(c.state)) { out[wd].kept++; out[wd].of++ } else if (c.state === 'missed' || c.state === 'failed') out[wd].of++
+    if (KEPT.has(c.state)) { out[wd].kept++; out[wd].of++ } else if (c.state === 'missed' || c.state === 'failed' || c.state === 'slipped') out[wd].of++
   }
   return out
 }

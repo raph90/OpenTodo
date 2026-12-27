@@ -1,3 +1,4 @@
+import type { HabitMessage, HabitPartnerMode, HabitPartners } from './habitPartners'
 import { errorMessage } from './i18n/errors'
 import { t } from './i18n/catalog'
 import { fetchWithTimeout, FileReadError, NetworkError, RequestTimeoutError, timeouts } from './http'
@@ -18,7 +19,7 @@ import type {
   SpeechSettingsInput,
   ConfigWarning,
   AppPassword, CaldavSetting, EmailDigest, EmailDigestInput, EmailInbox,
-  AccountRole, ActivityPage, AttachmentLimits, AttachmentSettings, StorageStatus, CalendarEvent, CalendarFeed, CalendarSubscription, AdminUser, AppNotification, AuditEvent, AuditFilters, AuditSettings, AuthStatus, LinkedIdentity, OidcSettings, OidcSettingsInput, OidcStatus, OidcTestResult, BackupSecretFlags, BackupSecretUpdate, BackupSettings, BackupStatus, RestoreArchive, RestoreSource, RestoreState, StagedRestore, ImportItem, ImportJob, ImportOptions, ImportPreview, Invitation, InvitationPreview, LoginResult, HistoryPage, PendingSignup, SmtpSettings, SmtpSettingsInput, SmtpTestResult, Membership, MfaPolicy, ProjectInvite, ProjectInvitePreview, MfaStatus, Op, Passkey, ProjectRole, PurgeCounts, PushNotify, PushSubscriptionStatus, PushTestResponse, ResetPreview, SyncResponse, TrustedDevice, User, PublicLink, PublicList,
+  AccountRole, ActivityPage, AttachmentLimits, AttachmentSettings, StorageStatus, CalendarEvent, CalendarFeed, CalendarSubscription, RoutineHook, AdminUser, AppNotification, AuditEvent, AuditFilters, AuditSettings, AuthStatus, LinkedIdentity, OidcSettings, OidcSettingsInput, OidcStatus, OidcTestResult, BackupSecretFlags, BackupSecretUpdate, BackupSettings, BackupStatus, RestoreArchive, RestoreSource, RestoreState, StagedRestore, ImportItem, ImportJob, ImportOptions, ImportPreview, Invitation, InvitationPreview, LoginResult, HistoryPage, PendingSignup, SmtpSettings, SmtpSettingsInput, SmtpTestResult, Membership, MfaPolicy, ProjectInvite, ProjectInvitePreview, MfaStatus, Op, Passkey, ProjectRole, PurgeCounts, PushNotify, PushSubscriptionStatus, PushTestResponse, ResetPreview, SyncResponse, TrustedDevice, User, PublicLink, PublicList,
   MemberInvitation, PendingAnswer, SubprojectsResult,
   Webhook, WebhookDelivery, WebhookEvent, WebhookInput, IssueActionResult, IssueConnection, IssueConnectionInput,
   CalendarConnection, CalendarConnectionPatch, CalendarEventPatch, NewCalendarEvent, CalendarSyncRun, SyncScope, GoogleClientSetting, MicrosoftClientSetting,
@@ -372,6 +373,16 @@ export const api = {
   cancelProjectInvitation: (projectId: string, invitationId: string) =>
     request<void>('DELETE', `/api/v1/projects/${encodeURIComponent(projectId)}/member-invitations/${encodeURIComponent(invitationId)}`),
   // Membership invitations sent to this account (member-add-consent).
+  // Habit partners (habit-partners): server state, every answer the caller's whole list.
+  listHabitPartners: () => request<HabitPartners>('GET', '/api/v1/habit-partners'),
+  inviteHabitPartner: (habitId: string, email: string, mode: HabitPartnerMode) =>
+    request<{ pending: true }>('POST', `/api/v1/habits/${encodeURIComponent(habitId)}/partners`, { email, mode }),
+  acceptHabitPartner: (id: string, habitId?: string) =>
+    request<HabitPartners>('POST', `/api/v1/habit-partners/${encodeURIComponent(id)}/accept`, habitId ? { habit_id: habitId } : {}),
+  endHabitPartner: (id: string) => request<HabitPartners>('DELETE', `/api/v1/habit-partners/${encodeURIComponent(id)}`),
+  sendHabitCheer: (id: string, message: HabitMessage) => request<HabitPartners>('POST', `/api/v1/habit-partners/${encodeURIComponent(id)}/cheers`, message),
+  thankHabitCheer: (id: string, cheerId: string) =>
+    request<HabitPartners>('POST', `/api/v1/habit-partners/${encodeURIComponent(id)}/cheers/${encodeURIComponent(cheerId)}/thanks`),
   listMemberInvitations: () => request<{ invitations: MemberInvitation[] }>('GET', '/api/v1/me/member-invitations'),
   acceptMemberInvitation: (id: string) =>
     request<{ kind: MemberInvitation['kind']; targetId: string; role: MemberInvitation['role'] }>('POST', `/api/v1/me/member-invitations/${encodeURIComponent(id)}/accept`, {}),
@@ -690,6 +701,10 @@ export const api = {
   draftRoutine: (text: string) => request<DraftAnswer>('POST', '/api/v1/assistant/routine-draft', { text }),
   testRoutineDraft: (body: { trigger: RuleTrigger; condition?: RuleCondition | null; steps: RoutineStep[]; task_id?: string; note_id?: string; call_ai?: boolean; project_id?: string; workspace_id?: string }) =>
     request<RoutineTestResult>('POST', '/api/v1/rules/test', body),
+  /** A routine's address (routine-webhook-trigger D5): the URL only when it is made. */
+  routineHook: (id: string) => request<{ hook: RoutineHook | null }>('GET', `/api/v1/rules/${encodeURIComponent(id)}/hook`),
+  makeRoutineHook: (id: string) => request<{ hook: RoutineHook; url: string }>('POST', `/api/v1/rules/${encodeURIComponent(id)}/hook`),
+  removeRoutineHook: (id: string) => request<void>('DELETE', `/api/v1/rules/${encodeURIComponent(id)}/hook`),
   testRoutine: (id: string, body: { run_id: string; task_id?: string; note_id?: string; call_ai?: boolean }) =>
     request<RoutineTestResult>('POST', `/api/v1/rules/${encodeURIComponent(id)}/run`, { ...body, test: true }),
   routineRun: (id: string, runId: string) => request<RoutineRun>('GET', `/api/v1/rules/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}`),

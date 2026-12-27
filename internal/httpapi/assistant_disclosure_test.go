@@ -54,6 +54,10 @@ func TestDisclosureCoversEveryReadTool(t *testing.T) {
 		"list_stats": "", "stat_summary": "",
 		// Not offered in the app either (calendar-event-edits D8): the disclosure does not name event titles.
 		"list_calendar_events": "",
+		// What changed (mcp-activity-changes): task titles, the values edits set, who made them.
+		"list_activity": "task titles and descriptions",
+		// Not offered in the app (mcp-views D3).
+		"list_views": "",
 	}
 	reg := agenttools.New(nil, agenttools.Options{})
 	reads := 0
