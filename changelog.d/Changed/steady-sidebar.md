@@ -1,0 +1,1 @@
+- The sidebar stays the same on every screen: Notes, Habits, Activities, Stats, Goals and Measures keep your projects, labels and views. Today's habits and Active goals are no longer listed there, pinned notes sit in Favourites, and Today's note, Journal and Resurface are in the Notes page's menu. **Projects** now sits under Anytime.

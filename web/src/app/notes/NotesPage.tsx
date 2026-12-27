@@ -22,6 +22,7 @@ import { lazy } from '../../lib/lazy'
 import { encryptionSnapshot, onEncryptionChange } from '../../lib/e2ee'
 import { currentLanguage } from '../../lib/i18n/catalog'
 import { isFavourite, pinnedNoteIds, setFavourite } from '../../lib/favourites'
+import { logicalToday } from '../../lib/dates'
 import { useLabels, useMembershipMap, useProjects, useUserPrefsRow } from '../../lib/localData'
 import { useLinkedTargets, useLinkIndex } from '../../lib/noteLinks'
 import { useLiveTasks, NO_TASKS } from '../../lib/liveTasks'
@@ -584,7 +585,7 @@ export function NotesPage({ id, day, journal = false }: { id?: string; day?: str
   // The header's menu: Sort in List mode, the graph's display choices (D2) in Graph mode, which ignores the order.
   const templateItem = !desktop && <FromTemplateItem onOpen={fromTemplate.open} />
   const [shelf, toggleShelf] = shelfOf(tokens, changeTokens) // the shelf (notes-shelve D2): its count, no composer, no per-row word
-  const overflow = mode === 'list' ? <>{templateItem}{bulk.selectItem}<ShelfItem on={shelf} onToggle={toggleShelf} /><MenuSeparator /><NotesSortItems sort={sort} onSort={changeSort} /></> : streamMode ? <>{templateItem}{bulk.selectItem}<ShelfItem on={shelf} onToggle={toggleShelf} /></> : <>{templateItem}<GraphShowItems show={show} /></>
+  const overflow = mode === 'list' ? <>{templateItem}<NotesGoItems />{bulk.selectItem}<ShelfItem on={shelf} onToggle={toggleShelf} /><MenuSeparator /><NotesSortItems sort={sort} onSort={changeSort} /></> : streamMode ? <>{templateItem}<NotesGoItems />{bulk.selectItem}<ShelfItem on={shelf} onToggle={toggleShelf} /></> : <>{templateItem}<NotesGoItems /><GraphShowItems show={show} /></>
 
   return (
     <PageBody width="list" data-page="notes" flush={graphMode} className={graphMode ? 'page-fill flex flex-col' : undefined} data-notes-mode={mode} data-shelf={shelf || undefined}>
@@ -646,6 +647,17 @@ function useFromTemplate(projectOf: () => string | null | undefined) {
 function shelfOf(tokens: readonly NoteToken[], change: (next: NoteToken[]) => void): [boolean, () => void] {
   const on = tokens.some((x) => x.key === 'shelved')
   return [on, () => change(on ? tokens.filter((x) => x.key !== 'shelved') : [...tokens, { key: 'shelved' }])]
+}
+
+/** Today's note and Journal (with Daily notes on) and Resurface, first in the page menu: the sidebar no longer has a Notes group (steady-sidebar). */
+function NotesGoItems() {
+  const prefs = useUserPrefsRow()
+  return <>
+    {prefs?.daily_notes === true && <MenuItem label={t("Today's note")} icon="calendar-days" onSelect={() => navigate({ view: 'notes', day: logicalToday() })} data-notes-go="today" />}
+    {prefs?.daily_notes === true && <MenuItem label={t('Journal')} icon="book-open" onSelect={() => navigate({ view: 'notes', journal: true })} data-notes-go="journal" />}
+    <MenuItem label={t('Resurface')} icon="history" onSelect={() => navigate({ view: 'notes', resurface: true })} data-notes-go="resurface" />
+    <MenuSeparator />
+  </>
 }
 
 /** The shelf in the page menu (notes-shelve D2): the same `shelved` chip as typing it, so the shelf has a way in. */

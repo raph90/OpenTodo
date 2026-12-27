@@ -12,7 +12,6 @@ import { click, render, type, waitFor } from '../../ui/test-utils'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
 import GoalsScreen from './GoalsScreen'
-import { GoalsSidebar } from './GoalsSidebar'
 import { GoalTrackerStrip } from './GoalTrackers'
 
 const today = '2026-03-04'
@@ -120,13 +119,13 @@ it('keeps the chosen icon beside the title and leaves progress visible', async (
   localStorage.setItem('ot.goals.tab', 'goals')
   const id = await createGoal({ title: 'Work', icon: 'briefcase', pinned_to_today: true, start_date: today, target_date: null })
   const plain = await createGoal({ title: 'Home', start_date: today, target_date: null })
-  const r = await render(<><GoalsScreen /><GoalsSidebar route={{ view: 'goals' }} collapsed={false} /><GoalTrackerStrip scope="today" today={today} /><GoalPage id={id} /></>)
-  for (const selector of [`[data-goals-list] [data-goal-row="${id}"]`, `[data-space-goal="${id}"]`, '[data-goal-tracker]', '[data-goal-page]']) {
+  const r = await render(<><GoalsScreen /><GoalTrackerStrip scope="today" today={today} /><GoalPage id={id} /></>)
+  for (const selector of [`[data-goals-list] [data-goal-row="${id}"]`, '[data-goal-tracker]', '[data-goal-page]']) {
     await waitFor(() => !!q(`${selector} [data-icon="briefcase"]`), selector)
     expect(q(selector)?.textContent).toContain('Work')
     expect(q(selector)?.textContent).toContain('%')
   }
-  const home = q(`[data-space-goal="${plain}"]`)
+  const home = q(`[data-goals-list] [data-goal-row="${plain}"]`)
   expect(home?.textContent).toContain('Home')
   expect(home?.textContent).toContain('%')
   expect(home?.querySelector('svg')).toBeNull()

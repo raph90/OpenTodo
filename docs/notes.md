@@ -15,7 +15,7 @@ The **Notes** page lists your notes, such as a packing list, and your projects' 
 
 ## Notes in the sidebar
 
-Opening Notes shows your pinned notes and the five most recently changed notes. Your task lists stay within reach. Choose **Inbox** or **Today** to return to your tasks.
+The sidebar stays the same on the Notes page. A note you pin appears in **Favourites** with your pinned projects and views. The Notes page's **⋯** menu opens **Resurface**, and **Today's note** and **Journal** while daily notes are on.
 
 ## The list
 

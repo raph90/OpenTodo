@@ -481,20 +481,21 @@ describe('the card count under an emoji title (fork: habit-count-indent)', () =>
   })
 })
 
-describe('Go keys choose the sidebar space (habits-space 3.2)', () => {
-  it('Into habits: g then Shift+H opens Habits with the Habits space in the sidebar', async () => {
+describe('Go keys (habits-space 3.2)', () => {
+  it('Into habits: g then Shift+H opens Habits, Habits current in the sidebar (steady-sidebar)', async () => {
     window.matchMedia = ((media: string) => ({ matches: media.includes('min-width') || media.includes('pointer: fine'), media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true })) as typeof window.matchMedia
     const read = await habit('Read', 'every day', '2026-11-11', { evening: true })
     await setHabitsOn(true)
     navigate({ view: 'today' })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
     const segment = (id: string) => document.querySelector(`[data-destination="${id}"]`)
-    await waitFor(() => segment('today')?.getAttribute('aria-current') === 'page', 'the Tasks space')
+    await waitFor(() => segment('today')?.getAttribute('aria-current') === 'page', 'Today current')
     ;(document.activeElement as HTMLElement | null)?.blur()
     await key(document, 'g')
     await key(document, 'H', { shiftKey: true })
     await waitFor(() => location.pathname === '/habits', 'Habits open')
-    await waitFor(() => segment('habits')?.getAttribute('aria-current') === 'page' && !!document.querySelector(`[data-space-habit="${read}"]`), 'the Habits space')
+    await waitFor(() => segment('habits')?.getAttribute('aria-current') === 'page', 'Habits current')
+    expect(document.querySelector(`[data-space-habit="${read}"]`)).toBeNull()
     await r.unmount()
   })
 })

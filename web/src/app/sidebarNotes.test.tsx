@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
-// Pinned notes in the sidebar (OpenSpec change notes-home, task 1.3; notes-space:
-// app-shell "Sidebar spaces" and "Favourites group", scenario "Pinned note"): in the
-// Notes space's Pinned group, not in the Tasks space's Favourites; renamed after sync,
-// reordered among the pinned notes and unpinned from the menu, gone while in the Trash.
+// Pinned notes in the sidebar (OpenSpec change steady-sidebar, app-shell "Favourites group"):
+// in the Favourites group with the other pins, on every screen; renamed after sync, reordered
+// among the pins and unpinned from the menu, gone while in the Trash.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
@@ -27,29 +26,31 @@ beforeEach(async () => {
 })
 afterEach(() => { vi.unstubAllGlobals(); resetSidebarLayout() })
 
-const pinnedRows = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('[data-testid="sidebar-notes-pinned"] [data-space-note]')].map((b) => b.textContent ?? '')
+const favRows = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('[data-favourite-row]')].map((b) => b.getAttribute('data-favourite-row') ?? '')
 const menuItem = (label: string) => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((el) => el.textContent?.includes(label))!
 
-describe('pinned notes in the Notes space (notes-space D1, D4)', () => {
-  it('Pinned note: the title, renamed after sync, opening the note; not in the Tasks space Favourites', async () => {
+describe('pinned notes in Favourites (steady-sidebar)', () => {
+  it('Pinned note: in Favourites on a task screen and on Notes, renamed after sync, opening the note', async () => {
     const p = await createProject({ name: 'Home' })
     const wifi = await createNote({ title: 'Wi-Fi' })
     await pin('project', p)
     await pin('note', wifi)
-    const tasks = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
-    await waitFor(() => !!tasks.container.querySelector('[data-favourite-row]'), 'the Favourites group')
-    expect(tasks.container.querySelector(`[data-favourite-row="note:${wifi}"]`)).toBeNull()
-    await tasks.unmount()
-    const r = await render(<Sidebar route={{ view: 'notes' }} user={user} />)
-    await waitFor(() => pinnedRows(r.container).join('|') === 'Wi-Fi', 'the pinned note')
+    for (const route of [{ view: 'inbox' }, { view: 'notes' }] as const) {
+      const r = await render(<Sidebar route={route} user={user} />)
+      await waitFor(() => favRows(r.container).join('|') === `project:${p}|note:${wifi}`, `the pins on ${route.view}`)
+      await r.unmount()
+    }
+    const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
+    const row = () => r.container.querySelector<HTMLElement>(`[data-favourite-row="note:${wifi}"]`)
+    await waitFor(() => !!row()?.textContent?.includes('Wi-Fi'), 'the note')
     await applyOps([{ id: 'r1', entity: 'note', entityId: wifi, field: 'title', value: 'Home Wi-Fi', ts: Date.now() + 10_000, device: '~phone' } as unknown as Op])
-    await waitFor(() => pinnedRows(r.container).includes('Home Wi-Fi'), 'the rename')
-    await click(r.container.querySelector(`[data-space-note="${wifi}"]`)!)
+    await waitFor(() => !!row()?.textContent?.includes('Home Wi-Fi'), 'the rename')
+    await click(row()!.querySelector('button') ?? row()!)
     expect(location.pathname).toBe(`/notes/${wifi}`)
     await r.unmount()
   })
 
-  it('reorders among the pinned notes and unpins from its menu; a note in the Trash is not shown', async () => {
+  it('reorders among the pins and unpins from its menu; a note in the Trash is not shown', async () => {
     const p = await createProject({ name: 'Home' })
     const wifi = await createNote({ title: 'Wi-Fi' })
     const pack = await createNote({ title: 'Packing' })
@@ -60,15 +61,15 @@ describe('pinned notes in the Notes space (notes-space D1, D4)', () => {
     await pin('note', old)
     await trashNote(old)
     const r = await render(<Sidebar route={{ view: 'notes' }} user={user} />)
-    await waitFor(() => pinnedRows(r.container).join('|') === 'Packing|Wi-Fi', 'the live pinned notes')
+    await waitFor(() => favRows(r.container).join('|') === `note:${pack}|project:${p}|note:${wifi}`, 'the live pins')
     await click(r.container.querySelector('button[aria-label="Menu for note Wi-Fi"]')!)
     await waitFor(() => !!menuItem('Move up'), 'the menu')
     await click(menuItem('Move up'))
-    await waitFor(() => pinnedRows(r.container).join('|') === 'Wi-Fi|Packing', 'moved up past the project')
+    await waitFor(() => favRows(r.container).join('|') === `note:${pack}|note:${wifi}|project:${p}`, 'moved up past the project')
     await click(r.container.querySelector('button[aria-label="Menu for note Wi-Fi"]')!)
     await waitFor(() => !!menuItem('Unpin from sidebar'), 'the menu')
     await click(menuItem('Unpin from sidebar'))
-    await waitFor(() => pinnedRows(r.container).join('|') === 'Packing', 'unpinned')
+    await waitFor(() => favRows(r.container).join('|') === `note:${pack}|project:${p}`, 'unpinned')
     expect(isFavourite(await db.userPrefs.get('me'), 'note', wifi)).toBe(false)
     // The trashed note's entry stays, so a restore brings it back.
     expect((await db.userPrefs.get('me'))!.favourites).toContain(`note:${old}`)

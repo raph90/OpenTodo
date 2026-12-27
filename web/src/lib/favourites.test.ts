@@ -164,7 +164,7 @@ describe('pinned notes', () => {
     expect(await shownWithNotes()).toEqual([])
   })
 
-  it('moves a note among the pinned notes, past other kinds (notes-space D4)', async () => {
+  it('moves a note one place among every pin, whatever their kind (steady-sidebar)', async () => {
     const p = await createProject({ name: 'Home' })
     const n = await createNote({ title: 'Wi-Fi' })
     const m = await createNote({ title: 'Packing' })
@@ -172,10 +172,9 @@ describe('pinned notes', () => {
     await pin('project', p)
     await pin('note', m)
     await moveFavourite('note', m, -1)
-    expect((await prefs())!.favourites).toBe(`note:${m},project:${p},note:${n}`)
-    // A project moves among the Favourites group, which holds no notes.
+    expect((await prefs())!.favourites).toBe(`note:${n},note:${m},project:${p}`)
     await moveFavourite('project', p, -1)
-    expect((await prefs())!.favourites).toBe(`note:${m},project:${p},note:${n}`)
+    expect((await prefs())!.favourites).toBe(`note:${n},project:${p},note:${m}`)
   })
 
   it('a 1.0 device ignores a pinned note and keeps it when it pins, moves and unpins', async () => {

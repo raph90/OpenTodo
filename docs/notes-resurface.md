@@ -15,7 +15,7 @@ Notes are easy to write and easy to forget. **Resurface** brings a few of them b
 
 ## Open Resurface
 
-Select **Resurface** in the Notes space of the sidebar, press <kbd>g</kbd> <kbd>b</kbd>, or find it in the palette. The row shows a dot while notes are waiting today. The header counts where you are ("2 of 5").
+Choose **Resurface** in the Notes page's **⋯** menu, press <kbd>g</kbd> <kbd>b</kbd>, or find it in the palette. The header counts where you are ("2 of 5").
 
 ## Decide on each note
 
