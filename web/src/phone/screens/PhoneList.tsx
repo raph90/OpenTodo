@@ -35,7 +35,7 @@ import { UrgencyContext } from '../../app/useUrgency'
 import { t } from '../../lib/i18n'
 import { TodayPlanSlot } from '../../app/task-list/TodayPlan'
 import { PhoneChrome } from '../PhoneChrome'
-import { doneToday, glanceOf, TodayGlance } from '../components/TodayGlance'
+import { glanceOf, TodayGlance } from '../components/TodayGlance'
 import { BarProgressContext } from '../chrome'
 import { useDayClosed } from '../dayClosed'
 import { WeekStrip } from '../components/WeekStrip'
@@ -96,10 +96,9 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
   const isToday = route.view === 'today'
   const late = (() => { const e = groups.find((g) => g.key === 'earlier'); return e ? e.count ?? e.rows.length : 0 })()
   // The day's numbers for the tiles' ring in the bar (phone-delight D1, D9); the time does not change them. Hidden tiles take the ring with them (phone-today-tiles-option D1).
-  const day = useMemo(() => isToday && m.tilesShown ? glanceOf(s.listedTasks, m.allTasks, late, today, 0) : null, [isToday, m.tilesShown, s.listedTasks, m.allTasks, late, today])
-  const doneNow = useMemo(() => isToday ? doneToday(m.allTasks, today) : 0, [isToday, m.allTasks, today])
+  const day = useMemo(() => isToday && m.tilesShown ? glanceOf(s.listedTasks, m.doneTodayCount, late, today, 0) : null, [isToday, m.tilesShown, s.listedTasks, m.doneTodayCount, late, today])
   const openNow = isToday ? s.listedTasks.filter((x) => !x.completed_at).length : 0
-  useDayClosed(isToday && s.ready, openNow, doneNow)
+  useDayClosed(isToday && s.ready, openNow, m.doneTodayCount)
 
   const missing = route.view === 'project' && m.projects.length > 0 && !currentProject ? 'project' as const
     : route.view === 'label' && m.labels.length > 0 && (!currentLabel || currentLabel.deleted_at) ? 'label' as const
@@ -127,7 +126,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
             <ListHeader route={route} title={s.title} label={currentLabel} meta={s.meta} subtitle={s.methodSubtitle} briefing={isToday ? withoutLate(s.briefing) : s.briefing} briefBriefing actions={null} phone={phoneActions} agenda={agenda.toggle} upcomingEvents={upcomingCal.toggle} />
           )}
 
-          {route.view === 'today' && m.tilesShown && <TodayGlance listed={s.listedTasks} all={m.allTasks} late={late} today={today} entries={s.dayEntries}
+          {route.view === 'today' && m.tilesShown && <TodayGlance listed={s.listedTasks} done={m.doneTodayCount} late={late} today={today} entries={s.dayEntries}
             onLate={() => s.listRoot.current?.querySelector('[data-group="earlier"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             onDone={!groups.some((g) => g.key === 'done') ? undefined : () => {
               // Open the Done today group, folded by default, then bring it into view (phone-calm D6).

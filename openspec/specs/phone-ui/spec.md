@@ -230,3 +230,10 @@ On a phone the Habits page SHALL keep the round add button beside the tab bar, a
 #### Scenario: Add from Habits
 - **WHEN** the person opens Habits on a phone and taps the round add button
 - **THEN** the New habit form opens, and the page header shows no **+**
+
+### Requirement: Done today progress matches completed task rows
+The phone Today progress tile and header ring, including the native Today view, SHALL count completions eligible for the Done today task group on the configured logical day. The count SHALL be independent of whether the group is visible or open.
+
+#### Scenario: Two tasks and two habits completed
+- **WHEN** two tasks are completed and two habits are checked in during the logical day with Habits enabled and no open tasks due today
+- **THEN** the tile reads 2/2 and the habit check-ins appear in habit progress

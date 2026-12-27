@@ -10,7 +10,6 @@
 import { type ReactNode, useId, useMemo } from 'react'
 import { useDateTimeFormat } from '../../app/DateTimePrefsProvider'
 import { formatMinutes } from '../../lib/duration'
-import { dayOf } from '../../lib/feed'
 import { t } from '../../lib/i18n'
 import { useMinuteNow } from '../../lib/timeEntries'
 import type { DayEntry } from '../../lib/dayTimeline'
@@ -23,14 +22,8 @@ const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHou
 
 const NO_ENTRIES: readonly DayEntry[] = []
 
-/** The tasks completed today, a skipped occurrence not counted. */
-export function doneToday(all: readonly Task[], today: string): number {
-  return all.filter((x) => x.completed_at && !x.skipped && dayOf(x.completed_at) === today).length
-}
-
-/** What the tiles show: from the tasks Today lists, every task (for those completed today) and the earlier count. */
-export function glanceOf(listed: readonly Task[], all: readonly Task[], late: number, today: string, now: number) {
-  const done = doneToday(all, today)
+/** The day's open tasks and the completed task count from the Today list. */
+export function glanceOf(listed: readonly Task[], done: number, late: number, today: string, now: number) {
   const open = listed.filter((x) => !x.completed_at)
   const at = hhmm(now)
   // The next task at a time still ahead; when none is, the first of the day's in the list's order.
@@ -84,8 +77,8 @@ function DoneCard({ onClick, className, children }: { onClick?: () => void; clas
     : <div data-glance="done" className={className}>{children}</div>
 }
 
-export function TodayGlance({ listed, all, late, today, onLate, onDone, at, entries = NO_ENTRIES }: {
-  listed: readonly Task[]; all: readonly Task[]; late: number; today: string; onLate: () => void
+export function TodayGlance({ listed, done, late, today, onLate, onDone, at, entries = NO_ENTRIES }: {
+  listed: readonly Task[]; done: number; late: number; today: string; onLate: () => void
   /** Today's timed habits and events (fork: today-timeline), which Up next may name. */
   entries?: readonly DayEntry[]
   /** Opens the Done today group (phone-calm D6); the card is a button while something was done. */
@@ -97,7 +90,7 @@ export function TodayGlance({ listed, all, late, today, onLate, onDone, at, entr
   // The time in the person's 12- or 24-hour format, as every other list shows it (GitHub issue #2425).
   const { formatTime } = useDateTimeFormat()
   const now = at ?? clock
-  const g = useMemo(() => glanceOf(listed, all, late, today, now), [listed, all, late, today, now])
+  const g = useMemo(() => glanceOf(listed, done, late, today, now), [listed, done, late, today, now])
   const next = useUpNext(listed, entries, today, now)
   if (!g.total && !g.late) return null
   const time = next?.time

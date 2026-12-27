@@ -21,6 +21,8 @@ export interface ClosedList {
   /** Waiting ids, for row menus. */
   waitingIds: ReadonlySet<string>
   review: Review | null | undefined
+  /** The completion index, including when the group is hidden. */
+  completedToday: Task[]
   /** Tasks completed during the logical today, newest first; null while the group is hidden. */
   doneToday: Task[] | null
 }
@@ -36,6 +38,7 @@ const doneOn = (x: Task, today: string, dayStart: number) => x.completed_at !== 
 // completedOn's order with the id last (a stable sort of the snapshot, which is in id order).
 const newestDone = (a: Task, b: Task) => (b.completed_at ?? 0) - (a.completed_at ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
+const NO_COMPLETIONS: Task[] = []
 const NONE: SlotFill = { limit: 0, slots: [], waiting: [], chosen: 0 }
 
 /**
@@ -57,8 +60,9 @@ export function useClosedList(on: boolean, todayTasks: readonly Task[], allTasks
     (tasks, today) => completedOn(tasks, today),
     (prev, changes, _tasks, today, dayStart) => patchOrdered(prev, changes, (x) => doneOn(x, today, dayStart), newestDone),
   )).current
-  const doneToday = shown ? doneOf.get(allTasks, today, currentDayStart()) : null
-  const list = useMemo(() => ({ fill, taken, waitingIds, review, doneToday }), [fill, taken, waitingIds, review, doneToday])
+  const completedToday = on ? doneOf.get(allTasks, today, currentDayStart()) : NO_COMPLETIONS
+  const doneToday = shown ? completedToday : null
+  const list = useMemo(() => ({ fill, taken, waitingIds, review, completedToday, doneToday }), [fill, taken, waitingIds, review, completedToday, doneToday])
   // The row action, the Actions menu and the palette read Today's slots from here (slotActions).
   useEffect(() => {
     if (!on || !fill.limit) return

@@ -93,7 +93,7 @@ export function useTodayView(now: number): LiveToday {
     reorderable: (g: ListGroup) => g.key !== 'done' && (byProject ? isTodayProjectGroup(g) : !!g.daySlot),
     // Another part of the day, or another project's group (native-list-move); Earlier, Blocked and the rest keep their rows.
     across: (g: ListGroup) => has('list-move') && g.key !== 'done' && (byProject ? isTodayProjectGroup(g) && canEditTasks(roleOf(g.project ?? null, memberships)) : g.daySlot?.part !== undefined),
-    glance: m.tilesShown ? glanceOf(listed, m.allTasks, late, today, now) : null, now,
+    glance: m.tilesShown ? glanceOf(listed, m.doneTodayCount, late, today, now) : null, now,
     formatTime: m.dt.formatTime,
     briefing: withoutLate(briefing ?? null),
     events,
