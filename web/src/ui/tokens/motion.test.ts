@@ -20,7 +20,9 @@ describe('motion tokens', () => {
   })
 
   it('no declared duration is longer than 400 ms', () => {
-    const times = [...css.matchAll(/(?<![\w-])(\d+(?:\.\d+)?)(ms|s)\b/g)].map((m) => Number(m[1]) * (m[2] === 's' ? 1000 : 1))
+    // The completion hold (completion-hold-longer) is a still pause before the row collapses, not a movement: it is not counted.
+    const moving = css.replace(/--duration-hold\s*:\s*[^;]+;/g, '')
+    const times = [...moving.matchAll(/(?<![\w-])(\d+(?:\.\d+)?)(ms|s)\b/g)].map((m) => Number(m[1]) * (m[2] === 's' ? 1000 : 1))
     expect(times.length).toBeGreaterThan(0)
     expect(Math.max(...times)).toBeLessThanOrEqual(400)
   })

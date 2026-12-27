@@ -5,13 +5,13 @@
 // change; at most 8, shown grouped as Notes, Tasks, Projects. In a note of a shared
 // project only that project's items are offered (owner decision 1). Lazy chunk only.
 import { normalizeText } from './noteSearch'
-import type { LinkKind } from './noteLinkGrammar'
-import type { Note, Project, Task } from './types'
+import type { TargetKind } from './noteLinkGrammar'
+import type { Goal, Measure, Note, Project, Stat, Task } from './types'
 
 export const MAX_LINK_ROWS = 8
 
 export interface LinkCandidate {
-  kind: LinkKind
+  kind: TargetKind
   id: string
   title: string
   /** A faint second line: the project, or for a subtask its parent. */
@@ -33,6 +33,11 @@ export interface LinkPickerInput {
   /** The note being edited (`<kind>:<id>`), never offered. */
   self: string
   untitled: string
+  /** Goals, stats and measures (note-links-goals), offered while `goals` is on. */
+  plans?: { goals: readonly Goal[]; stats: readonly Stat[]; measures: readonly Measure[] } | null
+  goals?: boolean
+  /** Habits on: an activity is offered as an activity, not as a task. */
+  activities?: boolean
 }
 
 const normal = new WeakMap<object, string>()
@@ -48,7 +53,7 @@ function updated(row: { _clock?: Record<string, { ts: number }>; created_at?: nu
   return best
 }
 
-const ORDER: Record<LinkKind, number> = { note: 0, task: 1, project: 2 }
+const ORDER: Record<TargetKind, number> = { note: 0, task: 1, project: 2, goal: 3, stat: 4, measure: 5, activity: 6 }
 
 /** The rows for a query, already grouped (notes, tasks, projects), at most MAX_LINK_ROWS. */
 export function linkCandidates(query: string, input: LinkPickerInput): LinkCandidate[] {
@@ -57,7 +62,7 @@ export function linkCandidates(query: string, input: LinkPickerInput): LinkCandi
   const projectName = new Map(input.projects.map((p) => [p.id, p.name]))
   const taskTitle = new Map<string, string>()
   const scored: { c: LinkCandidate; tier: number; at: number }[] = []
-  const consider = (kind: LinkKind, row: object & { _clock?: Record<string, { ts: number }>; created_at?: number }, id: string, title: string, secondary: string | null, done: boolean) => {
+  const consider = (kind: TargetKind, row: object & { _clock?: Record<string, { ts: number }>; created_at?: number }, id: string, title: string, secondary: string | null, done: boolean) => {
     if (`${kind}:${id}` === input.self) return
     const n = norm(row, title)
     if (!words.every((w) => n.includes(w))) return
@@ -73,11 +78,22 @@ export function linkCandidates(query: string, input: LinkPickerInput): LinkCandi
   for (const t of input.tasks) {
     if (t.deleted_at || !inScope(t.project_id) || !t.title.trim()) continue
     const parent = t.parent_id ? taskTitle.get(t.parent_id) : undefined
+    if (input.activities && t.habit_activity) {
+      if (input.scope === null) consider('activity', t, t.id, t.title, null, false)
+      continue
+    }
     consider('task', t, t.id, t.title, parent ?? (t.project_id ? projectName.get(t.project_id) ?? null : null), !!t.completed_at)
   }
   for (const p of input.projects) {
     if (p.deleted_at || (input.scope !== null && p.id !== input.scope)) continue
     consider('project', p, p.id, p.name, null, !!p.archived)
+  }
+  // Personal planning rows, never in a shared project's note (note-links-goals D3).
+  if (input.goals && input.plans && input.scope === null) {
+    const { goals, stats, measures } = input.plans
+    for (const [kind, rows] of [['goal', goals], ['stat', stats], ['measure', measures]] as const) {
+      for (const row of rows) if (!row.deleted_at && row.title.trim()) consider(kind, row, row.id, row.title, null, false)
+    }
   }
   scored.sort((a, b) => a.tier - b.tier || Number(a.c.done) - Number(b.c.done) || b.at - a.at || (a.c.id < b.c.id ? -1 : 1))
   return scored.slice(0, MAX_LINK_ROWS).map((s) => s.c).sort((a, b) => ORDER[a.kind] - ORDER[b.kind])

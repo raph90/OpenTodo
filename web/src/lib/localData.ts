@@ -780,3 +780,8 @@ export function setNoteFolded(entity: FoldingNote, id: string, folded: boolean):
   return setMeta(noteFoldKey(entity, id), folded)
 }
 
+
+/** The goals, stats and measures the `[[` picker offers (note-links-goals), or null while `on` is false or loading. */
+export function usePlanLinkRows(on: boolean): { goals: Goal[]; stats: Stat[]; measures: Measure[] } | null {
+  return useLiveQuery(async () => on ? { goals: await db.goals.toArray(), stats: await db.stats.toArray(), measures: await db.measures.toArray() } : null, [on]) ?? null
+}

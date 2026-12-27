@@ -1,0 +1,1 @@
+- Type `[[` in a note to link to a goal, stat, measure or activity, as to a note, task or project.

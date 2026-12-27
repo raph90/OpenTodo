@@ -15,9 +15,14 @@ const (
 	KindNote    = "note"
 	KindTask    = "task"
 	KindProject = "project"
+	// note-links-goals: a goal, a stat, a measure, an activity (its task id).
+	KindGoal     = "goal"
+	KindStat     = "stat"
+	KindMeasure  = "measure"
+	KindActivity = "activity"
 )
 
-var kinds = []string{KindNote, KindTask, KindProject}
+var kinds = []string{KindNote, KindTask, KindProject, KindGoal, KindStat, KindMeasure, KindActivity}
 
 // Link is one internal link: its target and its text as stored.
 type Link struct {

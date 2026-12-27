@@ -2,19 +2,24 @@
 // item's icon and title, then a faint second line (its project, or a subtask's
 // parent); a done task or an archived project reads muted. A habit, while Habits is
 // on, shows the habit mark and its kept measure instead (habit-notes D4). Lazy chunk only.
-import type { LinkKind } from '../lib/noteLinkGrammar'
+import type { TargetKind } from '../lib/noteLinkGrammar'
 import type { LinkCandidate } from '../lib/linkPicker'
 import { t } from '../lib/i18n'
 import { Icon, type IconName } from '../ui'
 
-export const LINK_ICON: Record<LinkKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder' }
+export const LINK_ICON: Record<TargetKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder', goal: 'flag', stat: 'chart-column', measure: 'trending-up', activity: 'activity' }
 /** The habit mark (habit-notes D4): a link to a habit while Habits is on, in the picker and in rendered links. */
 export const HABIT_ICON: IconName = 'leaf'
 /** Show connections (notes-graph D3), wherever it is offered. */
 export const CONNECTIONS_ICON: IconName = 'waypoints'
 
-export function linkGroupLabel(kind: LinkKind): string {
-  return kind === 'note' ? t('Notes') : kind === 'task' ? t('Tasks') : t('Projects')
+const GROUP_LABEL: Record<TargetKind, () => string> = {
+  note: () => t('Notes'), task: () => t('Tasks'), project: () => t('Projects'),
+  goal: () => t('Goals'), stat: () => t('Stats'), measure: () => t('Measures'), activity: () => t('Activities'),
+}
+
+export function linkGroupLabel(kind: TargetKind): string {
+  return GROUP_LABEL[kind]()
 }
 
 export function LinkOption({ c }: { c: LinkCandidate }) {

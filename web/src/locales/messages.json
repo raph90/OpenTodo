@@ -1098,6 +1098,7 @@
   ],
   "Activities": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/LinkOption.tsx",
     "web/src/app/Sidebar.tsx",
     "web/src/app/calendar/planSource.ts",
     "web/src/app/goals/GoalForm.tsx",
@@ -8960,6 +8961,7 @@
   ],
   "Goals": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/LinkOption.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/goalsTabs.ts"
@@ -11843,6 +11845,7 @@
   ],
   "Measures": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/LinkOption.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/MeasurePage.tsx",
@@ -20417,6 +20420,7 @@
   ],
   "Stats": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/LinkOption.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/StatPage.tsx",
@@ -24722,7 +24726,9 @@
     "web/src/lib/facets.ts",
     "web/src/lib/listGroups.ts",
     "web/src/lib/localData.ts",
+    "web/src/lib/noteLinks.ts",
     "web/src/lib/pickerSources.ts",
+    "web/src/lib/refTarget.ts",
     "web/src/lib/scheduleActivity.ts",
     "web/src/lib/subtasks.ts",
     "web/src/lib/trash.ts",
