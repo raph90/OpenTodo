@@ -200,6 +200,17 @@ describe('timeline', () => {
     await r.unmount()
   })
 
+  it('a one-day bar in Year leaves a middle to grab between its two 6 px resize handles (timeline-scales)', async () => {
+    const p = await timeline()
+    const id = await createTask({ title: 'Call', project_id: p, due: { date: '2026-11-10' } })
+    const r = await render(<TaskListView route={{ view: 'project', id: p }} />)
+    await waitFor(() => r.container.querySelector(`[data-bar="${id}"]`) !== null)
+    await chooseZoom(r.container, 'year')
+    await waitFor(() => parseFloat(r.container.querySelector<HTMLElement>(`[data-bar="${id}"]`)!.style.width) < 30, 'the Year scale')
+    expect(parseFloat(r.container.querySelector<HTMLElement>(`[data-bar="${id}"]`)!.style.width)).toBeGreaterThanOrEqual(2 * 6 + 8)
+    await r.unmount()
+  })
+
   it('in Months an edge snaps to the nearest week start, with a dotted line and the date while it is dragged (timeline-scales)', async () => {
     const p = await timeline()
     const id = await createTask({ title: 'Pack', project_id: p, start: '2026-11-03', due: { date: '2026-11-10' } })

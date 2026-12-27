@@ -27,7 +27,8 @@ import { setTimelineZoom, useTimelineZoom } from './timelineZoom'
 // The axis, the group bars and the lane a bar sits in keep this height everywhere.
 const ROW_PX = 36
 /** A bar stays this wide at the coarse scales, so a one-day task can still be seen and grabbed. */
-const MIN_BAR_PX = 12
+// Wide enough to leave a grabbable middle between the two 6 px resize handles (timeline-scales).
+const MIN_BAR_PX = 20
 /** The names beside the grid: 40% of the window, at most 256 px. Below 768 px they sit above their bars instead. */
 const NAMES = 'min(40vw, 16rem)'
 

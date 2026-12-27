@@ -206,8 +206,11 @@ export async function movePlanned(taskId: string, date: string, opts: { now?: nu
     const series = await db.tasks.get(task.series_id)
     if (!series || series.deleted_at) return null
     const next = await checkInChanges(series, task.plan_goal_id, date, now, today)
-    // The new day's check-in keeps every goal the old one was planned for (goal-plan-goals).
-    const goals = { plan_goal_id: task.plan_goal_id, plan_goal_ids: task.plan_goal_ids ?? [] }
+    // The new day's check-in keeps every goal the old one was planned for, and the goals the
+    // new day was already planned for stay (goal-plan-goals).
+    const there = await db.tasks.get(next.id)
+    const union = [...new Set([...(there && !there.deleted_at ? planGoals(there) : []), ...planGoals(task)])]
+    const goals = { plan_goal_id: union[0], plan_goal_ids: union.slice(1) }
     const changes = [...(await unplanChanges(task, now)), ...next.changes.map((c) => ({ ...c, patch: { ...c.patch, ...goals } }))]
     return { id: next.id, entry: await commit(changes, label), label }
   }

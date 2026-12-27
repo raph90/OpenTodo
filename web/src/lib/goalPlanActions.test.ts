@@ -216,3 +216,11 @@ it('an activity planned on a day for a second goal is the same task on both plan
   expect(planned).toHaveLength(1)
   expect(planGoals(planned[0])).toEqual(['a', 'b'])
 })
+
+it("a check-in moved onto a day already planned for another goal keeps that day's goals (goal-plan-goals)", async () => {
+  const a = (await planOnDays('fit', { kind: 'habit', id: gym }, [wednesday], opts))!
+  const b = (await planOnDays('calm', { kind: 'habit', id: gym }, [thursday], opts))!
+  const moved = (await movePlanned(a.id, thursday, { today }))!
+  expect(moved.id).toBe(b.id)
+  expect(planGoals((await db.tasks.get(b.id))!).sort()).toEqual(['calm', 'fit'])
+})
