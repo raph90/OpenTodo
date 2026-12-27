@@ -10,13 +10,13 @@ import (
 // TestCheck runs the rule's shared cases (docs/contracts.md), which the web
 // app's projectDates.test.ts reads too.
 func TestCheck(t *testing.T) {
-	type dates struct{ Start, Deadline string }
+	type dates struct{ Start, Deadline, Sector string }
 	var fx struct {
 		Cases []struct {
 			Name     string
 			Own      dates
 			Parent   *dates
-			Children []struct{ Name, Start, Deadline string }
+			Children []struct{ Name, Start, Deadline, Sector string }
 			Want     string
 		}
 	}
@@ -30,13 +30,13 @@ func TestCheck(t *testing.T) {
 	for _, c := range fx.Cases {
 		var parent *Child
 		if c.Parent != nil {
-			parent = &Child{Dates: Dates{c.Parent.Start, c.Parent.Deadline}}
+			parent = &Child{Dates: Dates{c.Parent.Start, c.Parent.Deadline, c.Parent.Sector}}
 		}
 		var kids []Child
 		for _, k := range c.Children {
-			kids = append(kids, Child{Name: k.Name, Dates: Dates{k.Start, k.Deadline}})
+			kids = append(kids, Child{Name: k.Name, Dates: Dates{k.Start, k.Deadline, k.Sector}})
 		}
-		got := Check(Dates{c.Own.Start, c.Own.Deadline}, parent, kids)
+		got := Check(Dates{c.Own.Start, c.Own.Deadline, c.Own.Sector}, parent, kids)
 		kind := ""
 		switch {
 		case strings.Contains(got, "on or before"):

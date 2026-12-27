@@ -770,7 +770,8 @@ resettable('undo', () => {
   chain = Promise.resolve()
 })
 
-const DATE_FIELDS = ['start_date', 'deadline']
+// A project's placing fields (project-dates, project-sectors): an undo or redo of them is checked against the rule.
+const DATE_FIELDS = ['start_date', 'deadline', 'sector']
 
 /**
  * keepDatesRule against the graph the batch will leave, again until nothing more is refused: a refused
@@ -808,7 +809,7 @@ async function keepDatesRule(batch: Change[], back: NonNullable<AssistantUndo['r
     const checked = DATE_FIELDS.some((f) => f in c.patch) || (moves && ('parent_id' in c.patch || c.patch.deleted_at === null))
     if (c.entity !== 'project' || !checked || (!moves && 'parent_id' in c.patch)) { kept.push(c); continue }
     const row = await db.projects.get(c.entityId)
-    const dates = datesOf({ ...row, ...c.patch } as { start_date?: string | null; deadline?: string | null })
+    const dates = datesOf({ ...row, ...c.patch } as { start_date?: string | null; deadline?: string | null; sector?: string })
     if (!row || !(await problem(c.entityId, dates))) { kept.push(c); continue }
     skipped.push(row.name)
     for (const b of back) if (b.entity === 'project' && b.entityId === c.entityId) b.patch = Object.fromEntries(Object.entries(b.patch).filter(([f]) => !fields.includes(f)))

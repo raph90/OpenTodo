@@ -253,6 +253,7 @@
       "parent_id",
       "position",
       "reusable",
+      "sector",
       "start_date",
       "status",
       "workspace_id"

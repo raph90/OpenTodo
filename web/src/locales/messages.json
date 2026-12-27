@@ -10898,6 +10898,15 @@
   "Later days": [
     "web/src/app/views/DisplayOptionsBody.tsx"
   ],
+  "Later months": [
+    "web/src/app/ProjectDatesDialog.tsx"
+  ],
+  "Later quarters": [
+    "web/src/app/ProjectDatesDialog.tsx"
+  ],
+  "Later weeks": [
+    "web/src/app/ProjectDatesDialog.tsx"
+  ],
   "Later|method": [
     "web/src/lib/method/vocabulary.json"
   ],
@@ -13714,6 +13723,7 @@
   ],
   "None": [
     "web/src/app/DefaultRemindersSettings.tsx",
+    "web/src/app/ProjectDatesDialog.tsx",
     "web/src/app/ProjectPickerField.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
     "web/src/app/goals/GoalForm.tsx",
@@ -16065,6 +16075,9 @@
   ],
   "Planned estimates against a {minutes} day": [
     "web/src/app/calendar/CapacityLine.tsx"
+  ],
+  "Planned for": [
+    "web/src/app/ProjectDatesDialog.tsx"
   ],
   "Planned {title}": [
     "web/src/lib/goalPlanActions.ts"
@@ -22359,9 +22372,6 @@
   ],
   "The theme was made with a newer version of OpenTodo.": [
     "web/src/lib/theme/files.ts"
-  ],
-  "The three destinations at the bottom of a phone screen. This device only.": [
-    "web/src/lib/settingsCopy.ts"
   ],
   "The time entry could not be started; this session is not being tracked. ({detail})": [
     "web/src/app/ToastActionHost.tsx"

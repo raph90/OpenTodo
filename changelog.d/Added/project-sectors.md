@@ -1,0 +1,1 @@
+- A project can be planned for a week, month or quarter in **Dates…** (with Time sectors on). A sub-project's period sits inside its parent's dates or period, and the roadmap draws it across that period until it has dates.

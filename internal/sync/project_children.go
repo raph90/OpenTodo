@@ -63,7 +63,7 @@ func (s *Service) ProjectDates(ctx context.Context, id string) (Entity, error) {
 }
 
 // projectDateRows reads the live projects matching where, one record per
-// scope (fields never mix across scopes): dates, parent and tombstone only.
+// scope (fields never mix across scopes): dates, sector, parent and tombstone only.
 func (s *Service) projectDateRows(ctx context.Context, userID, where string, arg any) ([]ProjectRow, error) {
 	var mine []string
 	if userID != "" {
@@ -74,7 +74,7 @@ func (s *Service) projectDateRows(ctx context.Context, userID, where string, arg
 		mine = acc.scopes()
 	}
 	rows, err := s.reader().QueryContext(ctx, `SELECT scope_id, entity_id, field, value FROM scope_fields
-		WHERE entity = 'project' AND field IN ('start_date', 'deadline', 'deleted_at', 'parent_id') AND `+where+` ORDER BY scope_id`, arg)
+		WHERE entity = 'project' AND field IN ('start_date', 'deadline', 'sector', 'deleted_at', 'parent_id') AND `+where+` ORDER BY scope_id`, arg)
 	if err != nil {
 		return nil, err
 	}

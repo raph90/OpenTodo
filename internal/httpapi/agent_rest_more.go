@@ -14,7 +14,7 @@ import (
 // or a malformed request (400 invalid_input).
 
 // agentPatchProjectCalls maps a project PATCH: name, color, icon, parent_id,
-// start_date, deadline and description go to update_project (icon, parent_id
+// start_date, deadline, sector and description go to update_project (icon, parent_id
 // and the dates may be null); archived
 // goes to archive_projects and only on its own (D4).
 func agentPatchProjectCalls(id string, body map[string]json.RawMessage) ([]agenttools.ToolCall, string, string) {
@@ -27,8 +27,8 @@ func agentPatchProjectCalls(id string, body map[string]json.RawMessage) ([]agent
 	args := map[string]any{"id": id}
 	for k, v := range body {
 		switch k {
-		case "icon", "parent_id", "start_date", "deadline":
-			// null clears these, so it is passed on (project-dates for the dates).
+		case "icon", "parent_id", "start_date", "deadline", "sector":
+			// null clears these, so it is passed on (project-dates for the dates, project-sectors for the sector).
 			args[k] = v
 		case "name", "color", "description":
 			if string(v) != "null" {

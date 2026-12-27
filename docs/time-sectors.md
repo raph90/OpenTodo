@@ -39,6 +39,10 @@ A sector is the task's one "when": choosing it clears the do-on date and the sta
 
 A row shows the sector where the date would be: **This week**, **Next month**, **Week 47**. If a script writes both a date and a sector, the date wins. Filter with `sector: this week`, `carried` or `no sector` ([filters](filters.md)).
 
+## Plan a project for a period
+
+**Planned for** in a project's **Dates…** takes a sector; a sub-project's must fit its parent's. The roadmap draws it until it has dates.
+
 ## Plan the week from your sectors
 
 In the Calendar, **Plan from a list** offers **Time sectors**: the tasks grouped under **Carried over**, **This week**, **Next week** and later, each group with its count and estimates. Only tasks you can work on now are listed; a blocked task or one waiting behind an earlier step is counted as **waiting**. Drag a task onto a day, press <kbd>s</kbd>, or choose **Do today**: it gets that date and leaves its sector, and **Undo** puts it back. The [weekly review](review-and-statistics.md)'s Look ahead lists what was carried over and next week's tasks.

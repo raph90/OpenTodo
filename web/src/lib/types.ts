@@ -64,6 +64,8 @@ export interface Project extends ProjectFields {
   /** Optional start date and deadline (project-dates), floating dates; rule in lib/projectDates.ts. */
   start_date?: string | null
   deadline?: string | null
+  /** Optional time sector (project-sectors): a week, month or quarter; '' or absent for none. */
+  sector?: string
   _clock: Clock
 }
 

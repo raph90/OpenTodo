@@ -13,7 +13,7 @@ import (
 // ---- create_project / create_label ----
 
 func (r *Registry) planCreateProject(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "name", "color", "icon", "parent_id", "workspace_id", "flow_mode", "start_date", "deadline", "client_request_id", "id"); err != nil {
+	if err := a.only("", "name", "color", "icon", "parent_id", "workspace_id", "flow_mode", "start_date", "deadline", "sector", "client_request_id", "id"); err != nil {
 		return Plan{}, err
 	}
 	name, _, err := a.contentText(c, "name", true, 200)

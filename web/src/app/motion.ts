@@ -28,9 +28,9 @@ export function momentMs(): number {
   return tokenMs('--duration-moment', 400)
 }
 
-/** The completion hold (`--duration-hold`), 250 ms: a done row stays struck this long before it collapses. */
+/** The completion hold (`--duration-hold`), 800 ms: a done row stays struck this long before it collapses. */
 export function holdMs(): number {
-  return tokenMs('--duration-hold', 250)
+  return tokenMs('--duration-hold', 800)
 }
 
 export function prefersReducedMotion(): boolean {

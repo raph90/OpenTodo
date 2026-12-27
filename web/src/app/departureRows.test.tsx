@@ -28,18 +28,18 @@ describe('departure subscriptions', () => {
     expect(renders.a).toBe(before.a + 1)
     expect(renders.b).toBe(before.b)
     // The moment ends: the row is plain again.
-    await act(async () => { vi.advanceTimersByTime(1000) })
+    await act(async () => { vi.advanceTimersByTime(2000) })
     expect(seen.a).toBeUndefined()
     expect(renders.b).toBe(before.b)
   })
 
-  it('a done row holds 250 ms longer than the moment before it leaves (completion-hold)', async () => {
+  it('a done row holds 800 ms longer than the moment before it leaves (completion-hold, completion-hold-longer)', async () => {
     vi.useFakeTimers()
     let state: unknown
     function Row() { state = useDeparture('h'); return null }
     await render(<Row />)
     await act(async () => markCompleted('h'))
-    await act(async () => { vi.advanceTimersByTime(600) })
+    await act(async () => { vi.advanceTimersByTime(1150) })
     expect(state).toBe('leave')
     await act(async () => { vi.advanceTimersByTime(60) })
     expect(state).toBeUndefined()
@@ -69,7 +69,7 @@ describe('one list redraw per completion (incremental-list-updates D4)', () => {
     await render(<List />)
     const before = renders
     await act(async () => markCompleted('a'))
-    await act(async () => { vi.advanceTimersByTime(1000) })
+    await act(async () => { vi.advanceTimersByTime(2000) })
     expect(departures$().size).toBe(0)
     expect(renders).toBe(before)
   })

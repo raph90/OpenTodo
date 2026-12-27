@@ -151,6 +151,7 @@ func init() {
 				"flow_mode":         projectFlowProp,
 				"start_date":        projectDateProp("start date"),
 				"deadline":          projectDateProp("deadline"),
+				"sector":            projectSectorProp(),
 				"client_request_id": requestIDProp,
 				"id":                chosenIDProp,
 			}), false, false, []string{"name"}, true)

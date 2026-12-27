@@ -2987,6 +2987,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "sector": "sector",
         "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
@@ -3494,6 +3495,7 @@
         "id": "string?",
         "name": "string",
         "parent_id": "string?",
+        "sector": "string|null?",
         "start_date": "string|null?",
         "workspace_id": "string|null?"
       },
@@ -4289,6 +4291,7 @@
         "parent_id": "string|null?",
         "position": "number?",
         "reusable": "boolean?",
+        "sector": "string|null?",
         "start_date": "string|null?",
         "status": "string?",
         "workspace_id": "string|null?"
@@ -4669,6 +4672,7 @@
       "parent_id": "nullable_string",
       "position": "number",
       "reusable": "bool",
+      "sector": "sector",
       "start_date": "date",
       "status": "string",
       "workspace_id": "nullable_string"
@@ -7721,6 +7725,7 @@
         "projects[].parent_id": "nullable_string",
         "projects[].position": "number",
         "projects[].reusable": "bool",
+        "projects[].sector": "sector",
         "projects[].start_date": "date",
         "projects[].status": "string",
         "projects[].workspace_id": "nullable_string"
@@ -7748,6 +7753,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "sector": "sector",
         "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
@@ -10167,6 +10173,7 @@
         "parent_id": "nullable_string?",
         "position": "number?",
         "reusable": "bool?",
+        "sector": "sector?",
         "start_date": "date?",
         "status": "string?",
         "workspace_id": "nullable_string?"
@@ -10191,6 +10198,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "sector": "sector",
         "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
@@ -13256,6 +13264,7 @@
         "parent_id": "nullable_string?",
         "position": "number?",
         "reusable": "bool?",
+        "sector": "sector?",
         "start_date": "date?",
         "status": "string?",
         "workspace_id": "nullable_string?"
@@ -13280,6 +13289,7 @@
         "parent_id": "nullable_string",
         "position": "number",
         "reusable": "bool",
+        "sector": "sector",
         "start_date": "date",
         "status": "string",
         "workspace_id": "nullable_string"
@@ -13289,6 +13299,7 @@
       "policy": "signed-in",
       "request": {
         "deadline": "string?",
+        "sector": "string?",
         "start_date": "string?"
       },
       "response": {

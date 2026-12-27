@@ -8,14 +8,17 @@ package projectdates
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/OpenTodoApp/opentodo/internal/sector"
 )
 
-// Dates is a project's start date and deadline, "" when unset.
-type Dates struct{ Start, Deadline string }
+// Dates is a project's start date, deadline and time sector (project-sectors),
+// "" when unset. With no dates the sector's period is the project's span.
+type Dates struct{ Start, Deadline, Sector string }
 
-// Of reads a project's dates from its stored fields.
+// Of reads a project's dates and sector from its stored fields.
 func Of(e map[string]json.RawMessage) Dates {
-	return Dates{str(e["start_date"]), str(e["deadline"])}
+	return Dates{str(e["start_date"]), str(e["deadline"]), str(e["sector"])}
 }
 
 func str(raw json.RawMessage) string {
@@ -25,9 +28,12 @@ func str(raw json.RawMessage) string {
 }
 
 // span is the earliest and latest of the dates: a project with only one
-// occupies that one day.
+// occupies that one day; one with no dates, its sector's period (D3).
 func (d Dates) span() (string, string) {
 	from, to := d.Start, d.Deadline
+	if from == "" && to == "" {
+		return d.period()
+	}
 	if from == "" {
 		from = to
 	}
@@ -37,18 +43,43 @@ func (d Dates) span() (string, string) {
 	return from, to
 }
 
-// Inside reports whether d sits within parent. An undated parent, or an unset
-// side of it, sets no bound; an undated project always fits.
+// period is the sector's first and last day, "" when there is none.
+func (d Dates) period() (string, string) {
+	p, ok := sector.Parse(d.Sector)
+	if !ok {
+		return "", ""
+	}
+	return sector.Range(p)
+}
+
+// bounds is what d sets as a parent: its dates side by side, or with no dates
+// its sector's period on both sides.
+func (d Dates) bounds() (string, string) {
+	if d.Start == "" && d.Deadline == "" {
+		return d.period()
+	}
+	return d.Start, d.Deadline
+}
+
+// Inside reports whether d sits within parent. An undated, unplanned parent, or
+// an unset side of it, sets no bound; an undated, unplanned project always fits.
 func (d Dates) Inside(parent Dates) bool {
 	from, to := d.span()
 	if from == "" {
 		return true
 	}
-	return (parent.Start == "" || from >= parent.Start) && (parent.Deadline == "" || to <= parent.Deadline)
+	lo, hi := parent.bounds()
+	return (lo == "" || from >= lo) && (hi == "" || to <= hi)
 }
 
-// String names the dates as a bound: "2027-01-01 to 2027-03-31", "from …", "until …".
+// String names the dates as a bound: "2027-01-01 to 2027-03-31", "from …",
+// "until …", or with no dates the period: "2027-Q1 (2027-01-01 to 2027-03-31)".
 func (d Dates) String() string {
+	if d.Start == "" && d.Deadline == "" {
+		if from, to := d.period(); from != "" {
+			return fmt.Sprintf("%s (%s to %s)", d.Sector, from, to)
+		}
+	}
 	switch {
 	case d.Start == "" && d.Deadline == "":
 		return "no dates"

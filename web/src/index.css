@@ -285,7 +285,7 @@
   --duration-moment: 400ms;
   /* The completion hold (completion-hold): a done row stays struck this long before it
      collapses. A pause, not a transition: nothing moves while it lasts. */
-  --duration-hold: 250ms;
+  --duration-hold: 800ms;
   --size-row: 36px;
   --ot-text-list: 0.8125rem;
   /* The list size as the root resolves it (OpenTodo's or a theme's), for the touch-field rule,

@@ -2056,6 +2056,13 @@
             "description": "Parent project id, optional.",
             "type": "string"
           },
+          "sector": {
+            "description": "The week, month or quarter the project is planned for: YYYY-Www, YYYY-MM or YYYY-Qn; null or \"\" to clear. Kept beside the dates; with no dates its period is the project's span, which must sit inside the parent's.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "start_date": {
             "description": "The project's start date as YYYY-MM-DD, null to clear. A sub-project's dates must sit inside its parent's, and a parent's must hold its sub-projects'; an undated parent, or side, sets no bound.",
             "format": "date",
@@ -3442,6 +3449,13 @@
           "reusable": {
             "description": "A reusable list (shopping, packing): adding an item already there reopens it instead of duplicating it.",
             "type": "boolean"
+          },
+          "sector": {
+            "description": "The week, month or quarter the project is planned for: YYYY-Www, YYYY-MM or YYYY-Qn; null or \"\" to clear. Kept beside the dates; with no dates its period is the project's span, which must sit inside the parent's.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "start_date": {
             "description": "The project's start date as YYYY-MM-DD, null to clear. A sub-project's dates must sit inside its parent's, and a parent's must hold its sub-projects'; an undated parent, or side, sets no bound.",

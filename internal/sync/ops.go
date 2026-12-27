@@ -82,6 +82,10 @@ var Schema = map[string]map[string]Field{
 		// content; additive.
 		"start_date": {Kind: kDate, Default: `null`},
 		"deadline":   {Kind: kDate, Default: `null`},
+		// Optional time sector (project-sectors D1): the week, month or quarter
+		// the project is planned for, as a task's. Kept beside the dates (D2);
+		// the rule spans an undated project by it. Not content; additive.
+		"sector": {Kind: kSector, Default: `""`},
 	},
 	"task": {
 		"title":        {Kind: kString, Default: `""`, Content: true},
