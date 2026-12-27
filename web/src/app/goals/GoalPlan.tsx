@@ -8,7 +8,7 @@ import { formatDateHeading, formatDateParts, formatDateRange, logicalDay, weekSt
 import { readString, writeString } from '../../lib/deviceStorage'
 import { goalPlan, onPlanOf, planDay, planGoals, planMonths, planScore, planStatus, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanStatus, type PlanWeek } from '../../lib/goalPlan'
 import { completePlanned, movePlanned, unplan, type PlanSource } from '../../lib/goalPlanActions'
-import { DayTick, PickedBar, planOnPicked, tickDay, tickDays, usePickedDays } from './planSelection'
+import { DayTick, PickedBar, planOnPicked, tickDay, tickDays, usePickedDays, useTicksWithin } from './planSelection'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { parseAway } from '../../lib/away'
@@ -140,8 +140,9 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   const projects = useProjectsOfEveryWorkspace()
   const deadlines = useMemo(() => goalDeadlines(goal.id, links, projects), [goal.id, links, projects])
   const ticked = usePickedDays(goal.id)
+  const days = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
+  useTicksWithin(goal.id, days)
   if (!plan) return null
-  const days = plan.weeks.flatMap((w) => w.days.map((d) => d.date))
   const picking = { goalId: goal.id, ticked, order: days, today }
   const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} goalId={goal.id} />
   // Month sections once the plan spans more than one month (goal-plan-months).
@@ -188,7 +189,8 @@ function GroupTick({ picking: p, days, label }: { picking: Picking; days: readon
 /** A month's heading over its weeks: its name, and kept of counted with its score once anything counts. */
 function MonthHeader({ month: m, picking }: { month: PlanMonth; picking: Picking }) {
   const name = formatDateParts(`${m.month}-01`, { month: 'long', year: 'numeric' })
-  const days = m.weeks.flatMap((w) => w.days.map((d) => d.date)).filter((d) => d.startsWith(m.month))
+  // Every plan day of the month, also those in a week that started the month before.
+  const days = picking.order.filter((d) => d.startsWith(m.month))
   return (
     <h3 className="mt-4 mb-1 flex items-center gap-2 text-body font-semibold text-strong first:mt-0" data-plan-month={m.month}>
       <GroupTick picking={picking} days={days} label={t('Tick the days of {month}', { month: name })} />

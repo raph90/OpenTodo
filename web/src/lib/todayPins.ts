@@ -3,7 +3,7 @@
 // `pinned_to_today`. Read-time: an unknown kind or a malformed entry is skipped and kept.
 import { useUserPrefsRow } from './localData'
 import { db } from './db'
-import { mutate } from './ops'
+import { getDeviceId, mutate, mutationTables } from './ops'
 import { USER_PREFS_ID } from './userPrefs'
 
 export const PIN_KINDS = ['stat', 'measure', 'activity', 'habit'] as const
@@ -33,11 +33,17 @@ export function useTodayPinned(kind: PinKind, id: string): boolean {
   return (useUserPrefsRow()?.today_pins ?? []).includes(pinRef(kind, id))
 }
 
-/** Pin an item to the end of Today's pins, or unpin it, as one synced op; other entries are kept as they are. */
+/**
+ * Pin an item to the end of Today's pins, or unpin it, as one synced op; other entries are kept
+ * as they are. The read and the write share one transaction, so two quick pins never lose one.
+ */
 export async function setTodayPin(kind: PinKind, id: string, on: boolean): Promise<void> {
-  const list = (await db.userPrefs.get(USER_PREFS_ID))?.today_pins ?? []
-  const ref = pinRef(kind, id)
-  const next = on ? (list.includes(ref) ? list : [...list, ref]) : list.filter((r) => r !== ref)
-  if (next.length === list.length && next.every((r, i) => r === list[i])) return
-  await mutate('user_prefs', USER_PREFS_ID, { today_pins: next })
+  await getDeviceId()
+  await db.transaction('rw', mutationTables(), async () => {
+    const list = (await db.userPrefs.get(USER_PREFS_ID))?.today_pins ?? []
+    const ref = pinRef(kind, id)
+    const next = on ? (list.includes(ref) ? list : [...list, ref]) : list.filter((r) => r !== ref)
+    if (next.length === list.length && next.every((r, i) => r === list[i])) return
+    await mutate('user_prefs', USER_PREFS_ID, { today_pins: next })
+  })
 }

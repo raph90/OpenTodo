@@ -165,6 +165,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
     if (estimate) facts.push({ id: 'estimate', node: <><Icon name="clock" size="xs" />{estimate}</> })
     if (workspace) facts.push({ id: 'workspace', node: <WorkspaceChip workspace={workspace} /> })
     if (streakChip) facts.push({ id: 'streak', node: streakChip })
+    if (planned) facts.push({ id: 'goals', node: <PlanGoalsText task={planned} /> })
     return (
       // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
       // [data-phone-row] carries no task id, so selection and drags never meet it.

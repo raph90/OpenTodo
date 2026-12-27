@@ -83,16 +83,22 @@ export async function planOnDays(goalId: string, source: PlanSource, dates: read
     }
   } else if (source.kind === 'activity') {
     const userId = opts.userId ?? (((await db.meta.get('userId'))?.value as string | undefined) ?? '')
-    const taken = await plannedActivityDays(goalId, row)
+    const planned = await plannedActivityDays(row)
     for (const date of days) {
-      if (taken.has(date)) continue
+      // A day the plan already gave this activity, for this goal or another, keeps its one task (goal-plan-goals).
+      const existing = planned.get(date)
+      if (existing) {
+        first ??= existing.id
+        if (!onPlanOf(existing, goalId)) changes.push({ entity: 'task', entityId: existing.id, patch: withGoal(existing, goalId) })
+        continue
+      }
       // D3: a task named as the activity, due that day, that logs it when completed.
-      const planned = await planTask({ title: row.title, project_id: null, due: { date } })
-      first ??= planned.id
+      const task = await planTask({ title: row.title, project_id: null, due: { date } })
+      first ??= task.id
       changes.push(
-        { entity: 'task', entityId: planned.id, patch: { ...planned.change.patch, plan_goal_id: goalId } },
+        { entity: 'task', entityId: task.id, patch: { ...task.change.patch, plan_goal_id: goalId } },
         // Named for the plan, so removing it knows the plan made this task (an existing task's own link is named otherwise).
-        taskActivityEdit(planned.id, row.id, userId, planLinkId(planned.id)),
+        taskActivityEdit(task.id, row.id, userId, planLinkId(task.id)),
       )
     }
   } else {
@@ -100,13 +106,21 @@ export async function planOnDays(goalId: string, source: PlanSource, dates: read
     const [day, ...rest] = days
     first = row.id
     if (!(onPlanOf(row, goalId) && row.due?.date === day)) changes.push({ entity: 'task', entityId: row.id, patch: { due: dueOn(day, row.due), ...withGoal(row, goalId) } })
-    // The other days get a copy of the task each (goal-plan-days): its title, notes, project, section, labels and priority.
+    // The other days get a copy of the task each (goal-plan-days): its title, notes, project,
+    // section, labels and priority. A day that already holds an open copy on this plan (the
+    // same title in the same project) is left as it is, so planning the same batch twice adds nothing.
+    const sameProject = row.project_id ? db.tasks.where('project_id').equals(row.project_id) : db.tasks.toCollection()
+    const held = new Set((await sameProject.filter((x) => x.id !== row.id && !x.deleted_at && !x.completed_at && (x.project_id ?? null) === (row.project_id ?? null)
+      && x.title === row.title && onPlanOf(x, goalId) && !!x.due?.date).toArray()).map((x) => x.due!.date))
     for (const date of rest) {
+      if (held.has(date)) continue
       const copy = await planTask({
         title: row.title, description: row.description, project_id: row.project_id, section_id: row.section_id ?? null,
         labels: row.labels, priority: row.priority, estimate_minutes: row.estimate_minutes ?? null, due: dueOn(date, row.due),
       })
       const patch: Record<string, unknown> = { ...copy.change.patch, plan_goal_id: goalId }
+      // The rich notes too, as any copy keeps them (formatting, drawings, embeds).
+      if (row.notes_doc) patch.notes_doc = row.notes_doc
       if (row.workspace_id) patch.workspace_id = row.workspace_id
       changes.push({ entity: 'task', entityId: copy.id, patch })
     }
@@ -115,12 +129,12 @@ export async function planOnDays(goalId: string, source: PlanSource, dates: read
   return { id: first ?? row.id, entry: await commit(changes, label), label }
 }
 
-/** The days an activity already has a task the plan made on this goal's plan. */
-async function plannedActivityDays(goalId: string, activity: Task): Promise<Set<string>> {
+/** The open tasks a plan made for an activity, by their day, on any goal's plan. */
+async function plannedActivityDays(activity: Task): Promise<Map<string, Task>> {
   const links = await db.effects.filter((e) => !e.deleted_at && e.source_kind === 'task' && e.target_kind === 'activity' && e.target_id === activity.id && e.id === planLinkId(e.source_id)).toArray()
-  const out = new Set<string>()
+  const out = new Map<string, Task>()
   for (const x of await db.tasks.bulkGet(links.map((l) => l.source_id))) {
-    if (x && !x.deleted_at && onPlanOf(x, goalId) && x.due?.date) out.add(x.due.date)
+    if (x && !x.deleted_at && planGoals(x).length && x.due?.date) out.set(x.due.date, x)
   }
   return out
 }

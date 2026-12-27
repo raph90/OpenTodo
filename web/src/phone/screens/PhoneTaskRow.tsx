@@ -15,6 +15,7 @@ import { useRowSwipe } from '../../app/task-list/RowSwipe'
 import type { TaskRowProps } from '../../app/task-list/rowDraw'
 import { useToday, useViewerZone } from '../../app/useViews'
 import { PhoneRow } from '../components/PhoneRow'
+import { usePlanGoalNames } from '../../lib/localData'
 import { rowOf } from '../rowModel'
 import { openTaskFromList } from '../transition'
 import { TaskDateSheet } from './TaskDateSheet'
@@ -33,7 +34,8 @@ export function PhoneTaskRow({ task, selected = false, contextual, depth = 0, in
   // The tick shows with the tap, before the write has come back through the list, as the desktop row's does
   // (a completion draws only its own row; found by the phone profile of the time benchmark).
   const checked = usePendingDone(task) || departing
-  const row = { ...rowOf(task, implied, { today, zone, dateTime, project: showProject ? project : undefined, progress, labels, omitLabel, hidden, workspace, deadlineDates }), done: checked }
+  const planGoals = usePlanGoalNames(task)
+  const row = { ...rowOf(task, implied, { today, zone, dateTime, project: showProject ? project : undefined, progress, labels, omitLabel, hidden, workspace, deadlineDates, planGoals }), done: checked }
   const feedback = dragFeedback(prefersReducedMotion())
   const drag = departing ? undefined : onPointerDown
   return (

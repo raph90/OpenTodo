@@ -25,12 +25,20 @@ export function TodayPins({ today, tasks }: { today: string; tasks: readonly Tas
   const goalsOn = useGoalsEnabled()
   const habitsOn = useHabitsEnabled()
   const pins = useTodayPins().filter((p) => (p.kind === 'stat' || p.kind === 'measure' ? goalsOn : habitsOn))
+  // The goals table is read only while Goals is on (goals D1): with it off, only habit and activity pins.
+  return goalsOn ? <WithGoals today={today} tasks={tasks} pins={pins} /> : <Pins today={today} tasks={tasks} pins={pins} goals={false} />
+}
+
+function WithGoals({ today, tasks, pins }: { today: string; tasks: readonly Task[]; pins: Pin[] }) {
   const goals = useGoalRows()
-  const pinnedGoals = goalsOn && goals.some((g) => g.pinned_to_today && !g.deleted_at && !g.done_at)
-  if (!pins.length && !pinnedGoals) return null
+  return <Pins today={today} tasks={tasks} pins={pins} goals={goals.some((g) => g.pinned_to_today && !g.deleted_at && !g.done_at)} />
+}
+
+function Pins({ today, tasks, pins, goals }: { today: string; tasks: readonly Task[]; pins: Pin[]; goals: boolean }) {
+  if (!pins.length && !goals) return null
   const needGoals = pins.some((p) => p.kind === 'stat' || p.kind === 'measure')
   const needActivities = pins.some((p) => p.kind === 'activity')
-  const strip = (items: DashboardItem[]) => <PinStrip today={today} pins={pins} items={items} tasks={tasks} goals={pinnedGoals} />
+  const strip = (items: DashboardItem[]) => <PinStrip today={today} pins={pins} items={items} tasks={tasks} goals={goals} />
   const withActivities = (items: DashboardItem[]) => (needActivities ? <ActivityItems today={today}>{(a) => strip([...items, ...a])}</ActivityItems> : strip(items))
   return needGoals ? <GoalItems today={today} showStats={pins.some((p) => p.kind === 'stat')}>{withActivities}</GoalItems> : withActivities([])
 }

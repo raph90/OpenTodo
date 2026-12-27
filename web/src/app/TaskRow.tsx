@@ -37,8 +37,7 @@ import { describeDeadline, describeDue, formatDate, formatTime, localDueOf, logi
 import { formatMinutes } from '../lib/duration'
 import type { Progress } from '../lib/subtasks'
 import { streakLabel, type HabitStats } from '../lib/habits'
-import { planGoals } from '../lib/goalPlan'
-import { useGoalRows } from '../lib/localData'
+import { usePlanGoalNames } from '../lib/localData'
 import type { Label, Project, RowProperty, Task, Workspace } from '../lib/types'
 import { AssigneeChip } from './AssigneePicker'
 import { rowTakesTurns } from '../lib/rotation'
@@ -310,8 +309,7 @@ function repeatLabelOf(task: Task): string | null {
 
 /** The goals a planned item is for (goal-plan-goals): a flag and their names, comma separated. Only a planned row reads the goals. */
 export function PlanGoalsText({ task, rowItem = false }: { task: Pick<Task, 'plan_goal_id' | 'plan_goal_ids'>; rowItem?: boolean }) {
-  const goals = useGoalRows()
-  const names = planGoals(task).map((id) => goals.find((g) => g.id === id && !g.deleted_at)?.title).filter((n): n is string => !!n)
+  const names = usePlanGoalNames(task)
   if (!names.length) return null
   const text = names.join(', ')
   return <ToneText icon="flag" data-plan-goals="" data-row-item={rowItem ? '' : undefined} label={t('For {goals}', { goals: text })}>{text}</ToneText>
@@ -401,6 +399,7 @@ function DetailedMeta({ m, priority, projectMark, labels, collapseEmpty }: { m: 
     m.energy && <EnergyWord key="energy" energy={m.energy} />,
     m.assignee && <span key="assignee" data-row-assignee="" className="inline-flex min-w-0 items-center gap-1 text-meta">{m.assignee}</span>,
     m.sample && <ToneText key="sample" data-sample="">{t('Sample')}</ToneText>,
+    m.planned && <PlanGoalsText key="goals" task={m.planned} />,
     (m.blockedBy > 0 || m.waitsFor) && <BlockMark key="blocked" m={m} />,
     m.streak && <ToneText key="streak" icon="flame" data-streak="" data-at-risk={m.streak.overdue ? '' : undefined} label={streakLabel(m.streak)}>{m.streak.current}</ToneText>,
     ...m.badges.slice(0, MAX_FIELD_BADGES).map((b) => <FieldBadgeText key={b.def.id} b={b} />),

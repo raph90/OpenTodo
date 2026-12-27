@@ -76,9 +76,9 @@ export function favouritesOf(prefs: Partial<UserPrefs> | null | undefined, src: 
   const projects = new Map(src.projects.filter((p) => !p.deleted_at && !p.archived).map((p) => [p.id, p]))
   const labels = new Map(src.labels.filter((l) => !l.deleted_at).map((l) => [l.id, l]))
   const views = new Map(src.views.filter((v) => !v.deleted_at).map((v) => [v.id, v]))
-  // A note in the Trash, or in a project that is gone or out of reach, is not shown.
+  // A note in the Trash, shelved (notes-shelve D2), or in a project that is gone or out of reach, is not shown.
   const live = new Set(src.projects.filter((p) => !p.deleted_at).map((p) => p.id))
-  const notes = new Map((src.notes ?? []).filter((n) => !n.deleted_at && (!n.project_id || live.has(n.project_id))).map((n) => [n.id, n]))
+  const notes = new Map((src.notes ?? []).filter((n) => !n.deleted_at && !n.shelved_at && (!n.project_id || live.has(n.project_id))).map((n) => [n.id, n]))
   const out: Favourite[] = []
   const named = new Set<string>()
   for (const entry of parseFavourites(prefs?.favourites)) {

@@ -4,6 +4,7 @@ import { createActivity } from './activityActions'
 import { dayTotals } from './activities'
 import { db, useDatabase } from './db'
 import { completePlanned, movePlanned, planOnDays, unplan } from './goalPlanActions'
+import { planGoals } from './goalPlan'
 import { recordsByDate } from './habits'
 import { occurrenceId } from './ids'
 import { actOnOccurrence } from './occurrenceActions'
@@ -195,4 +196,23 @@ it('an activity planned on two days is a task on each, and planning it again add
   await planOnDays('goal', { kind: 'activity', id: salad }, [wednesday, thursday], opts)
   const planned = (await db.tasks.toArray()).filter((x) => x.plan_goal_id === 'goal' && !x.deleted_at && x.title === 'Salad')
   expect(planned.map((x) => x.due?.date).sort()).toEqual([wednesday, thursday])
+})
+
+it('a task batch planned twice adds no second copies, and the copies keep the rich notes (goal-plan-days)', async () => {
+  const id = await createTask({ title: 'Stretch', description: 'Ten minutes' })
+  await updateTask(id, { notes_doc: '{"type":"doc","content":[]}' })
+  await planOnDays('goal', { kind: 'task', id }, [wednesday, thursday], opts)
+  await planOnDays('goal', { kind: 'task', id }, [wednesday, thursday], opts)
+  const planned = (await db.tasks.toArray()).filter((x) => x.plan_goal_id === 'goal' && !x.deleted_at)
+  expect(planned.map((x) => x.due?.date).sort()).toEqual([wednesday, thursday])
+  expect(planned.find((x) => x.id !== id)!.notes_doc).toBe('{"type":"doc","content":[]}')
+})
+
+it('an activity planned on a day for a second goal is the same task on both plans (goal-plan-goals)', async () => {
+  const salad = await createActivity({ title: 'Salad', serving: 1, unit: '' })
+  await planOnDays('a', { kind: 'activity', id: salad }, [wednesday], opts)
+  await planOnDays('b', { kind: 'activity', id: salad }, [wednesday], opts)
+  const planned = (await db.tasks.toArray()).filter((x) => !x.deleted_at && x.title === 'Salad' && x.due?.date === wednesday)
+  expect(planned).toHaveLength(1)
+  expect(planGoals(planned[0])).toEqual(['a', 'b'])
 })

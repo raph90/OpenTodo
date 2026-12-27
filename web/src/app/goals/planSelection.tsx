@@ -1,8 +1,9 @@
 // Ticked days on a goal's plan (fork change goal-plan-days): days, weeks and months take a
 // tick, and what is planned then goes on every ticked day as one undoable batch. The ticks
 // are this tab's, per goal; nothing is stored or synced.
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { t } from '../../lib/i18n'
+import { resettable } from '../../lib/moduleState'
 import { planOnDays, type PlanSource } from '../../lib/goalPlanActions'
 import { Button, ComboboxPanel, Popover } from '../../ui'
 import { act } from '../actionError'
@@ -14,6 +15,7 @@ const picked = new Map<string, ReadonlySet<string>>()
 const listeners = new Set<() => void>()
 /** The last day ticked by itself, per goal: Shift ticks the days from it. */
 const anchors = new Map<string, string>()
+resettable('goalPlanSelection', () => { picked.clear(); anchors.clear() })
 
 export function pickedDays(goalId: string): ReadonlySet<string> {
   return picked.get(goalId) ?? EMPTY
@@ -24,6 +26,21 @@ export function setPickedDays(goalId: string, days: Iterable<string>): void {
   if (next.size) picked.set(goalId, next)
   else { picked.delete(goalId); anchors.delete(goalId) }
   listeners.forEach((fn) => fn())
+}
+
+/**
+ * Keep a goal's ticks to `days`, the days its plan shows: a tick on a day the plan no longer
+ * shows is dropped, and every tick goes when the plan leaves the screen (the ticks are the
+ * open page's).
+ */
+export function useTicksWithin(goalId: string, days: readonly string[]): void {
+  const key = days.join(',')
+  useEffect(() => {
+    const shown = new Set(key ? key.split(',') : [])
+    const now = pickedDays(goalId)
+    if ([...now].some((d) => !shown.has(d))) setPickedDays(goalId, [...now].filter((d) => shown.has(d)))
+  }, [goalId, key])
+  useEffect(() => () => setPickedDays(goalId, []), [goalId])
 }
 
 export function usePickedDays(goalId: string): ReadonlySet<string> {

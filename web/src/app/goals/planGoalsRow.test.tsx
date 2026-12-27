@@ -8,6 +8,7 @@ import { createGoal } from '../../lib/goalActions'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { planOnDays } from '../../lib/goalPlanActions'
 import { createTask, resetDeviceId } from '../../lib/ops'
+import { setAccountRowLayout } from '../../lib/rowLayout'
 import { render, waitFor } from '../../ui/test-utils'
 import { TaskListView } from '../TaskListView'
 
@@ -36,5 +37,17 @@ it('a task planned for two goals shows a flag and both names, comma separated; a
   await waitFor(() => !!mark()?.textContent?.includes('For Get fit, Sleep well'), 'both goals')
   expect(mark()!.querySelector('[data-icon="flag"], svg')).not.toBeNull()
   expect(r.container.querySelectorAll('[data-plan-goals]')).toHaveLength(1)
+  await r.unmount()
+})
+
+it('the Detailed row layout names the goals too', async () => {
+  await setAccountRowLayout('detailed')
+  const today = logicalToday()
+  const fit = await createGoal({ title: 'Get fit', start_date: null, target_date: null }, 1)
+  const run = await createTask({ title: 'Long run', due: { date: today } })
+  await planOnDays(fit, { kind: 'task', id: run }, [today], { today })
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  await waitFor(() => r.container.querySelector(`[data-task-id="${run}"]`)?.getAttribute('data-row-layout') === 'detailed', 'a Detailed row')
+  await waitFor(() => !!r.container.querySelector(`[data-task-id="${run}"] [data-plan-goals]`)?.textContent?.includes('Get fit'), 'the goal')
   await r.unmount()
 })

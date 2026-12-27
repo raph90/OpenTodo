@@ -63,3 +63,19 @@ it('a measure pinned from its page and a habit show on Today in the pinned order
   await waitFor(() => !r.container.querySelector('[data-today-pins]'), 'no strip')
   await r.unmount()
 })
+
+it('two pins made at once both stay', async () => {
+  await Promise.all([setTodayPin('habit', 'h1', true), setTodayPin('stat', 's1', true)])
+  expect([...(await db.userPrefs.get(USER_PREFS_ID))!.today_pins!].sort()).toEqual(['habit:h1', 'stat:s1'])
+})
+
+it('with Goals off, Today reads no goals for the strip', async () => {
+  await setHabitsOn(true)
+  const task = await createTask({ title: 'Call the bank', due: { date: logicalToday() } })
+  const spy = vi.spyOn(db.goals, 'toArray')
+  const r = await render(<TaskListView route={{ view: 'today' }} />)
+  await waitFor(() => !!r.container.querySelector(`[data-task-id="${task}"]`), "Today's row")
+  expect(spy).not.toHaveBeenCalled()
+  spy.mockRestore()
+  await r.unmount()
+})

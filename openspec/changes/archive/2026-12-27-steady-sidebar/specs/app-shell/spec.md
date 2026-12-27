@@ -220,7 +220,7 @@ The top of the sidebar SHALL be one header row holding the workspace control on 
 - **THEN** the header row holds the workspace control, Search and Add task, as on Today
 
 ### Requirement: Favourites group
-The Favourites group of the Tasks space SHALL list the user's pinned projects, labels and saved filters in the user's order, each with the icon or colour and the live open-task count its own group shows, opening the same destination. Pinned standalone notes SHALL be listed in the Notes space's Pinned group instead (see "Sidebar spaces"), and the favourites list SHALL keep their entries unchanged. Items SHALL be reorderable from their menus and by keyboard, and unpinnable from their menus. The group SHALL reflect pins, order and renames from the user's other devices after sync, and SHALL render from local data so it is correct offline.
+The Favourites group SHALL be the same on every screen and list the user's pinned projects, labels, saved filters and standalone notes in the user's order, each with the icon or colour (and, for a project, label or filter, the live open-task count its own group shows), opening the same destination. A note in the Trash or shelved SHALL leave the group and keep its entry in the favourites list. Items SHALL be reorderable from their menus and by keyboard, and unpinnable from their menus. The group SHALL reflect pins, order and renames from the user's other devices after sync, and SHALL render from local data so it is correct offline.
 
 #### Scenario: Mixed kinds in order
 - **WHEN** the user pins "Website launch" (project, 5 open), "Deep work" (filter, 4 matches) and "errand" (label, 3 open) and moves "Deep work" to the top
