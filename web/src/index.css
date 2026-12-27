@@ -283,6 +283,9 @@
   /* The moment (tokens-v2 D9, motion-v2 D1): the one longer duration, for the completion
      sequence, list reflow and overlay entrances. Nothing lasts longer. */
   --duration-moment: 400ms;
+  /* The completion hold (completion-hold): a done row stays struck this long before it
+     collapses. A pause, not a transition: nothing moves while it lasts. */
+  --duration-hold: 250ms;
   --size-row: 36px;
   --ot-text-list: 0.8125rem;
   /* The list size as the root resolves it (OpenTodo's or a theme's), for the touch-field rule,
@@ -730,6 +733,7 @@ html:root[data-contrast="high"] :focus-visible {
   --duration-ui: 0ms;
   --duration-emphasis: 0ms;
   --duration-moment: 0ms;
+  --duration-hold: 0ms;
 }
 :root[data-motion="none"] *, :root[data-motion="none"] *::before, :root[data-motion="none"] *::after {
   animation-duration: 0s !important;
@@ -1774,7 +1778,8 @@ li[data-task-id][data-touch-hold] { background-color: color-mix(in oklab, var(--
 .row-check-pop, [data-departing] [data-check-mark], [data-rolled] [data-check-mark] {
   animation: row-check-pop var(--duration-emphasis) var(--ease-spring) backwards;
 }
-[data-departing] { overflow: hidden; interpolate-size: allow-keywords; animation: row-collapse calc(var(--duration-moment) - 200ms) var(--ease-spring) 200ms both; }
+/* The strike and fade take 200 ms, the struck row holds (--duration-hold), then it collapses. */
+[data-departing] { overflow: hidden; interpolate-size: allow-keywords; animation: row-collapse calc(var(--duration-moment) - 200ms) var(--ease-spring) calc(200ms + var(--duration-hold)) both; }
 [data-departing] [data-row-open] { animation: row-text-fade 200ms var(--ease-calm) 60ms both; }
 [data-departing] [data-row-title] { position: relative; inline-size: fit-content; max-inline-size: 100%; text-decoration-line: none; }
 [data-departing] [data-row-title]::after {

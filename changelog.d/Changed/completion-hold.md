@@ -1,0 +1,1 @@
+- A completed task stays struck through for a quarter of a second longer before it leaves the list.
