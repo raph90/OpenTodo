@@ -67,7 +67,9 @@ export function roadmapRows(parentId: string, projects: readonly Project[]): Tas
 export function projectRow(p: Project): Task {
   const own = datesOf(p)
   const span = !own.start && !own.deadline ? spanOf(own) : null
-  return { id: p.id, title: p.name, start: span ? span.from : p.start_date ?? null, deadline: span ? span.to : p.deadline ?? null, due: null, blocked_by: [] } as unknown as Task
+  // A planned period ends the bar as a due day, not a deadline: the roadmap marks no deadline it does not have.
+  if (span) return { id: p.id, title: p.name, start: span.from, deadline: null, due: { date: span.to }, blocked_by: [] } as unknown as Task
+  return { id: p.id, title: p.name, start: p.start_date ?? null, deadline: p.deadline ?? null, due: null, blocked_by: [] } as unknown as Task
 }
 
 /** The roadmap's editor: a sub-project's rows read from the store, and a move or resize written through the dates rule. */

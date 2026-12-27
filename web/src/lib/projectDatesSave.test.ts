@@ -143,7 +143,7 @@ it('plans a sub-project by a time sector inside its parent\'s', async () => {
   expect(r.entry).not.toBeNull()
   await expect(setProjectDates(kitchen, { sector: '2027-04' })).rejects.toThrow('Q1 2027')
   const row = projectRow((await db.projects.get(kitchen))!)
-  expect([row.start, row.deadline]).toEqual(['2027-03-01', '2027-03-31'])
+  expect([row.start, row.due?.date, row.deadline]).toEqual(['2027-03-01', '2027-03-31', null])
   await undoBatch(r.entry!.id)
   expect((await db.projects.get(kitchen))!.sector).toBe('')
   await setProjectDates(kitchen, { sector: '2027-03' })
