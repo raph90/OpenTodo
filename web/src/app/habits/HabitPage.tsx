@@ -43,6 +43,8 @@ import { AmountHost } from './AmountDialog'
 import { useHabitOptions } from './useHabitOptions'
 import { habitTrends } from '../../lib/trends'
 import { TrendPair } from '../TrendChange'
+import { useTodayPinned } from '../../lib/todayPins'
+import { pinToTodayAction } from '../today/TodayPins'
 
 
 type Undoable = Promise<{ entry: { id: string } | null; label: string } | null>
@@ -122,7 +124,7 @@ function LogToday({ task, state, today, tally }: { task: Task; state: CheckState
   )
 }
 
-function menuItems(task: Task, graduated: boolean, choice: ReturnType<typeof useHabitsChoice>, today: string): ActionItem[] {
+function menuItems(task: Task, graduated: boolean, choice: ReturnType<typeof useHabitsChoice>, today: string, pinned: boolean): ActionItem[] {
   const step = task.habit_step || 1
   return [
     ...(!graduated && task.habit_amount ? [
@@ -130,6 +132,7 @@ function menuItems(task: Task, graduated: boolean, choice: ReturnType<typeof use
       { kind: 'action' as const, id: 'set', label: t('Set amount…'), icon: 'pencil' as const, onSelect: () => openSetAmount(task.id, today) },
     ] : []),
     { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: task.id }) },
+    pinToTodayAction('habit', task.id, pinned),
     graduated
       ? { kind: 'action', id: 'resume', label: t('Resume'), icon: 'rotate-ccw', onSelect: () => undo(resume(task.id)) }
       : { kind: 'action', id: 'graduate', label: t('Graduate'), icon: 'graduation-cap', onSelect: () => undo(graduate(task.id)) },
@@ -156,6 +159,7 @@ export function HabitPage({ id }: { id: string }) {
   const today = useToday()
   const opts = useHabitOptions()
   const choice = useHabitsChoice()
+  const pinned = useTodayPinned('habit', id)
   const task = tasks?.find((x) => x.id === id)
   const rows = useMemo(() => (tasks && task ? habitRowsOf(tasks)(task) : []), [tasks, task])
   // Back returns where the page was opened from: the Calendar or Today, else Habits (calendar-open-fixes).
@@ -183,7 +187,7 @@ export function HabitPage({ id }: { id: string }) {
       <div data-hue={habitHue(task, colour)}>
         <PageHeader title={task.title || t('Untitled')} back={back} meta={habitFacts(task)}
           leading={<span className="h-3 w-3 shrink-0 rounded-full bg-hue-solid" aria-hidden="true" />}
-          menu={<ActionMenu label={t('Habit actions')} groups={[{ items: menuItems(task, graduated, choice, today) }]} />} />
+          menu={<ActionMenu label={t('Habit actions')} groups={[{ items: menuItems(task, graduated, choice, today, pinned) }]} />} />
         <div className="max-w-[72rem] space-y-4 px-1 pb-8">
           {!graduated && <LogToday task={task} state={state} today={today}
             tally={stats?.goal ? amountText(stats.amount ?? 0, stats.goal, task.habit_unit) : undefined} />}

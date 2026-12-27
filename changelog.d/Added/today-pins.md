@@ -1,0 +1,1 @@
+- Pin any stat, measure, activity, habit or goal to Today from its page menu. Today's Pinned strip shows each one with its latest reading and trend.

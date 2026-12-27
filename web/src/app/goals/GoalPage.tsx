@@ -105,6 +105,7 @@ export function GoalPage({ id }: { id: string }) {
             <ActionMenu label={t('More actions')} title={goal.title} trigger={<Icon name="ellipsis" size="md" />} triggerProps={{ 'data-goal-more': '' } as never} groups={[
               { items: [
                 ...(!describing && !(goal.description ?? '').trim() ? [{ id: 'describe', kind: 'action' as const, label: t('Add description'), icon: 'pencil' as const, onSelect: () => setDescribing(true) }] : []),
+                { id: 'today-pin', kind: 'action' as const, label: goal.pinned_to_today ? t('Unpin from Today') : t('Pin to Today'), icon: goal.pinned_to_today ? 'pin-off' as const : 'pin' as const, onSelect: () => act(updateGoal(goal.id, { pinned_to_today: !goal.pinned_to_today })) },
                 { id: 'done', kind: 'action' as const, label: goal.done_at ? t('Reopen') : t('Mark done'), icon: 'check' as const, onSelect: () => act(updateGoal(goal.id, { done_at: goal.done_at ? 0 : Date.now() })) },
               ] },
               { items: [{ id: 'delete', kind: 'action' as const, label: t('Delete'), icon: 'trash-2' as const, tone: 'danger' as const, onSelect: () => act(deleteGoal(goal.id).then(() => {

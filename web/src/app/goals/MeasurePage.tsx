@@ -13,6 +13,7 @@ import { correctReading, deleteMeasure, deleteReading, recordReading } from '../
 import { formatMeasure, measureChange, measureReadings, measureValueAt, parseMeasure, runningValues, shownAs } from '../../lib/measures'
 import type { GoalMetricEntry, Measure } from '../../lib/types'
 import { Button, EmptyState, ErrorText, Input, MenuItem, PageBody, PageHeader } from '../../ui'
+import { PinToTodayItem } from '../today/TodayPins'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
@@ -185,6 +186,7 @@ export function MeasurePage({ id }: { id: string }) {
         overflow={measure && (
           <>
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-measure-edit />
+            <PinToTodayItem kind="measure" id={measure.id} />
             <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteMeasure(measure).then((undo) => {
               showUndoToast(t('Deleted {title}', { title: measure.title }), undo)
               navigate({ view: 'goals', tab: 'measures' })

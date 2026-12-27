@@ -9,6 +9,7 @@ import { deleteStat } from '../../lib/statActions'
 import type { Effect } from '../../lib/types'
 import { bandBounds } from '../../lib/statLevel'
 import { Button, Dialog, EmptyState, MenuItem, PageBody, PageHeader } from '../../ui'
+import { PinToTodayItem } from '../today/TodayPins'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
@@ -98,6 +99,7 @@ export function StatDetail({ view, stats, sources, effects: allEffects, weeks, t
         overflow={(
           <>
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-stat-edit />
+            <PinToTodayItem kind="stat" id={stat.id} />
             {stat.kind === 'effort' && <MenuItem label={t('Set level…')} icon="sliders-horizontal" onSelect={() => setSetting({ trigger: document.activeElement as HTMLElement | null })} data-stat-set />}
             <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteStat(stat).then((undo) => {
               showUndoToast(t('Deleted {title}', { title: stat.title }), undo)

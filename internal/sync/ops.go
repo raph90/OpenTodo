@@ -1164,6 +1164,11 @@ var Schema = map[string]map[string]Field{
 		"billing_snippets": {Kind: kString, Default: `""`, Content: true},
 		// Unlinked mentions (issue #2246): "off" hides the folded line below Linked references.
 		"unlinked_mentions": {Kind: kString, Default: `""`},
+		// fork change today-pins D1: charts pinned to Today, in order, each
+		// "kind:id" with kind stat, measure, activity or habit (a goal is
+		// pinned by its own pinned_to_today). Unknown or missing items are
+		// skipped on read and kept.
+		"today_pins": {Kind: kStringList, Default: `[]`},
 	},
 	// objective: one quarterly or weekly objective (OpenSpec change
 	// plan-objectives, design D1). Personal like place: it resolves to the

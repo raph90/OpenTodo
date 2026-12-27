@@ -28,6 +28,8 @@ import { setCurrentUserId } from '../lib/sharing'
 import { logTime } from '../lib/timeEntries'
 import { createProject, createTask, setTaskCompleted, updateProject, updateTask } from '../lib/ops'
 import { createSection } from '../lib/sections'
+import { setHabitsOn } from '../lib/habitPrefs'
+import { setTodayPin } from '../lib/todayPins'
 import type { CalendarEvent, CalendarSubscription, RoutineInboxRun, User } from '../lib/types'
 import { setBriefingShown, setTodayEventsShown, setUpcomingEventsShown, setUpcomingStartsWithToday } from '../lib/userPrefs'
 import { click, minWidthPx, mockFetch, render, type, waitFor } from '../ui/test-utils'
@@ -115,6 +117,19 @@ describe('Today in the phone list', () => {
     expect(before(row, inList('[data-phone-row]')!)).toBe(true)
     row.click()
     await waitFor(() => location.pathname === routePath({ view: 'habits' }), 'the Habits screen')
+    await r.unmount()
+  })
+
+  it('shows the charts pinned to Today under the habits row (today-pins)', async () => {
+    await setHabitsOn(true)
+    const stretch = await createTask({ title: 'Stretch', due: { date: today }, recurrence: 'every day' })
+    await updateTask(stretch, { habit: true })
+    const r = await open({ view: 'today' })
+    await waitFor(() => !!inList('[data-habits-row]'), 'the habits row')
+    expect(inList('[data-today-pins]')).toBeNull()
+    await setTodayPin('habit', stretch, true)
+    await waitFor(() => !!inList(`[data-today-pins] [data-today-pin="habit:${stretch}"]`), 'the pinned habit')
+    expect(before(inList('[data-habits-row]')!, inList('[data-today-pins]')!)).toBe(true)
     await r.unmount()
   })
 
