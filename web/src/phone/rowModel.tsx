@@ -63,6 +63,8 @@ export function factsOf(task: Task, implied: ListRow['implied'], of: FactsOf): P
     const text = of.deadlineDates ? formatDate(task.deadline!, 'compact', of.dateTime, of.today) : deadline.label
     facts.push({ id: 'deadline', text, icon: 'hourglass', label: t('Deadline {date}, {label}', { date: formatDate(task.deadline!, 'long', of.dateTime, of.today), label: deadline.label }), tone: deadline.tone === 'overdue' ? 'danger' : undefined })
   }
+  // The goals a planned item is for come before the optional facts, so the four-fact cutoff keeps them (goal-plan-goals).
+  if (of.planGoals?.length) { const text = of.planGoals.join(', '); facts.push({ id: 'goals', text, icon: 'flag', label: t('For {goals}', { goals: text }) }) }
   const sub = of.progress
   if (sub && sub.total > 0) facts.push({ id: 'subtasks', text: `${sub.done}/${sub.total}`, icon: 'list-checks' })
   // The rule in the interface language, as the task's details write it (#1541); the stored rule stays English.
@@ -71,7 +73,6 @@ export function factsOf(task: Task, implied: ListRow['implied'], of: FactsOf): P
   if (of.workspace) facts.push({ id: 'workspace', text: workspaceLabel(of.workspace.name, of.workspace.default), mark: <WorkspaceMark workspace={of.workspace} size={16} /> })
   const names = hides('labels') ? [] : (of.labels ?? []).filter((l) => l.id !== of.omitLabel && !l.deleted_at).map((l) => l.name)
   if (names.length) facts.push({ id: 'labels', text: names.join(', '), icon: 'tag' })
-  if (of.planGoals?.length) { const text = of.planGoals.join(', '); facts.push({ id: 'goals', text, icon: 'flag', label: t('For {goals}', { goals: text }) }) }
   return of.all ? facts : facts.slice(0, MAX_ROW_FACTS)
 }
 

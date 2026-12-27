@@ -31,6 +31,12 @@ describe('a phone row', () => {
     expect(plain.fullTitle).toBeUndefined()
   })
 
+  it('keeps the goals of a planned task among the four facts, after when and the deadline (goal-plan-goals)', () => {
+    const planned = task({ due: { date: TODAY, time: '09:00' }, deadline: '2026-10-20', plan_goal_id: 'g1' })
+    const ids = factsOf(planned, undefined, { ...full, planGoals: ['Get fit'] }).map((f) => f.id)
+    expect(ids).toEqual(['due', 'deadline', 'goals', 'subtasks'])
+  })
+
   it('orders its facts: when, deadline, subtasks, repeat, project', () => {
     const facts = factsOf(task({ due: { date: '2026-10-12' }, recurrence: 'every month', project_id: work.id }), undefined, full)
     expect(facts.map((f) => f.id)).toEqual(['due', 'subtasks', 'repeat', 'project'])
