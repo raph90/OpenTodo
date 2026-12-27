@@ -6,7 +6,7 @@ import { db } from '../../lib/db'
 import { logicalToday } from '../../lib/dates'
 import { createGoal } from '../../lib/goalActions'
 import { setGoalsOn } from '../../lib/goalPrefs'
-import { planOnDay } from '../../lib/goalPlanActions'
+import { planOnDays } from '../../lib/goalPlanActions'
 import { createTask, resetDeviceId } from '../../lib/ops'
 import { render, waitFor } from '../../ui/test-utils'
 import { TaskListView } from '../TaskListView'
@@ -27,8 +27,8 @@ it('a task planned for two goals shows a flag and both names, comma separated; a
   const calm = await createGoal({ title: 'Sleep well', start_date: null, target_date: null }, 2)
   const run = await createTask({ title: 'Long run', due: { date: today } })
   await createTask({ title: 'Call the bank', due: { date: today } })
-  await planOnDay(fit, { kind: 'task', id: run }, today, { today })
-  await planOnDay(calm, { kind: 'task', id: run }, today, { today })
+  await planOnDays(fit, { kind: 'task', id: run }, [today], { today })
+  await planOnDays(calm, { kind: 'task', id: run }, [today], { today })
   const r = await render(<TaskListView route={{ view: 'today' }} />)
   const mark = () => r.container.querySelector<HTMLElement>(`[data-task-id="${run}"] [data-plan-goals]`)
   await waitFor(() => !!r.container.querySelector(`[data-task-id="${run}"]`), 'the row')

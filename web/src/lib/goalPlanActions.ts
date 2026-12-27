@@ -57,11 +57,6 @@ async function checkInChanges(series: Task, goalId: string, date: string, now: n
   return { id, changes: [{ entity: 'task', entityId: id, patch: { ...fields, due: dueOn(date, series.due), plan_goal_id: goalId } }] }
 }
 
-/** Put a habit's check-in, an activity or a task on `date` of a goal's plan. */
-export async function planOnDay(goalId: string, source: PlanSource, date: string, opts: { userId?: string; now?: number; today?: string } = {}): Promise<PlanResult | null> {
-  return planOnDays(goalId, source, [date], opts)
-}
-
 /**
  * Put a habit's check-in, an activity or a task on each of `dates` of a goal's plan, as one
  * undoable batch (goal-plan-days). A day that already has it on this plan is left as it is.
