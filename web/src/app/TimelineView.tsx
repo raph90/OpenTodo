@@ -5,7 +5,7 @@
 // axis, the bars and the date edits, each one batch of ordinary field ops.
 // physical-file: a time axis drawn from computed left offsets, kept left to right in a dir="ltr" box (arabic-rtl D8).
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, DESKTOP_HEADER_QUERY, Icon, IconButton, ReadAs, Tooltip, useMediaQuery } from '../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, IconButton, ReadAs, SegmentedControl, Tooltip, useMediaQuery } from '../ui'
 import { addDaysISO, daysBetweenISO, formatDate, viewedTask, formatDateRange, monthName } from '../lib/dates'
 import { isBlocked } from '../lib/dependencies'
 import { getTask } from '../lib/localData'
@@ -13,7 +13,7 @@ import { beginDrag, dropTargetAt, edgeStep } from '../lib/dnd'
 import { calendarEditUndoable } from '../lib/undoActions'
 import { calendarEditWithUndo } from './undoable'
 import { showUndoToast } from './bulk/toastStore'
-import { axis, dayOffset, edges, shiftDates, spanOf, touchGrab, type Span, type Zoom } from '../lib/timeline'
+import { axis, dayOffset, edges, RANGE_STEP, shiftDates, snapDay, spanOf, touchGrab, ZOOMS, type Span, type Zoom } from '../lib/timeline'
 import type { Label, Project, Section, Task } from '../lib/types'
 import { requestQuickAddSheet } from './QuickAddSheet'
 import { SectionQuickAdd } from './Sections'
@@ -21,11 +21,13 @@ import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { isActivationTarget, useShortcutScope } from './shortcuts'
 import { t } from '../lib/i18n'
 import { act, reportActionError } from './actionError'
-import { useTimelineZoom } from './timelineZoom'
+import { setTimelineZoom, useTimelineZoom } from './timelineZoom'
 
 // The list's comfortable row (precision-boards-timeline D5); bars are 24 px inside it.
 // The axis, the group bars and the lane a bar sits in keep this height everywhere.
 const ROW_PX = 36
+/** A bar stays this wide at the coarse scales, so a one-day task can still be seen and grabbed. */
+const MIN_BAR_PX = 12
 /** The names beside the grid: 40% of the window, at most 256 px. Below 768 px they sit above their bars instead. */
 const NAMES = 'min(40vw, 16rem)'
 
@@ -163,7 +165,6 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   const { resolved } = useDateTimeFormat()
   const zoom = useTimelineZoom()
   const [anchor, setAnchor] = useState(today)
-  const [dragging, setDragging] = useState(false)
   // The section whose quick add is open under its heading, by group key (timeline-add-task).
   const [addingTo, setAddingTo] = useState<string | null>(null)
   // Below 768 px a name sits above its bar; on touch a tap on a name opens the task.
@@ -251,7 +252,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
   // subtasks, and [ ] t move the range instead of the sidebar. Without a selected
   // bar the arrows fall through to the list.
   const editableRow = (id: string) => (editor?.owns(id) ? editor.canEdit(id) : editable) // a sub-project's own role, else the list's
-  const rangeStep = zoom === 'week' ? 28 : 7
+  const rangeStep = RANGE_STEP[zoom]
   const selectedLine = selectedId ? lineOf.get(selectedId) : undefined
   const dateKey = (fn: (task: Task, dir: number) => Partial<Task> | null, needsSpan = false) => (e: KeyboardEvent) => {
     if (!selectedLine) return false
@@ -269,29 +270,7 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
     ...roadmapKeys(editor, [...sections.flatMap((x) => x.lines), ...unscheduled].map((l) => l.task.id), selectedId, onSelect, onOpen),
   })
 
-  /** Drag a bar (shift), one of its edges (start / deadline), or an unscheduled row (due). */
-  const startDrag = (e: React.PointerEvent, task: Task, kind: 'move' | 'start' | 'end' | 'place') => {
-    if (!editableRow(task.id) || e.button !== 0) return
-    e.stopPropagation()
-    const grab = dayAt(e.clientX)
-    const edge = edgeScrollX(() => scroller.current, () => axisRef.current?.offsetLeft ?? 0)
-    beginDrag(e, {
-      label: task.title,
-      onStart: () => setDragging(true),
-      onMove: (_day, px, py) => edge.at(px, py),
-      onEnd: () => { edge.stop(); setDragging(false) },
-      onDrop: (key) => {
-        if (!key.startsWith('tl:')) return
-        const day = key.slice(3)
-        const fresh = byId.get(task.id) ?? task
-        if (kind === 'move') write(task.id, shiftDates(fresh, dayOffset(grab, day), zone))
-        else if (kind === 'start') write(task.id, { start: day })
-        else if (kind === 'end') write(task.id, { deadline: day })
-        else write(task.id, { due: fresh.due ? { ...fresh.due, date: day } : { date: day } })
-        onSelect(task.id)
-      },
-    })
-  }
+  const { dragging, guide, startDrag } = useBarDrag({ editableRow, dayAt, scroller, axisRef, byId, today, zone, zoom, weekStart: resolved.weekStart, x, px, write, onSelect })
 
   const barProps = { from: ax.from, totalDays, px, today, hue, editable, dragging, coarse, onDrag: startDrag, onSelect, onOpen }
   const label = (l: Line) => {
@@ -370,15 +349,20 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
 
   const headerRows = 1
   return (
-    <div data-timeline dir="ltr" className="relative min-w-0">
-      <div ref={scroller} role="grid" aria-label={t('Project timeline')} aria-rowcount={lines.length + headCount + headerRows} tabIndex={0} data-scroll-x
+    <div data-timeline dir="ltr" className="min-w-0">
+      <div data-timeline-scale className="mb-2 flex">
+        <SegmentedControl label={t('Timeline scale')} value={zoom} onChange={setTimelineZoom}
+          options={ZOOMS.map((z) => ({ id: z, label: ZOOM_LABEL[z]() }))} />
+      </div>
+      <div className="relative">
+      <div ref={scroller} data-timeline-grid role="grid" aria-label={t('Project timeline')} aria-rowcount={lines.length + headCount + headerRows} tabIndex={0} data-scroll-x
         className="@container relative max-w-full overflow-x-auto rounded-card border border-default outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus">
         <div className="relative" style={{ width: `calc(${names} + ${width}px)` }}>
           {/* Axis */}
           <div role="row" className="sticky top-0 z-sticky flex border-b border-default bg-surface" style={{ height: axisPx }}>
             <div role="columnheader" className={stacked ? 'sr-only' : 'sticky inset-s-0 z-raised w-[40vw] max-w-64 shrink-0 border-e border-default bg-surface sm:w-64'}><span className="sr-only">{t('Task')}</span></div>
             <div ref={axisRef} className="relative shrink-0" style={{ width }}>
-              <AxisColumns columns={ax.columns} zoom={zoom} px={px} from={ax.from} today={today} />
+              <AxisColumns columns={ax.columns} zoom={zoom} px={px} from={ax.from} to={ax.to} today={today} />
             </div>
           </div>
           <ParentBand band={groups.find((g) => g.band)?.band} x={x} px={px} width={width} top={axisPx} left={names} />
@@ -398,6 +382,11 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
           {dayOffset(ax.from, today) >= 0 && dayOffset(ax.from, today) < totalDays && (
             <div data-today-line className="pointer-events-none absolute bottom-0 z-raised w-0.5 -translate-x-1/2 bg-accent" style={{ top: axisPx, left: `calc(${names} + ${(dayOffset(ax.from, today) + 0.5) * px}px)` }} />
           )}
+          {guide && (
+            <div data-drag-guide aria-hidden className="pointer-events-none absolute bottom-0 z-sticky border-s-2 border-dashed border-accent" style={{ top: axisPx, left: `calc(${names} + ${guide.x}px - 1px)` }}>
+              <span data-drag-date className="absolute top-1 inset-s-1 whitespace-nowrap rounded-chip bg-accent px-1.5 py-0.5 text-meta font-medium text-on-accent shadow-raised">{guide.text}</span>
+            </div>
+          )}
           {arrows.length > 0 && !addingTo && (
             <TimelineArrows top={axisPx} left={names} width={width} height={rowsHeight}
               arrows={arrows.map(({ from, to, a, b }) => ({ key: `${from}>${to}`, x1: x(a.span!.to) + px, y1: barY(a), x2: x(b.span!.from), y2: barY(b) }))} />
@@ -411,8 +400,78 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
         <Button variant="ghost" size="sm" onClick={() => setAnchor(today)}>{t('Today')}</Button>
         <Button variant="ghost" size="sm" icon="chevron-right" aria-label={t('Later')} onClick={() => setAnchor((a) => addDaysISO(a, rangeStep))} />
       </span>
+      </div>
     </div>
   )
+}
+
+/**
+ * Dragging a bar (shift), one of its edges (start / deadline) or an unscheduled row (due),
+ * the day snapped to the scale, with the dotted line and the date where it would land while
+ * it runs (timeline-scales).
+ */
+function useBarDrag({ editableRow, dayAt, scroller, axisRef, byId, today, zone, zoom, weekStart, x, px, write, onSelect }: {
+  editableRow: (id: string) => boolean
+  dayAt: (clientX: number) => string
+  scroller: React.RefObject<HTMLDivElement | null>
+  axisRef: React.RefObject<HTMLDivElement | null>
+  byId: ReadonlyMap<string, Task>
+  today: string
+  zone?: string
+  zoom: Zoom
+  weekStart: number
+  x: (iso: string) => number
+  px: number
+  write: (id: string, patch: Partial<Task>) => void
+  onSelect: (id: string) => void
+}) {
+  const [dragging, setDragging] = useState(false)
+  const [guide, setGuide] = useState<{ x: number; text: string } | null>(null)
+  /** Drag a bar (shift), one of its edges (start / deadline), or an unscheduled row (due). The day snaps to the scale (timeline-scales). */
+  const startDrag = (e: React.PointerEvent, task: Task, kind: 'move' | 'start' | 'end' | 'place') => {
+    if (!editableRow(task.id) || e.button !== 0) return
+    e.stopPropagation()
+    const grab = dayAt(e.clientX)
+    const edge = edgeScrollX(() => scroller.current, () => axisRef.current?.offsetLeft ?? 0)
+    const span = spanOf(byId.get(task.id) ?? task, today, zone)
+    const snap = (day: string) => snapDay(day, zoom, weekStart)
+    /** The days the bar moves by when dropped on `day`: its start lands on a snapped day. */
+    const shiftBy = (day: string) => (span ? dayOffset(span.from, snap(addDaysISO(span.from, dayOffset(grab, day)))) : dayOffset(grab, day))
+    const show = (day: string) => {
+      if (kind === 'move' && span) {
+        const d = shiftBy(day)
+        const from = addDaysISO(span.from, d), to = addDaysISO(span.to, d)
+        return { x: x(from), text: from === to ? formatDate(from, 'compact') : formatDateRange(from, to, { month: 'short', day: 'numeric' }) }
+      }
+      const at = snap(day)
+      return { x: x(at) + (kind === 'end' ? px : 0), text: formatDate(at, 'compact') }
+    }
+    let last = ''
+    beginDrag(e, {
+      label: task.title,
+      onStart: () => setDragging(true),
+      onMove: (key, cx, cy) => {
+        edge.at(cx, cy)
+        const day = key?.startsWith('tl:') ? key.slice(3) : ''
+        if (day === last) return
+        last = day
+        setGuide(day ? show(day) : null)
+      },
+      onEnd: () => { edge.stop(); setDragging(false); setGuide(null) },
+      onDrop: (key) => {
+        if (!key.startsWith('tl:')) return
+        const day = key.slice(3)
+        const fresh = byId.get(task.id) ?? task
+        if (kind === 'move') write(task.id, shiftDates(fresh, shiftBy(day), zone))
+        else if (kind === 'start') write(task.id, { start: snap(day) })
+        else if (kind === 'end') write(task.id, { deadline: snap(day) })
+        else write(task.id, { due: fresh.due ? { ...fresh.due, date: snap(day) } : { date: snap(day) } })
+        onSelect(task.id)
+      },
+    })
+  }
+
+  return { dragging, guide, startDrag }
 }
 
 /**
@@ -421,10 +480,11 @@ export function TimelineView({ groups, today, zone, editable, selectedId, onSele
  * its own label on the accent. Each label is one line cut to its column: a "Today" mark over
  * the labels covered two of them, and "Dec 1" wrapped in a 32 px column, its "1" over the first row.
  */
-function AxisColumns({ columns, zoom, px, from, today }: { columns: string[]; zoom: Zoom; px: number; from: string; today: string }) {
-  const span = zoom === 'week' ? 7 : 1
-  return columns.map((c) => {
-    const label = zoom === 'week' ? formatDateRange(c, addDaysISO(c, 6), { month: 'short', day: 'numeric' }) : c.endsWith('-01') ? monthName(c, 'short') : Number(c.slice(8))
+function AxisColumns({ columns, zoom, px, from, to, today }: { columns: string[]; zoom: Zoom; px: number; from: string; to: string; today: string }) {
+  return columns.map((c, i) => {
+    const end = i + 1 < columns.length ? columns[i + 1] : addDaysISO(to, 1)
+    const span = dayOffset(c, end)
+    const label = columnLabel(c, zoom, i === 0)
     const now = dayOffset(c, today) >= 0 && dayOffset(c, today) < span
     return (
       <span key={c} role="columnheader" aria-current={now ? 'date' : undefined} className="absolute top-0 h-full overflow-hidden whitespace-nowrap border-s border-default px-0.5 text-hint leading-8 text-muted" style={{ left: dayOffset(from, c) * px, width: span * px }}>
@@ -433,6 +493,17 @@ function AxisColumns({ columns, zoom, px, from, today }: { columns: string[]; zo
     )
   })
 }
+
+/** A column's label: a day's number (a month's name on its 1st), a week's range, a month (with its year in January and in the first column), a quarter or a year. */
+function columnLabel(c: string, zoom: Zoom, first: boolean): string | number {
+  if (zoom === 'day') return c.endsWith('-01') ? monthName(c, 'short') : Number(c.slice(8))
+  if (zoom === 'week') return formatDateRange(c, addDaysISO(c, 6), { month: 'short', day: 'numeric' })
+  if (zoom === 'month') return monthName(c, 'short', first || c.slice(5, 7) === '01')
+  if (zoom === 'quarter') return t('Q{n} {year}', { n: (Number(c.slice(5, 7)) + 2) / 3, year: c.slice(0, 4) })
+  return c.slice(0, 4)
+}
+
+const ZOOM_LABEL: Record<Zoom, () => string> = { day: () => t('Days'), week: () => t('Weeks'), month: () => t('Months'), quarter: () => t('Quarters'), year: () => t('Year') }
 
 /** The dependency arrows (D4): from the end of the blocker's bar to the start of the dependent's, over the rows. */
 function TimelineArrows({ arrows, top, left, width, height }: {
@@ -540,7 +611,7 @@ function TimelineBar({ task, s, selected, from, totalDays, px, today, hue, edita
   // The part before today is dimmed (surfaces-v2 D3): the whole bar when it ended, a second segment when it crosses today.
   const allPast = !s.late && s.to < today
   const pastDays = !s.late && !allPast && s.from < today ? Math.min(to + 1, dayOffset(from, today)) - first : 0
-  const barPx = Math.max(px, (to - first + 1) * px)
+  const barPx = Math.max(px, MIN_BAR_PX, (to - first + 1) * px)
   const titled = barPx >= LABEL_MIN_PX
   const todayIn = dayOffset(from, today) >= 0 && dayOffset(from, today) <= totalDays - 1
   const deadlineIn = !!s.deadlineAt && dayOffset(from, s.deadlineAt) >= 0 && dayOffset(from, s.deadlineAt) <= totalDays - 1
