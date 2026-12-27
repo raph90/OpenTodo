@@ -12,7 +12,8 @@ import type { CalendarSubscription, Project, Task, Workspace } from '../../lib/t
 import { Suspense, use, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { GroupBarContext, Icon, ToneText } from '../../ui'
 import { ProjectMark } from '../ProjectMark'
-import { rowIndent, WorkspaceChip } from '../TaskRow'
+import { PlanGoalsText, rowIndent, WorkspaceChip } from '../TaskRow'
+import { usePlannedCheckIn } from '../../lib/localData'
 import { act } from '../actionError'
 import { dragFeedback } from '../listDrop'
 import { prefersReducedMotion } from '../motion'
@@ -57,7 +58,7 @@ export default function DayEntryRow({ entry, ctx, separator = false }: { entry: 
   }
   if (entry.kind === 'slot') return <Suspense fallback={null}><SlotEntryRow entryKey={entry.key} view={entry.view} time={entry.time} end={entry.end} listView={ctx.view} separator={separator} /></Suspense>
   const project = ctx.projectOf(entry.task.project_id)
-  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} instanceTime={entry.instanceTime} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} slot={entry.slot} />
+  return <HabitEntryRow entryKey={entry.key} task={entry.task} kept={entry.kept} time={entry.time} instanceTime={entry.instanceTime} hue={habitHue(entry.task, project?.color ?? null)} project={project} separator={separator} slotsOff={ctx.slotsOff} slot={entry.slot} planDay={ctx.view === 'today' ? logicalToday() : undefined} />
 }
 
 /**
@@ -116,7 +117,7 @@ function DropLine({ zone }: { zone: HabitRowBinding['dropIndicator'] }) {
 /** PhoneRow's indent for one level (its INDENT_REM), as a slot's tasks have; only Shell imports the phone UI. */
 const PHONE_INDENT = '1.5rem'
 
-export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, time, instanceTime: setTime, hue, project, separator, slotsOff = '', slot, streak, bind }: { entryKey: string; task: Task; kept: boolean; skipped?: boolean; share?: number; time: string | null; instanceTime?: string; hue: string; project?: Project; separator: boolean; slotsOff?: string; slot?: string; streak?: HabitStats | null; bind?: HabitRowBinding }) {
+export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, time, instanceTime: setTime, hue, project, separator, slotsOff = '', slot, streak, bind, planDay }: { entryKey: string; task: Task; kept: boolean; skipped?: boolean; share?: number; time: string | null; instanceTime?: string; hue: string; project?: Project; separator: boolean; slotsOff?: string; slot?: string; streak?: HabitStats | null; bind?: HabitRowBinding; planDay?: string }) {
   const title = task.title || t('Untitled')
   const inSlot = !!slot
   // A row is a project list's (bind) or Today's instance row, never both: a bound row is the series
@@ -153,6 +154,8 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
   const mark = kept ? 'done' : skipped ? 'skipped' : 'pending'
   const row = boundRow(task, bind)
   const lift = bind?.dragging ? dragFeedback(prefersReducedMotion()).lift : ''
+  // The day's check-in on goals' plans (goal-plan-goals): their names under the habit.
+  const planned = usePlannedCheckIn(task.id, planDay)
   const streakChip = streak ? <ToneText icon="flame" data-streak="" data-row-item="" data-at-risk={streak.overdue ? '' : undefined} label={streakLabel(streak)}>{streak.current}</ToneText> : null
   // The phone screens draw their task rows as PhoneRow (no GroupBarContext bar): the habit row is one too (fork: habit-phone-row).
   if (!use(GroupBarContext)) {
@@ -162,6 +165,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
     if (estimate) facts.push({ id: 'estimate', node: <><Icon name="clock" size="xs" />{estimate}</> })
     if (workspace) facts.push({ id: 'workspace', node: <WorkspaceChip workspace={workspace} /> })
     if (streakChip) facts.push({ id: 'streak', node: streakChip })
+    if (planned) facts.push({ id: 'goals', node: <PlanGoalsText task={planned} /> })
     return (
       // PhoneRow's anatomy (phone/components/PhoneRow.tsx), so the row joins the list's card and its hairlines;
       // [data-phone-row] carries no task id, so selection and drags never meet it.
@@ -214,7 +218,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>
           <span className={`min-w-0 truncate text-body ${kept ? 'text-muted' : 'text-default'}`}>{title}</span>
         </span>
-        {(project || estimate || workspace || streakChip) && (
+        {(project || estimate || workspace || streakChip || planned) && (
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" data-row-meta="row">
             <span className="contents" data-row-props="project" data-slots-off={off.join(' ') || undefined}>
               {project && (
@@ -226,6 +230,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
               {estimate && <span data-row-cell="estimate" data-row-item="" className="inline-flex min-w-0 items-center"><ToneText icon="clock" data-estimate="" label={t('Estimate {minutes}', { minutes: estimate })}>{estimate}</ToneText></span>}
             </span>
             {workspace && <WorkspaceChip workspace={workspace} rowItem />}
+            {planned && <PlanGoalsText task={planned} rowItem />}
             {streakChip}
           </span>
         )}

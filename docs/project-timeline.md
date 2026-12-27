@@ -20,7 +20,7 @@ Open the project's display button (it names the layout, such as **List**) and ch
 - **Keyboard:** select a task with <kbd>j</kbd> and <kbd>k</kbd>, then <kbd>←</kbd> and <kbd>→</kbd> move its dates a day. <kbd>Shift</kbd>+<kbd>←</kbd> and <kbd>Shift</kbd>+<kbd>→</kbd> move its deadline, starting from the due date when it has none. <kbd>Enter</kbd> opens it.
 - **On a touch screen:** tap a task's name or its bar to open it. To drag, press and hold the bar until it lifts, then move: the middle moves the task, and a finger's width at either end sets the start or the deadline. A swipe without holding scrolls the days.
 - **Hold a dragged bar at the left or right edge** of the timeline and the days scroll under it, so it can reach a date that is not in view.
-- **Days** and **Weeks**, in the display options, change the scale. **Earlier**, **Today** and **Later** on the timeline's top corner, or <kbd>[</kbd>, <kbd>t</kbd> and <kbd>]</kbd>, move the visible range.
+- **Days**, **Weeks**, **Months**, **Quarters** and **Year**, above the timeline, change the scale. While you drag, a dotted line shows the date. It snaps to a day in Days and Weeks, a week's start in Months and Quarters, the 1st or 15th in Year. **Earlier**, **Today** and **Later** on the timeline's top corner, or <kbd>[</kbd>, <kbd>t</kbd> and <kbd>]</kbd>, move the visible range.
 
 When one task [waits for another](tasks-and-projects.md#wait-for-another-task) in the same project, an arrow joins them and the waiting task is dimmed until the other is done. Moving a task never moves the tasks that wait for it. Viewers of a shared project see the timeline but can't change dates.
 

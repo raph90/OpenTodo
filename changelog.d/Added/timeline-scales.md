@@ -1,0 +1,1 @@
+- The timeline has Months, Quarters and Year scales, chosen right above it. While you drag a bar, a dotted line and a date label show where it will land, and the date snaps to the scale.

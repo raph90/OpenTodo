@@ -28,6 +28,11 @@ export function momentMs(): number {
   return tokenMs('--duration-moment', 400)
 }
 
+/** The completion hold (`--duration-hold`), 250 ms: a done row stays struck this long before it collapses. */
+export function holdMs(): number {
+  return tokenMs('--duration-hold', 250)
+}
+
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
@@ -62,12 +67,12 @@ function setDeparture(id: string, kind: Departure | null, ms = 0): void {
 
 /**
  * Records a local completion just before its op is written: the list keeps the row on
- * screen as a departing row for the moment (120 ms under reduced motion, not at all
- * under no motion). The write never waits for it.
+ * screen as a departing row for the hold and the moment (120 ms under reduced motion, not
+ * at all under no motion). The write never waits for it.
  */
 export function markCompleted(id: string): void {
   if (noMotion()) return
-  setDeparture(id, 'leave', prefersReducedMotion() ? RESTORE_MS : momentMs())
+  setDeparture(id, 'leave', prefersReducedMotion() ? RESTORE_MS : momentMs() + holdMs())
 }
 
 /** Undo during the sequence: the departure ends and the real row fades back in. */

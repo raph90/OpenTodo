@@ -192,7 +192,7 @@ const VIEWS_PAGES = new Set<Route['view']>(['views', 'filter', 'waiting', 'somed
 
 /**
  * The primary destinations (app-shell "Sidebar structure", fewer-destinations D7), in
- * every "How you work" mode: Inbox, Today, Upcoming, Anytime, Calendar and Views.
+ * every "How you work" mode: Inbox, Today, Upcoming, Anytime, Projects (steady-sidebar), Calendar and Views.
  */
 function primaryDestinations(calendarMode: Route['view'], counts: { inbox?: number; today?: number }): { id: string; route: Route; label: string; icon: IconName; count?: number }[] {
   return [
@@ -200,6 +200,7 @@ function primaryDestinations(calendarMode: Route['view'], counts: { inbox?: numb
     { id: 'today', route: { view: 'today' }, label: t('Today'), icon: 'calendar-check', count: counts.today },
     { id: 'upcoming', route: { view: 'upcoming' }, label: t('Upcoming'), icon: 'calendar-days' },
     { id: 'anytime', route: { view: 'anytime' }, label: t('Anytime'), icon: 'coffee' },
+    { id: 'projects', route: { view: 'projects' }, label: t('Projects'), icon: 'folder' },
     { id: 'calendar', route: { view: calendarMode } as Route, label: t('Calendar'), icon: 'calendar-range' },
     { id: 'views', route: { view: 'views' }, label: t('Views'), icon: 'rows-3' },
   ]

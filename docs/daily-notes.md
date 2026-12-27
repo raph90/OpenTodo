@@ -9,7 +9,7 @@ order: 16
 ---
 # Daily notes
 
-<picture><source srcset="images/notes-home-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/notes-home-light.webp" alt="The Notes page, where Today's note sits under All notes in the sidebar while Daily notes is on."></picture>
+<picture><source srcset="images/notes-home-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/notes-home-light.webp" alt="The Notes page with daily notes on."></picture>
 
 A daily note is an ordinary [note](notes.md) that belongs to one day: a place for the day's plan, a log of what happened, and what you finished. Every device of yours opens the same note for the same day, offline included.
 
@@ -26,7 +26,7 @@ While it is off, nothing below is shown and the daily notes you already have sta
 
 - <kbd>g</kbd> <kbd>j</kbd> from anywhere,
 - **Open today's note** in the command palette,
-- **Today's note** under All notes in the Notes sidebar,
+- **Today's note** in the Notes page's **⋯** menu,
 - the note button in Today's header.
 
 Today is your date after your day start (Settings › Account › Language and region), so at 01:30 with a day that starts at 04:00 you get yesterday's note.

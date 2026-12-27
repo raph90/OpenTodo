@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
-import { goalPlan, planMonths, planScore, planStatus, type PlanContext, type PlanWeek } from './goalPlan'
+import { goalPlan, planGoals, planMonths, planScore, planStatus, planTasks, withGoal, withoutGoal, type PlanContext, type PlanWeek } from './goalPlan'
 import { occurrenceId } from './ids'
 import type { Task } from './types'
 import vectors from './goalPlan.vectors.json'
@@ -75,5 +75,19 @@ describe('planMonths (goal-plan-months)', () => {
     ])
     // Rounded: 2 of 3 is 67.
     expect(planMonths([week(1, '2027-04-05', '2027-04-11', 2, 3)])[0].score).toBe(67)
+  })
+})
+
+describe('several goals (goal-plan-goals)', () => {
+  it('lists plan_goal_id first, then the others, each once, and moves the next goal up when the first is taken off', () => {
+    expect(planGoals({ plan_goal_id: null, plan_goal_ids: ['x'] })).toEqual([])
+    expect(planGoals({ plan_goal_id: 'a', plan_goal_ids: ['b', 'a', 'b'] })).toEqual(['a', 'b'])
+    expect(withGoal({ plan_goal_id: null }, 'a')).toEqual({ plan_goal_id: 'a', plan_goal_ids: [] })
+    expect(withGoal({ plan_goal_id: 'a', plan_goal_ids: [] }, 'b')).toEqual({ plan_goal_ids: ['b'] })
+    expect(withGoal({ plan_goal_id: 'a', plan_goal_ids: ['b'] }, 'b')).toEqual({})
+    expect(withoutGoal({ plan_goal_id: 'a', plan_goal_ids: ['b', 'c'] }, 'a')).toEqual({ plan_goal_id: 'b', plan_goal_ids: ['c'] })
+    expect(withoutGoal({ plan_goal_id: 'a', plan_goal_ids: ['b'] }, 'b')).toEqual({ plan_goal_id: 'a', plan_goal_ids: [] })
+    const t = { id: 't', plan_goal_id: 'a', plan_goal_ids: ['b'], deleted_at: null } as unknown as Task
+    expect(planTasks('b', [t])).toEqual([t])
   })
 })

@@ -25,12 +25,12 @@ A goal with an end date SHALL have a Plan section on its page, below its progres
 - **THEN** its page shows no Plan section
 
 ### Requirement: Planning items
-The user SHALL plan a habit check-in, an activity or a task on a day of the plan. On a wide screen the page's Plan action SHALL open an "Add to plan" side panel with a find field and the Calendar planning list's "Plan from" picker, whose sources SHALL be Habits and Activities, then Inbox, No date, Earlier, each project, label and saved view. The panel SHALL list the chosen source: open habits, listed activities, or the source's open tasks as the Calendar lists them, without habits, check-ins, activities or tasks already on this plan. The choice SHALL be remembered on the device apart from the Calendar's, Habits until one is made. Dragging a row onto a day SHALL plan it. On a phone each day SHALL have a + opening the same picker. A planned item SHALL be an ordinary task carrying the goal in `plan_goal_id`, its day its due date:
+The user SHALL plan a habit check-in, an activity or a task on a day of the plan. On a wide screen the page's Plan action SHALL open an "Add to plan" side panel with a find field and the Calendar planning list's "Plan from" picker, whose sources SHALL be Habits and Activities, then Inbox, No date, Earlier, each project, label and saved view. The panel SHALL list the chosen source: open habits, listed activities, or the source's open tasks as the Calendar lists them, without habits, check-ins, activities or tasks already on this plan. The choice SHALL be remembered on the device apart from the Calendar's, Habits until one is made. Dragging a row onto a day SHALL plan it. On a phone each day SHALL have a + opening the same picker. A planned item SHALL be an ordinary task carrying the goal in `plan_goal_id`, its day its due date; an item planned for a second goal SHALL stay on the first goal's plan and carry the other goals in `plan_goal_ids`, each goal once:
 - a habit check-in: that day's occurrence record of the habit, open, written when the day has none;
 - an activity: a new task titled as the activity, due that day, linked to the activity so completing it logs it;
 - a task: the task itself, its due date set to that day.
 
-Each plan SHALL be one undoable change. Planned items SHALL appear on Today, the Calendar, Upcoming and Habits as the tasks and check-ins they are.
+Each plan SHALL be one undoable change. Planned items SHALL appear on Today, the Calendar, Upcoming and Habits as the tasks and check-ins they are, and a planned row on Today and Upcoming SHALL show, under its title, a flag and the names of its goals, comma separated, read as "For {goals}".
 
 #### Scenario: Gym on Tuesday
 - **WHEN** the user drags the habit Gym onto Tuesday of this week
@@ -48,8 +48,12 @@ Each plan SHALL be one undoable change. Planned items SHALL appear on Today, the
 - **WHEN** the user opens Add to plan, chooses the project Fitness in Plan from, and drags its task "Book a PT session" onto Friday
 - **THEN** the panel lists only Fitness's open tasks, and Friday lists "Book a PT session"
 
+#### Scenario: One run for two goals
+- **WHEN** the user plans the habit Run on Tuesday for Get fit and again on Tuesday for Sleep well
+- **THEN** Tuesday's check-in is on both plans, and on Tuesday Today shows Run with "Get fit, Sleep well" under it
+
 ### Requirement: Moving and removing planned items
-Dragging a planned item to another day, or choosing Move to… in its menu, SHALL move it: a task's due date changes, and a habit check-in becomes the check-in of the new day. A past item SHALL be movable. Choosing Remove from plan, or dragging the item back to the panel, SHALL take it off the plan: a task keeps its due date, and an open check-in or an open planned activity task is removed. A removed item SHALL NOT count as missed.
+Dragging a planned item to another day, or choosing Move to… in its menu, SHALL move it: a task's due date changes, and a habit check-in becomes the check-in of the new day. A past item SHALL be movable. Choosing Remove from plan, or dragging the item back to the panel, SHALL take it off the plan: a task keeps its due date, and an open check-in or an open planned activity task is removed. An item on other goals' plans too SHALL stay, open, on theirs when it is removed from one, and SHALL keep every goal when it is moved. A removed item SHALL NOT count as missed.
 
 #### Scenario: Gym on Wednesday instead
 - **WHEN** Gym was planned on Tuesday, the user checked in on Wednesday, and then drags the item to Wednesday
@@ -59,8 +63,12 @@ Dragging a planned item to another day, or choosing Move to… in its menu, SHAL
 - **WHEN** the user removes a planned task from the plan
 - **THEN** the task keeps its due date and leaves the plan and its score
 
+#### Scenario: Off one of two plans
+- **WHEN** Run on Tuesday is on the plans of Get fit and Sleep well and the user removes it from Get fit's plan
+- **THEN** the check-in stays open on Sleep well's plan and Today shows "Sleep well" under it
+
 ### Requirement: Kept, missed and the plan score
-A planned item SHALL be kept when it is done (not skipped) on or before its day; a habit's check-in SHALL be kept when it is done, whenever it was ticked, since a check-in filled in later records its own day. It SHALL be missed when its day has passed and it is not kept, or when it is a skipped habit check-in outside the habit's away period. A skipped check-in inside the away period SHALL count as neither. Otherwise it SHALL be pending. The plan score SHALL be kept ÷ (kept + missed), as a whole percentage, for each week and for the whole plan. It SHALL be absent while nothing is counted. The Plan header SHALL show the plan's score, and the goals list SHALL show it beside a goal's progress. The score SHALL NOT change the goal's progress.
+A planned item SHALL be kept when it is done (not skipped) on or before its day; a habit's check-in SHALL be kept when it is done, whenever it was ticked, since a check-in filled in later records its own day. It SHALL be missed when its day has passed and it is not kept, or when it is a skipped habit check-in outside the habit's away period. A skipped check-in inside the away period SHALL count as neither. Otherwise it SHALL be pending. The plan score SHALL be kept ÷ (kept + missed), as a whole percentage, for each week and for the whole plan. It SHALL be absent while nothing is counted. The Plan header SHALL show the plan's score, and the goals list SHALL show it beside a goal's progress. An item on several plans SHALL count on each. The score SHALL NOT change the goal's progress.
 
 #### Scenario: Done early
 - **WHEN** a task planned for Thursday is completed on Tuesday
@@ -74,12 +82,20 @@ A planned item SHALL be kept when it is done (not skipped) on or before its day;
 - **WHEN** an item planned for today is not done yet
 - **THEN** it is pending and the score does not count it
 
+#### Scenario: Counted on both plans
+- **WHEN** Run on Tuesday is on two goals' plans and is done on Tuesday
+- **THEN** it is kept on both plans
+
 ### Requirement: Plan in the assistant's task tools
-The assistant's task output SHALL include `plan_goal_id`, and `update_tasks` SHALL accept `plan_goal_id` as a goal id or null, so the assistant can plan, move (with the due date) or unplan a task.
+The assistant's task output SHALL include `plan_goal_id` and, when the task is on other goals' plans too, `plan_goal_ids`, and `update_tasks` SHALL accept `plan_goal_id` as a goal id or null, so the assistant can plan, move (with the due date) or unplan a task.
 
 #### Scenario: The assistant plans a task
 - **WHEN** the assistant updates a task with `plan_goal_id` set to a goal and a due date this week
 - **THEN** the task appears on that day of the goal's plan
+
+#### Scenario: Two goals in the output
+- **WHEN** the assistant reads a task on the plans of two goals
+- **THEN** `plan_goal_id` names the first and `plan_goal_ids` the second
 
 ### Requirement: Goal page header and links
 The goal page's header SHALL show Edit and, for a goal with an end date, Plan; Add description, Mark done (or Reopen) and Delete SHALL be in its More actions menu, Delete last. The breakdown's link controls SHALL stay closed until the user chooses Link…, and close after linking or Cancel.
@@ -98,3 +114,22 @@ A goal's plan SHALL show, on the day it falls within the plan's weeks, the deadl
 #### Scenario: A linked project's deadlines
 - **WHEN** the goal Ship it is linked to Launch, due on 24 December, whose sub-project Ads is due on 22 December
 - **THEN** the plan shows "Launch is due" on 24 December and "Ads is due" on 22 December, and choosing either opens that project
+
+### Requirement: Planning on several days
+Each day of a goal's plan SHALL have a tick box, shown on hover or focus (always on a touch screen, and on every day once one is ticked). Shift with a tick SHALL tick every day from the last day ticked. Each week's heading and, once the plan spans months, each month's heading SHALL have a tick box that ticks that week's or month's days from today on, and unticks them when they are all ticked; a week or month wholly past SHALL have none. While days are ticked, a bar SHALL show how many, **Plan…** and **Clear**. Plan… SHALL open the day's picker, and the chosen habit, activity or task SHALL be planned on every ticked day as one undoable change, after which the ticks clear. Dragging a row from Add to plan onto a ticked day, or choosing from a ticked day's +, SHALL plan it on every ticked day too. A day that already has the item on this plan SHALL be left as it is. A habit SHALL be that day's check-in on each day, an activity a new task on each day, and a task SHALL be the task itself on the first day and a copy (its title, notes, project, section, labels, priority and estimate) on each of the others. The ticks SHALL belong to the open page and SHALL NOT be stored or synced.
+
+#### Scenario: Gym for the rest of the week
+- **WHEN** it is Wednesday, the user ticks this week's heading, chooses Plan… and picks the habit Gym
+- **THEN** Gym's check-in is planned on Wednesday to Sunday, Monday and Tuesday are unticked, and one Undo takes all five off
+
+#### Scenario: A task on three days
+- **WHEN** the user ticks Monday, Wednesday and Friday and plans the task "Stretch" on them
+- **THEN** "Stretch" is due on Monday and copies of it are due on Wednesday and Friday, each on the plan
+
+#### Scenario: Already planned
+- **WHEN** Salad is planned on Tuesday and the user plans it again on ticked Tuesday and Thursday
+- **THEN** Thursday gets a Salad task and Tuesday keeps its one
+
+#### Scenario: Shift for a run of days
+- **WHEN** the user ticks the 3rd and Shift-ticks the 9th
+- **THEN** the 3rd to the 9th are ticked

@@ -3,7 +3,7 @@ title: Goals
 summary: "Dated personal goals whose progress is derived from linked habits, projects, labels, sub-goals and optional manual metrics, with on-pace tracking, charts and optional Today and Habits trackers."
 audience: user
 section: Reference
-specs: [goal-calculation, goal-editing, goal-plans]
+specs: [goal-calculation, goal-editing, goal-plans, today-pins]
 screens: [goals, features/goals]
 order: 52
 ---
@@ -61,10 +61,11 @@ A goal with an end date has a **Plan** on its page, below its breakdown: one wee
 
 - On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
+- To plan the same thing on several days, tick them: tick a week's or a month's heading for its days from today on, or Shift-tick for a run of days. Choose **Plan…** in the bar that appears, or drop a row onto a ticked day. A task goes on the first day with a copy on each of the others.
 
 When the goal is linked to a project, the plan shows that project's deadline, and its sub-projects', on their days; choose one to open the project.
 
-A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off and a task keeps its date.
+A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other, with a flag and the goal's name under them. Plan the same item for another goal and it is on both plans, with both names. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off this goal's plan (it stays on the others) and a task keeps its date.
 
 An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of kept and missed, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.
 
@@ -75,7 +76,7 @@ An item is kept when it is done on or before its day (a habit's check-in counts 
 ## Goals and stats space and trackers
 
 - **Goals tab**: choose **Goals** under **Habits and stats** in the sidebar to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
-- **Today trackers**: enable **Pin tracker to Today** on a goal to show a compact progress tracker on Today.
+- **Today trackers**: choose **Pin to Today** in a goal's menu (or enable **Pin tracker to Today** in its form) to show a compact progress tracker in Today's **Pinned** strip. Stats, measures, activities and habits have **Pin to Today** in their page menus too.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 
 ## Track time

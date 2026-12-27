@@ -10,6 +10,7 @@ import { TimeTab } from '../../task-detail/TimeTab'
 import { t } from '../../../lib/i18n'
 import type { HabitTally, Task } from '../../../lib/types'
 import { Button, EmptyState, Icon, ListGroupHeader, MenuItem, PageBody, PageHeader } from '../../../ui'
+import { PinToTodayItem } from '../../today/TodayPins'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
@@ -68,6 +69,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
         overflow={(
           <>
             <MenuItem label={t('Edit')} icon="pencil" onSelect={() => setEditing(true)} data-activity-edit />
+            <PinToTodayItem kind="activity" id={activity.id} />
             <MenuItem label={t('Delete')} icon="trash-2" danger onSelect={() => act(deleteActivity(activity).then((r) => {
               if (r) showUndoToast(r.label, r.entry.id)
               navigate({ view: 'habits', tab: 'activities' })

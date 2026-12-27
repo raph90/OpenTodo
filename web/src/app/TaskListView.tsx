@@ -6,7 +6,7 @@
 import { TodayPlanSlot } from './task-list/TodayPlan'
 import { TodayStrip } from './habits/TodayStrip'
 import { useDayEntryRenderer } from './today/useDayEntryRenderer'
-import { GoalTrackerStrip } from './goals/GoalTrackers'
+import { TodayPins } from './today/TodayPins'
 
 /** Up next beside Today's date line on desktop (fork: today-timeline), outside the first load. */
 const UpNextLead = lazy(() => import('./today/UpNext'))
@@ -148,7 +148,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
               )}
             </div>
           )}
-          {agenda.toggle && <TodayAgenda cal={agenda.cal} today={today} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}{route.view === 'today' && <GoalTrackerStrip today={today} scope="today" />}
+          {agenda.toggle && <TodayAgenda cal={agenda.cal} today={today} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}{route.view === 'today' && <TodayPins today={today} tasks={m.allTasks} />}
 
           <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked} row={{ ...s.menuItems, expandedId }}
             onMenuOpenChange={actions.onOpenChange} startPicker={actions.picker} onDone={selectMode ? () => setSelectMode(false) : undefined} />

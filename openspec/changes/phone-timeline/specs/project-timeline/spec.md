@@ -46,7 +46,7 @@ The layout is drawn from local data and writes nothing, so it is the same offlin
 - **THEN** rows are 36 px with the names in a column beside the grid, a click on a name selects its row, and the hint also names the arrow keys
 
 ### Requirement: Timeline layout of a project
-Every project SHALL offer a timeline layout beside list and board: one row per open task in list order, grouped under its sections with subtasks indented, a horizontal axis of days or weeks with a today line, sticky row labels, horizontal scrolling and `[`, `]` and `t` to move the visible range. With a mouse from 768 px, rows SHALL have the list's comfortable height with titles at body size; narrower screens and touch screens follow "Timeline on narrow screens". Section and "Unscheduled" headings SHALL be drawn as the list's group bars (sentence case, the name and the number of rows). The today line SHALL use the accent colour, and the axis SHALL mark today above it by drawing the label of the column today is in on the accent, so the mark covers no other label. A day column SHALL be labelled with its day number, the first day of a month with the month's short name instead, and a week column with its date range; a label SHALL stay on one line inside its column. It SHALL render from local data, work offline, and update live as local or synced changes arrive.
+Every project SHALL offer a timeline layout beside list and board: one row per open task in list order, grouped under its sections with subtasks indented, a horizontal axis at one of five scales (Days, Weeks, Months, Quarters, Year) with a today line, sticky row labels, horizontal scrolling and `[`, `]` and `t` to move the visible range. With a mouse from 768 px, rows SHALL have the list's comfortable height with titles at body size; narrower screens and touch screens follow "Timeline on narrow screens". Section and "Unscheduled" headings SHALL be drawn as the list's group bars (sentence case, the name and the number of rows). The today line SHALL use the accent colour, and the axis SHALL mark today above it by drawing the label of the column today is in on the accent, so the mark covers no other label. A day column SHALL be labelled with its day number, the first day of a month with the month's short name instead, a week column with its date range, a month column with its short name (and the year in January and in the first column), a quarter as "Q1 2027" and a year by its number; a label SHALL stay on one line inside its column. The scale SHALL be chosen with a segmented control directly above the grid, kept on this device, and a bar SHALL be at least 20 px wide at any scale, leaving a middle to grab between its two resize handles. It SHALL render from local data, work offline, and update live as local or synced changes arrive.
 
 #### Scenario: Open the timeline offline
 - **WHEN** the device is offline and the user switches a project to its timeline
@@ -71,6 +71,10 @@ Every project SHALL offer a timeline layout beside list and board: one row per o
 #### Scenario: Sections as group bars
 - **WHEN** a project's timeline has a "Kitchen" section with 4 dated tasks
 - **THEN** the rows sit under a group bar reading "Kitchen" and "4", in sentence case
+
+#### Scenario: A year at a glance
+- **WHEN** the user chooses Year above the timeline
+- **THEN** the axis shows one column per year, a one-day task is still a bar that can be grabbed, and nothing is written to the op log
 
 ## ADDED Requirements
 

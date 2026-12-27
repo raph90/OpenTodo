@@ -33,6 +33,19 @@ describe('departure subscriptions', () => {
     expect(renders.b).toBe(before.b)
   })
 
+  it('a done row holds 250 ms longer than the moment before it leaves (completion-hold)', async () => {
+    vi.useFakeTimers()
+    let state: unknown
+    function Row() { state = useDeparture('h'); return null }
+    await render(<Row />)
+    await act(async () => markCompleted('h'))
+    await act(async () => { vi.advanceTimersByTime(600) })
+    expect(state).toBe('leave')
+    await act(async () => { vi.advanceTimersByTime(60) })
+    expect(state).toBeUndefined()
+    vi.useRealTimers()
+  })
+
   it('Undo during the moment restores the row', async () => {
     let state: unknown
     function Row() { state = useDeparture('a'); return null }

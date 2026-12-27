@@ -62,7 +62,7 @@ export function scrollers(root: ParentNode): Element[] {
 }
 
 /** Where a list page's content starts: its first task row, a timeline's grid, a board or a group of sub-projects (rows too). */
-const CONTENT = '[data-task-id], [data-timeline] > [role="grid"], [data-board], [data-sub-projects]'
+const CONTENT = '[data-task-id], [data-timeline-grid], [data-board], [data-sub-projects]'
 
 /**
  * The list page's children before the one holding its content, and inside a layout's own
@@ -199,14 +199,17 @@ describe('chrome above the first task', () => {
   // header-diet: the project page had an allowance of three rows, so an empty note's "Add a note" line fitted it, and the
   // timeline's zoom, range and hint rows sat inside its own wrapper, which counted as content. Every layout of an editable
   // project with an empty note (the seed's) now has the header and the quick add only, and its header two actions at most.
-  it('a project in every layout has the header and the quick add only, and at most two actions in its header (header-diet)', async () => {
+  it('a project in every layout has the header and the quick add only (and the timeline its scale), and at most two actions in its header (header-diet, timeline-scales)', async () => {
     const { project } = await seed()
     for (const mode of ['list', 'board', 'timeline'] as const) {
       await saveViewMode(project, mode)
       const r = await render(<TaskListView route={{ view: 'project', id: project }} />)
       await waitFor(() => !!r.container.querySelector(CONTENT), mode)
       const rows = chromeRows(r.container)
-      expect(rows.length, `${mode}: ${rows.map((e) => e.outerHTML.slice(0, 80)).join(' | ')}`).toBeLessThanOrEqual(MAX_CHROME_ROWS)
+      // The timeline's scale control sits above its grid, by the owner's choice (timeline-scales): its one extra row.
+      const allowed = MAX_CHROME_ROWS + (mode === 'timeline' ? 1 : 0)
+      expect(rows.length, `${mode}: ${rows.map((e) => e.outerHTML.slice(0, 80)).join(' | ')}`).toBeLessThanOrEqual(allowed)
+      if (mode === 'timeline') expect(rows.some((e) => e.matches('[data-timeline-scale]'))).toBe(true)
       const actions = headerActions(r.container)
       expect(actions.length, `${mode}: ${actions.map((e) => e.outerHTML.slice(0, 80)).join(' | ')}`).toBeLessThanOrEqual(MAX_HEADER_ACTIONS)
       await r.unmount()

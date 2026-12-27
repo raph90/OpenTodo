@@ -29,30 +29,80 @@ export function spanOf(task: Dated, today: string, zone?: string): Span | null {
   return { from: dates[0], to: dates[dates.length - 1], dueAt: due, deadlineAt: deadline, late: !!missed, lateBy: missed ? daysBetweenISO(missed, today) : 0 }
 }
 
-export type Zoom = 'day' | 'week'
+export type Zoom = 'day' | 'week' | 'month' | 'quarter' | 'year'
+
+/** The scales from finest to coarsest (timeline-scales). */
+export const ZOOMS: readonly Zoom[] = ['day', 'week', 'month', 'quarter', 'year']
 
 /** Pixels per day at each zoom. */
-export const PX_PER_DAY: Record<Zoom, number> = { day: 32, week: 14 }
+export const PX_PER_DAY: Record<Zoom, number> = { day: 32, week: 14, month: 5, quarter: 2, year: 1 }
 
-/** The visible window (design D6): anchor − 4 weeks … anchor + 12 weeks. */
+/** The visible window (design D6): anchor − 4 weeks … anchor + 12 weeks at Days and Weeks, wider at the coarser scales. */
 export const WINDOW_BEFORE_DAYS = 28
 export const WINDOW_AFTER_DAYS = 84
+const WINDOW: Record<Zoom, [number, number]> = {
+  day: [WINDOW_BEFORE_DAYS, WINDOW_AFTER_DAYS], week: [WINDOW_BEFORE_DAYS, WINDOW_AFTER_DAYS],
+  month: [62, 365], quarter: [183, 730], year: [365, 1826],
+}
+
+/** How far Earlier and Later (and [ ]) move the range at each zoom, in days. */
+export const RANGE_STEP: Record<Zoom, number> = { day: 7, week: 28, month: 91, quarter: 182, year: 365 }
+
+const ymd = (day: string) => day.split('-').map(Number) as [number, number, number]
+const isoOf = (y: number, m: number, d: number) => {
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.toISOString().slice(0, 10)
+}
+/** The first day of the column `day` falls in, at a month, quarter or year zoom. */
+function unitStart(day: string, zoom: 'month' | 'quarter' | 'year'): string {
+  const [y, m] = ymd(day)
+  return zoom === 'month' ? isoOf(y, m, 1) : zoom === 'quarter' ? isoOf(y, m - ((m - 1) % 3), 1) : isoOf(y, 1, 1)
+}
+function nextUnit(day: string, zoom: 'month' | 'quarter' | 'year'): string {
+  const [y, m] = ymd(day)
+  return zoom === 'month' ? isoOf(y, m + 1, 1) : zoom === 'quarter' ? isoOf(y, m + 3, 1) : isoOf(y + 1, 1, 1)
+}
 
 /**
- * The axis columns around `anchor`: one ISO date per day, or the first day of each
- * week (starting on `weekStart`, 0 = Sunday) at week zoom.
+ * The axis columns around `anchor`: one ISO date per day, the first day of each
+ * week (starting on `weekStart`, 0 = Sunday) at week zoom, or the first day of each
+ * month, quarter or year at those zooms (columns of unequal width).
  */
 export function axis(anchor: string, zoom: Zoom, weekStart = 1): { columns: string[]; from: string; to: string; pxPerDay: number } {
-  let from = addDaysISO(anchor, -WINDOW_BEFORE_DAYS)
-  const to = addDaysISO(anchor, WINDOW_AFTER_DAYS)
-  if (zoom === 'week') {
-    const [y, m, d] = from.split('-').map(Number)
-    from = addDaysISO(from, -((new Date(y, m - 1, d).getDay() - weekStart + 7) % 7))
-  }
-  const step = zoom === 'week' ? 7 : 1
+  const [before, after] = WINDOW[zoom]
+  let from = addDaysISO(anchor, -before)
+  let to = addDaysISO(anchor, after)
   const columns: string[] = []
-  for (let c = from; c <= to; c = addDaysISO(c, step)) columns.push(c)
+  if (zoom === 'day' || zoom === 'week') {
+    if (zoom === 'week') {
+      const [y, m, d] = ymd(from)
+      from = addDaysISO(from, -((new Date(y, m - 1, d).getDay() - weekStart + 7) % 7))
+    }
+    const step = zoom === 'week' ? 7 : 1
+    for (let c = from; c <= to; c = addDaysISO(c, step)) columns.push(c)
+  } else {
+    from = unitStart(from, zoom)
+    for (let c = from; c <= to; c = nextUnit(c, zoom)) columns.push(c)
+    to = addDaysISO(nextUnit(columns[columns.length - 1], zoom), -1)
+  }
   return { columns, from, to, pxPerDay: PX_PER_DAY[zoom] }
+}
+
+/**
+ * The day a drag lands on at each zoom (timeline-scales): the day itself at Days and
+ * Weeks, the nearest start of a week at Months and Quarters, the nearest 1st or 15th
+ * of a month at Year.
+ */
+export function snapDay(day: string, zoom: Zoom, weekStart = 1): string {
+  if (zoom === 'day' || zoom === 'week') return day
+  if (zoom === 'year') {
+    const [y, m] = ymd(day)
+    const candidates = [isoOf(y, m, 1), isoOf(y, m, 15), isoOf(y, m + 1, 1)]
+    return candidates.reduce((best, c) => (Math.abs(daysBetweenISO(day, c)) < Math.abs(daysBetweenISO(day, best)) ? c : best))
+  }
+  const [y, m, d] = ymd(day)
+  const back = (new Date(y, m - 1, d).getDay() - weekStart + 7) % 7
+  return back <= 3 ? addDaysISO(day, -back) : addDaysISO(day, 7 - back)
 }
 
 /** Offset in days of `iso` from the axis start (may be negative or past the end). */

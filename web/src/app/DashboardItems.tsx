@@ -46,14 +46,14 @@ export function DashboardItems({ dashboard, data, children }: { dashboard: View;
     : withGoals(projects)
 }
 
-function ActivityItems({ today, children }: { today: string; children: ShowItems }) {
+export function ActivityItems({ today, children }: { today: string; children: ShowItems }) {
   const model = useActivitiesModel(today)
   return children(model.activities.map((a) => ({ kind: 'activity', id: a.id, name: a.title,
     route: { view: 'habits', tab: 'activities', activity: a.id },
     reading: () => t('Today: {amount}', { amount: amountText(model.totals(a.id).get(today) ?? 0, a.habit_unit ?? '', currentLocale()) }) })))
 }
 
-function GoalItems({ today, showStats, children }: { today: string; showStats: boolean; children: ShowItems }) {
+export function GoalItems({ today, showStats, children }: { today: string; showStats: boolean; children: ShowItems }) {
   const model = useGoalsModel(today, showStats ? 4 : undefined)
   const locale = currentLocale()
   const items: DashboardItem[] = []

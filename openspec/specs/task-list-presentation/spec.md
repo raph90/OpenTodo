@@ -315,7 +315,7 @@ Settings → Appearance SHALL offer a density of Comfortable (default) or Compac
 - **THEN** single-line rows are 36 px tall instead of 44 px on fine-pointer devices, and touch targets stay 44 px on coarse pointers
 
 ### Requirement: Completion feedback
-Completing a task SHALL write the completion as an ordinary operation at once (applied locally first, queued for sync, converging by last-writer-wins) and SHALL update every count live at that moment. The row SHALL then play a completion sequence within the moment duration: the check mark fills and pops, the title gains a strike-through and the row's text fades, the row collapses while the rows below move up, and the Undo toast enters; the list SHALL keep the row on screen as a *departing* row during the sequence, where it takes no input except Undo and is not counted or selectable. Completing several tasks in quick succession SHALL play each sequence independently without queueing and without delaying any write. Undo during the sequence SHALL cancel the departure and keep the row in place. Under reduced motion only the row's opacity fades; under no motion the row leaves at once. A board card SHALL play the same sequence in its column. Undo SHALL reopen the task as an ordinary operation, applied locally first, so it works offline and converges by last-writer-wins. The toast SHALL offer Undo for five seconds after a single completion.
+Completing a task SHALL write the completion as an ordinary operation at once (applied locally first, queued for sync, converging by last-writer-wins) and SHALL update every count live at that moment. The row SHALL then play a completion sequence: the check mark fills and pops, the title gains a strike-through and the row's text fades, the struck row holds for 250 ms, then the row collapses while the rows below move up, and the Undo toast enters; each animation in it stays within the moment duration, and the whole sequence takes the moment plus the hold; the list SHALL keep the row on screen as a *departing* row during the sequence, where it takes no input except Undo and is not counted or selectable. Completing several tasks in quick succession SHALL play each sequence independently without queueing and without delaying any write. Undo during the sequence SHALL cancel the departure and keep the row in place. Under reduced motion only the row's opacity fades; under no motion the row leaves at once. A board card SHALL play the same sequence in its column. Undo SHALL reopen the task as an ordinary operation, applied locally first, so it works offline and converges by last-writer-wins. The toast SHALL offer Undo for five seconds after a single completion.
 
 #### Scenario: Undo a completion offline
 - **WHEN** the device is offline, the user completes a task and activates Undo in the toast
@@ -348,6 +348,10 @@ Completing a task SHALL write the completion as an ordinary operation at once (a
 #### Scenario: Card on a board
 - **WHEN** the user completes a card on the board
 - **THEN** the card plays the completion sequence, collapses, and the cards below it in the column move up
+
+#### Scenario: The struck row holds
+- **WHEN** the user completes a task
+- **THEN** the row stays on screen, struck through, for 650 ms in all before it has left, and Undo during that time keeps it in place
 
 ### Requirement: Single-action undo
 Deleting a task from any surface, moving it to another project, changing its date or parking it SHALL offer the same Undo toast as bulk actions, replacing the previous offer. Every delete path SHALL write through the same undoable trash, whether it comes from the row menu, the command palette, Vim's `dd`, the Filter view or a saved view, so all of them restore the task and its subtasks the same way.

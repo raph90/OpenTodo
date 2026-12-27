@@ -553,10 +553,13 @@ type taskOut struct {
 	Sector *string `json:"sector"`
 	// PlanGoalID is the goal whose plan the task is on, its day the due date
 	// (fork change goal-plans D1); left out when none.
-	PlanGoalID *string      `json:"plan_goal_id,omitempty"`
-	BlockedBy  []string     `json:"blocked_by"`
-	Blocked    bool         `json:"blocked"`
-	Location   *locationOut `json:"location"`
+	PlanGoalID *string `json:"plan_goal_id,omitempty"`
+	// PlanGoalIDs are the other goals whose plans the task is on, beside
+	// plan_goal_id (fork change goal-plan-goals D1); left out when none.
+	PlanGoalIDs []string     `json:"plan_goal_ids,omitempty"`
+	BlockedBy   []string     `json:"blocked_by"`
+	Blocked     bool         `json:"blocked"`
+	Location    *locationOut `json:"location"`
 	// WaitingForSlot is set by today_summary only (OpenSpec change
 	// today-closed-list): true when the user's Today limit keeps the task
 	// waiting for a slot.
@@ -657,6 +660,7 @@ func (snap *snapshot) render(t opsync.Entity, loc *time.Location, today string, 
 	}
 	if g := str(t, "plan_goal_id"); g != "" {
 		out.PlanGoalID = &g
+		out.PlanGoalIDs = stringList(t, "plan_goal_ids")
 	}
 	if p, ok := snap.projects[str(t, "project_id")]; ok && p.Bool("billable") {
 		out.Billable, out.BillableByProject = true, true

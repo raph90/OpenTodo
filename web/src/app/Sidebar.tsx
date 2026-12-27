@@ -7,7 +7,6 @@ import { useShortcutHints } from '../lib/shortcutHints'
 import { lazy } from '../lib/lazy'
 import { readSidebarCounts } from '../lib/appearance'
 import { useMembershipMap, useProjects, useSidebarRowsLoaded, useUserPrefsRow } from '../lib/localData'
-import { logicalToday } from '../lib/dates'
 import { SidebarFooter } from './SidebarFooter'
 import { useCurrentWorkspace, WorkspaceControl, WorkspaceMark } from './WorkspaceControl'
 import { buildProjectTree, useCollapsedProjects, visibleProjects } from '../lib/projects'
@@ -24,7 +23,7 @@ import { useUnreadCounts } from '../lib/feed'
 import { t } from '../lib/i18n'
 import { StartGuideMoreItem, StartGuideMoreMenuItems } from './FirstDay'
 import { SidebarSchedule } from './calendar/SidebarSchedule'
-import { useShownSpace, useSpaces } from '../lib/sidebarSpace'
+import { useSpaces } from '../lib/sidebarSpace'
 import { shell } from '../lib/shell'
 import { GoalsSidebar } from './goals/GoalsSidebar'
 import { useFeatures } from '../lib/features'
@@ -35,13 +34,6 @@ import { openTasksLabel, useSidebarCounts } from './useSidebarCounts'
 import { useSidebarFind } from './useSidebarFind'
 import { type GroupId, useSidebarGroups } from './useSidebarGroups'
 
-// The Resurface row's dot (notes-resurface D2): its own chunk, loaded with the Notes space.
-const ResurfaceDot = lazy(() => import('./notes/ResurfaceDot').then((m) => ({ default: m.ResurfaceDot })))
-
-/** The Notes space's groups (notes-space D1), loaded when the space is first shown. */
-const NotesSidebar = lazy(() => import('./notes/NotesSidebar').then((m) => ({ default: m.NotesSidebar })))
-/** The Habits space's groups (habits-space D5), loaded when the space is first shown. */
-const HabitsSidebar = lazy(() => import('./habits/HabitsSidebar').then((m) => ({ default: m.HabitsSidebar })))
 /** Back and Forward (installed-app-history D1): their own chunk, loaded in the installed app only. */
 const HistoryButtons = lazy(() => import('./HistoryButtons').then((m) => ({ default: m.HistoryButtons })))
 /** Keeps the two buttons' room while their chunk loads, so the header row does not shift. */
@@ -78,8 +70,6 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   // Habits, Activities and Stats as entries wherever their space is on (sidebar-habits-stats).
   const spaces = useSpaces()
   const habitsOn = spaces.includes('habits'), goalsOn = spaces.includes('goals')
-  // The space follows the screen where it belongs to one, else stays as chosen (notes-space D3); a space that is off, or All workspaces, is Tasks (habits-space D3).
-  const space = useShownSpace(route.view)
   // All workspaces shows its three destinations and nothing else (all-workspaces D8).
   const all = workspace.all
   const hints = useShortcutHints()
@@ -122,9 +112,8 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const { finding, query, setQuery, found, shownRows, shownLabels, shownViews, isActiveMatch, onFindKey, findInput } = find
   const { own, counts, viewCounts, today } = useSidebarCounts({ userId: user.id, tree, collapsed: collapsed_, views, labels, allProjects })
   const projectEdits = useProjectEdits()
-  // Pinned notes are the Notes space's Pinned group (notes-space D4); the Favourites group keeps the rest.
-  const allFavourites = useFavourites()
-  const favourites = useMemo(() => allFavourites.filter((f) => f.kind !== 'note'), [allFavourites])
+  // One sidebar on every screen (steady-sidebar): pinned notes sit in Favourites with the rest.
+  const favourites = useFavourites()
   const [addingLabel, setAddingLabel] = useState(false)
   const groupShown = (n: number) => (found ? n > 0 : true)
   // A group with nothing in it takes no room (sidebar-compact-desktop): Filters appears with
@@ -140,7 +129,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
         {/* The header row is the workspace control (sidebar-v2 D1, workspaces D6), then Add task in the Tasks space and search (sidebar-room D1);
             the rail stacks the same three at its top (D3). The phone drawer leaves adding to the add button. */}
         <SidebarHeader left={<WorkspaceControl route={route} />} rail={<WorkspaceMark workspace={workspace.workspace} all={workspace.all} size={24} />} railLabel={workspace.name}
-          collapsed={collapsed} onAdd={space === 'tasks' && !drawer ? onAddTask : undefined} addLabel={t('Add task')} addShortcut={keysOf('list.quick-add')} addSlot={!drawer}
+          collapsed={collapsed} onAdd={!drawer ? onAddTask : undefined} addLabel={t('Add task')} addShortcut={keysOf('list.quick-add')} addSlot={!drawer}
           onSearch={onSearch} searchLabel={t('Search and commands')} searchShortcut={keysOf('global.palette')}
           nav={installed && !drawer ? <Suspense fallback={HISTORY_SLOT}><HistoryButtons /></Suspense> : undefined} />
       </div>
@@ -157,7 +146,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           <SidebarGroup title={t('Habits and stats')} collapsible open={isOpen('habits')} onToggle={() => toggleGroup('habits')} collapsed={collapsed} tight testId="sidebar-habits-stats">
             {habitsOn && item({ view: 'habits' }, t('Habits'), 'leaf')}
             {habitsOn && item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
-            {goalsOn && <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} showActive={space === 'goals'} />}
+            {goalsOn && <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} />}
           </SidebarGroup>
         )}
         {moreAsMenu && (
@@ -172,15 +161,8 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           <StartGuideMoreItem collapsed={collapsed} />
         </SidebarGroup>}
       </>}
-      {all ? null : space === 'notes' ? <>
-        <SidebarGroup title={t('Notes')} collapsed={collapsed} tight>
-          {prefsRow?.daily_notes === true && item({ view: 'notes', day: logicalToday() }, t("Today's note"), 'calendar-days')}
-          {item({ view: 'notes', graph: true }, t('Graph'), 'waypoints')}
-          {item({ view: 'notes', resurface: true }, t('Resurface'), 'history', undefined, <Suspense fallback={null}><ResurfaceDot /></Suspense>)}
-        </SidebarGroup>
-        <Suspense fallback={null}><NotesSidebar route={route} collapsed={collapsed} /></Suspense>
-      </> : space === 'habits' ? <Suspense fallback={null}><HabitsSidebar route={route} collapsed={collapsed} /></Suspense>
-        : space === 'goals' ? null : <>
+      {/* The same groups on every screen (steady-sidebar): no space swaps them out. */}
+      {all ? null : <>
       {finding && !collapsed && (
         <div className="pt-3" data-sidebar-find>
           <input ref={findInput} className="ui-input py-1.5 text-body" type="search" placeholder={t('Find a project, label or view…')} aria-label={t('Find in the sidebar')}

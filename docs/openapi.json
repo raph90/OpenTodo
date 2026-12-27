@@ -1573,6 +1573,13 @@
               "null"
             ]
           },
+          "plan_goal_ids": {
+            "description": "fork change goal-plan-goals D1: the other goals whose plans this task is on, beside plan_goal_id (each a goal id, none of them plan_goal_id). Not content.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "position": {
             "type": "number"
           },
@@ -50539,6 +50546,13 @@
                       "null"
                     ]
                   },
+                  "plan_goal_ids": {
+                    "description": "A list of ids.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "position": {
                     "type": "number"
                   },
@@ -51121,6 +51135,13 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "plan_goal_ids": {
+                    "description": "A list of ids.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   },
                   "position": {
                     "type": "number"

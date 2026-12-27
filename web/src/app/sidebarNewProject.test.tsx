@@ -183,7 +183,7 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     await r.unmount()
   })
 
-  it("a sub-project form keeps its row after a trip to Notes and back (sidebar-add-subproject)", async () => {
+  it("a sub-project form keeps its row after a trip to Notes and back (sidebar-add-subproject; the sidebar stays the same, steady-sidebar)", async () => {
     await createProject({ name: 'Work' })
     const home = await createProject({ name: 'Home' })
     const r = await render(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
@@ -195,7 +195,8 @@ describe('a new project starts at the top level (GitHub issue 1759)', () => {
     const segment = (id: string) => r.container.querySelector<HTMLElement>(`[data-destination="${id}"]`)!
     await click(segment('notes'))
     await r.rerender(<aside data-sidebar><Sidebar route={{ view: 'notes' }} user={user} /></aside>)
-    await waitFor(() => !name(), 'Notes space')
+    // The sidebar is the same on Notes (steady-sidebar): the draft stays where it was.
+    await waitFor(() => !!name(), 'the form on Notes')
     await click(segment('inbox'))
     await r.rerender(<aside data-sidebar><Sidebar route={{ view: 'inbox' }} user={user} /></aside>)
     await waitFor(() => !!name(), 'the form back')

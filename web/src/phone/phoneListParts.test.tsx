@@ -28,6 +28,11 @@ import { setCurrentUserId } from '../lib/sharing'
 import { logTime } from '../lib/timeEntries'
 import { createProject, createTask, setTaskCompleted, updateProject, updateTask } from '../lib/ops'
 import { createSection } from '../lib/sections'
+import { setHabitsOn } from '../lib/habitPrefs'
+import { setTodayPin } from '../lib/todayPins'
+import { createGoal } from '../lib/goalActions'
+import { setGoalsOn } from '../lib/goalPrefs'
+import { planOnDays } from '../lib/goalPlanActions'
 import type { CalendarEvent, CalendarSubscription, RoutineInboxRun, User } from '../lib/types'
 import { setBriefingShown, setTodayEventsShown, setUpcomingEventsShown, setUpcomingStartsWithToday } from '../lib/userPrefs'
 import { click, minWidthPx, mockFetch, render, type, waitFor } from '../ui/test-utils'
@@ -115,6 +120,33 @@ describe('Today in the phone list', () => {
     expect(before(row, inList('[data-phone-row]')!)).toBe(true)
     row.click()
     await waitFor(() => location.pathname === routePath({ view: 'habits' }), 'the Habits screen')
+    await r.unmount()
+  })
+
+  it('names the goals of a planned task on its row (goal-plan-goals)', async () => {
+    await setGoalsOn(true)
+    const fit = await createGoal({ title: 'Get fit', start_date: null, target_date: null }, 1)
+    const run = await createTask({ title: 'Long run', due: { date: today } })
+    const gym = await createTask({ title: 'Gym', due: { date: today }, recurrence: 'every day' })
+    await updateTask(gym, { habit: true })
+    await planOnDays(fit, { kind: 'task', id: run }, [today], { today })
+    await planOnDays(fit, { kind: 'habit', id: gym }, [today], { today })
+    const r = await open({ view: 'today' })
+    await waitFor(() => !!inList(`[data-phone-row="${run}"] [data-fact="goals"]`), 'the planned task names its goal')
+    expect(inList(`[data-phone-row="${run}"] [data-fact="goals"]`)!.textContent).toContain('Get fit')
+    await r.unmount()
+  })
+
+  it('shows the charts pinned to Today under the habits row (today-pins)', async () => {
+    await setHabitsOn(true)
+    const stretch = await createTask({ title: 'Stretch', due: { date: today }, recurrence: 'every day' })
+    await updateTask(stretch, { habit: true })
+    const r = await open({ view: 'today' })
+    await waitFor(() => !!inList('[data-habits-row]'), 'the habits row')
+    expect(inList('[data-today-pins]')).toBeNull()
+    await setTodayPin('habit', stretch, true)
+    await waitFor(() => !!inList(`[data-today-pins] [data-today-pin="habit:${stretch}"]`), 'the pinned habit')
+    expect(before(inList('[data-habits-row]')!, inList('[data-today-pins]')!)).toBe(true)
     await r.unmount()
   })
 

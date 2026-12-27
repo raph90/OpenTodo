@@ -13,6 +13,8 @@
 // - useAllProjects(): every row, deleted ones too, only for the Trash, history and
 //   statistics, which must name or exclude what is in the Trash.
 // Snapshots are shared and read-only: sort a copy, never the array itself.
+import { planGoals } from './goalPlan'
+import { occurrenceId } from './ids'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { CALENDAR_COMPLETED_META_KEY, GRID_PREFS_META_KEY, normalizeGridPrefs, type GridPrefs } from './calendar'
@@ -373,6 +375,31 @@ export async function activityRefs(): Promise<{ id: string; name: string }[]> {
 }
 
 /** Every goal row on the device, deleted ones too (the goal screens filter them). */
+/** A habit's check-in on `day` while it is on a goal's plan (goal-plan-goals), else null; nothing is read without a day. */
+export function usePlannedCheckIn(seriesId: string, day: string | undefined): Task | null {
+  return useLiveQuery(async () => {
+    if (!day) return null
+    const record = await db.tasks.get(occurrenceId(seriesId, day))
+    return record && !record.deleted_at && record.plan_goal_id ? record : null
+  }, [seriesId, day], null) ?? null
+}
+
+const NO_GOAL_NAMES: string[] = []
+
+/**
+ * The names of the goals a planned item is for (goal-plan-goals), in plan order; deleted goals
+ * are left out. An item on no plan reads nothing from the database.
+ */
+export function usePlanGoalNames(task: Pick<Task, 'plan_goal_id' | 'plan_goal_ids'>): string[] {
+  const ids = planGoals(task)
+  const key = ids.join(',')
+  return useLiveQuery(async () => {
+    if (!key) return NO_GOAL_NAMES
+    const rows = await db.goals.bulkGet(key.split(','))
+    return rows.filter((g): g is Goal => !!g && !g.deleted_at).map((g) => g.title)
+  }, [key], NO_GOAL_NAMES)
+}
+
 export function useGoalRows(): Goal[] {
   return useLiveQuery(() => db.goals.toArray(), [], NO_GOALS)
 }

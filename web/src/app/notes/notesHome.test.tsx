@@ -12,9 +12,18 @@ import { noteText } from '../../lib/noteList'
 import { createProject, createTask, mutate, resetDeviceId } from '../../lib/ops'
 import { setCurrentUserId } from '../../lib/sharing'
 import { USER_PREFS_ID } from '../../lib/userPrefs'
-import { flush, minWidthPx, render, type, waitFor } from '../../ui/test-utils'
+import { click, flush, minWidthPx, render, type, waitFor } from '../../ui/test-utils'
 import { navigate } from '../router'
-import { openCollection } from './noteCollections'
+import { COLLECTION_EVENT, NOTE_TOKENS_KEY } from './noteCollections'
+import { writeJSON } from '../../lib/deviceStorage'
+
+/** A project's notes, as the Notes page's project chip opens them. */
+function openCollection(id: string, name: string) {
+  const tokens = [{ key: 'in' as const, id, name }]
+  writeJSON(NOTE_TOKENS_KEY, tokens)
+  window.dispatchEvent(new CustomEvent(COLLECTION_EVENT, { detail: tokens }))
+  navigate({ view: 'notes' })
+}
 import { noteHolds } from './NotesHome'
 import { loadNoteFormChunks } from './noteEditorChunks'
 import { NotesPage } from './NotesPage'
@@ -103,4 +112,14 @@ describe('the notes home', () => {
     expect(titlesOf(container).join()).toContain('Budget 2027')
     expect(container.querySelector('[data-notes-home]')).toBeNull()
   })
+})
+
+it("the page menu opens Resurface (steady-sidebar: the sidebar has no Notes group)", async () => {
+  const r = await render(<NotesPage />)
+  await waitFor(() => !!document.querySelector('button[aria-label="More actions"]'), 'the menu')
+  await click(document.querySelector<HTMLElement>('button[aria-label="More actions"]')!)
+  await waitFor(() => !!document.querySelector('[data-notes-go="resurface"]'), 'Resurface in the menu')
+  await click(document.querySelector<HTMLElement>('[data-notes-go="resurface"]')!)
+  expect(location.pathname).toBe('/notes/resurface')
+  await r.unmount()
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axis, edges, shiftDates, spanOf, TOUCH_END_PX, touchGrab } from './timeline'
+import { axis, edges, RANGE_STEP, shiftDates, snapDay, spanOf, TOUCH_END_PX, touchGrab } from './timeline'
 
 const today = '2026-10-15'
 
@@ -99,5 +99,40 @@ describe('touchGrab: the part of a bar a finger pressed (phone-timeline D2)', ()
     expect(touchGrab(155, 160, { start: true, end: false })).toBe('move')
     expect(touchGrab(155, 160, { start: false, end: true })).toBe('end')
     expect(touchGrab(5, 160, { start: true, end: false })).toBe('start')
+  })
+})
+
+describe('Months, Quarters and Year (timeline-scales)', () => {
+  it('columns start on the first of each month, quarter or year, and the axis ends with its last column', () => {
+    const m = axis('2026-11-03', 'month')
+    expect(m.columns[0]).toBe('2026-09-01')
+    expect(m.columns.every((c) => c.endsWith('-01'))).toBe(true)
+    // The last column runs to its month's last day.
+    expect(m.to > m.columns[m.columns.length - 1]).toBe(true)
+    expect(m.to.slice(0, 7)).toBe(m.columns[m.columns.length - 1].slice(0, 7))
+    const q = axis('2026-11-03', 'quarter')
+    expect(q.columns.slice(0, 3)).toEqual(['2026-04-01', '2026-07-01', '2026-10-01'])
+    const y = axis('2026-11-03', 'year')
+    expect(y.columns.slice(0, 3)).toEqual(['2025-01-01', '2026-01-01', '2027-01-01'])
+    expect(y.to.endsWith('-12-31')).toBe(true)
+    expect([m.pxPerDay, q.pxPerDay, y.pxPerDay]).toEqual([5, 2, 1])
+  })
+
+  it('the range moves by a week, four weeks, a quarter, half a year and a year', () => {
+    expect(RANGE_STEP).toEqual({ day: 7, week: 28, month: 91, quarter: 182, year: 365 })
+  })
+
+  it('snaps to the day in Days and Weeks, to the nearest week start in Months and Quarters, to the 1st or 15th in Year', () => {
+    expect(snapDay('2026-11-04', 'day')).toBe('2026-11-04')
+    expect(snapDay('2026-11-04', 'week')).toBe('2026-11-04')
+    // Monday weeks: Wednesday 4 November goes back to Monday the 2nd, Friday the 6th on to Monday the 9th.
+    expect(snapDay('2026-11-04', 'month', 1)).toBe('2026-11-02')
+    expect(snapDay('2026-11-06', 'quarter', 1)).toBe('2026-11-09')
+    // Sunday weeks.
+    expect(snapDay('2026-11-04', 'month', 0)).toBe('2026-11-01')
+    expect(snapDay('2026-11-06', 'year')).toBe('2026-11-01')
+    expect(snapDay('2026-11-10', 'year')).toBe('2026-11-15')
+    expect(snapDay('2026-11-26', 'year')).toBe('2026-12-01')
+    expect(snapDay('2026-12-25', 'year')).toBe('2027-01-01')
   })
 })
