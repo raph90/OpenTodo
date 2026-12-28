@@ -43,6 +43,13 @@ describe('goals tree on the Goals screen', () => {
     expect(slot(c)).not.toBeNull()
     expect(slot(b)).not.toBeNull()
     expect(slot(a)).toBeNull()
+    // The rows step their figures aside by the list's width, not the window's (goals-rows).
+    expect(document.querySelector('[data-goals-list]')!.className).toContain('@container/goals')
+    const line = document.querySelector(`[data-goal-row="${c}"] > div > button:last-child`)!
+    expect(line.querySelector('.\\@min-\\[36rem\\]\\/goals\\:inline')!.textContent).toMatch(/^ · /)
+    const narrow = [...line.querySelectorAll('.hidden')].map((el) => el.className.match(/@min-\[(\d+)rem\]\/goals/)?.[1])
+    expect(narrow).toEqual(['36', '30'])
+    expect(line.querySelector('[data-trend], .tabular-nums.w-10')).not.toBeNull()
     await r.unmount()
   })
 

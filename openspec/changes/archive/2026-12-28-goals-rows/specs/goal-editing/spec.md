@@ -1,0 +1,35 @@
+## ADDED Requirements
+
+### Requirement: Goals list rows
+The Goals screen SHALL list open goals as flat rows at least 44 px tall, like Activities rows, each on one line: its title and dates, then its pace, plan score, percent and the week's trend. Completed goals SHALL use rows of the same height.
+
+- Below 36rem of list width the dates SHALL step aside; below 30rem the pace and plan score SHALL too. The title, percent and trend SHALL always show.
+- The widths SHALL be the list's own, not the window's, so a narrow pane gets the narrow row.
+
+#### Scenario: A wide list
+- **WHEN** the Goals list is 40rem wide and Run has a plan
+- **THEN** Run's row shows its title and dates, its pace, its plan score, its percent and its trend on one line
+
+#### Scenario: A narrow list
+- **WHEN** the Goals list is 25rem wide
+- **THEN** each row shows only its title, percent and trend
+
+## MODIFIED Requirements
+
+### Requirement: Fold subgoals on the Goals screen
+On the Goals screen, a goal with open subgoals SHALL have a fold control at the start of its row, named "Subgoals of <name>", that hides or shows its subgoals without opening the goal. A goal without subgoals SHALL have none, but while any goal in the list has subgoals every row SHALL keep the fold's slot, so all titles start in one place.
+
+- A goal SHALL be unfolded until the owner folds it.
+- The fold SHALL be remembered on the device, and SHALL be the same one the Goals sidebar uses: a goal folded in either is folded in both.
+
+#### Scenario: Fold and come back
+- **WHEN** the owner folds Health on the Goals screen and opens the screen again later
+- **THEN** Run, Health's subgoal, is hidden, and Health is folded in the Goals sidebar too
+
+#### Scenario: No subgoals
+- **WHEN** Solo has no subgoals
+- **THEN** its row has no fold control
+
+#### Scenario: Titles line up
+- **WHEN** Health has subgoals and Solo has none
+- **THEN** Solo's row keeps an empty slot where a fold would be, so its title starts where Health's does
