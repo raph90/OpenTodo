@@ -15,7 +15,7 @@ import { setCurrentUserId } from '../lib/sharing'
 import type { Op } from '../lib/types'
 import { setTaskOpen } from '../lib/userPrefs'
 import { flush, key, minWidthPx, mockFetch, noPublicLinks, render, waitFor } from '../ui/test-utils'
-import { PanelHost } from './PanelHost'
+import { PanelHost, preloadTaskDetail } from './PanelHost'
 import { resetPanel } from './panel'
 import { TaskListView } from './TaskListView'
 
@@ -67,6 +67,8 @@ async function seed(count: number, projectId: string) {
 describe('the side panel at scale', () => {
   it(`j, k and a first click update only the affected rows (${ROWS} rows)`, async () => {
     await setTaskOpen('panel')
+    // The task detail loads on first open: load it now, so the first j waits on the panel, not on the module graph.
+    await preloadTaskDetail()
     const project = await createProject({ name: 'Big' })
     await seed(ROWS, project)
     const r = await render(<><TaskListView route={{ view: 'project', id: project }} /><PanelHost user={{ id: 'u1' }} /></>)
