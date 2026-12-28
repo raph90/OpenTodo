@@ -5,7 +5,7 @@ The Activities tab SHALL list activities as a table, in each group and in search
 
 - Activating the name SHALL open the activity's page; the + and a long press, right-click or the context-menu key SHALL log as before.
 - A period with nothing logged SHALL read as a dash, today included.
-- Grouped, the column names SHALL stand once above the groups and stay in view while the list scrolls, their rule inset like the rows; each group's heading SHALL give its count. Totals SHALL be aligned to the end of their columns.
+- Grouped, the column names SHALL stand once above the groups and stay in view under the page's header while the list scrolls, their rule inset like the rows, whenever the rows show their totals; each group's heading SHALL give its count. Totals SHALL be aligned to the end of their columns.
 - As the table narrows the columns SHALL drop from the end, effects first, then labels, trend, month and week. Effects SHALL then show under the name. On a phone a row SHALL show only the activity's tile and name, wrapping rather than cut, its effects under it, and a menu at its end with Log its usual serving, Log an amount…, Start or Stop tracking while time tracking is on, and Schedule a task; the column names SHALL not show.
 
 #### Scenario: The columns

@@ -37,9 +37,9 @@ export function changeText(change: number): string | null {
 function RadarTip({ view: { stat, summary: s }, weeks }: { view: StatView; weeks: number }) {
   const change = changeText(s.change)
   return (
-    <span className="flex flex-col gap-0.5 whitespace-nowrap">
-      <span className="flex items-baseline gap-2"><span className="font-medium text-strong">{stat.title}</span><span className="tabular-nums text-strong">{scoreText(s.level)}</span></span>
-      <span className="flex items-baseline gap-2 text-muted">
+    <span className="flex flex-col gap-0.5">
+      <span className="flex items-baseline gap-2"><span className="min-w-0 break-words font-medium text-strong">{stat.title}</span><span className="shrink-0 tabular-nums text-strong">{scoreText(s.level)}</span></span>
+      <span className="flex flex-wrap items-baseline gap-x-2 text-muted">
         {s.band ? bandName(s.band) : t('No reading')}
         {change && <span className={`tabular-nums ${s.change > 0 ? 'text-success' : 'text-danger'}`}>{t('{change} over {period}', { change, period: periodName(weeks) })}</span>}
       </span>
@@ -160,15 +160,15 @@ function StatRow(props: RowProps) {
           onChange={() => selected.flip(stat.id)} />
       </label>
       {/* A composite's fold stands where a stat's mark does, so every row's name starts in one place and none keeps an empty column. */}
-      {!!nested?.length && <button type="button" className="-ms-1.5 flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:bg-hover hover:text-strong pointer-coarse:-me-3 pointer-coarse:size-11"
+      {!!nested?.length && <button type="button" className="-ms-1.5 flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:bg-hover hover:text-strong pointer-coarse:ms-0 pointer-coarse:size-11"
         aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
         onClick={() => props.folds.flip(key)}>
         <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
       </button>}
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
-        className={`flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover ${nested?.length ? 'ps-0.5' : ''}`}>
-        {/* Every row keeps its mark, so names line up; the fold column it once gave up its room for is gone. */}
-        {!nested?.length && <StatMark stat={stat} />}
+        className={`flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover ${nested?.length ? 'ps-0.5 pointer-coarse:ps-0' : ''}`}>
+        {/* Every row keeps its mark, so names line up. On touch the fold is a whole 44 px slot of its own, so the mark's slot widens to match (PR 190 review). */}
+        {!nested?.length && <StatMark stat={stat} className="pointer-coarse:w-9" />}
         {/* On a phone the band and change sit under the name and wrap there, never into the score. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
           <span className="min-w-0 text-body font-medium text-default line-clamp-2 break-words sm:flex-1 sm:truncate">{stat.title}</span>

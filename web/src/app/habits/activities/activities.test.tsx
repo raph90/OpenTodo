@@ -678,6 +678,12 @@ it('grouped, the column names stand once above the sections, each heading counts
   expect(names.map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
   for (const th of names.slice(1, 7)) expect(th.className).not.toMatch(/\bsr-only\b|\bh-0\b/)
   expect(columns[0].compareDocumentPosition(q('[data-activity-group]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  // Shown at the rows' container width, not the window's, and placed under the page's sticky header (PR 190 review).
+  const sticky = columns[0].closest<HTMLElement>('.sticky')!
+  expect(sticky.className).not.toMatch(/max-sm:hidden/)
+  expect(sticky.className).toContain('@container/activities')
+  expect(columns[0].parentElement!.className).toContain('@min-[30rem]/activities:block')
+  expect(sticky.style.top).toBe('0px')
   for (const group of document.querySelectorAll<HTMLElement>('[data-activity-group]')) {
     // Each section's table still names its columns for a screen reader, at no height.
     const table = group.querySelector('[data-activities-table]')!

@@ -1044,6 +1044,9 @@ it('a mouse over the radar picks the nearest spoke and shows its card; a touch s
   expect(tip.textContent).toContain(title)
   expect(tip.textContent).toContain(String(score))
   expect(tip.getAttribute('aria-hidden')).toBe('true')
+  // Bounded and wrapping, so a 140-character name stays in the card (PR 190 review).
+  expect(tip.className).toContain('max-w-56')
+  expect(tip.querySelector('.break-words')!.textContent).toBe(title)
   expect(q(`[data-radar-spoke="${id}"]`)!.getAttribute('stroke-width')).toBe('4')
   // At the centre every direction is close: nothing is picked.
   await move(150, 150, 'mouse')
@@ -1103,7 +1106,12 @@ it("a member sits in from the start only, its score and chart in every row's col
   for (const cls of ['min-w-0', 'flex-1']) expect(name.classList.contains(cls)).toBe(true)
   // No empty fold column: a row starts with its tick, and a composite's fold stands where a stat's mark does.
   expect(row.firstElementChild!.tagName).toBe('LABEL')
-  expect(q(`[data-stat-row="${c}"] > div > label + [data-fold-stat="${c}"]`)).not.toBeNull()
+  const fold = q(`[data-stat-row="${c}"] > div > label + [data-fold-stat="${c}"]`)!
+  expect(fold).not.toBeNull()
+  // On touch the fold is its own 44 px slot, nothing pulled over it; a stat's mark widens to keep the names in line (PR 190 review).
+  expect(fold.className).toContain('pointer-coarse:size-11')
+  expect(fold.className).not.toMatch(/pointer-coarse:-m[es]-/)
+  expect(q(`[data-stat-row="${a}"] [data-hue], [data-stat-row="${a}"] button span.w-5`)!.className).toContain('pointer-coarse:w-9')
   // On a phone the arrow after the name goes: the whole name opens the stat.
   expect(name.lastElementChild!.getAttribute('class')).toContain('max-sm:hidden')
   await r.unmount()

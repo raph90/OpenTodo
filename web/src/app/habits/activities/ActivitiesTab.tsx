@@ -1,5 +1,6 @@
 import { swipeSelection } from '../../swipeSelection'
-import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useBelowStickyHeader } from '../../bulk/useBelowStickyHeader'
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
@@ -199,12 +200,18 @@ function ActivitiesTable({ children, tracking, quietHead }: { children: ReactNod
 
 /** The column names once, above the groups: each group's table names them only for screen readers. */
 function ActivitiesColumns({ tracking }: { tracking: boolean }) {
+  // It sticks under the page's own sticky header, never over it (PR 190 review).
+  const ref = useRef<HTMLDivElement>(null)
+  const { top } = useBelowStickyHeader(ref, true)
   // The rule is inset like the rows' contents: from the tiles' edge to the last control's.
+  // Shown at the rows' own container width, the width at which their totals show (PR 190 review).
   return (
-    <div className="@container/activities sticky top-0 z-sticky mb-2 bg-surface max-sm:hidden after:absolute after:inset-x-2 after:bottom-0 after:border-b after:border-default" aria-hidden>
-      <table className="w-full table-fixed border-collapse text-body" data-activities-columns>
-        <ColumnHead tracking={tracking} />
-      </table>
+    <div ref={ref} style={{ top }} className="@container/activities sticky z-sticky mb-2 bg-surface" aria-hidden>
+      <div className="relative hidden @min-[30rem]/activities:block after:absolute after:inset-x-2 after:bottom-0 after:border-b after:border-default">
+        <table className="w-full table-fixed border-collapse text-body" data-activities-columns>
+          <ColumnHead tracking={tracking} />
+        </table>
+      </div>
     </div>
   )
 }
