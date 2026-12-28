@@ -30,7 +30,7 @@ import { FieldColumnsRow, FieldColumnsTable, FieldColumnsTotalRow } from '../Fie
 import { SectionHeader, SectionQuickAdd } from '../Sections'
 import { SubProjectsGroup } from '../SubProjects'
 import { taskDrop } from '../taskDrop'
-import { departures$, ghostMemory, isGhost, listCommitted, markGhost, registerList, withGhosts } from '../motion'
+import { departures$, ghostMemory, onDeparturesEnd, isGhost, listCommitted, markGhost, registerList, withGhosts } from '../motion'
 import type { FlowView } from '../../lib/useFlow'
 import { TaskListRow, SubtaskInput, SubtaskAddLine, type RowActions } from './TaskListRow'
 import type { BelowLine } from './belowLine'
@@ -125,16 +125,39 @@ export interface RowContext {
  */
 export function useGhostGroups(groups: ListGroup[]): ListGroup[] {
   const memory = useRef(ghostMemory<Row>())
-  return useMemo(() => {
+  const drawn = useRef<ListGroup[]>([])
+  // A group kept only for its departing rows goes once they have left: the list draws again then.
+  const [ended, setEnded] = useState(0)
+  const out = useMemo(() => {
     const departures = departures$()
     const m = memory.current
     if (departures.size === 0 && m.ghosts.size === 0) {
       m.last = new Map(groups.map((g) => [g.key, g.rows]))
+      drawn.current = groups
       return groups
     }
-    const shown = withGhosts(groups.map((g) => ({ key: g.key, items: g.rows })), (r) => r.task.id, (r) => ({ ...r, task: markGhost({ ...r.task }) }), departures, m)
-    return groups.map((g) => (shown.get(g.key)!.length === g.rows.length ? g : { ...g, rows: shown.get(g.key)! }))
-  }, [groups])
+    // A group whose last row departs (Today's Earlier, when its only task is done) stays, empty
+    // in the data, at its place until the departure ends: the ghost needs a group to hold it.
+    const keys = new Set(groups.map((g) => g.key))
+    const leaving = (rows: readonly Row[]) => rows.some((r) => departures.get(r.task.id) === 'leave')
+    const all = [...groups]
+    drawn.current.forEach((g, i) => {
+      if (keys.has(g.key) || !leaving(g.rows)) return
+      const before = drawn.current.slice(0, i).reverse().find((x) => keys.has(x.key))
+      all.splice(before ? all.findIndex((x) => x.key === before.key) + 1 : 0, 0, { ...g, rows: [] })
+      keys.add(g.key)
+    })
+    const shown = withGhosts(all.map((g) => ({ key: g.key, items: g.rows })), (r) => r.task.id, (r) => ({ ...r, task: markGhost({ ...r.task }) }), departures, m, true)
+    const next = all.map((g) => (shown.get(g.key)!.length === g.rows.length ? g : { ...g, rows: shown.get(g.key)! })).filter((g) => g.rows.length > 0 || groups.includes(g))
+    drawn.current = next
+    return next
+    // `ended` re-runs this once the kept group's rows have left (departures$ is read, not subscribed).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, ended])
+  const kept = out.filter((g) => !groups.includes(g) && !groups.some((x) => x.key === g.key)).flatMap((g) => g.rows.map((r) => r.task.id))
+  const keptKey = kept.join(',')
+  useEffect(() => (keptKey ? onDeparturesEnd(keptKey.split(','), () => setEnded((n) => n + 1)) : undefined), [keptKey])
+  return out
 }
 
 /** A board's cards with their departing cards kept in place (as useGhostGroups). */
