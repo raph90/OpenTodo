@@ -1,0 +1,1 @@
+- Activities: rows no longer show through between the page header and the sticky column names, and a label or stat heading's count is read as items, not open tasks.

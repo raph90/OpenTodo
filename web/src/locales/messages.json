@@ -29685,6 +29685,7 @@
   ],
   "{n, plural, one {# item} other {# items}}": [
     "web/src/app/TrackerSections.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/routines/RunHistory.tsx",
     "web/src/lib/history.ts",
     "web/src/ui/patterns/Sidebar.tsx"

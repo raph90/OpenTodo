@@ -684,6 +684,11 @@ it('grouped, the column names stand once above the sections, each heading counts
   expect(sticky.className).toContain('@container/activities')
   expect(columns[0].parentElement!.className).toContain('@min-[30rem]/activities:block')
   expect(sticky.style.top).toBe('0px')
+  // The page header's bottom margin is painted too, where the names show (PR 190 follow-up).
+  expect(sticky.style.getPropertyValue('--below-head-gap')).toBe('0px')
+  expect(q('[data-activities-columns-band]')!.className).toContain('before:h-(--below-head-gap)')
+  // Counts are read as items, not "open tasks" (PR 190 follow-up).
+  for (const c of document.querySelectorAll('[data-activity-group] [data-group-count] .sr-only')) expect(c.textContent).toBe('1 item')
   for (const group of document.querySelectorAll<HTMLElement>('[data-activity-group]')) {
     // Each section's table still names its columns for a screen reader, at no height.
     const table = group.querySelector('[data-activities-table]')!
@@ -750,5 +755,16 @@ it("keeps a section another device set while the activity's form is open (PR 165
   await click(q('[data-activity-save]')!)
   await waitFor(() => close.mock.calls.length === 1, 'saved')
   expect((await db.tasks.get(id))!.tracker_section_id).toBe(sport)
+  await r.unmount()
+})
+
+it('grouped by label, a heading reads its count as items, not open tasks (PR 190 follow-up)', async () => {
+  categoryOptions.activities.group.set('category')
+  const sport = await createLabel({ name: 'Sport' })
+  await createActivity({ title: 'Bike', serving: 1, unit: '', labels: [sport] })
+  await createActivity({ title: 'Run', serving: 1, unit: '', labels: [sport] })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q('[data-activity-group][aria-label="Sport"] [data-group-count]'), 'the Sport heading')
+  expect(q('[data-activity-group][aria-label="Sport"] [data-group-count] .sr-only')!.textContent).toBe('2 items')
   await r.unmount()
 })
