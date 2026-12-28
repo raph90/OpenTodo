@@ -1,0 +1,2 @@
+- Sidebar: Habits, Activities, Stats, Goals and Measures are main destinations after Projects; the Habits and stats section is gone.
+- Sidebar: drag destinations, favourites, views and whole sections to a new place, with a mouse or by holding on a touch screen; Alt+↑ and Alt+↓ move a focused section. The order syncs.

@@ -184,7 +184,7 @@ describe('Appearance → Sidebar', () => {
     const r = await render(<SidebarSection />)
     await waitFor(() => document.querySelectorAll('[data-destination-row] [role="switch"]').length === 6, 'the switches')
     const ids = [...document.querySelectorAll('[data-destination-row]')].map((e) => e.getAttribute('data-destination-row'))
-    expect(ids).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'calendar', 'views', 'completed', 'feed', 'trash', 'filter', 'focus', 'review'])
+    expect(ids).toEqual(['inbox', 'today', 'upcoming', 'anytime', 'projects', 'calendar', 'views', 'notes', 'completed', 'feed', 'trash', 'filter', 'focus', 'review'])
     // The fixed six have no switch (fewer-destinations D7); the promotable ones keep their setting row ids for links.
     expect(document.querySelector('[data-destination-row="inbox"] [role="switch"]')).toBeNull()
     expect(document.querySelector('[data-destination-row="anytime"] [role="switch"]')).toBeNull()
@@ -206,11 +206,12 @@ describe('Appearance → Sidebar', () => {
 })
 
 describe('Appearance → Sidebar after habits-space (D6)', () => {
-  it('A promoted Habits from before: no Habits switch, Focus stays promoted, and nothing is written', async () => {
+  it('A promoted Habits from before: Habits and Activities listed after Projects with no switch, Focus stays promoted, and nothing is written (sidebar-reorder)', async () => {
     await db.userPrefs.put({ id: 'me', sidebar_destinations: 'focus,habits', habits: 'on' } as never)
     const r = await render(<SidebarSection />)
     await waitFor(() => document.querySelector('#sidebar-switch-focus')?.getAttribute('aria-checked') === 'true', 'Focus promoted')
-    expect(document.querySelector('[data-destination-row="habits"]')).toBeNull()
+    const ids = [...document.querySelectorAll('[data-destination-row]')].map((e) => e.getAttribute('data-destination-row'))
+    expect(ids.slice(4, 7)).toEqual(['projects', 'habits', 'activities'])
     expect(document.querySelector('#sidebar-switch-habits')).toBeNull()
     expect(await db.outbox.count()).toBe(0)
     expect((await db.userPrefs.get('me'))?.sidebar_destinations).toBe('focus,habits')
@@ -240,13 +241,13 @@ describe('Appearance → Sidebar counts and destination order (sidebar-polish 2.
     await waitFor(() => !!handle('calendar'), 'the list')
     handle('calendar').focus()
     await key(handle('calendar'), 'ArrowUp', { altKey: true })
-    await waitFor(() => rows()[3] === 'calendar', 'moved once')
+    await waitFor(() => rows()[4] === 'calendar', 'moved once')
     await waitFor(() => document.activeElement === handle('calendar'), 'focus kept')
     await key(handle('calendar'), 'ArrowUp', { altKey: true })
-    await waitFor(() => rows()[2] === 'calendar', 'moved twice')
-    expect(rows().slice(0, 5)).toEqual(['inbox', 'today', 'calendar', 'upcoming', 'anytime'])
-    expect((await db.userPrefs.get('me'))?.sidebar_order?.split(',').slice(0, 5)).toEqual(['inbox', 'today', 'calendar', 'upcoming', 'anytime'])
-    await waitFor(() => document.querySelector('[data-setting-row="sidebar-destinations"] [role="status"]')?.textContent === 'Calendar moved to position 3 of 12', 'announced')
+    await waitFor(() => rows()[3] === 'calendar', 'moved twice')
+    expect(rows().slice(0, 6)).toEqual(['inbox', 'today', 'upcoming', 'calendar', 'anytime', 'projects'])
+    expect((await db.userPrefs.get('me'))?.sidebar_order?.split(',').slice(0, 6)).toEqual(['inbox', 'today', 'upcoming', 'calendar', 'anytime', 'projects'])
+    await waitFor(() => document.querySelector('[data-setting-row="sidebar-destinations"] [role="status"]')?.textContent === 'Calendar moved to position 4 of 14', 'announced')
     await waitFor(() => document.activeElement === handle('calendar'), 'focus kept')
     await r.unmount()
   })

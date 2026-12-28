@@ -123,6 +123,23 @@
    { "file": "web/src/app/AppearanceSection.tsx", "item": "up" },
    { "file": "web/src/app/AppearanceSection.tsx", "item": "down" }
   ] },
+  { "id": "sidebar-destination", "what": "A primary destination in the sidebar: reorder.", "alternatives": [
+   { "file": "web/src/app/AppearanceSection.tsx", "item": "up" },
+   { "file": "web/src/app/AppearanceSection.tsx", "item": "down" }
+  ] },
+  { "id": "sidebar-favourite", "what": "A favourite in the sidebar: reorder.", "alternatives": [
+   { "file": "web/src/app/menus/objectMenu.tsx", "item": "up" },
+   { "file": "web/src/app/menus/objectMenu.tsx", "item": "down" }
+  ] },
+  { "id": "sidebar-view", "what": "A saved view in the sidebar: reorder.", "alternatives": [
+   { "file": "web/src/app/menus/objectMenu.tsx", "item": "up" },
+   { "file": "web/src/app/menus/objectMenu.tsx", "item": "down" }
+  ] },
+  { "id": "sidebar-section", "what": "A sidebar section, by its header: reorder the sections.", "alternatives": [
+   { "file": "web/src/app/AppearanceSection.tsx", "contains": "data-section-list" },
+   { "file": "web/src/app/AppearanceSection.tsx", "item": "up" },
+   { "file": "web/src/app/AppearanceSection.tsx", "item": "down" }
+  ] },
   { "id": "field-definition", "what": "A custom field in the Fields dialog: reorder.", "alternatives": [
    { "file": "web/src/app/FieldsDialog.tsx", "contains": "t('Move {name} up'" },
    { "file": "web/src/app/FieldsDialog.tsx", "contains": "t('Move {name} down'" }
