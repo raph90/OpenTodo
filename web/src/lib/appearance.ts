@@ -393,7 +393,10 @@ export type SidebarGroupId = (typeof SIDEBAR_GROUPS)[number]
 
 /** The groups in the user's order (synced `sidebar_groups`): missing ones follow in the default order, unknown ones are ignored and kept. */
 export function groupOrder(row: Partial<UserPrefs> | null | undefined): SidebarGroupId[] {
-  return orderDestinations(SIDEBAR_GROUPS, row?.sidebar_groups)
+  // Not orderDestinations: its migration places for Projects belong to destinations, not to sections.
+  const known = new Set<string>(SIDEBAR_GROUPS)
+  const named = [...new Set(splitIds(row?.sidebar_groups).filter((id) => known.has(id)))] as SidebarGroupId[]
+  return [...named, ...SIDEBAR_GROUPS.filter((id) => !named.includes(id))]
 }
 
 /** Puts a group before or after another, or moves it by one place (`delta`), storing the whole order. Resolves to false when nothing moves. */

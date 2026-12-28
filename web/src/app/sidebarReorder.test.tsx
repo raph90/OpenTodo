@@ -83,6 +83,8 @@ describe('the order helpers (sidebar-reorder D1, D3)', () => {
   it('groups follow the stored order, missing ones in the default order, unknown ones kept', async () => {
     expect(groupOrder(null)).toEqual(['primary', 'more', 'favourites', 'projects', 'labels', 'views'])
     expect(groupOrder({ sidebar_groups: 'labels,widgets,projects' })).toEqual(['labels', 'projects', 'primary', 'more', 'favourites', 'views'])
+    // A partial order without Projects keeps its prefix; Projects follows with the others in the default order.
+    expect(groupOrder({ sidebar_groups: 'favourites,labels' })).toEqual(['favourites', 'labels', 'primary', 'more', 'projects', 'views'])
     await db.userPrefs.put({ id: 'me', sidebar_groups: 'widgets' } as never)
     expect(await moveGroup(await prefs(), 'projects', { before: 'favourites' })).toBe(true)
     expect((await prefs())!.sidebar_groups).toBe('primary,more,projects,favourites,labels,views,widgets')
