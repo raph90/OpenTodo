@@ -13,7 +13,7 @@ export const NAMES = [
   'calendar-range', 'coffee', 'rows-3', 'clock', 'hash', 'tag', 'filter', 'folder', 'settings',
   'circle-check-big', 'clipboard-check', 'chart-column', 'newspaper', 'map-pin', 'locate-fixed', 'zap', 'trash-2',
   'message-circle', 'sliders-horizontal', 'hourglass', 'archive', 'user-check', 'notebook-pen', 'leaf',
-  'layers', 'circle',
+  'layers', 'circle', 'activity', 'flag', 'trending-up',
 ]
 
 const OUT = new URL('../mobile/android/app/src/main/java/app/opentodo/kit/SidebarIcons.kt', import.meta.url).pathname

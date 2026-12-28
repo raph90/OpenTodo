@@ -28,8 +28,9 @@ A folded project counts its sub-projects too; unfolded, each shows its own. A pr
 
 ## Order the main destinations
 
-**Sidebar destinations** lists Inbox, Today, Upcoming, Anytime, Calendar and Views, then the **More** destinations that can join them: Completed, Updates, Trash, New view, Focus and Review, in the order the sidebar shows them. To move one:
+**Sidebar destinations** lists Inbox, Today, Upcoming, Anytime, Projects, Calendar, Views and Notes, Habits and Activities while [Habits](habits.md) is on, Stats, Goals and Measures while [Goals](goals.md) is on, then the **More** destinations that can join them: Completed, Updates, Trash, New view, Focus and Review, in the order the sidebar shows them. To move one:
 
+- drag it in the sidebar itself;
 - drag the row by its handle;
 - choose **Move up** or **Move down** in its **⋯** menu;
 - or press <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> on its handle.
@@ -38,8 +39,4 @@ Switch one of them on to show it next to Inbox and Today; it takes its place in 
 
 Unless you [choose its places](tab-bar.md), on a phone the tab bar shows Inbox, Today and Upcoming in this same order, with Projects last; Search is at the top-left of the screen. The drawer lists the other destinations in that order and does not repeat the three. With nothing reordered, the bar is Inbox, Today, Upcoming, Projects, and the drawer lists Anytime, Calendar and Views. The order is the same in every [How you work](method/set-up.md) choice. When two devices change the order offline, the one written last wins, whole.
 
-## Fold the sidebar
-
-Click **Primary** or **Favourites** to fold or reopen that section. Each remembers your choice on this device.
-
-From 1024 px, press <kbd>[</kbd> or click the round button beside the workspace name to switch between the sidebar and its icon rail. The button appears on hover with a mouse and stays visible on touchscreens and in the rail. Reopening restores your chosen width.
+To drag rows and sections in the sidebar itself, or fold it, see [Arrange the sidebar](arrange-sidebar.md).

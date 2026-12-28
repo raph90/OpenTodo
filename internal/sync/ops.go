@@ -998,6 +998,11 @@ var Schema = map[string]map[string]Field{
 		// order; clients ignore and keep ids they do not know. Separate from
 		// sidebar_destinations, which keeps meaning "promoted".
 		"sidebar_order": {Kind: kString, Default: `""`},
+		// fork change sidebar-reorder D3: the order of the sidebar's groups, a
+		// comma-separated list of primary, more, favourites, projects, labels
+		// and views. Missing ids follow in the default order; clients ignore and
+		// keep ids they do not know.
+		"sidebar_groups": {Kind: kString, Default: `""`},
 		// The phone tab bar's four places (OpenSpec change tab-bar-places, design
 		// D2): a comma-separated list of inbox, today, upcoming, anytime,
 		// calendar, projects, notes, habits, view:<id> or project:<id>. Empty is

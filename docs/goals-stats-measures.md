@@ -14,7 +14,7 @@ order: 51
 
 **Back** and leaving **Focus** restore the tab you were viewing. A fresh visit uses the last tab you chose, even in another window on this device. Opening the list from a tracker or deleting a goal does not change that choice.
 
-Choose **Stats**, **Goals** or **Measures** under **Habits and stats** in the sidebar or phone drawer to open that tab directly. You can use these links while your goals load.
+Choose **Stats**, **Goals** or **Measures** in the sidebar or phone drawer to open that tab directly. You can use these links while your goals load.
 
 | You want to… | Use | For example |
 |---|---|---|

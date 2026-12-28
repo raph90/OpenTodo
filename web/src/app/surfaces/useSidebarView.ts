@@ -2,6 +2,7 @@
 // reads, for the Tasks space. Mounted by SidebarViewHost while a native sidebar subscribes.
 import { useMemo } from 'react'
 import type { ShellSidebarView } from '../../generated/bridge'
+import { groupOrder } from '../../lib/appearance'
 import { useEncryption } from '../../lib/e2ee'
 import { useFeatures } from '../../lib/features'
 import { useMembershipMap, useProjects, useUserPrefsRow, useWorkspaceState } from '../../lib/localData'
@@ -49,7 +50,7 @@ export function useSidebarView(): { view: ShellSidebarView | null; setGroupOpen:
     favourites: favourites.filter((f) => f.kind !== 'note'),
     tree, collapsed, projectCounts: counts.byProject, labels, labelCounts, views, viewCounts,
     open: { more: moreOpen, projects: groupOpen.projects, labels: groupOpen.labels, filters: groupOpen.filters },
-    route: routePath(route), locked, workspaces,
-  }), [ready, primary, rest, favourites, tree, collapsed, counts.byProject, labels, labelCounts, views, viewCounts, moreOpen, groupOpen, route, locked, workspaces])
+    route: routePath(route), locked, workspaces, groupOrder: groupOrder(prefsRow),
+  }), [ready, prefsRow, primary, rest, favourites, tree, collapsed, counts.byProject, labels, labelCounts, views, viewCounts, moreOpen, groupOpen, route, locked, workspaces])
   return { view, setGroupOpen, setMoreOpen }
 }
