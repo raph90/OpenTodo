@@ -119,6 +119,8 @@ it('records a reading, refuses a later day, corrects one and deletes it with Und
   await click(button('Save', edit))
   await waitFor(() => q('[data-measure-now]')!.textContent === '95.0 kg', 'corrected')
   await click(button('Edit', q('[data-measure-history]')!))
+  // The edit form opens on a later render: wait for its Delete before pressing it.
+  await waitFor(() => !!button('Delete', q('[data-measure-history]')!), 'the edit form')
   await click(button('Delete', q('[data-measure-history]')!))
   await waitFor(async () => !!(await db.goalMetricEntries.get(entry.id))?.deleted_at, 'deleted')
   await r.unmount()
