@@ -635,7 +635,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [changes, ui-storybook]
-    if: needs.changes.outputs.ui == 'true'
+    # Fork: no visual comparison on this fork's pull requests. Its baselines are upstream's
+    # PNGs, which the fork's own screens do not match (fork/CHANGES.md "Visual comparison off on PRs").
+    if: needs.changes.outputs.ui == 'true' && !(github.event_name == 'pull_request' && github.repository == 'raph90/OpenTodo')
     strategy:
       fail-fast: false
       matrix:
