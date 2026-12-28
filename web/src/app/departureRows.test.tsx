@@ -108,8 +108,26 @@ describe('a group whose last row departs (completion-hold)', () => {
     const r = await render(<List groups={[{ key: 'today', heading: 'Today', rows: [row('x'), row('y')] }, { key: 'done', heading: 'Done', rows: [] }]} />)
     await act(async () => markCompleted('x'))
     await r.rerender(<List groups={[{ key: 'today', heading: 'Today', rows: [row('y')] }, { key: 'done', heading: 'Done', rows: [row('x')] }]} />)
-    expect(keys()).toEqual(['today:(x),y'])
+    expect(keys()).toEqual(['today:(x),y', 'done:'])
     await waitFor(() => keys().join() === 'today:y,done:x', 'x in Done after the hold')
+    await r.unmount()
+  })
+
+  it('a list opened during a hold starts with nothing held from the last one', async () => {
+    const row = (id: string) => ({ task: { id, title: id } }) as unknown as ListGroup['rows'][number]
+    let shown: ListGroup[] = []
+    function List({ groups, list }: { groups: ListGroup[]; list: string }) {
+      shown = useListMotion(groups, [], list).groups
+      return null
+    }
+    const keys = () => shown.map((g) => `${g.key}:${g.rows.map((r) => (isGhost(r.task) ? `(${r.task.id})` : r.task.id)).join(',')}`)
+    const r = await render(<List list="today:" groups={[{ key: 'earlier', heading: 'Earlier', rows: [row('w')] }, { key: 'today', heading: 'Today', rows: [row('t')] }]} />)
+    await act(async () => markCompleted('w'))
+    await r.rerender(<List list="today:" groups={[{ key: 'today', heading: 'Today', rows: [row('t')] }]} />)
+    expect(keys()).toEqual(['earlier:(w)', 'today:t'])
+    // Inbox opens while w still departs: neither Earlier nor w comes along.
+    await r.rerender(<List list="inbox:" groups={[{ key: 'inbox', heading: '', rows: [row('i')] }]} />)
+    expect(keys()).toEqual(['inbox:i'])
     await r.unmount()
   })
 
@@ -126,7 +144,7 @@ describe('a group whose last row departs (completion-hold)', () => {
     await act(async () => { markCompleted('a'); markCompleted('b') })
     await r.rerender(<List groups={[{ key: 'd2', heading: 'Tue', rows: [row('a')] }, { key: 'd3', heading: 'Wed', rows: [row('b')] }]} />)
     // Each holds its old place; neither shows twice.
-    expect(keys()).toEqual(['d1:(a)', 'd2:(b)'])
+    expect(keys()).toEqual(['d1:(a)', 'd2:(b)', 'd3:'])
     await r.unmount()
   })
 })

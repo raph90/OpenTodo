@@ -123,13 +123,20 @@ export interface RowContext {
  * the list draws again when its data changes (the task left), and a ghost whose departure
  * ended draws nothing (TaskListRow) until the list next draws and forgets it.
  */
-export function useGhostGroups(groups: ListGroup[]): ListGroup[] {
+export function useGhostGroups(groups: ListGroup[], list = ''): ListGroup[] {
   const memory = useRef(ghostMemory<Row>())
   const drawn = useRef<ListGroup[]>([])
+  const shownList = useRef(list)
   // Once a held row's departure ends the list draws again, without the data changing: a kept group
   // goes, and a row held at its old place shows in its new group (Done).
   const [ended, setEnded] = useState(0)
   const { out, held } = useMemo(() => {
+    // Another list on the same screen (Today to Inbox): nothing held on the last one comes along.
+    if (shownList.current !== list) {
+      shownList.current = list
+      memory.current = ghostMemory<Row>()
+      drawn.current = []
+    }
     const departures = departures$()
     const m = memory.current
     if (departures.size === 0 && m.ghosts.size === 0) {
@@ -139,7 +146,8 @@ export function useGhostGroups(groups: ListGroup[]): ListGroup[] {
     }
     // A group whose last row departs (Today's Earlier, when its only task is done) stays, empty
     // in the data, at its place until the departure ends: the ghost needs a group to hold it.
-    const keys = new Set(groups.map((g) => g.key))
+    const input = new Set(groups.map((g) => g.key))
+    const keys = new Set(input)
     const leaving = (rows: readonly Row[]) => rows.some((r) => departures.get(r.task.id) === 'leave')
     const all = [...groups]
     drawn.current.forEach((g, i) => {
@@ -150,20 +158,25 @@ export function useGhostGroups(groups: ListGroup[]): ListGroup[] {
     })
     const shown = withGhosts(all.map((g) => ({ key: g.key, items: g.rows })), (r) => r.task.id, (r) => ({ ...r, task: markGhost({ ...r.task }) }), departures, m, true)
     // withGhosts returns an untouched group's own array; the same count can still be another row.
-    const next = all.map((g) => (shown.get(g.key) === g.rows ? g : { ...g, rows: shown.get(g.key)! })).filter((g) => g.rows.length > 0 || groups.includes(g))
+    const next = all.map((g) => (shown.get(g.key) === g.rows ? g : { ...g, rows: shown.get(g.key)! })).filter((g) => g.rows.length > 0 || input.has(g.key))
     drawn.current = next
     return { out: next, held: [...m.ghosts.keys()].join(',') }
     // `ended` re-runs this once a held row's departure ends (departures$ is read, not subscribed).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups, ended])
+  }, [groups, list, ended])
   useEffect(() => (held ? onDeparturesEnd(held.split(','), () => setEnded((n) => n + 1)) : undefined), [held])
   return out
 }
 
 /** A board's cards with their departing cards kept in place (as useGhostGroups). */
-export function useGhostColumns(columns: BoardColumn[]): BoardColumn[] {
+export function useGhostColumns(columns: BoardColumn[], list = ''): BoardColumn[] {
   const memory = useRef(ghostMemory<Task>())
+  const shownList = useRef(list)
   return useMemo(() => {
+    if (shownList.current !== list) {
+      shownList.current = list
+      memory.current = ghostMemory<Task>()
+    }
     const departures = departures$()
     const m = memory.current
     if (departures.size === 0 && m.ghosts.size === 0) {
@@ -172,7 +185,7 @@ export function useGhostColumns(columns: BoardColumn[]): BoardColumn[] {
     }
     const shown = withGhosts(columns.map((c) => ({ key: c.key, items: c.cards })), (task) => task.id, (task) => ({ ...task }), departures, m)
     return columns.map((c) => (shown.get(c.key)!.length === c.cards.length ? c : { ...c, cards: shown.get(c.key)! }))
-  }, [columns])
+  }, [columns, list])
 }
 
 /**
@@ -182,9 +195,10 @@ export function useGhostColumns(columns: BoardColumn[]): BoardColumn[] {
  * starts does not draw the list: the clicked row draws its own sequence (useDeparture,
  * list-rendering-at-scale D7).
  */
-export function useListMotion(groups: ListGroup[], columns: BoardColumn[]) {
-  const shownGroups = useGhostGroups(groups)
-  const shownColumns = useGhostColumns(columns)
+/** `list` names the list on screen (its view and id): a new one starts with nothing held. */
+export function useListMotion(groups: ListGroup[], columns: BoardColumn[], list = '') {
+  const shownGroups = useGhostGroups(groups, list)
+  const shownColumns = useGhostColumns(columns, list)
   useLayoutEffect(() => listCommitted())
   useLayoutEffect(() => registerList(), [])
   return { groups: shownGroups, columns: shownColumns }
