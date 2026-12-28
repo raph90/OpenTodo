@@ -676,6 +676,8 @@ it('each section names its columns right under its heading, and Today shows a da
     const table = group.querySelector('[data-activities-table]')!
     expect(group.firstElementChild!.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+    // Shown, not only read out: no column name from Today to Effects is visually hidden or squashed.
+    for (const th of [...table.querySelectorAll<HTMLElement>('thead th')].slice(1, 7)) expect(th.className).not.toMatch(/\bsr-only\b|\bh-0\b/)
     for (const td of table.querySelectorAll('[data-activity-today]')) expect(td.textContent).toBe('–')
   }
   expect(document.querySelectorAll('[data-activities-columns]')).toHaveLength(0)
