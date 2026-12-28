@@ -4,7 +4,7 @@
 // hover, none on a label or a filter: quiet-sidebar D2) and the same menu.
 // Alt+↑ / Alt+↓ on a row moves it among the favourites.
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react'
-import { favouriteEdges, moveFavourite, setFavourite, type Favourite } from '../lib/favourites'
+import { favouriteEdges, moveFavourite, moveFavouriteTo, setFavourite, type Favourite } from '../lib/favourites'
 import { projectPath, rollUpCounts, type ProjectTree } from '../lib/projects'
 import type { Project } from '../lib/types'
 import { isDashboard, type ViewSummary } from '../lib/views'
@@ -13,6 +13,7 @@ import { hueFor, ReadAs, SidebarGroup, SidebarItem, ActionMenu } from '../ui'
 import { pinItem } from './menus/pinItem'
 import { moveItems, objectMenu } from './menus/objectMenu'
 import { act } from './actionError'
+import { SORT_GHOST, sortKey, SortLine, useSidebarSort } from './sidebarSort'
 import { taskDrop } from './taskDrop'
 import { useMembershipMap } from '../lib/localData'
 import { canEditTasks, roleOf } from '../lib/sharing'
@@ -79,6 +80,11 @@ export function FavouritesGroup({ open, onToggle, favourites, route, collapsed, 
     refocus.current = keyOf(f)
     act(moveFavourite(f.kind, f.id, e.key === 'ArrowUp' ? -1 : 1))
   }
+  // Dragging a favourite to a new place (sidebar-reorder D2): its key is the stored entry, kind:id.
+  const sort = useSidebarSort('fav', (key, placement) => {
+    const f = favourites.find((x) => keyOf(x) === key)
+    return f ? moveFavouriteTo(f.kind, f.id, placement) : undefined
+  })
   const menuClass = countsAll ? 'ui-swap-menu' : 'hover-reveal'
   const isActive = (f: Favourite) => (f.kind === 'note' ? route.view === 'notes' && route.id === f.id : f.kind === 'list' ? route.view === f.id : route.view === f.kind && 'id' in route && route.id === f.id)
 
@@ -119,10 +125,12 @@ export function FavouritesGroup({ open, onToggle, favourites, route, collapsed, 
           menu = <ViewMenu view={f.item} within="favourites" className={menuClass} />
         }
         return (
-          <div key={keyOf(f)} className={`group flex items-center rounded-control${countsAll ? ' ui-swap-row' : ''} data-drop-active:ring-2 data-drop-active:ring-accent`} data-favourite-row={keyOf(f)} data-menu-row
+          <div key={keyOf(f)} className={`group relative flex items-center rounded-control${countsAll ? ' ui-swap-row' : ''} data-drop-active:ring-2 data-drop-active:ring-accent${sort.dragging === keyOf(f) ? SORT_GHOST : ''}`} data-favourite-row={keyOf(f)} data-menu-row
+            data-drag-id="sidebar-favourite" data-drop-target={sortKey('fav', keyOf(f))} onPointerDown={(e) => sort.start(e, keyOf(f), f.kind === 'note' ? f.item.title : f.kind === 'list' ? builtinViewName(f.id) : f.item.name)}
             data-task-drop={f.kind === 'project' ? (canEditTasks(roleOf(f.id, memberships)) ? taskDrop.project(f.id) : undefined) : f.kind === 'label' ? taskDrop.label(f.id) : undefined}>
             {item}
             {!collapsed && menu}
+            <SortLine drop={sort.drop} id={keyOf(f)} />
           </div>
         )
       })}

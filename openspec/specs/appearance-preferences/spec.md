@@ -304,7 +304,7 @@ Each user SHALL have a synced sidebar counts preference: "Inbox and Today" (the 
 - **THEN** this client shows the default and keeps the stored value unchanged
 
 ### Requirement: Primary destination order
-Each user SHALL have a synced order of the primary sidebar destinations. Settings → Appearance SHALL list the destinations that can be primary in that order: Inbox, Today, Upcoming, Anytime, Calendar and Views, and the promotable ones with their "Show in sidebar" switch. Each row SHALL have a drag handle and Move up and Move down in its menu, and Alt+↑ and Alt+↓ SHALL move the focused row.
+Each user SHALL have a synced order of the primary sidebar destinations. Settings → Appearance SHALL list the destinations that can be primary in that order: Inbox, Today, Upcoming, Anytime, Calendar and Views, Habits and Activities while the Habits space is on, Stats, Goals and Measures while the Goals space is on, and the promotable ones with their "Show in sidebar" switch. Each row SHALL have a drag handle and Move up and Move down in its menu, and Alt+↑ and Alt+↓ SHALL move the focused row. Dragging a destination in the sidebar SHALL write the same order (app-shell "Reorder the sidebar by dragging").
 
 The sidebar SHALL list the primary destinations that are shown in this order:
 - destinations missing from it follow in the default order;

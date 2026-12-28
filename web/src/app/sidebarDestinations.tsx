@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo } from 'react'
 import { habitsTabOf, storedHabitsTab } from './habits/habitsTab'
 import { DESKTOP_HEADER_QUERY, Icon, type IconName, Kbd, Menu, MenuItem, ReadAs, SIDEBAR_HEADING, SidebarItem, StatusDot, Tooltip, useMediaQuery } from '../ui'
-import { orderDestinations, readAppearance, type DestinationId, type Promotable } from '../lib/appearance'
+import { orderDestinations, spaceOn, readAppearance, type DestinationId, type Promotable } from '../lib/appearance'
 import { useAssistantStatus } from '../lib/assistantStatus'
 import { readCalendarMode } from '../lib/calendarMode'
 import { formatInstant } from '../lib/dates'
@@ -14,7 +14,8 @@ import { SHORTCUTS } from '../lib/shortcuts'
 import { FEATURES, type FeatureId } from '../lib/features'
 import type { Review, UserPrefs } from '../lib/types'
 import { navigateFromSidebar, type Route } from './router'
-import { selectGoalsTab } from './goals/goalsTabs'
+import { goalsTabs, selectGoalsTab, useGoalsTab } from './goals/goalsTabs'
+import { useSpaces } from '../lib/sidebarSpace'
 import { ROUTE_FEATURES } from './screens'
 import { COMBINED_VIEWS } from './combinedViews'
 import { openTaskTemplates } from './TemplateDialogHost'
@@ -45,6 +46,9 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const review = useReviewRow()
   // A bare /habits shows the tab chosen last, so the sidebar marks that one.
   const habitsTab = storedHabitsTab.use()
+  // Habits, Activities, Stats, Goals and Measures are primary while their space is on (sidebar-reorder D1).
+  const spaces = useSpaces()
+  const goalsTab = useGoalsTab(route.view === 'goals' ? route.tab ?? route.entryTab : undefined)
   const phone = !useMediaQuery(DESKTOP_HEADER_QUERY)
   const assistant = useAssistantStatus()
   // The places the phone tab bar holds (tab-bar-places D4): the drawer leaves them out.
@@ -66,7 +70,7 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
     const calendar = (v: string) => v === 'day' || v === 'week' || v === 'days' || v === 'month' || v === 'quarter' || v === 'plan'
     // Anytime is one destination in full or by First task per project (fewer-destinations D1).
     // All notes and Graph: the Notes page's two modes, a note open beside them or not (notes-graph-page D1).
-    const active = calendar(r.view) ? calendar(route.view) : r.view === 'views' ? VIEWS_PAGES.has(route.view) : r.view === 'anytime' || r.view === 'stats' ? route.view === r.view : r.view === 'habits' ? route.view === 'habits' && !(r.tab === undefined && route.id) && habitsTabOf(route, habitsTab, phone) === (r.tab ?? 'habits') : r.view === 'notes' && route.view === 'notes' ? (r.day ? route.day === r.day : r.resurface ? !!route.resurface : r.journal ? !!route.journal : !route.day && !route.resurface && !route.journal && !!r.graph === !!route.graph) : JSON.stringify(r) === JSON.stringify(route)
+    const active = calendar(r.view) ? calendar(route.view) : r.view === 'views' ? VIEWS_PAGES.has(route.view) : r.view === 'anytime' || r.view === 'stats' ? route.view === r.view : r.view === 'goals' ? route.view === 'goals' && !route.id && !route.stat && !route.measure && goalsTab === (r.tab ?? r.entryTab) : r.view === 'habits' ? route.view === 'habits' && !(r.tab === undefined && route.id) && habitsTabOf(route, habitsTab, phone) === (r.tab ?? 'habits') : r.view === 'notes' && route.view === 'notes' ? (r.day ? route.day === r.day : r.resurface ? !!route.resurface : r.journal ? !!route.journal : !route.day && !route.resurface && !route.journal && !!r.graph === !!route.graph) : JSON.stringify(r) === JSON.stringify(route)
     // With "Show shortcut hints" on, the destination prints its `g` key (keyboard-shortcuts "Hints preference").
     const go = hints && !collapsed && badge == null ? GO_KEYS[r.view] : undefined
     const node = <SidebarItem key={label} icon={icon} label={label} count={count} countLabel={openTasksLabel(count)} badge={go ? <Kbd k={go} only data-go-hint /> : badge} active={active} collapsed={collapsed} onClick={() => openRoute(r)} data-destination={r.view} aria-description={tip && badge == null ? tip : undefined} {...(r.view === 'inbox' ? INBOX_DROP : r.view === 'today' ? TODAY_DROP : r.view === 'anytime' ? ANYTIME_DROP : {})} />
@@ -92,16 +96,8 @@ export function useDestinations({ route, collapsed, drawer, hints, prefsRow, tod
   const rest = all ? [] : more.filter((m) => !primaryExtra.includes(m))
   // The phone drawer lists what the tab bar lacks (phone-v2 D7, tab-bar-places D4),
   // and Today, Calendar and Upcoming always (fork: drawer-nav).
-  const primary = orderedPrimary([...primaryDestinations(calendarMode, counts).filter((d) => routeOn(d.route, on) && (!all || COMBINED_VIEWS.has(d.route.view))).map((d) => ({ id: d.id, node: item(d.route, d.label, d.icon, d.count), view: d.route.view, route: d.route, label: d.label, icon: d.icon, count: d.count })),
+  const primary = orderedPrimary([...primaryDestinations(calendarMode, counts).filter((d) => spaceOn(d.id, all ? [] : spaces) && routeOn(d.route, on) && (!all || COMBINED_VIEWS.has(d.route.view))).map((d) => ({ id: d.id, node: item(d.route, d.label, d.icon, d.count), view: d.route.view, route: d.route, label: d.label, icon: d.icon, count: d.count })),
     ...primaryExtra.map((m) => ({ id: m.id, node: m.node, view: m.route.view, route: m.route, label: m.label, icon: m.icon }))], prefsRow?.sidebar_order ?? '', drawer ? new Set(barPlaces.map((p) => p.id)) : null)
-  if (!all && on('notes')) {
-    const at = primary.findIndex(d => d.id === 'views')
-    const notes = { view: 'notes', graph: false } as const
-    const label = t('Notes')
-    primary.splice(at < 0 ? primary.length : at + 1, 0, {
-      id: 'notes', view: 'notes', route: notes, label, icon: 'notebook-pen', node: item(notes, label, 'notebook-pen'),
-    })
-  }
   return { item, primary, rest }
 }
 
@@ -190,6 +186,8 @@ function orderedPrimary(rows: PrimaryRow[], order: string, bar: ReadonlySet<stri
 /** Destinations the phone drawer lists even when the tab bar holds them (fork: drawer-nav). */
 const IN_DRAWER_TOO = new Set(['today', 'calendar', 'upcoming'])
 
+const GOALS_ICONS = { stats: 'chart-column', goals: 'flag', measures: 'trending-up' } as const satisfies Record<string, IconName>
+
 /** The pages under Views (fewer-destinations D2, D3): the overview, New view and the built-in views mark Views current. */
 const VIEWS_PAGES = new Set<Route['view']>(['views', 'filter', 'waiting', 'someday', 'assigned'])
 
@@ -204,8 +202,12 @@ function primaryDestinations(calendarMode: Route['view'], counts: { inbox?: numb
     { id: 'upcoming', route: { view: 'upcoming' }, label: t('Upcoming'), icon: 'calendar-days' },
     { id: 'anytime', route: { view: 'anytime' }, label: t('Anytime'), icon: 'coffee' },
     { id: 'projects', route: { view: 'projects' }, label: t('Projects'), icon: 'folder' },
+    { id: 'habits', route: { view: 'habits' }, label: t('Habits'), icon: 'leaf' },
+    { id: 'activities', route: { view: 'habits', tab: 'activities' }, label: t('Activities'), icon: 'activity' },
+    ...goalsTabs().map(({ id, label }) => ({ id: id === 'stats' ? 'goal-stats' : id, route: (id === 'goals' ? { view: 'goals', entryTab: id } : { view: 'goals', tab: id }) as Route, label, icon: GOALS_ICONS[id] })),
     { id: 'calendar', route: { view: calendarMode } as Route, label: t('Calendar'), icon: 'calendar-range' },
     { id: 'views', route: { view: 'views' }, label: t('Views'), icon: 'rows-3' },
+    { id: 'notes', route: { view: 'notes', graph: false }, label: t('Notes'), icon: 'notebook-pen' },
   ]
 }
 

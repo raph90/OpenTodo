@@ -24,6 +24,7 @@ import { t, msg } from './i18n'
 import { inboxParents, isInboxTask, type InboxParentOf } from './inbox'
 import { priorityName } from './priority'
 import { uuid } from './ids'
+import { planMove } from './ordering'
 import { workspaceFields } from './workspaces'
 import { lastList, openableList, type LastList } from './lastList'
 import { compareManual, orderRank } from './viewOrder'
@@ -319,6 +320,12 @@ export async function reorderView(id: string, delta: -1 | 1): Promise<void> {
     { entity: 'view', entityId: a.id, patch: { position: pa } },
     { entity: 'view', entityId: b.id, patch: { position: a.position } },
   ])
+}
+
+/** Put a view before or after another (a drag in the sidebar, sidebar-reorder D2), in one batch. */
+export async function moveViewTo(id: string, placement: { before: string } | { after: string }): Promise<void> {
+  const plan = planMove(await liveViews(), id, placement)
+  if (plan?.length) await mutateMany(plan.map((c) => ({ entity: 'view' as const, entityId: c.id, patch: { position: c.position } })))
 }
 
 /**

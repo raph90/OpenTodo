@@ -15,14 +15,16 @@
 import { type DragEvent, type KeyboardEvent, Suspense, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
 import { useFeatures } from '../lib/features'
-import { cachedCustom, customAccentStyle, type CustomAccentValues, deriveCustom, DENSITIES, type Density, destinationOrder, destinationsIn, type DestinationId, FIXED_DESTINATIONS, moveDestination, PROMOTABLE, type Promotable, readAppearance, readSidebarCounts, setAppearance, setCustomAccent, setPromoted, setSidebarCounts, SIDEBAR_COUNTS, type SidebarCounts, THEME_MODES, type Appearance } from '../lib/appearance'
+import { cachedCustom, customAccentStyle, type CustomAccentValues, deriveCustom, DENSITIES, type Density, destinationOrder, destinationsIn, type DestinationId, FIXED_DESTINATIONS, groupOrder, moveDestinationTo, moveGroup, type SidebarGroupId, PROMOTABLE, spaceOn, type Promotable, readAppearance, readSidebarCounts, setAppearance, setCustomAccent, setPromoted, setSidebarCounts, SIDEBAR_COUNTS, type SidebarCounts, THEME_MODES, type Appearance } from '../lib/appearance'
 import { useUserPrefsRow } from '../lib/localData'
+import { useSpaces } from '../lib/sidebarSpace'
 import type { ThemeModePref, UserPrefs } from '../lib/types'
 import { Button, ErrorText, Icon, IconButton, LazyAccentPicker, Popover, Select, SettingRow, SettingsSection, Skeleton, Switch, ActionMenu } from '../ui'
 import { ACCENTS, CUSTOM_ACCENT, type ThemeAccent } from '../ui'
 import { t, msg, translatedMap } from '../lib/i18n'
 import { accentName } from '../lib/colourNames'
 import { act } from './actionError'
+import { sidebarGroupName } from './sidebarSort'
 import { cardCopy, rowCopy } from '../lib/settingsCopy'
 import { hapticsPrefOn, setHapticsPref } from '../lib/haptics'
 import { completionSoundOn, setCompletionSound } from '../lib/completionSoundPref'
@@ -260,7 +262,12 @@ export function AppearanceView({ value, onMode, onAccent, custom, onDensity, row
 
 /** The fixed primary destinations, as the destination list names them. */
 const FIXED_LABEL = translatedMap<(typeof FIXED_DESTINATIONS)[number]>({ inbox: msg('Inbox'), today: msg('Today'), upcoming: msg('Upcoming'), anytime: msg('Anytime'), calendar: msg('Calendar'), views: msg('Views') })
-const destinationLabel = (id: DestinationId): string => ((FIXED_DESTINATIONS as readonly string[]).includes(id) ? FIXED_LABEL[id as (typeof FIXED_DESTINATIONS)[number]] : PROMOTABLE_LABEL[id as Promotable])
+/** Projects, Notes and the space destinations (sidebar-reorder D1), as the list names them. */
+const OTHER_LABEL: Record<string, () => string> = {
+  projects: () => t('Projects'), notes: () => t('Notes'), habits: () => t('Habits'), activities: () => t('Activities'),
+  'goal-stats': () => t('Stats'), goals: () => t('Goals'), measures: () => t('Measures'),
+}
+const destinationLabel = (id: DestinationId): string => ((FIXED_DESTINATIONS as readonly string[]).includes(id) ? FIXED_LABEL[id as (typeof FIXED_DESTINATIONS)[number]] : OTHER_LABEL[id]?.() ?? PROMOTABLE_LABEL[id as Promotable])
 const COUNTS_LABEL = translatedMap<SidebarCounts>({ today: msg('Inbox and Today'), all: msg('Every list') })
 
 export interface SidebarViewProps {
@@ -273,6 +280,9 @@ export interface SidebarViewProps {
   onCounts?: (v: SidebarCounts) => void
   /** Every destination that can be primary, in the user's order (sidebar-polish D3). */
   order?: readonly DestinationId[]
+  /** The sidebar's sections in the user's order, and a move by one place (sidebar-reorder D3): the one-click way to what dragging a header does. */
+  groups?: readonly SidebarGroupId[]
+  onMoveGroup?: (id: SidebarGroupId, delta: -1 | 1) => Promise<unknown>
   /** Moves a destination by `delta` places (one, or a drag's distance); resolves once stored. */
   onMove?: (id: DestinationId, delta: number) => Promise<unknown>
 }
@@ -283,7 +293,7 @@ export interface SidebarViewProps {
  * drag handle (Alt+↑ and Alt+↓ on it), Move up and Move down in its menu, and the
  * promotion switch on the promotable ones.
  */
-export function SidebarView({ promoted, onPromote, arranged = false, counts = 'today', onCounts, order = [...FIXED_DESTINATIONS, ...PROMOTABLE], onMove }: SidebarViewProps) {
+export function SidebarView({ promoted, onPromote, arranged = false, counts = 'today', onCounts, order = [...FIXED_DESTINATIONS, ...PROMOTABLE], onMove, groups, onMoveGroup }: SidebarViewProps) {
   const [announce, setAnnounce] = useState('')
   const [dragId, setDragId] = useState<DestinationId | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -352,6 +362,27 @@ export function SidebarView({ promoted, onPromote, arranged = false, counts = 't
         </ul>
         <span role="status" aria-live="polite" className="sr-only">{announce}</span>
       </div>
+      {groups && onMoveGroup && (
+        <div className="py-3" id="sidebar-sections" tabIndex={-1} data-setting-row="sidebar-sections">
+          <p id="sidebar-sections-label" className="text-body font-medium text-default">{rowCopy('sidebar', 'sections').label}</p>
+          <p className="mt-0.5 mb-2 text-meta text-muted">{rowCopy('sidebar', 'sections').description}</p>
+          <ul aria-labelledby="sidebar-sections-label" className="divide-y divide-soft" data-section-list>
+            {groups.map((id, i) => {
+              const name = sidebarGroupName(id)
+              const moveBy = (delta: -1 | 1) => act(onMoveGroup(id, delta).then(() => setAnnounce(t('{name} moved to position {n} of {count}', { name, n: i + delta + 1, count: groups.length }))))
+              return (
+                <li key={id} data-section-row={id} className="flex items-center gap-2 py-1.5">
+                  <span className="min-w-0 flex-1 truncate text-body text-default">{name}</span>
+                  <ActionMenu label={t('Menu for {name}', { name })} title={name} groups={[{ items: [
+                    { kind: 'action', id: 'up', label: t('Move up'), icon: 'arrow-up', disabled: i === 0, reason: t('Already first'), onSelect: () => moveBy(-1) },
+                    { kind: 'action', id: 'down', label: t('Move down'), icon: 'arrow-down', disabled: i === groups.length - 1, reason: t('Already last'), onSelect: () => moveBy(1) },
+                  ] }]} triggerClassName="touch-target rounded-control px-1.5 py-0.5 text-faint hover:bg-sunken dark:hover:bg-raised" />
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
     </SettingsSection>
   )
 }
@@ -407,9 +438,18 @@ export function SidebarSection() {
   const value = readAppearance(row)
   // No destination of a feature the current workspace has off (workspace-feature-switches D4).
   const on = useFeatures()
+  // Habits, Activities, Stats, Goals and Measures while their space is on (sidebar-reorder D1).
+  const spaces = useSpaces()
+  const order = destinationsIn(destinationOrder(row), on).filter((id) => spaceOn(id, spaces))
+  // A move counts among the listed destinations: one place is the next one shown, past those hidden.
+  const move = (id: DestinationId, delta: number) => {
+    const to = order[order.indexOf(id) + delta]
+    return to ? moveDestinationTo(row, id, delta < 0 ? { before: to } : { after: to }) : Promise.resolve(false)
+  }
   return <SidebarView promoted={value.sidebar ?? []} onPromote={(id, on) => act(setPromoted(row, id, on))}
     counts={readSidebarCounts(row)} onCounts={(v) => act(setSidebarCounts(v))}
-    order={destinationsIn(destinationOrder(row), on)} onMove={loaded ? (id, delta) => moveDestination(row, id, delta) : undefined} />
+    order={order} onMove={loaded ? move : undefined}
+    groups={groupOrder(row)} onMoveGroup={loaded ? (id, delta) => moveGroup(row, id, { delta }) : undefined} />
 }
 
 /** Settings → Appearance → Task details (task-side-panel D1): the synced choice, written through ops. */

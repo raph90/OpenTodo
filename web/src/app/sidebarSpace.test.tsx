@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // One sidebar on every screen (OpenSpec change steady-sidebar), Projects among the primary
-// destinations, and the Habits and stats group (sidebar-habits-stats).
+// destinations, and Habits, Activities, Stats, Goals and Measures among them (sidebar-reorder).
 import 'fake-indexeddb/auto'
 import { preferredGoalsTab, rememberGoalsTab } from '../lib/goalsTab'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ import { setHabitsOn } from '../lib/habitPrefs'
 import { createNote } from '../lib/noteOps'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import type { User } from '../lib/types'
-import { click, key, render, waitFor } from '../ui/test-utils'
+import { click, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
 import { Sidebar } from './Sidebar'
 import { resetSidebarLayout } from './sidebarLayout'
@@ -76,57 +76,51 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
   })
 })
 
-describe('Habits, Activities and Stats as entries (sidebar-habits-stats)', () => {
-  const entries = (el: Element | null) => [...(el?.querySelectorAll<HTMLElement>('[data-destination]') ?? [])].map((e) => e.textContent?.trim())
+describe('Habits, Activities, Stats, Goals and Measures as primary destinations (sidebar-reorder)', () => {
+  const primary = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-sidebar-primary] [data-destination]')]
+  const names = (c: HTMLElement) => primary(c).map((e) => e.textContent?.trim())
+  const entry = (c: HTMLElement, name: string) => primary(c).find((e) => e.textContent?.trim() === name)!
 
-  it('the Tasks sidebar has a Habits and stats group; each is one click away, also from the Habits and Goals spaces', async () => {
+  it('follow Projects in Primary, with no Habits and stats group; each is one click away from any screen', async () => {
     await setHabitsOn(true)
     await setGoalsOn(true)
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
-    await waitFor(() => entries(group()).length === 5, 'the group')
-    const more = r.container.querySelector('[data-sidebar-more-menu], [data-testid="sidebar-more"]')!
-    expect(group()!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
+    await waitFor(() => names(r.container).includes('Measures'), 'the destinations')
+    const at = names(r.container).indexOf('Projects')
+    expect(names(r.container).slice(at, at + 6)).toEqual(['Projects', 'Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
+    expect(r.container.querySelector('[data-testid="sidebar-habits-stats"]')).toBeNull()
     rememberGoalsTab('measures')
-    await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][2])
+    await click(entry(r.container, 'Stats'))
     expect(location.pathname).toBe('/goals/stats')
     expect(preferredGoalsTab()).toBe('stats')
     await r.rerender(<Sidebar route={{ view: 'notes' }} user={user} />)
-    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
-    await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][4])
+    await click(entry(r.container, 'Measures'))
     expect(location.pathname).toBe('/goals/measures')
     expect(preferredGoalsTab()).toBe('measures')
     await r.rerender(<Sidebar route={{ view: 'habits' }} user={user} />)
-    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
-    await click([...group()!.querySelectorAll<HTMLElement>('[data-destination]')][3])
+    await click(entry(r.container, 'Goals'))
     expect(preferredGoalsTab()).toBe('goals')
-    await r.rerender(<Sidebar route={{ view: 'goals', tab: 'stats' }} user={user} />)
-    expect(entries(group())).toEqual(['Habits', 'Activities', 'Stats', 'Goals', 'Measures'])
     await r.unmount()
   })
 
-  it('folds and remembers it on the device; with Habits and Goals off there is no group', async () => {
+  it('marks the open tab current, and not on a stat or measure of its own', async () => {
+    await setGoalsOn(true)
+    const r = await render(<Sidebar route={{ view: 'goals', tab: 'measures' }} user={user} />)
+    await waitFor(() => names(r.container).includes('Measures'), 'the destinations')
+    const current = () => primary(r.container).filter((e) => e.getAttribute('aria-current') === 'page').map((e) => e.textContent?.trim())
+    expect(current()).toEqual(['Measures'])
+    await r.rerender(<Sidebar route={{ view: 'goals', tab: 'measures', measure: 'weight' }} user={user} />)
+    expect(current()).toEqual([])
+    await r.unmount()
+  })
+
+  it('show only while their space is on', async () => {
     await setHabitsOn(true)
     const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    const group = () => r.container.querySelector('[data-testid="sidebar-habits-stats"]')
-    await waitFor(() => entries(group()).join() === 'Habits,Activities', 'Habits only, without Goals')
-    // Find open with no query yet: hidden for the whole find.
-    await click(r.container.querySelector<HTMLButtonElement>('button[aria-label="Find in the sidebar"]')!)
-    await waitFor(() => !group(), 'hidden while finding')
-    await key(r.container.querySelector<HTMLInputElement>('input[aria-label="Find in the sidebar"]')!, 'Escape')
-    await waitFor(() => !!group(), 'back after Find')
-    await click(group()!.querySelector<HTMLElement>('button[aria-expanded]')!)
-    expect(localStorage.getItem('ot.sidebar.group.habits')).toBe('0')
-    await waitFor(() => entries(group()).length === 0, 'folded: no entries')
-    await r.unmount()
-    // A fresh sidebar (a reload) keeps it folded.
-    const again = await render(<Sidebar route={{ view: 'today' }} user={user} />)
-    const group2 = () => again.container.querySelector('[data-testid="sidebar-habits-stats"]')
-    await waitFor(() => group2()?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'false', 'still folded')
-    expect(entries(group2())).toEqual([])
+    await waitFor(() => names(r.container).includes('Activities'), 'Habits only, without Goals')
+    expect(names(r.container)).not.toContain('Stats')
     await setHabitsOn(false)
-    await waitFor(() => !group2(), 'no group with both off')
-    await again.unmount()
+    await waitFor(() => !names(r.container).includes('Habits'), 'gone with Habits off')
+    await r.unmount()
   })
 })

@@ -75,7 +75,7 @@ An item is kept when it is done on or before its day (a habit's check-in counts 
 
 ## Goals and stats space and trackers
 
-- **Goals tab**: choose **Goals** under **Habits and stats** in the sidebar to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
+- **Goals tab**: choose **Goals** in the sidebar to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
 - **Today trackers**: choose **Pin to Today** in a goal's menu (or enable **Pin tracker to Today** in its form) to show a compact progress tracker in Today's **Pinned** strip. Stats, measures, activities and habits have **Pin to Today** in their page menus too.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 

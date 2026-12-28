@@ -1,17 +1,13 @@
 // @vitest-environment happy-dom
-// The sidebar's Stats, Goals and Measures links (no goal list there since steady-sidebar), and
-// subgoals nesting and folding on the Goals screen (fork: goals-sidebar-tree).
+// Subgoals nesting and folding on the Goals screen (fork: goals-sidebar-tree). The Stats, Goals and
+// Measures links are primary destinations since sidebar-reorder (sidebar tests).
 import 'fake-indexeddb/auto'
-import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, getMeta } from '../../lib/db'
 import { createGoal } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
 import { click, render, waitFor } from '../../ui/test-utils'
 import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
-import { GoalsSidebar } from './GoalsSidebar'
-import { navigate, setLeaveGuard } from '../router'
-import { useSettingsLeaveGuard } from '../SettingsSaveBar'
 
 beforeEach(async () => {
   await db.delete()
@@ -22,77 +18,6 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
 })
 afterEach(() => { vi.unstubAllGlobals() })
-
-const mount = () => render(<GoalsSidebar route={{ view: 'goals' }} collapsed={false} />)
-
-describe('goals tree in the sidebar', () => {
-  it('saves a new tab after Discard but not Cancel in the Settings leave dialog', async () => {
-    const discard = vi.fn()
-    function DirtySettings() {
-      return useSettingsLeaveGuard(true, discard)
-    }
-    localStorage.setItem('ot.goals.tab', 'stats')
-    navigate({ view: 'settings' })
-    const r = await render(<><DirtySettings /><GoalsSidebar route={{ view: 'settings' }} collapsed={false} /></>)
-    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')[2]
-    const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === name)!
-    await click(measures)
-    await click(button('Cancel'))
-    expect(location.pathname).toBe('/settings')
-    expect(discard).not.toHaveBeenCalled()
-    expect(localStorage.getItem('ot.goals.tab')).toBe('stats')
-    await click(measures)
-    await click(button('Discard'))
-    expect(discard).toHaveBeenCalledOnce()
-    expect(location.pathname).toBe('/goals/measures')
-    expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
-    await r.unmount()
-  })
-
-  it('only saves a tab once Settings allows navigation', async () => {
-    navigate({ view: 'settings' })
-    const r = await render(<GoalsSidebar route={{ view: 'settings' }} collapsed={false} />)
-    const measures = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')[2]
-    let proceed!: () => void
-    setLeaveGuard((go) => { proceed = go; return true })
-    try {
-      await click(measures)
-      expect(location.pathname).toBe('/settings')
-      expect(localStorage.getItem('ot.goals.tab')).toBeNull()
-      await click(measures)
-      await act(async () => proceed())
-      expect(location.pathname).toBe('/goals/measures')
-      expect(localStorage.getItem('ot.goals.tab')).toBe('measures')
-    } finally { setLeaveGuard(null); await r.unmount() }
-  })
-
-  it.each([
-    { tab: 'stats', label: 'Stats', detail: { stat: 'fitness' } },
-    { tab: 'measures', label: 'Measures', detail: { measure: 'weight' } },
-  ] as const)('marks $label as current only on its list', async ({ tab, label, detail }) => {
-    const r = await render(<GoalsSidebar route={{ view: 'goals', tab }} collapsed={false} />)
-    const current = () => [...r.container.querySelectorAll('nav [aria-current="page"]')].map((link) => link.textContent)
-    expect(current()).toEqual([label])
-    await r.rerender(<GoalsSidebar route={{ view: 'goals', tab, ...detail }} collapsed={false} />)
-    expect(current()).toEqual([])
-    await r.unmount()
-  })
-
-  it('shows the tab links with no goal list under them, and highlights the remembered tab (steady-sidebar)', async () => {
-    localStorage.setItem('ot.goals.tab', 'measures')
-    const r = await mount()
-    const links = [...document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')]
-    expect(links.map((el) => el.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
-    expect(links[2].getAttribute('aria-current')).toBe('page')
-    expect(document.querySelector('[data-sidebar-new-goal], [data-space-goal]')).toBeNull()
-    await click(links[0])
-    expect(location.pathname).toBe('/goals/stats')
-    await r.unmount()
-    const again = await mount()
-    expect(document.querySelector('nav [aria-current="page"]')?.textContent).toBe('Stats')
-    await again.unmount()
-  })
-})
 
 describe('goals tree on the Goals screen', () => {
   it('lists a subgoal right under its goal, indented', async () => {
