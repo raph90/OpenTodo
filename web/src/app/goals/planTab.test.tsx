@@ -176,3 +176,19 @@ it('Add to plan opens every week of a month, keeps the folds, and leaves with th
   await page.unmount()
   expect(panelOccupant()).toBeNull()
 })
+
+it('with every fold slot taken, folding an older week still sticks; the least recently changed choice goes (PR 189 review)', async () => {
+  const { rememberFold } = await import('./PlanTab')
+  // 40 choices for later weeks, made in order.
+  let folds: Record<string, boolean> = {}
+  for (let i = 0; i < 40; i++) folds = rememberFold(folds, addDaysISO('2027-01-04', 7 * i), false)
+  const next = rememberFold(folds, '2026-01-05', true)
+  expect(next['2026-01-05']).toBe(true)
+  expect(Object.keys(next)).toHaveLength(40)
+  // The first choice made is the one dropped, not the week just folded.
+  expect('2027-01-04' in next).toBe(false)
+  // Changing a kept choice moves it to the end, so it outlives older ones.
+  const again = rememberFold(rememberFold(next, '2027-01-11', true), '2026-02-02', false)
+  expect(again['2027-01-11']).toBe(true)
+  expect('2027-01-18' in again).toBe(false)
+})

@@ -26,6 +26,18 @@ const storedFolds = createPersistedStore<Record<string, boolean>>('planTabFolds'
   parse: (raw) => { try { const v = JSON.parse(raw ?? '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } },
   serialize: (v) => JSON.stringify(v),
 })
+/**
+ * A week's fold choice, the latest last: past `keep` choices the least recently changed go,
+ * never the one being made (PR 189 review).
+ */
+export function rememberFold(folds: Readonly<Record<string, boolean>>, week: string, open: boolean, keep = 40): Record<string, boolean> {
+  const next: Record<string, boolean> = {}
+  for (const [k, v] of Object.entries(folds)) if (k !== week) next[k] = v
+  next[week] = open
+  for (const k of Object.keys(next).slice(0, -keep)) delete next[k]
+  return next
+}
+
 type Grouping = 'goal' | 'day'
 const storedGrouping = createPersistedStore<Grouping>('planTabGrouping', 'ot.plan-tab.grouping', {
   parse: (raw) => raw === 'day' ? 'day' : 'goal', serialize: (v) => v,
@@ -88,10 +100,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   // While Add to plan is open every week is open, so every day takes a drop; the folds stay as chosen.
   const isOpen = (b: PlanRange) => planning || !folded(b)
   const flip = (b: PlanRange) => {
-    const next = { ...folds, [b.from]: folded(b) }
-    // Only the last few months' choices are kept.
-    for (const k of Object.keys(next).sort().slice(0, -40)) delete next[k]
-    storedFolds.set(next)
+    storedFolds.set(rememberFold(folds, b.from, folded(b)))
   }
 
   const dayList = (block: PlanRange, v: PlanPeriodView) => {
