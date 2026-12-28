@@ -142,24 +142,27 @@ function ActivityRow({ activity, model, ask, tracking, bulk }: { activity: Task;
 }
 
 /** The activities as a table (activities-table): name, today, this week, this month, trend, labels, effects, then tracking and +. */
-function ActivitiesTable({ children, tracking }: { children: ReactNode; tracking: boolean }) {
-  const head = 'px-2 pb-1 text-meta font-medium text-muted'
+function ActivitiesTable({ children, tracking, quietHead = false }: { children?: ReactNode; tracking: boolean; quietHead?: boolean }) {
+  // Under sections the column names show once, above the first heading (`ActivitiesColumns`): each
+  // section's own header row keeps the columns' widths and names them for screen readers, at no height.
+  const head = quietHead ? 'h-0 p-0' : 'px-2 pb-1 text-meta font-medium text-muted'
+  const name = (text: string) => (quietHead ? <span className="sr-only">{text}</span> : text)
   return (
-    <div className="@container/activities mb-6">
-      <table className="w-full table-fixed border-collapse text-body" data-activities-table>
+    <div className={children ? '@container/activities mb-6' : '@container/activities'}>
+      <table className="w-full table-fixed border-collapse text-body" data-activities-table={children ? '' : undefined} data-activities-columns={children ? undefined : ''} aria-hidden={children ? undefined : true}>
         <thead>
           <tr>
             <th scope="col" className={`${head} text-start`}><span className="sr-only">{t('Activity')}</span></th>
-            <th scope="col" className={`${head} w-[5.5rem] text-end`}>{t('Today')}</th>
-            <th scope="col" className={`${COL.week} ${head} w-[5.5rem] text-end`}>{t('Week')}</th>
-            <th scope="col" className={`${COL.month} ${head} w-[5.5rem] text-end`}>{t('Month')}</th>
-            <th scope="col" className={`${COL.trend} ${head} w-[6rem] text-start`}>{t('Trend')}</th>
-            <th scope="col" className={`${COL.labels} ${head} w-[6.5rem] text-start`}>{t('Labels')}</th>
-            <th scope="col" className={`${COL.effects} ${head} w-[10.5rem] text-start`}>{t('Effects')}</th>
+            <th scope="col" className={`${head} w-[5.5rem] text-end`}>{name(t('Today'))}</th>
+            <th scope="col" className={`${COL.week} ${head} w-[5.5rem] text-end`}>{name(t('Week'))}</th>
+            <th scope="col" className={`${COL.month} ${head} w-[5.5rem] text-end`}>{name(t('Month'))}</th>
+            <th scope="col" className={`${COL.trend} ${head} w-[6rem] text-start`}>{name(t('Trend'))}</th>
+            <th scope="col" className={`${COL.labels} ${head} w-[6.5rem] text-start`}>{name(t('Labels'))}</th>
+            <th scope="col" className={`${COL.effects} ${head} w-[10.5rem] text-start`}>{name(t('Effects'))}</th>
             <th scope="col" className={`${head} ${tracking ? 'w-[8.25rem]' : 'w-[5.5rem]'}`}><span className="sr-only">{t('Actions')}</span></th>
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        {children && <tbody>{children}</tbody>}
       </table>
     </div>
   )
@@ -247,7 +250,7 @@ export function ActivitiesTab({ model, onNew, bulk }: { model: ActivitiesModel; 
   const order = categoryOptions.activities.order.use()
   const tracking = useFeature('time-tracking')
   const running = useRunningEntry()
-  const rows = (items: Task[], ranked = false) => <ActivitiesTable tracking={!!tracking}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} bulk={bulk} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
+  const rows = (items: Task[], ranked = false, quietHead = false) => <ActivitiesTable tracking={!!tracking} quietHead={quietHead}>{(ranked ? items : sortByName(items, order)).map((a) => <ActivityRow key={a.id} activity={a} model={model} ask={ask} bulk={bulk} tracking={tracking ? running?.task_id === a.id : null} />)}</ActivitiesTable>
   // Grouped by section, the sections and Add section stay even with no activity in them.
   if (model.activities.length === 0 && grouped !== 'section') {
     // A one-off logged today or yesterday still shows, and corrects, under the empty state.
@@ -293,12 +296,14 @@ export function ActivitiesTab({ model, onNew, bulk }: { model: ActivitiesModel; 
   return (
     <div data-activities-list>
       {search}
+      {/* The column names once, above the sections (a table of its own would repeat them under each heading). */}
+      {groups?.some((g) => g.activities.length > 0) && <ActivitiesTable tracking={!!tracking} />}
       {groups ? groups.map(({ id, title, activities, section }) => {
         return <section key={id ?? 'none'} aria-label={title} data-activity-group className="mb-8">
           {section !== undefined
             ? <TrackerSectionHeader section={section} title={title} bar className={headerAlignment} first={section?.id === sections[0]?.id} last={section?.id === sections.at(-1)?.id} />
             : <ListGroupHeader title={title} bar className={headerAlignment} />}
-          {activities.length > 0 && rows(activities)}
+          {activities.length > 0 && rows(activities, false, true)}
         </section>
       }) : rows(model.activities)}
       {grouped === 'section' && <AddTrackerSection tab="activities" />}
