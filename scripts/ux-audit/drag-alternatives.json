@@ -173,6 +173,9 @@
    { "file": "web/src/app/goals/GoalPlan.tsx", "item": "move" },
    { "file": "web/src/app/goals/GoalPlan.tsx", "item": "remove" }
   ] },
+  { "id": "plan-tab-item", "what": "A planned item on the Plan tab: drag it to another day of the period to move it (goal-plan-tab).", "alternatives": [
+   { "file": "web/src/app/goals/PlanTab.tsx", "item": "move" }
+  ] },
   { "id": "goal-plan-source", "what": "A habit, activity or task in Add to plan: drag it onto a day of the goal's plan (goal-plans).", "alternatives": [
    { "file": "web/src/app/goals/GoalPlanPanel.tsx", "contains": "Plan on…" },
    { "file": "web/src/app/goals/GoalPlan.tsx", "contains": "data-plan-add" }

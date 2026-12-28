@@ -162,9 +162,9 @@ A month SHALL read week by week: each of its weeks with items, cut at the month'
 - **THEN** the tab reads "Nothing planned"
 
 ### Requirement: Doing the plan from the Plan tab
-An item's tick SHALL complete or reopen it as on a goal's plan, with Undo. A missed item's menu SHALL offer Move to today, which moves it as "Moving and removing planned items" says, and every item's menu SHALL open its goal. Dragging an item onto another day SHALL move it.
+An item's tick SHALL complete or reopen it as on a goal's plan, with Undo. A missed item's menu SHALL offer Move to today, which moves it as "Moving and removing planned items" says, and every item's menu SHALL offer Move to…, choosing among the period's other days, and SHALL open its goal. Dragging an item onto another day SHALL move it as Move to… does.
 
-On a wide screen the tab's Add to plan action SHALL open the goal page's "Add to plan" panel with, above its find field, a For picker of the open goals with an end date, remembered on the device. While the panel is open the tab SHALL list every day of the period by day, empty days included, without the grouping switch; a row dropped on a day, or a day chosen from a row's button among the period's days, SHALL be planned for the chosen goal as "Planning items" says.
+On a wide screen the tab's Add to plan action SHALL open the goal page's "Add to plan" panel with, above its find field, a For picker of the open goals with an end date, remembered on the device. While the panel is open the tab SHALL list every day of the period by day, empty days included, every week of a month open without changing its saved fold, and without the grouping switch; the panel SHALL close when the tab does; a row dropped on a day, or a day chosen from a row's button among the period's days, SHALL be planned for the chosen goal as "Planning items" says.
 
 #### Scenario: Catch up on a missed run
 - **WHEN** Run was planned yesterday and not done, and the user chooses Move to today on it

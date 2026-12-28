@@ -12359,6 +12359,7 @@
   ],
   "Move to": [
     "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/menus/projectMenu.tsx"
   ],
   "Move to Trash": [
@@ -12422,6 +12423,7 @@
     "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
   "Move under task": [

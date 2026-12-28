@@ -2,6 +2,7 @@
 // The Plan tab of the Goals space (fork change goal-plan-tab): every goal's planned items
 // for a period, by goal or by day, ticked and caught up from the tab.
 import 'fake-indexeddb/auto'
+import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addDaysISO, logicalToday } from '../../lib/dates'
 import { db } from '../../lib/db'
@@ -137,4 +138,41 @@ it('steps to the next period and Today comes back', async () => {
   await click(q('[data-plan-today]')!)
   await waitFor(() => qa('[data-plan-item]').length === 1, 'back')
   await page.unmount()
+})
+
+it('Move to… moves an item to another day of the period, as a drag does (PR 189 review)', async () => {
+  const today = logicalToday()
+  const fit = await createGoal({ title: 'Get fit', start_date: today, target_date: addDaysISO(today, 60) })
+  const gym = await planned('Gym', today, [fit])
+  const page = await render(<GoalsScreen tab="plan" />)
+  await period('Week')
+  await waitFor(() => !!q(`[data-plan-item="${gym}"]`), 'row')
+  await click(q(`[data-plan-item="${gym}"] [aria-label="Menu for Gym"]`)!)
+  await waitFor(() => qa('[role="menuitem"]').some((m) => m.textContent?.includes('Move to…')), 'menu')
+  await click(qa('[role="menuitem"]').find((m) => m.textContent?.includes('Move to…'))!)
+  await waitFor(() => qa('[role="option"]').some((o) => o.textContent === 'Friday 16 Jan'), 'the week\'s days')
+  // The period's other days only: Monday to Sunday less today.
+  expect(qa('[role="option"]')).toHaveLength(6)
+  await click(qa('[role="option"]').find((o) => o.textContent === 'Friday 16 Jan')!)
+  await waitFor(async () => (await db.tasks.get(gym))!.due?.date === '2026-01-16', 'moved')
+  await page.unmount()
+})
+
+it('Add to plan opens every week of a month, keeps the folds, and leaves with the tab (PR 189 review)', async () => {
+  const { openPanel, panelOccupant } = await import('../panel')
+  const { PLAN_TAB_PANEL } = await import('./PlanTab')
+  const today = logicalToday()
+  const fit = await createGoal({ title: 'Get fit', start_date: '2026-01-01', target_date: addDaysISO(today, 60) })
+  await planned('Gym', today, [fit])
+  await planned('Swim', '2026-01-06', [fit], true)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await period('Month')
+  await waitFor(() => q('[data-plan-fold="2026-01-05"]')?.getAttribute('aria-expanded') === 'false', 'past week folded')
+  await act(async () => openPanel(PLAN_TAB_PANEL, () => null))
+  await waitFor(() => q('[data-plan-fold="2026-01-05"]')?.getAttribute('aria-expanded') === 'true', 'open while planning')
+  // Every day of the month is a drop target.
+  expect(qa('[data-plan-day]')).toHaveLength(31)
+  expect(localStorage.getItem('ot.plan-tab.folds')).toBeNull()
+  await page.unmount()
+  expect(panelOccupant()).toBeNull()
 })
