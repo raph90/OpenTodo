@@ -1,0 +1,1 @@
+- Activities: a calendar on each row opens quick add with the activity chosen, so a new task is linked to it.

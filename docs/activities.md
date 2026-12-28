@@ -15,7 +15,7 @@ Activities have no schedule or streak. Log them whenever they happen. Open **Hab
 
 ## Make one
 
-Choose **New activity**. Enter a name, usual amount and optional unit. For example, if **Chocolate** has a serving of 20 g, tapping **+** twice shows 40 g for today.
+Choose **New activity**. Enter a name, usual amount and optional unit. With a 20 g serving, two taps on **+** show 40 g today.
 
 Pick an icon and colour now or in **Edit**. **Automatic** uses the name’s first emoji or initial and assigns a colour.
 
@@ -27,7 +27,7 @@ With **Also check in this habit**, two logs fill the habit once until you undo b
 
 ## Link a task
 
-On the task, choose **Add → Activity**; the task’s **Effects** line then names the activity. **Add → Stat** gives the task points on a stat when it is done. Completion logs one serving per occurrence and checks in opted-in habits. Reopening removes only that task’s serving. Logging the activity never completes a task.
+On the task, choose **Add → Activity**; the task’s **Effects** line then names the activity. For a new linked task, select the calendar on the activity’s row. **Add → Stat** gives the task points on a stat when it is done. Completion logs one serving per occurrence and checks in opted-in habits. Reopening removes only that task’s serving. Logging the activity never completes a task.
 
 ## Log one
 
@@ -44,11 +44,11 @@ Add labels and a **Section** in the editor. **More actions** sorts by name or gr
 
 Ctrl-click, ⌘-click or press Space to tick activities; on a phone, swipe right. **Actions** logs each usual amount, moves them to a section or labels them, with one **Undo**.
 
-Open an activity to see this month and the last 53 weeks. Stronger shades mean larger amounts. Tap a square or use the arrow keys to read the total.
+An activity's page maps this month and the last 53 weeks; stronger shades mean more. Tap a square or use the arrow keys to read the total.
 
 **History** shows each new log with its note. Tap today's amount in the table, or a day in **History**, to correct it. Reductions take this device's newest entries first.
 
-Tap an entry beside the pencil to edit its amount, day or note, or **Delete** it.
+The pencil beside an entry edits its amount, day or note, or deletes it.
 
 ## Track time
 

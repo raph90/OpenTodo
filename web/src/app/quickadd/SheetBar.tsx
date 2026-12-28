@@ -51,10 +51,12 @@ export function chipWords(chip: Chip, projects: readonly ProjectRef[], labels: r
   return text
 }
 
-export function SheetBar({ chips, implied, projects, labels, line, onDismiss, onStart, canSend, energy = false, notes, date, reminder }: {
+export function SheetBar({ chips, implied, linked, projects, labels, line, onDismiss, onStart, canSend, energy = false, notes, date, reminder }: {
   chips: readonly Chip[]
   /** The list's day while the line names none (Today's today, Upcoming's tomorrow): a set date chip whose × drops it for this task. */
   implied?: { due: Due; drop: () => void } | null
+  /** The activity the task will be linked to (activity-schedule-task D2): a set chip whose × drops the link. */
+  linked?: { name: string; drop: () => void } | null
   projects: readonly QuickAddProject[]
   labels: readonly LabelRef[]
   line?: { due: Due | null; datedByPhrase: boolean }
@@ -90,6 +92,14 @@ export function SheetBar({ chips, implied, projects, labels, line, onDismiss, on
             <span className="sr-only">{FIELD_NAME.when}: </span>
             {chipText({ kind: 'due', key: 'implied', spans: [], value: implied.due }, projects, labels)}
             <ChipRemove label={t('No date')} onRemove={implied.drop} />
+          </span>
+        )}
+        {linked && (
+          <span data-sheet-chip="activity" data-sheet-implied className={SET}>
+            <Icon name={FIELD_ICON[fieldOf('activity')]} size={14} className="text-muted" />
+            <span className="sr-only">{FIELD_NAME[fieldOf('activity')]}: </span>
+            <span className="user-text">{linked.name}</span>
+            <ChipRemove label={t('Don’t link to {name}', { name: linked.name })} onRemove={linked.drop} />
           </span>
         )}
         {chips.map((c) => {

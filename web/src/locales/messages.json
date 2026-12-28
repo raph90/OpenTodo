@@ -6479,6 +6479,9 @@
   "Don’t ask again for {scheme}: on this device": [
     "web/src/app/AppLinkConfirm.tsx"
   ],
+  "Don’t link to {name}": [
+    "web/src/app/quickadd/SheetBar.tsx"
+  ],
   "Double-click a task to open it. The + button adds tasks, projects and more. Made a mistake? Undo is in the toast and Ctrl+Z.": [
     "web/src/lib/sampleTasks.ts"
   ],
@@ -18502,6 +18505,9 @@
     "web/src/app/task-list/RowSwipe.tsx",
     "web/src/lib/settingsCopy.ts",
     "web/src/phone/screens/PhoneTaskView.tsx"
+  ],
+  "Schedule a task for {title}": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Schedule the selected task: Day view in placement mode": [
     "web/src/lib/shortcuts.ts"

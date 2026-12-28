@@ -21,6 +21,7 @@ import type { Label, TrackerSection } from '../../../lib/types'
 import type { ActivityTick } from './activityBulk'
 import { act } from '../../actionError'
 import { showUndoToast } from '../../bulk/toastStore'
+import { requestQuickAddSheet } from '../../QuickAddSheet'
 import { navigate } from '../../router'
 import { habitHue } from '../habitText'
 import { HabitTile, tileTitle } from '../HabitTile'
@@ -94,7 +95,7 @@ function ActivityRow({ activity, model, ask, tracking, bulk }: { activity: Task;
             ? <span className="flex size-7 shrink-0 items-center justify-center"><span aria-hidden className={`flex h-4 w-4 items-center justify-center rounded-[4px] border ${tk.ticked ? 'border-accent bg-accent text-on-accent' : 'border-strong'}`} data-activity-tick>{tk.ticked && <Icon name="check" size={12} />}</span></span>
             : <ActivityIcon activity={activity} />}
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="text-meta font-normal text-muted"> · {amountText(serving, unit)}</span>}</span>
+            <span className="truncate text-body font-medium text-strong">{tileTitle(activity, '')}{(serving !== 1 || unit) && <span className="hidden text-meta font-normal text-muted @min-[30rem]/activities:inline" data-activity-serving> · {amountText(serving, unit)}</span>}</span>
             {/* Under the name until the table has room for its own column. */}
             {line && <span className="truncate text-meta text-muted @min-[60rem]/activities:hidden" data-activity-effects>{line}</span>}
           </span>
@@ -127,6 +128,9 @@ function ActivityRow({ activity, model, ask, tracking, bulk }: { activity: Task;
               label={tracking ? t('Stop tracking {title}', { title: activity.title }) : t('Start tracking {title}', { title: activity.title })}
               onClick={() => act(toggleTracking(activity.id))} />
           )}
+          {/* A new task linked to this activity, in the quick-add sheet (activity-schedule-task). */}
+          <IconButton icon="calendar-days" label={t('Schedule a task for {title}', { title: activity.title })} data-activity-schedule={activity.id}
+            onClick={(e) => { requestQuickAddSheet({ activity: { id: activity.id, name: activity.title }, trigger: e.currentTarget }) }} />
           <button type="button" {...log} data-activity-log
             className="flex size-11 shrink-0 items-center justify-center rounded-control text-default hover:bg-surface hover:text-strong">
             <Icon name="plus" size="sm" />
@@ -150,9 +154,9 @@ function ActivitiesTable({ children, tracking }: { children: ReactNode; tracking
             <th scope="col" className={`${COL.week} ${head} w-[5.5rem] text-end`}>{t('Week')}</th>
             <th scope="col" className={`${COL.month} ${head} w-[5.5rem] text-end`}>{t('Month')}</th>
             <th scope="col" className={`${COL.trend} ${head} w-[6rem] text-start`}>{t('Trend')}</th>
-            <th scope="col" className={`${COL.labels} ${head} w-[8rem] text-start`}>{t('Labels')}</th>
-            <th scope="col" className={`${COL.effects} ${head} w-[12rem] text-start`}>{t('Effects')}</th>
-            <th scope="col" className={`${head} ${tracking ? 'w-[5.5rem]' : 'w-[2.75rem]'}`}><span className="sr-only">{t('Actions')}</span></th>
+            <th scope="col" className={`${COL.labels} ${head} w-[6.5rem] text-start`}>{t('Labels')}</th>
+            <th scope="col" className={`${COL.effects} ${head} w-[10.5rem] text-start`}>{t('Effects')}</th>
+            <th scope="col" className={`${head} ${tracking ? 'w-[8.25rem]' : 'w-[5.5rem]'}`}><span className="sr-only">{t('Actions')}</span></th>
           </tr>
         </thead>
         <tbody>{children}</tbody>
