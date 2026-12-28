@@ -197,6 +197,30 @@ export function moveFavourite(kind: FavouriteKind, id: string, dir: -1 | 1): Pro
   })
 }
 
+/**
+ * Puts a favourite before or after another as shown (a drag in the sidebar, sidebar-reorder D2),
+ * keeping the slots of entries this device cannot resolve, as moveFavourite does.
+ */
+export function moveFavouriteTo(kind: FavouriteKind, id: string, placement: { before: string } | { after: string }): Promise<void> {
+  return serial(async () => {
+    const prefs = await db.userPrefs.get(USER_PREFS_ID)
+    const shown = favouritesOf(prefs, await liveSources(prefs?.favourites)).map((f) => entryOf(f.kind, f.id))
+    const self = entryOf(kind, id)
+    const target = 'before' in placement ? placement.before : placement.after
+    if (!shown.includes(self) || !shown.includes(target) || target === self) return
+    const moved = shown.filter((e) => e !== self)
+    const at = moved.indexOf(target)
+    moved.splice('before' in placement ? at : at + 1, 0, self)
+    if (moved.join(',') === shown.join(',')) return
+    const visible = new Set(shown)
+    const list = parseFavourites(prefs?.favourites)
+    let k = 0
+    const next = list.map((e) => (visible.has(e) ? moved[k++] : e))
+    while (k < moved.length) next.push(moved[k++])
+    await mutateMany([prefsChange(next)])
+  })
+}
+
 /** Where a favourite sits in the group: whether Move up and Move down can apply. */
 export function favouriteEdges(list: readonly Favourite[], kind: FavouriteKind, id: string): { first: boolean; last: boolean } {
   const i = list.findIndex((f) => f.kind === kind && f.id === id)

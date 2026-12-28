@@ -35,6 +35,7 @@ import { shellTitlesEnabled } from '../lib/shellPublish'
 import { nativeTheme, probeRoles } from '../lib/theme/nativeRoles'
 import { frameActions, setFrameOut, setFrameState } from './nativeFrame'
 import { routeDepth } from './pageTransition'
+import { goalsTabOfSidebarPath, selectGoalsTab } from './goals/goalsTabs'
 import { goalsListTab, navigate, parseRoute, routePath, routeStep, useRoute, type Route } from './router'
 import { openTaskPage } from './taskTrail'
 import { shellCounts, useTabCounts } from './tabCounts'
@@ -449,6 +450,9 @@ export function frame(ch: ShellChannel, available: boolean): () => void {
     // The native sidebar's workspace entries (#3537): switch as the web switcher does.
     const ws = workspaceOfSwitchPath(a.route)
     if (ws !== null) { await switchWorkspace(ws, parseRoute(location.pathname), true); return done() }
+    // The Goals destination of the native sidebar names its tab (sidebar-reorder): open that tab, not the last one.
+    const goalsTab = goalsTabOfSidebarPath(a.route)
+    if (goalsTab) { selectGoalsTab(goalsTab, (r, o) => navigate(r, { ...o, replace: a.replace === true })); return done() }
     openRoute(parseRoute(a.route), a.replace === true)
     return done()
   })

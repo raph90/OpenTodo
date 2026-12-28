@@ -38,6 +38,8 @@ afterEach(() => { window.matchMedia = original; vi.unstubAllGlobals() })
 // The menu button of the phone header, which every screen has below 768 px (phone-all-screens).
 const menuButton = () => document.querySelector<HTMLButtonElement>('[data-phone-header] button[aria-label="Open menu"]')
 const primary = () => [...document.querySelectorAll('nav[data-sidebar-primary] [data-sidebar-item]')].map((b) => b.textContent ?? '')
+// Stats, Goals and Measures are primary destinations (sidebar-reorder D1).
+const goalsLink = (id: 'goal-stats' | 'goals' | 'measures') => document.querySelector<HTMLButtonElement>(`[data-sidebar-primary] [data-drop-target="dest:${id}"] [data-destination]`)
 
 describe('the phone drawer at 390 px', () => {
   it('retains the initial Goals entry when opening a task from the query', async () => {
@@ -67,8 +69,8 @@ describe('the phone drawer at 390 px', () => {
   ] as const)('marks $label as current only after leaving its detail for the list', async ({ tab, label, detail }) => {
     await setGoalsOn(true)
     const r = await render(<Sidebar route={{ view: 'goals', tab, ...detail }} user={user} />)
-    await waitFor(() => !!r.container.querySelector('[data-goals-links]')?.textContent?.includes(label), 'drawer list links')
-    const current = () => [...r.container.querySelectorAll('nav[data-goals-links] [aria-current="page"]')].map((link) => link.textContent)
+    await waitFor(() => !!goalsLink('measures'), 'the Goals destinations')
+    const current = () => [...r.container.querySelectorAll('[data-sidebar-primary] [data-destination][aria-current="page"]')].map((link) => link.textContent?.trim())
     expect(current()).toEqual([])
     await r.rerender(<Sidebar route={{ view: 'goals', tab }} user={user} />)
     expect(current()).toEqual([label])
@@ -83,9 +85,9 @@ describe('the phone drawer at 390 px', () => {
     await waitFor(() => !!menuButton() && !!document.querySelector('[data-stats-page]'), 'Stats')
     await act(async () => menuButton()!.focus())
     await click(menuButton()!)
-    await waitFor(() => !!document.querySelector('[data-sidebar-goals]') && !!document.activeElement?.closest('aside[data-sidebar]'), 'focus in drawer')
-    expect([...document.querySelectorAll('[data-goals-links] [data-sidebar-item]')].map(b => b.textContent)).toEqual(['Stats', 'Goals', 'Measures'])
-    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')
+    await waitFor(() => !!goalsLink('goals') && !!document.activeElement?.closest('aside[data-sidebar]'), 'focus in drawer')
+    const links = [goalsLink('goal-stats')!, goalsLink('goals')!, goalsLink('measures')!]
+    expect(links.map((b) => b.textContent?.trim())).toEqual(['Stats', 'Goals', 'Measures'])
     const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')!
     scroller.scrollTop = 450
     await click(links[1])
@@ -138,6 +140,7 @@ describe('the phone drawer at 390 px', () => {
     await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'today,inbox,views,upcoming,calendar', ts: Date.now() + 1000, device: 'laptop' }] as never)
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
     await waitFor(() => primary().length >= 5 && primary()[1].startsWith('Views'))
+    // Notes, absent from an order stored before it could move, keeps its place after Views (sidebar-reorder).
     expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Views', 'Notes', 'Upcoming', 'Calendar', 'Anytime'])
     await r.unmount()
   })
@@ -332,8 +335,8 @@ describe('the sidebar at 1280 px', () => {
     navigate({ view: 'today' })
     navigate({ view: 'goals' })
     const r = await render(<Shell user={user} onLogout={() => {}} />)
-    await waitFor(() => !!document.querySelector('[data-stats-page]') && !!document.querySelector('[data-sidebar-goals]'), 'Stats and sidebar')
-    const links = document.querySelectorAll<HTMLButtonElement>('nav[data-goals-links] [data-sidebar-item]')
+    await waitFor(() => !!document.querySelector('[data-stats-page]') && !!goalsLink('goals'), 'Stats and sidebar')
+    const links = [goalsLink('goal-stats')!, goalsLink('goals')!, goalsLink('measures')!]
     const scroller = document.querySelector<HTMLElement>('[data-main-scroller]')!
     scroller.scrollTop = 250
     await click(links[1])
