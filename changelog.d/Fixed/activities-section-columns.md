@@ -1,0 +1,1 @@
+- Activities: grouped by section, the column names show once above the sections instead of under every heading.

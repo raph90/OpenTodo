@@ -627,6 +627,26 @@ it("a table row shows labels from any workspace, reads its trend, and keeps the 
   await r.unmount()
 })
 
+it('under sections the column names show once, above the first heading, and every section still names its columns (tracker-sections)', async () => {
+  const food = await createTrackerSection('activities', 'Food')
+  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
+  await createActivity({ title: 'Run', serving: 1, unit: 'km' })
+  await setTrackerSection('activities', choc, food)
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => document.querySelectorAll('[data-activities-table]').length === 2, 'two section tables')
+  const shown = document.querySelectorAll('[data-activities-columns]')
+  expect(shown).toHaveLength(1)
+  // Before the first section's heading, and hidden from screen readers, which hear each table's own names.
+  expect(shown[0].closest('[aria-hidden]')).not.toBeNull()
+  expect(shown[0].compareDocumentPosition(document.querySelector('[data-activity-group]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  for (const table of document.querySelectorAll('[data-activities-table]')) {
+    const heads = [...table.querySelectorAll('thead th')]
+    expect(heads.map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+    expect(heads.every((th) => th.className.includes('h-0') && !th.querySelector(':scope > :not(.sr-only)') && [...th.childNodes].every((n) => n.nodeType !== Node.TEXT_NODE))).toBe(true)
+  }
+  await r.unmount()
+})
+
 it('groups by section once one exists: empty sections show, Add section and the section menu work (tracker-sections)', async () => {
   categoryOptions.activities.group.set('auto')
   const food = await createTrackerSection('activities', 'Food')
