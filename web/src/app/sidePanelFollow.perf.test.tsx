@@ -91,8 +91,11 @@ describe('the side panel at scale', () => {
         await waitFor(() => docked() !== null && docked() !== before, 'the panel follows', 10_000)
       } catch (e) {
         const ae = document.activeElement as HTMLElement | null
-        const sel = [...r.container.querySelectorAll('[data-task-id][aria-selected="true"], [data-task-id][data-selected]')].map((x) => x.getAttribute('data-task-id'))
-        throw new Error(`${(e as Error).message} — step ${step}, before ${before}, docked ${docked()}, active <${ae?.tagName.toLowerCase()} ${[...(ae?.attributes ?? [])].map((x) => `${x.name}="${x.value.slice(0, 30)}"`).join(' ').slice(0, 300)}>, selected ${JSON.stringify(sel)}, panels ${document.querySelectorAll('[data-detail-variant]').length}`)
+        const sel = [...r.container.querySelectorAll('[data-task-id][aria-current]')].map((x) => x.getAttribute('data-task-id'))
+        const panel = await import('./panel')
+        const row = ae?.closest('[data-task-id]')?.getAttribute('data-task-id')
+        const extra = `, focused row ${row}, docks ${panel.sidePanelDocks()}, open ${panel.sidePanelOpen()}, panelTask ${panel.panelTaskId?.()}, url ${location.pathname}${location.search}`
+        throw new Error(`${(e as Error).message} — step ${step}, before ${before}, docked ${docked()}, active <${ae?.tagName.toLowerCase()} ${[...(ae?.attributes ?? [])].map((x) => `${x.name}="${x.value.slice(0, 30)}"`).join(' ').slice(0, 300)}>, selected ${JSON.stringify(sel)}, panels ${document.querySelectorAll('[data-detail-variant]').length}${extra}`)
       }
       await flush(20)
       rows.push(rowRenders.n)
