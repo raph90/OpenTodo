@@ -1,12 +1,15 @@
-import { Fragment, Suspense, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { hueFor, Icon, ReadAs, SidebarGroup, SidebarGroupAction, SidebarHeader, SidebarItem, useMediaQuery, useScrollEdges } from '../ui'
 // ProjectHeader imports through this re-export to preserve the entry chunk split (see the bundle budget).
 export { ProjectMark } from './ProjectMark'
 import { keysOf } from '../lib/shortcuts'
 import { useShortcutHints } from '../lib/shortcutHints'
 import { lazy } from '../lib/lazy'
-import { readSidebarCounts } from '../lib/appearance'
+import { groupOrder, moveDestinationTo, moveGroup, readSidebarCounts, type DestinationId, type SidebarGroupId } from '../lib/appearance'
+import { moveViewTo } from '../lib/views'
+import { sidebarGroupName, SORT_GHOST, sortKey, SortLine, useSidebarSort } from './sidebarSort'
 import { useMembershipMap, useProjects, useSidebarRowsLoaded, useUserPrefsRow } from '../lib/localData'
+import { act } from './actionError'
 import { SidebarFooter } from './SidebarFooter'
 import { useCurrentWorkspace, WorkspaceControl, WorkspaceMark } from './WorkspaceControl'
 import { buildProjectTree, useCollapsedProjects, visibleProjects } from '../lib/projects'
@@ -23,9 +26,7 @@ import { useUnreadCounts } from '../lib/feed'
 import { t } from '../lib/i18n'
 import { StartGuideMoreItem, StartGuideMoreMenuItems } from './FirstDay'
 import { SidebarSchedule } from './calendar/SidebarSchedule'
-import { useSpaces } from '../lib/sidebarSpace'
 import { shell } from '../lib/shell'
-import { GoalsSidebar } from './goals/GoalsSidebar'
 import { useFeatures } from '../lib/features'
 import { openTaskTemplates } from './TemplateDialogHost'
 import { MoreMenu, useDestinations } from './sidebarDestinations'
@@ -46,6 +47,7 @@ const HISTORY_SLOT = <><span aria-hidden="true" className="ui-btn ui-btn--icon u
  */
 export const MORE_MENU_QUERY = '(min-width: 48rem) and (pointer: fine)'
 
+/** The groups' names, for a drag's ghost and a keyboard move's announcement. */
 export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedback, onAssistant, onSignOut, onCloseDrawer, collapsed = false }: {
   route: Route
   user: User
@@ -67,9 +69,6 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const workspace = useCurrentWorkspace()
   // What the current workspace switched off leaves the sidebar (workspace-feature-switches D4).
   const on = useFeatures()
-  // Habits, Activities and Stats as entries wherever their space is on (sidebar-habits-stats).
-  const spaces = useSpaces()
-  const habitsOn = spaces.includes('habits'), goalsOn = spaces.includes('goals')
   // All workspaces shows its three destinations and nothing else (all-workspaces D8).
   const all = workspace.all
   const hints = useShortcutHints()
@@ -121,7 +120,123 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const filtersShown = found ? shownViews.length > 0 : views.length > 0
   const labelsShown = found ? shownLabels.length > 0 : labels.length > 0 || addingLabel
   const isOpen = (id: GroupId) => (found ? true : groupOpen[id])
-  const { item, primary, rest } = useDestinations({ route, collapsed, drawer, hints, prefsRow, today, counts, shared: memberMap.size > 0, unreadTotal: unread.total, on, all })
+  const { primary, rest } = useDestinations({ route, collapsed, drawer, hints, prefsRow, today, counts, shared: memberMap.size > 0, unreadTotal: unread.total, on, all })
+  // Rows and groups drag to a new place (sidebar-reorder D2, D3); each order syncs.
+  const destSort = useSidebarSort('dest', (id, placement) => moveDestinationTo(prefsRow, id as DestinationId, placement as { before: DestinationId } | { after: DestinationId }))
+  const viewSort = useSidebarSort('view', (id, placement) => moveViewTo(id, placement))
+  const groupSort = useSidebarSort('group', (id, placement) => moveGroup(prefsRow, id as SidebarGroupId, placement as { before: SidebarGroupId } | { after: SidebarGroupId }))
+  const [groupNote, setGroupNote] = useState('')
+  const refocusGroup = useRef<SidebarGroupId | null>(null)
+  const order = groupOrder(prefsRow)
+  const orderKey = order.join(',')
+  useEffect(() => {
+    const id = refocusGroup.current
+    if (!id) return
+    refocusGroup.current = null
+    document.querySelector<HTMLElement>(`[data-sidebar-sort-group="${id}"] [data-sidebar-group-header] button`)?.focus()
+  }, [orderKey])
+
+  const primaryRows = primary.map((d) => (
+    <div key={d.id} className={`relative${destSort.dragging === d.id ? SORT_GHOST : ''}`} data-drag-id="sidebar-destination" data-drop-target={sortKey('dest', d.id)} onPointerDown={(e) => destSort.start(e, d.id, d.label)}
+      // A tap on a destination closes the phone drawer, the current one too (as the Goals links did).
+      onClick={onCloseDrawer}>
+      {d.node}
+      <SortLine drop={destSort.drop} id={d.id} />
+    </div>
+  ))
+  // Each group's node; null where it does not show. All workspaces shows its destinations only (all-workspaces D8).
+  const groups: Record<SidebarGroupId, ReactNode> = {
+    primary: (
+      <>
+        <SidebarGroup title={t('Primary')} data-sidebar-primary collapsible tight collapsed={collapsed}
+          open={groupOpen.primary} onToggle={() => toggleGroup('primary')} count={primary.length}>
+          {primaryRows}
+        </SidebarGroup>
+        {/* Where More is a menu it stays the row after the destinations (sidebar-reorder D3). */}
+        {!all && moreAsMenu && (
+          <MoreMenu entries={rest} collapsed={collapsed} hints={hints}
+            active={rest.some((m) => m.route.view === route.view)} extra={<StartGuideMoreMenuItems />} />
+        )}
+      </>
+    ),
+    more: all || moreAsMenu ? null : (
+      <SidebarGroup title={t('More')} collapsible open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} collapsed={collapsed} tight testId="sidebar-more">
+        <SidebarItem label={t('Templates')} icon="copy" collapsed={collapsed} data-destination="templates"
+          onClick={() => { onCloseDrawer?.(); openTaskTemplates() }} />
+        {rest.map((m) => <Fragment key={m.id}>{m.node}</Fragment>)}
+        {/* The first-day checklist (moments-and-onboarding D5): after the destinations, until done or hidden. */}
+        <StartGuideMoreItem collapsed={collapsed} />
+      </SidebarGroup>
+    ),
+    // While finding, the matches show in their own groups.
+    favourites: all || !groupsReady || found || favourites.length === 0 ? null : (
+      <FavouritesGroup open={groupOpen.favourites} onToggle={() => toggleGroup('favourites')} favourites={favourites} route={route} collapsed={collapsed} projects={projects}
+        tree={tree} ownCounts={own.own} labelCounts={labelCounts} viewCounts={viewCounts} projectCountMode={projectCountMode} countsAll={countsAll} />
+    ),
+    // Projects stays while finding: its header holds the field's opener, and the field sits above it.
+    projects: all || !groupsReady || !(finding || groupShown(shownRows.length)) ? null : (
+      <>
+        {finding && !collapsed && (
+          <div className="pt-3" data-sidebar-find>
+            <input ref={findInput} className="ui-input py-1.5 text-body" type="search" placeholder={t('Find a project, label or view…')} aria-label={t('Find in the sidebar')}
+              value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onFindKey} enterKeyHint="go" autoComplete="off" />
+            {found?.empty && <p className="px-2 pt-2 text-meta text-faint" role="status">{t('Nothing matches.')}</p>}
+          </div>
+        )}
+        <ProjectsGroup route={route} collapsed={collapsed} drawer={drawer} tree={tree} projects={projects} collapsedSet={collapsed_}
+          memberMap={memberMap} byProject={counts.byProject} unread={unread.byProject} find={find} edits={projectEdits}
+          open={isOpen('projects')} onToggle={() => toggleGroup('projects')} onOpen={() => setGroupOpen('projects', true)} countsAll={countsAll} countMode={projectCountMode} />
+      </>
+    ),
+    labels: all || !groupsReady || !labelsShown ? null : (
+      <SidebarGroup title={t('Labels')} collapsible open={isOpen('labels')} onToggle={() => toggleGroup('labels')} count={labels.length} collapsed={collapsed}
+        actions={<>
+          <SidebarGroupAction active={route.view === 'labels'} onClick={() => navigateFromSidebar({ view: 'labels' })} aria-label={t('All labels')}>{t('All')}</SidebarGroupAction>
+          <SidebarGroupAction onClick={() => { setGroupOpen('labels', true); setAddingLabel(true) }} aria-label={t('New label')}><Icon name="plus" size="xs" /></SidebarGroupAction>
+        </>}>
+        {!collapsed && shownLabels.map((l) => <LabelRow key={l.id} quiet={!countsAll} swap={countsAll} label={l} labels={labels} count={labelCounts.get(l.id)} duplicate={duplicates.has(l.id)} route={route} drop={labelDrag.drop} onDragStart={labelDrag.start} findActive={isActiveMatch('label', l.id)} onOpen={() => navigateFromSidebar({ view: 'label', id: l.id })} />)}
+        {addingLabel && !collapsed && <NewLabelForm onDone={() => setAddingLabel(false)} appearance className="px-1 pt-1" />}
+      </SidebarGroup>
+    ),
+    views: all || !groupsReady || !filtersShown ? null : (
+      <SidebarGroup title={t('Views')} collapsible open={isOpen('filters')} onToggle={() => toggleGroup('filters')} count={views.length} collapsed={collapsed}
+        actions={<SidebarGroupAction active={route.view === 'views'} onClick={() => navigateFromSidebar({ view: 'views' })} aria-label={t('All views')}>{t('All')}</SidebarGroupAction>}>
+        {shownViews.map((v) => {
+          const active = route.view === 'view' && route.id === v.id
+          const c = viewCounts.get(v.id)
+          return (
+            <div key={v.id} data-menu-row className={`group relative flex items-center${countsAll ? ' ui-swap-row' : ''}${viewSort.dragging === v.id ? SORT_GHOST : ''}`}
+              data-drag-id="sidebar-view" data-drop-target={sortKey('view', v.id)} onPointerDown={(e) => viewSort.start(e, v.id, v.name)}>
+              <SidebarItem data-view-id={v.id} active={active} collapsed={collapsed} onClick={() => navigateFromSidebar({ view: 'view', id: v.id })} label={v.name}
+                data-find-active={isActiveMatch('view', v.id) || undefined} className={isActiveMatch('view', v.id) ? 'ring-2 ring-focus' : undefined}
+                leading={<span data-hue={v.color ? hueFor(v.color) : undefined} className={`flex shrink-0 items-center${v.color ? ' text-hue-solid' : ''}`}><ViewMark view={v} /></span>}
+                count={!isDashboard(v) && c && c.ok ? c.count : undefined} countMode={countsAll ? 'swap' : 'hidden'} countLabel={openTasksLabel(c && c.ok ? c.count : undefined)}
+                badge={!isDashboard(v) && c && !c.ok ? <span className="text-meta text-danger"><ReadAs label={c.error}>!</ReadAs></span> : undefined} />
+              {!collapsed && <ViewMenu view={v} className={countsAll ? 'ui-swap-menu' : 'hover-reveal'} />}
+              <SortLine drop={viewSort.drop} id={v.id} />
+            </div>
+          )
+        })}
+      </SidebarGroup>
+    ),
+  }
+  // A group drags by its header (sidebar-reorder D3); its rows keep their own drags.
+  const startGroupDrag = (e: ReactPointerEvent, id: SidebarGroupId) => {
+    const at = e.target as Element
+    if (!at.closest('[data-sidebar-group-header]') || at.closest('[data-group-actions]')) return
+    groupSort.start(e, id, sidebarGroupName(id))
+  }
+  const shownGroups = order.filter((id) => groups[id] != null)
+  const groupKey = (e: KeyboardEvent, id: SidebarGroupId) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+    if (!(e.target as Element).closest('[data-sidebar-group-header]')) return
+    e.preventDefault()
+    const delta = e.key === 'ArrowUp' ? -1 : 1
+    const n = shownGroups.indexOf(id) + delta
+    if (n < 0 || n >= shownGroups.length) return
+    refocusGroup.current = id
+    act(moveGroup(prefsRow, id, { delta }, shownGroups).then(() => setGroupNote(t('{name} moved to position {n} of {count}', { name: sidebarGroupName(id), n: n + 1, count: shownGroups.length }))))
+  }
 
   return (
     <div className="flex h-full flex-col" data-sidebar-collapsed={collapsed || undefined}>
@@ -134,77 +249,16 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           nav={installed && !drawer ? <Suspense fallback={HISTORY_SLOT}><HistoryButtons /></Suspense> : undefined} />
       </div>
       <div ref={scroller} className={`ui-scroller relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${collapsed ? 'px-1.5' : 'px-3'}`} data-sidebar-scroll onPointerDown={holdForRowMenu} onContextMenu={contextForRowMenu}>
-      {/* The block above the groups: its top padding, not the scroller's, keeps a focus ring's room at the top edge while the group headers stick at 0. */}
+      {/* Its top padding, not the scroller's, keeps a focus ring's room at the top edge while the group headers stick at 0. */}
       <div className="pt-1">
-        <SidebarGroup title={t('Primary')} data-sidebar-primary collapsible tight collapsed={collapsed}
-          open={groupOpen.primary} onToggle={() => toggleGroup('primary')} count={primary.length}>
-          {primary.map((d) => <Fragment key={d.id}>{d.node}</Fragment>)}
-        </SidebarGroup>
+        {order.filter((id) => groups[id] != null).map((id) => (
+          <div key={id} className="relative" data-sidebar-sort-group={id} data-drag-id="sidebar-section" onPointerDown={(e) => startGroupDrag(e, id)} onKeyDown={(e) => groupKey(e, id)}>
+            {groups[id]}
+            <SortLine drop={groupSort.drop} id={id} />
+          </div>
+        ))}
+        <span role="status" className="sr-only">{groupNote}</span>
       </div>
-      {!all && <>
-        {!finding && (habitsOn || goalsOn) && (
-          <SidebarGroup title={t('Habits and stats')} collapsible open={isOpen('habits')} onToggle={() => toggleGroup('habits')} collapsed={collapsed} tight testId="sidebar-habits-stats">
-            {habitsOn && item({ view: 'habits' }, t('Habits'), 'leaf')}
-            {habitsOn && item({ view: 'habits', tab: 'activities' }, t('Activities'), 'activity')}
-            {goalsOn && <GoalsSidebar route={route} collapsed={collapsed} onCloseDrawer={onCloseDrawer} />}
-          </SidebarGroup>
-        )}
-        {moreAsMenu && (
-          <MoreMenu entries={rest} collapsed={collapsed} hints={hints}
-            active={rest.some((m) => m.route.view === route.view)} extra={<StartGuideMoreMenuItems />} />
-        )}
-        {!moreAsMenu && <SidebarGroup title={t('More')} collapsible open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} collapsed={collapsed} tight testId="sidebar-more">
-          <SidebarItem label={t('Templates')} icon="copy" collapsed={collapsed} data-destination="templates"
-            onClick={() => { onCloseDrawer?.(); openTaskTemplates() }} />
-          {rest.map((m) => <Fragment key={m.id}>{m.node}</Fragment>)}
-          {/* The first-day checklist (moments-and-onboarding D5): after the destinations, until done or hidden. */}
-          <StartGuideMoreItem collapsed={collapsed} />
-        </SidebarGroup>}
-      </>}
-      {/* The same groups on every screen (steady-sidebar): no space swaps them out. */}
-      {all ? null : <>
-      {finding && !collapsed && (
-        <div className="pt-3" data-sidebar-find>
-          <input ref={findInput} className="ui-input py-1.5 text-body" type="search" placeholder={t('Find a project, label or view…')} aria-label={t('Find in the sidebar')}
-            value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onFindKey} enterKeyHint="go" autoComplete="off" />
-          {found?.empty && <p className="px-2 pt-2 text-meta text-faint" role="status">{t('Nothing matches.')}</p>}
-        </div>
-      )}
-      {/* Favourites first (sidebar-favourites D5); while finding, the matches show in their own groups. */}
-      {groupsReady && !found && favourites.length > 0 && (
-        <FavouritesGroup open={groupOpen.favourites} onToggle={() => toggleGroup('favourites')} favourites={favourites} route={route} collapsed={collapsed} projects={projects}
-          tree={tree} ownCounts={own.own} labelCounts={labelCounts} viewCounts={viewCounts} projectCountMode={projectCountMode} countsAll={countsAll} />
-      )}
-      {/* Projects stays while finding: its header holds the field's opener. */}
-      {groupsReady && (finding || groupShown(shownRows.length)) && <ProjectsGroup route={route} collapsed={collapsed} drawer={drawer} tree={tree} projects={projects} collapsedSet={collapsed_}
-        memberMap={memberMap} byProject={counts.byProject} unread={unread.byProject} find={find} edits={projectEdits}
-        open={isOpen('projects')} onToggle={() => toggleGroup('projects')} onOpen={() => setGroupOpen('projects', true)} countsAll={countsAll} countMode={projectCountMode} />}
-      {groupsReady && labelsShown && <SidebarGroup title={t('Labels')} collapsible open={isOpen('labels')} onToggle={() => toggleGroup('labels')} count={labels.length} collapsed={collapsed}
-        actions={<>
-          <SidebarGroupAction active={route.view === 'labels'} onClick={() => navigateFromSidebar({ view: 'labels' })} aria-label={t('All labels')}>{t('All')}</SidebarGroupAction>
-          <SidebarGroupAction onClick={() => { setGroupOpen('labels', true); setAddingLabel(true) }} aria-label={t('New label')}><Icon name="plus" size="xs" /></SidebarGroupAction>
-        </>}>
-        {!collapsed && shownLabels.map((l) => <LabelRow key={l.id} quiet={!countsAll} swap={countsAll} label={l} labels={labels} count={labelCounts.get(l.id)} duplicate={duplicates.has(l.id)} route={route} drop={labelDrag.drop} onDragStart={labelDrag.start} findActive={isActiveMatch('label', l.id)} onOpen={() => navigateFromSidebar({ view: 'label', id: l.id })} />)}
-        {addingLabel && !collapsed && <NewLabelForm onDone={() => setAddingLabel(false)} appearance className="px-1 pt-1" />}
-      </SidebarGroup>}
-      {groupsReady && filtersShown && <SidebarGroup title={t('Views')} collapsible open={isOpen('filters')} onToggle={() => toggleGroup('filters')} count={views.length} collapsed={collapsed}
-        actions={<SidebarGroupAction active={route.view === 'views'} onClick={() => navigateFromSidebar({ view: 'views' })} aria-label={t('All views')}>{t('All')}</SidebarGroupAction>}>
-        {shownViews.map((v) => {
-          const active = route.view === 'view' && route.id === v.id
-          const c = viewCounts.get(v.id)
-          return (
-            <div key={v.id} data-menu-row className={`group flex items-center${countsAll ? ' ui-swap-row' : ''}`}>
-              <SidebarItem data-view-id={v.id} active={active} collapsed={collapsed} onClick={() => navigateFromSidebar({ view: 'view', id: v.id })} label={v.name}
-                data-find-active={isActiveMatch('view', v.id) || undefined} className={isActiveMatch('view', v.id) ? 'ring-2 ring-focus' : undefined}
-                leading={<span data-hue={v.color ? hueFor(v.color) : undefined} className={`flex shrink-0 items-center${v.color ? ' text-hue-solid' : ''}`}><ViewMark view={v} /></span>}
-                count={!isDashboard(v) && c && c.ok ? c.count : undefined} countMode={countsAll ? 'swap' : 'hidden'} countLabel={openTasksLabel(c && c.ok ? c.count : undefined)}
-                badge={!isDashboard(v) && c && !c.ok ? <span className="text-meta text-danger"><ReadAs label={c.error}>!</ReadAs></span> : undefined} />
-              {!collapsed && <ViewMenu view={v} className={countsAll ? 'ui-swap-menu' : 'hover-reveal'} />}
-            </div>
-          )
-        })}
-      </SidebarGroup>}
-      </>}
       </div>
       {/* The day's schedule (sidebar-schedule, issue 536): pinned above the footer, outside the scroller; not in the rail or the phone drawer. */}
       {!collapsed && !drawer && on('calendar') && <SidebarSchedule />}

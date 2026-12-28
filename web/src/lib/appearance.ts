@@ -32,7 +32,7 @@ export const PROMOTABLE = ['completed', 'feed', 'trash', 'filter', 'focus', 'rev
 export type Promotable = (typeof PROMOTABLE)[number]
 
 /** The workspace feature of a destination that has one (workspace-feature-switches D4); the others are always on. */
-const DESTINATION_FEATURES: Partial<Record<string, FeatureId>> = { calendar: 'calendar', focus: 'focus', review: 'reviews' }
+const DESTINATION_FEATURES: Partial<Record<string, FeatureId>> = { calendar: 'calendar', focus: 'focus', review: 'reviews', notes: 'notes' }
 
 /** The destinations among `ids` whose feature the current workspace allows (`on`); stored promotions are not touched. */
 export function destinationsIn<T extends string>(ids: readonly T[], on: (id: FeatureId | null | undefined) => boolean): T[] {
@@ -128,9 +128,30 @@ export function setSidebarCounts(value: SidebarCounts): Promise<void> {
 
 /** The destinations that are always primary, in the default order (app-shell "Sidebar structure", fewer-destinations D7). */
 export const FIXED_DESTINATIONS = ['inbox', 'today', 'upcoming', 'anytime', 'calendar', 'views'] as const
-export type DestinationId = (typeof FIXED_DESTINATIONS)[number] | Promotable
+
+/**
+ * Habits and Activities (Habits space) and Stats, Goals and Measures (Goals space): primary while
+ * their space is on, after Projects by default (sidebar-reorder D1). `goal-stats` is the Stats tab,
+ * not the Statistics page (`stats` in More).
+ */
+export const SPACE_DESTINATIONS = ['habits', 'activities', 'goal-stats', 'goals', 'measures'] as const
+export type SpaceDestination = (typeof SPACE_DESTINATIONS)[number]
+const SPACE_OF: Record<SpaceDestination, 'habits' | 'goals'> = { habits: 'habits', activities: 'habits', 'goal-stats': 'goals', goals: 'goals', measures: 'goals' }
+
+/** Whether a destination shows given the spaces that are on: a space destination needs its space, the others always do. */
+export function spaceOn(id: string, spaces: readonly string[]): boolean {
+  return !(id in SPACE_OF) || spaces.includes(SPACE_OF[id as SpaceDestination])
+}
+
+export type DestinationId = (typeof FIXED_DESTINATIONS)[number] | 'projects' | 'notes' | SpaceDestination | Promotable
+
+/** Every destination that can be primary, in the default order: Projects and the space destinations sit after Anytime. */
+export const DEFAULT_DESTINATION_ORDER: readonly DestinationId[] = ['inbox', 'today', 'upcoming', 'anytime', 'projects', ...SPACE_DESTINATIONS, 'calendar', 'views', 'notes', ...PROMOTABLE]
 
 const splitIds = (s: string | null | undefined) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+
+/** Destinations that had a fixed place before sidebar-reorder (see orderDestinations). */
+const ANCHORED = new Set<string>(['projects', 'notes'])
 
 /**
  * The primary destinations in the user's order (sidebar-polish D3): the ids of the
@@ -145,12 +166,28 @@ export function orderDestinations<T extends string>(primary: readonly T[], store
   for (const id of splitIds(stored)) {
     if (present.has(id) && !seen.has(id)) { seen.add(id); first.push(id as T) }
   }
-  return [...first, ...primary.filter((id) => !seen.has(id))]
+  if (!first.length) return [...primary]
+  // Projects and Notes had fixed places before sidebar-reorder, so an order stored earlier never names them:
+  // each goes right after its default predecessor, where it used to sit. A space destination the order
+  // does not name goes right after Projects.
+  const out: T[] = [...first, ...primary.filter((id) => !seen.has(id) && !ANCHORED.has(id) && !(id in SPACE_OF))]
+  const place = (id: T, after: (list: T[]) => number) => { if (!seen.has(id) && present.has(id)) out.splice(after(out), 0, id) }
+  for (const id of primary) {
+    if (!ANCHORED.has(id)) continue
+    place(id, (list) => {
+      for (let j = primary.indexOf(id) - 1; j >= 0; j--) { const k = list.indexOf(primary[j]); if (k >= 0) return k + 1 }
+      return 0
+    })
+  }
+  const late = primary.filter((id) => id in SPACE_OF && !seen.has(id))
+  const at = out.indexOf('projects' as T)
+  out.splice(at >= 0 ? at + 1 : out.length, 0, ...late)
+  return out
 }
 
 /** Every destination that can be primary, in the user's order: the fixed six and the promotable ones. */
 export function destinationOrder(row: Partial<UserPrefs> | null | undefined): DestinationId[] {
-  return orderDestinations<DestinationId>([...FIXED_DESTINATIONS, ...PROMOTABLE], row?.sidebar_order)
+  return orderDestinations<DestinationId>(DEFAULT_DESTINATION_ORDER, row?.sidebar_order)
 }
 
 /** The destinations the phone tab bar holds, in the default order (app-shell "Phone navigation"). Search is not one of them. */
@@ -167,16 +204,16 @@ export function tabBarDestinations(row: Partial<UserPrefs> | null | undefined): 
 }
 
 /**
- * Moves one destination by `delta` places in the full order and stores it whole
- * (last-writer-wins on the order). Ids this client does not know stay at the end.
- * Resolves to false when the destination is already at that edge.
+ * Puts one destination before or after another (a drag in the sidebar, sidebar-reorder D2) and stores
+ * the whole order; ids this client does not know stay at the end. Resolves to false when nothing moves.
  */
-export async function moveDestination(row: Partial<UserPrefs> | null | undefined, id: DestinationId, delta: number): Promise<boolean> {
-  const order = destinationOrder(row)
-  const from = order.indexOf(id)
-  const to = from + delta
-  if (from < 0 || to < 0 || to >= order.length) return false
-  order.splice(to, 0, ...order.splice(from, 1))
+export async function moveDestinationTo(row: Partial<UserPrefs> | null | undefined, id: DestinationId, placement: { before: DestinationId } | { after: DestinationId }): Promise<boolean> {
+  const order = destinationOrder(row).filter((x) => x !== id)
+  const target = 'before' in placement ? placement.before : placement.after
+  const at = order.indexOf(target)
+  if (at < 0 || target === id) return false
+  order.splice('before' in placement ? at : at + 1, 0, id)
+  if (order.join(',') === destinationOrder(row).join(',')) return false
   const known = new Set<string>(order)
   const unknown = splitIds(row?.sidebar_order).filter((x) => !known.has(x))
   await mutate('user_prefs', USER_PREFS_ID, { sidebar_order: [...order, ...unknown].join(',') })
@@ -348,4 +385,39 @@ function setMeta(doc: Document, name: string, content: string) {
     doc.head.append(m)
   }
   m.content = content
+}
+
+/** The sidebar's groups in the default order (sidebar-reorder D3). */
+export const SIDEBAR_GROUPS = ['primary', 'more', 'favourites', 'projects', 'labels', 'views'] as const
+export type SidebarGroupId = (typeof SIDEBAR_GROUPS)[number]
+
+/** The groups in the user's order (synced `sidebar_groups`): missing ones follow in the default order, unknown ones are ignored and kept. */
+export function groupOrder(row: Partial<UserPrefs> | null | undefined): SidebarGroupId[] {
+  // Not orderDestinations: its migration places for Projects belong to destinations, not to sections.
+  const known = new Set<string>(SIDEBAR_GROUPS)
+  const named = [...new Set(splitIds(row?.sidebar_groups).filter((id) => known.has(id)))] as SidebarGroupId[]
+  return [...named, ...SIDEBAR_GROUPS.filter((id) => !named.includes(id))]
+}
+
+/** Puts a group before or after another, or moves it by one place (`delta`), storing the whole order. Resolves to false when nothing moves. */
+export async function moveGroup(row: Partial<UserPrefs> | null | undefined, id: SidebarGroupId, to: { before: SidebarGroupId } | { after: SidebarGroupId } | { delta: -1 | 1 }, shown: readonly SidebarGroupId[] = SIDEBAR_GROUPS): Promise<boolean> {
+  const current = groupOrder(row)
+  let target: { before: SidebarGroupId } | { after: SidebarGroupId }
+  if ('delta' in to) {
+    // A keyboard move counts among the groups on screen: an empty group takes no room.
+    const visible = current.filter((g) => shown.includes(g))
+    const next = visible[visible.indexOf(id) + to.delta]
+    if (!next) return false
+    target = to.delta < 0 ? { before: next } : { after: next }
+  } else target = to
+  const other = 'before' in target ? target.before : target.after
+  if (other === id) return false
+  const order = current.filter((g) => g !== id)
+  const at = order.indexOf(other)
+  order.splice('before' in target ? at : at + 1, 0, id)
+  if (order.join(',') === current.join(',')) return false
+  const known = new Set<string>(order)
+  const unknown = splitIds(row?.sidebar_groups).filter((x) => !known.has(x))
+  await mutate('user_prefs', USER_PREFS_ID, { sidebar_groups: [...order, ...unknown].join(',') })
+  return true
 }

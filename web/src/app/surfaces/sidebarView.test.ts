@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildProjectTree } from '../../lib/projects'
 import type { Label, Project, View } from '../../lib/types'
+import { goalsTabOfSidebarPath } from '../goals/goalsTabs'
 import { sidebarView, type SidebarInput } from './sidebarView'
 import { workspaceOfSwitchPath, workspaceSwitchPath } from '../workspaceNav'
 
@@ -94,5 +95,27 @@ describe('sidebarView', () => {
     expect(workspaceOfSwitchPath(workspaceSwitchPath('*'))).toBe('*')
     expect(workspaceOfSwitchPath('/workspaces/w1/activity')).toBeNull()
     expect(workspaceOfSwitchPath('/today')).toBeNull()
+  })
+})
+
+describe('sidebarView and the sidebar order (sidebar-reorder)', () => {
+  const workspaces = { list: [{ id: 'w1', name: 'Personal', color: '', default: true }, { id: 'w2', name: 'Work', color: '', default: false }], current: 'w1', all: false }
+
+  it('puts the sections in the stored order, the workspace switcher first and Views as filters', () => {
+    const v = sidebarView(input({ workspaces, groupOrder: ['views', 'labels', 'primary', 'projects', 'favourites', 'more'] }))
+    expect(v.groups.map((g) => g.id)).toEqual([v.groups[0].id, 'filters', 'labels', 'projects', 'favourites', 'more'])
+    expect(v.groups[0].id).not.toBe('filters')
+    expect(sidebarView(input()).groups.map((g) => g.id)).toEqual(['more', 'favourites', 'projects', 'labels', 'filters'])
+  })
+
+  it('the Goals destination names its tab, the frame sends it back, and it marks /goals current', () => {
+    const goals = { id: 'goals', route: { view: 'goals', entryTab: 'goals' }, label: 'Goals', icon: 'flag' } as const
+    const stats = { id: 'goal-stats', route: { view: 'goals', tab: 'stats' }, label: 'Stats', icon: 'chart-column' } as const
+    const v = sidebarView(input({ primary: [stats, goals], route: '/goals' }))
+    expect(v.destinations.map((d) => d.route)).toEqual(['/goals/stats', '/goals?tab=goals'])
+    expect(v.selected).toBe('/goals?tab=goals')
+    expect(goalsTabOfSidebarPath('/goals?tab=goals')).toBe('goals')
+    expect(goalsTabOfSidebarPath('/goals')).toBeNull()
+    expect(goalsTabOfSidebarPath('/goals?tab=x')).toBeNull()
   })
 })

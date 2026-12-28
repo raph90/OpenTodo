@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { StatRadar } from './StatRadar'
 import { createStoredValue, jsonCodec } from '../../lib/deviceStorage'
-import { BreakdownLine } from './StatParts'
+import { BreakdownLine, scoreText } from './StatParts'
 import type { EffectSources } from './StatEffectsEditor'
 import { currentLocale, t } from '../../lib/i18n'
 import { openHelp } from '../../lib/helpRequest'
@@ -31,6 +31,20 @@ const whole = (v: number) => new Intl.NumberFormat(currentLocale(), { maximumFra
 export function changeText(change: number): string | null {
   const r = Math.round(change * 10) / 10
   return r === 0 ? null : `${r > 0 ? '+' : '−'}${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(Math.abs(r))}`
+}
+
+/** A radar point's card: the stat, its score, its band and its change over the period. */
+function RadarTip({ view: { stat, summary: s }, weeks }: { view: StatView; weeks: number }) {
+  const change = changeText(s.change)
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span className="flex items-baseline gap-2"><span className="min-w-0 break-words font-medium text-strong">{stat.title}</span><span className="shrink-0 tabular-nums text-strong">{scoreText(s.level)}</span></span>
+      <span className="flex flex-wrap items-baseline gap-x-2 text-muted">
+        {s.band ? bandName(s.band) : t('No reading')}
+        {change && <span className={`tabular-nums ${s.change > 0 ? 'text-success' : 'text-danger'}`}>{t('{change} over {period}', { change, period: periodName(weeks) })}</span>}
+      </span>
+    </span>
+  )
 }
 
 export function StatMark({ stat, className = '' }: { stat: StatView['stat']; className?: string }) {
@@ -125,8 +139,6 @@ interface RowProps {
   folds: ReturnType<typeof useChoices>
   childrenById: Map<string, StatView[]>
   path: string[]
-  /** A row beside it has members, or it is a member itself: an empty fold column keeps the ticks in line and a member right of its composite. */
-  foldColumn: boolean
 }
 
 function StatRow(props: RowProps) {
@@ -143,20 +155,20 @@ function StatRow(props: RowProps) {
     <li data-stat-row={stat.id} className={path.length ? "border-s border-soft" : "surface-card"}>
       {/* One line at every width: on a phone the chart is narrower and the arrow after the name goes, so a deep member keeps its name (stats-phone-rows). */}
       <div className="flex items-center">
-      {!!nested?.length && <button type="button" className="flex size-11 shrink-0 items-center justify-center text-muted hover:bg-hover"
-        aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
-        onClick={() => props.folds.flip(key)}>
-        <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
-      </button>}
-      {!nested?.length && props.foldColumn && <span className="size-11 shrink-0" aria-hidden="true" />}
       <label className="flex h-11 w-11 shrink-0 items-center justify-center">
         <input type="checkbox" data-stat-tick={stat.id} aria-label={t('Chart {name}', { name: stat.title })} checked={selected.values.includes(stat.id)}
           onChange={() => selected.flip(stat.id)} />
       </label>
+      {/* A composite's fold stands where a stat's mark does, so every row's name starts in one place and none keeps an empty column. */}
+      {!!nested?.length && <button type="button" className="-ms-1.5 flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:bg-hover hover:text-strong pointer-coarse:ms-0 pointer-coarse:size-11"
+        aria-label={t('Members of {name}', { name: stat.title })} aria-expanded={expanded} data-fold-stat={stat.id}
+        onClick={() => props.folds.flip(key)}>
+        <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
+      </button>}
       <button type="button" onClick={() => navigate({ view: 'goals', tab: 'stats', stat: stat.id })}
-        className="flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover">
-        {/* A member without its own icon shows none on a phone: the default glyph says nothing, and the name needs the room (PR 167 review). */}
-        <StatMark stat={stat} className={path.length && !stat.icon ? 'max-sm:hidden' : ''} />
+        className={`flex min-w-0 flex-1 items-center gap-2 py-3 text-start transition-colors hover:bg-hover ${nested?.length ? 'ps-0.5 pointer-coarse:ps-0' : ''}`}>
+        {/* Every row keeps its mark, so names line up. On touch the fold is a whole 44 px slot of its own, so the mark's slot widens to match (PR 190 review). */}
+        {!nested?.length && <StatMark stat={stat} className="pointer-coarse:w-9" />}
         {/* On a phone the band and change sit under the name and wrap there, never into the score. */}
         <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
           <span className="min-w-0 text-body font-medium text-default line-clamp-2 break-words sm:flex-1 sm:truncate">{stat.title}</span>
@@ -183,10 +195,9 @@ function StatRow(props: RowProps) {
       </span>
       </div>
       {open && sources && <div className="px-4"><BreakdownLine expanded view={view} sources={sources} /></div>}
-      {/* Members sit in from both edges, so their score and chart read as a level below (stats-member-indent). */}
-      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-2 me-2 sm:ms-6 sm:me-6' : ''} data-stat-members={stat.id}>
-        {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]}
-          foldColumn />)}
+      {/* Members sit in from the start, under their composite; their band, change, score and chart keep the column of every row's. */}
+      {expanded && !!nested?.length && <ul className={path.length < 3 ? 'ms-2 sm:ms-6' : ''} data-stat-members={stat.id}>
+        {nested.map((child) => <StatRow {...props} key={child.stat.id} view={child} path={[...path, stat.id]} />)}
       </ul>}
     </li>
   )
@@ -210,12 +221,12 @@ export function StatsTab({ stats, weeks, onNew, sources, sortByScore = false }: 
   const { roots, children } = hierarchy(stats, sortByScore)
   return <>
     {/* Every core stat at a glance (stat-radar). */}
-    <StatRadar views={roots} label={t('Core stats at a glance')} />
+    <StatRadar views={roots} label={t('Core stats at a glance')} tip={(v) => <RadarTip view={v} weeks={weeks} />} />
     {chart.length > 0 && <OverTime stats={chart} weeks={weeks} />}
     <h2 className="mb-2 text-body font-medium text-default">{t('Core stats')}</h2>
     <ul className="space-y-2" data-stats-list>
       {roots.map((v) => <StatRow folds={folds} selected={selected} sources={sources} key={v.stat.id} view={v} weeks={weeks}
-        childrenById={children} path={[]} foldColumn={roots.some((r) => !!children.get(r.stat.id)?.length)} />)}
+        childrenById={children} path={[]} />)}
     </ul>
   </>
 }

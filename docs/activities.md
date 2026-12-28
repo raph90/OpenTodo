@@ -15,7 +15,7 @@ Activities have no schedule or streak. Log them whenever they happen. Open **Hab
 
 ## Make one
 
-Choose **New activity**. Enter a name, usual amount and optional unit. With a 20 g serving, two taps on **+** show 40 g today.
+Choose **New activity**. Enter a name, usual amount and optional unit.
 
 Pick an icon and colour now or in **Edit**. **Automatic** uses the name’s first emoji or initial and assigns a colour.
 
@@ -35,6 +35,7 @@ Add labels and a **Section** in the editor. **More actions** sorts by name or gr
 
 - Tap an activity to open its page.
 - Tap **+** to log the usual amount. Tap **Undo** to remove it.
+- On a phone, a row's **⋯** menu logs, asks for an amount, tracks time or schedules a task.
 - Type in **Search activities** to find one. Press Enter to log the top match, or tap its **+**.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
@@ -44,7 +45,7 @@ Add labels and a **Section** in the editor. **More actions** sorts by name or gr
 
 Ctrl-click, ⌘-click or press Space to tick activities; on a phone, swipe right. **Actions** logs each usual amount, moves them to a section or labels them, with one **Undo**.
 
-An activity's page maps this month and the last 53 weeks; stronger shades mean more. Tap a square or use the arrow keys to read the total.
+An activity's page maps the last 53 weeks; tap a square to read its total.
 
 **History** shows each new log with its note. Tap today's amount in the table, or a day in **History**, to correct it. Reductions take this device's newest entries first.
 

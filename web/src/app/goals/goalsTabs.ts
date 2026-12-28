@@ -18,3 +18,9 @@ export function selectGoalsTab(next: GoalsTab, go: typeof navigate = navigate) {
   go(next === 'goals' ? { view: 'goals', entryTab: next } : { view: 'goals', tab: next },
     { onNavigate: () => rememberGoalsTab(next) })
 }
+
+/** The Goals tab a native sidebar entry's path asks for (sidebarView names it, sidebar-reorder), or null for any other path. */
+export function goalsTabOfSidebarPath(path: string): GoalsTab | null {
+  const m = /^\/goals\?tab=(goals|stats|measures)$/.exec(path)
+  return m ? (m[1] as GoalsTab) : null
+}

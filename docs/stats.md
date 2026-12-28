@@ -11,7 +11,7 @@ order: 55
 
 <picture><source srcset="images/goal-stats-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/goal-stats-light.webp" alt="The Stats tab: Nutrition 59, OK, up 4; Cardio fitness 47, OK, up 2; Focus 38, Bad; each with a small line of its last weeks."></picture>
 
-Open **Habits and stats → Stats** to track an area of life over time. Choose **New stat**, pick a kind and name it. Later you can edit everything but the kind.
+Open **Stats** in the sidebar to track an area of life over time. Choose **New stat**, pick a kind and name it. Later you can edit everything but the kind.
 
 ## Effort stats
 
@@ -39,13 +39,13 @@ For Strength, set zero to 60 kg and 100 to 90 kg. An **Estimate** starts at your
 
 ## Composite stats and what changed
 
-Core stats sit at the top. Use the arrow beside a composite to fold or reveal its members.
+Core stats sit at the top. The arrow in a composite's icon place folds its members.
 
-**More actions → Sort by score** puts the highest first. Top-level stats and each composite's members sort separately; stats without a reading come last.
+**More actions → Sort by score** puts the highest first, each level separately; stats without a reading come last.
 
 **Made of** shows each member's score beside its name. Weights of 3 and 2 give Nutrition and Fitness 60% and 40% of Health. Scores above 100 count as 100; members marked **No reading** sit out.
 
-A radar shows every core stat's score, green at 100 to red at 33; a composite's page shows its parts. Tick stats to compare their lines **Over time**. The menu switches between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions moved it. A stat's **Day**, **Week** or **Month** sets its chart and **Breakdown**; a composite shows members' changes instead.
+A radar shows every core stat's score, green at 100 to red at 33; a composite's page shows its parts. Point at it with a mouse for a stat's band and change. Tick stats to compare their lines **Over time**. The menu switches between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions moved it. A stat's **Day**, **Week** or **Month** sets its chart and **Breakdown**; a composite shows members' changes instead.
 
 ## Assistants, the API and the command line
 

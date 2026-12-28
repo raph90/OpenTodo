@@ -627,26 +627,6 @@ it("a table row shows labels from any workspace, reads its trend, and keeps the 
   await r.unmount()
 })
 
-it('under sections the column names show once, above the first heading, and every section still names its columns (tracker-sections)', async () => {
-  const food = await createTrackerSection('activities', 'Food')
-  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
-  await createActivity({ title: 'Run', serving: 1, unit: 'km' })
-  await setTrackerSection('activities', choc, food)
-  const r = await render(<HabitsScreen tab="activities" />)
-  await waitFor(() => document.querySelectorAll('[data-activities-table]').length === 2, 'two section tables')
-  const shown = document.querySelectorAll('[data-activities-columns]')
-  expect(shown).toHaveLength(1)
-  // Before the first section's heading, and hidden from screen readers, which hear each table's own names.
-  expect(shown[0].closest('[aria-hidden]')).not.toBeNull()
-  expect(shown[0].compareDocumentPosition(document.querySelector('[data-activity-group]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  for (const table of document.querySelectorAll('[data-activities-table]')) {
-    const heads = [...table.querySelectorAll('thead th')]
-    expect(heads.map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
-    expect(heads.every((th) => th.className.includes('h-0') && !th.querySelector(':scope > :not(.sr-only)') && [...th.childNodes].every((n) => n.nodeType !== Node.TEXT_NODE))).toBe(true)
-  }
-  await r.unmount()
-})
-
 it('groups by section once one exists: empty sections show, Add section and the section menu work (tracker-sections)', async () => {
   categoryOptions.activities.group.set('auto')
   const food = await createTrackerSection('activities', 'Food')
@@ -680,6 +660,58 @@ it('groups by section once one exists: empty sections show, Add section and the 
   await waitFor(() => q('[data-menu-label="Group by section"]')?.getAttribute('aria-checked') === 'true', 'section preference loaded')
   await click(q('[data-menu-label="Ungrouped"]')!)
   await waitFor(() => groups().length === 0, 'ungrouped')
+  await r.unmount()
+})
+
+it('grouped, the column names stand once above the sections, each heading counts its rows, and Today shows a dash when nothing is logged (stats-activities-polish)', async () => {
+  categoryOptions.activities.group.set('auto')
+  const food = await createTrackerSection('activities', 'Food')
+  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
+  await createActivity({ title: 'Water', serving: 1, unit: '' })
+  await setTrackerSection('activities', choc, food)
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => document.querySelectorAll('[data-activity-group] [data-activity-row]').length === 2, 'both sections')
+  // One header, before the first section, naming the columns on screen.
+  const columns = document.querySelectorAll<HTMLElement>('[data-activities-columns]')
+  expect(columns).toHaveLength(1)
+  const names = [...columns[0].querySelectorAll<HTMLElement>('thead th')]
+  expect(names.map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+  for (const th of names.slice(1, 7)) expect(th.className).not.toMatch(/\bsr-only\b|\bh-0\b/)
+  expect(columns[0].compareDocumentPosition(q('[data-activity-group]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  // Shown at the rows' container width, not the window's, and placed under the page's sticky header (PR 190 review).
+  const sticky = columns[0].closest<HTMLElement>('.sticky')!
+  expect(sticky.className).not.toMatch(/max-sm:hidden/)
+  expect(sticky.className).toContain('@container/activities')
+  expect(columns[0].parentElement!.className).toContain('@min-[30rem]/activities:block')
+  expect(sticky.style.top).toBe('0px')
+  for (const group of document.querySelectorAll<HTMLElement>('[data-activity-group]')) {
+    // Each section's table still names its columns for a screen reader, at no height.
+    const table = group.querySelector('[data-activities-table]')!
+    expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+    for (const th of table.querySelectorAll<HTMLElement>('thead th')) expect(th.className).toMatch(/\bh-0\b/)
+    expect(group.firstElementChild!.textContent).toContain('1')
+    for (const td of table.querySelectorAll('[data-activity-today]')) expect(td.textContent).toBe('–')
+  }
+  await r.unmount()
+})
+
+it('on a phone a row is its whole name and a menu that logs, asks for an amount and schedules (stats-activities-polish)', async () => {
+  const choc = await createActivity({ title: 'Evening walk around the park with the dog before dinner', unit: 'g', serving: 20 })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q(`[data-activity-row="${choc}"]`), 'the row')
+  const row = q(`[data-activity-row="${choc}"]`)!
+  // The name wraps on a phone and is cut only from 30rem; the menu shows only below it, the buttons only from it.
+  const name = [...row.querySelectorAll<HTMLElement>('span')].find((x) => x.textContent?.startsWith('Evening walk around the park with the dog before dinner') && x.className.includes('font-medium'))!
+  expect(name.className).toMatch(/\bbreak-words\b/)
+  expect(name.className).toContain('@min-[30rem]/activities:truncate')
+  const trigger = row.querySelector<HTMLElement>('[aria-label="Actions for Evening walk around the park with the dog before dinner"]')!
+  expect(trigger.closest('span')!.className).toContain('@min-[30rem]/activities:hidden')
+  expect(row.querySelector('[data-activity-log]')!.closest('.hidden')!.className).toContain('@min-[30rem]/activities:flex')
+  await click(trigger)
+  await waitFor(() => !!q('[data-menu-label="Log 20 g"]'), 'menu')
+  expect(!!q('[data-menu-label="Log an amount…"]') && !!q('[data-menu-label="Schedule a task"]')).toBe(true)
+  await click(q('[data-menu-label="Log 20 g"]')!)
+  await waitFor(async () => (await total(choc)) === 20, 'logged from the menu')
   await r.unmount()
 })
 

@@ -3,7 +3,7 @@ import { readString, writeString } from '../lib/deviceStorage'
 
 /** Each sidebar section remembers its fold state on this device. */
 const MORE_KEY = 'ot.sidebar.more'
-export type GroupId = 'filters' | 'projects' | 'labels' | 'habits' | 'primary' | 'favourites'
+export type GroupId = 'filters' | 'projects' | 'labels' | 'primary' | 'favourites'
 const groupKey = (id: GroupId) => `ot.sidebar.group.${id}`
 function readOpen(key: string, fallback: boolean): boolean {
   const v = readString(key)
@@ -21,8 +21,6 @@ export function useSidebarGroups() {
   const [groupOpen, setGroupOpenState] = useState<Record<GroupId, boolean>>(() => ({
     primary: readOpen(groupKey('primary'), true), favourites: readOpen(groupKey('favourites'), true),
     filters: readOpen(groupKey('filters'), false), projects: readOpen(groupKey('projects'), true), labels: readOpen(groupKey('labels'), false),
-    // Habits and stats (sidebar-habits-stats): open until folded.
-    habits: readOpen(groupKey('habits'), true),
   }))
   const setGroupOpen = (id: GroupId, open: boolean) => { setGroupOpenState((s) => ({ ...s, [id]: open })); writeOpen(groupKey(id), open) }
   const toggleGroup = (id: GroupId) => setGroupOpen(id, !groupOpen[id])

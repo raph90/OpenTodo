@@ -84,7 +84,7 @@ describe('one scroller', () => {
     expect(labels).toBeTruthy()
     expect(scroller.contains(labels)).toBe(true)
     expect(side.querySelector('nav[aria-label="Projects"]')!.contains(labels)).toBe(false)
-    // On a desktop More is a menu after the primary destinations and Habits and stats (sidebar-compact-desktop), and both scroll with the groups:
+    // On a desktop More is a menu after the primary destinations (sidebar-compact-desktop), and both scroll with the groups:
     // many promoted destinations on a short screen never leave the projects without room.
     expect(side.querySelector('[data-sidebar-scroll] [data-sidebar-more-menu]')).not.toBeNull()
     expect(scroller.contains(side.querySelector('nav[data-sidebar-primary]'))).toBe(true)
@@ -135,13 +135,13 @@ describe('primary destinations and More (ux-overhaul 4.1)', () => {
     await r.unmount()
   })
 
-  it('More has no Habits entry, and a promoted Habits from before is not primary (habits-space D6)', async () => {
+  it('More has no Habits entry; Habits is primary from its space, not from a promotion before (habits-space D6, sidebar-reorder)', async () => {
     await db.userPrefs.put({ id: 'me', sidebar_destinations: 'habits', habits: 'on' } as never)
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
     await waitFor(() => !!r.container.querySelector('[data-destination="habits"]'), 'the Habits link')
     await click(moreToggle(r.container))
     expect(moreItems(r.container)).not.toContain('habits')
-    expect(primaryOf(r.container)).not.toContain('habits')
+    expect(primaryOf(r.container).filter((v) => v === 'habits')).toHaveLength(2)
     expect((await db.userPrefs.get('me'))?.sidebar_destinations).toBe('habits')
     await r.unmount()
   })
