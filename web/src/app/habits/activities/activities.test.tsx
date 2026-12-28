@@ -627,26 +627,6 @@ it("a table row shows labels from any workspace, reads its trend, and keeps the 
   await r.unmount()
 })
 
-it('under sections the column names show once, above the first heading, and every section still names its columns (tracker-sections)', async () => {
-  const food = await createTrackerSection('activities', 'Food')
-  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
-  await createActivity({ title: 'Run', serving: 1, unit: 'km' })
-  await setTrackerSection('activities', choc, food)
-  const r = await render(<HabitsScreen tab="activities" />)
-  await waitFor(() => document.querySelectorAll('[data-activities-table]').length === 2, 'two section tables')
-  const shown = document.querySelectorAll('[data-activities-columns]')
-  expect(shown).toHaveLength(1)
-  // Before the first section's heading, and hidden from screen readers, which hear each table's own names.
-  expect(shown[0].closest('[aria-hidden]')).not.toBeNull()
-  expect(shown[0].compareDocumentPosition(document.querySelector('[data-activity-group]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  for (const table of document.querySelectorAll('[data-activities-table]')) {
-    const heads = [...table.querySelectorAll('thead th')]
-    expect(heads.map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
-    expect(heads.every((th) => th.className.includes('h-0') && !th.querySelector(':scope > :not(.sr-only)') && [...th.childNodes].every((n) => n.nodeType !== Node.TEXT_NODE))).toBe(true)
-  }
-  await r.unmount()
-})
-
 it('groups by section once one exists: empty sections show, Add section and the section menu work (tracker-sections)', async () => {
   categoryOptions.activities.group.set('auto')
   const food = await createTrackerSection('activities', 'Food')
@@ -680,6 +660,27 @@ it('groups by section once one exists: empty sections show, Add section and the 
   await waitFor(() => q('[data-menu-label="Group by section"]')?.getAttribute('aria-checked') === 'true', 'section preference loaded')
   await click(q('[data-menu-label="Ungrouped"]')!)
   await waitFor(() => groups().length === 0, 'ungrouped')
+  await r.unmount()
+})
+
+it('each section names its columns right under its heading, and Today shows a dash when nothing is logged (tracker-sections)', async () => {
+  categoryOptions.activities.group.set('auto')
+  const food = await createTrackerSection('activities', 'Food')
+  const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
+  await createActivity({ title: 'Water', serving: 1, unit: '' })
+  await setTrackerSection('activities', choc, food)
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => document.querySelectorAll('[data-activity-group] [data-activity-row]').length === 2, 'both sections')
+  for (const group of document.querySelectorAll<HTMLElement>('[data-activity-group]')) {
+    // The heading first, then the table whose head names the columns.
+    const table = group.querySelector('[data-activities-table]')!
+    expect(group.firstElementChild!.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+    // Shown, not only read out: no column name from Today to Effects is visually hidden or squashed.
+    for (const th of [...table.querySelectorAll<HTMLElement>('thead th')].slice(1, 7)) expect(th.className).not.toMatch(/\bsr-only\b|\bh-0\b/)
+    for (const td of table.querySelectorAll('[data-activity-today]')) expect(td.textContent).toBe('–')
+  }
+  expect(document.querySelectorAll('[data-activities-columns]')).toHaveLength(0)
   await r.unmount()
 })
 
