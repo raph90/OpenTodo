@@ -684,9 +684,6 @@ it('grouped, the column names stand once above the sections, each heading counts
   expect(sticky.className).toContain('@container/activities')
   expect(columns[0].parentElement!.className).toContain('@min-[30rem]/activities:block')
   expect(sticky.style.top).toBe('0px')
-  // The page header's bottom margin is painted too, where the names show (PR 190 follow-up).
-  expect(sticky.style.getPropertyValue('--below-head-gap')).toBe('0px')
-  expect(q('[data-activities-columns-band]')!.className).toContain('before:h-(--below-head-gap)')
   // Counts are read as items, not "open tasks" (PR 190 follow-up).
   for (const c of document.querySelectorAll('[data-activity-group] [data-group-count] .sr-only')) expect(c.textContent).toBe('1 item')
   for (const group of document.querySelectorAll<HTMLElement>('[data-activity-group]')) {
@@ -767,4 +764,24 @@ it('grouped by label, a heading reads its count as items, not open tasks (PR 190
   await waitFor(() => !!q('[data-activity-group][aria-label="Sport"] [data-group-count]'), 'the Sport heading')
   expect(q('[data-activity-group][aria-label="Sport"] [data-group-count] .sr-only')!.textContent).toBe('2 items')
   await r.unmount()
+})
+
+it('the sticky column names sit below a sticky page header and paint its bottom margin above them (PR 190 follow-up)', async () => {
+  categoryOptions.activities.group.set('category')
+  const sport = await createLabel({ name: 'Sport' })
+  await createActivity({ title: 'Bike', serving: 1, unit: '', labels: [sport] })
+  // The page header as the app styles it while it sticks: 8 px of margin under it.
+  const style = document.head.appendChild(document.createElement('style'))
+  style.textContent = '[data-page-header] { position: sticky; top: 0px; margin-bottom: 8px; }'
+  try {
+    const r = await render(<HabitsScreen tab="activities" />)
+    await waitFor(() => !!q('[data-activities-columns]'), 'the column names')
+    const sticky = q('[data-activities-columns]')!.closest<HTMLElement>('.sticky')!
+    await waitFor(() => sticky.style.getPropertyValue('--below-head-gap') === '8px', 'the header\'s margin')
+    expect(parseFloat(sticky.style.top)).toBeGreaterThanOrEqual(8)
+    // The band paints a strip of that height, on the page surface, right above the names.
+    const band = q('[data-activities-columns-band]')!.className.split(/\s+/)
+    for (const c of ['before:absolute', 'before:bottom-full', 'before:inset-x-0', 'before:h-(--below-head-gap)', 'before:bg-surface']) expect(band).toContain(c)
+    await r.unmount()
+  } finally { style.remove() }
 })
