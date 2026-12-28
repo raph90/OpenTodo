@@ -37,11 +37,24 @@ export function useGoalPlanPanel(goalId: string, endDate: string | null | undefi
   return { open, toggle }
 }
 
-export function GoalPlanPanel({ goalId }: { goalId: string }) {
+/** The Plan tab's goal on this device: the goal its panel plans for (goal-plan-tab). */
+const GOAL_KEY = 'opentodo.planTab.goal'
+
+/**
+ * `goalId`: the goal page's own goal. Without one (the Plan tab), a "For" picker chooses
+ * among the open goals with an end date, and `days` are the keyboard's days to plan on.
+ */
+export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string; days?: readonly string[] }) {
   const { views, projects, tasks, ctx } = useViewData()
   const labels = useLabels()
   const today = ctx.today
-  const goal = useGoalRows().find((g) => g.id === goalId && !g.deleted_at)
+  const goalRows = useGoalRows()
+  const choices = useMemo(() => goalRows.filter((g) => !g.deleted_at && !g.done_at && g.target_date), [goalRows])
+  const [stored, setStored] = useState(() => readString(GOAL_KEY))
+  const goalId = fixed ?? (choices.find((g) => g.id === stored) ?? choices[0])?.id ?? ''
+  const goal = goalRows.find((g) => g.id === goalId && !g.deleted_at)
+  const [choosing, setChoosing] = useState(false)
+  const goalAnchor = useRef<HTMLButtonElement>(null)
   const [query, setQuery] = useState('')
   const [key, setKey] = useState(() => readString(SOURCE_KEY) ?? HABITS)
   const [picking, setPicking] = useState(false)
@@ -65,7 +78,8 @@ export function GoalPlanPanel({ goalId }: { goalId: string }) {
   const shown = query.trim() ? rows.filter((s) => match(query, s.title).tier > 0) : rows
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
   const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)
-  const days = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
+  const planDays = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
+  const days = given ? [...given] : planDays
   const group: Record<PlanSourceKind, string> = { list: t('Lists'), project: t('Projects'), label: t('Labels'), view: t('Saved views') }
   return (
     <PanelFrame title={t('Add to plan')} testId="goal-plan-panel"
@@ -98,9 +112,23 @@ export function GoalPlanPanel({ goalId }: { goalId: string }) {
         </>
       )}>
       <div data-drop-target={PLAN_PANEL_DROP} className="min-h-full">
+        {!fixed && (
+          <div className="mb-2 flex items-center gap-2 text-meta text-muted">
+            {t('For')}
+            <button ref={goalAnchor} type="button" aria-haspopup="dialog" aria-expanded={choosing} aria-label={t('Plan for')} data-plan-for={goalId}
+              onClick={() => setChoosing(true)} disabled={!choices.length}
+              className="inline-flex min-h-8 min-w-0 flex-1 items-center gap-1 rounded-control border border-default px-2.5 py-1 text-start text-body text-strong hover:bg-sunken dark:hover:bg-raised">
+              <span className="min-w-0 flex-1 truncate">{goal?.title ?? t('No goal with an end date')}</span><Icon name="chevron-down" size="xs" />
+            </button>
+            <Popover open={choosing} onClose={() => setChoosing(false)} anchor={goalAnchor} label={t('Plan for')} width="sm:w-72" className="p-2">
+              <ComboboxPanel<Goal> label={t('Plan for')} placeholder={t('Find a goal…')} source={choices} getKey={(g) => g.id} getLabel={(g) => g.title}
+                selected={[goalId]} onPick={(g) => { setStored(g.id); writeString(GOAL_KEY, g.id); setChoosing(false) }} onClose={() => setChoosing(false)} />
+            </Popover>
+          </div>
+        )}
         <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Find in {source}…', { source: chosen.label })} aria-label={t('Find')} className="mb-2" />
         {shown.length === 0 && <EmptyState compact title={t('Nothing to plan here.')} />}
-        <ul className="space-y-0.5" aria-label={chosen.label}>{shown.map((s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />)}</ul>
+        <ul className="space-y-0.5" aria-label={chosen.label}>{goalId && shown.map((s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />)}</ul>
       </div>
     </PanelFrame>
   )

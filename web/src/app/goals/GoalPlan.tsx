@@ -89,7 +89,7 @@ function useOpenWeeks(goalId: string, current: string): [(start: string) => bool
 export const planScoreText = (score: number | null) => (score === null ? '' : t('{n}%', { n: score }))
 
 /** How a plan's items are judged today: the away period and which series are habits. */
-function usePlanContext(tasks: readonly Task[], today: string): PlanContext {
+export function usePlanContext(tasks: readonly Task[], today: string): PlanContext {
   const prefs = useUserPrefsRow()
   return useMemo(() => ({
     today, dayOf: (ms: number) => logicalDay(ms), away: parseAway(prefs?.away),

@@ -167,3 +167,100 @@ export function planMonths(weeks: readonly PlanWeek[]): PlanMonth[] {
   }
   return out
 }
+
+/** A Plan tab period's length (goal-plan-tab D2). */
+export type PeriodLength = 'day' | 'week' | 'month'
+
+/** A period: its first and last day, both included. */
+export interface PlanRange { from: string; to: string }
+
+const monthStart = (iso: string, by = 0) => {
+  const y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)) - 1 + by
+  const d = new Date(Date.UTC(y, m, 1))
+  return d.toISOString().slice(0, 10)
+}
+
+/** The day, the week (from `weekStartOf`) or the calendar month holding a date. */
+export function periodOf(length: PeriodLength, iso: string, weekStartOf: (iso: string) => string): PlanRange {
+  if (length === 'day') return { from: iso, to: iso }
+  if (length === 'week') { const from = weekStartOf(iso); return { from, to: addDaysISO(from, 6) } }
+  return { from: monthStart(iso), to: addDaysISO(monthStart(iso, 1), -1) }
+}
+
+/** A date in the period before (-1) or after (1) the one holding `iso`: its first day. */
+export function stepPeriod(length: PeriodLength, iso: string, dir: -1 | 1, weekStartOf: (iso: string) => string): string {
+  if (length === 'day') return addDaysISO(iso, dir)
+  if (length === 'week') return addDaysISO(weekStartOf(iso), 7 * dir)
+  return monthStart(iso, dir)
+}
+
+export interface PeriodGoal { goalId: string; items: PlanItem[]; kept: number; counted: number; pending: number }
+
+export interface PlanPeriodView {
+  /** The goals with items in the period, in the order given; an item shows under each of its goals. */
+  goals: PeriodGoal[]
+  /** The days with items, in order; an item on several plans shows once. */
+  days: { date: string; items: PlanItem[] }[]
+  /** Over the period's items, each once. */
+  kept: number
+  counted: number
+  pending: number
+  total: number
+}
+
+const byDay = (a: PlanItem, b: PlanItem) => (a.day! < b.day! ? -1 : a.day! > b.day! ? 1 : 0)
+
+/** Every listed goal's planned items in a period (goal-plan-tab D2), judged by `planStatus`. */
+export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: Iterable<Task>, ctx: PlanContext): PlanPeriodView {
+  const listed = new Set(goalIds)
+  const perGoal = new Map<string, PlanItem[]>()
+  const all: PlanItem[] = []
+  for (const task of tasks) {
+    const day = planDay(task)
+    if (task.deleted_at || !day || day < range.from || day > range.to) continue
+    const goals = planGoals(task).filter((g) => listed.has(g))
+    if (!goals.length) continue
+    const item: PlanItem = { task, day, status: planStatus(task, ctx) }
+    all.push(item)
+    for (const g of goals) {
+      const list = perGoal.get(g)
+      if (list) list.push(item)
+      else perGoal.set(g, [item])
+    }
+  }
+  const count = (items: readonly PlanItem[]) => {
+    const kept = items.filter((i) => i.status === 'kept').length
+    return { kept, counted: kept + items.filter((i) => i.status === 'missed').length, pending: items.filter((i) => i.status === 'pending').length }
+  }
+  const goals = goalIds.flatMap((goalId) => {
+    const items = perGoal.get(goalId)?.sort(byDay)
+    return items ? [{ goalId, items, ...count(items) }] : []
+  })
+  all.sort(byDay)
+  const days: PlanPeriodView['days'] = []
+  for (const i of all) {
+    const last = days.at(-1)
+    if (last?.date === i.day) last.items.push(i)
+    else days.push({ date: i.day!, items: [i] })
+  }
+  return { goals, days, ...count(all), total: all.length }
+}
+
+/** A period's weeks (goal-plan-tab D2): each week from `weekStartOf`, cut at the period's edges. */
+export function periodWeeks(range: PlanRange, weekStartOf: (iso: string) => string): PlanRange[] {
+  const out: PlanRange[] = []
+  for (let from = range.from; from <= range.to;) {
+    const end = addDaysISO(weekStartOf(from), 6)
+    const to = end < range.to ? end : range.to
+    out.push({ from, to })
+    from = addDaysISO(to, 1)
+  }
+  return out
+}
+
+/** Every day of a period, in order. */
+export function periodDays(range: PlanRange): string[] {
+  const out: string[] = []
+  for (let d = range.from; d <= range.to; d = addDaysISO(d, 1)) out.push(d)
+  return out
+}
