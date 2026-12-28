@@ -69,6 +69,16 @@ A planned habit is that day's check-in, a planned activity is a task that logs t
 
 An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of kept and missed, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.
 
+## Every plan at once
+
+The **Plan** tab of the Goals space shows what every goal's plan asks of a day, a week or a month. Choose **Day**, **Week** or **Month**, step with **‹** and **›**, and choose **Today** to come back.
+
+- **By goal** lists each goal with how many of its items were kept and how many are still to go; **By day** lists each day, every item naming its goals. A month reads week by week, and a week folds.
+- Tick an item to do it. A missed item's menu has **Move to today**.
+- On a wide screen, **Add to plan** opens the same panel as on a goal's page. Choose the goal under **For**, then drag a row onto a day.
+
+The line at the top counts an item on several goals' plans once.
+
 ## Turn Goals and stats on or off
 
 **Settings → Features → Goals and stats** turns the space on or off for your account on every device. It is off by default and independent of Habits. Turning it off hides the space and trackers without deleting any goal.
