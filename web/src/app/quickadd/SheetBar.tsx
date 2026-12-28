@@ -12,7 +12,7 @@ import { distinctChoices, logicalToday, quickChoices } from '../../lib/dates'
 import { findLabel, type Chip, type LabelRef, type ProjectRef } from '../../lib/nlp'
 import type { Due } from '../../lib/types'
 import { t } from '../../lib/i18n'
-import { Icon } from '../../ui'
+import { Icon, TruncatedText } from '../../ui'
 import { chipText } from '../ParseChips'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { ProjectMark } from '../ProjectMark'
@@ -51,10 +51,12 @@ export function chipWords(chip: Chip, projects: readonly ProjectRef[], labels: r
   return text
 }
 
-export function SheetBar({ chips, implied, projects, labels, line, onDismiss, onStart, canSend, energy = false, notes, date, reminder }: {
+export function SheetBar({ chips, implied, linked, projects, labels, line, onDismiss, onStart, canSend, energy = false, notes, date, reminder }: {
   chips: readonly Chip[]
   /** The list's day while the line names none (Today's today, Upcoming's tomorrow): a set date chip whose × drops it for this task. */
   implied?: { due: Due; drop: () => void } | null
+  /** The activity the task will be linked to (activity-schedule-task D2): a set chip whose × drops the link. */
+  linked?: { name: string; drop: () => void } | null
   projects: readonly QuickAddProject[]
   labels: readonly LabelRef[]
   line?: { due: Due | null; datedByPhrase: boolean }
@@ -90,6 +92,15 @@ export function SheetBar({ chips, implied, projects, labels, line, onDismiss, on
             <span className="sr-only">{FIELD_NAME.when}: </span>
             {chipText({ kind: 'due', key: 'implied', spans: [], value: implied.due }, projects, labels)}
             <ChipRemove label={t('No date')} onRemove={implied.drop} />
+          </span>
+        )}
+        {linked && (
+          // A long name shrinks to the sheet's width, so the × stays in view.
+          <span data-sheet-chip="activity" data-sheet-implied className={`${SET} max-w-full min-w-0`}>
+            <Icon name={FIELD_ICON[fieldOf('activity')]} size={14} className="shrink-0 text-muted" />
+            <span className="sr-only">{FIELD_NAME[fieldOf('activity')]}: </span>
+            <TruncatedText text={linked.name} className="user-text min-w-0" />
+            <ChipRemove label={t('Don’t link to {name}', { name: linked.name })} onRemove={linked.drop} />
           </span>
         )}
         {chips.map((c) => {

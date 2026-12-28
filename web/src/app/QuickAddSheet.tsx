@@ -29,9 +29,12 @@ import { isReusable } from '../lib/reusable'
 // task-list-presentation "Empty views"): the Shell registers the opener; without a
 // Shell (a list rendered alone) the caller focuses its own quick add instead.
 export interface QuickAddSheetRequest {
-  projectId: string
-  sectionId: string | null
-  sectionName: string
+  /** A section or board column the sheet adds to (unify-phone-task-add). */
+  projectId?: string
+  sectionId?: string | null
+  sectionName?: string
+  /** An activity the new task is linked to (activity-schedule-task D1), from an Activities row. */
+  activity?: { id: string; name: string }
   trigger?: HTMLElement
 }
 
@@ -96,7 +99,7 @@ export function withListDefaults({ labels: typed, ...rest }: QuickAddInput, rout
   if (rest.start && rest.start !== 'someday' && !rest.due) defaults.due = null
   const project_id = rest.project_id ?? context?.projectId ?? defaults.project_id
   return { ...defaults, ...rest, project_id,
-    ...(context ? { section_id: project_id === context.projectId ? context.sectionId : null } : {}),
+    ...(context?.projectId ? { section_id: project_id === context.projectId ? context.sectionId ?? null : null } : {}),
     labels: [...new Set([...viewLabels, ...(typed ?? [])])] }
 }
 
@@ -139,17 +142,23 @@ export function QuickAddSheet({ open, onClose, anchor, route, userId, context }:
   // The list's day (Today's today, Upcoming's tomorrow) is a set date chip; its × leaves the next task
   // undated, until that task is added or the sheet closes.
   const [undated, setUndated] = useState(false)
-  useEffect(() => { if (!open) setUndated(false) }, [open])
+  // The activity a Schedule a task opening links the task to (activity-schedule-task D2); its × drops it until the task is added.
+  const [unlinked, setUnlinked] = useState(false)
+  useEffect(() => { if (!open) { setUndated(false); setUnlinked(false) } }, [open])
+  const activity = !unlinked ? context?.activity ?? null : null
+  const linked = (input: QuickAddInput): QuickAddInput => (activity && !input.activity_id ? { ...input, activity_id: activity.id } : input)
   const listDue = taskDefaults(route, logicalToday(), userId).due
   const due = undated ? null : listDue
   const onAdd = async (input: QuickAddInput) => {
-    await addLine(input, route, userId, context, undated)
+    await addLine(linked(input), route, userId, context, undated)
     setUndated(false)
+    setUnlinked(false)
     setAdded((n) => n + 1)
   }
   const onAddMany = async (inputs: QuickAddInput[]) => {
-    const added = await addLines(inputs, route, userId, context, undated)
+    const added = await addLines(inputs.map(linked), route, userId, context, undated)
     setUndated(false)
+    setUnlinked(false)
     if (added) showBulkToast(added.label, added.undoId)
   }
   // Where the task goes, as the list's own quick add says it on a wide screen (placeholderFor).
@@ -160,9 +169,9 @@ export function QuickAddSheet({ open, onClose, anchor, route, userId, context }:
   return (
     <Popover open={open} onClose={onClose} anchor={anchor} sheet={!tablet} label={t('Add a task')} side="top" align="end" width="sm:w-96" className="pt-3 pb-0">
       <div data-quick-add-sheet>
-        {context && <p className="user-text px-3 pb-2 text-meta text-muted" data-quick-add-section>{t('Add a task to {sectionName}', { sectionName: context.sectionName })}</p>}
+        {context?.sectionName && <p className="user-text px-3 pb-2 text-meta text-muted" data-quick-add-section>{t('Add a task to {sectionName}', { sectionName: context.sectionName })}</p>}
         <span className="sr-only" role="status" aria-live="polite" data-sheet-added>{added > 0 && <span key={added}>{t('Added')}</span>}</span>
-        <QuickAdd layout="sheet" autoFocus hideHint initialValue={prefill?.text} initialDismissed={prefill?.dismissed} draftKey={QUICK_ADD_DRAFT_KEYS.sheet} placeholder={placeholder} label={t('Add a task')} impliedDue={due && { due, drop: () => setUndated(true) }} reuseProjectId={reuseProjectId} projectId={listId} projects={projects} labels={labels} onAdd={onAdd} onAddMany={onAddMany} />
+        <QuickAdd layout="sheet" autoFocus hideHint initialValue={prefill?.text} initialDismissed={prefill?.dismissed} draftKey={QUICK_ADD_DRAFT_KEYS.sheet} placeholder={placeholder} label={t('Add a task')} impliedDue={due && { due, drop: () => setUndated(true) }} impliedActivity={activity && { name: activity.name, drop: () => setUnlinked(true) }} reuseProjectId={reuseProjectId} projectId={listId} projects={projects} labels={labels} onAdd={onAdd} onAddMany={onAddMany} />
       </div>
     </Popover>
   )
