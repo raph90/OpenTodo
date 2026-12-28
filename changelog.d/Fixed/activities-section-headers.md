@@ -1,0 +1,1 @@
+- Activities: grouped by section, each section names its columns again under its heading; Today shows a dash when nothing is logged, and Trend no longer touches Month.
