@@ -96,6 +96,39 @@ describe('a group whose last row departs (completion-hold)', () => {
     await waitFor(() => keys().join() === 'today:t', 'Earlier gone after the hold')
     await r.unmount()
   })
+
+  it('a row moved to Done shows there once the hold ends, though its old group keeps other rows', async () => {
+    const row = (id: string) => ({ task: { id, title: id } }) as unknown as ListGroup['rows'][number]
+    let shown: ListGroup[] = []
+    function List({ groups }: { groups: ListGroup[] }) {
+      shown = useListMotion(groups, []).groups
+      return null
+    }
+    const keys = () => shown.map((g) => `${g.key}:${g.rows.map((r) => (isGhost(r.task) ? `(${r.task.id})` : r.task.id)).join(',')}`)
+    const r = await render(<List groups={[{ key: 'today', heading: 'Today', rows: [row('x'), row('y')] }, { key: 'done', heading: 'Done', rows: [] }]} />)
+    await act(async () => markCompleted('x'))
+    await r.rerender(<List groups={[{ key: 'today', heading: 'Today', rows: [row('y')] }, { key: 'done', heading: 'Done', rows: [row('x')] }]} />)
+    expect(keys()).toEqual(['today:(x),y'])
+    await waitFor(() => keys().join() === 'today:y,done:x', 'x in Done after the hold')
+    await r.unmount()
+  })
+
+  it('a row moving into a group while its own row moves out is drawn, not dropped for the equal count', async () => {
+    const row = (id: string) => ({ task: { id, title: id } }) as unknown as ListGroup['rows'][number]
+    let shown: ListGroup[] = []
+    function List({ groups }: { groups: ListGroup[] }) {
+      shown = useListMotion(groups, []).groups
+      return null
+    }
+    const keys = () => shown.map((g) => `${g.key}:${g.rows.map((r) => (isGhost(r.task) ? `(${r.task.id})` : r.task.id)).join(',')}`)
+    const r = await render(<List groups={[{ key: 'd1', heading: 'Mon', rows: [row('a')] }, { key: 'd2', heading: 'Tue', rows: [row('b')] }, { key: 'd3', heading: 'Wed', rows: [] }]} />)
+    // Two repeating tasks completed: a moves on to Tuesday, b to Wednesday.
+    await act(async () => { markCompleted('a'); markCompleted('b') })
+    await r.rerender(<List groups={[{ key: 'd2', heading: 'Tue', rows: [row('a')] }, { key: 'd3', heading: 'Wed', rows: [row('b')] }]} />)
+    // Each holds its old place; neither shows twice.
+    expect(keys()).toEqual(['d1:(a)', 'd2:(b)'])
+    await r.unmount()
+  })
 })
 
 describe('withGhosts', () => {

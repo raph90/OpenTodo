@@ -126,15 +126,16 @@ export interface RowContext {
 export function useGhostGroups(groups: ListGroup[]): ListGroup[] {
   const memory = useRef(ghostMemory<Row>())
   const drawn = useRef<ListGroup[]>([])
-  // A group kept only for its departing rows goes once they have left: the list draws again then.
+  // Once a held row's departure ends the list draws again, without the data changing: a kept group
+  // goes, and a row held at its old place shows in its new group (Done).
   const [ended, setEnded] = useState(0)
-  const out = useMemo(() => {
+  const { out, held } = useMemo(() => {
     const departures = departures$()
     const m = memory.current
     if (departures.size === 0 && m.ghosts.size === 0) {
       m.last = new Map(groups.map((g) => [g.key, g.rows]))
       drawn.current = groups
-      return groups
+      return { out: groups, held: '' }
     }
     // A group whose last row departs (Today's Earlier, when its only task is done) stays, empty
     // in the data, at its place until the departure ends: the ghost needs a group to hold it.
@@ -148,15 +149,14 @@ export function useGhostGroups(groups: ListGroup[]): ListGroup[] {
       keys.add(g.key)
     })
     const shown = withGhosts(all.map((g) => ({ key: g.key, items: g.rows })), (r) => r.task.id, (r) => ({ ...r, task: markGhost({ ...r.task }) }), departures, m, true)
-    const next = all.map((g) => (shown.get(g.key)!.length === g.rows.length ? g : { ...g, rows: shown.get(g.key)! })).filter((g) => g.rows.length > 0 || groups.includes(g))
+    // withGhosts returns an untouched group's own array; the same count can still be another row.
+    const next = all.map((g) => (shown.get(g.key) === g.rows ? g : { ...g, rows: shown.get(g.key)! })).filter((g) => g.rows.length > 0 || groups.includes(g))
     drawn.current = next
-    return next
-    // `ended` re-runs this once the kept group's rows have left (departures$ is read, not subscribed).
+    return { out: next, held: [...m.ghosts.keys()].join(',') }
+    // `ended` re-runs this once a held row's departure ends (departures$ is read, not subscribed).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups, ended])
-  const kept = out.filter((g) => !groups.includes(g) && !groups.some((x) => x.key === g.key)).flatMap((g) => g.rows.map((r) => r.task.id))
-  const keptKey = kept.join(',')
-  useEffect(() => (keptKey ? onDeparturesEnd(keptKey.split(','), () => setEnded((n) => n + 1)) : undefined), [keptKey])
+  useEffect(() => (held ? onDeparturesEnd(held.split(','), () => setEnded((n) => n + 1)) : undefined), [held])
   return out
 }
 
