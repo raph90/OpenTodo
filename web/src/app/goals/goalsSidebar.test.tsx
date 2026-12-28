@@ -113,6 +113,11 @@ describe('goals tree on the Goals screen', () => {
     // The nesting is the list's own, for a screen reader too (review of #68).
     expect(document.querySelector(`[data-goal-row="${a}"] [data-goal-row="${b}"]`)).not.toBeNull()
     expect(document.querySelector(`[data-goal-row="${a}"] [data-goal-row="${c}"]`)).toBeNull()
+    // A goal without subgoals keeps the fold's slot, so its title lines up with Health's.
+    const slot = (id: string) => document.querySelector(`[data-goal-row="${id}"] > div > [data-goal-fold-slot]`)
+    expect(slot(c)).not.toBeNull()
+    expect(slot(b)).not.toBeNull()
+    expect(slot(a)).toBeNull()
     await r.unmount()
   })
 
