@@ -663,7 +663,7 @@ it('groups by section once one exists: empty sections show, Add section and the 
   await r.unmount()
 })
 
-it('each section names its columns right under its heading, and Today shows a dash when nothing is logged (tracker-sections)', async () => {
+it('grouped, the column names stand once above the sections, each heading counts its rows, and Today shows a dash when nothing is logged (stats-activities-polish)', async () => {
   categoryOptions.activities.group.set('auto')
   const food = await createTrackerSection('activities', 'Food')
   const choc = await createActivity({ title: 'Chocolate', serving: 1, unit: '' })
@@ -671,16 +671,47 @@ it('each section names its columns right under its heading, and Today shows a da
   await setTrackerSection('activities', choc, food)
   const r = await render(<HabitsScreen tab="activities" />)
   await waitFor(() => document.querySelectorAll('[data-activity-group] [data-activity-row]').length === 2, 'both sections')
+  // One header, before the first section, naming the columns on screen.
+  const columns = document.querySelectorAll<HTMLElement>('[data-activities-columns]')
+  expect(columns).toHaveLength(1)
+  const names = [...columns[0].querySelectorAll<HTMLElement>('thead th')]
+  expect(names.map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
+  for (const th of names.slice(1, 7)) expect(th.className).not.toMatch(/\bsr-only\b|\bh-0\b/)
+  expect(columns[0].compareDocumentPosition(q('[data-activity-group]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  // Shown at the rows' container width, not the window's, and placed under the page's sticky header (PR 190 review).
+  const sticky = columns[0].closest<HTMLElement>('.sticky')!
+  expect(sticky.className).not.toMatch(/max-sm:hidden/)
+  expect(sticky.className).toContain('@container/activities')
+  expect(columns[0].parentElement!.className).toContain('@min-[30rem]/activities:block')
+  expect(sticky.style.top).toBe('0px')
   for (const group of document.querySelectorAll<HTMLElement>('[data-activity-group]')) {
-    // The heading first, then the table whose head names the columns.
+    // Each section's table still names its columns for a screen reader, at no height.
     const table = group.querySelector('[data-activities-table]')!
-    expect(group.firstElementChild!.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Activity', 'Today', 'Week', 'Month', 'Trend', 'Labels', 'Effects', 'Actions'])
-    // Shown, not only read out: no column name from Today to Effects is visually hidden or squashed.
-    for (const th of [...table.querySelectorAll<HTMLElement>('thead th')].slice(1, 7)) expect(th.className).not.toMatch(/\bsr-only\b|\bh-0\b/)
+    for (const th of table.querySelectorAll<HTMLElement>('thead th')) expect(th.className).toMatch(/\bh-0\b/)
+    expect(group.firstElementChild!.textContent).toContain('1')
     for (const td of table.querySelectorAll('[data-activity-today]')) expect(td.textContent).toBe('–')
   }
-  expect(document.querySelectorAll('[data-activities-columns]')).toHaveLength(0)
+  await r.unmount()
+})
+
+it('on a phone a row is its whole name and a menu that logs, asks for an amount and schedules (stats-activities-polish)', async () => {
+  const choc = await createActivity({ title: 'Evening walk around the park with the dog before dinner', unit: 'g', serving: 20 })
+  const r = await render(<HabitsScreen tab="activities" />)
+  await waitFor(() => !!q(`[data-activity-row="${choc}"]`), 'the row')
+  const row = q(`[data-activity-row="${choc}"]`)!
+  // The name wraps on a phone and is cut only from 30rem; the menu shows only below it, the buttons only from it.
+  const name = [...row.querySelectorAll<HTMLElement>('span')].find((x) => x.textContent?.startsWith('Evening walk around the park with the dog before dinner') && x.className.includes('font-medium'))!
+  expect(name.className).toMatch(/\bbreak-words\b/)
+  expect(name.className).toContain('@min-[30rem]/activities:truncate')
+  const trigger = row.querySelector<HTMLElement>('[aria-label="Actions for Evening walk around the park with the dog before dinner"]')!
+  expect(trigger.closest('span')!.className).toContain('@min-[30rem]/activities:hidden')
+  expect(row.querySelector('[data-activity-log]')!.closest('.hidden')!.className).toContain('@min-[30rem]/activities:flex')
+  await click(trigger)
+  await waitFor(() => !!q('[data-menu-label="Log 20 g"]'), 'menu')
+  expect(!!q('[data-menu-label="Log an amount…"]') && !!q('[data-menu-label="Schedule a task"]')).toBe(true)
+  await click(q('[data-menu-label="Log 20 g"]')!)
+  await waitFor(async () => (await total(choc)) === 20, 'logged from the menu')
   await r.unmount()
 })
 
