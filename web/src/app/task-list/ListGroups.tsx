@@ -160,7 +160,11 @@ export function useGhostGroups(groups: ListGroup[], list = ''): ListGroup[] {
     // withGhosts returns an untouched group's own array; the same count can still be another row.
     const next = all.map((g) => (shown.get(g.key) === g.rows ? g : { ...g, rows: shown.get(g.key)! })).filter((g) => g.rows.length > 0 || input.has(g.key))
     drawn.current = next
-    return { out: next, held: [...m.ghosts.keys()].join(',') }
+    // Only a hold whose end changes the list needs it drawn again: a kept group goes, or a moved row
+    // shows in its new group. An ordinary ghost hides itself when its departure ends (TaskListRow).
+    const inData = new Set(groups.flatMap((g) => g.rows.map((r) => r.task.id)))
+    const held = [...m.ghosts].filter(([id, g]) => !input.has(g.list) || inData.has(id)).map(([id]) => id)
+    return { out: next, held: held.join(',') }
     // `ended` re-runs this once a held row's departure ends (departures$ is read, not subscribed).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups, list, ended])

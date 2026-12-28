@@ -113,6 +113,23 @@ describe('a group whose last row departs (completion-hold)', () => {
     await r.unmount()
   })
 
+  it('an ordinary completion, its group staying, draws the list no more when its hold ends', async () => {
+    const row = (id: string) => ({ task: { id, title: id } }) as unknown as ListGroup['rows'][number]
+    let draws = 0
+    function List({ groups }: { groups: ListGroup[] }) {
+      useListMotion(groups, [])
+      draws++
+      return null
+    }
+    const r = await render(<List groups={[{ key: 'inbox', heading: '', rows: [row('x'), row('y')] }]} />)
+    await act(async () => markCompleted('x'))
+    await r.rerender(<List groups={[{ key: 'inbox', heading: '', rows: [row('y')] }]} />)
+    const after = draws
+    await act(async () => resetDepartures())
+    expect(draws).toBe(after)
+    await r.unmount()
+  })
+
   it('a list opened during a hold starts with nothing held from the last one', async () => {
     const row = (id: string) => ({ task: { id, title: id } }) as unknown as ListGroup['rows'][number]
     let shown: ListGroup[] = []
