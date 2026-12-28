@@ -66,6 +66,15 @@ describe('Schedule a task from an activity', () => {
     })
   }
 
+  it('a long name stays within the sheet, its × in view', async () => {
+    const long = await createActivity({ title: 'A'.repeat(140), serving: 1, unit: '' })
+    const r = await openFrom(long)
+    expect(chip()!.className).toContain('max-w-full')
+    expect(chip()!.querySelector('.truncate')).toBeTruthy()
+    expect(chip()!.querySelector('button')).toBeTruthy()
+    await r.unmount()
+  })
+
   it('the chip’s × adds the task without the link', async () => {
     const run = await createActivity({ title: 'Deep work', serving: 1, unit: '' })
     const r = await openFrom(run)

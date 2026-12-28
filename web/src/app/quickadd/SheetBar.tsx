@@ -12,7 +12,7 @@ import { distinctChoices, logicalToday, quickChoices } from '../../lib/dates'
 import { findLabel, type Chip, type LabelRef, type ProjectRef } from '../../lib/nlp'
 import type { Due } from '../../lib/types'
 import { t } from '../../lib/i18n'
-import { Icon } from '../../ui'
+import { Icon, TruncatedText } from '../../ui'
 import { chipText } from '../ParseChips'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { ProjectMark } from '../ProjectMark'
@@ -95,10 +95,11 @@ export function SheetBar({ chips, implied, linked, projects, labels, line, onDis
           </span>
         )}
         {linked && (
-          <span data-sheet-chip="activity" data-sheet-implied className={SET}>
-            <Icon name={FIELD_ICON[fieldOf('activity')]} size={14} className="text-muted" />
+          // A long name shrinks to the sheet's width, so the × stays in view.
+          <span data-sheet-chip="activity" data-sheet-implied className={`${SET} max-w-full min-w-0`}>
+            <Icon name={FIELD_ICON[fieldOf('activity')]} size={14} className="shrink-0 text-muted" />
             <span className="sr-only">{FIELD_NAME[fieldOf('activity')]}: </span>
-            <span className="user-text">{linked.name}</span>
+            <TruncatedText text={linked.name} className="user-text min-w-0" />
             <ChipRemove label={t('Don’t link to {name}', { name: linked.name })} onRemove={linked.drop} />
           </span>
         )}
