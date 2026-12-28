@@ -271,6 +271,7 @@ export const SETTINGS_COPY = {
     rows: {
       counts: { label: msg('Sidebar counts'), description: msg('Every list adds open-task numbers to each project, label and view.') },
       destinations: { label: msg('Sidebar destinations'), description: msg("Drag or use a row's menu to reorder. Switched-on ones sit next to Inbox and Today.") },
+      sections: { label: msg('Sidebar sections'), description: msg("Drag a section by its name in the sidebar, or use a row's menu here.") },
     },
   },
   // The phone tab bar's four places (tab-bar-places D1): the synced user_prefs.tab_bar.

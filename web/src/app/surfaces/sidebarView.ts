@@ -2,12 +2,14 @@
 // native tablet frame. Worked out from the same inputs the Sidebar component reads, so the two
 // cannot drift; `useSidebarView` gathers them. Pure, so it is tested without React.
 import type { ShellSidebarEntry, ShellSidebarGroup, ShellSidebarView } from '../../generated/bridge'
+import type { SidebarGroupId } from '../../lib/appearance'
 import type { Favourite } from '../../lib/favourites'
 import { t } from '../../lib/i18n'
 import type { ProjectNode, ProjectTree } from '../../lib/projects'
 import type { Label, View, Workspace } from '../../lib/types'
 import { ALL_WORKSPACES, workspaceLabel } from '../../lib/workspaces'
 import { BUILTIN_VIEW_ICON, builtinViewName } from '../builtinViews'
+import { goalsTabOfSidebarPath } from '../goals/goalsTabs'
 import { routePath, type Route } from '../router'
 import { openTasksLabel } from '../useSidebarCounts'
 import { workspaceSwitchPath } from '../workspaceNav'
@@ -30,6 +32,8 @@ export interface SidebarInput {
   labelCounts: ReadonlyMap<string, number>
   views: readonly View[]
   viewCounts: ReadonlyMap<string, { ok: boolean; count?: number }>
+  /** The sections in the person's order (sidebar-reorder D3); Primary stays above them, where the frame draws destinations. */
+  groupOrder?: readonly SidebarGroupId[]
   /** Which groups are open on this device. */
   open: { more: boolean; projects: boolean; labels: boolean; filters: boolean }
   /** The route the page shows. */
@@ -74,7 +78,15 @@ function entry(id: string, route: string, title: string, o: { icon?: string; hue
   return e
 }
 
-const destination = (d: SidebarDestination): ShellSidebarEntry => entry(d.id, routePath(d.route), d.label, { icon: d.icon, count: d.count })
+/**
+ * A destination's path. Goals opens on the tab last used at `/goals`, so the Goals destination names its
+ * tab in a query the frame sends back as it is (sidebar-reorder): `goalsTabOfSidebarPath` reads it.
+ */
+const destinationPath = (r: Route) => r.view === 'goals' && r.entryTab && !r.tab ? `/goals?tab=${r.entryTab}` : routePath(r)
+const destination = (d: SidebarDestination): ShellSidebarEntry => entry(d.id, destinationPath(d.route), d.label, { icon: d.icon, count: d.count })
+
+/** The native group ids by sidebar section (the Views section is `filters` there). */
+const GROUP_OF: Record<string, SidebarGroupId> = { more: 'more', favourites: 'favourites', projects: 'projects', labels: 'labels', filters: 'views' }
 
 /** The project tree in the sidebar's order, a folded parent's children left out. */
 function projectEntries(tree: ProjectTree, collapsed: ReadonlySet<string>, counts: ReadonlyMap<string, number>): ShellSidebarEntry[] {
@@ -128,7 +140,14 @@ export function sidebarView(i: SidebarInput): ShellSidebarView {
   if (i.views.length) groups.push({ id: 'filters', title: t('Views'), folded: !i.open.filters,
     entries: i.views.slice(0, MAX_ENTRIES).map((v) => { const c = i.viewCounts.get(v.id); return entry(`view:${v.id}`, routePath({ view: 'view', id: v.id } as Route), v.name,
       { icon: 'filter', hue: v.color ? hueHex(v.color) : undefined, count: c?.ok ? c.count : undefined }) }) })
+  // The workspace switcher stays first; the sections follow the person's order.
+  if (i.groupOrder) {
+    const rank = (g: ShellSidebarGroup) => { const id = GROUP_OF[g.id]; return id ? i.groupOrder!.indexOf(id) : -1 }
+    const sections = groups.filter((g) => g !== ws).sort((a, b) => rank(a) - rank(b))
+    groups.splice(ws ? 1 : 0, sections.length, ...sections)
+  }
   const all = [...destinations, ...groups.flatMap((g) => g.entries)]
-  const selected = all.find((e) => e.route === i.route)?.route
+  const bare = (p: string) => (goalsTabOfSidebarPath(p) === 'goals' ? '/goals' : p)
+  const selected = all.find((e) => bare(e.route) === i.route)?.route
   return { destinations, groups, menu, ...(selected ? { selected } : {}) }
 }

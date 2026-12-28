@@ -21,7 +21,7 @@ A habit is a repeating task you want to keep. [Numbers forgive a bad day](habit-
 
 ## Open Habits
 
-Choose **Habits** under **Habits and stats** in the sidebar, press `g` then `Shift+H` or use the command palette.
+Choose **Habits** in the sidebar, press `g` then `Shift+H` or use the command palette.
 
 ## The Habits screen
 
