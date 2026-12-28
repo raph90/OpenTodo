@@ -10,8 +10,9 @@ import { doneTodayShown, todaySlots } from '../../lib/closedListPrefs'
 import { completedOn } from '../../lib/dayLists'
 import { t } from '../../lib/i18n'
 import { useReviewRow, useUserPrefsRow } from '../../lib/localData'
+import { readMethodMode } from '../../lib/method/mode'
 import type { FlowView } from '../../lib/useFlow'
-import type { Review, Task } from '../../lib/types'
+import type { Review, Task, UserPrefs } from '../../lib/types'
 
 export interface ClosedList {
   /** The fill of Today's slots (limit 0 = off). */
@@ -41,6 +42,9 @@ const newestDone = (a: Task, b: Task) => (b.completed_at ?? 0) - (a.completed_at
 const NO_COMPLETIONS: Task[] = []
 const NONE: SlotFill = { limit: 0, slots: [], waiting: [], chosen: 0 }
 
+/** Today's done tasks as a group: Simple lists have no empty one, whose heading is where the method modes log a win (completed-everywhere D2). */
+export const doneGroup = (done: Task[], prefs: Partial<UserPrefs> | null | undefined): Task[] | null => (done.length || readMethodMode(prefs) !== 'lists' ? done : null)
+
 /**
  * `todayTasks` is Today's list before any per-device filter, `allTasks` every live
  * task. Off Today (`on` false) it is the empty fill.
@@ -61,7 +65,7 @@ export function useClosedList(on: boolean, todayTasks: readonly Task[], allTasks
     (prev, changes, _tasks, today, dayStart) => patchOrdered(prev, changes, (x) => doneOn(x, today, dayStart), newestDone),
   )).current
   const completedToday = on ? doneOf.get(allTasks, today, currentDayStart()) : NO_COMPLETIONS
-  const doneToday = shown ? completedToday : null
+  const doneToday = shown ? doneGroup(completedToday, prefs) : null
   const list = useMemo(() => ({ fill, taken, waitingIds, review, completedToday, doneToday }), [fill, taken, waitingIds, review, completedToday, doneToday])
   // The row action, the Actions menu and the palette read Today's slots from here (slotActions).
   useEffect(() => {

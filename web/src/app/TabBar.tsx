@@ -1,10 +1,14 @@
 // The phone navigation (OpenSpec change ux-overhaul, app-shell "Phone navigation"):
-// below 768 px a bottom tab bar with three destinations (by default Inbox, Today and Upcoming
-// in the user's destination order; each device may choose others, fork: tab-bar-choice), and a floating add button that opens quick add as a
+// below 768 px a bottom tab bar with Inbox, Today and Upcoming in the user's
+// destination order, then Search, and a floating add button that opens quick add as a
 // bottom sheet; the drawer opens from the top bar's menu button (precision-phone D3).
 // Both hide while a sheet is open and on the task page; tabs are 56 px tall (`TAB_HEIGHT`)
-// and sit above the bottom safe area. The bar and the add button stay in place
-// while the page scrolls (calm-steady-bar).
+// and sit above the bottom safe area. While the list scrolls down the bar drops its
+// labels to 40 px of icons and the button slides out (phone-v2 D6). The current tab
+// is marked in the strong text tone, not the accent, as the sidebar marks its current
+// page (precision-phone D3). The room the shell keeps under the content follows the
+// bar's real height (`--tab-bar-h`, issue #1908). The bar and the add button stay in
+// place while the page scrolls (calm-steady-bar).
 import { Icon } from '../ui'
 import { forwardRef, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { t } from '../lib/i18n'
@@ -14,10 +18,9 @@ import { logicalToday } from '../lib/dates'
 import { requestQuickAddSheet } from './QuickAddSheet'
 import { nextTimedToday, useTabCounts } from './tabCounts'
 import { openTaskPage } from './taskTrail'
-import { navigate, projectsTabRoute, type Route } from './router'
+import { navigate, type Route } from './router'
+import { currentPlace, placeRoute, useTabBarPlaces } from './tabBarPlaces'
 import { TAB_FRAME, TAB_HEIGHT, tabBarFrame } from './phoneFrame'
-import { TAB_META, tabActive, tabLabel, useTabBarTabs } from './tabBarTabs'
-import type { TabChoice } from '../lib/tabBar'
 import { type FrameChrome, reportChrome, setFrameActions } from './nativeFrame'
 
 /** The bar's height (a 56 px tab and its 4 px padding each side); it floats at `--tab-bar-bottom` (index.css). */
@@ -44,9 +47,6 @@ function useTabBarRoom(bar: { current: HTMLElement | null }): void {
   }, [bar])
 }
 
-function useTabs() {
-  return useTabBarTabs().map((id) => ({ id, label: id === 'inbox' ? t('Inbox', { context: 'tab' }) : id === 'upcoming' ? t('Upcoming', { context: 'tab' }) : tabLabel(id), icon: TAB_META[id].icon }))
-}
 
 /** How long a press on a tab is held before it does the tab's hold (phone-delight D7). */
 export const TAB_HOLD_MS = 450
@@ -76,19 +76,15 @@ function useTabHold() {
 }
 
 /**
- * What each tab does (app-shell "Phone navigation"): a tap opens its destination or Search, a hold
+ * What each tab does (app-shell "Phone navigation"): a tap opens its list or Search, a hold
  * on Today opens the day's next timed task (else Today) and on Inbox opens the Inbox with
  * quick add. The web tab bar and the native frame's (native-chrome-android D4) share it.
- * The fork's web bar has no Search tab (fork: three-tabs), so it passes no `onSearch`.
  */
-export function useTabActions(onSearch?: () => void): { tap: (id: string) => void; holds: Record<string, (() => void) | undefined> } {
+export function useTabActions(onSearch: () => void): { tap: (id: string) => void; holds: Record<string, (() => void) | undefined> } {
   const open = useOpenTasks()
   return {
-    tap: (id) => {
-      if (id === 'projects') navigate(projectsTabRoute())
-      else if (id === 'search') onSearch?.()
-      else if (Object.hasOwn(TAB_META, id)) navigate(TAB_META[id as TabChoice].route())
-    },
+    // A place of the bar (tab-bar-places): its screen; Search, from a native frame before calm-mobile, the palette.
+    tap: (id) => { const route = placeRoute(id); if (route) navigate(route); else onSearch() },
     holds: {
       today: () => { const next = nextTimedToday(open, logicalToday(), new Date()); if (next) openTaskPage(next.id, { from: '/today', label: t('Today') }); else navigate({ view: 'today' }) },
       inbox: () => { navigate({ view: 'inbox' }); setTimeout(() => requestQuickAddSheet(), 0) },
@@ -96,13 +92,15 @@ export function useTabActions(onSearch?: () => void): { tap: (id: string) => voi
   }
 }
 
-export function TabBar({ route, withAdd = false }: { route: Route; withAdd?: boolean }) {
-  const tabs = useTabs()
+export function TabBar({ route, onSearch, withAdd = false }: { route: Route; onSearch: () => void; withAdd?: boolean }) {
+  // The person's four places, else the three lists in their order, then Projects (tab-bar-places); Search is in the page's bar.
+  const tabs = useTabBarPlaces()
+  const current = currentPlace(tabs, route)
   const nav = useRef<HTMLElement>(null)
   useTabBarRoom(nav)
   const counts = useTabCounts()
   const hold = useTabHold()
-  const { tap: tapTab, holds } = useTabActions()
+  const { tap: tapTab, holds } = useTabActions(onSearch)
   return (
     <>
     {/* The content fades into the page under the bar, so a row's text does not show through it (phone-calm D8). */}
@@ -110,7 +108,7 @@ export function TabBar({ route, withAdd = false }: { route: Route; withAdd?: boo
     <nav ref={nav} aria-label={t('Primary destinations')} data-tab-bar
       className={tabBarFrame(withAdd)}>
       {tabs.map((item) => {
-        const active = tabActive(item.id, route)
+        const active = item.id === current
         const onClick = () => { if (hold.held.current) { hold.held.current = false; return } tapTab(item.id) }
         // The current tab's screen lists its tasks: no count there (phone-calm D8).
         const count = active ? 0 : item.id === 'inbox' ? counts.inbox : item.id === 'today' ? counts.today : 0
@@ -135,11 +133,12 @@ export function TabBar({ route, withAdd = false }: { route: Route; withAdd?: boo
 
 /**
  * The touch tablet's rail (calm-mobile, "Tablet bar and panel"): the menu that opens the
- * sidebar as a drawer, Search, the tab bar's three destinations, Projects and Add, as one floating
+ * sidebar as a drawer, Search, the tab bar's four destinations and Add, as one floating
  * pill on the leading edge. The tabs are the tab bar's, in the person's order.
  */
 export function TabletRail({ route, onMenu, onSearch, onAdd }: { route: Route; onMenu: () => void; onSearch: () => void; onAdd: () => void }) {
-  const tabs = [...useTabs(), { id: 'projects', label: t('Projects'), icon: 'folder' } as const]
+  const tabs = useTabBarPlaces()
+  const current = currentPlace(tabs, route)
   const counts = useTabCounts()
   const button = 'flex size-12 items-center justify-center rounded-full press-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
   return (
@@ -149,10 +148,10 @@ export function TabletRail({ route, onMenu, onSearch, onAdd }: { route: Route; o
       <button type="button" onClick={onSearch} aria-label={t('Search')} aria-haspopup="dialog" data-rail-search className={`${button} text-muted`}><Icon name="search" size="md" /></button>
       <span aria-hidden className="my-1 w-6 border-t border-soft" />
       {tabs.map((item) => {
-        const active = item.id === 'projects' ? route.view === 'projects' || route.view === 'project' : tabActive(item.id, route)
+        const active = item.id === current
         const count = active ? 0 : item.id === 'inbox' ? counts.inbox : item.id === 'today' ? counts.today : 0
         return (
-          <button key={item.id} type="button" onClick={() => navigate(item.id === 'projects' ? projectsTabRoute() : TAB_META[item.id].route())} data-rail-tab={item.id} aria-current={active ? 'page' : undefined}
+          <button key={item.id} type="button" onClick={() => { const r = placeRoute(item.id); if (r) navigate(r) }} data-rail-tab={item.id} aria-current={active ? 'page' : undefined}
             className={`${button} relative ${active ? 'bg-raised text-accent shadow-2 dark:bg-surface' : 'text-muted'}`}>
             <Icon name={item.icon} size="md" />
             {count > 0 && <span aria-hidden data-dot className="absolute top-2.5 end-2.5 h-1.5 w-1.5 rounded-full bg-accent" />}

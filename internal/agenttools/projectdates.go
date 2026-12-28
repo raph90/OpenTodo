@@ -7,11 +7,26 @@ import (
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 
 	"github.com/OpenTodoApp/opentodo/internal/projectdates"
+	"github.com/OpenTodoApp/opentodo/internal/sector"
 )
 
 // projectDateArgs reads start_date and deadline (YYYY-MM-DD, or null to clear)
-// into the patch (OpenSpec change project-dates).
+// and sector (a period, or null or "" to clear) into the patch (OpenSpec
+// changes project-dates, project-sectors).
 func (a args) projectDateArgs(patch map[string]json.RawMessage) error {
+	if v, ok := a["sector"]; ok {
+		var s *string
+		if json.Unmarshal(v, &s) != nil {
+			return argErr("sector: must be a time sector (YYYY-Www, YYYY-MM or YYYY-Qn), or null to clear")
+		}
+		if s == nil {
+			s = new(string)
+		}
+		if err := sector.Check(*s); err != nil {
+			return argErr("sector: " + err.Error())
+		}
+		patch["sector"] = raw(*s)
+	}
 	for _, f := range []string{"start_date", "deadline"} {
 		v, ok := a[f]
 		if !ok {
@@ -41,8 +56,9 @@ func (a args) projectDateArgs(patch map[string]json.RawMessage) error {
 func (r *Registry) checkProjectDates(ctx context.Context, s *snapshot, id string, existing, patch map[string]json.RawMessage) error {
 	_, hasStart := patch["start_date"]
 	_, hasDeadline := patch["deadline"]
+	_, hasSector := patch["sector"]
 	_, hasParent := patch["parent_id"]
-	if !hasStart && !hasDeadline && !hasParent {
+	if !hasStart && !hasDeadline && !hasSector && !hasParent {
 		return nil
 	}
 	own := projectdates.Of(existing)
@@ -51,6 +67,9 @@ func (r *Registry) checkProjectDates(ctx context.Context, s *snapshot, id string
 	}
 	if hasDeadline {
 		own.Deadline = projectdates.Of(patch).Deadline
+	}
+	if hasSector {
+		own.Sector = projectdates.Of(patch).Sector
 	}
 	parentRaw := existing["parent_id"]
 	if hasParent {
@@ -62,11 +81,14 @@ func (r *Registry) checkProjectDates(ctx context.Context, s *snapshot, id string
 		p, ok := s.projects[id]
 		return p, ok
 	}
-	parent, children, err := projectdates.Gather(ctx, r.sync, s.userID, seen, id, pid, id != "" && (hasStart || hasDeadline), s.projList)
+	parent, children, err := projectdates.Gather(ctx, r.sync, s.userID, seen, id, pid, id != "" && (hasStart || hasDeadline || hasSector), s.projList)
 	if err != nil {
 		return err
 	}
 	if msg := projectdates.Check(own, parent, children); msg != "" {
+		if hasSector {
+			return argErr("start_date, deadline, sector: " + msg)
+		}
 		return argErr("start_date, deadline: " + msg)
 	}
 	return nil
@@ -99,4 +121,10 @@ func (r *Registry) recheckProjectDates(ctx context.Context, c Caller, cs ChangeS
 func projectDateProp(what string) map[string]any {
 	return map[string]any{"type": []string{"string", "null"}, "format": "date",
 		"description": "The project's " + what + " as YYYY-MM-DD, null to clear. A sub-project's dates must sit inside its parent's, and a parent's must hold its sub-projects'; an undated parent, or side, sets no bound."}
+}
+
+// projectSectorProp is the schema of sector on create_project and update_project (project-sectors).
+func projectSectorProp() map[string]any {
+	return map[string]any{"type": []string{"string", "null"},
+		"description": "The week, month or quarter the project is planned for: YYYY-Www, YYYY-MM or YYYY-Qn; null or \"\" to clear. Kept beside the dates; with no dates its period is the project's span, which must sit inside the parent's."}
 }

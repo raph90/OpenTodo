@@ -145,6 +145,7 @@ Phones, Apple, Obsidian and voice.
 | [`row-link`](openspec/changes/archive/2026-12-05-row-link/) | A task's first link opens from the end of its row, without opening the task | [#2464](https://github.com/OpenTodoApp/OpenTodo/issues/2464) |
 | [`caldav-web-url`](openspec/changes/archive/2026-12-20-caldav-web-url/) | A web link in a CalDAV task's URL field becomes its origin, shown and opened from the row | [#3306](https://github.com/OpenTodoApp/OpenTodo/issues/3306) |
 | [`completed-in-place`](openspec/changes/completed-in-place/) | A project list can keep its shown completed tasks in place: under their parent, in their section, by position | |
+| [`completed-everywhere`](openspec/changes/archive/2026-12-27-completed-everywhere/) | **Shipped.** Every list ends with its completed tasks in a folded group, hidden or shown per list in Display options, synced | |
 | [`detailed-row-notes`](openspec/changes/detailed-row-notes/) | Detailed rows show the first two lines of a task's notes; Notes joins Show on rows | |
 | [`quick-add-assignee`](openspec/changes/archive/2026-12-04-quick-add-assignee/) | **Shipped.** `&name` in quick add assigns the task to a member of its shared project, with suggestions and a chip; `ot add --natural` too | [#2172](https://github.com/OpenTodoApp/OpenTodo/issues/2172) |
 | [`away-periods`](openspec/changes/archive/2026-11-20-away-periods/) | Away: mark a period, also after the fact, that skips the repeating occurrences in it in one Undo, keeps streaks and pauses reminders | [#805](https://github.com/OpenTodoApp/OpenTodo/issues/805) |
@@ -198,6 +199,7 @@ Longer horizons, and the household.
 | [`japanese`](openspec/changes/japanese/) | Japanese (日本語) as a community language, reviewed by a native speaker | [#884](https://github.com/OpenTodoApp/OpenTodo/issues/884) |
 | [`arabic-rtl`](openspec/changes/arabic-rtl/) | Arabic (العربية) as a community language, and the app laid out right to left | [#885](https://github.com/OpenTodoApp/OpenTodo/issues/885) |
 | [`catalan`](openspec/changes/archive/2026-12-15-catalan/) | Catalan (Català) as a community language, with quick add in Catalan | [#2915](https://github.com/OpenTodoApp/OpenTodo/issues/2915) |
+| [`catalan-everywhere`](openspec/changes/catalan-everywhere/) | Catalan on every surface (emails, channels, extension, Android, iOS), as a maintained language | [#2915](https://github.com/OpenTodoApp/OpenTodo/issues/2915) |
 | [`priority-names`](openspec/changes/archive/2026-11-10-priority-names/) | Rename the four priorities |  |
 
 ### [1.0 "Trust"](https://github.com/OpenTodoApp/OpenTodo/milestone/6)

@@ -11,7 +11,7 @@ order: 51
 
 <picture><source srcset="images/habits-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/habits-light.webp" alt="The Habits screen: Run, Stretch and Read by part of the day, each with its last seven days, how many were kept and a check button."></picture>
 
-A habit is a repeating task you want to keep, such as reading every evening. [Numbers forgive a bad day](habit-days.md).
+A habit is a repeating task you want to keep. [Numbers forgive a bad day](habit-days.md).
 
 ## Turn Habits on or off
 
@@ -47,7 +47,7 @@ A habit can have several times a day; the day counts when all are done. In the D
 
 ## A habit's page
 
-See your streak, best, strength, recent changes, notes and check-ins. Weekly frequency compares the last four weeks with the previous four once you have eight weeks of history.
+See your streak, best, strength, recent changes, notes and check-ins. Weekly frequency compares the last four weeks with the four before.
 
 The menu includes **Edit**, **Graduate**, **Open as a task**, **Stop tracking as a habit** and **Delete**.
 
@@ -61,6 +61,6 @@ Day notes are ordinary task notes: [linked](note-links.md), searchable, offline.
 
 ## Start a habit
 
-**New habit**, **Make it a habit** (a task's menu) and **Edit** open one panel: title, how often (any **Repeat** rule), tiny version, trigger, part of the day, **Times** (up to six), **Remind**, colour and **Icon**. A task without a rule gets `every day`.
+**New habit**, **Make it a habit** (a task's menu) and **Edit** open one panel: title, **Habit type** (**Build** or **Avoid**), how often (any **Repeat** rule), tiny version, trigger, part of the day, **Times** (up to six), **Remind**, colour and **Icon**. A task without a rule gets `every day`. **Avoid** habits count unlogged days as clean and log only slips, never going overdue.
 
-More in [A habit's days](habit-days.md), [Targets and amounts](habit-targets.md) and [Habits on a phone](habits-phone.md).
+More: [A habit's days](habit-days.md), [Targets and amounts](habit-targets.md), [Habit partners](habit-partners.md) and [Habits on a phone](habits-phone.md).

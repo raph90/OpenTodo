@@ -6,11 +6,12 @@ import { t } from '../lib/i18n'
 import { useHabitsEnabled } from '../lib/habitPrefs'
 import { PRIORITY_RING } from '../lib/priority'
 import { useRefTarget } from '../lib/refTarget'
+import type { TargetKind } from '../lib/noteLinkGrammar'
 import { Icon, type IconName } from '../ui'
 import { openTaskPanel } from './panel'
 import { navigate } from './router'
 
-type RefKind = 'task' | 'note' | 'project'
+type RefKind = TargetKind
 
 /** Opens the target of an internal link in place (note-links D7): a task's panel or page, a project, a note. */
 // While a modal holds a task detail (the slot dialog), a link inside it opens through that modal:
@@ -25,13 +26,18 @@ export function setRefOpener(fn: RefOpener): () => void {
 export function openRef(kind: RefKind, id: string): void {
   const go = () => {
     if (kind === 'task') openTaskPanel(id)
+    else if (kind === 'goal') navigate({ view: 'goals', id })
+    else if (kind === 'stat') navigate({ view: 'goals', tab: 'stats', stat: id })
+    else if (kind === 'measure') navigate({ view: 'goals', tab: 'measures', measure: id })
+    else if (kind === 'activity') navigate({ view: 'habits', tab: 'activities', activity: id })
     else navigate(kind === 'note' ? { view: 'notes', id } : { view: 'project', id })
   }
   if (opener) opener(kind, id, go)
   else go()
 }
 
-const REF_ICON: Record<RefKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder' }
+// note-links-goals: the marks of the Goals sidebar's tabs, and Activities'.
+const REF_ICON: Record<RefKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder', goal: 'flag', stat: 'chart-column', measure: 'trending-up', activity: 'activity' }
 
 /**
  * An internal link as it reads everywhere (note-links D2): the item's icon and

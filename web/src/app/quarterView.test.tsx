@@ -96,7 +96,7 @@ describe('quarter grid', () => {
     await r.unmount()
   })
 
-  it('sits between Month and Plan in the range switch, and steps a quarter keeping the day', async () => {
+  it('is a menu item beside the range switch, and steps a quarter keeping the day', async () => {
     const r = await render(<Routed />)
     expect(await rangeLabels(r.container)).toEqual(['Day', 'Week', 'Days', 'Month', 'Quarter', 'Plan'])
     expect(rangeMode(r.container)).toBe('quarter')

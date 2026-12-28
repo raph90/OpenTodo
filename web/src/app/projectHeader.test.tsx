@@ -86,6 +86,19 @@ describe('project header', () => {
     await r.unmount()
   })
 
+  it('reads a planned project\'s sector in the lead line, and its dates once it has them (project-sectors)', async () => {
+    const k = { ...p('kitchen', 'Kitchen'), sector: '2031-Q2' }
+    await db.projects.bulkPut([k])
+    const r = await render(<ProjectHeader project={k} />)
+    await waitFor(() => !!r.container.querySelector('button[data-project-dates]'), 'the sector')
+    const chip = r.container.querySelector('[data-project-dates]')!
+    expect(chip.textContent).toBe('Q2 2031')
+    expect(chip.getAttribute('aria-label')).toMatch(/^Time sector: Q2 2031/)
+    await r.rerender(<ProjectHeader project={{ ...k, start_date: '2031-04-02', deadline: '2031-05-20' }} />)
+    await waitFor(() => /Apr.*May/.test(r.container.querySelector('[data-project-dates]')!.textContent ?? ''), 'the dates')
+    await r.unmount()
+  })
+
   it('shows the dates in the lead line; Dates… refuses dates that leave out a sub-project and saves allowed ones (project-dates)', async () => {
     const launch = { ...p('launch', 'Launch'), start_date: '2027-01-01', deadline: '2027-03-31' }
     await db.projects.bulkPut([launch, { ...p('site', 'Site'), parent_id: 'launch', start_date: '2027-01-10', deadline: '2027-02-28' }])

@@ -88,6 +88,8 @@ var agentAllowed = map[string]bool{
 	"POST /api/v1/measures/readings":      true,
 	// OpenSpec change activities (D7).
 	"POST /api/v1/activities": true, "POST /api/v1/activities/{id}/log": true, "POST /api/v1/activities/log": true,
+	// A read-only POST, tested for zero operations in TestTaskQuery.
+	"POST /api/v1/tasks/query": true,
 }
 
 // anonymousByDesign are sign-in routes that never look at a bearer token.
@@ -101,6 +103,7 @@ var anonymousByDesign = map[string]bool{
 	"POST /api/v1/forms/{token}/submit":        true,
 	"POST /api/v1/forms/confirm":               true,
 	"POST /api/v1/routine-emails/{token}/stop": true,
+	"POST /api/v1/hooks/{secret}":              true,
 }
 
 // conditional routes are registered only when their feature is on (web push,

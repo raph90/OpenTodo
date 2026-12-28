@@ -31,13 +31,18 @@ async function isTodayOf(seriesId: string, date: string): Promise<boolean> {
   return !!series && habitCheckDay(series, today, await lineageRows(seriesId)) === date
 }
 
-/** Set a past day with the Undo toast. */
+/** Set a past day (or an avoidance habit's day) with the Undo toast. */
 export async function pickDay(seriesId: string, date: string, choice: DayChoice): Promise<void> {
   const { setPastDay } = await import('../../lib/habitActions')
   // Only today's mark decides where the habit is listed: the logical day, or a zoned habit's key for it.
   const r = await isTodayOf(seriesId, date) ? await settledHere(seriesId, () => setPastDay(seriesId, date, choice)) : await setPastDay(seriesId, date, choice)
   if (r?.entry) showUndoToast(r.label, r.entry.id)
   if (r?.entry && (choice === 'done' || choice === 'tiny')) await offerReadings(seriesId, r.entry.id, date)
+  if (choice === 'slipped' && r?.recordId) (await import('./checkInNoteStore')).offerNote(seriesId, r.recordId)
+  if (choice === 'clear') {
+    const notes = await import('./checkInNoteStore')
+    if (notes.pendingFor(seriesId)) notes.closeNote()
+  }
 }
 
 /** Subtract a step from today's amount, or add one (habit-targets D2), with the Undo toast. */

@@ -12,7 +12,7 @@ import { membershipMap } from './sharing'
 export async function serverProblem(id: string, dates: ProjectDates): Promise<string | null> {
   try {
     const r = await request<{ problem: string | null }>('POST', `/api/v1/projects/${encodeURIComponent(id)}/dates-check`,
-      { start_date: dates.start || null, deadline: dates.deadline || null })
+      { start_date: dates.start || null, deadline: dates.deadline || null, sector: dates.sector || null })
     return r.problem ?? null
   } catch {
     return null

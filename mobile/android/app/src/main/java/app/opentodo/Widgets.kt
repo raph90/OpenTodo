@@ -10,6 +10,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
@@ -56,6 +58,18 @@ object WidgetStore {
         prefs.clearWidgetThemes()
         redraw(context)
     }
+
+    /**
+     * Draws every widget again once a picker sheet has closed (#3304). Some home screens (Pixel
+     * launcher on Android 17) put back the widget's earlier header when the sheet over them closes,
+     * though the list kept the new data; a second draw after the sheet is gone settles it.
+     */
+    fun redrawAfterSheet(context: Context) {
+        val app = context.applicationContext
+        Handler(Looper.getMainLooper()).postDelayed({ redraw(app) }, SHEET_REDRAW_MS)
+    }
+
+    const val SHEET_REDRAW_MS = 400L
 
     fun redraw(context: Context) {
         val m = AppWidgetManager.getInstance(context)
@@ -138,7 +152,7 @@ class TodayWidget : AppWidgetProvider() {
             }
             for (id in ids) {
                 val v = RemoteViews(context.packageName, R.layout.widget_today)
-                WidgetTheme.applyListContainer(v, prefs.widgetTheme(id), R.id.widget_title, ring = true)
+                WidgetTheme.applyListContainer(v, prefs.widgetLook(id), R.id.widget_title, ring = true)
                 v.setOnClickPendingIntent(R.id.header, WidgetStore.open(context, "/today", 100))
                 v.setOnClickPendingIntent(R.id.add, WidgetStore.open(context, ReminderSchedule.QUICK_ADD_PATH, 200))
                 v.setOnClickPendingIntent(R.id.more, WidgetMenuActivity.pending(context, id, context.getString(R.string.widget_today), "/today"))
@@ -256,7 +270,7 @@ class UpcomingWidget : AppWidgetProvider() {
             }
             for (id in ids) {
                 val v = RemoteViews(context.packageName, R.layout.widget_upcoming)
-                WidgetTheme.applyListContainer(v, prefs.widgetTheme(id), R.id.widget_title)
+                WidgetTheme.applyListContainer(v, prefs.widgetLook(id), R.id.widget_title)
                 v.setOnClickPendingIntent(R.id.header, WidgetStore.open(context, "/upcoming", 110))
                 v.setOnClickPendingIntent(R.id.add, WidgetStore.open(context, ReminderSchedule.QUICK_ADD_PATH, 200))
                 v.setOnClickPendingIntent(R.id.more, WidgetMenuActivity.pending(context, id, context.getString(R.string.widget_upcoming), "/upcoming"))
@@ -305,7 +319,7 @@ internal class UpcomingListFactory(
         canComplete = model?.canComplete == true
         pattern = TodayWidget.weekdayMonthDay()
         today = model?.logicalToday() ?: LocalDate.now()
-        style = WidgetRows.Style.of(model, prefs.widgetTheme(widgetId))
+        style = WidgetRows.Style.of(model, prefs.widgetLook(widgetId))
     }
 
     override fun getCount(): Int = items.size
@@ -349,7 +363,7 @@ class InboxWidget : AppWidgetProvider() {
             }
             for (id in ids) {
                 val v = RemoteViews(context.packageName, R.layout.widget_inbox)
-                WidgetTheme.applyListContainer(v, prefs.widgetTheme(id), R.id.widget_title)
+                WidgetTheme.applyListContainer(v, prefs.widgetLook(id), R.id.widget_title)
                 v.setOnClickPendingIntent(R.id.header, WidgetStore.open(context, "/inbox", 160))
                 v.setOnClickPendingIntent(R.id.add, WidgetStore.open(context, ReminderSchedule.QUICK_ADD_PATH, 200))
                 v.setOnClickPendingIntent(R.id.more, WidgetMenuActivity.pending(context, id, context.getString(R.string.widget_inbox), "/inbox"))
@@ -395,7 +409,7 @@ internal class InboxListFactory(
         val model = WidgetModel.parse(prefs.widget)
         items = model?.inboxItems(WidgetStore.pending(context)) ?: emptyList()
         canComplete = model?.canComplete == true
-        style = WidgetRows.Style.of(model, prefs.widgetTheme(widgetId))
+        style = WidgetRows.Style.of(model, prefs.widgetLook(widgetId))
     }
 
     override fun getCount(): Int = items.size
@@ -442,7 +456,7 @@ class ProjectWidget : AppWidgetProvider() {
                     else -> context.getString(R.string.widget_project_empty)
                 }
                 val v = RemoteViews(context.packageName, R.layout.widget_project)
-                WidgetTheme.applyListContainer(v, prefs.widgetTheme(id), R.id.pick)
+                WidgetTheme.applyListContainer(v, prefs.widgetLook(id), R.id.pick)
                 val title = project?.name ?: context.getString(R.string.widget_project)
                 v.setTextViewText(R.id.pick, title)
                 v.setContentDescription(R.id.pick, context.getString(R.string.widget_project_pick_label, title))
@@ -493,7 +507,7 @@ internal class ProjectListFactory(private val context: Context, private val widg
         items = project?.let { model.projectItems(it, WidgetStore.pending(context)) } ?: emptyList()
         canComplete = model?.canComplete == true
         monthDay = TodayWidget.monthDay()
-        style = WidgetRows.Style.of(model, prefs.widgetTheme(widgetId))
+        style = WidgetRows.Style.of(model, prefs.widgetLook(widgetId))
     }
 
     override fun getCount(): Int = items.size
@@ -521,7 +535,7 @@ internal object WidgetRows {
         null -> -1L
     }
 
-    fun heading(context: Context, text: String, fill: Intent?, theme: WidgetTheme = WidgetTheme.SYSTEM): RemoteViews =
+    fun heading(context: Context, text: String, fill: Intent?, theme: WidgetLook = WidgetLook.DEFAULT): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_today_heading).apply {
             setTextViewText(R.id.heading, text)
             WidgetTheme.applyHeading(this, theme)
@@ -534,10 +548,10 @@ internal object WidgetRows {
         val deadlineDates: Boolean,
         val monthDay: String = "MMM d",
         val longDate: String = "EEE, MMM d",
-        val theme: WidgetTheme = WidgetTheme.SYSTEM,
+        val theme: WidgetLook = WidgetLook.DEFAULT,
     ) {
         companion object {
-            fun of(model: WidgetModel?, theme: WidgetTheme = WidgetTheme.SYSTEM): Style =
+            fun of(model: WidgetModel?, theme: WidgetLook = WidgetLook.DEFAULT): Style =
                 Style(model?.logicalToday() ?: LocalDate.now(), model?.deadlineDates == true, TodayWidget.monthDay(), TodayWidget.weekdayMonthDay(), theme)
         }
     }
@@ -620,7 +634,7 @@ internal class TodayListFactory(
         items = model?.items(WidgetStore.pending(context)) ?: emptyList()
         canComplete = model?.canComplete == true
         monthDay = TodayWidget.monthDay()
-        style = WidgetRows.Style.of(model, prefs.widgetTheme(widgetId))
+        style = WidgetRows.Style.of(model, prefs.widgetLook(widgetId))
     }
 
     override fun getCount(): Int = items.size
@@ -722,7 +736,7 @@ class QuickAddWidget : AppWidgetProvider() {
             val prefs = Prefs(context)
             for (id in ids) {
                 val v = RemoteViews(context.packageName, R.layout.widget_quick_add)
-                WidgetTheme.applyQuickAdd(v, R.id.quick_add, R.id.quick_add_icon, R.id.quick_add_label, null, prefs.widgetTheme(id))
+                WidgetTheme.applyQuickAdd(v, R.id.quick_add, R.id.quick_add_icon, R.id.quick_add_label, null, prefs.widgetLook(id))
                 v.setOnClickPendingIntent(R.id.quick_add, WidgetStore.open(context, ReminderSchedule.QUICK_ADD_PATH, 200))
                 manager.updateAppWidget(id, v)
             }

@@ -1,5 +1,5 @@
 {
-  "$comment": "Internal links in a note's Markdown (OpenSpec change note-links, D1, D5): [label](?note=<id>), ?task= and ?project=, outside code spans and fenced blocks. Read by internal/notelinks/notelinks_test.go and web/src/lib/noteLinks.test.ts. Each case lists the links in order with their kind, id and label (escapes read).",
+  "$comment": "Internal links in a note's Markdown (OpenSpec change note-links, D1, D5): [label](?note=<id>), ?task=, ?project=, and (note-links-goals) ?goal=, ?stat=, ?measure= and ?activity=, outside code spans and fenced blocks. Read by internal/notelinks/notelinks_test.go and web/src/lib/noteLinks.test.ts. Each case lists the links in order with their kind, id and label (escapes read).",
   "cases": [
     { "name": "none", "markdown": "Just text with a [web link](https://example.com).", "links": [] },
     { "name": "empty", "markdown": "", "links": [] },
@@ -26,6 +26,7 @@
     { "name": "windows line ends", "markdown": "a\r\n[x](?task=t)\r\n", "links": [{ "kind": "task", "id": "t", "label": "x" }] },
     { "name": "unicode label", "markdown": "[Café über 東京](?note=n)", "links": [{ "kind": "note", "id": "n", "label": "Café über 東京" }] },
     { "name": "inside formatting and a table", "markdown": "**[B](?task=t)**\n\n| a | b |\n| - | - |\n| [C](?project=p) | x |", "links": [{ "kind": "task", "id": "t", "label": "B" }, { "kind": "project", "id": "p", "label": "C" }] },
-    { "name": "doubled label after concurrent refresh", "markdown": "[HolidayHoliday](?note=n)", "links": [{ "kind": "note", "id": "n", "label": "HolidayHoliday" }] }
+    { "name": "doubled label after concurrent refresh", "markdown": "[HolidayHoliday](?note=n)", "links": [{ "kind": "note", "id": "n", "label": "HolidayHoliday" }] },
+    { "name": "goals, stats, measures and activities", "markdown": "Plan: [Half marathon](?goal=g-1), [Fitness](?stat=s_2), [Weight](?measure=m3) and [Walk](?activity=a-4); [Not](?habit=h5).", "links": [{ "kind": "goal", "id": "g-1", "label": "Half marathon" }, { "kind": "stat", "id": "s_2", "label": "Fitness" }, { "kind": "measure", "id": "m3", "label": "Weight" }, { "kind": "activity", "id": "a-4", "label": "Walk" }] }
   ]
 }

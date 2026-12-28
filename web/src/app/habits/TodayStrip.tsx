@@ -11,13 +11,13 @@
 import { useTaskFeature } from '../../lib/allWorkspaces'
 import { lazy } from '../../lib/lazy'
 import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, habitViewDate, isGraduated, isOpenHabit, measureUnit, openRecordOn, threadDays, type DayState, type HabitOptions, type HabitStats } from '../../lib/habits'
+import { continuedIds, habitGoal, habitRowsOf, habitStats, habitStep, habitTarget, habitViewDate, isAvoidHabit, isGraduated, isOpenHabit, measureUnit, openRecordOn, threadDays, type DayState, type HabitOptions, type HabitStats } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import type { HabitInstance, Project, Reminder, Task } from '../../lib/types'
 import { act } from '../actionError'
 import { navigate } from '../router'
 import { addStepName, habitHue, measureText } from './habitText'
-import { checkInInstanceWithUndo, checkInWithUndo, uncheckWithUndo } from './habitUndo'
+import { checkInInstanceWithUndo, checkInWithUndo, pickDay, uncheckWithUndo } from './habitUndo'
 import { dayInstances, dayShare, placeCount } from '../../lib/habitInstances'
 import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
 import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/localData'
@@ -240,9 +240,11 @@ function HabitCard({ today, task, kept, skipped, day, stacked, measured, stats, 
   // A habit made of instances fills by the share done and reads "1/3"; its mark checks in the next pending one (habit-times D6).
   const share = amount && stats?.goal ? Math.min(1, (stats.amount ?? 0) / stats.goal) : day?.done ? day.done / day.total : undefined
   const measure = day ? `${day.done}/${day.total}` : cardMeasure(stats, task.habit_unit)
-  const check = () => act(day ? checkInInstanceWithUndo(task.id, null) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
+  // An avoidance habit's mark toggles today between clean and slipped (habit-avoidance D4).
+  const avoid = isAvoidHabit(task)
+  const check = () => act(avoid ? pickDay(task.id, today, kept ? 'slipped' : 'clear') : day ? checkInInstanceWithUndo(task.id, null) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
   const emojiTitle = EMOJI_START.test(title)
-  const mark: DayState = kept || skipped ? state : 'pending'
+  const mark: DayState = avoid || kept || skipped ? state : 'pending'
   // A skip has no check-in to take back here: the mark only shows it; Undo or the habit's page changes it (fork: habit-skip-card).
   const [menu, setMenu] = useState<{ x: number; y: number; control: HTMLElement } | null>(null)
   const openMenu = useRowMenuShortcut({ openMenu: () => {
@@ -252,10 +254,10 @@ function HabitCard({ today, task, kept, skipped, day, stacked, measured, stats, 
     setMenu({ x: rect.left, y: rect.bottom, control })
   } })
   const ringEl = skipped ? <span className="pointer-events-none relative z-1 flex shrink-0 items-center justify-center" data-strip-skipped><DayMark state={mark} later={false} size={big ? 'xl' : 'lg'} /><span className="sr-only">{mark === 'failed' ? t('Failed') : t('Skipped')}</span></span> : (
-      <button type="button" aria-label={amount ? addStepName(habitStep(task), task.habit_unit, title, task.habit_ask) : t('Check in {title}', { title })}
+      <button type="button" aria-label={avoid ? (kept ? t('Log slip for {title}', { title }) : t('Clear slip for {title}', { title })) : amount ? addStepName(habitStep(task), task.habit_unit, title, task.habit_ask) : t('Check in {title}', { title })}
         aria-pressed={amount ? undefined : kept} data-kept={kept || undefined} data-strip-check
         onKeyDown={(e) => {
-          if (e.key !== ' ' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || kept || amount || day) return
+          if (e.key !== ' ' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || kept || amount || day || avoid) return
           e.preventDefault()
           e.stopPropagation()
           if (!e.repeat) act(checkInWithUndo(task.id, true))

@@ -177,4 +177,16 @@ describe('Next and Waiting groups', () => {
     expect(groups[1].tasks.map((x) => x.id)).toEqual(['g1', 'i1'])
     expect(groups[1].notes?.get('g1')).toBe('Waits for g2')
   })
+
+  it('Waiting groups a task with only co-assignees under the first of them', async () => {
+    const { waitingGroups } = await import('./groups')
+    const input = inputOf(fixture)
+    ;(input.memberships as Map<string, Membership>).set('household', { projectId: 'household', role: 'editor', ownerId: 'ana', members: [{ userId: 'ana', name: 'Ana', email: 'ana@example.com' }] } as unknown as Membership)
+    const h1 = input.tasks.find((x) => x.id === 'h1')!
+    const ana = h1.assignee_id!
+    h1.assignee_id = null
+    h1.co_assignees = [ana]
+    expect(waitingGroups(input)[0]).toMatchObject({ heading: 'Ana' })
+    expect(waitingGroups(input)[0].tasks.map((x) => x.id)).toEqual(['h1', 'ho1'])
+  })
 })

@@ -31,7 +31,7 @@ Why each milestone exists, and the order inside it, is in [ROADMAP.md](../ROADMA
 | `ios-shell` | The iPhone and iPad app: first-run server screen, reminders on the phone without a push service, the share sheet, a Today widget, Face ID unlock | In progress (25 of 34) |
 | `ios-distribution` | The iPhone app in TestFlight and the App Store | In progress (16 of 29) |
 | `ios-push-relay` | Reminders on time in the iPhone app through a push relay run by the project: content-free wake-ups, off until the owner and the user turn it on | In progress (9 of 29) |
-| `apple-shortcuts` | Siri, Shortcuts, the Action Button and iOS widgets | In progress (2 of 22) |
+| `apple-shortcuts` | Siri, Shortcuts, the Action Button and iOS widgets | In progress (15 of 22) |
 | `focus-live-activity` | Focus as a Live Activity and in the Dynamic Island | In progress (18 of 21) |
 | `location-reminders` | Reminders when you arrive at or leave a place. Shipped on Android; iOS follows | In progress (16 of 18) |
 | `mobile-native-feel` | The phone apps made to feel native: the plan and the order, one change per step | Shipped in 1.17 |
@@ -133,6 +133,7 @@ Why each milestone exists, and the order inside it, is in [ROADMAP.md](../ROADMA
 | `row-link` | A task's first link opens from the end of its row, without opening the task | Shipped in 1.17 |
 | `caldav-web-url` | A web link in a CalDAV task's URL field becomes its origin, shown and opened from the row | Shipped in 1.25 |
 | `completed-in-place` | A project list can keep its shown completed tasks in place: under their parent, in their section, by position | In progress (5 of 7) |
+| `completed-everywhere` | Every list ends with its completed tasks in a folded group, hidden or shown per list in Display options, synced | Shipped in 1.31 |
 | `detailed-row-notes` | Detailed rows show the first two lines of a task's notes; Notes joins Show on rows | In progress (3 of 5) |
 | `quick-add-assignee` | `&name` in quick add assigns the task to a member of its shared project, with suggestions and a chip; `ot add --natural` too | Shipped in 1.16 |
 | `away-periods` | Away: mark a period, also after the fact, that skips the repeating occurrences in it in one Undo, keeps streaks and pauses reminders | Shipped in 1.6 |
@@ -179,6 +180,7 @@ Why each milestone exists, and the order inside it, is in [ROADMAP.md](../ROADMA
 | `japanese` | Japanese (日本語) as a community language, reviewed by a native speaker | In progress (8 of 9) |
 | `arabic-rtl` | Arabic (العربية) as a community language, and the app laid out right to left | In progress (16 of 17) |
 | `catalan` | Catalan (Català) as a community language, with quick add in Catalan | Shipped in 1.22 |
+| `catalan-everywhere` | Catalan on every surface (emails, channels, extension, Android, iOS), as a maintained language | In progress (6 of 7) |
 | `priority-names` | Rename the four priorities | Shipped in 1.4 |
 
 ## 1.0 "Trust"

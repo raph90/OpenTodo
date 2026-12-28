@@ -85,3 +85,24 @@ func TestCheckAndResolveSpellings(t *testing.T) {
 		t.Errorf("Range = %v %v", s, e)
 	}
 }
+
+// TestRange: a period's first and last day (project-sectors D3), as periodRange in sectors.ts.
+func TestRange(t *testing.T) {
+	for _, c := range []struct{ value, start, end string }{
+		{"2027-W10", "2027-03-08", "2027-03-14"},
+		{"2026-W53", "2026-12-28", "2027-01-03"},
+		{"2027-02", "2027-02-01", "2027-02-28"},
+		{"2028-02", "2028-02-01", "2028-02-29"},
+		{"2027-12", "2027-12-01", "2027-12-31"},
+		{"2027-Q1", "2027-01-01", "2027-03-31"},
+		{"2027-Q4", "2027-10-01", "2027-12-31"},
+	} {
+		p, ok := Parse(c.value)
+		if !ok {
+			t.Fatalf("%s: not a period", c.value)
+		}
+		if start, end := Range(p); start != c.start || end != c.end {
+			t.Errorf("Range(%s) = %s, %s; want %s, %s", c.value, start, end, c.start, c.end)
+		}
+	}
+}

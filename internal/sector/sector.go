@@ -225,3 +225,18 @@ func Group(sector, localDate string, weekStart int) string {
 	}
 	return "later"
 }
+
+// Range is a period's first and last day, YYYY-MM-DD (project-sectors D3):
+// twin of periodRange in web/src/lib/sectors.ts.
+func Range(p Period) (start, end string) {
+	if p.Kind == Week {
+		m := MondayOfWeek(p.Year, p.N)
+		return m.Format(time.DateOnly), m.AddDate(0, 0, 6).Format(time.DateOnly)
+	}
+	first, months := p.N, 1
+	if p.Kind == Quarter {
+		first, months = (p.N-1)*3+1, 3
+	}
+	s := time.Date(p.Year, time.Month(first), 1, 0, 0, 0, 0, time.UTC)
+	return s.Format(time.DateOnly), s.AddDate(0, months, -1).Format(time.DateOnly)
+}

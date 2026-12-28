@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { checkInInstance } from '../lib/habitInstanceActions'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from '../lib/db'
+import { db, setMeta } from '../lib/db'
 import { refreshViewerZone, setDateTime } from '../lib/dates'
 import { platform } from '../lib/platform'
 import { checkIn } from '../lib/habitActions'
@@ -19,7 +19,7 @@ import { setHabitsOn } from '../lib/habitPrefs'
 import { createView, updateView } from '../lib/views'
 import { FilterView } from './FilterView'
 import { SavedViewRoute } from './SavedViewView'
-import { createSection, saveCompletedInPlace, saveShowCompleted, saveViewMode } from '../lib/sections'
+import { createSection, saveViewMode } from '../lib/sections'
 import type { Task, User } from '../lib/types'
 import { click, key, render, waitFor } from '../ui/test-utils'
 import { resetPanel } from './panel'
@@ -92,9 +92,8 @@ describe('a habit in its project list', () => {
     await db.tasks.put({ ...series, id: moved, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-08', due: { date: '2026-12-10' } } as never)
     const done = occurrenceId(habit, '2026-12-07')
     await db.tasks.put({ ...series, id: done, habit: false, recurrence: null, series_id: habit, occurrence_date: '2026-12-07', due: { date: '2026-12-07' }, completed_at: Date.now() - 86_400_000 } as never)
-    // Completed tasks shown in place, so a done record would be a row of the list.
-    await saveShowCompleted(project, true)
-    await saveCompletedInPlace(project, true)
+    // Completed tasks shown (every list ends with them) and kept in place, so a done record would be a row of the list.
+    await setMeta(`list-completed-in-place:${project}`, true)
     const r = await open(project)
     await waitFor(() => !!taskRow(plain) && habitRows().length === 1, 'the rows')
     const [row] = habitRows()
@@ -157,7 +156,7 @@ describe('a habit in its project list', () => {
     await waitFor(() => habitRows().length === 1 && !!taskRow(later), 'the rows')
     expect((await task(habit)).position).toBeLessThan((await task(later)).position)
     // As dropDepth.test.tsx: press on the habit row, move into the bottom quarter of the last row, release.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: 100, height: 40, bottom: 140, left: 0, right: 600, width: 600, x: 0, y: 100, toJSON: () => ({}) }))
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: 100, height: 40, bottom: 140, left: 0, right: 600, width: 600, x: 0, y: 100, toJSON: () => ({}) }))
     const over = taskRow(later)!
     document.elementFromPoint = () => over
     await act(async () => {
@@ -170,7 +169,9 @@ describe('a habit in its project list', () => {
     })
     await waitFor(async () => (await task(habit)).position > (await task(later)).position, 'the habit moved after the last task')
     expect((await task(plain)).position).toBeLessThan((await task(later)).position)
-    expect(habitRows()).toHaveLength(1)
+    // Every row measured at one place hides the list's rows (list-rendering-at-scale): measure them as they are again.
+    rect.mockRestore()
+    await waitFor(() => habitRows().length === 1, 'the habit row')
     await r.unmount()
   })
 

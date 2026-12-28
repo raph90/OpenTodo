@@ -13,11 +13,10 @@ import { keysOf } from '../lib/shortcuts'
 import { t } from '../lib/i18n'
 import { inMaintenance } from '../lib/reviewCadence'
 import { datesClash, datesOf, datesText } from '../lib/projectDates'
+import { logicalToday } from '../lib/dates'
+import { sectorLabel } from '../lib/sectorNames'
 import { useLiveTasks, useOpenTaskCount } from '../lib/liveTasks'
 import { percentOf, projectProgressOf, shareOf, showsProgress } from '../lib/progress'
-import { useCompletedInPlacePref, useProjectViewMode, useShowCompletedPref } from '../lib/liveData'
-import { saveCompletedInPlace, saveShowCompleted } from '../lib/sections'
-import { isReusable } from '../lib/reusable'
 import { printItems } from './menus/printItem'
 import { composing } from '../lib/composeKey'
 import { useProjects } from '../lib/localData'
@@ -66,18 +65,8 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
   const liveTasks = useLiveTasks()
   const share = liveTasks && showsProgress(project) ? shareOf(projectProgressOf(liveTasks).get(project.id)) : null
   const percent = share === null ? null : percentOf(share)
-  // "Show completed tasks" (project-completed-section): a preference of this device, in the list and the board (board-completed-column D1).
-  const layoutMode = useProjectViewMode(project.id)
-  const completedLayout = layoutMode === 'list' || layoutMode === 'board'
-  const showCompleted = useShowCompletedPref(project.id)
-  // In the list layout, shown completed tasks may stay under their parent and in their section (completed-in-place D2).
-  const inPlace = useCompletedInPlacePref(project.id)
-  const inPlaceItem = layoutMode === 'list' && showCompleted
-    ? [{ kind: 'check' as const, id: 'completed-in-place', label: t('Keep completed tasks in place'), icon: 'list-checks' as const, checked: inPlace, onSelect: () => saveCompletedInPlace(project.id, !inPlace) }] : []
   // The whole project menu, shared with the sidebar row (sidebar-project-menu).
   const menu = useProjectMenu(project, { userId, rename: () => setNameEdit({ projectId: project.id, value: project.name }), page: {
-    // A reusable list always shows its ticked items (reusable-lists D7), so it offers no switch.
-    before: completedLayout && !isReusable(project) ? [{ kind: 'check', id: 'show-completed', label: t('Show completed tasks'), icon: 'circle-check-big', checked: showCompleted, onSelect: () => saveShowCompleted(project.id, !showCompleted) }, ...inPlaceItem] : [],
     after: print ? printItems() : [], extra: extraGroups, openTasks, onPublicLinks: setPublicLinks,
   } })
   const { membership, role, editable } = menu
@@ -138,7 +127,11 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
       onOpen={(id) => navigate({ view: 'project', id })} />
   )
 
-  const dates = datesText(datesOf(project))
+  // project-sectors: with no dates, the sector reads as a task's does ("Next month", "From week 43").
+  const own = datesOf(project)
+  const planned = !own.start && !own.deadline ? sectorLabel(own.sector, logicalToday()) : null
+  const dates = planned ? planned.text : datesText(own)
+  const datesLabel = planned?.label
   const clash = datesClash(project, projects)
   // The lead line (header-diet): progress, the members' count, and the states that limit what can be done here.
   // The members themselves and the public links are behind Share, which says Public while a link is active.
@@ -155,8 +148,8 @@ export function ProjectHeader({ project, userId, actions, display, menuGroups, s
       {/* project-review-cadence: the shared status, inside the existing lead line. */}
       {/* project-dates: the start and deadline, opening Dates… for those who may change them; dates outside the parent's (arrived by sync) are flagged. */}
       {dates && (menu.editable
-        ? <button type="button" className="inline-flex min-h-6 items-center gap-1 rounded-control text-meta text-muted hover:text-default" onClick={menu.dates} data-project-dates><Icon name="calendar-range" size="xs" />{dates}</button>
-        : <span className="inline-flex items-center gap-1 text-meta text-muted" data-project-dates><Icon name="calendar-range" size="xs" />{dates}</span>)}
+        ? <button type="button" className="inline-flex min-h-6 items-center gap-1 rounded-control text-meta text-muted hover:text-default" onClick={menu.dates} aria-label={datesLabel} data-project-dates><Icon name="calendar-range" size="xs" />{dates}</button>
+        : <span className="inline-flex items-center gap-1 text-meta text-muted" data-project-dates><Icon name="calendar-range" size="xs" />{datesLabel ? <ReadAs label={datesLabel}>{dates}</ReadAs> : dates}</span>)}
       {clash && <span role="note" className="text-meta text-warning" data-project-dates-clash>{t('Outside its parent’s dates')}</span>}
       {inMaintenance(project) && <span role="note" data-project-maintenance className="inline-flex items-center gap-1 rounded-chip bg-sunken px-1.5 py-0.5 text-meta text-muted"><Icon name="wrench" size="xs" />{t('In maintenance')}</span>}
       {lead}

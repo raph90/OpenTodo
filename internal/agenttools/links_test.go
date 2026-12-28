@@ -108,3 +108,19 @@ func TestLinkFormInWriteToolDescriptions(t *testing.T) {
 func contains(list []string, s string) bool {
 	return slices.Contains(list, s)
 }
+
+// get_note names links to goals, stats, measures and activities (note-links-goals D4).
+func TestNoteLinksToGoalsAndActivities(t *testing.T) {
+	f := newFixture(t)
+	f.put("u1", "goal", "g1", map[string]any{"title": "Half marathon"})
+	f.put("u1", "stat", "s1", map[string]any{"title": "Fitness", "deleted_at": 3})
+	f.put("u1", "measure", "m1", map[string]any{"title": "Weight"})
+	f.task("u1", "walk", "Walk after lunch", map[string]any{"habit": true, "habit_activity": true})
+	f.task("u1", "plain", "Not an activity", nil)
+	f.note("u1", "plan", "Plan", "[Run](?goal=g1) [Fit](?stat=s1) [Kg](?measure=m1) [Walk](?activity=walk) [No](?activity=plain)", nil)
+	out := f.mustCall(agent("u1"), "get_note", map[string]any{"id": "plan"})
+	want := "goal:g1:Half marathon stat:s1:Fit:unavailable measure:m1:Weight activity:walk:Walk after lunch activity:plain:No:unavailable"
+	if got := strings.Join(linkKeys(t, out, "links"), " "); got != want {
+		t.Fatalf("links = %s", got)
+	}
+}

@@ -19,27 +19,30 @@ import { t } from './i18n'
 import { liveSnapshot } from './liveSnapshot'
 import { resettable } from './moduleState'
 import { everyTask, taskIndexOf } from './liveTasks'
-import { linksIn, type LinkKind } from './noteLinkGrammar'
+import { linksIn, type LinkKind, type TargetKind } from './noteLinkGrammar'
 import { noteText, updatedOf } from './noteList'
 import { stripMarkdown } from './noteSearch'
-import type { Note, Project, Task } from './types'
+import type { Goal, Measure, Note, Project, Stat, Task } from './types'
 
-export { linksIn, type LinkKind }
+export { linksIn, type LinkKind, type TargetKind }
 
-/** An address of this app that names an item: `?note=<id>`, `?task=<id>` or `?project=<id>`. */
-const HREF = /^\?(note|task|project)=([A-Za-z0-9_-]+)$/
+/** An address of this app that names an item: `?note=<id>`, `?task=<id>`, `?project=<id>`, or (note-links-goals) `?goal=`, `?stat=`, `?measure=`, `?activity=`. */
+const HREF = /^\?(note|task|project|goal|stat|measure|activity)=([A-Za-z0-9_-]+)$/
 
 /** The target of an internal link address, or null for any other address. */
-export function refOf(href: string): { kind: LinkKind; id: string } | null {
+export function refOf(href: string): { kind: TargetKind; id: string } | null {
   const m = HREF.exec(href)
-  return m ? { kind: m[1] as LinkKind, id: m[2] } : null
+  return m ? { kind: m[1] as TargetKind, id: m[2] } : null
 }
 
-export const hrefOf = (kind: LinkKind, id: string): string => `?${kind}=${id}`
+export const hrefOf = (kind: TargetKind, id: string): string => `?${kind}=${id}`
+
+/** Whether a link kind is an item with a note of its own (the index, references and the graph read only these). */
+export const isItemKind = (kind: TargetKind): kind is LinkKind => kind === 'note' || kind === 'task' || kind === 'project'
 
 /** What a link target reads as on this device. */
 export interface Target {
-  kind: LinkKind
+  kind: TargetKind
   id: string
   title: string
   projectId: string | null
@@ -58,6 +61,9 @@ export const noteTitle = (title: string | undefined): string => title?.trim() ||
 
 const projectRows = liveSnapshot('link projects', () => db.projects.toArray())
 const noteRows = liveSnapshot('link notes', () => db.notes.toArray())
+/** Goals, stats and measures (note-links-goals): read only to resolve links to them, never indexed. */
+export interface PlanRows { goals: readonly Goal[]; stats: readonly Stat[]; measures: readonly Measure[] }
+const planRows = liveSnapshot<PlanRows>('link plans', async () => ({ goals: await db.goals.toArray(), stats: await db.stats.toArray(), measures: await db.measures.toArray() }))
 
 export interface World {
   tasks: readonly Task[]
@@ -100,10 +106,16 @@ function changed(): void {
   for (const l of listeners) l()
 }
 
+/** Goals, stats or measures changed: only the links to them read anew. */
+function planChanged(): void {
+  version++
+  for (const l of listeners) l()
+}
+
 function subscribe(fn: () => void): () => void {
   listeners.add(fn)
   if (listeners.size === 1) {
-    unsubs = [everyTask.subscribe(changed), projectRows.subscribe(changed), noteRows.subscribe(changed), onEncryptionChange(onLock)]
+    unsubs = [everyTask.subscribe(changed), projectRows.subscribe(changed), noteRows.subscribe(changed), planRows.subscribe(planChanged), onEncryptionChange(onLock)]
     changed()
   }
   return () => {
@@ -134,9 +146,25 @@ export function watchLinks(fn: () => void): () => void {
 const projectGone = (w: World, projectId: string | null | undefined) => !!projectId && !!w.projectById.get(projectId)?.deleted_at
 
 /** The live target of a link, or null when it is missing, in the Trash or out of reach (the same answer, D4). */
-export function resolve(kind: LinkKind, id: string): Target | null {
+export function resolve(kind: TargetKind, id: string): Target | null {
+  if (kind === 'goal' || kind === 'stat' || kind === 'measure') {
+    const rows = planRows.read()
+    return rows ? resolvePlan(rows, kind, id) : null
+  }
   const w = read()
-  return w ? resolveIn(w, kind, id) : null
+  if (!w) return null
+  if (kind === 'activity') {
+    const a = w.taskById.get(id)
+    return a?.habit_activity && !a.deleted_at ? { kind, id, title: a.title, projectId: a.project_id, done: false } : null
+  }
+  return resolveIn(w, kind, id)
+}
+
+/** A goal, stat or measure as a link reads it (note-links-goals), or null when deleted or unknown. */
+export function resolvePlan(rows: PlanRows, kind: 'goal' | 'stat' | 'measure', id: string): Target | null {
+  const list: readonly { id: string; title: string; deleted_at?: number | null }[] = kind === 'goal' ? rows.goals : kind === 'stat' ? rows.stats : rows.measures
+  const row = list.find((x) => x.id === id)
+  return row && !row.deleted_at ? { kind, id, title: row.title.trim() || t('Untitled'), projectId: null, done: false } : null
 }
 
 export function resolveIn(w: World, kind: LinkKind, id: string): Target | null {
@@ -440,7 +468,9 @@ export class LinkIndex {
     for (const tk of s.targets) {
       if (tk === s.key) continue
       const at = tk.indexOf(':')
-      const k = tk.slice(0, at) as LinkKind
+      const k = tk.slice(0, at) as TargetKind
+      // Goals, stats, measures and activities are not items of the graph (note-links-goals).
+      if (!isItemKind(k)) continue
       const tid = tk.slice(at + 1)
       const target = resolveIn(w, k, tid)
       if (!target) continue

@@ -6,7 +6,7 @@
 import { activityEdits, type ActivityEdit } from './activityLinks'
 import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { dayKey, habitDays, habitGoal, habitRule, habitStep, habitTarget, habitViewDate, isOpenHabit, isGraduated, pieceFor, scheduled } from './habits'
+import { dayKey, habitDays, habitGoal, habitRule, habitStep, habitTarget, habitViewDate, isAvoidHabit, isOpenHabit, isGraduated, pieceFor, scheduled, type HabitMode } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { habitCheckDay } from './habitDay'
 import { lineageOf } from './lineage'
@@ -27,7 +27,7 @@ import { atDue, habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, minutesO
 
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
-import { planLog, planPastDay, planUncheck, scheduledToday } from './habitLog'
+import { planLog, planPastDay, planSetDay, planUncheck, scheduledToday } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
@@ -81,6 +81,7 @@ export function planResume(series: Task, tasks: readonly Task[], now: number, to
   Object.assign(fields, {
     due, recurrence: compatibleRule(text, first), series_id: null, split_from: { series: series.id, date: today },
     created_at: now, completed_at: null, deleted_at: null, habit: true, habit_graduated_at: null,
+    ...(series.habit_mode ? { habit_mode: series.habit_mode } : {}),
     ...(series.habit_tiny ? { habit_tiny: series.habit_tiny } : {}),
     ...(series.habit_anchor ? { habit_anchor: series.habit_anchor } : {}),
     // The card keeps its look (fork: habits-cards).
@@ -109,6 +110,8 @@ export interface HabitInput {
   color?: string
   /** An icon catalogue name, or "" for automatic (fork: habits-cards); left out keeps the stored one. */
   icon?: string
+  /** Habit mode (habit-avoidance D1): '' (build) or 'avoid'; left out keeps the stored one. */
+  mode?: HabitMode
   projectId?: string | null
   /** Times per week or month (habit-targets D1), with the rule every day; null for none; left out keeps the stored one. */
   target?: { count: number; period: 'week' | 'month' } | null
@@ -263,16 +266,18 @@ export function habitRuleProblem(rule: string): 'invalid' | 'after-completion' |
 
 /** The habit fields of the form, as a task patch. */
 function habitPatch(input: HabitInput): Record<string, unknown> {
+  const avoid = input.mode === 'avoid'
   return {
-    habit: true, habit_tiny: input.tiny.trim(), habit_anchor: input.anchor.trim(),
+    habit: true, habit_tiny: avoid ? '' : input.tiny.trim(), habit_anchor: input.anchor.trim(),
     evening: input.part === 'evening', day_part: input.part === 'morning' || input.part === 'afternoon' ? input.part : null,
+    ...(input.mode !== undefined ? { habit_mode: input.mode } : {}),
     ...(input.color !== undefined ? { habit_color: input.color } : {}),
     ...(input.icon !== undefined ? { habit_icon: input.icon } : {}),
-    ...(input.target !== undefined ? { habit_target: input.target ? Math.min(31, Math.max(1, Math.floor(input.target.count))) : 0, habit_period: input.target?.period ?? '' } : {}),
+    ...(input.target !== undefined ? { habit_target: !avoid && input.target ? Math.min(31, Math.max(1, Math.floor(input.target.count))) : 0, habit_period: !avoid ? (input.target?.period ?? '') : '' } : {}),
     ...(input.amount !== undefined ? {
-      habit_amount: input.amount && input.amount.goal > 0 ? input.amount.goal : 0,
-      habit_unit: input.amount?.unit.trim() ?? '', habit_step: input.amount && input.amount.step > 0 ? input.amount.step : 1,
-      habit_ask: !!input.amount?.ask,
+      habit_amount: !avoid && input.amount && input.amount.goal > 0 ? input.amount.goal : 0,
+      habit_unit: !avoid ? (input.amount?.unit.trim() ?? '') : '', habit_step: !avoid && input.amount && input.amount.step > 0 ? input.amount.step : 1,
+      habit_ask: !avoid && !!input.amount?.ask,
     } : {}),
     // After the amount, so a measure's unit is the one written (habit-measure D5).
     ...(input.measure !== undefined ? { habit_measure: !!input.measure && !(input.amount && input.amount.goal > 0), ...(input.measure ? { habit_unit: input.measure.unit.trim() } : {}) } : {}),
@@ -340,9 +345,11 @@ export async function asksAmount(seriesId: string): Promise<boolean> {
 /**
  * Check in the current occurrence (D5): completes it exactly as completing the task does; `tiny` logs the tiny version.
  * An amount habit adds its step to today instead (habit-targets D2), checking in once the amount is reached.
+ * An avoidance habit never checks in or moves its anchor date (slips are logged via setPastDay).
  */
 export async function checkIn(seriesId: string, tiny = false, opts: { now?: number; today?: string; extra?: Change[] } = {}): Promise<OccurrenceResult | null> {
   const series = await db.tasks.get(seriesId)
+  if (series && isAvoidHabit(series)) return null
   if (series && habitGoal(series)) {
     const r = await changeAmount(seriesId, { add: habitStep(series) }, opts)
     return r ? { ...r, recordId: null } : null
@@ -383,6 +390,28 @@ interface AmountOptions {
   readings?: { submission: string; values: readonly ReadingValue[] }
 }
 
+/**
+ * Whether completing `series` today is an overdue habit's check-in (checking-in an
+ * overdue habit): an open habit without a target or an amount, due before `today`,
+ * and scheduled on `today`. Cheap, from the row alone.
+ */
+export function isOverdueToday(series: Task, today: string): boolean {
+  if (!series.habit || series.completed_at || series.deleted_at || habitTarget(series) || habitGoal(series) > 0) return false
+  const rule = habitRule(series)
+  return !!rule && !!series.due && series.due.date < today && scheduled(rule, series.due.date, today)
+}
+
+/**
+ * An overdue habit's check-in from a list, the panel or a key: the same plan as
+ * checkIn's (fork: habit-overdue-today), today gets the record and the series moves
+ * past today. Null when it does not apply; the caller then completes as usual.
+ */
+export function planOverdueCheckIn(series: Task, rows: readonly Task[], tiny: boolean, now: number, today: string): Change[] | null {
+  if (!isOverdueToday(series, today)) return null
+  const log = planLog(series, rows, today, tiny ? 'tiny' : 'done', '', now, today)
+  return Array.isArray(log) ? log : null
+}
+
 /** Add to, subtract from or set a day's amount (habit-targets D2) with an Undo offer. */
 export function changeAmount(seriesId: string, how: AmountChange, opts: AmountOptions = {}) {
   return withTallyLock(() => changeAmountNow(seriesId, how, opts))
@@ -406,7 +435,7 @@ async function changeAmountNow(seriesId: string, how: AmountChange, opts: Amount
   return apply([...plan.changes, ...linked], unit ? t('{amount} of {goal} {unit}', { amount: plan.amount, goal: plan.goal, unit }) : t('{amount} of {goal}', { amount: plan.amount, goal: plan.goal }), { tallyLocked: true })
 }
 
-/** Set a past day (D6) with an Undo offer. */
+/** Set a past day (D6) or an avoidance habit's day with an Undo offer. */
 export function setPastDay(seriesId: string, date: string, choice: DayChoice, now = Date.now(), today = logicalToday()) {
   // Clear reads the day's tallies and zeroes them: under the tally lock, so a log
   // made at the same moment is not written back over it (PR #80 review).
@@ -427,12 +456,21 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   const ids = lineageOf(series, rows).map((p) => p.task.id)
   const tallies = choice === 'clear' && habitGoal(series) > 0 ? await db.habitTallies.where('series_id').anyOf(ids).toArray() : []
   const checkDate = habitCheckDay(series, today, rows)
-  const changes = planPastDay(series, rows, date, choice, now, checkDate, tallies) ?? (instances.length ? [] : null)
+  // The overdue occurrence's own day moves the habit on (overdue-habit-past-days), judged by the calendar day;
+  // any other day is recorded against the series day a check-in would take (habitCheckDay).
+  const own = series.due?.date === date && date < today
+  const changes = (own ? planSetDay(series, rows, date, choice, now, today, tallies) : planPastDay(series, rows, date, choice, now, checkDate, tallies)) ?? (instances.length ? [] : null)
   if (!changes) return null
   // Today set done (or tiny) stands for the habit's entries scheduled for today, as a check-in does (fork: habit-scheduled-entry).
   const kept = date === checkDate && (choice === 'done' || choice === 'tiny')
   const also = kept ? scheduledToday(rows, today, recordId, now) : []
-  return apply([...changes, ...also, ...instances], choice === 'clear' ? t('Day cleared') : t('Day changed'), { tallyLocked: true })
+  const label = choice === 'clear'
+    ? (isAvoidHabit(series) ? t('Slip cleared') : t('Day cleared'))
+    : choice === 'slipped'
+      ? t('Slip logged')
+      : t('Day changed')
+  const r = await apply([...changes, ...also, ...instances], label, { tallyLocked: true })
+  return r ? { ...r, recordId: choice === 'clear' ? null : changes[0]?.entityId ?? null } : null
 }
 
 /**
@@ -577,11 +615,16 @@ async function reopenLastInstance(series: Task, today: string, now: number): Pro
 /**
  * Skip today (habits-complete D5): the current occurrence skipped as a repeating task's Skip does, with an Undo offer.
  * `failed` marks it failed instead (habit-failed D1): the same move, a day that counts against the habit.
- */
+ * For an avoidance habit, writes today's skipped record without moving the series. */
 export async function skipToday(seriesId: string, opts: { now?: number; today?: string; failed?: boolean } = {}) {
   const series = await db.tasks.get(seriesId)
   const day = series ? await instanceDay(series, opts.today ?? logicalToday()) : null
   // A habit made of instances: its moved instances' one-off reminders go in the skip's batch (D5).
   const quiet = day ? movedQuiet(day.records, day.reminders, opts.now ?? Date.now()) : []
+  if (series && isAvoidHabit(series)) {
+    const today = opts.today ?? logicalToday()
+    const changes = planPastDay(series, await lineageRows(seriesId), today, 'skipped', opts.now ?? Date.now(), today)
+    return changes ? apply(changes, t('Day skipped')) : null
+  }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'skip', failed: opts.failed }, quiet.length ? { ...opts, also: async () => quiet } : opts)
 }

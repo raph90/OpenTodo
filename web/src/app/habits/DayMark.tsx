@@ -23,6 +23,7 @@ export function DayMark({ state, later, share, size = 'md' }: { state: DayState;
     // Failed (habit-failed D5): a bold cross in the danger tone.
     // Larger than a skip's minus and on a faint red fill, so it reads apart from a skip without its colour.
     case 'failed': return <span aria-hidden data-ring="failed" className={`${base} border-danger bg-danger-soft text-danger`}><Icon name="x" size={size === 'xl' ? 'lg' : size === 'lg' ? 'md' : 'sm'} /></span>
+    case 'slipped': return <span aria-hidden data-ring="slipped" className={`${base} border-strong bg-sunken text-muted`}><Icon name="x" size={size === 'lg' ? 'sm' : 'xs'} /></span>
     case 'missed': return <span aria-hidden data-ring="missed" className={`${base} border-dashed border-strong`} />
     case 'rest': return <span aria-hidden data-ring="rest" className={`${base} border-default`} />
     default: return <span aria-hidden data-ring={later ? 'later' : 'due'} className={`${base} border-hue-solid ${later ? 'border-dashed' : ''}`} />

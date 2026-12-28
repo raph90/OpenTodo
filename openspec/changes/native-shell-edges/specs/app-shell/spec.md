@@ -66,3 +66,11 @@ Below 768 px the web shell SHALL show three tabs chosen on this device, by defau
 #### Scenario: Projects from a project
 - **WHEN** a project is open on a phone and the user taps Projects
 - **THEN** the top-level Projects page opens, and after Today the tab returns to that page
+
+#### Scenario: Calendar in the bar
+- **WHEN** the person chose Inbox, Today, Calendar and Projects as the tab bar's places and taps the third tab on a 390 px phone
+- **THEN** the calendar opens in the mode last used, and its tab is marked current
+
+#### Scenario: A saved view in the bar
+- **WHEN** the person put the saved view "Next few days" in the bar's fourth place and opens the app on a phone
+- **THEN** the bar shows Inbox, Today, Upcoming and the saved view's icon named "Next few days", and a tap opens that view

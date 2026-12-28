@@ -1,40 +1,43 @@
-// @vitest-environment happy-dom
-// The phone tab bar's choice of destinations (fork: tab-bar-choice): three tabs, per device.
-import { afterEach, describe, expect, it } from 'vitest'
-import { parseTabChoice, resolveTabs, setTabChoice, TAB_BAR_KEY } from './tabBar'
+// The phone tab bar's places (OpenSpec change tab-bar-places, design D2, D3).
+import { describe, expect, it } from 'vitest'
+import { defaultPlaces, movedPlace, tabBarPlaces, withPlace, type PlaceContext } from './tabBar'
 
-const DEFAULT = ['inbox', 'today', 'upcoming'] as const
-const all = () => true
-/** The choice as this device stored it. */
-const saved = () => parseTabChoice(localStorage.getItem(TAB_BAR_KEY))
+const ctx = (o: Partial<PlaceContext> = {}): PlaceContext => ({ on: () => true, views: new Set(['v1']), projects: new Set(['p1']), ...o })
 
-afterEach(() => localStorage.clear())
-
-describe('the tab bar choice', () => {
-  it('with nothing saved the bar keeps its default destinations', () => {
-    expect(saved()).toBeNull()
-    expect(resolveTabs(saved(), DEFAULT, all)).toEqual(['inbox', 'today', 'upcoming'])
+describe('tabBarPlaces', () => {
+  it('is the default bar with nothing stored: the three lists in the sidebar order, then Projects', () => {
+    expect(tabBarPlaces({}, ctx())).toEqual(['inbox', 'today', 'upcoming', 'projects'])
+    expect(tabBarPlaces({ sidebar_order: 'today,calendar,upcoming,inbox' }, ctx())).toEqual(['today', 'upcoming', 'inbox', 'projects'])
   })
 
-  it('a saved choice is the bar, in its order', () => {
-    setTabChoice(['calendar', 'today', 'views'])
-    expect(localStorage.getItem(TAB_BAR_KEY)).toBe('calendar,today,views')
-    expect(resolveTabs(saved(), DEFAULT, all)).toEqual(['calendar', 'today', 'views'])
-    setTabChoice(null)
-    expect(localStorage.getItem(TAB_BAR_KEY)).toBeNull()
+  it('shows the stored places in order', () => {
+    expect(tabBarPlaces({ tab_bar: 'inbox,today,calendar,view:v1' }, ctx())).toEqual(['inbox', 'today', 'calendar', 'view:v1'])
+    expect(tabBarPlaces({ tab_bar: 'project:p1,habits,notes,anytime' }, ctx())).toEqual(['project:p1', 'habits', 'notes', 'anytime'])
   })
 
-  it('an unknown, repeated or incomplete choice reads as none', () => {
-    expect(parseTabChoice('calendar,nope,today')).toBeNull()
-    expect(parseTabChoice('calendar,calendar,today')).toBeNull()
-    expect(parseTabChoice('calendar,today')).toBeNull()
-    expect(parseTabChoice('trash,today,inbox')).toBeNull()
-    expect(parseTabChoice(null)).toBeNull()
-    expect(parseTabChoice('focus,habits,anytime')).toEqual(['focus', 'habits', 'anytime'])
+  it('replaces a place that is gone, off, unknown or repeated by the first default place the bar lacks', () => {
+    expect(tabBarPlaces({ tab_bar: 'inbox,today,calendar,view:gone' }, ctx())).toEqual(['inbox', 'today', 'calendar', 'upcoming'])
+    expect(tabBarPlaces({ tab_bar: 'calendar,today,upcoming,inbox' }, ctx({ on: (f) => f !== 'calendar' }))).toEqual(['projects', 'today', 'upcoming', 'inbox'])
+    expect(tabBarPlaces({ tab_bar: 'later,today,today,project:old' }, ctx())).toEqual(['inbox', 'today', 'upcoming', 'projects'])
   })
 
-  it('a destination that is off gives its place to the first default one the bar lacks', () => {
-    expect(resolveTabs(['calendar', 'habits', 'today'], DEFAULT, (id) => id !== 'habits')).toEqual(['calendar', 'inbox', 'today'])
-    expect(resolveTabs(['inbox', 'habits', 'today'], DEFAULT, (id) => id !== 'habits')).toEqual(['inbox', 'upcoming', 'today'])
+  it('fills a short stored list', () => {
+    expect(tabBarPlaces({ tab_bar: 'calendar' }, ctx())).toEqual(['calendar', 'inbox', 'today', 'upcoming'])
+  })
+})
+
+describe('changing the bar', () => {
+  it('swaps a place another slot holds', () => {
+    expect(withPlace(['inbox', 'today', 'upcoming', 'projects'], 0, 'projects')).toEqual(['projects', 'today', 'upcoming', 'inbox'])
+    expect(withPlace(['inbox', 'today', 'upcoming', 'projects'], 2, 'calendar')).toEqual(['inbox', 'today', 'calendar', 'projects'])
+  })
+
+  it('moves a place, and not past an end', () => {
+    expect(movedPlace(['inbox', 'today', 'upcoming', 'projects'], 1, -1)).toEqual(['today', 'inbox', 'upcoming', 'projects'])
+    expect(movedPlace(['inbox', 'today', 'upcoming', 'projects'], 3, 1)).toBeNull()
+  })
+
+  it('the default follows the destination order', () => {
+    expect(defaultPlaces({ sidebar_order: 'upcoming' })).toEqual(['upcoming', 'inbox', 'today', 'projects'])
   })
 })

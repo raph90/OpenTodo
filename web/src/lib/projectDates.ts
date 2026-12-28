@@ -14,7 +14,7 @@ import type { UndoableResult } from './undoActions'
 import type { GoalLink, Project, Task } from './types'
 
 export { datesClash, datesOf, datesText, type ProjectDates } from './projectDatesRule'
-import { datesOf, storedProblem, type ProjectDates } from './projectDatesRule'
+import { datesOf, spanOf, storedProblem, type ProjectDates } from './projectDatesRule'
 
 /**
  * Sets the dates a person edited (`edit`: only those fields) as one step of undo history, or throws
@@ -44,6 +44,7 @@ export async function setProjectDates(id: string, edit: Partial<ProjectDates>): 
     const patch: Record<string, string | null> = {}
     if (now.dates.start !== before.start) patch.start_date = now.dates.start || null
     if (now.dates.deadline !== before.deadline) patch.deadline = now.dates.deadline || null
+    if ((now.dates.sector ?? '') !== (before.sector ?? '')) patch.sector = now.dates.sector ?? ''
     if (!Object.keys(patch).length) return { entry: null, label: '' }
     const label = t('Dates of {name}', { name: now.p.name })
     // No links or check-ins follow a project's dates; no native call inside the transaction.
@@ -62,8 +63,12 @@ export function roadmapRows(parentId: string, projects: readonly Project[]): Tas
     .map((p) => projectRow(p))
 }
 
-/** A project as a timeline row: a task's shape with its start and deadline. */
+/** A project as a timeline row: a task's shape with its start and deadline, or with no dates its sector's first and last day (project-sectors D5). */
 export function projectRow(p: Project): Task {
+  const own = datesOf(p)
+  const span = !own.start && !own.deadline ? spanOf(own) : null
+  // A planned period ends the bar as a due day, not a deadline: the roadmap marks no deadline it does not have.
+  if (span) return { id: p.id, title: p.name, start: span.from, deadline: null, due: { date: span.to }, blocked_by: [] } as unknown as Task
   return { id: p.id, title: p.name, start: p.start_date ?? null, deadline: p.deadline ?? null, due: null, blocked_by: [] } as unknown as Task
 }
 
@@ -78,6 +83,10 @@ export const roadmapEditor = (ids: ReadonlySet<string>, canEdit: (id: string) =>
   write: async (id: string, patch: Partial<Pick<Task, 'due' | 'start' | 'deadline'>>): Promise<UndoableResult> => {
     // Only the dates the edit moves, merged onto the stored ones under the lock.
     const edit: Partial<ProjectDates> = {}
+    // A bar drawn from the sector (no dates yet): a move or resize fixes both of its ends (project-sectors D5).
+    const stored = await db.projects.get(id)
+    const span = stored && !stored.start_date && !stored.deadline ? spanOf(datesOf(stored)) : null
+    if (span) { edit.start = span.from; edit.deadline = span.to }
     if (patch.start !== undefined) edit.start = patch.start ?? ''
     if (patch.deadline !== undefined) edit.deadline = patch.deadline ?? ''
     // An undated sub-project dropped on a day takes it as its deadline.

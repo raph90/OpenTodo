@@ -9,12 +9,16 @@ import WidgetKit
 enum WidgetPublication {
     static let fileName = "widget.json"
     static let kind = "TodayWidget"
+    /// The Today list widget (today-list-widget D1), drawn from the same publication.
+    static let todayListKind = "TodayListWidget"
     /// The Completed widget (completed-widget D1), drawn from the same publication.
     static let completedKind = "CompletedWidget"
     /// The Inbox widget (inbox-widget D1), drawn from the same publication.
     static let inboxKind = "InboxWidget"
     /// The Project widget (ios-project-widget D1), drawn from the same publication.
     static let projectKind = "ProjectWidget"
+    /// The Calendar widget (calendar-widget-titles).
+    static let calendarKind = "CalendarWidget"
 
     struct Task: Decodable, Equatable {
         let id: String
@@ -255,6 +259,95 @@ enum WidgetPublication {
         }
     }
 
+    /// The Calendar widget's month (calendar-widget-titles D1, D3), as Android's CalendarModel:
+    /// open tasks per day, the first titles of each day of this month and the next, and the tasks
+    /// completed on each day up to today. Read leniently: an unreadable part is left out, never the
+    /// whole publication. Locked: counts only.
+    struct Month: Decodable, Equatable {
+        struct Item: Equatable {
+            let id: String
+            let title: String
+            /// The project's colour, `0xRRGGBB`, when it has one.
+            let color: UInt32?
+            let done: Bool
+        }
+
+        /// 0 = Sunday, as the web app's week start.
+        var weekStart = 1
+        /// Whether a tap opens the day (`/day/<date>`) rather than Upcoming.
+        var dayView = false
+        var days: [String: Int] = [:]
+        var items: [String: [Item]] = [:]
+        var done: [String: Int] = [:]
+
+        private static let maxDays = 93
+
+        init(weekStart: Int = 1, dayView: Bool = false, days: [String: Int] = [:], items: [String: [Item]] = [:], done: [String: Int] = [:]) {
+            self.weekStart = weekStart
+            self.dayView = dayView
+            self.days = days
+            self.items = items
+            self.done = done
+        }
+
+        private enum Keys: String, CodingKey { case weekStart, dayView, days, items, done }
+        private struct Row: Decodable {
+            let id: String?
+            let title: String?
+            let color: String?
+            let done: Bool?
+        }
+
+        init(from decoder: Decoder) throws {
+            guard let c = try? decoder.container(keyedBy: Keys.self) else { return }
+            if let w = try? c.decode(Int.self, forKey: .weekStart), (0...6).contains(w) { weekStart = w }
+            dayView = (try? c.decode(Bool.self, forKey: .dayView)) ?? false
+            days = Self.counts((try? c.decode([String: Int].self, forKey: .days)) ?? [:])
+            done = Self.counts((try? c.decode([String: Int].self, forKey: .done)) ?? [:])
+            let rows = (try? c.decode([String: [Tolerant<Row>]].self, forKey: .items)) ?? [:]
+            for key in rows.keys.sorted() where WidgetPublication.isDay(key) && items.count < Self.maxDays {
+                let list = (rows[key] ?? []).compactMap(\.value).prefix(3).compactMap { row -> Item? in
+                    guard let id = row.id, !id.isEmpty, let title = row.title, !title.isEmpty else { return nil }
+                    return Item(id: id, title: title, color: Self.colour(row.color), done: row.done == true)
+                }
+                if !list.isEmpty { items[key] = Array(list) }
+            }
+        }
+
+        private static func counts(_ raw: [String: Int]) -> [String: Int] {
+            raw.filter { WidgetPublication.isDay($0.key) && $0.value > 0 }
+        }
+
+        /// `#RRGGBB` as `0xRRGGBB`; nil for anything else.
+        static func colour(_ hex: String?) -> UInt32? {
+            guard let hex, hex.count == 7, hex.hasPrefix("#") else { return nil }
+            return UInt32(hex.dropFirst(), radix: 16)
+        }
+
+        /// What a day's cell lists (calendar-widget-titles D3): at most `max` titles, completed ones
+        /// only with `showDone`, and how many more the day holds ("+N").
+        func cell(_ day: String, max: Int, showDone: Bool) -> (shown: [Item], more: Int) {
+            let all = (items[day] ?? []).filter { showDone || !$0.done }
+            let total = (days[day] ?? 0) + (showDone ? done[day] ?? 0 : 0)
+            let shown = Array(all.prefix(Swift.max(0, max)))
+            return (shown, Swift.max(0, total - shown.count))
+        }
+    }
+
+    /// A value that decodes to nil instead of failing its array.
+    struct Tolerant<T: Decodable>: Decodable {
+        let value: T?
+        init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+    }
+
+    /// What a tap on a Calendar day opens: the day, or Upcoming when the day view is off; with
+    /// `task`, that task over it.
+    static func dayLink(_ day: String, dayView: Bool, task: String? = nil) -> URL? {
+        let list = dayView && isDay(day) ? URL(string: "opentodo://day/" + day) : URL(string: "opentodo://upcoming")
+        guard let task else { return list }
+        return taskLink(task, in: list)
+    }
+
     struct Publication: Decodable, Equatable {
         let updatedAt: Double
         let locked: Bool
@@ -276,6 +369,8 @@ enum WidgetPublication {
         /// The Project widget's projects and saved views (ios-project-widget D1, widget-saved-view); absent from an older web app.
         var projects: TaskLists? = nil
         var views: TaskLists? = nil
+        /// The Calendar widget's days (calendar-widget-titles D1); absent from an older web app.
+        var calendar: Month? = nil
 
         /// The list a Project widget chose: a project's id, or a saved view's prefixed with `view:`;
         /// nil when none is chosen or the publication no longer lists it.
@@ -580,9 +675,11 @@ enum WidgetPublication {
     static func reload() {
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        WidgetCenter.shared.reloadTimelines(ofKind: todayListKind)
         WidgetCenter.shared.reloadTimelines(ofKind: completedKind)
         WidgetCenter.shared.reloadTimelines(ofKind: inboxKind)
         WidgetCenter.shared.reloadTimelines(ofKind: projectKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: calendarKind)
         #endif
     }
 }
@@ -591,7 +688,7 @@ enum WidgetPublication {
 /// rows (widget-rows-like-app D2) are read leniently, so a wrong type leaves that one out, never the
 /// whole publication.
 extension WidgetPublication.Publication {
-    private enum CodingKeys: String, CodingKey { case updatedAt, locked, count, overdue, tasks, actions, inbox, today, dayStart, deadlineDates, badge, projects, views }
+    private enum CodingKeys: String, CodingKey { case updatedAt, locked, count, overdue, tasks, actions, inbox, today, dayStart, deadlineDates, badge, projects, views, calendar }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -609,7 +706,9 @@ extension WidgetPublication.Publication {
                   badge: try? c.decodeIfPresent(WidgetPublication.Badge.self, forKey: .badge),
                   // The Project widget's lists never cost the publication (ios-project-widget D1).
                   projects: try? c.decodeIfPresent(WidgetPublication.TaskLists.self, forKey: .projects),
-                  views: try? c.decodeIfPresent(WidgetPublication.TaskLists.self, forKey: .views))
+                  views: try? c.decodeIfPresent(WidgetPublication.TaskLists.self, forKey: .views),
+                  // The Calendar widget's days never cost the publication (calendar-widget-titles D1).
+                  calendar: try? c.decodeIfPresent(WidgetPublication.Month.self, forKey: .calendar))
     }
 }
 
@@ -630,4 +729,47 @@ extension WidgetPublication.Task {
                   deadline: (try? c.decodeIfPresent(String.self, forKey: .deadline)).flatMap { WidgetPublication.isDay($0) ? $0 : nil },
                   subtasks: WidgetPublication.Subtasks.valid(try? c.decodeIfPresent(WidgetPublication.Subtasks.self, forKey: .subtasks)))
     }
+}
+
+/// The account's theme on the widgets (glow-and-widget-colours D2): each side's surface, accent and
+/// the text on the accent, as RGB. The app keeps them where the widget reads them when its theme
+/// changes, and removes them for OpenTodo's own theme, so the widgets then keep their own look.
+enum WidgetColours {
+    static let fileName = "widget-colours.json"
+
+    struct Side: Equatable {
+        let surface: UInt32
+        let accent: UInt32
+        let onAccent: UInt32
+    }
+
+    struct Pair: Equatable {
+        let light: Side
+        let dark: Side
+    }
+
+    static func encode(_ pair: Pair) -> Data? {
+        func side(_ s: Side) -> [String: UInt32] { ["surface": s.surface, "accent": s.accent, "onAccent": s.onAccent] }
+        return try? JSONSerialization.data(withJSONObject: ["light": side(pair.light), "dark": side(pair.dark)])
+    }
+
+    static func parse(_ data: Data?) -> Pair? {
+        guard let data, let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        func side(_ key: String) -> Side? {
+            guard let s = o[key] as? [String: Any], let surface = (s["surface"] as? NSNumber)?.uint32Value,
+                  let accent = (s["accent"] as? NSNumber)?.uint32Value, let on = (s["onAccent"] as? NSNumber)?.uint32Value else { return nil }
+            return Side(surface: surface & 0xFFFFFF, accent: accent & 0xFFFFFF, onAccent: on & 0xFFFFFF)
+        }
+        guard let light = side("light"), let dark = side("dark") else { return nil }
+        return Pair(light: light, dark: dark)
+    }
+
+    /// Keeps the colours for the widget (nil removes them) and redraws the widgets when they changed.
+    static func save(_ pair: Pair?) {
+        guard pair != load() else { return }
+        if let pair, let data = encode(pair) { Store.write(data, fileName) } else { Store.remove(fileName) }
+        WidgetPublication.reload()
+    }
+
+    static func load() -> Pair? { parse(Store.read(fileName)) }
 }

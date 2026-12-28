@@ -4,7 +4,7 @@ import { mockFetch } from '../ui/test-utils'
 import { db, useDatabase } from './db'
 import { createProject, resetDeviceId } from './ops'
 import { undoBatch } from './undo'
-import { datesOf, setProjectDates } from './projectDates'
+import { datesOf, projectRow, roadmapEditor, setProjectDates } from './projectDates'
 import { inside } from './projectDatesRule'
 
 // Saving project dates on the device (OpenSpec change project-dates; PR #159 review): the
@@ -54,7 +54,7 @@ it("a shared project asks the server, which sees sub-projects this device does n
   })
   try {
     await expect(setProjectDates(p, { start: '', deadline: '2027-03-31' })).rejects.toThrow('another person keeps')
-    expect(asked).toEqual([JSON.stringify({ start_date: null, deadline: '2027-03-31' })])
+    expect(asked).toEqual([JSON.stringify({ start_date: null, deadline: '2027-03-31', sector: null })])
     expect((await db.projects.get(p))!.deadline ?? null).toBeNull()
   } finally {
     vi.unstubAllGlobals()
@@ -77,7 +77,7 @@ it("undoing a shared project's dates asks the server too, and skips a reversal i
     // A private sub-project due in May arrives on the server only; undo would end the parent in March.
     refuse = true
     const u = await undoBatch(r.entry!.id)
-    expect(asked.at(-1)).toBe(JSON.stringify({ start_date: null, deadline: '2027-03-31' }))
+    expect(asked.at(-1)).toBe(JSON.stringify({ start_date: null, deadline: '2027-03-31', sector: null }))
     expect(u.skipped).toEqual(['Launch'])
     expect((await db.projects.get(p))!.deadline).toBe('2027-06-30')
   } finally {
@@ -131,4 +131,23 @@ it("undoing the trash of a sub-project revives it only if its dates still fit it
   const u = await undoBatch(trash.entry!.id)
   expect(u.skipped).toEqual(['Site'])
   expect((await db.projects.get(site))!.deleted_at).toBeTruthy()
+})
+
+// project-sectors: a sector is saved beside the dates, refused outside the parent's period, and
+// places an undated project on the roadmap; a move of that bar fixes both its ends.
+it('plans a sub-project by a time sector inside its parent\'s', async () => {
+  const house = await createProject({ name: 'House' })
+  const kitchen = await createProject({ name: 'Kitchen', parent_id: house })
+  await setProjectDates(house, { sector: '2027-Q1' })
+  const r = await setProjectDates(kitchen, { sector: '2027-03' })
+  expect(r.entry).not.toBeNull()
+  await expect(setProjectDates(kitchen, { sector: '2027-04' })).rejects.toThrow('Q1 2027')
+  const row = projectRow((await db.projects.get(kitchen))!)
+  expect([row.start, row.due?.date, row.deadline]).toEqual(['2027-03-01', '2027-03-31', null])
+  await undoBatch(r.entry!.id)
+  expect((await db.projects.get(kitchen))!.sector).toBe('')
+  await setProjectDates(kitchen, { sector: '2027-03' })
+  await roadmapEditor(new Set([kitchen]), () => true).write(kitchen, { deadline: '2027-03-20' })
+  const k = (await db.projects.get(kitchen))!
+  expect([k.start_date, k.deadline, k.sector]).toEqual(['2027-03-01', '2027-03-20', '2027-03'])
 })

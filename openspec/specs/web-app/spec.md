@@ -379,7 +379,7 @@ CI SHALL open every screen and every overlay at 360, 390 and 768 px wide, in lig
 - **THEN** the layout job fails for WebKit
 
 ### Requirement: Task panel layout
-The task page SHALL show, top to bottom: a compact header with the breadcrumb (the list the task was opened from as a link back to it, the task's project, its parent tasks as Subtask path requires, and the task), the task's place in the list it was opened from ("4 / 12") with the next and previous task, a menu holding Delete, Copy link, Attach and the less frequent actions, and Close; then the content column with the task's checkbox and editable title, the notes (never clamped), the project's custom fields, the subtasks as one bordered block with their count and progress, the attachments list only when there are attachments, and the tabbed area with Comments, Activity, History and Time, the comment composer pinned to the bottom; and the facts column, which also holds Attach in its Add menu, beside the content from 1024 px and running the column's full height, above the notes below that. The docked panel of a page that keeps a split SHALL keep the earlier panel layout: the sticky header with the subtask path as its first line when the task has a parent, then the checkbox, the title, the menu (with Expand) and Close, the facet lines with Add, the custom fields, the subtasks, the attachments, the notes in full and the tabs.
+The task page SHALL show, top to bottom: a compact header with the breadcrumb (the list the task was opened from as a link back to it, the task's project, its parent tasks as Subtask path requires, and the task), the task's place in the list it was opened from ("4 / 12") with the next and previous task, a menu holding Delete, Copy link, Attach and the less frequent actions, and Close; then the content column with the task's checkbox and editable title, the notes (never clamped), the project's custom fields, the subtasks as one bordered block with their count and progress, the attachments list only when there are attachments, and the tabbed area with Comments, Activity, History and Time, the comment composer pinned to the bottom; and the facts column, which also holds Attach in its Add menu, beside the content from 1024 px and running the column's full height, above the notes below that. The docked panel of a page that keeps a split SHALL keep the earlier panel layout: the sticky header with the subtask path as its first line when the task has a parent, then the checkbox, the title, the menu (with Expand) and Close, the facet lines with Add, the custom fields, the subtasks, the attachments, the notes in full and the tabs; except that while the docked panel's body is at least 30 rem wide its facet lines with Add SHALL stand in a column of about 11 rem at its trailing side, apart by a hairline, and the custom fields, the subtasks, the attachments and the notes SHALL take the rest beside them; the tabs follow under both.
 
 #### Scenario: Delete from the header menu
 - **WHEN** the user opens the header menu on the task page and chooses Delete
@@ -412,6 +412,10 @@ The task page SHALL show, top to bottom: a compact header with the breadcrumb (t
 #### Scenario: Facts above the notes on a narrow task page
 - **WHEN** the user opens a task as a page at 768 px wide
 - **THEN** the facts card is shown between the title and the notes
+
+#### Scenario: A docked task with its facts beside it
+- **WHEN** the user opens "Get three quotes for the kitchen" (today 10:00, reminder 09:45, Home renovation, 1 h) from Today on a 1280 px screen with the side panel
+- **THEN** the panel shows the subtasks and the notes on its left, and on its right a column of the facet lines (the project, "Today 10:00", the estimate) ending with Add
 
 ### Requirement: Subtask path
 The header of a subtask, on the task page and in the docked panel, SHALL show the path from its project through every parent to the task. Each part except the task itself SHALL open that part. The path SHALL be a navigation region named "Task path", and the task SHALL be its current item. A task with one parent SHALL show that parent as its own crumb. A task with more than one parent SHALL keep the project, the nearest parent and the task on one line and put every parent between them in one menu anchored to that line, including below 640 px, where the menu SHALL NOT become a sheet. The chain SHALL stop at a missing or deleted parent and SHALL still show a completed parent. Pressing `u` SHALL open the nearest parent from the task page, and from the docked panel while focus is inside it, and SHALL do nothing to the path while a text field has focus. A task with no parent SHALL keep the header it has without this path.
@@ -1094,7 +1098,7 @@ While the panel is open:
 - Focus SHALL stay on the list when the panel follows the cursor, after a key and after a click on a row alike; the panel takes focus only when the user moves into it.
 - Following the cursor SHALL cost the list what moving the cursor costs without the panel: one render of the list and of the two rows whose selection changed per move, at any list size.
 - Enter on the row whose task is shown SHALL open the task page.
-- With no task shown the panel SHALL read "No task selected" and "Select a task to see its details here." (the Inbox keeps its own sentence, `inbox-triage` "Inbox list and detail"), with the same Close and resize handle. A list with no rows SHALL show no empty pane.
+- With no task shown the panel SHALL read "No task selected" and "Select a task to see its details here." (the Inbox keeps its own sentence, `inbox-triage` "Inbox list and detail"), with the same Close and resize handle. A list with no rows SHALL show no empty pane. For a user who never chose how tasks open (the empty preference, which reads as the side panel), the panel SHALL take no room while it shows no task: the list keeps the whole width, and the panel appears beside it when a task is shown.
 
 The panel SHALL never close by itself. Escape on the list and a click on the empty part of the list clear the cursor and leave the panel as it is. Completing the shown task and ticking rows leave it too. Going to another list leaves the panel open, showing "No task selected" until a task is chosen there. A task that is deleted leaves the empty pane in its place. Only the panel's Close button, or Escape while focus is inside the panel, SHALL close it.
 
@@ -1185,6 +1189,10 @@ The calendar's Day, Week, Month and Plan, in Calendar and in a project's Calenda
 #### Scenario: Following a large list
 - **WHEN** the panel is open beside a project of 2,000 tasks and the user presses `j` three times
 - **THEN** each press shows the next task in the panel, draws the list once and re-renders two rows
+
+#### Scenario: The default panel waits for a task
+- **WHEN** a user who never chose how tasks open views Today at 1500 px with nothing selected, then clicks a task's row
+- **THEN** the list takes the whole width with no "No task selected" pane, and after the click the task shows in the panel beside the list
 
 ### Requirement: The panel slot stays in place while it fills
 When the open panel shows "No task selected" and a task is chosen, the panel SHALL stay on screen at its width at every moment until the task shows, so the list beside it never widens and narrows again. Showing that task SHALL NOT replay the panel's slide-in, which belongs to opening from closed. This holds after going to another list, on a first selection, and while the task is still being read from the device. It changes no data, so it needs no network.
@@ -1672,3 +1680,17 @@ The actions menu of one task's row (right-click, the row's More actions and the 
 #### Scenario: Several tasks or a viewer
 - **WHEN** three rows are ticked and the user right-clicks one of them, or a viewer of a shared project opens a row's menu
 - **THEN** neither Deadline… nor Blocked by… is offered
+
+### Requirement: The side panel follows the cursor after its paint
+
+While the side panel shows the cursor's task, a cursor move SHALL be painted before the panel shows the new task, and a cursor that has moved on before then SHALL NOT show the tasks it passed in the panel. While the key that moves the cursor is held down (it repeats), the panel SHALL NOT follow; once the key is let go, it SHALL show the task the cursor stopped on.
+
+#### Scenario: Holding j
+
+- **WHEN** someone holds j in a list beside the side panel and lets go on the tenth task
+- **THEN** each move is painted at once, the panel does not change while the key is held, and it shows the tenth task once j is let go
+
+#### Scenario: One press
+
+- **WHEN** someone presses j once beside the side panel
+- **THEN** the moved cursor is painted first and the panel shows its task right after

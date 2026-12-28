@@ -25,6 +25,10 @@ import { AssigneeEditor } from './AssigneeEditor'
 import { RotationLine } from './RotationLine'
 import { EffectsLine } from './EffectsLine'
 import { useTaskEffects } from './useTaskEffects'
+import { EventLine } from './EventLine'
+import { addNextBlock, TimeBlocksLine } from './TimeBlocksLine'
+import { hasTimeBlocks } from '../../lib/timeBlocks'
+import { canAddBlock } from '../../lib/timeBlockEdits'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { EstimateField } from '../EstimateField'
 import { LabelChip, LabelPicker } from '../LabelPicker'
@@ -50,6 +54,7 @@ import { useTaskTracked } from '../../lib/timeEntries'
 import { trackedOver, trackedText } from '../../lib/time'
 import { showTaskDialog } from './taskDialogs'
 import { useDetailScope } from './detailScope'
+import { taskPeople } from '../../lib/people'
 
 export const PRIORITIES: { p: Priority; cls: string }[] = [
   // Priority colours come from the p1–p4 tokens (borders, 3:1); the labels use the
@@ -120,7 +125,7 @@ export function useFacetParts(props: PropertiesProps, m: PropertiesModel, reveal
     reminders: m.reminders,
     blockerTitles: m.blockers.map((b) => b.title),
     blocks: m.blocks.length,
-    assigneeName: task.assignee_id ? m.assigneeName : null,
+    assigneeName: taskPeople(task).length ? m.assigneeName : null,
     trackedText: tracking && tracked !== undefined ? trackedText(tracked, null) : null,
     trackedOver: tracking && trackedOver(tracked, task.estimate_minutes),
     requestStatus: request ? requestStatusName(request) : null,
@@ -189,11 +194,13 @@ export function Facets(props: PropertiesProps) {
     <section ref={m.section} aria-label={t('Properties')} className="space-y-0.5" data-facets>
       {line('where', 'folder', t('Where'), where)}
       {line('when', 'calendar-days', t('When'), facets.when)}
+      <EventLine task={task} readOnly={readOnly} />
       {line('how', 'flag', t('How'), facets.how)}
       {facets.labels.length > 0 && line('labels', 'tag', t('Labels'), facets.labels)}
       {facets.who.length > 0 && line('who', 'users', t('Who'), facets.who)}
       <EffectsLine task={task} readOnly={readOnly || !!props.effectsLocked} />
       <RotationLine task={task} userId={userId} />
+      <TimeBlocksLine task={task} readOnly={readOnly} />
       <LocationPreview shown={shownLocation} />
       {!readOnly && <AddMenu task={task} userId={userId} m={m} effectsLocked={!!props.effectsLocked} />}
       {!readOnly && pe.open && (
@@ -326,7 +333,7 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
   const locationsOn = useFeature('locations')
   // What completing it moves (fork: task-effects): an activity while Habits is on, a stat while Goals is on.
   const fx = useTaskEffects(task)
-  type Offer = { id: Optional | 'activity' | 'stat'; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
+  type Offer = { id: Optional | 'activity' | 'stat' | 'time-block'; label: string; icon: IconName; shortcut?: string; when?: boolean; run?: () => void }
   const groups: { title: string; offers: Offer[] }[] = [
     { title: t('Where'), offers: [
       { id: 'section', label: t('Section'), icon: 'kanban', when: offerSection },
@@ -339,6 +346,8 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
       { id: 'evening', label: t('This Evening'), icon: 'moon', shortcut: keysOf('list.evening'), run: () => draftTask ? draftTask.patch({ evening: true }) : act(eveningUndoable(task.id, true)) },
       { id: 'reminders', label: t('Reminder'), icon: 'alarm-clock' },
       { id: 'repeat', label: t('Repeat'), icon: 'repeat' },
+      // A second block of the same work (task-time-blocks D6); with several, the panel lists them.
+      { id: 'time-block', label: t('Time block'), icon: 'calendar-clock', when: canAddBlock(task) && !hasTimeBlocks(task), run: () => addNextBlock(task) },
     ] },
     { title: t('How'), offers: [
       { id: 'estimate', label: t('Estimate'), icon: 'clock', shortcut: keysOf('list.estimate') },
@@ -351,7 +360,7 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
     ] },
     { title: t('Effects'), offers: (effectsLocked ? [] : fx.offers).map((o) => ({ ...o, id: o.id as 'activity' | 'stat', run: fx.open })) },
   ]
-  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && !(OPTIONAL.has(o.id) && ed.visible(o.id as Optional))) })).filter((g) => g.offers.length > 0)
+  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && (o.id === 'time-block' || !(OPTIONAL.has(o.id) && ed.visible(o.id as Optional)))) })).filter((g) => g.offers.length > 0)
   return (
     <div className="ps-7" data-add-property>
       <Menu kind="menu" label={t('Add a property')} title={t('Add')} width="sm:w-64" align="start"

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { datesProblem, inside, type ProjectDates } from './projectDatesRule'
 import rule from '../../../internal/projectdates/testdata/rule.vectors.json'
 
-const d = (start = '', deadline = ''): ProjectDates => ({ start, deadline })
+const d = (start = '', deadline = '', sector = ''): ProjectDates => ({ start, deadline, sector })
 
 describe('project dates (project-dates)', () => {
   const q1 = d('2027-01-01', '2027-03-31')
@@ -22,8 +22,8 @@ describe('project dates (project-dates)', () => {
 
   // The shared cases (docs/contracts.md), which internal/projectdates/projectdates_test.go reads too.
   it.each(rule.cases)('datesProblem: $name', (c) => {
-    const kids = c.children.map((k) => ({ name: k.name, dates: d(k.start, k.deadline) }))
-    const got = datesProblem(d(c.own.start, c.own.deadline), c.parent ? d(c.parent.start, c.parent.deadline) : null, kids)
+    const kids = c.children.map((k) => ({ name: k.name, dates: d(k.start, k.deadline, 'sector' in k ? k.sector : '') }))
+    const got = datesProblem(d(c.own.start, c.own.deadline, 'sector' in c.own ? c.own.sector : ''), c.parent ? d(c.parent.start, c.parent.deadline, 'sector' in c.parent ? c.parent.sector : '') : null, kids)
     const kind = got === null ? '' : got.includes('on or before') ? 'order' : got.includes('parent') ? 'parent' : kids.some((k) => got.includes(k.name)) ? 'child' : '?'
     expect(kind).toBe(c.want)
   })

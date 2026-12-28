@@ -37,7 +37,8 @@ import { dailyNoteId } from '../lib/dailyNoteId'
 import { loadQuickAddSettings, resolveLanguages } from '../lib/nlp'
 import { habitRowsOf, habitStats } from '../lib/habits'
 import { useHabitsEnabled } from '../lib/habitPrefs'
-import { useMembershipMap, useProjects, useUserPrefsRow } from '../lib/localData'
+import { useGoalsEnabled } from '../lib/goalPrefs'
+import { useMembershipMap, usePlanLinkRows, useProjects, useUserPrefsRow } from '../lib/localData'
 import { NO_TASKS, useLiveTasks } from '../lib/liveTasks'
 import { hrefOf, refOf } from '../lib/noteLinks'
 import { linkTaps } from '../lib/linkTap'
@@ -224,13 +225,16 @@ function useLinkPicker(o: { self: string; projectId: string | null; enabled: boo
   const memberships = useMembershipMap()
   const scope = o.projectId && memberships.has(o.projectId) ? o.projectId : null
   const habits = useHabitsEnabled()
+  // note-links-goals: goals, stats and measures while Goals is on.
+  const goals = useGoalsEnabled()
+  const plans = usePlanLinkRows(goals)
   const me = useMe()
   const prefs = useUserPrefsRow()
   const daily = prefs?.daily_notes === true
   if (!o.enabled) return undefined
   return {
     candidates: (query) => {
-      const rows = withHabits(linkCandidates(query, { tasks, projects, notes, scope, self: o.self, untitled: t('Untitled note') }), tasks, habits)
+      const rows = withHabits(linkCandidates(query, { tasks, projects, notes, scope, self: o.self, untitled: t('Untitled note'), plans, goals, activities: habits }), tasks, habits)
       const day = dayCandidate(query, me, daily)
       return day && `note:${day.id}` !== o.self ? [day, ...rows.filter((r) => r.id !== day.id)].slice(0, MAX_LINK_ROWS) : rows
     },

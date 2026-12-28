@@ -200,3 +200,48 @@ func TestProjectDatesRestoreParentHoldsChildren(t *testing.T) {
 		t.Fatalf("restore around a sub-project that no longer fits: %v", out)
 	}
 }
+
+// TestProjectSectorsREST (OpenSpec change project-sectors): a project takes a
+// time sector beside its dates; a relative word is refused; a sub-project's
+// period sits inside its parent's; dates-check reads the sector; null clears.
+func TestProjectSectorsREST(t *testing.T) {
+	e := ownerEnv(t)
+	create := func(body map[string]any) string {
+		t.Helper()
+		resp, out := e.do("POST", "/api/v1/projects", body)
+		e.mustStatus(resp, 201, out)
+		return out["id"].(string)
+	}
+	refused := func(method, path string, body map[string]any, word string) {
+		t.Helper()
+		resp, out := e.do(method, path, body)
+		e.mustStatus(resp, 400, out)
+		if errCode(out) != "invalid_input" || !strings.Contains(errMessage(out), word) {
+			t.Fatalf("%s %s %v: %v", method, path, body, out)
+		}
+	}
+	house := create(map[string]any{"name": "House", "sector": "2027-Q1"})
+	resp, out := e.do("GET", "/api/v1/projects/"+house, nil)
+	e.mustStatus(resp, 200, out)
+	if out["sector"] != "2027-Q1" {
+		t.Fatalf("sector not returned: %v", out)
+	}
+	refused("PATCH", "/api/v1/projects/"+house, map[string]any{"sector": "next month"}, "sector")
+	kitchen := create(map[string]any{"name": "Kitchen", "parent_id": house, "sector": "2027-02"})
+	refused("PATCH", "/api/v1/projects/"+kitchen, map[string]any{"sector": "2027-04"}, "2027-Q1")
+	refused("PATCH", "/api/v1/projects/"+house, map[string]any{"sector": "2027-01"}, `"Kitchen"`)
+	// A dated sub-project past the parent's period is refused too.
+	refused("PATCH", "/api/v1/projects/"+kitchen, map[string]any{"deadline": "2027-04-02"}, "2027-Q1")
+	resp, out = e.do("POST", "/api/v1/projects/"+kitchen+"/dates-check", map[string]any{"sector": "2027-05"})
+	e.mustStatus(resp, 200, out)
+	if p, _ := out["problem"].(string); !strings.Contains(p, "2027-Q1") {
+		t.Fatalf("dates-check = %v", out)
+	}
+	resp, out = e.do("POST", "/api/v1/projects/"+kitchen+"/dates-check", map[string]any{"sector": nil})
+	e.mustStatus(resp, 200, out)
+	if out["problem"] != nil {
+		t.Fatalf("dates-check null = %v", out)
+	}
+	resp, out = e.do("PATCH", "/api/v1/projects/"+house, map[string]any{"sector": ""})
+	e.mustStatus(resp, 200, out)
+}

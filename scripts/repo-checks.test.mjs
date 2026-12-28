@@ -332,8 +332,9 @@ test('Playwright jobs run in the pinned image at one version', () => {
 
 // CI capacity (ci-pr-fast-tier): the merge queue and a push to main run the path tier for
 // what they change; release tags, the nightly schedule and a run by hand run every job and
-// matrix leg; a pull request skips the browser, workbench, accessibility, phone, binary and
-// site bundle jobs, which the merge queue runs before the change lands.
+// matrix leg; a pull request skips the browser, accessibility, phone, binary and site bundle
+// jobs, which the merge queue runs before the change lands, and runs the visual comparison
+// when it changes the interface (ci-pr-visual).
 test('the full matrix runs on tags, nightly and by hand; pull requests run the fast tier', () => {
   const ci = read('.github/workflows/ci.yml')
   assert.match(ci, /^ {2}schedule:\n {4}- cron: "[^"]+"$/m, 'a nightly full run')
@@ -344,7 +345,13 @@ test('the full matrix runs on tags, nightly and by hand; pull requests run the f
   assert.match(jobs.changes, /full: \$\{\{ steps\.filter\.outputs\.full \}\}/)
   assert.match(jobs.changes, /git diff --name-only "\$BEFORE" HEAD > changed\.txt\n\s+cat changed\.txt\n\s+\.\/scripts\/ci-changes\.sh < changed\.txt \| sed -E 's\/\^\(ui\|layout\|a11y\|mobile\|ios\)=true\$\/\\1=false\/' >> "\$GITHUB_OUTPUT"/, 'a push to main is compared with the commit before and skips the heavy jobs the queue ran (ci-pr-fast-tier)')
   assert.match(jobs.changes, /git diff --name-only "\$QUEUE_BASE" HEAD > changed\.txt\n\s+cat changed\.txt\n\s+\.\/scripts\/ci-changes\.sh < changed\.txt >> "\$GITHUB_OUTPUT"/, 'the merge queue runs the whole path tier')
-  assert.match(jobs.changes, /git diff --name-only "\$BASE"\.\.\.HEAD > changed\.txt\n\s+cat changed\.txt\n(\s+#.*\n)*\s+\.\/scripts\/ci-changes\.sh < changed\.txt \| sed -E 's\/\^\(ui\|layout\|a11y\|mobile\|ios\)=true\$\/\\1=false\/' >> "\$GITHUB_OUTPUT"\n\n/, 'every pull request turns the heavy jobs off, with no condition around it')
+  assert.match(jobs.changes, /git diff --name-only "\$BASE"\.\.\.HEAD > changed\.txt\n\s+cat changed\.txt\n(\s+#.*\n)*\s+\.\/scripts\/ci-changes\.sh < changed\.txt \| sed -E 's\/\^\(layout\|a11y\|mobile\|ios\)=true\$\/\\1=false\/' >> "\$GITHUB_OUTPUT"\n\n/, 'every pull request turns the heavy jobs off but the visual comparison, with no condition around it')
+  // ci-pr-visual: a pull request that changes `ui` paths compares the screenshots; the workbench's accessibility waits for the queue.
+  assert.match(jobs['ui-storybook'], /^ {4}if: needs\.changes\.outputs\.ui == 'true'$/m, 'ui-storybook runs on every event that changes the interface, pull requests included')
+  // Fork: the visual comparison skips this fork's own pull requests (fork/CHANGES.md "Visual comparison off on PRs").
+  assert.match(jobs['ui-visual'], /^ {4}if: needs\.changes\.outputs\.ui == 'true' && !\(github\.event_name == 'pull_request' && github\.repository == 'raph90\/OpenTodo'\)$/m, 'ui-visual runs on every event that changes the interface, except this fork\'s pull requests')
+  assert.match(jobs['ui-a11y'], /^ {4}if: github\.event_name != 'pull_request' && needs\.changes\.outputs\.ui == 'true'$/m, 'ui-a11y runs in the merge queue, not on pull requests')
+  for (const id of ['ui-storybook', 'ui-visual']) assert.ok(needsOf(jobs.result).includes(id), `CI result, the required check, must need ${id}`)
   assert.doesNotMatch(jobs.changes, /DRAFT/, 'a draft is no longer a tier of its own')
   for (const id of ['layout', 'cli']) assert.match(jobs[id], /fromJSON\(needs\.changes\.outputs\.full != 'true' && /, `${id} runs its full matrix only when full`)
   assert.doesNotMatch(ci, /fromJSON\(github\.event_name == 'pull_request'/, 'no matrix keys off the event alone')
@@ -412,8 +419,9 @@ test('published artefacts are signed and attested, with OIDC only where needed',
     const top = text.slice(0, text.indexOf('\njobs:'))
     assert.doesNotMatch(top, /id-token|attestations/, `${f}: OIDC and attestation permissions belong on the jobs that need them`)
     for (const [id, block] of Object.entries(jobsOf(text))) {
-      // actions/deploy-pages proves the run to Pages with OIDC (design-guide D5).
-      const allowed = (f.endsWith('ci.yml') && ['docker', 'release'].includes(id)) || (f.endsWith('storybook-pages.yml') && id === 'deploy')
+      // actions/deploy-pages proves the run to Pages with OIDC (design-guide D5); the
+      // Scorecard action signs the results it publishes for the OpenSSF badge.
+      const allowed = (f.endsWith('ci.yml') && ['docker', 'release'].includes(id)) || (f.endsWith('storybook-pages.yml') && id === 'deploy') || (f.endsWith('scorecard.yml') && id === 'analysis')
       if (/id-token: write/.test(block)) assert.ok(allowed, `${f}: ${id} must not ask for id-token`)
     }
   }
@@ -623,8 +631,9 @@ function androidToolchainProblems({ wrapper, rootGradle, appGradle, ci, readme }
   if (!agp) problems.push('build.gradle.kts: the Android Gradle Plugin has no exact version')
   const tools = appGradle.match(/^\s*buildToolsVersion = "(\d+\.\d+\.\d+)"$/m)?.[1]
   if (!tools) problems.push('app/build.gradle.kts: no buildToolsVersion')
-  const javas = [...ci.matchAll(/^\s+java-version: (\S+)$/gm)].map((m) => m[1])
+  const javas = [...ci.matchAll(/^\s+java-version: (\S+)(?: #.*)?$/gm)].map((m) => m[1])
   if (javas.length === 0 || javas.some((j) => !/^21\.\d+\.\d+\+\d+$/.test(j))) problems.push(`CI: setup-java must pin an exact JDK 21 (found ${javas.join(', ') || 'none'})`)
+  if ([...ci.matchAll(/^\s+verify-signature: true$/gm)].length !== javas.length) problems.push('CI: setup-java must check the signature of the JDK (verify-signature: true)')
   if (new Set(javas).size > 1) problems.push(`CI: one JDK everywhere (found ${[...new Set(javas)].join(', ')})`)
   if (tools && !ci.includes(`build-tools;${tools}`)) problems.push(`CI: the SDK step installs another build-tools than ${tools}`)
   for (const [what, v] of [['Gradle', gradle], ['the Android Gradle Plugin', agp], ['build tools', tools], ['the JDK', javas[0]]]) {
@@ -649,6 +658,7 @@ test('a Gradle wrapper without its checksum is refused', () => {
   const t = androidToolchain()
   const wrapper = t.wrapper.replace(/^distributionSha256Sum=.*\n/m, '')
   assert.deepEqual(androidToolchainProblems({ ...t, wrapper }), ['gradle-wrapper.properties: no distributionSha256Sum'])
+  assert.match(androidToolchainProblems({ ...t, ci: t.ci.replace(/verify-signature: true/, 'verify-signature: false') }).join('\n'), /check the signature/)
   assert.match(androidToolchainProblems({ ...t, ci: t.ci.replace(/java-version: 21\.\S+/, 'java-version: 21') }).join('\n'), /exact JDK 21/)
 })
 
@@ -830,7 +840,21 @@ test('the TestFlight upload runs for final tags after the release and by hand, w
   const job = jobsOf(flow)['ios-testflight']
   assert.match(job, /^ {4}environment: release$/m)
   assert.match(job, /::warning::APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID or ASC_KEY_P8 is not set in the release environment: no TestFlight upload/)
-  assert.match(job, /node scripts\/release\/appstore\.mjs register\n[\s\S]*ios-testflight\.sh archive /, 'the bundle IDs are registered before the archive')
+  assert.match(job, /node scripts\/release\/appstore\.mjs register\n[\s\S]*ios-testflight\.sh adhoc /, 'the bundle IDs are registered before the archive is signed')
+  // The archive is built before the approval, without the environment or a secret, and only
+  // signed after it: the approval never waits on the scarce xcode-27 runner.
+  const build = jobsOf(flow)['ios-build']
+  assert.ok(build, 'ios-testflight.yml has an ios-build job')
+  assert.match(build, /^ {4}runs-on: xcode-27\b/m, 'the archive needs the iOS 27 SDK')
+  assert.doesNotMatch(build, /^ {4}environment:/m, 'the build waits on no approval')
+  assert.doesNotMatch(build, /secrets\./, 'the build reads no secret')
+  assert.match(build, /ref: refs\/tags\/\$\{\{ inputs\.ref \}\}/, 'the build checks out the tag only')
+  assert.match(build, /ios-testflight\.sh build /)
+  assert.match(build, /^ {6}sha256: \$\{\{ steps\.pack\.outputs\.sha256 \}\}$/m)
+  assert.match(job, /^ {4}needs: ios-build$/m)
+  assert.doesNotMatch(job, /ios-testflight\.sh (build|archive) /, 'the signing job never builds code')
+  assert.match(job, /EXPECTED: \$\{\{ needs\.ios-build\.outputs\.sha256 \}\}[\s\S]*?"\$sum" != "\$EXPECTED"[\s\S]*?exit 1/, 'the signing job takes only the archive ios-build packed')
+  assert.ok(job.indexOf('SHA-256') < job.indexOf('ios-testflight.sh adhoc'), 'the hash is checked before anything is signed')
   assert.match(job, /^ {8}id: upload$/m, 'the upload step has an id the cleanup reads')
   assert.match(job, /if: always\(\) && steps\.secrets\.outputs\.ready == 'true'\n[\s\S]*?UPLOADED: \$\{\{ steps\.upload\.outcome == 'success' \}\}\n[\s\S]*?if \[ "\$UPLOADED" != "true" \][^\n]*appstore\.mjs cleanup/, 'the keychain always goes; the certificate is revoked only when nothing was uploaded (ITMS-90035)')
   // App Store review (D10): a final tag's build only, after Apple processed it, never a release candidate; a hand run is a dry run unless chosen.
@@ -841,7 +865,9 @@ test('the TestFlight upload runs for final tags after the release and by hand, w
   assert.match(tools, /^ {10}path: release-tools$/m, 'the workflow copy sits beside the tag, never over it')
   assert.match(job, /node release-tools\/scripts\/release\/appstore\.mjs "\$@"/, "submit runs the workflow commit's appstore.mjs")
   assert.match(job, /set -- submit "\$VERSION" "\$BUILD" --changelog CHANGELOG\.md/, "What's New is the tag's own CHANGELOG.md")
-  assert.equal((job.match(/release-tools\//g) ?? []).length, 1, 'every other step runs the tag')
+  assert.equal((job.match(/release-tools\/scripts\/release\/appstore\.mjs/g) ?? []).length, 1, "only the submission runs the workflow commit's appstore.mjs")
+  assert.doesNotMatch(job, /(^|[\s'"])scripts\/release\/ios-testflight\.sh/m, "the Xcode steps run the workflow commit's ios-testflight.sh")
+  assert.match(job, /^ {6}OPENTODO_ROOT: \$\{\{ github\.workspace \}\}$/m, "on the tag's checkout")
   assert.match(job, /^ {8}if: steps\.secrets\.outputs\.ready == 'true' && !contains\(inputs\.ref, '-rc\.'\) && \(inputs\.app_store == 'submit' \|\| inputs\.app_store == 'dry-run' \|\| inputs\.app_store == 'submit-only'\)$/m, 'a release candidate is never submitted')
   assert.match(flow, /^ {6}app_store:\n {8}description:[^\n]*\n {8}type: choice\n {8}options: \[dry-run, submit, skip, submit-only\]\n {8}default: dry-run$/m, 'a run by hand is a dry run unless submit is chosen')
   assert.match(job, /id: upload\n {8}if: steps\.secrets\.outputs\.ready == 'true' && inputs\.app_store != 'submit-only'$/m, 'submit-only uploads nothing')
@@ -1347,7 +1373,8 @@ const workflowTrust = {
   'nightly.yml': { secrets: ['GITHUB_TOKEN'], write: ['alert:issues'] },
   'packages.yml': { secrets: ['AUR_SSH_KEY', 'CHOCOLATEY_API_KEY', 'PACKAGES_APP_ID', 'PACKAGES_APP_KEY', 'PACKAGES_SIGNING_KEY', 'PACKAGES_SIGNING_PASSPHRASE', 'WINGET_TOKEN'], environments: ['release'] },
   'post-reply.yml': { secrets: ['BOT_PRIVATE_KEY'] },
-  'promote-stable.yml': { secrets: ['GITHUB_TOKEN'], write: ['*:packages'], environments: ['promote'] },
+  'promote-stable.yml': { secrets: ['GITHUB_TOKEN'], write: ['promote:packages'], environments: ['promote'] },
+  'scorecard.yml': { write: ['analysis:id-token', 'analysis:security-events'] },
   'security.yml': { write: ['codeql:security-events', 'gosec:security-events', 'govulncheck:security-events'] },
   'storybook-pages.yml': { write: ['deploy:id-token', 'deploy:pages'], environments: ['github-pages'] },
   'ui-baselines.yml': { write: ['fold:actions', 'fold:contents', 'fold:pull-requests', 'regenerate:contents'] },

@@ -285,7 +285,7 @@
   --duration-moment: 400ms;
   /* The completion hold (completion-hold): a done row stays struck this long before it
      collapses. A pause, not a transition: nothing moves while it lasts. */
-  --duration-hold: 250ms;
+  --duration-hold: 800ms;
   --size-row: 36px;
   --ot-text-list: 0.8125rem;
   /* The list size as the root resolves it (OpenTodo's or a theme's), for the touch-field rule,
@@ -1425,15 +1425,16 @@ a.note-ref:focus-visible { @apply outline-2 outline-focus; }
 .ui-span-overlay [data-span-piece] { pointer-events: auto; }
 /* While a bar is dragged the pointer reaches the days under every bar. */
 body[data-span-dragging] [data-span-piece] { pointer-events: none; }
-/* A projected occurrence of a repeating task (series-occurrences D3): a fainter fill than
-   the past, a dashed leading edge in the hue (told from a past block without colour) and
-   muted text. In high contrast the dashed edge is the marker. */
+/* A projected occurrence of a repeating task (series-occurrences D3, calm-calendar): a
+   dashed outline in the hue without a fill and faint text for a timed block; a row (the
+   all-day row, a phone list) is faint text with its repeat mark and no box at all. */
 .ui-block--projected {
-  background: color-mix(in oklab, var(--hue-soft) 40%, var(--ot-surface));
-  border-inline-start: 3px dashed var(--hue-solid);
-  color: var(--ot-muted);
+  background: transparent;
+  border: 1px dashed var(--hue-solid);
+  color: var(--ot-faint);
 }
-@media (hover: hover) { .ui-block--projected:hover { background: color-mix(in oklab, var(--hue-soft) 70%, var(--ot-surface)); } }
+.ui-block--projected.ui-block--row { border-color: transparent; }
+@media (hover: hover) { .ui-block--projected:hover { background: var(--ot-sunken); } }
 html:root[data-contrast="high"] .ui-block--projected:not(:focus-visible) { background: var(--ot-surface); outline: 1px dashed var(--hue-solid); outline-offset: -1px; }
 .ui-block--late {
   background: var(--ot-danger-soft);
@@ -1449,6 +1450,12 @@ html:root[data-contrast="high"] .ui-block--projected:not(:focus-visible) { backg
   color: var(--ot-muted);
 }
 .ui-block-dot { @apply inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-hue-solid; }
+/* A Month cell's row (calm-calendar, Cell contents): one quiet line with no fill, a round
+   mark in the hue (a square one for an event), the time faint; days before today faint. */
+.ui-month-line { border-radius: var(--radius-chip); color: var(--ot-text-strong); }
+@media (hover: hover) { .ui-month-line:hover { background: var(--ot-sunken); } }
+.ui-month-line--past { color: var(--ot-faint); }
+.ui-month-square { @apply inline-block h-1.5 w-1.5 shrink-0 rounded-[1px] bg-hue-solid; }
 /* A frame's band behind the Day and Week blocks (calendar-frames D3): a tint lighter
    than a block's fill, a hairline top in the hue, no other edge; dimmed on past days. */
 .ui-frame-band {
@@ -1481,7 +1488,7 @@ html:root[data-contrast="high"] .ui-block--projected:not(:focus-visible) { backg
   border-radius: 9999px;
   border: 1.5px solid var(--ot-muted);
 }
-/* A thing planned on a Quarter day or a phone Month day (calendar-quarter-and-plan-polish D2, phone-month-glance D1): Month's chip,
+/* A thing planned on a Quarter day (calendar-quarter-and-plan-polish D2): Month's chip,
    the block recipe itself (.ui-block, --past, --projected and their high-contrast
    outline), with its title. Where the day is too narrow for a title (its marks' box under
    3.5 rem) the chip is seen from afar: a short bar in the hue, a projected one a lighter
@@ -1495,6 +1502,13 @@ html:root[data-contrast="high"] .ui-block--projected:not(:focus-visible) { backg
   .ui-day-mark.ui-block.ui-block--past { background: color-mix(in oklab, var(--hue-solid) 50%, var(--ot-surface)); }
   .ui-day-mark.ui-block.ui-block--projected { height: 0.5rem; border: 1.5px dashed var(--hue-solid); background: color-mix(in oklab, var(--hue-solid) 30%, var(--ot-surface)); }
 }
+/* A phone's Month day at a glance (calm-calendar, Month on narrow screens): up to three
+   round dots under its number, a task's in its hue, an event's a ring in its calendar's
+   colour; lighter on a past day or for a completed task. */
+.ui-month-dot { height: 0.4375rem; width: 0.4375rem; flex-shrink: 0; border-radius: 9999px; background: var(--hue-solid, var(--ot-muted)); }
+.ui-month-dot--event { background: transparent; border: 1.5px solid var(--hue-solid, var(--ot-muted)); }
+.ui-month-dot--past { background: color-mix(in oklab, var(--hue-solid, var(--ot-muted)) 45%, var(--ot-surface)); }
+.ui-month-dot--event.ui-month-dot--past { background: transparent; border-color: color-mix(in oklab, var(--hue-solid, var(--ot-muted)) 45%, var(--ot-surface)); }
 /* The chosen day of Month (phone-month-glance D3): its number in an ink circle, the
    strongest mark of the grid and apart from both today's accent and the focus ring. */
 .ui-chosen-day { background: var(--ot-text-strong); color: var(--ot-surface); font-weight: 600; }
@@ -1821,13 +1835,15 @@ li[data-task-id][data-touch-hold] { background-color: color-mix(in oklab, var(--
 [data-phone-rows] [data-phone-row] { border-radius: 0; }
 /* The keyboard's cursor row, on a phone with a keyboard. */
 [data-phone-row][aria-current="true"] { box-shadow: inset 3px 0 0 var(--ot-accent); }
-/* The light at the top of a phone list (phone-modern-look D3): two soft washes of the accent behind the title,
-   fading out before the first rows. Decoration only, under the content and never in a print. */
+/* The light at the top of a phone list (phone-modern-look D3, glow-and-widget-colours D1): two soft washes of the accent
+   and info behind the title. It starts under the status bar's backdrop and rises from the canvas, so the backdrop's edge
+   never shows, and it fades out before the first rows. Decoration only, under the content and never in a print. */
 .phone-glow {
-  position: absolute; inset-inline: 0; top: 0; height: 22rem; z-index: -1; pointer-events: none;
+  position: absolute; inset-inline: 0; top: var(--safe-top); height: 20rem; z-index: -1; pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent 0, black 5rem, black 55%, transparent 100%);
   background:
-    radial-gradient(70% 60% at 12% 0%, color-mix(in oklab, var(--glow-a, var(--ot-accent)) 22%, transparent), transparent 70%),
-    radial-gradient(60% 50% at 95% 8%, color-mix(in oklab, var(--glow-b, var(--ot-info)) 14%, transparent), transparent 70%);
+    radial-gradient(75% 45% at 14% 32%, color-mix(in oklab, var(--glow-a, var(--ot-accent)) 20%, transparent), transparent 70%),
+    radial-gradient(60% 40% at 92% 36%, color-mix(in oklab, var(--glow-b, var(--ot-info)) 12%, transparent), transparent 70%);
 }
 @media print { .phone-glow { display: none; } }
 /* phone-delight D1: the Done today ring moves to its new value. D8: an empty list sits in the middle of the free height,
@@ -2002,7 +2018,7 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
   [data-row-cell="assignee"] { grid-column: assignee; justify-content: flex-end; }
   [data-row-cell] [data-label-chips] { flex-wrap: nowrap; }
   /* The assignee cell shows the avatar; the name stays in the tooltip and is read out. */
-  [data-row-cell="assignee"] [data-assignee] > :last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [data-row-cell="assignee"] [data-assignee] > [data-assignee-name] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   [data-row-rest] { grid-area: 2 / 1 / 3 / 3; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.25rem; row-gap: 0.125rem; }
   [data-row-meta="row"] > [data-row-props] > [data-row-item]::before,
   [data-row-meta="row"] > [data-row-props] + [data-row-rest] > :first-child [data-row-item]:first-child::before,
@@ -2061,7 +2077,7 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
     [data-row-trailing] { display: none; }
     /* The project marker and assignee avatar stand alone; both names stay in the accessible text. */
     [data-row-cell="project"][data-project-mark] > [data-project],
-    [data-row-cell="assignee"] [data-assignee] > :last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    [data-row-cell="assignee"] [data-assignee] > [data-assignee-name] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
 }
 
@@ -2092,6 +2108,23 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
   .title-phone-row { align-items: baseline; padding-block: calc((var(--title-phone-row, 2.75rem) - 1lh) / 2); }
 }
 
+/* The time stands in the When slot from 40 rem (calm-precise-desktop D2, task-list-presentation
+   "Time column"): the column's value moves to the row's end, after the date slot, so every title
+   starts right after its checkbox. Below 40 rem it leads the row as before. A detailed row keeps
+   its column. */
+[data-when-time], [data-row-cell][data-when-only] { display: none; }
+@container row (width >= 40rem) {
+  [data-row-props] [data-when-time] { display: inline-flex; }
+  [data-row-props] [data-row-cell][data-when-only] { display: inline-flex; }
+  /* The time joins the date in the When slot; what else the column holds (a slot's start, the part of the day, a deadline) moves to the
+     row's end, in a box of one width on every row of the list (empty where the time went to the date), so the slots line up. */
+  li:has([data-when-time]) > [data-row-time] { visibility: hidden; }
+  li:not([data-row-layout="detailed"]) > [data-row-time] { order: 1; justify-content: flex-end; margin-inline-start: 0.75rem; }
+  li:not([data-row-layout="detailed"]) > [data-row-time] ~ :not([data-row-open]) { order: 2; }
+  /* One line per task: a long title ends in an ellipsis; "Show whole titles" still wins. */
+  li:not([data-row-layout="detailed"]) [data-row-title] { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+
 /* Detailed rows (OpenSpec change row-layouts, design D2): the title, the parent and a
    details line, stacked at every width; the property column and the phone's one-line
    row are for one-line rows only. Outside the layers, after the column's rules, so
@@ -2105,8 +2138,9 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
   }
 }
 
-/* A side scroller (OpenSpec change sidebar-compact-desktop): a thin scrollbar in the
-   border colour, a little stronger while the pointer or focus is inside, and a soft
+/* A scroller (OpenSpec change sidebar-compact-desktop): a thin scrollbar in the border
+   colour, a little stronger while the pointer is inside (the sidebar's also while the focus
+   is: a page or panel almost always holds the focus, so there it would never rest), and a soft
    fade at an edge only while content is hidden past it (useScrollEdges sets the
    attributes). The fade leaves the scrollbar's column alone. */
 @layer components {
@@ -2117,7 +2151,7 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
   --fade-bottom: 0px;
   --fade: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
 }
-.ui-scroller:focus-within { scrollbar-color: var(--ot-border-input) transparent; }
+[data-sidebar-scroll].ui-scroller:focus-within { scrollbar-color: var(--ot-border-input) transparent; }
 @media (hover: hover) { .ui-scroller:hover { scrollbar-color: var(--ot-border-input) transparent; } }
 /* The sidebar keeps one width whatever it holds (sidebar-edge-toggle D1): its scroller reserves
    the scrollbar's room, so a space that overflows and one that fits lay out the same; the icon
@@ -2778,3 +2812,13 @@ html[data-bg-picture="header"] [data-phone-header]:not([data-titled]):has(+ [dat
 /* Table rows do not participate in touch-action. Apply it to their cells too. */
 [data-swipe-enabled], tr[data-swipe-enabled] > td { touch-action: pan-y pinch-zoom; }
 [data-swipe-select] { @apply bg-accent-soft; }
+/* The docked task's facts column (calm-precise-desktop D2, web-app "Task panel layout"): a
+   panel at least 30 rem wide puts the facts in a column on its right, on the canvas tone with
+   a hairline, and the title's notes, subtasks and the rest on the left. */
+[data-detail-variant="panel"] [data-panel-body] { container: task-panel / inline-size; }
+@container task-panel (width >= 30rem) {
+  [data-panel-columns] { grid-template-columns: minmax(0, 1fr) 11rem; grid-template-rows: auto 1fr; column-gap: 1.25rem; row-gap: 0; }
+  [data-panel-columns] > [data-panel-relations] { grid-column: 1; grid-row: 1; margin-block-end: 1rem; }
+  [data-panel-columns] > [data-panel-main] { grid-column: 1; grid-row: 2; }
+  [data-panel-columns] > [data-panel-facts] { grid-column: 2; grid-row: 1 / 3; align-self: start; padding-inline-start: 1rem; border-inline-start: 1px solid var(--ot-border-soft); }
+}

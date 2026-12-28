@@ -16,11 +16,12 @@ import (
 func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[string]json.RawMessage, existing opsync.Entity) (string, error) {
 	_, hasStart := body["start_date"]
 	_, hasDeadline := body["deadline"]
+	_, hasSector := body["sector"]
 	_, hasParent := body["parent_id"]
 	// A trashed project restored keeps its dates: they must still fit its parent
 	// and its live sub-projects, which may have changed meanwhile (PR #166 review).
 	revive := existing != nil && existing.Deleted() && string(body["deleted_at"]) == "null"
-	if !hasStart && !hasDeadline && !hasParent && !revive {
+	if !hasStart && !hasDeadline && !hasSector && !hasParent && !revive {
 		return "", nil
 	}
 	// Nothing hidden is read for a write that will be refused anyway (PR #159
@@ -32,7 +33,7 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 		if err != nil {
 			return "", err
 		}
-		for _, f := range []string{"start_date", "deadline", "parent_id"} {
+		for _, f := range []string{"start_date", "deadline", "sector", "parent_id"} {
 			if _, has := body[f]; has && !opsync.CanWrite(role, "project", f) {
 				return "", nil
 			}
@@ -58,6 +59,9 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 	if hasDeadline {
 		own.Deadline = projectdates.Of(body).Deadline
 	}
+	if hasSector {
+		own.Sector = projectdates.Of(body).Sector
+	}
 	parentID := idOf(body["parent_id"])
 	if !hasParent && existing != nil {
 		parentID = idOf(existing["parent_id"])
@@ -72,7 +76,7 @@ func (s *Server) checkProjectDates(ctx context.Context, uid string, body map[str
 		}
 		return e, e != nil
 	}
-	parent, children, err := projectdates.Gather(ctx, s.sync, uid, seen, idOf(existing["id"]), parentID, existing != nil && (hasStart || hasDeadline || revive), nil)
+	parent, children, err := projectdates.Gather(ctx, s.sync, uid, seen, idOf(existing["id"]), parentID, existing != nil && (hasStart || hasDeadline || hasSector || revive), nil)
 	if err == nil {
 		err = getErr
 	}
@@ -94,7 +98,7 @@ func (s *Server) registerProjectDatesRoutes(mux *routes) {
 }
 
 // handleProjectDatesCheck answers {"problem": null} when start_date and
-// deadline (each a date, or null to clear) fit the rule with every relative,
+// deadline (each a date, or null to clear) and sector fit the rule with every relative,
 // else the rule's message. It writes nothing.
 func (s *Server) handleProjectDatesCheck(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -120,6 +124,7 @@ func (s *Server) handleProjectDatesCheck(w http.ResponseWriter, r *http.Request)
 	var in struct {
 		StartDate json.RawMessage `json:"start_date,omitempty"`
 		Deadline  json.RawMessage `json:"deadline,omitempty"`
+		Sector    json.RawMessage `json:"sector,omitempty"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		badBody(w, err)
@@ -131,6 +136,13 @@ func (s *Server) handleProjectDatesCheck(w http.ResponseWriter, r *http.Request)
 	}
 	if in.Deadline != nil {
 		body["deadline"] = in.Deadline
+	}
+	// A sector (project-sectors): a period, or null or "" to clear.
+	if in.Sector != nil {
+		body["sector"] = in.Sector
+		if string(in.Sector) == "null" {
+			body["sector"] = json.RawMessage(`""`)
+		}
 	}
 	if !valuesOK(w, "project", body) {
 		return

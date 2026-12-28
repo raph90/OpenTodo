@@ -5,9 +5,11 @@
 // shared vectors internal/notelinks/testdata/links.vectors.json.
 
 export type LinkKind = 'note' | 'task' | 'project'
+/** What a link can point at (note-links-goals): an item with a note, or a goal, stat, measure or activity. */
+export type TargetKind = LinkKind | 'goal' | 'stat' | 'measure' | 'activity'
 
 export interface NoteLink {
-  kind: LinkKind
+  kind: TargetKind
   id: string
   /** The link text as stored (escapes read). */
   label: string
@@ -16,7 +18,7 @@ export interface NoteLink {
   end: number
 }
 
-const KINDS: readonly LinkKind[] = ['note', 'task', 'project']
+const KINDS: readonly TargetKind[] = ['note', 'task', 'project', 'goal', 'stat', 'measure', 'activity']
 const FENCE = /^ {0,3}(```+|~~~+)/
 const PUNCT = /[!-/:-@[-`{-~]/
 const ID = /[A-Za-z0-9_-]/

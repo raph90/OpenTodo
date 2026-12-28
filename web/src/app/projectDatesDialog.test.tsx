@@ -70,3 +70,24 @@ it("a save still waiting on the server's check, cancelled and Dates… opened ag
   expect(document.querySelector('[data-project-dates-form]')).not.toBeNull()
   await second.unmount()
 })
+
+// project-sectors: Planned for shows while Time sectors is on (or the project has a sector), and saves the period.
+it('plans a project for a period, and hides the choice while Time sectors is off', async () => {
+  const p = await createProject({ name: 'Kitchen' })
+  let r = await render(<ProjectDatesDialog project={(await db.projects.get(p))!} onClose={() => {}} />)
+  expect(document.querySelector('[data-project-sector]')).toBeNull()
+  await r.unmount()
+  await db.userPrefs.put({ id: 'me', time_sectors: 'on' } as never)
+  const closed = vi.fn()
+  r = await render(<ProjectDatesDialog project={(await db.projects.get(p))!} onClose={closed} />)
+  await waitFor(() => !!document.querySelector('[data-project-sector]'), 'picker')
+  const select = document.querySelector<HTMLSelectElement>('[data-project-sector]')!
+  const later = [...select.querySelectorAll('optgroup')][2].querySelector('option')!.value
+  expect(later).toMatch(/^\d{4}-Q\d$/)
+  select.value = later
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+  await click(document.querySelector<HTMLElement>('[data-project-dates-save]')!)
+  await waitFor(() => closed.mock.calls.length > 0, 'saved')
+  expect((await db.projects.get(p))!.sector).toBe(later)
+  await r.unmount()
+})

@@ -29,6 +29,8 @@ export type DropTarget =
 export interface DragState {
   taskId: string
   kind: DragKind
+  /** Alt was held: the drop adds a copy (a task's new time block, task-time-blocks D6). */
+  copy?: boolean
   /** Pointer position, for the floating label. */
   x: number
   y: number
@@ -39,6 +41,7 @@ interface Pending {
   habitDate?: string
   taskId: string
   kind: DragKind
+  copy: boolean
   pointerId: number
   pointerType: string
   startX: number
@@ -64,6 +67,8 @@ export interface StartOptions {
   habitDate?: string
   taskId: string
   kind: DragKind
+  /** Drop a copy instead of moving (task-time-blocks D6). */
+  copy?: boolean
   grabOffset?: number
   blockStart?: number
   blockEnd?: number
@@ -74,7 +79,7 @@ export interface StartOptions {
  * `onDrop` receives the final target; the caller turns it into one `updateTask` call.
  * `scroller` is the scrollable grid container, scrolled when the pointer nears its edge.
  */
-export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; busy?: React.RefObject<() => boolean>; onDrop: (taskId: string, target: DropTarget, habitDate?: string) => void }) {
+export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.RefObject<HTMLElement | null>; busy?: React.RefObject<() => boolean>; onDrop: (taskId: string, target: DropTarget, habitDate?: string, copy?: boolean) => void }) {
   const [drag, setDragState] = useState<DragState | null>(null)
   /** The latest target, read on drop (state updaters must stay free of side effects). */
   const targetRef = useRef<DropTarget | null>(null)
@@ -122,7 +127,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     if (p?.timer) clearTimeout(p.timer)
     const target = targetRef.current
     setDrag(null)
-    if (commit && p?.lifted && target && (p.pointerType === 'mouse' || p.moved)) optsRef.current.onDrop(p.taskId, target, p.habitDate)
+    if (commit && p?.lifted && target && (p.pointerType === 'mouse' || p.moved)) optsRef.current.onDrop(p.taskId, target, p.habitDate, p.copy)
     if (p?.lifted) {
       suppressClick.current = true
       setTimeout(() => (suppressClick.current = false), 0)
@@ -132,7 +137,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
   useEffect(() => {
     function lift(p: Pending, x: number, y: number) {
       p.lifted = true
-      setDrag({ taskId: p.taskId, kind: p.kind, x, y, target: targetAt(x, y, p) })
+      setDrag({ taskId: p.taskId, kind: p.kind, copy: p.copy, x, y, target: targetAt(x, y, p) })
     }
     function onMove(e: PointerEvent) {
       const p = pending.current
@@ -156,7 +161,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
         if (e.clientY < r.top + EDGE) sc.scrollTop -= 12
         else if (e.clientY > r.bottom - EDGE) sc.scrollTop += 12
       }
-      setDrag({ taskId: p.taskId, kind: p.kind, x: e.clientX, y: e.clientY, target: targetAt(e.clientX, e.clientY, p) })
+      setDrag({ taskId: p.taskId, kind: p.kind, copy: p.copy, x: e.clientX, y: e.clientY, target: targetAt(e.clientX, e.clientY, p) })
     }
     function onUp(e: PointerEvent) {
       const p = pending.current
@@ -207,7 +212,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     if (e.button !== 0 || pending.current || (e.pointerType === 'touch' && !e.isPrimary)) return
     if (o.kind !== 'move') e.stopPropagation()
     const p: Pending = {
-      habitDate: o.habitDate, taskId: o.taskId, kind: o.kind, pointerId: e.pointerId, pointerType: e.pointerType, startX: e.clientX, startY: e.clientY,
+      habitDate: o.habitDate, taskId: o.taskId, kind: o.kind, copy: !!o.copy, pointerId: e.pointerId, pointerType: e.pointerType, startX: e.clientX, startY: e.clientY,
       grabOffset: o.grabOffset ?? 0, blockStart: o.blockStart ?? 0, blockEnd: o.blockEnd ?? 0, blockDate: o.blockDate ?? '', lifted: false,
     }
     pending.current = p
@@ -219,7 +224,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
         p.lifted = true
         // The haptic tick follows the user's preference (motion-v2 D6).
         tick()
-        setDrag({ taskId: p.taskId, kind: p.kind, x, y, target: targetAt(x, y, p) })
+        setDrag({ taskId: p.taskId, kind: p.kind, copy: p.copy, x, y, target: targetAt(x, y, p) })
       }, LONG_PRESS_MS)
     }
   }, [targetAt, setDrag])

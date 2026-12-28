@@ -78,8 +78,8 @@ The protocol and the op schema are part of the v1 surface: within 1.x, entities 
 | section | `position`, `created_at` | number |
 | section | `deleted_at` | number or null |
 | section | `archived_at` | number or null: when the section was archived (OpenSpec change `archive-sections`); it and its tasks leave the project's list and board for its "Archived sections" group, the tasks otherwise unchanged |
-| field | `name`, `options` | string: a custom field definition's name and, for a choice field, its options one per line |
-| field | `type` | string: `text`, `number`, `date`, `choice`, `link` or `checkbox`; never changes (custom-fields) |
+| field | `name`, `options` | string: a custom field definition's name and, for a choice or multiple choice field, its options one per line |
+| field | `type` | string: `text`, `number`, `date`, `choice`, `choices`, `link` or `checkbox`; never changes (custom-fields; `choices` is multiple-choice-fields) |
 | field | `project_id` | string (project id, required; never changes) |
 | field | `position`, `created_at` | number |
 | field | `deleted_at` | number or null |
@@ -102,6 +102,8 @@ The protocol and the op schema are part of the v1 surface: within 1.x, entities 
 | view | `pinned` | boolean |
 | view, project_prefs | `card_notes` | boolean: the board's notes preview (OpenSpec change `board-polish`): cards show two lines of their notes as plain text; missing reads as `false` |
 | project_prefs | `sub_projects` | boolean: Include sub-projects (OpenSpec change `project-include-subprojects`): the project's List also shows the open tasks of every sub-project at any depth; missing reads as `false` |
+| project_prefs, label | `completed` | string: `"shown"` or `"hidden"` (OpenSpec change `completed-everywhere`): the page's completed tasks; `""` or unknown is shown in a list and hidden on a project's board. `user_prefs` has `inbox_done`, `upcoming_done`, `anytime_done`, `someday_done`, `assigned_done`, `place_done` and `today_done` for the built-in lists |
+| project_prefs | `completed_in_place` | string: `"on"` keeps shown completed tasks under their parent and in their section; `"off"`, `""` or missing keeps them in the Completed group |
 | view, project_prefs, label | `undated` | string: `"first"` lists tasks without a date first under a date order or grouping (GitHub issue #3264); `""` or missing keeps them last. `user_prefs.inbox_undated` is the Inbox's |
 | view | `subtasks` | string: `"nested"` nests matching subtasks under their matching parent in the list layout; `""` or missing is the flat list |
 | view | `panels` | array of strings (list view IDs or `kind:id` item references) |
@@ -174,6 +176,7 @@ The protocol and the op schema are part of the v1 surface: within 1.x, entities 
 | user_prefs | `routines_seen_at` | number (Unix ms: the server time of the newest routine run the Inbox card "Routines since your last visit" displayed; a client never writes a smaller value than it holds, LWW keeps the later mark; run-log retention reads it) |
 | user_prefs | `routines_hide_successes` | string: `"on"` leaves successful runs out of the Inbox card (failures stay); `""` or unknown reads as off |
 | user_prefs | `sidebar_order` | string: a comma-separated order of the primary sidebar destinations (`inbox`, `today`, `upcoming`, `calendar` and promotable ids); missing ids follow in the default order, unknown ids are ignored and kept |
+| user_prefs | `tab_bar` | string: the phone tab bar's four places, comma-separated (`inbox`, `today`, `upcoming`, `anytime`, `calendar`, `projects`, `notes`, `habits`, `view:<id>`, `project:<id>`); empty is the default bar; an unknown, repeated or unavailable place reads as the first default place the bar lacks, and the row is not rewritten |
 | user_prefs | `focus_presets` | string: up to four comma-separated whole minutes (5-180), the Countdown presets; empty or unreadable reads as `10,20,40`, entries out of range are ignored and the value is kept |
 | user_prefs | `focus_noise` | string: `"off"`, `"white"`, `"pink"` or `"brown"`, background noise during work sessions (empty or unknown reads as off and is kept); the volume is device storage, never synced |
 | user_prefs | `focus_alert` | string: `"short"` or `"long"`, the length of the end-of-session sound while `focus_sound` is `"on"` (empty or unknown reads as short and is kept); a client without it plays the short tone |
@@ -328,7 +331,7 @@ A `section` is a named, ordered container inside one project (OpenSpec change `b
 
 ### Custom fields
 
-A `field` is a typed custom field definition of one project (OpenSpec change `custom-fields`): a name, a type, the options of a choice field, a position. A task holds its values as the family of op fields `fields.<id>`, one per definition id, so each value is its own last-writer-wins register: two devices editing different fields of one task offline both keep their edit, and the same field edited twice resolves by `(ts, device)` for that field alone. `null` clears a value.
+A `field` is a typed custom field definition of one project (OpenSpec change `custom-fields`): a name, a type, the options of a choice field, a position. A task holds its values as the family of op fields `fields.<id>`, one per definition id, so each value is its own last-writer-wins register: two devices editing different fields of one task offline both keep their edit, and the same field edited twice resolves by `(ts, device)` for that field alone. `null` clears a value. A multiple choice (`choices`) value is a string of its chosen options, one per line, so the whole selection is one register: two devices changing it offline end with the newer selection.
 
 - **Scope and roles.** A definition lives in the sharing scope of its project like a section (sharing relabels it, a `project_id` op into another scope is refused with `scope_change`). Editors, admins and the owner may write definitions; viewers are refused with `forbidden`. Values are task fields and follow the task's role rule.
 - **Validation.** The server checks only the shape of a value (`null`, a string within the value limit, a finite number or a boolean) and never looks the definition up: a value and its definition may arrive in any order, and a value whose definition was deleted is still valid. Type conformance, the 30-definition limit per project and unique names (ignoring case) are checked by clients, the REST API and the assistant tools. Two devices creating the same name offline end with two definitions; both are shown and a filter matches either.

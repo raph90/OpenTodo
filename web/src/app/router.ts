@@ -37,6 +37,8 @@ export type Route =
   // Saved locations (task-locations, the `place` entity): /locations, and /location/<id> lists the open tasks linked to one.
   | { view: 'places' }
   | { view: 'place'; id: string }
+  // Nearby (nearby-tasks): /nearby, the open tasks around this device.
+  | { view: 'nearby' }
   // Routines (routines-editor; automation-rules before): /routines, /routines/runs
   // the Runs tab; the editor page (routines-editor-page D1) at /routines/new
   // (/routines#new before) and /routines/<id>, ?run=<run> one run on it; /rules is
@@ -80,7 +82,7 @@ export type Route =
   /** `period`: Statistics opened on a period by address, not remembered (statistics-time-entries D7). */
   | { view: 'stats'; period?: DashboardPeriod }
   // Habits (habits-home D9): the habits screen, while Habits is on.
-  | { view: 'habits'; id?: string; tab?: 'activities'; activity?: string }
+  | { view: 'habits'; id?: string; tab?: 'activities'; activity?: string; partner?: string }
   // Goals (OpenSpec change goals): the goals screen and per-goal page, while Goals is on.
   | { view: 'goals'; id?: string; tab?: 'measures' | 'stats'; entryTab?: GoalsTab; measure?: string; stat?: string }
   // Waiting (method-views): a built-in view, listed on the Views page (fewer-destinations D2).
@@ -106,7 +108,7 @@ export const VIEW_QUICK_ADD: Readonly<Record<Route['view'], boolean>> = {
   inbox: true, today: true, upcoming: true, someday: true, anytime: true,
   day: true, week: true, days: true, month: true, quarter: true, plan: true,
   completed: true, assigned: true, project: true, task: true, label: true, labels: true,
-  places: true, place: true, projects: true, filter: true, views: true, view: true,
+  places: true, place: true, nearby: false, projects: true, filter: true, views: true, view: true,
   triage: false, review: true, waiting: true, focus: false, notes: true,
   rules: false, settings: false, 'theme-editor': false, import: false, help: false,
   invite: false, 'project-invite': false, 'workspace-invite': false, reset: false,
@@ -126,7 +128,7 @@ export function offersQuickAdd(r: Route): boolean {
   // Resurface ends in its own three choices (notes-resurface D4).
   if (r.view === 'notes') return !r.id && !r.day && !r.resurface && !r.journal
   // On the Habits list the button starts a habit (phone-steady-places D1); a habit's page has none.
-  if (r.view === 'habits') return !r.id
+  if (r.view === 'habits') return !r.id && !r.partner
   return VIEW_QUICK_ADD[r.view]
 }
 
@@ -253,6 +255,8 @@ export function parseRoute(pathname: string): Route {
       return { view: 'labels' }
     case 'locations':
       return { view: 'places' }
+    case 'nearby':
+      return { view: 'nearby' }
     case 'rules':
     case 'routines':
     {
@@ -356,6 +360,8 @@ export function parseRoute(pathname: string): Route {
       // /habits/<id>: a habit's own page (habits-polish D3).
       // /habits/activities[/<id>]: the Activities tab and an activity's page (activities D6).
       if (parts[1] === 'activities') return parts[2] && /^[\w-]{1,64}$/.test(parts[2]) ? { view: 'habits', tab: 'activities', activity: parts[2] } : { view: 'habits', tab: 'activities' }
+      // /habits/with/<id>: a habit partner (habit-partners).
+      if (parts[1] === 'with' && parts[2] && /^[\w-]{1,64}$/.test(parts[2])) return { view: 'habits', partner: parts[2] }
       return parts[1] && /^[\w-]{1,64}$/.test(parts[1]) ? { view: 'habits', id: parts[1] } : { view: 'habits' }
     case 'goals':
       // The Measures tab and a measure's page (measures D6).
@@ -423,6 +429,8 @@ export function routePath(r: Route): string {
       return `/location/${r.id}`
     case 'places':
       return '/locations'
+    case 'nearby':
+      return '/nearby'
     case 'rules':
       if (r.describe) return '/routines/describe'
       if (r.starters) return r.starter ? `/routines/starters/${encodeURIComponent(r.starter)}` : '/routines/starters'
@@ -480,7 +488,7 @@ export function routePath(r: Route): string {
     case 'habits':
       if (r.activity) return `/habits/activities/${r.activity}`
       if (r.tab === 'activities') return '/habits/activities'
-      return r.id ? `/habits/${r.id}` : '/habits'
+      return r.partner ? `/habits/with/${r.partner}` : r.id ? `/habits/${r.id}` : '/habits'
     case 'goals':
       if (r.measure) return `/goals/measures/${r.measure}`
       if (r.tab === 'measures') return '/goals/measures'

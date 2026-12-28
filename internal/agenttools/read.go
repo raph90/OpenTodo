@@ -103,9 +103,11 @@ func init() {
 				"query":             map[string]any{"type": "string", "minLength": 1, "description": "Text to look for."},
 				"workspace":         workspaceProp,
 				"include_completed": completedArg,
-				"timezone":          timezoneProp,
-				"limit":             limitProp,
-				"cursor":            cursorProp,
+				"include_descriptions": map[string]any{"type": "boolean", "default": true,
+					"description": "Whether each match carries its description (default true). With false the description is still searched but left out, as in list_tasks; read one with get_task."},
+				"timezone": timezoneProp,
+				"limit":    limitProp,
+				"cursor":   cursorProp,
 			})),
 		read: (*Registry).searchTasks,
 	})
@@ -168,6 +170,7 @@ type projectOut struct {
 	NoNextAction bool    `json:"no_next_action"`
 	StartDate    *string `json:"start_date"`
 	Deadline     *string `json:"deadline"`
+	Sector       *string `json:"sector"`
 	ParentID     *string `json:"parent_id,omitempty"`
 	Shared       bool    `json:"shared"`
 	Role         string  `json:"role,omitempty"`
@@ -207,7 +210,7 @@ func (snap *snapshot) openCounts() map[string]int {
 func (snap *snapshot) renderProject(p opsync.Entity, counts map[string]int) projectOut {
 	id := str(p, "id")
 	out := projectOut{ID: id, Untrusted: projectText{Name: str(p, "name"), Description: str(p, "description")}, Color: str(p, "color"),
-		Archived: p.Bool("archived"), FlowMode: flow.ProjectFlow(str(p, "flow_mode")), Status: statusOf(str(p, "status")), Reusable: p.Bool("reusable"), Aisles: p.Bool("reusable") && p.Bool("aisles"), NoNextAction: p.Bool("no_next_action"), StartDate: strPtr(p, "start_date"), Deadline: strPtr(p, "deadline"), ParentID: strPtr(p, "parent_id"), OpenCount: counts[id], Fields: snap.renderFields(id),
+		Archived: p.Bool("archived"), FlowMode: flow.ProjectFlow(str(p, "flow_mode")), Status: statusOf(str(p, "status")), Reusable: p.Bool("reusable"), Aisles: p.Bool("reusable") && p.Bool("aisles"), NoNextAction: p.Bool("no_next_action"), StartDate: strPtr(p, "start_date"), Sector: strPtr(p, "sector"), Deadline: strPtr(p, "deadline"), ParentID: strPtr(p, "parent_id"), OpenCount: counts[id], Fields: snap.renderFields(id),
 		Encrypted: e2ee.IsCiphertext(rawStr(p, "name")) || e2ee.IsCiphertext(rawStr(p, "description"))}
 	if acc, ok := snap.shared[id]; ok {
 		out.Shared, out.Role = true, acc.Role
@@ -522,7 +525,7 @@ func (r *Registry) queryTasks(snap *snapshot, q taskQuery) (map[string]any, erro
 				continue
 			}
 		case "anytime":
-			if !inbox.Anytime(plannedOf(t)) {
+			if !inbox.Anytime(plannedOf(t)) || snap.heldBack(t, today) {
 				continue
 			}
 		}
@@ -745,10 +748,10 @@ func (r *Registry) getTask(ctx context.Context, c Caller, a args) (map[string]an
 // ---- today_summary ----
 
 // assignedToSomeoneElse is the personal views' rule (personal-views-assignee),
-// the same as the web app's: a task with an assignee other than the user.
+// the same as the web app's: a task assigned only to people other than the
+// user (multiple-assignees: a co-assignee counts as assigned).
 func assignedToSomeoneElse(t opsync.Entity, userID string) bool {
-	aid := str(t, "assignee_id")
-	return aid != "" && aid != userID
+	return opsync.AssignedToOthersOnly(t, userID)
 }
 
 type projectCount struct {
@@ -790,6 +793,10 @@ func (r *Registry) todaySummary(ctx context.Context, userID string, a args) (map
 			continue
 		}
 		date, _ := localDue(d, loc)
+		// An avoidance habit's due date is its first-day anchor, never a task to do or late.
+		if habits.IsAvoid(t) {
+			continue
+		}
 		// A habit is never late (#2948, #3482): a day not kept is missed, and the
 		// habit is today's. A target habit is today's while its period's target is open.
 		if date < today && isTargetHabit(t) {
@@ -880,6 +887,18 @@ func (r *Registry) todaySummary(ctx context.Context, userID string, a args) (map
 }
 
 // plannedOf is the part of a task the Someday and Anytime rules read.
+// heldBack reports a task whose parent, or an open task above it, is not
+// available now (anytime-follows-parent): such a subtask is not in Anytime.
+func (snap *snapshot) heldBack(t opsync.Entity, today string) bool {
+	return inbox.HeldBack(str(t, "parent_id"), today, func(id string) (inbox.Above, bool) {
+		a := snap.task(id)
+		if a == nil {
+			return inbox.Above{}, false
+		}
+		return inbox.Above{Planned: plannedOf(a), ParentID: str(a, "parent_id"), Blocked: snap.blockedNow(a)}, true
+	})
+}
+
 func plannedOf(t opsync.Entity) inbox.Planned {
 	return inbox.Planned{Start: t.String("start"), HasDue: taskDue(t) != nil, HasDeadline: t.String("deadline") != "", Sector: t.String("sector"),
 		Completed: !isOpen(t), Deleted: deleted(t)}

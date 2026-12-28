@@ -48,6 +48,7 @@ func init() {
 				"aisles":             map[string]any{"type": "boolean", "description": "In a reusable list, sort new items into aisle sections (produce, dairy, …) in the app."},
 				"start_date":         projectDateProp("start date"),
 				"deadline":           projectDateProp("deadline"),
+				"sector":             projectSectorProp(),
 				"no_next_action":     map[string]any{"type": "boolean", "description": "true when the project needs no next action (a family list, a reference project): it is never marked stalled or without a next action. Its tasks and health are unchanged."},
 				"description":        projectNoteProp,
 				"append_description": projectAppendProp,
@@ -181,7 +182,7 @@ func (r *Registry) claimIDs(ctx context.Context, c Caller, cs ChangeSet, chosen 
 // ---- update_project ----
 
 func (r *Registry) planUpdateProject(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "name", "color", "icon", "parent_id", "position", "workspace_id", "flow_mode", "status", "reusable", "aisles", "no_next_action", "start_date", "deadline", "description", "append_description"); err != nil {
+	if err := a.only("", "id", "name", "color", "icon", "parent_id", "position", "workspace_id", "flow_mode", "status", "reusable", "aisles", "no_next_action", "start_date", "deadline", "sector", "description", "append_description"); err != nil {
 		return Plan{}, err
 	}
 	if a.present("description") && a.present("append_description") {
@@ -271,7 +272,7 @@ func (r *Registry) planUpdateProject(ctx context.Context, c Caller, a args, over
 		}
 	}
 	if len(patch) == 0 {
-		return Plan{}, argErr("nothing to change: give name, color, icon, parent_id, position, workspace_id, flow_mode, status, reusable, aisles, no_next_action, start_date, deadline, description or append_description")
+		return Plan{}, argErr("nothing to change: give name, color, icon, parent_id, position, workspace_id, flow_mode, status, reusable, aisles, no_next_action, start_date, deadline, sector, description or append_description")
 	}
 	role := snap.role(id)
 	for f := range patch {

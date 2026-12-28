@@ -41,7 +41,7 @@ type linkedFromOut struct {
 const linkDescription = " On an account without end-to-end encryption it also returns links (the notes, tasks and projects its text links to, each with available: false when the caller cannot open it) and linked_from (the notes that link to it); an encrypted account gets neither (the user can run `ot notes links` on their machine)."
 
 // linkHowTo is appended to the descriptions of the tools that write note text.
-const linkHowTo = " Link to a note, task or project with Markdown: [title](?note=<id>), [title](?task=<id>) or [title](?project=<id>); the app shows the item's current title."
+const linkHowTo = " Link to a note, task or project with Markdown: [title](?note=<id>), [title](?task=<id>) or [title](?project=<id>), and to a goal, stat, measure or activity with ?goal=, ?stat=, ?measure= or ?activity=; the app shows the item's current title."
 
 // noteLinks computes links and linked_from of kind:id for a plaintext account.
 func (r *Registry) noteLinks(ctx context.Context, userID, kind, id string) ([]linkOut, []linkedFromOut, error) {
@@ -79,6 +79,19 @@ func (r *Registry) noteLinks(ctx context.Context, userID, kind, id string) ([]li
 		case notelinks.KindNote:
 			if n, ok := notes[l.ID]; ok {
 				o.Available, o.Untrusted.Title = true, n.title
+			}
+		case notelinks.KindActivity:
+			if t := snap.task(l.ID); t != nil && snap.visible(t, true) && t.Bool("habit_activity") {
+				o.Available, o.Untrusted.Title = true, str(t, "title")
+			}
+		case notelinks.KindGoal, notelinks.KindStat, notelinks.KindMeasure:
+			// Personal rows (note-links-goals D4): the caller's own, read by id.
+			e, err := r.sync.Get(ctx, userID, l.Kind, l.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if e != nil && !e.Deleted() {
+				o.Available, o.Untrusted.Title = true, str(e, "title")
 			}
 		}
 		links = append(links, o)

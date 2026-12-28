@@ -162,6 +162,7 @@
                   "already_member",
                   "already_undone",
                   "already_uploaded",
+                  "already_waved",
                   "assistant_busy",
                   "assistant_disabled",
                   "assistant_edits_off",
@@ -216,6 +217,7 @@
                   "form_unavailable",
                   "google_not_configured",
                   "group_exists",
+                  "habit_shared",
                   "host_managed",
                   "idempotency_conflict",
                   "identity_taken",
@@ -262,6 +264,7 @@
                   "newer_schema",
                   "no_calendars",
                   "no_key",
+                  "not_a_habit",
                   "not_a_member",
                   "not_acceptable",
                   "not_an_occurrence",
@@ -271,8 +274,10 @@
                   "not_in_workspace",
                   "not_opted_in",
                   "not_recurring",
+                  "not_webhook",
                   "note_ahead",
                   "note_required",
+                  "nothing_to_do",
                   "oidc_disabled",
                   "oidc_email_unverified",
                   "oidc_failed",
@@ -302,6 +307,7 @@
                   "relay-unreachable",
                   "reset_invalid",
                   "routine_changed",
+                  "routine_off",
                   "run_closed",
                   "scope_change",
                   "self_action",
@@ -356,7 +362,7 @@
         "type": "object"
       },
       "Field": {
-        "description": "field: a custom field definition of one project (OpenSpec change custom-fields, design D1). Like a section it lives in its project's sharing scope and project_id never changes after creation; type is fixed too (the REST API refuses a change). type is text|number|date|choice|link|checkbox, carried as a string so a later type is additive; options holds a choice field's options, one per line. Values live on the task as `fields.\u003cid\u003e`.",
+        "description": "field: a custom field definition of one project (OpenSpec change custom-fields, design D1). Like a section it lives in its project's sharing scope and project_id never changes after creation; type is fixed too (the REST API refuses a change). type is text|number|date|choice|choices|link|checkbox, carried as a string so a later type is additive; options holds a choice or multiple choice field's options, one per line. Values live on the task as `fields.\u003cid\u003e`; a multiple choice value is its chosen options, one per line.",
         "properties": {
           "created_at": {
             "type": "number"
@@ -642,6 +648,10 @@
         "description": "task.labels holds label ids (a convention on the string array, not a format change).",
         "properties": {
           "color": {
+            "type": "string"
+          },
+          "completed": {
+            "description": "Completed tasks at the end of the label's page (completed-everywhere D1): \"shown\" or \"hidden\"; \"\" or an unknown value reads as shown.",
             "type": "string"
           },
           "created_at": {
@@ -1035,6 +1045,13 @@
             "description": "The reusable-list mode (OpenSpec change reusable-lists, design D1): adding an item already in the project reopens it instead of duplicating it, and ticked items always show. aisles sorts new items into aisle sections and reads as false while reusable is false. Flags, not user text, so not content; additive.",
             "type": "boolean"
           },
+          "sector": {
+            "description": "Optional time sector (project-sectors D1): the week, month or quarter the project is planned for, as a task's. Kept beside the dates (D2); the rule spans an undated project by it. Not content; additive.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "start_date": {
             "description": "Optional start date and deadline (project-dates D1): floating dates. A sub-project's dates sit inside its parent's; REST and the app refuse an edit that breaks it, sync keeps what arrives and the roadmap flags it. Not content; additive.",
             "format": "date",
@@ -1339,6 +1356,13 @@
             },
             "type": "array"
           },
+          "co_assignees": {
+            "description": "The other people assigned besides assignee_id (OpenSpec change multiple-assignees, design D1): plaintext member ids written as one whole list, checked against membership at receipt like the assignee. The task's people are the union; an older client that knows only assignee_id leaves it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "completed_at": {
             "type": [
               "number",
@@ -1351,6 +1375,10 @@
               "string",
               "null"
             ]
+          },
+          "cover": {
+            "description": "The task's cover on a board with covers on (OpenSpec change board-covers, design D2): \"\" for its first image attachment, an attachment id, or \"none\". An id that names no image of the task reads as \"\". Not user text, so not content; additive.",
+            "type": "string"
           },
           "created_at": {
             "type": "number"
@@ -1414,6 +1442,21 @@
           "evening": {
             "type": "boolean"
           },
+          "event_at": {
+            "description": "A calendar event's start as wall time, YYYY-MM-DD or YYYY-MM-DDTHH:MM, or null.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_link": {
+            "description": "The calendar event the task follows (OpenSpec change event-linked-tasks, design D1, D2): the event's opaque link id served with each cached event, and the event's start as wall time (\"YYYY-MM-DD\" or \"YYYY-MM-DDTHH:MM\") when the task's dates were last aligned with it. The server moves the task when the event moves (internal/eventlink). Not content; additive.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "failed": {
             "description": "failed marks a skipped record as failed (fork: habit-failed D1): it counts against the habit, and a client that does not know it reads the day as skipped, never done.",
             "type": "boolean"
@@ -1459,6 +1502,10 @@
           "habit_measure": {
             "description": "habit-measure D1: a measured habit records one number a day (pages, km) as habit_value on that day's occurrence record, in habit_unit. Neither is content, like habit_amount and a tally's count.",
             "type": "boolean"
+          },
+          "habit_mode": {
+            "description": "Avoidance habits (habit-avoidance D1): habit_mode is \"\" (build, default) or \"avoid\"; slipped marks an occurrence record logged as a slip. Not content; additive.",
+            "type": "string"
           },
           "habit_one_off": {
             "description": "fork change activity-one-off: an activity logged once, with its own effects, that no list, picker or search offers again. Not content.",
@@ -1651,6 +1698,9 @@
           "skipped": {
             "type": "boolean"
           },
+          "slipped": {
+            "type": "boolean"
+          },
           "span": {
             "description": "Draw the task as a span from its start date to its do-on date (OpenSpec change multi-day-tasks, design D1). Only drawing changes: start keeps deferring and due stays the do-on date, and a flag without a valid range (a date start before due.date) draws as a plain task. Not content; additive.",
             "type": "boolean"
@@ -1682,6 +1732,14 @@
               "null"
             ]
           },
+          "time_blocks": {
+            "description": "The task's time blocks besides the one at its due time and estimate (OpenSpec change task-time-blocks, design D1): [{date, time, minutes}], one whole-list register. Clients keep the latest block as the due (D2); readers draw the due block and every entry. Not content; additive.",
+            "items": {
+              "$ref": "#/components/schemas/TimeBlock"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "tiny": {
             "description": "An occurrence record logged as the habit's tiny version (habits-home D5): set in the completion batch, never copied from the series; a full completion writes false. Not content; additive.",
             "type": "boolean"
@@ -1706,6 +1764,34 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "TimeBlock": {
+        "additionalProperties": false,
+        "description": "One time block of a task.",
+        "properties": {
+          "date": {
+            "description": "YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "minutes": {
+            "description": "The length in minutes.",
+            "maximum": 1440,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "time": {
+            "description": "The start, HH:MM.",
+            "pattern": "^\\d{2}:\\d{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "time",
+          "minutes"
         ],
         "type": "object"
       },
@@ -8451,6 +8537,7 @@
                       },
                       "free": false,
                       "id": "00000000-0000-4000-8000-000000000001",
+                      "link": "example",
                       "location": "example",
                       "rev": "example",
                       "start": {
@@ -8563,6 +8650,9 @@
                           "id": {
                             "type": "string"
                           },
+                          "link": {
+                            "type": "string"
+                          },
                           "location": {
                             "type": "string"
                           },
@@ -8607,6 +8697,7 @@
                           "end",
                           "free",
                           "id",
+                          "link",
                           "location",
                           "start",
                           "subscriptionId",
@@ -11135,6 +11226,7 @@
                     },
                     "free": false,
                     "id": "00000000-0000-4000-8000-000000000001",
+                    "link": "example",
                     "location": "example",
                     "rev": "example",
                     "start": {
@@ -11222,6 +11314,9 @@
                         "id": {
                           "type": "string"
                         },
+                        "link": {
+                          "type": "string"
+                        },
                         "location": {
                           "type": "string"
                         },
@@ -11266,6 +11361,7 @@
                         "end",
                         "free",
                         "id",
+                        "link",
                         "location",
                         "start",
                         "subscriptionId",
@@ -11484,6 +11580,7 @@
                     },
                     "free": false,
                     "id": "00000000-0000-4000-8000-000000000001",
+                    "link": "example",
                     "location": "example",
                     "rev": "example",
                     "start": {
@@ -11572,6 +11669,9 @@
                         "id": {
                           "type": "string"
                         },
+                        "link": {
+                          "type": "string"
+                        },
                         "location": {
                           "type": "string"
                         },
@@ -11616,6 +11716,7 @@
                         "end",
                         "free",
                         "id",
+                        "link",
                         "location",
                         "start",
                         "subscriptionId",
@@ -11700,6 +11801,7 @@
                     },
                     "free": false,
                     "id": "00000000-0000-4000-8000-000000000001",
+                    "link": "example",
                     "location": "example",
                     "rev": "example",
                     "start": {
@@ -11788,6 +11890,9 @@
                         "id": {
                           "type": "string"
                         },
+                        "link": {
+                          "type": "string"
+                        },
                         "location": {
                           "type": "string"
                         },
@@ -11832,6 +11937,7 @@
                         "end",
                         "free",
                         "id",
+                        "link",
                         "location",
                         "start",
                         "subscriptionId",
@@ -16636,6 +16742,1621 @@
         "x-opentodo-policy": "signed-in"
       }
     },
+    "/api/v1/habit-partners": {
+      "get": {
+        "description": "your invitations and partners with what each shares: `{partners: […]}`\n\nNeeds a session; tokens are refused.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "getHabitPartners",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "partners": [
+                    {
+                      "cheers": [
+                        {
+                          "created_at": 1794906000000,
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "kind": "example",
+                          "mine": false,
+                          "open": false,
+                          "opened_at": 1794906000000,
+                          "opens_in": 1,
+                          "text": "example",
+                          "thanked": false
+                        }
+                      ],
+                      "days_together": 1,
+                      "expires_at": 1794906000000,
+                      "habit": {
+                        "amount": 1,
+                        "color": "#3b82f6",
+                        "days": [
+                          {
+                            "date": "2026-11-20",
+                            "state": "example"
+                          }
+                        ],
+                        "kept_days": 1,
+                        "period": "example",
+                        "rule": "example",
+                        "streak": 1,
+                        "target": 1,
+                        "title": "Buy paint for the fence",
+                        "today": "example",
+                        "today_state": "example",
+                        "unit": "example"
+                      },
+                      "habit_id": "00000000-0000-4000-8000-000000000001",
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "invited": {
+                        "color": "#3b82f6",
+                        "period": "example",
+                        "rule": "example",
+                        "target": 1,
+                        "title": "Buy paint for the fence"
+                      },
+                      "mode": "example",
+                      "person": {
+                        "avatar_version": 1,
+                        "email": "ada@example.com",
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "name": "Ada"
+                      },
+                      "status": "example",
+                      "waved_today": false
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "partners": {
+                      "items": {
+                        "properties": {
+                          "cheers": {
+                            "items": {
+                              "properties": {
+                                "created_at": {
+                                  "type": "number"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "mine": {
+                                  "type": "boolean"
+                                },
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "opened_at": {
+                                  "type": "number"
+                                },
+                                "opens_in": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "thanked": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "created_at",
+                                "id",
+                                "kind",
+                                "mine",
+                                "open",
+                                "opens_in",
+                                "text",
+                                "thanked"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "days_together": {
+                            "type": "number"
+                          },
+                          "expires_at": {
+                            "type": "number"
+                          },
+                          "habit": {
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "color": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "items": {
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "state"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "kept_days": {
+                                "type": "number"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "streak": {
+                                "type": "number"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "today": {
+                                "type": "string"
+                              },
+                              "today_state": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "days",
+                              "kept_days",
+                              "rule",
+                              "streak",
+                              "title",
+                              "today",
+                              "today_state"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "habit_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "invited": {
+                            "properties": {
+                              "color": {
+                                "type": "string"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "rule",
+                              "title"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "properties": {
+                              "avatar_version": {
+                                "type": "number"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "waved_today": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "cheers",
+                          "days_together",
+                          "habit",
+                          "habit_id",
+                          "id",
+                          "invited",
+                          "mode",
+                          "person",
+                          "status",
+                          "waved_today"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "partners"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List habit partners",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in.session-only"
+      }
+    },
+    "/api/v1/habit-partners/{id}": {
+      "delete": {
+        "description": "decline, withdraw or stop, either person → 200 `{partners: […]}`\n\nNeeds a session; tokens are refused.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "deleteHabitPartnersById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "partners": [
+                    {
+                      "cheers": [
+                        {
+                          "created_at": 1794906000000,
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "kind": "example",
+                          "mine": false,
+                          "open": false,
+                          "opened_at": 1794906000000,
+                          "opens_in": 1,
+                          "text": "example",
+                          "thanked": false
+                        }
+                      ],
+                      "days_together": 1,
+                      "expires_at": 1794906000000,
+                      "habit": {
+                        "amount": 1,
+                        "color": "#3b82f6",
+                        "days": [
+                          {
+                            "date": "2026-11-20",
+                            "state": "example"
+                          }
+                        ],
+                        "kept_days": 1,
+                        "period": "example",
+                        "rule": "example",
+                        "streak": 1,
+                        "target": 1,
+                        "title": "Buy paint for the fence",
+                        "today": "example",
+                        "today_state": "example",
+                        "unit": "example"
+                      },
+                      "habit_id": "00000000-0000-4000-8000-000000000001",
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "invited": {
+                        "color": "#3b82f6",
+                        "period": "example",
+                        "rule": "example",
+                        "target": 1,
+                        "title": "Buy paint for the fence"
+                      },
+                      "mode": "example",
+                      "person": {
+                        "avatar_version": 1,
+                        "email": "ada@example.com",
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "name": "Ada"
+                      },
+                      "status": "example",
+                      "waved_today": false
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "partners": {
+                      "items": {
+                        "properties": {
+                          "cheers": {
+                            "items": {
+                              "properties": {
+                                "created_at": {
+                                  "type": "number"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "mine": {
+                                  "type": "boolean"
+                                },
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "opened_at": {
+                                  "type": "number"
+                                },
+                                "opens_in": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "thanked": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "created_at",
+                                "id",
+                                "kind",
+                                "mine",
+                                "open",
+                                "opens_in",
+                                "text",
+                                "thanked"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "days_together": {
+                            "type": "number"
+                          },
+                          "expires_at": {
+                            "type": "number"
+                          },
+                          "habit": {
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "color": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "items": {
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "state"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "kept_days": {
+                                "type": "number"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "streak": {
+                                "type": "number"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "today": {
+                                "type": "string"
+                              },
+                              "today_state": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "days",
+                              "kept_days",
+                              "rule",
+                              "streak",
+                              "title",
+                              "today",
+                              "today_state"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "habit_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "invited": {
+                            "properties": {
+                              "color": {
+                                "type": "string"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "rule",
+                              "title"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "properties": {
+                              "avatar_version": {
+                                "type": "number"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "waved_today": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "cheers",
+                          "days_together",
+                          "habit",
+                          "habit_id",
+                          "id",
+                          "invited",
+                          "mode",
+                          "person",
+                          "status",
+                          "waved_today"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "partners"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Delete a habit partner",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in.session-only"
+      }
+    },
+    "/api/v1/habit-partners/{id}/accept": {
+      "post": {
+        "description": "accept an invitation, `{habit_id?}` for `together` → 200 `{partners: […]}`; 410 `invitation_stale` when the habit is gone\n\nNeeds a session; tokens are refused.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postHabitPartnersByIdAccept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "habit_id": "00000000-0000-4000-8000-000000000001"
+              },
+              "schema": {
+                "properties": {
+                  "habit_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "habit_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "partners": [
+                    {
+                      "cheers": [
+                        {
+                          "created_at": 1794906000000,
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "kind": "example",
+                          "mine": false,
+                          "open": false,
+                          "opened_at": 1794906000000,
+                          "opens_in": 1,
+                          "text": "example",
+                          "thanked": false
+                        }
+                      ],
+                      "days_together": 1,
+                      "expires_at": 1794906000000,
+                      "habit": {
+                        "amount": 1,
+                        "color": "#3b82f6",
+                        "days": [
+                          {
+                            "date": "2026-11-20",
+                            "state": "example"
+                          }
+                        ],
+                        "kept_days": 1,
+                        "period": "example",
+                        "rule": "example",
+                        "streak": 1,
+                        "target": 1,
+                        "title": "Buy paint for the fence",
+                        "today": "example",
+                        "today_state": "example",
+                        "unit": "example"
+                      },
+                      "habit_id": "00000000-0000-4000-8000-000000000001",
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "invited": {
+                        "color": "#3b82f6",
+                        "period": "example",
+                        "rule": "example",
+                        "target": 1,
+                        "title": "Buy paint for the fence"
+                      },
+                      "mode": "example",
+                      "person": {
+                        "avatar_version": 1,
+                        "email": "ada@example.com",
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "name": "Ada"
+                      },
+                      "status": "example",
+                      "waved_today": false
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "partners": {
+                      "items": {
+                        "properties": {
+                          "cheers": {
+                            "items": {
+                              "properties": {
+                                "created_at": {
+                                  "type": "number"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "mine": {
+                                  "type": "boolean"
+                                },
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "opened_at": {
+                                  "type": "number"
+                                },
+                                "opens_in": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "thanked": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "created_at",
+                                "id",
+                                "kind",
+                                "mine",
+                                "open",
+                                "opens_in",
+                                "text",
+                                "thanked"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "days_together": {
+                            "type": "number"
+                          },
+                          "expires_at": {
+                            "type": "number"
+                          },
+                          "habit": {
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "color": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "items": {
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "state"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "kept_days": {
+                                "type": "number"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "streak": {
+                                "type": "number"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "today": {
+                                "type": "string"
+                              },
+                              "today_state": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "days",
+                              "kept_days",
+                              "rule",
+                              "streak",
+                              "title",
+                              "today",
+                              "today_state"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "habit_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "invited": {
+                            "properties": {
+                              "color": {
+                                "type": "string"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "rule",
+                              "title"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "properties": {
+                              "avatar_version": {
+                                "type": "number"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "waved_today": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "cheers",
+                          "days_together",
+                          "habit",
+                          "habit_id",
+                          "id",
+                          "invited",
+                          "mode",
+                          "person",
+                          "status",
+                          "waved_today"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "partners"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Habit partner accept",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in.session-only"
+      }
+    },
+    "/api/v1/habit-partners/{id}/cheers": {
+      "post": {
+        "description": "`{kind, text?, after_days?}` sends a `cheer`, a `wave` or a `sealed` note → 201 `{partners: […]}`; 409 `nothing_to_do`, `already_waved`\n\nNeeds a session; tokens are refused.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postHabitPartnersByIdCheers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "after_days": 1,
+                "kind": "example",
+                "text": "example"
+              },
+              "schema": {
+                "properties": {
+                  "after_days": {
+                    "type": "number"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "after_days",
+                  "kind",
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "partners": [
+                    {
+                      "cheers": [
+                        {
+                          "created_at": 1794906000000,
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "kind": "example",
+                          "mine": false,
+                          "open": false,
+                          "opened_at": 1794906000000,
+                          "opens_in": 1,
+                          "text": "example",
+                          "thanked": false
+                        }
+                      ],
+                      "days_together": 1,
+                      "expires_at": 1794906000000,
+                      "habit": {
+                        "amount": 1,
+                        "color": "#3b82f6",
+                        "days": [
+                          {
+                            "date": "2026-11-20",
+                            "state": "example"
+                          }
+                        ],
+                        "kept_days": 1,
+                        "period": "example",
+                        "rule": "example",
+                        "streak": 1,
+                        "target": 1,
+                        "title": "Buy paint for the fence",
+                        "today": "example",
+                        "today_state": "example",
+                        "unit": "example"
+                      },
+                      "habit_id": "00000000-0000-4000-8000-000000000001",
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "invited": {
+                        "color": "#3b82f6",
+                        "period": "example",
+                        "rule": "example",
+                        "target": 1,
+                        "title": "Buy paint for the fence"
+                      },
+                      "mode": "example",
+                      "person": {
+                        "avatar_version": 1,
+                        "email": "ada@example.com",
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "name": "Ada"
+                      },
+                      "status": "example",
+                      "waved_today": false
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "partners": {
+                      "items": {
+                        "properties": {
+                          "cheers": {
+                            "items": {
+                              "properties": {
+                                "created_at": {
+                                  "type": "number"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "mine": {
+                                  "type": "boolean"
+                                },
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "opened_at": {
+                                  "type": "number"
+                                },
+                                "opens_in": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "thanked": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "created_at",
+                                "id",
+                                "kind",
+                                "mine",
+                                "open",
+                                "opens_in",
+                                "text",
+                                "thanked"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "days_together": {
+                            "type": "number"
+                          },
+                          "expires_at": {
+                            "type": "number"
+                          },
+                          "habit": {
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "color": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "items": {
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "state"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "kept_days": {
+                                "type": "number"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "streak": {
+                                "type": "number"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "today": {
+                                "type": "string"
+                              },
+                              "today_state": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "days",
+                              "kept_days",
+                              "rule",
+                              "streak",
+                              "title",
+                              "today",
+                              "today_state"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "habit_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "invited": {
+                            "properties": {
+                              "color": {
+                                "type": "string"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "rule",
+                              "title"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "properties": {
+                              "avatar_version": {
+                                "type": "number"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "waved_today": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "cheers",
+                          "days_together",
+                          "habit",
+                          "habit_id",
+                          "id",
+                          "invited",
+                          "mode",
+                          "person",
+                          "status",
+                          "waved_today"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "partners"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create a habit partner cheer",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in.session-only"
+      }
+    },
+    "/api/v1/habit-partners/{id}/cheers/{cheerId}/thanks": {
+      "post": {
+        "description": "thank for a message you received → 200 `{partners: […]}`\n\nNeeds a session; tokens are refused.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postHabitPartnersByIdCheersByCheerIdThanks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cheerId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "partners": [
+                    {
+                      "cheers": [
+                        {
+                          "created_at": 1794906000000,
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "kind": "example",
+                          "mine": false,
+                          "open": false,
+                          "opened_at": 1794906000000,
+                          "opens_in": 1,
+                          "text": "example",
+                          "thanked": false
+                        }
+                      ],
+                      "days_together": 1,
+                      "expires_at": 1794906000000,
+                      "habit": {
+                        "amount": 1,
+                        "color": "#3b82f6",
+                        "days": [
+                          {
+                            "date": "2026-11-20",
+                            "state": "example"
+                          }
+                        ],
+                        "kept_days": 1,
+                        "period": "example",
+                        "rule": "example",
+                        "streak": 1,
+                        "target": 1,
+                        "title": "Buy paint for the fence",
+                        "today": "example",
+                        "today_state": "example",
+                        "unit": "example"
+                      },
+                      "habit_id": "00000000-0000-4000-8000-000000000001",
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "invited": {
+                        "color": "#3b82f6",
+                        "period": "example",
+                        "rule": "example",
+                        "target": 1,
+                        "title": "Buy paint for the fence"
+                      },
+                      "mode": "example",
+                      "person": {
+                        "avatar_version": 1,
+                        "email": "ada@example.com",
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "name": "Ada"
+                      },
+                      "status": "example",
+                      "waved_today": false
+                    }
+                  ]
+                },
+                "schema": {
+                  "properties": {
+                    "partners": {
+                      "items": {
+                        "properties": {
+                          "cheers": {
+                            "items": {
+                              "properties": {
+                                "created_at": {
+                                  "type": "number"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "mine": {
+                                  "type": "boolean"
+                                },
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "opened_at": {
+                                  "type": "number"
+                                },
+                                "opens_in": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "thanked": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "created_at",
+                                "id",
+                                "kind",
+                                "mine",
+                                "open",
+                                "opens_in",
+                                "text",
+                                "thanked"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "days_together": {
+                            "type": "number"
+                          },
+                          "expires_at": {
+                            "type": "number"
+                          },
+                          "habit": {
+                            "properties": {
+                              "amount": {
+                                "type": "number"
+                              },
+                              "color": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "items": {
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "state": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "state"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "kept_days": {
+                                "type": "number"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "streak": {
+                                "type": "number"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "today": {
+                                "type": "string"
+                              },
+                              "today_state": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "days",
+                              "kept_days",
+                              "rule",
+                              "streak",
+                              "title",
+                              "today",
+                              "today_state"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "habit_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "invited": {
+                            "properties": {
+                              "color": {
+                                "type": "string"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "color",
+                              "rule",
+                              "title"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "properties": {
+                              "avatar_version": {
+                                "type": "number"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "waved_today": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "cheers",
+                          "days_together",
+                          "habit",
+                          "habit_id",
+                          "id",
+                          "invited",
+                          "mode",
+                          "person",
+                          "status",
+                          "waved_today"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "partners"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create a habit partner cheer thank",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in.session-only"
+      }
+    },
     "/api/v1/habits": {
       "get": {
         "description": "your open habits with their numbers (`list_habits`' shape); `graduated=true`, `timezone`; see [Habits](https://open-todo.app/docs/api/#habits)",
@@ -16805,6 +18526,90 @@
         "x-opentodo-policy": "signed-in"
       }
     },
+    "/api/v1/habits/{id}/partners": {
+      "post": {
+        "description": "`{email, mode}` invites a partner to your habit, `mode` `watch` or `together` → 202 `{pending: true}` whether or not the address has an account; 409 `habit_shared`, `encryption_enabled`, `limit_reached`, `already_member`; see [Habit partners](https://open-todo.app/docs/api/#habit-partners)\n\nNeeds a session; tokens are refused.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postHabitsByIdPartners",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "email": "ada@example.com",
+                "mode": "example"
+              },
+              "schema": {
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "pending": false
+                },
+                "schema": {
+                  "properties": {
+                    "pending": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "pending"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create a habit partner",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in.session-only"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "description": "The same answer as `/healthz`, under the API path, for reverse proxies and platforms that answer `/healthz` themselves (Pomerium, Google Cloud Run). The mobile apps check a server here first, then at `/healthz`\n\nNo authentication.",
@@ -16857,6 +18662,62 @@
         "summary": "Get health",
         "tags": [
           "Health and authentication"
+        ],
+        "x-opentodo-policy": "public"
+      }
+    },
+    "/api/v1/hooks/{secret}": {
+      "post": {
+        "description": "runs the routine now as the person who made the address, source `webhook` → `200 {run_id, outcome}`. The body is not read; `Idempotency-Key` (at most 64 characters) answers a repeated call with the first run. `404 not_found` for an unknown address, a deleted routine or one whose trigger is no longer `webhook`, `409 routine_off`, `409 paused`, `409 automations_off`, `429 rate_limited` past 60 calls an hour, or 10 wrong addresses a minute from one IP address\n\nNo authentication.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#routines"
+        },
+        "operationId": "postHooksBySecret",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "secret",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "outcome": "example",
+                  "run_id": "00000000-0000-4000-8000-000000000001"
+                },
+                "schema": {
+                  "properties": {
+                    "outcome": {
+                      "type": "string"
+                    },
+                    "run_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "outcome",
+                    "run_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "Hook",
+        "tags": [
+          "Routines"
         ],
         "x-opentodo-policy": "public"
       }
@@ -19137,7 +20998,7 @@
     },
     "/api/v1/issues/connections": {
       "get": {
-        "description": "`{connections: [...]}`: `id`, `provider` (`github`, `gitlab`, `gitea`, `jira`, `linear`, `trello`, `redmine`, `openproject`, `deck`, `azure`, `clickup`), `host`, `name`, `project_id` (null for the Inbox), `filter` (`{scope: \"assigned\"|\"repositories\", repositories, labels}`), `map_labels`, `enabled`, `interval_minutes`, `state` (`off`, `pending`, `ok`, `failed`, `stopped`), `next_poll_at`, `last_poll_at`, `last_success_at`, `last_error`, `last_error_at`, `stopped_reason`, `account_login`, `can_read_issues`, `last_run` (`{created, completed, reopened, renamed, unlinked, partial}`), `task_count`, `token_set`. Never the token.",
+        "description": "`{connections: [...]}`: `id`, `provider` (`github`, `gitlab`, `gitea`, `jira`, `linear`, `trello`, `redmine`, `openproject`, `deck`, `azure`, `clickup`), `host`, `name`, `project_id` (null for the Inbox), `filter` (`{scope: \"assigned\"|\"repositories\"|\"all\", repositories, labels}`; `all` takes every issue of the listed repositories, whoever it is assigned to, on `github`, `gitlab` and `gitea` only), `map_labels`, `enabled`, `interval_minutes`, `state` (`off`, `pending`, `ok`, `failed`, `stopped`), `next_poll_at`, `last_poll_at`, `last_success_at`, `last_error`, `last_error_at`, `stopped_reason`, `account_login`, `can_read_issues`, `last_run` (`{created, completed, reopened, renamed, unlinked, partial}`), `task_count`, `token_set`. Never the token.",
         "externalDocs": {
           "url": "https://open-todo.app/docs/api/#issue-connections"
         },
@@ -20794,6 +22655,9 @@
                   "color": {
                     "type": "string"
                   },
+                  "completed": {
+                    "type": "string"
+                  },
                   "created_at": {
                     "type": "number"
                   },
@@ -20994,6 +22858,9 @@
               "schema": {
                 "properties": {
                   "color": {
+                    "type": "string"
+                  },
+                  "completed": {
                     "type": "string"
                   },
                   "created_at": {
@@ -30566,6 +32433,7 @@
                     }
                   ],
                   "body_version": "1794906000136:server:0a1b2c3d",
+                  "co_assignees": [],
                   "created_at": 1794906000135,
                   "created_by": "00000000-0000-4000-8000-000000000001",
                   "description": "- fence\n- beds",
@@ -33519,7 +35387,7 @@
         "x-opentodo-policy": "signed-in"
       },
       "post": {
-        "description": "`name`, `color`, `parent_id`, `icon`, `flow_mode`, `start_date`, `deadline` (`archived: false` is accepted)",
+        "description": "`name`, `color`, `parent_id`, `icon`, `flow_mode`, `start_date`, `deadline`, `sector` (`archived: false` is accepted)",
         "externalDocs": {
           "url": "https://open-todo.app/docs/api/#agent-tokens"
         },
@@ -33598,6 +35466,13 @@
                   },
                   "reusable": {
                     "type": "boolean"
+                  },
+                  "sector": {
+                    "description": "A time sector: a week (2026-W45), a month (2026-11) or a quarter (2026-Q4); null for none (a write also takes \"\").",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "start_date": {
                     "description": "A calendar date, YYYY-MM-DD.",
@@ -33861,6 +35736,13 @@
                   },
                   "reusable": {
                     "type": "boolean"
+                  },
+                  "sector": {
+                    "description": "A time sector: a week (2026-W45), a month (2026-11) or a quarter (2026-Q4); null for none (a write also takes \"\").",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "start_date": {
                     "description": "A calendar date, YYYY-MM-DD.",
@@ -34251,6 +36133,7 @@
             "application/json": {
               "example": {
                 "deadline": "2026-11-20",
+                "sector": "example",
                 "start_date": "2026-11-20"
               },
               "schema": {
@@ -34262,6 +36145,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "sector": {
+                    "type": "string"
                   },
                   "start_date": {
                     "description": "A calendar date, YYYY-MM-DD.",
@@ -40837,6 +42723,190 @@
           "Routines"
         ],
         "x-opentodo-policy": "signed-in"
+      }
+    },
+    "/api/v1/rules/{id}/hook": {
+      "delete": {
+        "description": "→ `204`: removes the address; recorded as `routine_hook.removed`\n\nRefuses read and agent tokens. Needs a recently confirmed session or second factor.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#routines"
+        },
+        "operationId": "deleteRulesByIdHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete rule hook",
+        "tags": [
+          "Routines"
+        ],
+        "x-opentodo-policy": "signed-in.full-tokens.recent"
+      },
+      "get": {
+        "description": "`{hook: {created_at, last_used_at} | null}`: the address of a routine triggered by `webhook` ([its address](https://open-todo.app/docs/api/#a-routines-address))\n\nRefuses read and agent tokens.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#routines"
+        },
+        "operationId": "getRulesByIdHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "hook": {
+                    "created_at": 1794906000000,
+                    "last_used_at": 1794906000000
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "hook": {
+                      "properties": {
+                        "created_at": {
+                          "type": "number"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "created_at",
+                        "last_used_at"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "hook"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get rule hook",
+        "tags": [
+          "Routines"
+        ],
+        "x-opentodo-policy": "signed-in.full-tokens"
+      },
+      "post": {
+        "description": "→ `201 {hook, url}`: makes or replaces the routine's address, the only time `url` is shown; the old address stops at once. `400 not_webhook` when the trigger is not `webhook`; recorded as `routine_hook.created` or `routine_hook.rotated`\n\nRefuses read and agent tokens. Needs a recently confirmed session or second factor.",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#routines"
+        },
+        "operationId": "postRulesByIdHook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "hook": {
+                    "created_at": 1794906000000,
+                    "last_used_at": 1794906000000
+                  },
+                  "url": "https://todo.example.com/"
+                },
+                "schema": {
+                  "properties": {
+                    "hook": {
+                      "properties": {
+                        "created_at": {
+                          "type": "number"
+                        },
+                        "last_used_at": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "created_at",
+                        "last_used_at"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "hook",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Rule hook",
+        "tags": [
+          "Routines"
+        ],
+        "x-opentodo-policy": "signed-in.full-tokens.recent"
       }
     },
     "/api/v1/rules/{id}/run": {
@@ -50193,11 +52263,29 @@
     },
     "/api/v1/tasks": {
       "get": {
-        "description": "`{tasks:[…]}` (yours and those of projects shared with you); `?include_deleted=true` to include tombstones; `?completed_after=…\u0026completed_before=…` for [tasks completed in a range](https://open-todo.app/docs/api/#tasks-completed-in-a-range)",
+        "description": "optional `workspace_id` and `include_state=true` (see [Task queries](https://open-todo.app/docs/api/#task-queries)). `{tasks:[…]}` (yours and those of projects shared with you); `?include_deleted=true` to include tombstones; `?completed_after=…\u0026completed_before=…` for [tasks completed in a range](https://open-todo.app/docs/api/#tasks-completed-in-a-range)",
         "externalDocs": {
           "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
         },
         "operationId": "getTasks",
+        "parameters": [
+          {
+            "description": "Select the effective workspace, including inherited tasks.",
+            "in": "query",
+            "name": "workspace_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Include task_state keyed by task ID.",
+            "in": "query",
+            "name": "include_state",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -50207,6 +52295,7 @@
                     {
                       "appends": [],
                       "body_version": "1794906000034:server:0a1b2c3d",
+                      "co_assignees": [],
                       "created_at": 1794906000033,
                       "created_by": "00000000-0000-4000-8000-000000000001",
                       "description": "Two litres, dark green.",
@@ -50234,6 +52323,36 @@
                 },
                 "schema": {
                   "properties": {
+                    "task_state": {
+                      "additionalProperties": {
+                        "properties": {
+                          "available": {
+                            "type": "boolean"
+                          },
+                          "blocked": {
+                            "type": "boolean"
+                          },
+                          "blocks": {
+                            "type": "integer"
+                          },
+                          "waiting_in_sequence": {
+                            "type": "boolean"
+                          },
+                          "workspace_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "workspace_id",
+                          "available",
+                          "blocked",
+                          "blocks",
+                          "waiting_in_sequence"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "object"
+                    },
                     "tasks": {
                       "items": {
                         "allOf": [
@@ -50337,6 +52456,13 @@
                     },
                     "type": "array"
                   },
+                  "co_assignees": {
+                    "description": "A list of ids.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "completed_at": {
                     "type": [
                       "number",
@@ -50348,6 +52474,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "cover": {
+                    "type": "string"
                   },
                   "created_at": {
                     "type": "number"
@@ -50409,6 +52538,20 @@
                   "evening": {
                     "type": "boolean"
                   },
+                  "event_at": {
+                    "description": "A calendar event's start as wall time, YYYY-MM-DD or YYYY-MM-DDTHH:MM, or null.",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "event_link": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "failed": {
                     "type": "boolean"
                   },
@@ -50444,6 +52587,9 @@
                   },
                   "habit_measure": {
                     "type": "boolean"
+                  },
+                  "habit_mode": {
+                    "type": "string"
                   },
                   "habit_one_off": {
                     "type": "boolean"
@@ -50620,6 +52766,9 @@
                   "skipped": {
                     "type": "boolean"
                   },
+                  "slipped": {
+                    "type": "boolean"
+                  },
                   "span": {
                     "type": "boolean"
                   },
@@ -50648,6 +52797,14 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "time_blocks": {
+                    "description": "A task's time blocks besides the one at its due time and estimate (docs/api.md \"Task fields\"); [] for none.",
+                    "items": {
+                      "$ref": "#/components/schemas/TimeBlock"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
                   },
                   "tiny": {
                     "type": "boolean"
@@ -50681,6 +52838,7 @@
                 "example": {
                   "appends": [],
                   "body_version": "1794906000034:server:0a1b2c3d",
+                  "co_assignees": [],
                   "created_at": 1794906000033,
                   "created_by": "00000000-0000-4000-8000-000000000001",
                   "description": "Two litres, dark green.",
@@ -50754,6 +52912,112 @@
         "x-opentodo-policy": "signed-in"
       }
     },
+    "/api/v1/tasks/query": {
+      "post": {
+        "description": "preview an unsaved filter with `{query, workspace_id?, show_completed?}` → `{tasks, warnings}`, see [Task queries](https://open-todo.app/docs/api/#task-queries)",
+        "externalDocs": {
+          "url": "https://open-todo.app/docs/api/#tasks-projects-and-other-synced-data"
+        },
+        "operationId": "postTasksQuery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "query": "available"
+              },
+              "schema": {
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "show_completed": {
+                    "type": "boolean"
+                  },
+                  "workspace_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "tasks": [
+                    {
+                      "appends": [],
+                      "body_version": "0",
+                      "co_assignees": [],
+                      "created_at": 1794906000143,
+                      "created_by": "00000000-0000-4000-8000-000000000001",
+                      "due": {
+                        "date": "2026-11-17"
+                      },
+                      "energy": null,
+                      "fields": {},
+                      "habit": true,
+                      "id": "00000000-0000-4000-8000-000000000015",
+                      "origin": null,
+                      "position": 1794906000143,
+                      "priority": 4,
+                      "recurrence": "every day",
+                      "rotation": [],
+                      "sector": null,
+                      "title": "Stretch"
+                    }
+                  ],
+                  "warnings": []
+                },
+                "schema": {
+                  "properties": {
+                    "tasks": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "warnings": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "tasks",
+                    "warnings"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Tasks query",
+        "tags": [
+          "Tasks, projects and other synced data"
+        ],
+        "x-opentodo-policy": "signed-in"
+      }
+    },
     "/api/v1/tasks/{id}": {
       "delete": {
         "description": "soft delete (to the Trash) → 204",
@@ -50811,6 +53075,7 @@
                 "example": {
                   "appends": [],
                   "body_version": "1794906000034:server:0a1b2c3d",
+                  "co_assignees": [],
                   "created_at": 1794906000033,
                   "created_by": "00000000-0000-4000-8000-000000000001",
                   "description": "Two litres, dark green.",
@@ -50927,6 +53192,13 @@
                     },
                     "type": "array"
                   },
+                  "co_assignees": {
+                    "description": "A list of ids.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "completed_at": {
                     "type": [
                       "number",
@@ -50938,6 +53210,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "cover": {
+                    "type": "string"
                   },
                   "created_at": {
                     "type": "number"
@@ -50999,6 +53274,20 @@
                   "evening": {
                     "type": "boolean"
                   },
+                  "event_at": {
+                    "description": "A calendar event's start as wall time, YYYY-MM-DD or YYYY-MM-DDTHH:MM, or null.",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "event_link": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "failed": {
                     "type": "boolean"
                   },
@@ -51034,6 +53323,9 @@
                   },
                   "habit_measure": {
                     "type": "boolean"
+                  },
+                  "habit_mode": {
+                    "type": "string"
                   },
                   "habit_one_off": {
                     "type": "boolean"
@@ -51210,6 +53502,9 @@
                   "skipped": {
                     "type": "boolean"
                   },
+                  "slipped": {
+                    "type": "boolean"
+                  },
                   "span": {
                     "type": "boolean"
                   },
@@ -51238,6 +53533,14 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "time_blocks": {
+                    "description": "A task's time blocks besides the one at its due time and estimate (docs/api.md \"Task fields\"); [] for none.",
+                    "items": {
+                      "$ref": "#/components/schemas/TimeBlock"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
                   },
                   "tiny": {
                     "type": "boolean"
@@ -51271,6 +53574,7 @@
                 "example": {
                   "appends": [],
                   "body_version": "1794906000034:server:0a1b2c3d",
+                  "co_assignees": [],
                   "created_at": 1794906000033,
                   "created_by": "00000000-0000-4000-8000-000000000001",
                   "description": "Two litres, dark green.",
@@ -52231,6 +54535,7 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
+                  "co_assignees": [],
                   "completed_at": null,
                   "created_at": 1794906000229,
                   "created_by": "00000000-0000-4000-8000-000000000001",
@@ -52303,6 +54608,7 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
+                  "co_assignees": [],
                   "completed_at": 1794906000239,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
                   "created_at": 1794906000239,
@@ -52377,6 +54683,7 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
+                  "co_assignees": [],
                   "completed_at": 1794906000234,
                   "completed_by": "00000000-0000-4000-8000-000000000001",
                   "created_at": 1794906000234,
@@ -53098,6 +55405,7 @@
                 "example": {
                   "appends": [],
                   "body_version": "0",
+                  "co_assignees": [],
                   "completed_at": null,
                   "created_at": 1794906000248,
                   "created_by": "00000000-0000-4000-8000-000000000001",
@@ -56271,6 +58579,7 @@
                     {
                       "appends": [],
                       "body_version": "1794906000034:server:0a1b2c3d",
+                      "co_assignees": [],
                       "created_at": 1794906000033,
                       "created_by": "00000000-0000-4000-8000-000000000001",
                       "description": "Two litres, dark green.",

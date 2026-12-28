@@ -98,6 +98,11 @@ export function DisplayOptionsBody<V extends PanelValue = ViewDisplay>({ value, 
             <Switch checked={value.foldWaiting} onChange={(on) => onChange({ foldWaiting: on })} label={t('Collapse waiting steps')} />
           </div>
         )}
+        {value.showCompleted && value.completedInPlace !== undefined && (
+          <div className="py-1" data-display-completed-in-place>
+            <Switch checked={value.completedInPlace} onChange={(on) => onChange({ completedInPlace: on })} label={t('Keep completed tasks in place')} />
+          </div>
+        )}
         {alsoShow && <OptionRow label={t('Also show')}>
           <select className="ui-input w-full py-1 text-meta" aria-label={t('Also show')} value={alsoShow.value} data-display-also-show
             onChange={(e) => alsoShow.onChange(e.target.value)}>

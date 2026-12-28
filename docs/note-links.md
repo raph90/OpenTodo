@@ -1,6 +1,6 @@
 ---
 title: Link notes, tasks and projects
-summary: Type [[ in a note to link to a note, task or project, see what links to an item under Linked references, and how links look to scripts and older apps.
+summary: Type [[ in a note to link to a note, task, project, goal, stat, measure or activity, see what links to an item under Linked references, and how links look to scripts and older apps.
 audience: user
 section: Guides
 specs: [note-links, rich-text-editing, standalone-notes]
@@ -11,7 +11,7 @@ order: 16
 
 <picture><source srcset="images/note-links-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/note-links-light.webp" alt="A note being written: after [[quotes, a list at the caret offers the task Get three quotes for the kitchen, with its project, and New note quotes."></picture>
 
-Type `[[` in any note (a task's, a project's or a standalone note) and a few letters of what you want to link to. A list of matching notes, tasks and projects opens at the caret, grouped by kind, with the project beside each; <kbd>↑</kbd> and <kbd>↓</kbd> move, <kbd>Enter</kbd> inserts the link and <kbd>Esc</kbd> keeps what you typed. When nothing has that title, the last row, **New note "…"**, creates the note (in the same project as the note you are writing) and links it; <kbd>Ctrl</kbd>+<kbd>Z</kbd> right after takes both back. **Link to…** in the `/` menu does the same.
+Type `[[` in any note and a few letters of what you want to link to. A list of matches opens at the caret, grouped by kind; <kbd>↑</kbd> and <kbd>↓</kbd> move, <kbd>Enter</kbd> inserts the link and <kbd>Esc</kbd> keeps what you typed. When nothing has that title, the last row, **New note "…"**, creates the note (in the same project as the note you are writing) and links it; <kbd>Ctrl</kbd>+<kbd>Z</kbd> right after takes both back. **Link to…** in the `/` menu does the same. With Goals on, the list also offers goals, stats and measures; with Habits on, activities.
 
 A link always shows the current title of what it points to, so renaming a task or a note never breaks it, and a link to a completed task is struck through. Click a link in a note you are reading, tap it on a phone or tablet, or <kbd>Ctrl</kbd>+click (<kbd>⌘</kbd>+click on a Mac) while you write, to open it. A web address opens in a new tab, in the apps in the phone's browser. A link to something in the Trash, or to something you cannot see, reads as plain muted text; it works again when the item is restored.
 

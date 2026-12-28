@@ -28,7 +28,7 @@ export const notePageApi = {
 /** Is the note served from a snapshot: an encrypted account's note outside every shared project? */
 export const notePageEncrypted = (note: Pick<Note, 'project_id'>): Promise<boolean> => taskPageEncrypted(note)
 
-const REF = /\[((?:\\.|[^\]\\[])*)\]\(\?(?:note|task|project)=[A-Za-z0-9_-]+\)/g
+const REF = /\[((?:\\.|[^\]\\[])*)\]\(\?(?:note|task|project|goal|stat|measure|activity)=[A-Za-z0-9_-]+\)/g
 const FENCE = /^ {0,3}(```+|~~~+)/
 
 /**

@@ -1,25 +1,50 @@
 // The project-dates rule (OpenSpec change project-dates), pure but for reading the stored
 // relatives: the start is on or before the deadline, a sub-project's dates sit inside its
-// parent's, and an undated parent, or an unset side of it, sets no bound. Its own module so
+// parent's, and an undated parent, or an unset side of it, sets no bound. With no dates a
+// project's time sector (project-sectors) is its span: its period's first and last day.
+// Twin of internal/projectdates. Its own module so
 // undo can check a reversal against it (PR 159 review) without importing the actions.
 import { db } from './db'
 import { formatDateRange, formatShort } from './dates'
 import { t } from './i18n'
+import { periodName, periodDates } from './sectorNames'
+import { parseSector, periodRange } from './sectors'
 import type { Project } from './types'
 
-export interface ProjectDates { start: string; deadline: string }
+export interface ProjectDates { start: string; deadline: string; sector?: string }
 
-export const datesOf = (p: Pick<Project, 'start_date' | 'deadline'>): ProjectDates => ({ start: p.start_date ?? '', deadline: p.deadline ?? '' })
+export const datesOf = (p: Pick<Project, 'start_date' | 'deadline' | 'sector'>): ProjectDates => ({ start: p.start_date ?? '', deadline: p.deadline ?? '', sector: p.sector ?? '' })
 
-/** Whether `d` sits within `parent`: an undated project always fits, an unset side of the parent sets no bound. */
-export function inside(d: ProjectDates, parent: ProjectDates): boolean {
-  const from = d.start || d.deadline, to = d.deadline || d.start
-  if (!from) return true
-  return (!parent.start || from >= parent.start) && (!parent.deadline || to <= parent.deadline)
+/** A sector's first and last day, or null for none and for a value that is not a period. */
+function period(d: ProjectDates): { start: string; end: string } | null {
+  const p = parseSector(d.sector)
+  return p ? periodRange(p) : null
 }
 
-/** The dates as words: "1 Jan – 31 Mar", "From 1 Jan", "Due 31 Mar", or '' when undated. */
+/** The days `d` occupies: its dates (one alone is that day), or with none its sector's period. */
+export function spanOf(d: ProjectDates): { from: string; to: string } | null {
+  if (!d.start && !d.deadline) {
+    const p = period(d)
+    return p ? { from: p.start, to: p.end } : null
+  }
+  return { from: d.start || d.deadline, to: d.deadline || d.start }
+}
+
+/** Whether `d` sits within `parent`: an unplaced project always fits, an unset side of the parent sets no bound. */
+export function inside(d: ProjectDates, parent: ProjectDates): boolean {
+  const own = spanOf(d)
+  if (!own) return true
+  const p = !parent.start && !parent.deadline ? period(parent) : null
+  const lo = p ? p.start : parent.start, hi = p ? p.end : parent.deadline
+  return (!lo || own.from >= lo) && (!hi || own.to <= hi)
+}
+
+/** The dates as words: "1 Jan – 31 Mar", "From 1 Jan", "Due 31 Mar", with none the period "Q1 2027 (Jan – Mar)", or ''. */
 export function datesText(d: ProjectDates): string {
+  if (!d.start && !d.deadline) {
+    const p = parseSector(d.sector)
+    return p ? `${periodName(p, '')} (${periodDates(p)})` : ''
+  }
   if (d.start && d.deadline) return formatDateRange(d.start, d.deadline, { day: 'numeric', month: 'short' })
   if (d.start) return t('From {date}', { date: formatShort(d.start) })
   if (d.deadline) return t('Due {date}', { date: formatShort(d.deadline) })

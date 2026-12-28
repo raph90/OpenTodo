@@ -21,7 +21,7 @@ A task's sector is one period:
 - a month: `2026-11`;
 - a quarter: `2026-Q4`.
 
-A task with a sector and no do-on date is planned. It leaves the Inbox and [Anytime](built-in-views.md#anytime-for-when-you-have-time), is never overdue, and is in Today only when its deadline is.
+A task with a sector and no do-on date is planned. It leaves the Inbox and [Anytime](built-in-views.md#anytime-for-when-you-have-time) (its subtasks too, until the period begins), is never overdue, and is in Today only when its deadline is.
 
 The stored value never changes by itself. "This week" is worked out on each device from today's date and your first day of the week, so the same task reads **This week** on Wednesday and **From week 45** after the week has ended. A sector whose period has ended is **carried over**: it is shown quietly, never in the overdue colour, and nothing is rewritten. Everyone who shares a project sees the same period, whatever day their week starts on.
 
@@ -38,6 +38,10 @@ Time sectors are off until you turn on **Time sectors** in **Settings → Featur
 A sector is the task's one "when": choosing it clears the do-on date and the start, and giving the task a date or parking it in Someday clears the sector, in one change you can undo. The deadline stays. A repeating task keeps its date, so the Sector tab says so instead.
 
 A row shows the sector where the date would be: **This week**, **Next month**, **Week 47**. If a script writes both a date and a sector, the date wins. Filter with `sector: this week`, `carried` or `no sector` ([filters](filters.md)).
+
+## Plan a project for a period
+
+**Planned for** in a project's **Dates…** takes a sector; a sub-project's must fit its parent's. The roadmap draws it until it has dates.
 
 ## Plan the week from your sectors
 

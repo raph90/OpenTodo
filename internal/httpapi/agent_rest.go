@@ -163,7 +163,7 @@ func (s *Server) handleAgentWrite(w http.ResponseWriter, r *http.Request, u *aut
 	case agentCreateTask:
 		calls, refusal = agentCreateTaskCalls(body)
 	case agentCreateProject:
-		calls, refusal = agentSimpleCall("create_project", "project", body, map[string]bool{"name": true, "color": true, "parent_id": true, "start_date": true, "deadline": true}, map[string]string{"archived": "false"}, nil)
+		calls, refusal = agentSimpleCall("create_project", "project", body, map[string]bool{"name": true, "color": true, "parent_id": true, "start_date": true, "deadline": true, "sector": true}, map[string]string{"archived": "false"}, nil)
 	case agentCreateLabel:
 		calls, refusal = agentSimpleCall("create_label", "label", body, map[string]bool{"name": true, "color": true, "workspace_id": true}, nil, nil)
 	case agentCreateComment:
@@ -462,6 +462,13 @@ func agentPatchTaskCalls(id string, body map[string]json.RawMessage, existing op
 	}
 	if v, ok := body["deleted_at"]; ok && string(v) == "null" {
 		return nil, "task.deleted_at: an agent token cannot restore tasks from the Trash"
+	}
+	// complete_tasks completes now; on a completed task it would do nothing, so a new
+	// completion time is refused rather than dropped (GitHub issue 3646).
+	if v, ok := body["completed_at"]; ok && string(v) != "null" {
+		if c, ok := existing["completed_at"]; ok && len(c) > 0 && string(c) != "null" {
+			return nil, "task.completed_at: an agent token cannot change when a task was completed"
+		}
 	}
 	if len(update) > 0 {
 		update["id"] = mustJSON(id)

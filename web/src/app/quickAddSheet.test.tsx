@@ -263,7 +263,7 @@ describe('chips and tools (palette-quick-add D7; natural-language-capture "Quick
       await click(implied()!.querySelector('button[aria-label="No date"]')!)
       await waitFor(() => !implied(), 'the chip removed')
       expect(field()!.placeholder).toBe('Add a task…')
-      expect(dateChips()).toBe(3)
+      expect([...document.querySelectorAll<HTMLElement>('[data-sheet-date]')].map((b) => b.dataset.sheetDate)).toEqual(['today', 'tomorrow', 'next-week'])
       expect(document.activeElement).toBe(field())
       await click(document.querySelector('[data-sheet-send]')!)
       await waitFor(async () => (await db.tasks.count()) === 1, 'the task')

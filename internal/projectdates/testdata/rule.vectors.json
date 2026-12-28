@@ -1,5 +1,5 @@
 {
-  "_about": "The project-dates rule (OpenSpec change project-dates): read by internal/projectdates/projectdates_test.go and web/src/lib/projectDates.test.ts. want is the refusal: \"\" allowed, order (start after deadline), parent (outside the parent's dates), child (leaves out a sub-project, named).",
+  "_about": "The project-dates rule (OpenSpec change project-dates): with sectors (project-sectors: a project with no dates spans its sector's period; dates win over a sector). Read by internal/projectdates/projectdates_test.go and web/src/lib/projectDates.test.ts. want is the refusal: \"\" allowed, order (start after deadline), parent (outside the parent's dates), child (leaves out a sub-project, named).",
   "cases": [
     {
       "name": "undated",
@@ -193,6 +193,129 @@
         }
       ],
       "want": ""
+    },
+    {
+      "name": "a month inside a quarter parent",
+      "own": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-02"
+      },
+      "parent": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-Q1"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "a month outside a quarter parent",
+      "own": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-04"
+      },
+      "parent": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-Q1"
+      },
+      "children": [],
+      "want": "parent"
+    },
+    {
+      "name": "a week inside a month parent",
+      "own": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-W10"
+      },
+      "parent": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-03"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "a planned project inside dated parent",
+      "own": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-03"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "a planned project past a dated parent",
+      "own": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-Q2"
+      },
+      "parent": {
+        "start": "2027-01-01",
+        "deadline": "2027-03-31"
+      },
+      "children": [],
+      "want": "parent"
+    },
+    {
+      "name": "dates win over the sector",
+      "own": {
+        "start": "2027-03-03",
+        "deadline": "2027-03-28",
+        "sector": "2027-05"
+      },
+      "parent": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-Q1"
+      },
+      "children": [],
+      "want": ""
+    },
+    {
+      "name": "a dated parent leaves out a planned sub-project",
+      "own": {
+        "start": "2027-01-01",
+        "deadline": "2027-02-28"
+      },
+      "children": [
+        {
+          "name": "Kitchen",
+          "start": "",
+          "deadline": "",
+          "sector": "2027-03"
+        }
+      ],
+      "want": "child",
+      "parent": null
+    },
+    {
+      "name": "a planned parent holds a planned sub-project",
+      "own": {
+        "start": "",
+        "deadline": "",
+        "sector": "2027-Q1"
+      },
+      "children": [
+        {
+          "name": "Kitchen",
+          "start": "",
+          "deadline": "",
+          "sector": "2027-03"
+        }
+      ],
+      "want": "",
+      "parent": null
     }
   ]
 }

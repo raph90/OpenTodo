@@ -22,6 +22,9 @@ import { resetPanel } from './panel'
 import { setCalendarProjections } from './calendar/projectionSwitches'
 import { openedTask, resetTaskPage } from './taskPage.testkit'
 
+/** The task opened: its page, or docked beside the calendar on a wide screen (calm-panel-room). */
+const opened = () => openedTask() ?? new URLSearchParams(location.search).get('task')
+
 beforeEach(async () => {
   resetTaskPage()
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -184,7 +187,7 @@ describe('The habit\'s own block', () => {
     const id = await habit()
     const r = await week(id)
     await act(async () => { r.container.querySelector(`[data-block="${id}"]`)!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
-    await waitFor(() => openedTask() === id, 'the habit opened')
+    await waitFor(() => opened() === id, 'the habit opened')
     expect(items()).toEqual([])
     await r.unmount()
   })
@@ -233,7 +236,7 @@ describe('The habit\'s own block', () => {
     const id = await habit()
     const r = await week(id)
     await act(async () => { r.container.querySelector(`[data-block="${id}"]`)!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })) })
-    await waitFor(() => openedTask() === id, 'the habit opened')
+    await waitFor(() => opened() === id, 'the habit opened')
     expect(items()).toEqual([])
     await r.unmount()
   })
@@ -405,7 +408,7 @@ describe('A habit\'s instance blocks', () => {
   it('one tap on an instance opens its habit and a still hold opens its menu', async () => {
     const { id, r } = await instanceHabit()
     await act(async () => { block(id, '13:00')!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 10, clientY: 10 })) })
-    await waitFor(() => openedTask() === id, 'the instance opened')
+    await waitFor(() => opened() === id, 'the instance opened')
     expect(items()).toEqual([])
     const el = block(id, '13:00')!
     await act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, button: 0, clientX: 10, clientY: 10 })) })
