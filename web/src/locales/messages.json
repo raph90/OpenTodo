@@ -1080,7 +1080,8 @@
     "web/src/app/bulk/BulkActions.tsx"
   ],
   "Actions for {title}": [
-    "web/src/app/calendar/SlotHabitMenu.tsx"
+    "web/src/app/calendar/SlotHabitMenu.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Active": [
     "web/src/app/ProjectsView.tsx",
@@ -11480,6 +11481,9 @@
   "Log activity…": [
     "web/src/app/palette/registry.ts"
   ],
+  "Log an amount…": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Log as": [
     "web/src/lib/rules/sentence.ts"
   ],
@@ -11516,6 +11520,9 @@
     "web/src/app/habits/HabitRow.tsx"
   ],
   "Log things whenever they happen, such as a takeaway or a coffee.": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
+  "Log {amount}": [
     "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Log {amount} {title}": [
@@ -18516,6 +18523,9 @@
     "web/src/lib/settingsCopy.ts",
     "web/src/phone/screens/PhoneTaskView.tsx"
   ],
+  "Schedule a task": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
+  ],
   "Schedule a task for {title}": [
     "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
@@ -20340,6 +20350,7 @@
   ],
   "Start tracking": [
     "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/app/task-detail/TrackMenuItem.tsx"
   ],
@@ -20564,6 +20575,7 @@
   "Stop tracking": [
     "web/src/app/TrackingIndicator.tsx",
     "web/src/app/bulk/BulkActions.tsx",
+    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/TimeTab.tsx",
     "web/src/app/task-detail/TrackMenuItem.tsx"
   ],
@@ -29119,7 +29131,8 @@
   ],
   "{change} over {period}": [
     "web/src/app/goals/MeasurePage.tsx",
-    "web/src/app/goals/StatPage.tsx"
+    "web/src/app/goals/StatPage.tsx",
+    "web/src/app/goals/StatsTab.tsx"
   ],
   "{checked} of {count} selected": [
     "web/src/app/assistant/ChangeSetReview.tsx"

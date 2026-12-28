@@ -376,8 +376,8 @@ The Activities tab SHALL list activities as a table, in each group and in search
 
 - Activating the name SHALL open the activity's page; the + and a long press, right-click or the context-menu key SHALL log as before.
 - A period with nothing logged SHALL read as a dash, today included.
-- Grouped, each group SHALL name the columns under its heading.
-- As the table narrows the columns SHALL drop from the end, effects first, then labels, trend, month and week, down to the name, today and the row's controls on a phone. Effects SHALL then show under the name. On a phone the usual serving SHALL leave the name's line, so the name keeps its room beside the row's controls.
+- Grouped, the column names SHALL stand once above the groups and stay in view while the list scrolls, their rule inset like the rows; each group's heading SHALL give its count. Totals SHALL be aligned to the end of their columns.
+- As the table narrows the columns SHALL drop from the end, effects first, then labels, trend, month and week. Effects SHALL then show under the name. On a phone a row SHALL show only the activity's tile and name, wrapping rather than cut, its effects under it, and a menu at its end with Log its usual serving, Log an amount…, Start or Stop tracking while time tracking is on, and Schedule a task; the column names SHALL not show.
 
 #### Scenario: The columns
 - **WHEN** Run (km, label Sport) has 2 km today, 3 km earlier this week, 4 km earlier this month and 5 km last month
@@ -393,7 +393,7 @@ The Activities tab SHALL list activities as a table, in each group and in search
 
 #### Scenario: On a phone
 - **WHEN** the owner opens Activities on a phone
-- **THEN** each row shows the name with its effects under it, today's total, and its controls, without the usual serving
+- **THEN** each row shows the tile and the whole name, wrapping, with its effects under it, and a menu at its end that logs the usual serving, asks for an amount and schedules a task
 
 ### Requirement: Activities sections
 The owner SHALL be able to sort activities into named sections of their own on the Activities tab, separate from labels. A section SHALL belong to one tab (activities or measures) and SHALL have a name and a place in order. On the Activities tab:

@@ -1023,6 +1023,34 @@ it('the Stats tab shows a radar of the core stats, each spoke coloured by its sc
   await r.unmount()
 })
 
+it('a mouse over the radar picks the nearest spoke and shows its card; a touch shows none (stats-activities-polish)', async () => {
+  const ids = []
+  for (const [title, baseline] of [['Sleep', 90], ['Food', 50], ['Focus', 20]] as const) ids.push(await createStat({ title, baseline }))
+  const r = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => document.querySelectorAll('[data-stat-radar] [data-radar-stat]').length === 3, 'three spokes')
+  const box = q<HTMLElement>('[data-stat-radar] > div')!
+  vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 300, height: 300, right: 300, bottom: 300, x: 0, y: 0, toJSON: () => ({}) })
+  const move = (x: number, y: number, pointerType: string) => act(async () => { box.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerType })) })
+  // Straight up from the centre: Sleep, the first spoke, clockwise from the top.
+  await move(150, 40, 'touch')
+  expect(q('[data-radar-tip]')).toBeNull()
+  await move(150, 40, 'mouse')
+  await waitFor(() => !!q('[data-radar-tip]'), 'card')
+  // The card is the stat at the top: its label grows up from its tip.
+  const top = [...document.querySelectorAll<HTMLElement>('[data-stat-radar] > div > [data-radar-stat]')].find((l) => l.className.split(' ').includes('-translate-y-full'))!
+  const id = top.dataset.radarStat!
+  const tip = q(`[data-radar-tip="${id}"]`)!
+  const [title, score] = ([['Sleep', 90], ['Food', 50], ['Focus', 20]] as const)[ids.indexOf(id)]
+  expect(tip.textContent).toContain(title)
+  expect(tip.textContent).toContain(String(score))
+  expect(tip.getAttribute('aria-hidden')).toBe('true')
+  expect(q(`[data-radar-spoke="${id}"]`)!.getAttribute('stroke-width')).toBe('4')
+  // At the centre every direction is close: nothing is picked.
+  await move(150, 150, 'mouse')
+  await waitFor(() => !q('[data-radar-tip]'), 'none at the centre')
+  await r.unmount()
+})
+
 it('a stat with no reading shows a dash at its tip, read in full as No reading (radar-labels)', async () => {
   await createStat({ title: 'Sleep', baseline: 90 })
   await createStat({ title: 'Food', baseline: 50 })
@@ -1058,22 +1086,24 @@ it("a composite's page shows a radar of its parts (stat-radar)", async () => {
   await r.unmount()
 })
 
-it("a member's score and chart sit in from the end as well as the start, and every row keeps to one line (stats-member-indent, stats-phone-rows)", async () => {
+it("a member sits in from the start only, its score and chart in every row's column, and every row keeps to one line (stats-member-indent, stats-phone-rows)", async () => {
   const a = await createStat({ title: 'Nutrition', baseline: 60 })
   const c = await createStat({ title: 'Health', kind: 'composite' })
   await addStatMember(c, a, 35)
   const r = await render(<GoalsScreen tab="stats" />)
   await waitFor(() => !!q(`[data-stat-members="${c}"] [data-stat-row="${a}"] [data-stat-level]`), 'the member row')
   const list = q(`[data-stat-members="${c}"]`)!
-  // Both edges, on the phone and wider: the level and the chart move in with the name.
-  for (const cls of ['ms-2', 'me-2', 'sm:ms-6', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(true)
+  // In from the start only: the level and the chart keep every row's column at the end.
+  for (const cls of ['ms-2', 'sm:ms-6']) expect(list.classList.contains(cls)).toBe(true)
+  for (const cls of ['me-2', 'sm:me-6']) expect(list.classList.contains(cls)).toBe(false)
   // One line at every width: the name shrinks (two lines on a phone), the score and chart never wrap under it.
   const row = q(`[data-stat-row="${a}"] > div`)!
   expect(row.classList.contains('flex-wrap')).toBe(false)
   const name = row.querySelector('button[class*="flex-1"]')!
   for (const cls of ['min-w-0', 'flex-1']) expect(name.classList.contains(cls)).toBe(true)
-  // A member keeps the fold column, empty, so it starts right of its composite's tick.
-  expect(row.firstElementChild!.getAttribute('aria-hidden')).toBe('true')
+  // No empty fold column: a row starts with its tick, and a composite's fold stands where a stat's mark does.
+  expect(row.firstElementChild!.tagName).toBe('LABEL')
+  expect(q(`[data-stat-row="${c}"] > div > label + [data-fold-stat="${c}"]`)).not.toBeNull()
   // On a phone the arrow after the name goes: the whole name opens the stat.
   expect(name.lastElementChild!.getAttribute('class')).toContain('max-sm:hidden')
   await r.unmount()

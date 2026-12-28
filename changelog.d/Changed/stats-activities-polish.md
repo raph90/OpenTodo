@@ -1,0 +1,1 @@
+Stats and Activities: pointing at the radar shows a stat's score, band and change; Stats rows line up at both ends without an empty column; the Activities table names its columns once above its sections; and on a phone an activity's whole name shows with a menu to log or schedule it.
