@@ -91,6 +91,12 @@ export function departures$(): ReadonlyMap<string, Departure> {
   return departures
 }
 
+/** Calls `fn` once any of `ids` stops departing (a list that kept an emptied group for them draws again). */
+export function onDeparturesEnd(ids: readonly string[], fn: () => void): () => void {
+  const offs = ids.map((id) => subscribeRow(id, () => { if (departures.get(id) !== 'leave') fn() }))
+  return () => { for (const off of offs) off() }
+}
+
 function subscribeRow(id: string, fn: () => void): () => void {
   let set = rowListeners.get(id)
   if (!set) rowListeners.set(id, (set = new Set()))
@@ -153,19 +159,25 @@ export function withGhosts<T extends object>(
   ghostOf: (item: T) => T,
   live: ReadonlyMap<string, Departure>,
   memory: GhostMemory<T>,
+  /** A row that moves to another list holds its old place first (a list's groups); a board card does not. */
+  holdMoves = false,
 ): Map<string, T[]> {
   const { ghosts, last } = memory
-  const present = new Set<string>()
-  for (const l of lists) for (const it of l.items) present.add(idOf(it))
-  // Forget departures that ended, or whose task came back (Undo).
-  for (const id of [...ghosts.keys()]) if (live.get(id) !== 'leave' || present.has(id)) ghosts.delete(id)
-  // A departing row that just left: its place in the lists last drawn.
+  // Where each task is now: a completed task can move to another list (Today's done section,
+  // a board's Done column) and still departs from the one it was in.
+  const listOf = new Map<string, string>()
+  for (const l of lists) for (const it of l.items) if (!listOf.has(idOf(it))) listOf.set(idOf(it), l.key)
+  const stays = (id: string, list: string) => listOf.get(id) === list || (!holdMoves && listOf.has(id))
+  // Forget departures that ended, or whose task came back to its list (Undo).
+  for (const [id, g] of [...ghosts]) if (live.get(id) !== 'leave' || stays(id, g.list)) ghosts.delete(id)
+  // A departing row that just left its list: its place in the lists last drawn.
   if (last) {
     for (const [id, kind] of live) {
-      if (kind !== 'leave' || present.has(id) || ghosts.has(id)) continue
+      if (kind !== 'leave' || ghosts.has(id)) continue
       for (const [key, items] of last) {
         const i = items.findIndex((x) => idOf(x) === id)
         if (i < 0) continue
+        if (stays(id, key)) break
         ghosts.set(id, { list: key, after: i > 0 ? idOf(items[i - 1]) : null, ghost: isGhost(items[i]) ? items[i] : markGhost(ghostOf(items[i])) })
         break
       }
@@ -173,9 +185,10 @@ export function withGhosts<T extends object>(
   }
   const out = new Map<string, T[]>()
   for (const l of lists) {
-    let items = l.items
-    for (const [id, g] of ghosts) {
-      if (g.list !== l.key || present.has(id)) continue
+    // While it departs from its old place, the task is not shown in its new one yet.
+    let items = l.items.some((x) => ghosts.has(idOf(x))) ? l.items.filter((x) => !ghosts.has(idOf(x))) : l.items
+    for (const g of ghosts.values()) {
+      if (g.list !== l.key) continue
       if (items === l.items) items = [...l.items]
       const after = g.after === null ? 0 : items.findIndex((x) => idOf(x) === g.after) + 1
       items.splice(g.after !== null && after === 0 ? items.length : after, 0, g.ghost)

@@ -1,0 +1,1 @@
+- Completing the last task of a group (Earlier, a date, a section) holds it filled in place for a second before it moves to Done, as for any other task; it used to jump at once.

@@ -293,7 +293,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   })
   const agenda = useMemo(() => ({ ...todayAgenda, cal: day.cal }), [todayAgenda, day.cal])
   // Completed rows stay on screen for their sequence (motion-v2); data stays as read.
-  const { groups, columns } = useListMotion(day.groups, dataColumns)
+  const { groups, columns } = useListMotion(day.groups, dataColumns, `${route.view}:${'id' in route ? route.id : ''}`)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [currentColumn, setCurrentColumn] = useState<string | null>(null)
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set())
