@@ -86,7 +86,14 @@ describe('the side panel at scale', () => {
       rowRenders.n = 0
       listRenders.n = 0
       await select()
-      await waitFor(() => docked() !== null && docked() !== before, 'the panel follows', 10_000)
+      const step = rows.length
+      try {
+        await waitFor(() => docked() !== null && docked() !== before, 'the panel follows', 10_000)
+      } catch (e) {
+        const ae = document.activeElement as HTMLElement | null
+        const sel = [...r.container.querySelectorAll('[data-task-id][aria-selected="true"], [data-task-id][data-selected]')].map((x) => x.getAttribute('data-task-id'))
+        throw new Error(`${(e as Error).message} — step ${step}, before ${before}, docked ${docked()}, active <${ae?.tagName.toLowerCase()} ${[...(ae?.attributes ?? [])].map((x) => `${x.name}="${x.value.slice(0, 30)}"`).join(' ').slice(0, 300)}>, selected ${JSON.stringify(sel)}, panels ${document.querySelectorAll('[data-detail-variant]').length}`)
+      }
       await flush(20)
       rows.push(rowRenders.n)
       lists.push(listRenders.n)
