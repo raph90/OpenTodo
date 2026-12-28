@@ -150,6 +150,9 @@ export const DEFAULT_DESTINATION_ORDER: readonly DestinationId[] = ['inbox', 'to
 
 const splitIds = (s: string | null | undefined) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean)
 
+/** Destinations that had a fixed place before sidebar-reorder (see orderDestinations). */
+const ANCHORED = new Set<string>(['projects', 'notes'])
+
 /**
  * The primary destinations in the user's order (sidebar-polish D3): the ids of the
  * stored order that are in `primary` come first, in the stored order; the others
@@ -163,12 +166,23 @@ export function orderDestinations<T extends string>(primary: readonly T[], store
   for (const id of splitIds(stored)) {
     if (present.has(id) && !seen.has(id)) { seen.add(id); first.push(id as T) }
   }
-  const rest = primary.filter((id) => !seen.has(id))
-  // A space destination the stored order does not name (one stored before sidebar-reorder) goes right after Projects.
-  const late = first.length ? rest.filter((id) => id in SPACE_OF) : []
-  const at = first.indexOf('projects' as T)
-  if (late.length && at >= 0) return [...first.slice(0, at + 1), ...late, ...first.slice(at + 1), ...rest.filter((id) => !late.includes(id))]
-  return [...first, ...rest]
+  if (!first.length) return [...primary]
+  // Projects and Notes had fixed places before sidebar-reorder, so an order stored earlier never names them:
+  // each goes right after its default predecessor, where it used to sit. A space destination the order
+  // does not name goes right after Projects.
+  const out: T[] = [...first, ...primary.filter((id) => !seen.has(id) && !ANCHORED.has(id) && !(id in SPACE_OF))]
+  const place = (id: T, after: (list: T[]) => number) => { if (!seen.has(id) && present.has(id)) out.splice(after(out), 0, id) }
+  for (const id of primary) {
+    if (!ANCHORED.has(id)) continue
+    place(id, (list) => {
+      for (let j = primary.indexOf(id) - 1; j >= 0; j--) { const k = list.indexOf(primary[j]); if (k >= 0) return k + 1 }
+      return 0
+    })
+  }
+  const late = primary.filter((id) => id in SPACE_OF && !seen.has(id))
+  const at = out.indexOf('projects' as T)
+  out.splice(at >= 0 ? at + 1 : out.length, 0, ...late)
+  return out
 }
 
 /** Every destination that can be primary, in the user's order: the fixed six and the promotable ones. */

@@ -13,7 +13,7 @@ import { setHabitsOn } from '../lib/habitPrefs'
 import { createLabel } from '../lib/labels'
 import { createProject, resetDeviceId } from '../lib/ops'
 import type { User } from '../lib/types'
-import { createView } from '../lib/views'
+import { activeViews, createView, moveViewTo } from '../lib/views'
 import { click, key, render, waitFor } from '../ui/test-utils'
 import { SidebarSection } from './AppearanceSection'
 import { resetPanel } from './panel'
@@ -55,6 +55,21 @@ describe('the order helpers (sidebar-reorder D1, D3)', () => {
     expect(orderDestinations(DEFAULT_DESTINATION_ORDER, stored).slice(0, 11)).toEqual(['calendar', 'inbox', 'today', 'upcoming', 'anytime', 'projects', 'habits', 'activities', 'goal-stats', 'goals', 'measures'])
     // Named ones keep their place.
     expect(orderDestinations(DEFAULT_DESTINATION_ORDER, 'measures,inbox,projects').slice(0, 7)).toEqual(['measures', 'inbox', 'projects', 'habits', 'activities', 'goal-stats', 'goals'])
+  })
+
+  it('an order stored before Projects and Notes could move keeps them where they sat, the spaces after Projects', () => {
+    const stored = 'calendar,inbox,today,upcoming,anytime,views'
+    expect(orderDestinations(DEFAULT_DESTINATION_ORDER, stored).slice(0, 13)).toEqual(['calendar', 'inbox', 'today', 'upcoming', 'anytime', 'projects', 'habits', 'activities', 'goal-stats', 'goals', 'measures', 'views', 'notes'])
+  })
+
+  it('a view moves as shown when two share a position (ties by creation, then id)', async () => {
+    await db.views.bulkPut([
+      { id: 'z', name: 'Zed', kind: 'list', query: 'p1', panels: [], pinned: false, position: 5, created_at: 1, deleted_at: null, _clock: {} },
+      { id: 'a', name: 'Ay', kind: 'list', query: 'p2', panels: [], pinned: false, position: 5, created_at: 2, deleted_at: null, _clock: {} },
+    ] as never)
+    await moveViewTo('a', { before: 'z' })
+    const order = activeViews(await db.views.toArray()).map((v) => v.id)
+    expect(order).toEqual(['a', 'z'])
   })
 
   it('a destination moves before or after another, keeping ids this client does not know', async () => {

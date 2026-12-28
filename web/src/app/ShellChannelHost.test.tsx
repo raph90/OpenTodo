@@ -321,6 +321,20 @@ describe('the channel host', () => {
     await r.unmount()
   })
 
+  it('the native sidebar\'s Goals opens the Goals tab, not the one last used (sidebar-reorder)', async () => {
+    asShell(['surfaces', 'frame'])
+    const { rememberGoalsTab } = await import('../lib/goalsTab')
+    const { setGoalsOn } = await import('../lib/goalPrefs')
+    await setGoalsOn(true)
+    rememberGoalsTab('stats')
+    navigate({ view: 'today' } as never)
+    const r = await render(<ShellChannelGate />)
+    await waitFor(() => events().includes('ready'), 'ready')
+    fromShell({ id: 'g', kind: 'intent', name: 'navigate', args: { route: '/goals?tab=goals' } })
+    await waitFor(() => { const c = currentRoute(); return c.view === 'goals' && c.entryTab === 'goals' }, 'the Goals tab')
+    await r.unmount()
+  })
+
   it('switches workspace from the sidebar view and keeps the page clear of the rail (#3537, #3622)', async () => {
     asShell(['surfaces', 'frame'])
     await storeWorkspaces([{ id: 'w1', name: 'Personal', default: true, role: 'owner', ownerId: 'me' }, { id: 'w2', name: 'Family', role: 'owner', ownerId: 'me' }] as WorkspaceEntry[])

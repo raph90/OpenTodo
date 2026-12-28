@@ -24,7 +24,7 @@ import { t, msg } from './i18n'
 import { inboxParents, isInboxTask, type InboxParentOf } from './inbox'
 import { priorityName } from './priority'
 import { uuid } from './ids'
-import { planMove } from './ordering'
+import { GAP, planMove } from './ordering'
 import { workspaceFields } from './workspaces'
 import { lastList, openableList, type LastList } from './lastList'
 import { compareManual, orderRank } from './viewOrder'
@@ -324,8 +324,17 @@ export async function reorderView(id: string, delta: -1 | 1): Promise<void> {
 
 /** Put a view before or after another (a drag in the sidebar, sidebar-reorder D2), in one batch. */
 export async function moveViewTo(id: string, placement: { before: string } | { after: string }): Promise<void> {
-  const plan = planMove(await liveViews(), id, placement)
-  if (plan?.length) await mutateMany(plan.map((c) => ({ entity: 'view' as const, entityId: c.id, patch: { position: c.position } })))
+  // The list shows equal positions by creation then id (activeViews), but planMove breaks ties by id alone:
+  // views that tie (concurrent reorders) are first renumbered in the order shown, so the move matches the screen.
+  const shown = await liveViews()
+  const tied = shown.some((v, i) => i > 0 && v.position === shown[i - 1].position)
+  const siblings = tied ? shown.map((v, i) => ({ ...v, position: (i + 1) * GAP })) : shown
+  const plan = planMove(siblings, id, placement)
+  if (!plan?.length) return
+  const next = new Map(siblings.map((v) => [v.id, v.position]))
+  for (const c of plan) next.set(c.id, c.position)
+  const writes = shown.filter((v) => next.get(v.id) !== v.position)
+  await mutateMany(writes.map((v) => ({ entity: 'view' as const, entityId: v.id, patch: { position: next.get(v.id)! } })))
 }
 
 /**

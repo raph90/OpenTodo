@@ -140,8 +140,8 @@ describe('the phone drawer at 390 px', () => {
     await applyOps([{ id: 'o1', entity: 'user_prefs', entityId: 'me', field: 'sidebar_order', value: 'today,inbox,views,upcoming,calendar', ts: Date.now() + 1000, device: 'laptop' }] as never)
     const r = await render(<Sidebar route={{ view: 'inbox' }} user={user} />)
     await waitFor(() => primary().length >= 5 && primary()[1].startsWith('Views'))
-    // Notes is a destination like the others (sidebar-reorder): not in the stored order, it follows in the default one.
-    expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Views', 'Upcoming', 'Calendar', 'Anytime', 'Notes'])
+    // Notes, absent from an order stored before it could move, keeps its place after Views (sidebar-reorder).
+    expect(primary().map((p) => p.split(',')[0])).toEqual(['Today', 'Views', 'Notes', 'Upcoming', 'Calendar', 'Anytime'])
     await r.unmount()
   })
 
