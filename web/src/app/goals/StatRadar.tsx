@@ -95,8 +95,8 @@ export function StatRadar({ views, label, tip }: { views: readonly StatView[]; l
         })}
         {/* The list says the same for a screen reader: the card is for the eye. */}
         {tip && hover !== null && hover < shown.length && (
-          // physical: the card sits over a point of the drawing, which does not mirror right to left.
           // A long name wraps within the card, and a point near a side anchors the card to that side, so it stays in the box (PR 190 review).
+          // physical: the card sits over a point of the drawing, which does not mirror right to left.
           <div aria-hidden className={`pointer-events-none absolute z-raised w-max max-w-56 -translate-y-[calc(100%+0.75rem)] rounded-control border border-strong bg-pop px-3 py-2 text-meta shadow-2 ${points[hover].x * points[hover].r < -0.3 ? '-translate-x-6' : points[hover].x * points[hover].r > 0.3 ? 'translate-x-[calc(-100%+1.5rem)]' : '-translate-x-1/2'}`} style={pointAt(hover)} data-radar-tip={shown[hover].stat.id}>
             {tip(shown[hover])}
           </div>
