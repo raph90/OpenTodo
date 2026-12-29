@@ -1,6 +1,7 @@
 package habits
 
 import (
+	"maps"
 	"testing"
 
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -55,9 +56,7 @@ func applyWrites(tasks []opsync.Entity, ws []Write) []opsync.Entity {
 			byID[w.ID] = r
 			tasks = append(tasks, r)
 		}
-		for k, v := range w.Patch {
-			r[k] = v
-		}
+		maps.Copy(r, w.Patch)
 	}
 	return tasks
 }
