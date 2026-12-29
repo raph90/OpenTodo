@@ -247,3 +247,19 @@ it('right-clicking a check-in opens its day menu: Failed marks it, Undo opens it
   await waitFor(() => !!q('[data-testid="day-note"]'), 'the day\'s note')
   await page.unmount()
 })
+
+// PR 192 review: a check-in of a habit in another workspace opens its note too.
+it('Note… opens the day\'s note for a check-in of a habit in another workspace (goal-plan-check-ins)', async () => {
+  const base = { icon: '', color: 'gray', role: 'owner', ownerId: 'u1' }
+  await db.workspaces.bulkPut([{ id: 'w-home', name: 'Personal', default: true, ...base }, { id: 'w-work', name: 'Work', default: false, ...base }] as never[])
+  const { gym, id, record } = await plannedGym()
+  await db.tasks.update(gym, { workspace_id: 'w-work' })
+  await db.tasks.update(record, { workspace_id: 'w-work' })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
+  act(() => { q(`[data-plan-item="${record}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+  await waitFor(() => !!menuItem('Note…'), 'the menu')
+  await click(menuItem('Note…')!)
+  await waitFor(() => !!q('[data-testid="day-note"]'), 'the day\'s note')
+  await page.unmount()
+})

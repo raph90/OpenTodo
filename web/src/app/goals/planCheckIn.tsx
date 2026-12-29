@@ -69,10 +69,12 @@ export function PlanStatusWord({ item, checkIn }: { item: PlanItem; checkIn: Che
 
 /** The check-in's day choices for its menu: Done, Tiny version, Skipped, Failed (or Slipped, Skipped) and Note…. */
 export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionItem[] {
+  // The day shown, and the record's own day for its note: a check-in moved on the Calendar keeps its occurrence date (PR 192 review).
   const day = item.day ?? item.task.occurrence_date ?? today
+  const occurrence = item.task.occurrence_date ?? day
   const pick = (choice: Parameters<typeof setPlannedDay>[1]) => act(setPlannedDay(item.task.id, choice, { today }).then((r) => {
     if (r) showUndoToast(r.label, r.entry?.id ?? null)
   }))
   const state = c.mark === 'open' ? 'pending' : c.mark
-  return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: day }), undefined, isAvoidHabit(c.series))
+  return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence }), undefined, isAvoidHabit(c.series))
 }

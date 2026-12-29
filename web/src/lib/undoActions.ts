@@ -7,7 +7,7 @@
 import { bulkLabel, planComplete, planLabels, planMove, planPriority, planReopen, planTrash, readTicked, repeatingStays, staysScheduled, staysScheduledLabel, toProposed, unschedulePatch } from './bulk'
 import { db, type AssistantUndo } from './db'
 import { describeDue, formatDate, logicalToday } from './dates'
-import { planSkip, seriesRule } from './recurring'
+import { isOccurrenceRecord, planSkip, seriesRule } from './recurring'
 import { duePatch, refusedSeries, seriesDateRefusal, withNotMoved } from './seriesDates'
 import { lineageRows } from './lineageRows'
 import { editRedirected, editScopesHeld, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, pastScopeActive, planProject, planRecurrence, planReminders, planTask, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, withStartTime, type Change } from './ops'
@@ -130,7 +130,8 @@ export async function completeUndoable(id: string, completed: boolean, opts: { n
     }
   }
   const changes = completed ? planComplete([task], all, now, opts.today ?? logicalToday(), await membershipMap(), await keepsSubtasksNow()) : planReopen([task])
-  if (task.habit && completed && opts.tiny !== undefined) {
+  // A habit's check-in record carries no `habit` of its own: the tiny version is its day too (PR 192 review).
+  if ((task.habit || isOccurrenceRecord(task)) && completed && opts.tiny !== undefined) {
     const terminal = changes.find((change) => change.entity === 'task' && change.entityId === id && change.patch.completed_at)
     if (terminal) terminal.patch.tiny = opts.tiny
   }

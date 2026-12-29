@@ -250,3 +250,27 @@ it('sets a planned check-in failed, skipped, tiny or done, and choosing clear re
   await setPlannedDay(r.id, 'clear', { today })
   expect(await state()).toEqual({ done: false, skipped: false, failed: false, tiny: false, goal: 'goal', deleted: false })
 })
+
+// PR 192 review: Tiny version on an open planned check-in is recorded as tiny, and Done or reopening resets it.
+it('Tiny version on an open planned check-in records tiny; reopening and Done clear it', async () => {
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  await setPlannedDay(r.id, 'tiny', { today })
+  expect(await db.tasks.get(r.id)).toMatchObject({ tiny: true, completed_at: expect.any(Number) })
+  await setPlannedDay(r.id, 'clear', { today })
+  expect(await db.tasks.get(r.id)).toMatchObject({ tiny: false, completed_at: null, plan_goal_id: 'goal' })
+  await setPlannedDay(r.id, 'done', { today })
+  expect(await db.tasks.get(r.id)).toMatchObject({ tiny: false, completed_at: expect.any(Number) })
+})
+
+// PR 192 review: reopening an amount habit's planned day zeroes the day's tallies, so Habits reads it open too.
+it('reopening a planned check-in of an amount habit zeroes that day\'s tallies, with Undo', async () => {
+  await updateTask(gym, { habit_amount: 2, habit_step: 1 })
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  await mutateMany([{ entity: 'habit_tally', entityId: 'tally-1', patch: { series_id: gym, date: wednesday, device: 'd', count: 2, created_at: 1, deleted_at: null } }])
+  await setPlannedDay(r.id, 'done', { today })
+  const cleared = (await setPlannedDay(r.id, 'clear', { today }))!
+  expect((await db.habitTallies.get('tally-1'))!.count).toBe(0)
+  expect((await db.tasks.get(r.id))!.completed_at).toBeNull()
+  await undoBatch(cleared.entry!.id)
+  expect((await db.habitTallies.get('tally-1'))!.count).toBe(2)
+})

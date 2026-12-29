@@ -3,7 +3,7 @@
 // undoable batch of ordinary task writes, so a planned item is a task like any other
 // on Today, the Calendar and Habits.
 import { applyBatch } from './undo'
-import { toProposed } from './bulk'
+import { planReopen, toProposed } from './bulk'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
@@ -12,6 +12,7 @@ import { getDeviceId, planTask, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
+import { withTallyLock } from './tallyLock'
 import { t } from './i18n'
 import type { DayChoice } from './habitLog'
 import type { Due, Task } from './types'
@@ -170,16 +171,35 @@ export async function setPlannedDay(taskId: string, choice: DayChoice, opts: { n
   const kept = !!task.completed_at && !task.skipped
   const tiny = choice === 'tiny'
   if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny })
-  if (choice === 'clear' && kept && !task.slipped) return completeUndoable(taskId, false, { now, today: opts.today })
-  const patch = choice === 'clear'
-    ? { completed_at: null, skipped: false, failed: false, tiny: false, slipped: false }
-    : { completed_at: task.completed_at ?? now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny, slipped: choice === 'slipped' }
-  const label = choice === 'clear' ? t('Reopened {title}', { title: task.title })
-    : choice === 'failed' ? t('Marked {title} as failed', { title: task.title })
+  if (choice === 'clear') return reopenPlanned(task, kept && !task.slipped, now)
+  const patch = { completed_at: task.completed_at ?? now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny, slipped: choice === 'slipped' }
+  const label = choice === 'failed' ? t('Marked {title} as failed', { title: task.title })
       : choice === 'skipped' ? t('Skipped {title}', { title: task.title })
         : choice === 'slipped' ? t('Marked {title} as slipped', { title: task.title })
           : t('Completed {title}', { title: task.title })
   return { entry: await commit([{ entity: 'task', entityId: taskId, patch }], label), label }
+}
+
+/**
+ * Reopen a planned check-in, kept on the plan: a done one as its tick reopens it (planReopen,
+ * so a linked activity's log goes too), the day's state flags reset, and the day's instances
+ * and an amount habit's tallies taken back as Clear on Habits does, in one undoable batch
+ * under the tally lock (PR 192 review).
+ */
+async function reopenPlanned(task: Task, ticked: boolean, now: number) {
+  const { applyChanges, reopenDayExtras } = await import('./habitActions')
+  return withTallyLock(async () => {
+    const reset = { completed_at: null, skipped: false, failed: false, tiny: false, slipped: false }
+    const own = ticked ? planReopen([task]) : [{ entity: 'task' as const, entityId: task.id, patch: {} }]
+    const mine = own.find((c) => c.entity === 'task' && c.entityId === task.id)
+    if (mine) Object.assign(mine.patch, reset)
+    else own.push({ entity: 'task', entityId: task.id, patch: reset })
+    const date = task.occurrence_date ?? task.due?.date
+    const extras = task.series_id && date ? await reopenDayExtras(task.series_id, date, now) : []
+    const label = t('Reopened {title}', { title: task.title })
+    const r = await applyChanges([...own, ...extras], label, { tallyLocked: true })
+    return { entry: r?.entry ?? null, label }
+  })
 }
 
 /** The id of the task → activity link a planned activity's task is made with. */

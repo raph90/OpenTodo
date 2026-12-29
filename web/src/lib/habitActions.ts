@@ -474,6 +474,21 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
 }
 
 /**
+ * What reopening a habit's day also takes back, as Clear does (setPastDay): the day's
+ * instance records and, on an amount habit, its tallies, zeroed. For a caller holding
+ * the tally lock, which keeps the day's record itself (a planned check-in, PR 192 review).
+ */
+export async function reopenDayExtras(seriesId: string, date: string, now: number): Promise<Change[]> {
+  const series = await db.tasks.get(seriesId)
+  if (!series) return []
+  const instances = await dayInstanceChanges(series, date, 'clear', now)
+  if (habitGoal(series) <= 0) return instances
+  const ids = new Set(lineageOf(series, await lineageRows(seriesId)).map((p) => p.task.id))
+  const tallies = (await db.habitTallies.where('series_id').anyOf([...ids]).toArray()).filter((x) => x.date === date && !x.deleted_at && x.count > 0)
+  return [...instances, ...tallies.map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } }))]
+}
+
+/**
  * A whole-day choice on a habit made of instances (habit-times D3): Done or Tiny sets every
  * instance to it, Clear removes every instance record of the day. None for any other habit.
  */
