@@ -1,6 +1,7 @@
 // An element that stays in sight while a long list scrolls (the sticky quick add):
 // sticky, pinned just below the page's own sticky header, whose height depends
-// on the page (one row, a second row of tabs, a wrapped title). The offset is
+// on the page (one row, a second row of tabs, a wrapped title); below 768 px the
+// phone UI draws that header as its own sticky bar. The offset is
 // measured from the header and follows its size; a header that does not stick
 // (a phone's day head scrolls away) leaves the element at the very top.
 import { type RefObject, useLayoutEffect, useState } from 'react'
@@ -18,7 +19,7 @@ export function useBelowStickyHeader(el: RefObject<HTMLElement | null>, active: 
   const [place, setPlace] = useState<BelowHeader>({ top: 0, gap: 0 })
   useLayoutEffect(() => {
     if (!active) return
-    const header = el.current?.closest('[data-page-body]')?.querySelector<HTMLElement>('[data-page-header]')
+    const header = el.current?.closest('[data-page-body]')?.querySelector<HTMLElement>('[data-page-header], [data-phone-header]')
     if (!header) return
     const measure = () => {
       const cs = getComputedStyle(header)

@@ -1,0 +1,1 @@
+- Activities: rows no longer show through between the page header and the sticky column names, the column names no longer cover the phone's bar at tablet-portrait widths, and a label or stat heading's count is read as items, not open tasks.

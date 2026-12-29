@@ -1,6 +1,6 @@
 import { swipeSelection } from '../../swipeSelection'
 import { useBelowStickyHeader } from '../../bulk/useBelowStickyHeader'
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { servingOf, amountText } from '../../../lib/activities'
 import { logActivity } from '../../../lib/activityActions'
 import { categoryGroups, sortByName } from '../../../lib/categoryGroups'
@@ -198,16 +198,20 @@ function ActivitiesTable({ children, tracking, quietHead }: { children: ReactNod
   )
 }
 
+/** A heading's count is of activities, not open tasks: read as items, as a section's is. */
+const itemCount = (n: number) => t('{n, plural, one {# item} other {# items}}', { n })
+
 /** The column names once, above the groups: each group's table names them only for screen readers. */
 function ActivitiesColumns({ tracking }: { tracking: boolean }) {
   // It sticks under the page's own sticky header, never over it (PR 190 review).
   const ref = useRef<HTMLDivElement>(null)
-  const { top } = useBelowStickyHeader(ref, true)
+  const { top, gap } = useBelowStickyHeader(ref, true)
   // The rule is inset like the rows' contents: from the tiles' edge to the last control's.
   // Shown at the rows' own container width, the width at which their totals show (PR 190 review).
   return (
-    <div ref={ref} style={{ top }} className="@container/activities sticky z-sticky mb-2 bg-surface" aria-hidden>
-      <div className="relative hidden @min-[30rem]/activities:block after:absolute after:inset-x-2 after:bottom-0 after:border-b after:border-default">
+    // Where shown, it also paints the page header's bottom margin above it, so rows never show between the two.
+    <div ref={ref} style={{ top, '--below-head-gap': `${gap}px` } as CSSProperties} className="@container/activities sticky z-sticky mb-2 bg-surface" aria-hidden>
+      <div className="relative hidden @min-[30rem]/activities:block before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-(--below-head-gap) before:bg-surface after:absolute after:inset-x-2 after:bottom-0 after:border-b after:border-default" data-activities-columns-band>
         <table className="w-full table-fixed border-collapse text-body" data-activities-columns>
           <ColumnHead tracking={tracking} />
         </table>
@@ -355,7 +359,7 @@ export function ActivitiesTab({ model, onNew, bulk }: { model: ActivitiesModel; 
         return <section key={id ?? 'none'} aria-label={title} data-activity-group className="mb-2 [&>div]:mb-0">
           {section !== undefined
             ? <TrackerSectionHeader section={section} title={title} count={activities.length} className={quietHeading} first={section?.id === sections[0]?.id} last={section?.id === sections.at(-1)?.id} />
-            : <ListGroupHeader title={title} count={activities.length} className={quietHeading} />}
+            : <ListGroupHeader title={title} count={activities.length} countLabel={itemCount} className={quietHeading} />}
           {activities.length > 0 && rows(activities, false, true)}
         </section>
           })}
