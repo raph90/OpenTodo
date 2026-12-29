@@ -58,14 +58,13 @@ export function checkInLabel(c: CheckIn, title: string): string {
   }
 }
 
-/** The word beside a planned row: Failed, Skipped, Slipped, Away or Missed; null for none. */
+/**
+ * What the row's mark shows, for a screen reader only: the mark says it on screen, as on
+ * Habits, with no word beside the row (goal-plan-check-ins). A check-in's tick already names its day.
+ */
 export function PlanStatusWord({ item, checkIn }: { item: PlanItem; checkIn: CheckIn | null }) {
-  if (item.status === 'excluded') return <span className="shrink-0 text-meta text-faint" data-plan-away>{t('Away')}</span>
-  if (checkIn?.mark === 'failed') return <span className="shrink-0 text-meta text-danger" data-plan-failed>{t('Failed')}</span>
-  if (checkIn?.mark === 'skipped') return <span className="shrink-0 text-meta text-muted" data-plan-skipped>{t('Skipped')}</span>
-  if (checkIn?.mark === 'slipped') return <span className="shrink-0 text-meta text-muted" data-plan-slipped>{t('Slipped')}</span>
-  if (item.status === 'missed') return <span className="shrink-0 text-meta text-danger" data-plan-missed>{t('Missed')}</span>
-  return null
+  const word = item.status === 'excluded' ? t('Away') : !checkIn && item.status === 'missed' ? t('Missed') : null
+  return word ? <span className="sr-only" data-plan-status-word>{word}</span> : null
 }
 
 /** The check-in's day choices for its menu: Done, Tiny version, Skipped, Failed (or Slipped, Skipped) and Note…. */

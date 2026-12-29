@@ -7891,7 +7891,6 @@
     "web/src/app/BackupsPanel.tsx",
     "web/src/app/CalendarSyncPanel.tsx",
     "web/src/app/IssuesPanel.tsx",
-    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -19977,7 +19976,6 @@
     "web/src/app/calendar/MonthRow.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
-    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -20011,7 +20009,6 @@
     "web/src/lib/habitActions.ts"
   ],
   "Slipped": [
-    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/review/MonthlyLook.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"

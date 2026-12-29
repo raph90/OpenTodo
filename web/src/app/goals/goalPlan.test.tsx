@@ -220,7 +220,8 @@ it('a check-in failed on Today shows the failed mark and "Failed" on the plan (g
   await skipToday(gym, { today, failed: true })
   await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'failed', 'failed mark')
   expect(q(`[data-plan-item="${record}"] [data-ring="failed"]`)).not.toBeNull()
-  expect(q(`[data-plan-item="${record}"] [data-plan-failed]`)!.textContent).toBe('Failed')
+  // The mark says it, as on Habits: no word beside the row.
+  expect(q(`[data-plan-item="${record}"]`)!.textContent).not.toMatch(/Failed|Missed/)
   expect(q(`[data-plan-item="${record}"] [data-plan-check]`)!.getAttribute('aria-label')).toBe('Gym: failed')
   await page.unmount()
 })

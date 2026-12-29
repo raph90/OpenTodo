@@ -210,6 +210,6 @@ it('a planned check-in shows its day\'s mark, and right-click Skipped skips that
   await waitFor(() => !!item('Skipped'), 'the menu')
   await click(item('Skipped')!)
   await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'skipped', 'skipped mark')
-  expect(q(`[data-plan-item="${record}"] [data-plan-skipped]`)!.textContent).toBe('Skipped')
+  expect(q(`[data-plan-item="${record}"] [data-ring="skipped"]`)).not.toBeNull()
   await r.unmount()
 })

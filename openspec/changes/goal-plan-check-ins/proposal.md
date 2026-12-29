@@ -6,7 +6,7 @@ A habit check-in on a goal's plan shows only an open or a ticked circle. When th
 
 - Logging a day through the server (the API's habit log, the assistant's `log_habit`, `ot`) while that day and later days have open planned check-ins wrote the first later day without a record and moved the series past the plan, leaving the planned day open. It now writes the planned day's check-in, as the web app does.
 
-- A planned habit check-in shows its day's mark, as the habit's own screens do: done, tiny version, skipped, failed, or still open, on a goal's plan and on the Plan tab. A failed check-in reads "Failed", a skipped one "Skipped".
+- A planned habit check-in shows its day's mark, as the Habits page draws it: a tick for done, half for the tiny version, a horizontal line for skipped, a red circle with a cross for failed, dashed for a missed day, on a goal's plan and on the Plan tab. No word stands beside the row ("Missed" goes too); the mark says it.
 - A planned check-in's menu, opened from its ⋯ button or by right-clicking the row, offers Done, Tiny version, Skipped and Failed (the current one ticked; choosing it again reopens the check-in) and Note…, which opens the day's note as on Habits. Each choice is one undoable change.
 - A right-click on any planned row opens its menu.
 - Ticking a skipped or failed check-in completes it, as before.
