@@ -60,10 +60,10 @@ export function checkInLabel(c: CheckIn, title: string): string {
 
 /**
  * What the row's mark shows, for a screen reader only: the mark says it on screen, as on
- * Habits, with no word beside the row (goal-plan-check-ins). A check-in's tick already names its day.
+ * Habits, with no word beside the row (goal-plan-check-ins). A check-in's tick names a logged day; an open one whose day has passed reads Missed here.
  */
 export function PlanStatusWord({ item, checkIn }: { item: PlanItem; checkIn: CheckIn | null }) {
-  const word = item.status === 'excluded' ? t('Away') : !checkIn && item.status === 'missed' ? t('Missed') : null
+  const word = item.status === 'excluded' ? t('Away') : item.status === 'missed' && (!checkIn || checkIn.mark === 'open') ? t('Missed') : null
   return word ? <span className="sr-only" data-plan-status-word>{word}</span> : null
 }
 

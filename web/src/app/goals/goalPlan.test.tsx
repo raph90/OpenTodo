@@ -263,3 +263,19 @@ it('Note… opens the day\'s note for a check-in of a habit in another workspace
   await waitFor(() => !!q('[data-testid="day-note"]'), 'the day\'s note')
   await page.unmount()
 })
+
+// PR 192 review: an open check-in whose day has passed still tells a screen reader it was missed.
+it('an open check-in on a past day reads "Missed" to a screen reader, with no word on screen (goal-plan-check-ins)', async () => {
+  const today = logicalToday()
+  const yesterday = addDaysISO(today, -1)
+  const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: yesterday } })
+  await updateTask(gym, { habit: true })
+  const id = await createGoal({ title: 'Body fat 19%', start_date: yesterday, target_date: addDaysISO(today, 27) })
+  await planOnDays(id, { kind: 'habit', id: gym }, [yesterday], { today })
+  const record = occurrenceId(gym, yesterday)
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
+  expect(q(`[data-plan-item="${record}"] [data-plan-status-word]`)?.textContent).toBe('Missed')
+  expect(q(`[data-plan-item="${record}"] [data-plan-status-word]`)!.className).toContain('sr-only')
+  await page.unmount()
+})
