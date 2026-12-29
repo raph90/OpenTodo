@@ -38,6 +38,18 @@ describe('goals tree on the Goals screen', () => {
     // The nesting is the list's own, for a screen reader too (review of #68).
     expect(document.querySelector(`[data-goal-row="${a}"] [data-goal-row="${b}"]`)).not.toBeNull()
     expect(document.querySelector(`[data-goal-row="${a}"] [data-goal-row="${c}"]`)).toBeNull()
+    // A goal without subgoals keeps the fold's slot, so its title lines up with Health's.
+    const slot = (id: string) => document.querySelector(`[data-goal-row="${id}"] > div > [data-goal-fold-slot]`)
+    expect(slot(c)).not.toBeNull()
+    expect(slot(b)).not.toBeNull()
+    expect(slot(a)).toBeNull()
+    // The rows step their figures aside by the list's width, not the window's (goals-rows).
+    expect(document.querySelector('[data-goals-list]')!.className).toContain('@container/goals')
+    const line = document.querySelector(`[data-goal-row="${c}"] > div > button:last-child`)!
+    expect(line.querySelector('.\\@min-\\[36rem\\]\\/goals\\:inline')!.textContent).toMatch(/^ · /)
+    const narrow = [...line.querySelectorAll('.hidden')].map((el) => el.className.match(/@min-\[(\d+)rem\]\/goals/)?.[1])
+    expect(narrow).toEqual(['36', '30'])
+    expect(line.querySelector('[data-trend], .tabular-nums.w-10')).not.toBeNull()
     await r.unmount()
   })
 

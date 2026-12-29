@@ -1592,7 +1592,8 @@
     "web/src/app/notes/TranscribeDialog.tsx"
   ],
   "Add to plan": [
-    "web/src/app/goals/GoalPlanPanel.tsx"
+    "web/src/app/goals/GoalPlanPanel.tsx",
+    "web/src/app/goals/GoalsScreen.tsx"
   ],
   "Add to today’s focus": [
     "web/src/app/focus/focusRequest.tsx"
@@ -2873,7 +2874,8 @@
   ],
   "Away": [
     "web/src/app/away/AwayDialog.tsx",
-    "web/src/app/goals/GoalPlan.tsx"
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx"
   ],
   "Away set": [
     "web/src/lib/awayActions.ts"
@@ -3307,6 +3309,12 @@
   ],
   "Buy me a coffee": [
     "web/src/app/WelcomeNote.tsx"
+  ],
+  "By day": [
+    "web/src/app/goals/PlanTab.tsx"
+  ],
+  "By goal": [
+    "web/src/app/goals/PlanTab.tsx"
   ],
   "By its trigger": [
     "web/src/app/routines/RunHistory.tsx"
@@ -4607,6 +4615,7 @@
     "web/src/app/display/DisplayColumn.tsx",
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/notes/NoteTasks.tsx",
     "web/src/app/palette/registry.ts",
     "web/src/app/task-detail/Subtasks.tsx"
@@ -5599,6 +5608,7 @@
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/review/StatsView.tsx",
@@ -8091,6 +8101,9 @@
   "Find a flow…": [
     "web/src/app/menus/flowMenu.ts"
   ],
+  "Find a goal…": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
+  ],
   "Find a habit, activity or task…": [
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/planSelection.tsx"
@@ -8406,6 +8419,9 @@
   "Food|icon category": [
     "web/src/ui/icons/catalogue.ts"
   ],
+  "For": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
+  ],
   "For At or above, set a start below the target.": [
     "web/src/app/goals/GoalForm.tsx"
   ],
@@ -8467,6 +8483,7 @@
   ],
   "For {goals}": [
     "web/src/app/TaskRow.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/phone/rowModel.tsx"
   ],
   "Forget all browsers": [
@@ -9091,6 +9108,7 @@
   ],
   "Group by": [
     "web/src/app/completed/CompletedOptionsBody.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/shortcuts/Spotlight.tsx",
     "web/src/app/views/DisplayOptionsBody.tsx",
@@ -11997,7 +12015,8 @@
     "web/src/app/TabBarSettings.tsx"
   ],
   "Menu for {title}": [
-    "web/src/app/goals/GoalPlan.tsx"
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx"
   ],
   "Merge": [
     "web/src/app/LabelsView.tsx"
@@ -12077,7 +12096,8 @@
     "web/src/lib/rules/sentence.ts"
   ],
   "Missed": [
-    "web/src/app/goals/GoalPlan.tsx"
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx"
   ],
   "Missed: no device was available": [
     "web/src/app/routines/RunHistory.tsx"
@@ -12133,6 +12153,7 @@
     "web/src/app/CalendarRange.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
@@ -12345,6 +12366,7 @@
   ],
   "Move to": [
     "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/menus/projectMenu.tsx"
   ],
   "Move to Trash": [
@@ -12382,6 +12404,9 @@
   "Move to the next occurrence without completing": [
     "web/src/app/RecurrenceField.tsx"
   ],
+  "Move to today": [
+    "web/src/app/goals/PlanTab.tsx"
+  ],
   "Move to tomorrow": [
     "web/src/app/calendar/ReplanPreview.tsx"
   ],
@@ -12405,6 +12430,7 @@
     "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
   "Move under task": [
@@ -12977,6 +13003,7 @@
   "Next": [
     "web/src/app/EncryptionPanel.tsx",
     "web/src/app/NewBoardDialog.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/review/CloseDay.tsx"
   ],
@@ -13267,6 +13294,9 @@
   ],
   "No further occurrences: the next completion ends the series.": [
     "web/src/app/RecurrenceField.tsx"
+  ],
+  "No goal with an end date": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "No grouping": [
     "web/src/lib/shortcuts.ts"
@@ -14260,6 +14290,7 @@
   "Nothing planned": [
     "web/src/app/assistant/blocks/CalendarBlock.tsx",
     "web/src/app/display/DisplayScreen.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/surfaces/listParts.ts",
     "web/src/phone/components/WeekStrip.tsx"
   ],
@@ -15228,6 +15259,7 @@
     "web/src/app/DashboardView.tsx"
   ],
   "Open {name}": [
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
   "Open {name} link": [
@@ -15857,6 +15889,7 @@
   ],
   "Period": [
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/review/StatsView.tsx",
     "web/src/app/routines/words.tsx",
@@ -16035,10 +16068,15 @@
     "web/src/app/calendar/PlanPanel.tsx",
     "web/src/app/goals/GoalPage.tsx",
     "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/goalsTabs.ts",
     "web/src/lib/shortcuts.ts"
   ],
   "Plan and change your tasks by talking. Every change is proposed for review.": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Plan for": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
   ],
   "Plan from": [
     "web/src/app/calendar/FramesDialog.tsx",
@@ -16241,6 +16279,7 @@
     "web/src/app/ImportScreen.tsx"
   ],
   "Previous": [
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx"
   ],
   "Previous day": [
@@ -23788,6 +23827,7 @@
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/focus/FocusPicker.tsx",
     "web/src/app/goals/GoalChart.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/HabitPage.tsx",
@@ -25459,6 +25499,7 @@
     "web/src/app/completed/CompletedOptionsBody.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/app/task-detail/SectorChoice.tsx",
@@ -29396,6 +29437,9 @@
     "web/src/app/habits/HabitSection.tsx",
     "web/src/app/habits/TodayStrip.tsx"
   ],
+  "{kept} of {counted} kept": [
+    "web/src/app/goals/PlanTab.tsx"
+  ],
   "{kept} of {counted} · {score}": [
     "web/src/app/goals/GoalPlan.tsx"
   ],
@@ -30749,6 +30793,9 @@
   "{n} to create": [
     "web/src/app/ImportScreen.tsx"
   ],
+  "{n} to go": [
+    "web/src/app/goals/PlanTab.tsx"
+  ],
   "{n} to sort": [
     "web/src/app/surfaces/useListView.ts",
     "web/src/app/task-list/useInboxSplit.tsx"
@@ -31062,7 +31109,8 @@
     "web/src/app/connections/ConnectionsGraph.tsx"
   ],
   "{title}: done": [
-    "web/src/app/goals/GoalPlan.tsx"
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/PlanTab.tsx"
   ],
   "{title}: {amount}": [
     "web/src/lib/activityActions.ts"

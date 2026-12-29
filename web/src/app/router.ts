@@ -84,7 +84,7 @@ export type Route =
   // Habits (habits-home D9): the habits screen, while Habits is on.
   | { view: 'habits'; id?: string; tab?: 'activities'; activity?: string; partner?: string }
   // Goals (OpenSpec change goals): the goals screen and per-goal page, while Goals is on.
-  | { view: 'goals'; id?: string; tab?: 'measures' | 'stats'; entryTab?: GoalsTab; measure?: string; stat?: string }
+  | { view: 'goals'; id?: string; tab?: 'measures' | 'stats' | 'plan'; entryTab?: GoalsTab; measure?: string; stat?: string }
   // Waiting (method-views): a built-in view, listed on the Views page (fewer-destinations D2).
   | { view: 'waiting' }
   // Focus (focus-mode D7): one task and a timer; /focus takes the first task of today's focus.
@@ -369,6 +369,8 @@ export function parseRoute(pathname: string): Route {
       if (parts[1] === 'measures') return parts[2] && /^[\w:-]{1,140}$/.test(parts[2]) ? { view: 'goals', tab: 'measures', measure: parts[2] } : { view: 'goals', tab: 'measures' }
       // The Stats tab and a stat's page (stats D4).
       if (parts[1] === 'stats') return parts[2] && /^[\w-]{1,64}$/.test(parts[2]) ? { view: 'goals', tab: 'stats', stat: parts[2] } : { view: 'goals', tab: 'stats' }
+      // The Plan tab: every goal's plan for a day, week or month (goal-plan-tab).
+      if (parts[1] === 'plan' && !parts[2]) return { view: 'goals', tab: 'plan' }
       return parts[1] && /^[\w-]{1,64}$/.test(parts[1]) ? { view: 'goals', id: parts[1] } : { view: 'goals' }
     case 'focus':
       return parts[1] ? { view: 'focus', id: safeDecode(parts[1]) } : { view: 'focus' }
@@ -494,6 +496,7 @@ export function routePath(r: Route): string {
       if (r.tab === 'measures') return '/goals/measures'
       if (r.stat) return `/goals/stats/${r.stat}`
       if (r.tab === 'stats') return '/goals/stats'
+      if (r.tab === 'plan') return '/goals/plan'
       return r.id ? `/goals/${r.id}` : '/goals'
     case 'notes': {
       // An explicit mode wins; with none, the mode last shown on this device.
@@ -552,7 +555,7 @@ let current = typeof location !== 'undefined' ? addressOf(location) : '/'
 function goalsEntry() {
   if (current !== '/goals' && current !== '/goals/') return null
   const tab = (history.state as { goalsTab?: unknown } | null)?.goalsTab
-  if (tab === 'goals' || tab === 'stats' || tab === 'measures') return { view: 'goals', entryTab: tab } as const
+  if (tab === 'goals' || tab === 'stats' || tab === 'measures' || tab === 'plan') return { view: 'goals', entryTab: tab } as const
   const entryTab = preferredGoalsTab()
   history.replaceState({ ...history.state, goalsTab: entryTab }, '')
   return { view: 'goals', entryTab } as const

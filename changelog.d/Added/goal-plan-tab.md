@@ -1,0 +1,1 @@
+Plan tab: every goal's plan for a day, a week or a month in one place, by goal or by day, with how much was kept and what is still to go. Tick items there, move a missed one to today, and on a wide screen drag habits, activities and tasks onto days from Add to plan.
