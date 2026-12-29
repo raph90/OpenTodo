@@ -302,3 +302,24 @@ it('the plan\'s and each week\'s percentage has a pie beside it (goal-plan-pie)'
   expect(q('[data-plan-week] [data-group-detail] [data-plan-pie] [data-progress-pie]')).not.toBeNull()
   await page.unmount()
 })
+
+// PR 192 review: with no word beside rows, a task's tick still shows a missed day: a grey tick when
+// done after its day, a dashed red circle when its day passed open.
+it('a task done after its planned day has a grey tick, and one left open a dashed red circle (goal-plan-check-ins)', async () => {
+  const today = logicalToday()
+  const yesterday = addDaysISO(today, -1)
+  const id = await createGoal({ title: 'Body fat 19%', start_date: addDaysISO(today, -2), target_date: addDaysISO(today, 27) })
+  const late = await createTask({ title: 'Book a scan' })
+  const open = await createTask({ title: 'Call the clinic' })
+  await planOnDays(id, { kind: 'task', id: late }, [yesterday], { today })
+  await planOnDays(id, { kind: 'task', id: open }, [yesterday], { today })
+  await updateTask(late, { completed_at: Date.now() })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${late}"] [data-plan-tick]`), 'planned')
+  const tick = (task: string) => q(`[data-plan-item="${task}"] [data-plan-tick]`)!
+  expect(tick(late).dataset.planTick).toBe('missed')
+  expect(tick(late).className).toContain('bg-faint')
+  expect(tick(late).className).not.toContain('bg-accent')
+  expect(tick(open).className).toContain('border-dashed')
+  await page.unmount()
+})

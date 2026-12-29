@@ -21,7 +21,7 @@ import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover, 
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { DayNoteHost } from '../habits/DayNoteDialog'
-import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, PlanHabitsProvider, PlanStatusWord, useCheckIn } from './planCheckIn'
+import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 export const PLAN_DAY = 'plan-day:'
 export const PLAN_PANEL_DROP = 'plan-panel'
@@ -278,7 +278,7 @@ function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: stri
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragToPlan(e, task.title, move, remove) }}>
       <button type="button" onClick={complete} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
-        className={checkIn ? 'flex h-6 w-6 shrink-0 items-center justify-center' : `flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent hover:text-faint'}`} data-plan-check>
+        className={checkIn ? 'flex h-6 w-6 shrink-0 items-center justify-center' : `flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${planTickTone(done, item.status === 'missed')} ${done ? '' : 'hover:text-faint'}`} data-plan-check data-plan-tick={checkIn ? undefined : item.status}>
         {checkIn ? <CheckInMarkView checkIn={checkIn} item={item} /> : <Icon name="check" size="xs" />}
       </button>
       <span className="flex min-w-0 flex-1 flex-col py-1">
