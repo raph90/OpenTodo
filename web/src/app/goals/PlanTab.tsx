@@ -17,7 +17,7 @@ import { navigate } from '../router'
 import { dragToPlan, PLAN_DAY, usePlanContext } from './GoalPlan'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
-import { checkInItems, checkInLabel, CheckInMarkView, PlanHabitsProvider, PlanStatusWord, useCheckIn } from './planCheckIn'
+import { checkInItems, checkInLabel, CheckInMarkView, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 const LENGTHS = ['day', 'week', 'month'] as const
 const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
@@ -210,7 +210,7 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
         className="group/tick -ms-2 flex size-10 shrink-0 items-center justify-center pointer-coarse:size-11" data-plan-check>
         {/* The tap area is the row's height; the circle keeps a tick's size. A habit's check-in shows its day's mark (goal-plan-check-ins). */}
         {checkIn ? <CheckInMarkView checkIn={checkIn} item={item} /> : (
-          <span className={`flex size-6 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent group-hover/tick:text-faint'}`}>
+          <span className={`flex size-6 items-center justify-center rounded-full border ${planTickTone(done, item.status === 'missed')} ${done ? '' : 'group-hover/tick:text-faint'}`} data-plan-tick={item.status}>
             <Icon name="check" size="xs" />
           </span>
         )}

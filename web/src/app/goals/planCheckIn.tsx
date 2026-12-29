@@ -78,3 +78,12 @@ export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionI
   const state = c.mark === 'open' ? 'pending' : c.mark
   return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence }), undefined, isAvoidHabit(c.series))
 }
+
+/**
+ * A task's or activity's tick on a plan, with no word beside it: the accent tick when kept,
+ * a grey tick when done after its day, a dashed red circle when its day passed open (PR 192 review).
+ */
+export function planTickTone(done: boolean, missed: boolean): string {
+  if (done) return missed ? 'border-transparent bg-faint text-on-accent' : 'border-transparent bg-accent text-on-accent'
+  return missed ? 'border-dashed border-danger text-transparent' : 'border-strong text-transparent'
+}
