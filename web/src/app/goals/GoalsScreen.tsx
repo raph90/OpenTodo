@@ -68,38 +68,38 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const stopCreating = () => setCreating((current) => current === creating ? null : current)
 
   // A subgoal is listed inside its goal's item, so the nesting is the list's own (fork: goals-nested-list).
+  const tree = buildGoalTree(model.open)
+  // Every row keeps the fold's slot once any goal has subgoals, so the titles line up.
+  const folds = tree.roots.some((n) => n.children.length > 0)
   const row = ({ item: g, depth, children }: GoalNode): ReactNode => {
     const ev = model.evaluate(g, 'whole')
     const pct = Math.round(ev.progress * 100)
     const open = children.length > 0 && !folded.has(g.id)
     return (
       <li key={g.id} data-goal-row={g.id} data-goal-depth={depth || undefined}>
-        <div className="surface-card flex items-stretch">
-        {children.length > 0 && (
-          <button type="button" className="flex w-11 shrink-0 items-center justify-center rounded-s-[inherit] text-muted hover:bg-hover"
-            aria-label={t('Subgoals of {name}', { name: g.title })} aria-expanded={open} data-fold-goal={g.id} onClick={() => void toggleCollapsedGoal(g.id)}>
-            <Icon name={open ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => navigate({ view: 'goals', id: g.id })}
-          // Rounded to the card's own corners, so the hover fill fits and the focus ring is not clipped.
-          className={`flex min-w-0 flex-1 items-center justify-between gap-4 py-3 pe-4 text-start transition-colors hover:bg-hover ${children.length > 0 ? 'rounded-e-[inherit]' : 'rounded-[inherit] ps-4'}`}
-        >
-          <div className="min-w-0">
-            <span className="block truncate text-body font-medium text-default"><GoalTitle goal={g} /></span>
-            <span className="text-meta text-muted">{goalDates(g)}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <span className="text-meta text-muted">{ev.onPace ? t('On pace') : t('Behind pace')}</span>
-            {planScores.has(g.id) && <span className="text-meta tabular-nums text-muted" data-goal-plan-score>{t('Plan {n}%', { n: planScores.get(g.id)! })}</span>}
-            <span className="text-body font-medium tabular-nums text-strong">{pct}%</span>
+        {/* A flat row like an Activities row: one line, the fold in its own slot, subgoals indented under it. */}
+        <div className="flex items-stretch rounded-control hover:bg-hover">
+          {children.length > 0
+            ? (
+                <button type="button" className="flex w-8 shrink-0 items-center justify-center rounded-control text-muted hover:text-strong pointer-coarse:w-11"
+                  aria-label={t('Subgoals of {name}', { name: g.title })} aria-expanded={open} data-fold-goal={g.id} onClick={() => void toggleCollapsedGoal(g.id)}>
+                  <Icon name={open ? 'chevron-down' : 'chevron-right'} className="rtl:-scale-x-100" size="sm" />
+                </button>
+              )
+            : folds && <span aria-hidden className="w-8 shrink-0 pointer-coarse:w-11" data-goal-fold-slot />}
+          <button type="button" onClick={() => navigate({ view: 'goals', id: g.id })}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-2 text-start">
+            <span className="min-w-0 flex-1 truncate text-body font-medium text-strong">
+              <GoalTitle goal={g} />
+              <span className="hidden text-meta font-normal text-muted @min-[36rem]/goals:inline"> · {goalDates(g)}</span>
+            </span>
+            <span className="hidden shrink-0 text-meta text-muted @min-[30rem]/goals:inline">{ev.onPace ? t('On pace') : t('Behind pace')}</span>
+            {planScores.has(g.id) && <span className="hidden shrink-0 text-meta tabular-nums text-muted @min-[30rem]/goals:inline" data-goal-plan-score>{t('Plan {n}%', { n: planScores.get(g.id)! })}</span>}
+            <span className="w-10 shrink-0 text-end text-body font-medium tabular-nums text-strong">{pct}%</span>
             <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
-          </div>
-        </button>
+          </button>
         </div>
-        {open && <ul className={`mt-2 space-y-2 ${depth < MAX_INDENT ? 'ms-6' : ''}`} data-subgoals={g.id}>{children.map(row)}</ul>}
+        {open && <ul className={depth < MAX_INDENT ? 'ms-6' : ''} data-subgoals={g.id}>{children.map(row)}</ul>}
       </li>
     )
   }
@@ -195,8 +195,8 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
       )}
 
       {model.open.length > 0 && (
-        <ul className="mb-6 space-y-2" data-goals-list>
-          {buildGoalTree(model.open).roots.map(row)}
+        <ul className="@container/goals mb-6" data-goals-list>
+          {tree.roots.map(row)}
         </ul>
       )}
 
@@ -209,10 +209,10 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
             onToggle={() => setCompletedOpen((v) => !v)}
           />
           {completedOpen && (
-            <ul className="space-y-1.5">
+            <ul>
               {model.completed.map((g) => (
                 <li key={g.id}>
-                  <button type="button" onClick={() => navigate({ view: 'goals', id: g.id })} className="flex w-full items-center justify-between rounded-control px-3 py-2 text-start text-muted hover:bg-hover">
+                  <button type="button" onClick={() => navigate({ view: 'goals', id: g.id })} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-2 py-2 text-start text-muted hover:bg-hover">
                     <span className="truncate text-body"><GoalTitle goal={g} /></span>
                     <span className="text-meta">100%</span>
                   </button>

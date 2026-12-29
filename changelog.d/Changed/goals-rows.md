@@ -1,0 +1,1 @@
+- Goals: the list is flat rows the size of Activities rows, each goal on one line with its dates, subgoals still indented under their goal.
