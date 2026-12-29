@@ -9,7 +9,10 @@ import { db } from '../../lib/db'
 import { createGoal } from '../../lib/goalActions'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
-import { unplan } from '../../lib/goalPlanActions'
+import { planOnDays, unplan } from '../../lib/goalPlanActions'
+import { skipToday } from '../../lib/habitActions'
+import { topUndo, undoBatch } from '../../lib/undo'
+import { act } from 'react'
 import { click, render, type, waitFor } from '../../ui/test-utils'
 import { GoalPage } from './GoalPage'
 
@@ -195,4 +198,51 @@ it('the ticks are the open page\'s: leaving the goal and coming back shows none 
   expect(q('[data-plan-picked]')).toBeNull()
   expect((q(`[data-plan-tick="${today}"]`) as HTMLInputElement).checked).toBe(false)
   await again.unmount()
+})
+
+// goal-plan-check-ins: a check-in on the plan shows its day's mark, and its menu sets the day.
+const menuItem = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')].find((m) => m.textContent?.trim() === label) ?? null
+
+async function plannedGym() {
+  const today = logicalToday()
+  const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: today } })
+  await updateTask(gym, { habit: true })
+  const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
+  await planOnDays(id, { kind: 'habit', id: gym }, [today], { today })
+  return { today, gym, id, record: occurrenceId(gym, today) }
+}
+
+it('a check-in failed on Today shows the failed mark and "Failed" on the plan (goal-plan-check-ins)', async () => {
+  const { today, gym, id, record } = await plannedGym()
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
+  expect(q(`[data-plan-item="${record}"] [data-plan-mark]`)!.dataset.planMark).toBe('open')
+  await skipToday(gym, { today, failed: true })
+  await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'failed', 'failed mark')
+  expect(q(`[data-plan-item="${record}"] [data-ring="failed"]`)).not.toBeNull()
+  expect(q(`[data-plan-item="${record}"] [data-plan-failed]`)!.textContent).toBe('Failed')
+  expect(q(`[data-plan-item="${record}"] [data-plan-check]`)!.getAttribute('aria-label')).toBe('Gym: failed')
+  await page.unmount()
+})
+
+it('right-clicking a check-in opens its day menu: Failed marks it, Undo opens it again, Note… opens the day\'s note (goal-plan-check-ins)', async () => {
+  const { id, record } = await plannedGym()
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
+  const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+  act(() => { q(`[data-plan-item="${record}"]`)!.dispatchEvent(e) })
+  expect(e.defaultPrevented).toBe(true)
+  await waitFor(() => !!menuItem('Failed'), 'the menu')
+  for (const label of ['Done', 'Tiny version', 'Skipped', 'Note…', 'Move to…', 'Remove from plan']) expect(menuItem(label), label).not.toBeNull()
+  await click(menuItem('Failed')!)
+  await waitFor(async () => !!(await db.tasks.get(record))?.failed, 'failed')
+  await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'failed', 'failed mark')
+  const step = topUndo(await db.assistantUndo.toArray())!
+  await undoBatch(step.id)
+  await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'open', 'open again')
+  act(() => { q(`[data-plan-item="${record}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+  await waitFor(() => !!menuItem('Note…'), 'the menu again')
+  await click(menuItem('Note…')!)
+  await waitFor(() => !!q('[data-testid="day-note"]'), 'the day\'s note')
+  await page.unmount()
 })

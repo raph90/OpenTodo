@@ -20,6 +20,8 @@ import type { Goal, Task } from '../../lib/types'
 import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
+import { DayNoteHost } from '../habits/DayNoteDialog'
+import { checkInItems, checkInLabel, CheckInMarkView, PlanHabitsProvider, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 export const PLAN_DAY = 'plan-day:'
 export const PLAN_PANEL_DROP = 'plan-panel'
@@ -148,6 +150,7 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   // Month sections once the plan spans more than one month (goal-plan-months).
   const months = planMonths(plan.weeks)
   return (
+    <PlanHabitsProvider tasks={tasks}>
     <section className="mb-6" aria-label={t('Plan')} data-goal-plan={goal.id}>
       <h2 className="mb-2 flex items-baseline gap-2 text-meta font-medium text-muted">
         {t('Plan')}
@@ -171,7 +174,9 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       {plan.noDay.length > 0 && <ListGroupHeader title={t('No day')} bar level={3} />}
       {plan.noDay.length > 0 && <ul data-plan-no-day>{plan.noDay.map(row)}</ul>}
       <PickedBar goalId={goal.id} sources={sources} />
+      <DayNoteHost />
     </section>
+    </PlanHabitsProvider>
   )
 }
 
@@ -254,31 +259,34 @@ function PlanDay({ date, today, goalId, sources, empty, picking, children }: { d
 
 function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: string[]; today: string; goalId: string }) {
   const task = item.task
+  const checkIn = useCheckIn(item)
+  const [menu, setMenu] = useState(false)
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
   // A check-in completes as its own record (completePlanned): its series may stand past its day.
   const complete = () => act(completePlanned(task.id, { done: !done }).then((r) => showUndoToast(r.label, r.entry?.id ?? null)))
   const remove = () => act(unplan(task.id, Date.now(), goalId).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   return (
+    // Right-click opens the row's menu (goal-plan-check-ins).
     <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="goal-plan-item"
+      onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragToPlan(e, task.title, move, remove) }}>
-      <button type="button" onClick={complete} aria-pressed={done} aria-label={done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
-        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent hover:text-faint'}`} data-plan-check>
-        <Icon name="check" size="xs" />
+      <button type="button" onClick={complete} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
+        className={checkIn ? 'flex h-6 w-6 shrink-0 items-center justify-center' : `flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent hover:text-faint'}`} data-plan-check>
+        {checkIn ? <CheckInMarkView checkIn={checkIn} item={item} /> : <Icon name="check" size="xs" />}
       </button>
       <span className={`min-w-0 flex-1 truncate text-body ${done ? 'text-muted' : 'text-default'}`}>{task.title}</span>
-      {item.status === 'missed' && <span className="shrink-0 text-meta text-muted" data-plan-missed>{t('Missed')}</span>}
-      {item.status === 'excluded' && <span className="shrink-0 text-meta text-faint">{t('Away')}</span>}
-      <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" groups={[{
-        items: [
-          { id: 'move', kind: 'picker', label: t('Move to…'), icon: 'calendar-days', picker: {
-            title: t('Move to'), source: days.filter((d) => d !== item.day).map((d) => ({ d })), getKey: (x: { d: string }) => x.d,
-            getLabel: (x: { d: string }) => formatDateHeading(x.d, today), onPick: (x: { d: string }) => { move(x.d) },
-          } },
-          { id: 'remove', kind: 'action', label: t('Remove from plan'), icon: 'x', onSelect: remove },
-        ],
-      }]} />
+      <PlanStatusWord item={item} checkIn={checkIn} />
+      <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" open={menu} onOpenChange={setMenu}
+        groups={[...(checkIn ? [{ items: checkInItems(checkIn, item, today) }] : []), {
+          items: [
+            { id: 'move', kind: 'picker', label: t('Move to…'), icon: 'calendar-days', picker: {
+              title: t('Move to'), source: days.filter((d) => d !== item.day).map((d) => ({ d })), getKey: (x: { d: string }) => x.d,
+              getLabel: (x: { d: string }) => formatDateHeading(x.d, today), onPick: (x: { d: string }) => { move(x.d) },
+            } },
+            { id: 'remove', kind: 'action', label: t('Remove from plan'), icon: 'x', onSelect: remove },
+          ],
+        }]} />
     </li>
   )
 }
-

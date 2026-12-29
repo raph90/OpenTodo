@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addDaysISO, logicalToday } from '../../lib/dates'
 import { db } from '../../lib/db'
 import { createGoal } from '../../lib/goalActions'
+import { planOnDays } from '../../lib/goalPlanActions'
+import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { click, render, waitFor } from '../../ui/test-utils'
 import { setDateTime } from '../../lib/dates'
@@ -191,4 +193,23 @@ it('with every fold slot taken, folding an older week still sticks; the least re
   const again = rememberFold(rememberFold(next, '2027-01-11', true), '2026-02-02', false)
   expect(again['2027-01-11']).toBe(true)
   expect('2027-01-18' in again).toBe(false)
+})
+
+it('a planned check-in shows its day\'s mark, and right-click Skipped skips that day (goal-plan-check-ins)', async () => {
+  const today = logicalToday()
+  const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: today } })
+  await updateTask(gym, { habit: true })
+  const goal = await createGoal({ title: 'Get fit', start_date: today, target_date: addDaysISO(today, 20) })
+  await planOnDays(goal, { kind: 'habit', id: gym }, [today], { today })
+  const record = occurrenceId(gym, today)
+  const r = await render(<GoalsScreen tab="plan" />)
+  await period('Day')
+  await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'open', 'open mark')
+  act(() => { q(`[data-plan-item="${record}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+  const item = (label: string) => qa('[role="menuitem"], [role="menuitemcheckbox"]').find((m) => m.textContent?.trim() === label)
+  await waitFor(() => !!item('Skipped'), 'the menu')
+  await click(item('Skipped')!)
+  await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'skipped', 'skipped mark')
+  expect(q(`[data-plan-item="${record}"] [data-plan-skipped]`)!.textContent).toBe('Skipped')
+  await r.unmount()
 })

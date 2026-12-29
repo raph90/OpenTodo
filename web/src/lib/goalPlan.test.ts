@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
-import { goalPlan, planGoals, planMonths, planScore, planStatus, planTasks, withGoal, withoutGoal, type PlanContext, type PlanWeek } from './goalPlan'
+import { checkInMark, goalPlan, planGoals, planMonths, planScore, planStatus, planTasks, withGoal, withoutGoal, type PlanContext, type PlanWeek } from './goalPlan'
 import { occurrenceId } from './ids'
 import type { Task } from './types'
 import vectors from './goalPlan.vectors.json'
@@ -89,5 +89,22 @@ describe('several goals (goal-plan-goals)', () => {
     expect(withoutGoal({ plan_goal_id: 'a', plan_goal_ids: ['b'] }, 'b')).toEqual({ plan_goal_id: 'a', plan_goal_ids: [] })
     const t = { id: 't', plan_goal_id: 'a', plan_goal_ids: ['b'], deleted_at: null } as unknown as Task
     expect(planTasks('b', [t])).toEqual([t])
+  })
+})
+
+describe('checkInMark (goal-plan-check-ins)', () => {
+  const day = '2026-01-14'
+  const rec = (extra: Partial<Task>) => task({ due: day, record: true, habit: true }, extra)
+  it('reads a habit check-in\'s day as its own screens do', () => {
+    expect(checkInMark(rec({}), ctx)).toBe('open')
+    expect(checkInMark(rec({ completed_at: noon(day) }), ctx)).toBe('done')
+    expect(checkInMark(rec({ completed_at: noon(day), tiny: true }), ctx)).toBe('tiny')
+    expect(checkInMark(rec({ completed_at: noon(day), skipped: true }), ctx)).toBe('skipped')
+    expect(checkInMark(rec({ completed_at: noon(day), skipped: true, failed: true }), ctx)).toBe('failed')
+    expect(checkInMark(rec({ completed_at: noon(day), slipped: true }), ctx)).toBe('slipped')
+  })
+  it('is null for anything but a habit\'s check-in', () => {
+    expect(checkInMark(task({ due: day }), ctx)).toBeNull()
+    expect(checkInMark(task({ due: day, record: true }), ctx)).toBeNull()
   })
 })

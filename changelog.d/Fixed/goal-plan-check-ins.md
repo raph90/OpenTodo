@@ -1,0 +1,1 @@
+- Goal plans: a planned habit check-in shows how its day went (done, tiny version, skipped or failed), and its menu, also on right-click, sets the day or opens its note. Logging a planned day from the assistant, the API or `ot` now writes that day's check-in instead of a later day's.

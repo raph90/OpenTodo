@@ -16,6 +16,8 @@ import { createStore } from '../../lib/store'
 import { navigate } from '../router'
 import { dragToPlan, PLAN_DAY, usePlanContext } from './GoalPlan'
 import { GoalPlanPanel } from './GoalPlanPanel'
+import { DayNoteHost } from '../habits/DayNoteDialog'
+import { checkInItems, checkInLabel, CheckInMarkView, PlanHabitsProvider, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 const LENGTHS = ['day', 'week', 'month'] as const
 const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
@@ -127,6 +129,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   ))
 
   return (
+    <PlanHabitsProvider tasks={tasks}>
     <div data-plan-tab>
       {/* A phone: the period on its own row, its name centred, and the two switches sharing the row under it. */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2">
@@ -167,7 +170,9 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
             )
           })}
         </>}
+      <DayNoteHost />
     </div>
+    </PlanHabitsProvider>
   )
 }
 
@@ -181,6 +186,8 @@ function dayName(day: string, length: PeriodLength, today: string): string {
 
 function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: string; names: ReadonlyMap<string, string>; note?: string; days: readonly string[] }) {
   const task = item.task
+  const checkIn = useCheckIn(item)
+  const [menu, setMenu] = useState(false)
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
   const complete = () => act(completePlanned(task.id, { done: !done }).then((r) => showUndoToast(r.label, r.entry?.id ?? null)))
   const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
@@ -195,22 +202,26 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
     ...planGoals(task).filter((g) => names.has(g)).map((g) => ({ id: `goal:${g}`, kind: 'action', label: t('Open {name}', { name: names.get(g)! }), icon: 'flag', onSelect: () => navigate({ view: 'goals', id: g }) }) satisfies ActionItem),
   ]
   return (
+    // Right-click opens the row's menu (goal-plan-check-ins).
     <li className="group flex min-h-11 items-center gap-1 rounded-control px-2 hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="plan-tab-item"
+      onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragToPlan(e, task.title, move) }}>
-      <button type="button" onClick={complete} aria-pressed={done} aria-label={done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
+      <button type="button" onClick={complete} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className="group/tick -ms-2 flex size-10 shrink-0 items-center justify-center pointer-coarse:size-11" data-plan-check>
-        {/* The tap area is the row's height; the circle keeps a tick's size. */}
-        <span className={`flex size-6 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent group-hover/tick:text-faint'}`}>
-          <Icon name="check" size="xs" />
-        </span>
+        {/* The tap area is the row's height; the circle keeps a tick's size. A habit's check-in shows its day's mark (goal-plan-check-ins). */}
+        {checkIn ? <CheckInMarkView checkIn={checkIn} item={item} /> : (
+          <span className={`flex size-6 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent group-hover/tick:text-faint'}`}>
+            <Icon name="check" size="xs" />
+          </span>
+        )}
       </button>
       <button type="button" className="flex min-w-0 flex-1 flex-col py-2 text-start" onClick={() => openTaskPanel(task.id)}>
         <span className={`min-w-0 break-words text-body ${done ? 'text-muted' : 'text-default'}`}>{task.title}</span>
         {note && <span className="text-meta text-muted" data-plan-note>{note}</span>}
       </button>
-      {item.status === 'missed' && <span className="shrink-0 text-meta text-danger" data-plan-missed>{t('Missed')}</span>}
-      {item.status === 'excluded' && <span className="shrink-0 text-meta text-faint">{t('Away')}</span>}
-      <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" groups={[{ items }]} />
+      <PlanStatusWord item={item} checkIn={checkIn} />
+      <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" open={menu} onOpenChange={setMenu}
+        groups={[...(checkIn ? [{ items: checkInItems(checkIn, item, today) }] : []), { items }]} />
     </li>
   )
 }

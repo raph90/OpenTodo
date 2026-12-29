@@ -2874,8 +2874,7 @@
   ],
   "Away": [
     "web/src/app/away/AwayDialog.tsx",
-    "web/src/app/goals/GoalPlan.tsx",
-    "web/src/app/goals/PlanTab.tsx"
+    "web/src/app/goals/planCheckIn.tsx"
   ],
   "Away set": [
     "web/src/lib/awayActions.ts"
@@ -4616,6 +4615,7 @@
     "web/src/app/focus/FocusParts.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/PlanTab.tsx",
+    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/notes/NoteTasks.tsx",
     "web/src/app/palette/registry.ts",
     "web/src/app/task-detail/Subtasks.tsx"
@@ -7891,6 +7891,7 @@
     "web/src/app/BackupsPanel.tsx",
     "web/src/app/CalendarSyncPanel.tsx",
     "web/src/app/IssuesPanel.tsx",
+    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -11849,6 +11850,12 @@
   "Marked done": [
     "web/src/app/goals/GoalCalculation.tsx"
   ],
+  "Marked {title} as failed": [
+    "web/src/lib/goalPlanActions.ts"
+  ],
+  "Marked {title} as slipped": [
+    "web/src/lib/goalPlanActions.ts"
+  ],
   "Match case": [
     "web/src/lib/rules/sentence.ts"
   ],
@@ -12096,8 +12103,7 @@
     "web/src/lib/rules/sentence.ts"
   ],
   "Missed": [
-    "web/src/app/goals/GoalPlan.tsx",
-    "web/src/app/goals/PlanTab.tsx"
+    "web/src/app/goals/planCheckIn.tsx"
   ],
   "Missed: no device was available": [
     "web/src/app/routines/RunHistory.tsx"
@@ -17555,6 +17561,9 @@
   "Reopened on the list": [
     "web/src/lib/reuseAdd.ts"
   ],
+  "Reopened {title}": [
+    "web/src/lib/goalPlanActions.ts"
+  ],
   "Reorder": [
     "web/src/app/bulk/BulkActions.tsx"
   ],
@@ -19968,6 +19977,7 @@
     "web/src/app/calendar/MonthRow.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
+    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -19985,6 +19995,9 @@
   "Skipped {time}": [
     "web/src/lib/habitInstanceActions.ts"
   ],
+  "Skipped {title}": [
+    "web/src/lib/goalPlanActions.ts"
+  ],
   "Skipped: {title}.": [
     "web/src/app/TriageView.tsx"
   ],
@@ -19998,6 +20011,7 @@
     "web/src/lib/habitActions.ts"
   ],
   "Slipped": [
+    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/review/MonthlyLook.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
@@ -31110,7 +31124,20 @@
   ],
   "{title}: done": [
     "web/src/app/goals/GoalPlan.tsx",
-    "web/src/app/goals/PlanTab.tsx"
+    "web/src/app/goals/PlanTab.tsx",
+    "web/src/app/goals/planCheckIn.tsx"
+  ],
+  "{title}: failed": [
+    "web/src/app/goals/planCheckIn.tsx"
+  ],
+  "{title}: skipped": [
+    "web/src/app/goals/planCheckIn.tsx"
+  ],
+  "{title}: slipped": [
+    "web/src/app/goals/planCheckIn.tsx"
+  ],
+  "{title}: tiny version": [
+    "web/src/app/goals/planCheckIn.tsx"
   ],
   "{title}: {amount}": [
     "web/src/lib/activityActions.ts"

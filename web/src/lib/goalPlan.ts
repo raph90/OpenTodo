@@ -41,6 +41,17 @@ export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
   return day && day < ctx.today ? 'missed' : 'pending'
 }
 
+/** A planned habit check-in's day, as the habit's own screens mark it (goal-plan-check-ins). */
+export type CheckInMark = 'done' | 'tiny' | 'skipped' | 'failed' | 'slipped' | 'open'
+
+/** The day mark of a planned habit check-in, or null when the item is not one (a task, an activity, a repeating task's occurrence). */
+export function checkInMark(task: Task, ctx: Pick<PlanContext, 'habits'>): CheckInMark | null {
+  if (!isOccurrenceRecord(task) || !task.series_id || !ctx.habits?.has(task.series_id)) return null
+  if (!task.completed_at) return 'open'
+  if (task.skipped) return task.failed ? 'failed' : 'skipped'
+  return task.slipped ? 'slipped' : task.tiny ? 'tiny' : 'done'
+}
+
 /** Kept ÷ (kept + missed) as a whole percentage, or null while nothing is counted. */
 export function planScore(statuses: readonly PlanStatus[]): number | null {
   let kept = 0, missed = 0

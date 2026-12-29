@@ -13,6 +13,7 @@ import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
 import { t } from './i18n'
+import type { DayChoice } from './habitLog'
 import type { Due, Task } from './types'
 import { onPlanOf, planGoals, withGoal, withoutGoal } from './goalPlan'
 
@@ -153,6 +154,32 @@ export async function completePlanned(taskId: string, opts: { done?: boolean; no
     return { entry, label }
   }
   return completeUndoable(taskId, opts.done ?? true, { now: opts.now, today: opts.today })
+}
+
+/**
+ * Set a planned check-in's day from the plan (goal-plan-check-ins): Done, Tiny version,
+ * Skipped, Failed or Slipped, or `clear` to reopen it, as one undoable change to that day's
+ * record, as Habits writes a day. The record stays on the plan when it is reopened. Done and
+ * Tiny version on an open check-in, and reopening a done one, go through the tick, so a habit
+ * linked to an activity logs it (and takes it back) as a tick does.
+ */
+export async function setPlannedDay(taskId: string, choice: DayChoice, opts: { now?: number; today?: string } = {}) {
+  const task = await db.tasks.get(taskId)
+  if (!task || task.deleted_at) return null
+  const now = opts.now ?? Date.now()
+  const kept = !!task.completed_at && !task.skipped
+  const tiny = choice === 'tiny'
+  if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny })
+  if (choice === 'clear' && kept && !task.slipped) return completeUndoable(taskId, false, { now, today: opts.today })
+  const patch = choice === 'clear'
+    ? { completed_at: null, skipped: false, failed: false, tiny: false, slipped: false }
+    : { completed_at: task.completed_at ?? now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny, slipped: choice === 'slipped' }
+  const label = choice === 'clear' ? t('Reopened {title}', { title: task.title })
+    : choice === 'failed' ? t('Marked {title} as failed', { title: task.title })
+      : choice === 'skipped' ? t('Skipped {title}', { title: task.title })
+        : choice === 'slipped' ? t('Marked {title} as slipped', { title: task.title })
+          : t('Completed {title}', { title: task.title })
+  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }], label), label }
 }
 
 /** The id of the task → activity link a planned activity's task is made with. */

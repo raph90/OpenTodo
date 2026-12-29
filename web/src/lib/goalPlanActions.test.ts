@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { createActivity } from './activityActions'
 import { dayTotals } from './activities'
 import { db, useDatabase } from './db'
-import { completePlanned, movePlanned, planOnDays, unplan } from './goalPlanActions'
+import { completePlanned, movePlanned, planOnDays, setPlannedDay, unplan } from './goalPlanActions'
 import { planGoals } from './goalPlan'
 import { recordsByDate } from './habits'
 import { occurrenceId } from './ids'
@@ -223,4 +223,30 @@ it("a check-in moved onto a day already planned for another goal keeps that day'
   const moved = (await movePlanned(a.id, thursday, { today }))!
   expect(moved.id).toBe(b.id)
   expect(planGoals((await db.tasks.get(b.id))!).sort()).toEqual(['calm', 'fit'])
+})
+
+// goal-plan-check-ins: a planned check-in's day set from the plan, each one undoable step.
+it('sets a planned check-in failed, skipped, tiny or done, and choosing clear reopens it', async () => {
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  const state = async () => {
+    const x = (await db.tasks.get(r.id))!
+    return { done: !!x.completed_at, skipped: !!x.skipped, failed: !!x.failed, tiny: !!x.tiny, goal: x.plan_goal_id, deleted: !!x.deleted_at }
+  }
+  const failed = (await setPlannedDay(r.id, 'failed', { today }))!
+  expect(await state()).toEqual({ done: true, skipped: true, failed: true, tiny: false, goal: 'goal', deleted: false })
+  expect(recordsByDate(gym, await db.tasks.toArray()).get(wednesday)).toBe('failed')
+  await undoBatch(failed.entry!.id)
+  expect(await state()).toMatchObject({ done: false, skipped: false, failed: false })
+  await setPlannedDay(r.id, 'skipped', { today })
+  expect(await state()).toMatchObject({ done: true, skipped: true, failed: false })
+  await setPlannedDay(r.id, 'tiny', { today })
+  expect(await state()).toMatchObject({ done: true, skipped: false, failed: false, tiny: true })
+  await setPlannedDay(r.id, 'done', { today })
+  expect(await state()).toMatchObject({ done: true, skipped: false, tiny: false })
+  // Clear reopens the check-in: it stays on the plan, open.
+  await setPlannedDay(r.id, 'clear', { today })
+  expect(await state()).toEqual({ done: false, skipped: false, failed: false, tiny: false, goal: 'goal', deleted: false })
+  await setPlannedDay(r.id, 'failed', { today })
+  await setPlannedDay(r.id, 'clear', { today })
+  expect(await state()).toEqual({ done: false, skipped: false, failed: false, tiny: false, goal: 'goal', deleted: false })
 })
