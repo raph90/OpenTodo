@@ -481,9 +481,15 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
 export async function reopenDayExtras(seriesId: string, date: string, now: number): Promise<Change[]> {
   const series = await db.tasks.get(seriesId)
   if (!series) return []
-  const instances = await dayInstanceChanges(series, date, 'clear', now)
+  const rows = await lineageRows(seriesId)
+  // Instances live on the day shown, the occurrence key's day in the viewer's zone (PR 192 review);
+  // tallies on the occurrence key, as setPastDay reads them.
+  const piece = pieceFor(series, rows, date)
+  const record = rows.find((r) => r.id === occurrenceId(piece.id, date) && !r.deleted_at)
+  const shown = habitViewDate(piece, date, undefined, record?.completed_at ? record.due : piece.due)
+  const instances = await dayInstanceChanges(series, shown, 'clear', now)
   if (habitGoal(series) <= 0) return instances
-  const ids = new Set(lineageOf(series, await lineageRows(seriesId)).map((p) => p.task.id))
+  const ids = new Set(lineageOf(series, rows).map((p) => p.task.id))
   const tallies = (await db.habitTallies.where('series_id').anyOf([...ids]).toArray()).filter((x) => x.date === date && !x.deleted_at && x.count > 0)
   return [...instances, ...tallies.map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } }))]
 }

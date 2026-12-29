@@ -306,7 +306,9 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		return nil, ErrInvalidState
 	}
 	due := dueDate(row)
-	if !avoid && due != "" && (date == due || (!linked && date == today && due < today)) && state != LogClear {
+	// A planned day already logged is edited as a recorded day below, not acted on again
+	// through the current occurrence, which would log the first later day (goal-plan-check-ins).
+	if !avoid && due != "" && (date == due || (!linked && date == today && due < today)) && state != LogClear && !plannedLogged(id, tasks, date) {
 		// An overdue habit's own day is acted on as on that day, so the series moves to
 		// its next day without a record and never passes today unrecorded
 		// (overdue-habit-past-days); a target habit's series keeps the planner's today.
@@ -375,6 +377,17 @@ func plannedOpen(id string, tasks []opsync.Entity, date string) string {
 		}
 	}
 	return ""
+}
+
+// plannedLogged reports whether that day's check-in is on a goal's plan and already logged.
+func plannedLogged(id string, tasks []opsync.Entity, date string) bool {
+	rid := opsync.OccurrenceID(id, date)
+	for _, t := range tasks {
+		if t.String("id") == rid && !t.Deleted() && !opsync.IsNull(t["completed_at"]) && t.String("plan_goal_id") != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // planCurrent acts on the series' current occurrence, or on `date` (an open planned check-in) when given.
