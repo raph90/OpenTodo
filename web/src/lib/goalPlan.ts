@@ -33,6 +33,8 @@ export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
     const away = ctx.away && day && ctx.away.from <= day && day <= ctx.away.to
     return away ? 'excluded' : 'missed'
   }
+  // A slip of an avoidance habit is recorded as a day with a mark, but it is a miss (PR 193 review).
+  if (task.completed_at && task.slipped) return 'missed'
   if (task.completed_at && day) {
     if ((isOccurrenceRecord(task) && !!task.series_id && !!ctx.habits?.has(task.series_id)) || ctx.dayOf(task.completed_at) <= day) return 'kept'
     return 'missed'
