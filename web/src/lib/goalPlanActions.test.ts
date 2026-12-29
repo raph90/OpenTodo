@@ -297,3 +297,17 @@ it('Done and Tiny on a planned check-in of a multi-time habit set every instance
   expect(await outcomes()).toEqual([])
   expect(done.entry).toBeTruthy()
 })
+
+// PR 193 review: the plan's circle on a multi-time habit's check-in reopens its instances too, so Habits can check in again.
+it('menu Done, then the circle reopens the day with its instances, and checking in again works', async () => {
+  await updateTask(gym, { habit_times: ['09:00', '18:00'] })
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  const live = async () => (await db.habitInstances.toArray()).filter((i) => i.date === wednesday && !i.deleted_at)
+  await setPlannedDay(r.id, 'done', { today })
+  expect(await live()).toHaveLength(2)
+  await completePlanned(r.id, { done: false, today })
+  expect(await live()).toHaveLength(0)
+  expect((await db.tasks.get(r.id))!.completed_at).toBeNull()
+  await completePlanned(r.id, { done: true, today })
+  expect((await live()).map((i) => i.outcome)).toEqual(['done', 'done'])
+})
