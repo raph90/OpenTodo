@@ -478,7 +478,16 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
  * instance records and, on an amount habit, its tallies, zeroed. For a caller holding
  * the tally lock, which keeps the day's record itself (a planned check-in, PR 192 review).
  */
-export async function reopenDayExtras(seriesId: string, date: string, now: number): Promise<Change[]> {
+export function reopenDayExtras(seriesId: string, date: string, now: number): Promise<Change[]> {
+  return dayChoiceExtras(seriesId, date, 'clear', now)
+}
+
+/**
+ * What a whole-day choice on a planned check-in also writes, as setPastDay does: the day's
+ * instances set to Done or Tiny, or removed on Clear, moved instances' reminders quietened,
+ * and on Clear an amount habit's tallies zeroed (PR 192 review).
+ */
+export async function dayChoiceExtras(seriesId: string, date: string, choice: DayChoice, now: number): Promise<Change[]> {
   const series = await db.tasks.get(seriesId)
   if (!series) return []
   const rows = await lineageRows(seriesId)
@@ -487,8 +496,8 @@ export async function reopenDayExtras(seriesId: string, date: string, now: numbe
   const piece = pieceFor(series, rows, date)
   const record = rows.find((r) => r.id === occurrenceId(piece.id, date) && !r.deleted_at)
   const shown = habitViewDate(piece, date, undefined, record?.completed_at ? record.due : piece.due)
-  const instances = await dayInstanceChanges(series, shown, 'clear', now)
-  if (habitGoal(series) <= 0) return instances
+  const instances = await dayInstanceChanges(series, shown, choice, now)
+  if (choice !== 'clear' || habitGoal(series) <= 0) return instances
   const ids = new Set(lineageOf(series, rows).map((p) => p.task.id))
   const tallies = (await db.habitTallies.where('series_id').anyOf([...ids]).toArray()).filter((x) => x.date === date && !x.deleted_at && x.count > 0)
   return [...instances, ...tallies.map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } }))]

@@ -274,3 +274,26 @@ it('reopening a planned check-in of an amount habit zeroes that day\'s tallies, 
   await undoBatch(cleared.entry!.id)
   expect((await db.habitTallies.get('tally-1'))!.count).toBe(2)
 })
+
+// PR 193 review: a full completion of a record from its circle is not tiny, whatever an earlier one left.
+it('Tiny, then the circle reopens and completes again: the day is done, not tiny', async () => {
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  await setPlannedDay(r.id, 'tiny', { today })
+  await completeUndoable(r.id, false)
+  await completeUndoable(r.id, true, { today })
+  expect(await db.tasks.get(r.id)).toMatchObject({ tiny: false, completed_at: expect.any(Number) })
+})
+
+// PR 193 review: a habit with several times a day: Done and Tiny on the plan set the day's instances too, with Undo.
+it('Done and Tiny on a planned check-in of a multi-time habit set every instance of the day', async () => {
+  await updateTask(gym, { habit_times: ['09:00', '18:00'] })
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  const outcomes = async () => (await db.habitInstances.toArray()).filter((i) => i.date === wednesday && !i.deleted_at).map((i) => i.outcome).sort()
+  const done = (await setPlannedDay(r.id, 'done', { today }))!
+  expect(await outcomes()).toEqual(['done', 'done'])
+  await setPlannedDay(r.id, 'tiny', { today })
+  expect(await outcomes()).toEqual(['tiny', 'tiny'])
+  await setPlannedDay(r.id, 'clear', { today })
+  expect(await outcomes()).toEqual([])
+  expect(done.entry).toBeTruthy()
+})

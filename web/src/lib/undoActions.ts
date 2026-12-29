@@ -107,7 +107,7 @@ function nextDateToast(task: Task, changes: readonly Change[], label: string, to
   return when ? t('{done}. Next: {when}', { done: label, when }) : undefined
 }
 
-export async function completeUndoable(id: string, completed: boolean, opts: { now?: number; today?: string; tiny?: boolean } = {}): Promise<UndoableResult & { completed?: boolean; toast?: string }> {
+export async function completeUndoable(id: string, completed: boolean, opts: { now?: number; today?: string; tiny?: boolean; extra?: Change[] } = {}): Promise<UndoableResult & { completed?: boolean; toast?: string }> {
   // A plain task needs only its subtree; a series plans its roll over every task
   // (its occurrence records). Reading all 10,000 tasks of a large account for every
   // tick queued the next writes behind it (list-rendering-at-scale).
@@ -130,11 +130,15 @@ export async function completeUndoable(id: string, completed: boolean, opts: { n
     }
   }
   const changes = completed ? planComplete([task], all, now, opts.today ?? logicalToday(), await membershipMap(), await keepsSubtasksNow()) : planReopen([task])
-  // A habit's check-in record carries no `habit` of its own: the tiny version is its day too (PR 192 review).
-  if ((task.habit || isOccurrenceRecord(task)) && completed && opts.tiny !== undefined) {
+  // A habit's check-in record carries no `habit` of its own: the tiny version is its day too, and a
+  // full completion of a record is not tiny, whatever an earlier one left (PR 192 review).
+  const tiny = opts.tiny ?? (isOccurrenceRecord(task) ? false : undefined)
+  if ((task.habit || isOccurrenceRecord(task)) && completed && tiny !== undefined) {
     const terminal = changes.find((change) => change.entity === 'task' && change.entityId === id && change.patch.completed_at)
-    if (terminal) terminal.patch.tiny = opts.tiny
+    if (terminal) terminal.patch.tiny = tiny
   }
+  // What the caller's day also changes, in the same step (a habit day's instances, PR 192 review).
+  if (opts.extra) changes.push(...opts.extra)
   // Completing ends the person's running entry on the task in the same step (time-tracking "Complete stops tracking").
   if (completed && !task.completed_at) changes.push(...await trackingStops(id, now))
   const result = await apply(changes, tickLabel(task, completed))

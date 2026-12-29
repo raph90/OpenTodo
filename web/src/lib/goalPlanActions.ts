@@ -170,14 +170,17 @@ export async function setPlannedDay(taskId: string, choice: DayChoice, opts: { n
   const now = opts.now ?? Date.now()
   const kept = !!task.completed_at && !task.skipped
   const tiny = choice === 'tiny'
-  if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny })
   if (choice === 'clear') return reopenPlanned(task, kept && !task.slipped, now)
+  // A habit with several times a day: the day's instances follow the whole-day choice, as on Habits.
+  const date = task.occurrence_date ?? task.due?.date
+  const extra = task.series_id && date ? await (await import('./habitActions')).dayChoiceExtras(task.series_id, date, choice, now) : []
+  if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny, extra })
   const patch = { completed_at: task.completed_at ?? now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny, slipped: choice === 'slipped' }
   const label = choice === 'failed' ? t('Marked {title} as failed', { title: task.title })
       : choice === 'skipped' ? t('Skipped {title}', { title: task.title })
         : choice === 'slipped' ? t('Marked {title} as slipped', { title: task.title })
           : t('Completed {title}', { title: task.title })
-  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }], label), label }
+  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra], label), label }
 }
 
 /**
