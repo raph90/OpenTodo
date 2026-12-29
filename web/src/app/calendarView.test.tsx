@@ -6,6 +6,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTaskOpen } from '../lib/userPrefs'
+import { addDaysISO } from '../lib/dates'
 import { readCalendarMode } from '../lib/calendarMode'
 import { db, setMeta } from '../lib/db'
 import { createProject, createTask, resetDeviceId } from '../lib/ops'
@@ -120,7 +121,7 @@ describe('calendar events', () => {
     expect(ev.hasAttribute('data-overlap')).toBe(true)
     expect(r.container.querySelector('[data-block]')!.hasAttribute('data-overlap')).toBe(true)
     expect([...ev.childNodes].filter((n) => !(n as Element).hasAttribute?.('aria-hidden')).map((n) => n.textContent).join('')).toBe('Team sync, 10:00 to 11:00, Room 4, Work')
-    expect(r.container.querySelector('[data-capacity]')!.textContent).toContain('30m / 8h')
+    expect(r.container.querySelector('[data-day-header="2026-10-14"] [data-capacity]')!.textContent).toContain('30m / 8h')
     // The all-day strip shows the two-day event on this day.
     expect(r.container.querySelector('[data-all-day="2026-10-14"] [data-event-chip="ev2"]')?.textContent).toBe('Offsite')
     await r.unmount()
@@ -289,13 +290,7 @@ describe('Week on a phone (ux-overhaul, time-blocking "Week on a phone")', () =>
 describe('Week as a time grid on a phone (#2724)', () => {
   const original = window.matchMedia
   afterEach(() => { window.matchMedia = original })
-  const touch = (el: Element, type: 'touchstart' | 'touchend', x: number, y: number) => {
-    const ev = new Event(type, { bubbles: true }) as Event & Record<string, unknown>
-    const point = [{ clientX: x, clientY: y }]
-    Object.assign(ev, type === 'touchstart' ? { touches: point, changedTouches: point } : { touches: [], changedTouches: point })
-    el.dispatchEvent(ev)
-  }
-  it('shows three days from the anchor as a time grid, and a swipe moves three days', async () => {
+  it('shows three days from the anchor as a time grid, with the days either side drawn to scroll into (calendar-scroll-days)', async () => {
     window.matchMedia = ((q: string) => ({
       matches: minWidthPx(q) <= 390, media: q, onchange: null,
       addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
@@ -304,18 +299,9 @@ describe('Week as a time grid on a phone (#2724)', () => {
     const timed = await createTask({ title: 'Timed one', due: { date: '2026-10-15', time: '09:30' }, estimate_minutes: 30 })
     const r = await render(<CalendarView mode="week" />)
     await waitFor(() => r.container.querySelector(`[data-block="${timed}"]`) !== null, 'the block in the grid')
-    expect([...r.container.querySelectorAll<HTMLElement>('[data-drop-day]')].map((c) => c.dataset.dropDay)).toEqual(['2026-10-14', '2026-10-15', '2026-10-16'])
+    expect([...r.container.querySelectorAll<HTMLElement>('[data-drop-day]')].map((c) => c.dataset.dropDay)).toEqual(['2026-10-11', '2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18', '2026-10-19'])
     expect(r.container.querySelector('[data-week-agenda]')).toBeNull()
     expect(r.container.querySelector('[aria-label="Next days"]')).toBeTruthy()
-    const scroller = r.container.querySelector('[data-calendar-scroller]')!
-    // Mostly vertical: a scroll, not a swipe.
-    touch(scroller, 'touchstart', 300, 300)
-    touch(scroller, 'touchend', 220, 100)
-    await flush()
-    expect(location.pathname).not.toContain('2026-10-17')
-    touch(scroller, 'touchstart', 300, 300)
-    touch(scroller, 'touchend', 150, 310)
-    await waitFor(() => location.pathname.includes('2026-10-17'), 'three days on')
     await r.unmount()
   })
 })
@@ -459,7 +445,11 @@ describe('the Show menu (fork: calendar-show-filter)', () => {
 })
 
 describe('Days (fork: calendar-n-days)', () => {
-  const columns = (root: Element) => [...root.querySelectorAll('[data-drop-day]')].map((d) => d.getAttribute('data-drop-day'))
+  // The period's columns: the middle third, between the days drawn before and after it (calendar-scroll-days).
+  const columns = (root: Element) => {
+    const all = [...root.querySelectorAll('[data-drop-day]')].map((d) => d.getAttribute('data-drop-day'))
+    return all.slice(all.length / 3, (2 * all.length) / 3)
+  }
   it('shows 3 days from the anchor by default; the range menu names it "3 days" and takes a typed count from 2 to 7, kept on this device; the arrows step by the count', async () => {
     expect(parseRoute('/days/2026-10-14')).toEqual({ view: 'days', date: '2026-10-14' })
     const r = await render(<CalendarView mode="days" date="2026-10-14" />)
@@ -563,3 +553,49 @@ describe('the range menu (fork: calendar-range-menu)', () => {
 })
 // These tests open tasks as pages: the side panel became the default with calm-precise-desktop (D6).
 beforeEach(async () => { await setTaskOpen('page') })
+
+describe('the grid scrolls sideways through days (fork: calendar-scroll-days)', () => {
+  function Routed() {
+    const r = useRoute()
+    return r.view === 'day' || r.view === 'week' || r.view === 'days' ? <CalendarView mode={r.view} date={r.date} /> : <p />
+  }
+  const drawn = (root: Element) => [...root.querySelectorAll<HTMLElement>('[data-drop-day]')].map((d) => d.dataset.dropDay!)
+  const period = (root: Element) => { const all = drawn(root); return all.slice(all.length / 3, (2 * all.length) / 3) }
+  const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!
+  afterEach(() => { Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width) })
+
+  it('a settled scroll starts Week on the first day in view, Next steps seven days from it, and Today brings back the week', async () => {
+    // Day columns are 100 px wide; the scroller's offset is the test's to set.
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get(this: HTMLElement) { return this.hasAttribute('data-drop-day') ? 100 : 0 } })
+    navigate({ view: 'week' })
+    const r = await render(<Routed />)
+    await waitFor(() => drawn(r.container).length === 21, 'the week with a week either side')
+    const week = period(r.container)
+    expect(week).toContain('2026-10-14')
+    const scroller = r.container.querySelector<HTMLElement>('[data-calendar-scroller]')!
+    let left = 0
+    Object.defineProperty(scroller, 'scrollLeft', { configurable: true, get: () => left, set: (v: number) => { left = v } })
+    // Two columns past the week's first day, then let go.
+    left = 9 * 100 + 30
+    await act(async () => { scroller.dispatchEvent(new Event('scroll')); scroller.dispatchEvent(new Event('scrollend')) })
+    const start = addDaysISO(week[0], 2)
+    await waitFor(() => period(r.container)[0] === start, 'the week from two days on')
+    expect(period(r.container)).toHaveLength(7)
+    expect(location.pathname).toBe(`/week/${start}`)
+    // Drawn again around it, with that day back at the start edge.
+    expect(left).toBe(7 * 100)
+    await click(r.container.querySelector<HTMLElement>('[aria-label="Next week"]')!)
+    await waitFor(() => period(r.container)[0] === addDaysISO(start, 7), 'seven days on from it')
+    await click([...r.container.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Today')!)
+    await waitFor(() => period(r.container)[0] === week[0], 'the week as it starts')
+    await r.unmount()
+  })
+
+  it('the hour gutter stays at the start edge while the days slide', async () => {
+    const r = await render(<CalendarView mode="days" date="2026-10-14" />)
+    await waitFor(() => !!r.container.querySelector('[data-hour-gutter]'), 'the grid')
+    expect(r.container.querySelector('[data-hour-gutter]')!.className).toContain('sticky')
+    expect(r.container.querySelector('[data-hour-gutter]')!.className).toContain('start-0')
+    await r.unmount()
+  })
+})

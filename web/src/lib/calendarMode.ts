@@ -52,8 +52,14 @@ export const daysShown = createStoredValue<number>('ot.calendar.days', {
 /** The narrowest a Days column gets (rem): a wider grid scrolls sideways (fork: calendar-n-days). */
 export const DAYS_COLUMN_REM = 4.5
 
-/** The grid's width: Week's seven columns keep 56 rem, Days' columns at least DAYS_COLUMN_REM each; the rest fill the view. */
-export function gridWidth(mode: CalendarMode, columns: number): string | undefined {
-  if (columns === 7 && (mode === 'week' || mode === 'days')) return 'max(100%, 56rem)'
-  return mode === 'days' ? `max(100%, ${columns * DAYS_COLUMN_REM + 3}rem)` : undefined
+/**
+ * The grid's width: Week's seven columns keep 56 rem, Days' columns at least DAYS_COLUMN_REM each; the rest fill the view.
+ * With `drawn` periods side by side (calendar-scroll-days: the days before and after), the grid is that many period
+ * widths, the 3 rem hour gutter counted once.
+ */
+export function gridWidth(mode: CalendarMode, columns: number, drawn = 1): string | undefined {
+  const period = columns === 7 && (mode === 'week' || mode === 'days') ? 'max(100%, 56rem)'
+    : mode === 'days' ? `max(100%, ${columns * DAYS_COLUMN_REM + 3}rem)` : drawn > 1 ? '100%' : undefined
+  if (!period || drawn === 1) return period
+  return `calc(${drawn} * (${period} - 3rem) + 3rem)`
 }
