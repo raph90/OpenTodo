@@ -1,7 +1,7 @@
 import { readEnum, writeString } from './deviceStorage'
 import { createStore } from './store'
 
-const tabs = ['stats', 'goals', 'measures'] as const
+const tabs = ['stats', 'goals', 'measures', 'plan'] as const
 export type GoalsTab = typeof tabs[number]
 const key = 'ot.goals.tab'
 const choice = createStore<{ unsaved: GoalsTab | null }>('goalsTab', { unsaved: null })

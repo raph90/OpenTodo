@@ -24,6 +24,7 @@ import { StatForm } from './StatForm'
 import { StatPage } from './StatPage'
 import { StatsTab } from './StatsTab'
 import { usePlanScores } from './GoalPlan'
+import { PlanTab, usePlanTabPanel } from './PlanTab'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { goalsTabs, selectGoalsTab, useGoalsTab } from './goalsTabs'
 
@@ -56,6 +57,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const model = useGoalsModel(today, showStats ? weeks : undefined)
   const [creating, setCreating] = useState<{ tab: typeof tab } | null>(null)
   const liveTasks = useLiveTasks()
+  const planPanel = usePlanTabPanel()
   const planScores = usePlanScores(model.goals, model.ctx.allTasks ?? liveTasks ?? [], today)
   const [completedOpen, setCompletedOpen] = useState(false)
   // The sidebar's folds (goals-fold-subgoals): a goal folded in one is folded in the other.
@@ -133,6 +135,20 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
         />
         <StatsTab sources={sources} stats={model.statViews} weeks={weeks} onNew={startCreating} sortByScore={sortByScore} />
         {creating?.tab === tab && <StatForm sources={sources} onClose={stopCreating} />}
+      </PageBody>
+    )
+  }
+
+  if (tab === 'plan') {
+    return (
+      <PageBody width="wide" data-plan-page>
+        <PageHeader title={t('Plan')} help="goals" actions={(
+          <div className="flex items-center gap-2">
+            {tabs}
+            {!phone && <Button size="sm" variant="ghost" aria-pressed={planPanel.open} onClick={planPanel.toggle} data-plan-tab-add>{t('Add to plan')}</Button>}
+          </div>
+        )} />
+        <PlanTab goals={model.goals} tasks={model.ctx.allTasks ?? liveTasks ?? []} today={today} />
       </PageBody>
     )
   }

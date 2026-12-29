@@ -6,6 +6,7 @@ export const goalsTabs = () => [
   { id: 'stats', label: t('Stats') },
   { id: 'goals', label: t('Goals') },
   { id: 'measures', label: t('Measures') },
+  { id: 'plan', label: t('Plan') },
 ] as const
 
 export function useGoalsTab(routeTab?: GoalsTab): GoalsTab {
