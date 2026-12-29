@@ -148,6 +148,9 @@ async function plannedActivityDays(activity: Task): Promise<Map<string, Task>> {
  */
 export async function completePlanned(taskId: string, opts: { done?: boolean; now?: number; today?: string } = {}) {
   const task = await db.tasks.get(taskId)
+  // A habit's check-in: its circle sets the whole day as the menu does, instances and tallies with it (PR 193 review).
+  const series = task && isOccurrenceRecord(task) && task.series_id ? await db.tasks.get(task.series_id) : undefined
+  if (series?.habit) return (await setPlannedDay(taskId, (opts.done ?? true) ? 'done' : 'clear', opts)) ?? { entry: null, label: '' }
   // A skipped or failed check-in is completed in one step: done, the skip and the failure cleared.
   if (task?.completed_at && (task.skipped || task.failed) && (opts.done ?? true)) {
     const label = t('Completed {title}', { title: task.title })
