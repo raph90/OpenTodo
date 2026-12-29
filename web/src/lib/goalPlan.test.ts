@@ -5,7 +5,7 @@ import { occurrenceId } from './ids'
 import type { Task } from './types'
 import vectors from './goalPlan.vectors.json'
 
-type VTask = { due?: string; completed?: string; skipped?: boolean; record?: boolean; habit?: boolean }
+type VTask = { due?: string; completed?: string; skipped?: boolean; slipped?: boolean; record?: boolean; habit?: boolean }
 const noon = (d: string) => Date.parse(`${d}T12:00:00Z`)
 const ctx: PlanContext = { today: vectors.today, dayOf: (ms) => new Date(ms).toISOString().slice(0, 10), away: vectors.away, habits: new Set(['gym']) }
 // Weeks start on Monday here; 2026-01-12 is a Monday.
@@ -17,7 +17,7 @@ function task(v: VTask, extra: Partial<Task> = {}): Task {
   const id = v.record && v.due ? occurrenceId(series, v.due) : `t${++n}`
   return {
     id, title: 'x', plan_goal_id: 'g', due: v.due ? { date: v.due } : null,
-    completed_at: v.completed ? noon(v.completed) : null, skipped: !!v.skipped,
+    completed_at: v.completed ? noon(v.completed) : null, skipped: !!v.skipped, slipped: !!v.slipped,
     ...(v.record && v.due ? { series_id: series, occurrence_date: v.due } : {}), ...extra,
   } as unknown as Task
 }
