@@ -65,17 +65,23 @@ afterEach(() => {
 const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel)
 const qa = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)]
 const header = () => q('[data-page-header]')!
+/** Elements inside the shown week's columns, not the weeks drawn either side to scroll into (calendar-scroll-days). */
+const shown = (sel: string) => {
+  const days = qa('[data-drop-day]').map((e) => e.dataset.dropDay!)
+  const week = new Set(days.slice(days.length / 3, (2 * days.length) / 3))
+  return qa(sel).filter((e) => week.has(e.closest<HTMLElement>('[data-drop-day]')?.dataset.dropDay ?? ''))
+}
 const planList = () => q('[data-panel-frame="calendar-plan"]')
 
 describe('bands on the grid', () => {
   it('draws a frame on its weekdays in the Week, behind the blocks, and nothing without frames', async () => {
     navigate({ view: 'week' }, { replace: true })
     const r = await render(<Calendar />)
-    await waitFor(() => qa('[data-drop-day]').length === 7, 'the week')
+    await waitFor(() => qa('[data-drop-day]').length === 21, 'the week, with a week drawn either side')
     expect(q('[data-frame-band]')).toBeNull()
     expect(q('[data-frame-name]')).toBeNull()
     await createFrame(base)
-    await waitFor(() => qa('[data-frame-band]').length === 5, 'five weekday bands')
+    await waitFor(() => shown('[data-frame-band]').length === 5, 'five weekday bands')
     const band = q(`[data-drop-day="${DAY}"] [data-frame-band]`)!
     expect(band.className).toContain('pointer-events-none')
     expect(band.className).toContain('z-0')
@@ -111,7 +117,7 @@ describe('bands on the grid', () => {
       return box(0, y(24 * 60))
     })
     // Even the frame's title, the one part of a band that takes the pointer, sits inside the day's drop target.
-    document.elementFromPoint = () => q('[data-frame-name]')
+    document.elementFromPoint = () => shown('[data-frame-name]')[0]
     const block = q(`[data-block="${id}"]`)!
     const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 50 }
     const from = y(13 * 60) + 10
@@ -129,16 +135,16 @@ describe('bands on the grid', () => {
     await createFrame({ ...base, title: 'Admin', weekdays: '3', start: '16:00', end: '17:00' })
     await createFrame({ ...base, title: 'Calls', weekdays: '3', start: '16:30', end: '17:30' })
     const r = await render(<Calendar />)
-    await waitFor(() => qa('[data-frame-band]').length === 2, 'two bands')
-    const [a, b] = qa('[data-frame-band]')
+    await waitFor(() => shown('[data-frame-band]').length === 2, 'two bands')
+    const [a, b] = shown('[data-frame-band]')
     expect([a.style.insetInlineStart, a.style.width, b.style.insetInlineStart, b.style.width]).toEqual(['0%', '50%', '50%', '50%'])
     await r.unmount()
   })
 })
 
 async function openFrame(): Promise<void> {
-  await waitFor(() => !!q('[data-frame-name]'), 'the frame title')
-  await click(q('[data-frame-name]')!)
+  await waitFor(() => !!shown('[data-frame-name]')[0], 'the frame title')
+  await click(shown('[data-frame-name]')[0])
   await waitFor(() => !!q('[data-frame-details]'), 'the frame popover')
 }
 
@@ -223,8 +229,8 @@ describe('plan from this frame', () => {
   it('keyboard only: Enter on the title, Delete, then Undo brings it back', async () => {
     await createFrame(base)
     const r = await render(<><Calendar /><UndoToast /></>)
-    await waitFor(() => !!q('[data-frame-name]'), 'the title')
-    const title = q('[data-frame-name]')!
+    await waitFor(() => !!shown('[data-frame-name]')[0], 'the title')
+    const title = shown('[data-frame-name]')[0]
     expect(title.tagName).toBe('BUTTON')
     expect(title.tabIndex).toBe(0)
     title.focus()
@@ -267,7 +273,7 @@ describe('the Frames dialog', () => {
     await waitFor(() => !!q('[data-frame-row]'), 'the list again')
     expect(q('[data-frame-row]')!.textContent).toContain('Admin')
     expect(q('[data-frame-row]')!.textContent).toContain('Mon–Thu · 16:00–16:45')
-    await waitFor(() => qa('[data-frame-band]').length === 4, 'four bands')
+    await waitFor(() => shown('[data-frame-band]').length === 4, 'four bands')
     await r.unmount()
   })
 

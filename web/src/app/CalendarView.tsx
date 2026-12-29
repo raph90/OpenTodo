@@ -8,7 +8,7 @@ import { Button, DESKTOP_HEADER_QUERY, Icon, MenuItem, PageBody, Tooltip, useMed
 import { CalendarLoading } from './calendar/calendarLoading'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
-import { calendarTasks, daysFrom, DEFAULT_BLOCK_MINUTES, formatTime as toHHMM, PHONE_WEEK_DAYS, placementStart, weekDates, type GridPrefs } from '../lib/calendar'
+import { calendarTasks, DEFAULT_BLOCK_MINUTES, formatTime as toHHMM, PHONE_WEEK_DAYS, placementStart, type GridPrefs } from '../lib/calendar'
 import { fitInFrame, frameTarget, framesByDate, useFrames, type PlacedFrame } from '../lib/frames'
 import { clampSlotMinutes, slotAt, slotKey, slotName, type SlotView } from '../lib/slots'
 import { calendarDays, calendarOrder, type DayData } from '../lib/calendarDays'
@@ -16,7 +16,7 @@ import { useOnline } from '../lib/online'
 import { CalendarsToggle } from './calendar/CalendarsToggle'
 import { CalendarShowMenu } from './calendar/CalendarShowMenu'
 import { useCalendarShow } from './calendar/useCalendarShow'
-import { addDaysISO, dueFromView, formatDate, formatShort, viewedTask } from '../lib/dates'
+import { dueFromView, formatDate, formatShort, viewedTask } from '../lib/dates'
 import { formatMinutes } from '../lib/duration'
 import { getTask, readGridPrefs, useCalendarShowCompleted, useGridPrefs, useLiveProjects } from '../lib/liveData'
 import { saveGridPrefs } from '../lib/localData'
@@ -46,7 +46,7 @@ import { TapPlaceBar, usePlacementReturn, useTapPlace, type PlaceFrom } from './
 import { useCalendarKeys } from './calendar/useCalendarKeys'
 import { WeekAgenda } from './calendar/WeekAgenda'
 import { SlotDialogHost } from './calendar/SlotDialogHost'
-import { useSwipeDays } from './calendar/swipeDays'
+import { settleOn, stepPeriod, useCalendarPeriod, useScrollDays } from './calendar/scrollDays'
 import { requestFrames } from './calendar/framesRequest'
 import { CalendarPageHeader, useCalendarChrome, useCalendarSidePanel, useDrawn } from './calendar/useCalendarChrome'
 import { useCalendarGo } from './calendar/scope'
@@ -139,7 +139,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const prefs = useGridPrefs()
   // Below 640 px the Week is an agenda grouped by day, or a three-day grid chosen on this device (#2724).
   const wide = useWide(), phone = mode === 'week' && !wide, phoneGrid = phone && !!prefs.phoneWeekGrid, agenda = phone && !phoneGrid
-  const shownDays = daysShown.use(), span = mode === 'day' ? 1 : mode === 'days' ? shownDays : phoneGrid ? PHONE_WEEK_DAYS : 7, dates = useMemo(() => (mode === 'days' || span < 7 ? daysFrom(anchor, span) : weekDates(anchor, resolved.weekStart)), [mode, span, anchor, resolved.weekStart])
+  const shownDays = daysShown.use(), span = mode === 'day' ? 1 : mode === 'days' ? shownDays : phoneGrid ? PHONE_WEEK_DAYS : 7, { period, dates, scrolledWeek } = useCalendarPeriod(mode, span, anchor, resolved.weekStart, agenda)
   const showCompleted = useCalendarShowCompleted()
 
   const projects = useLiveProjects()
@@ -183,7 +183,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const { events, order, eventCommands, commitEvent } = useCalendarEvents(days, taskOrder, zone, setSelectedId)
   const openId = usePanelTaskId()
   const setOpenId = setPanelTaskId
-  const { placing, setPlacing, startPlacing } = usePlacement(dates, today, prefs, date, setSelectedId, inFrame)
+  const { placing, setPlacing, startPlacing } = usePlacement(period, today, prefs, date, setSelectedId, inFrame)
   const [expanded, setExpanded] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const dragBusy = useRef(() => false), zoom = useGridZoom(scroller, prefs, !agenda, mode, dragBusy) // the time grid's zoom, held during a drag (fork: calendar-zoom)
@@ -247,11 +247,11 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const goTo = useCallback((d: string) => go(mode, d === today ? undefined : d), [go, mode, today])
   /** Keep a moved task in view: follow it to another day or week. */
   const follow = useCallback((d: string) => {
-    if (!dates.includes(d)) goTo(d)
-  }, [dates, goTo])
+    if (!period.includes(d)) goTo(d)
+  }, [period, goTo])
 
   // Re-plan the rest of the day (replan-the-day): the entry, the live proposal, the preview.
-  const rp = useReplanPreview({ today, dates, nowMinutes, tasks: allTasks, rawMap, projects, hueOf: chrome.color.hueOf, prefs, events: feeds.visibleEvents, obstacles,
+  const rp = useReplanPreview({ today, dates: period, nowMinutes, tasks: allTasks, rawMap, projects, hueOf: chrome.color.hueOf, prefs, events: feeds.visibleEvents, obstacles,
     eventsUsed: feeds.eventsShown && feeds.subs.length > 0, win: feeds.win, online, zone, loaded, goTo })
   // Where the header has its own row the bar sits in its lead line and the grid shows ghosts; below, a bottom sheet (design D8).
   const desktopHead = useMediaQuery(DESKTOP_HEADER_QUERY)
@@ -284,7 +284,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
 
   const title = mode === 'day'
     ? formatDate(anchor, 'heading', resolved)
-    : `${formatShort(dates[0])} – ${formatShort(dates[dates.length - 1])}`
+    : `${formatShort(period[0])} – ${formatShort(period[period.length - 1])}`
   const projected = drag && projections.find((p) => p.habit && p.id === drag.taskId)
   const dragTask = drag ? viewTaskOf(projected?.seriesId ?? drag.taskId, taskMap, activityMap) ?? timeBlockAsTask(drag.taskId, taskMap) : undefined
   const dragSlot = drag ? slotIndex.get(drag.taskId) : undefined
@@ -292,7 +292,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
   /** New slot (calendar-slots "Create slots"): the focused day, the next free quarter hour, 30 minutes. */
   const newSlotHere = () => act(newSlotFor({ selectedDate: selectedId ? (selectedPlacement?.date ?? taskMap.get(selectedId)?.due?.date ?? slotIndex.get(selectedId)?.slot.date) : null,
-    dates, days: calendarDays(dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit), today, nowMinutes, startHour: prefs.startHour, zone })) // around hidden items too
+    dates: period, days: calendarDays(dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit), today, nowMinutes, startHour: prefs.startHour, zone })) // around hidden items too
   const placingTask = placing ? viewTaskOf(placing.taskId, taskMap, activityMap) : undefined
 
   // `s` on a task in the planning list (GitHub issue 352): the grid takes the keys
@@ -316,8 +316,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const select = (id: string) => setSelectedId(id), open = (id: string) => { setSelectedId(id); setOpenId(placements.get(id)?.seriesId ?? id) }
   // A task's right-click menu, as in a list (calendar-task-menu); a lifted drag keeps the right-click.
   const taskMenu = useCalendarTaskMenu(useCallback((id: string) => rawMap.has(blockTaskId(id)), [rawMap]), setOpenId, !!drag)
-  const step = (dir: 1 | -1) => goTo(addDaysISO(anchor, span * dir))
-  const swipeHandlers = useSwipeDays(phoneGrid || (mode === 'days' && !wide), !!drag || !!placing, step)
+  const step = (dir: 1 | -1) => goTo(stepPeriod(period, dir, scrolledWeek))
+  useScrollDays(scroller, dates, period.length, !agenda, () => !!drag || !!placing, (first) => goTo(settleOn(first, mode === 'week' && span === 7)))
   const { color: { hueOf } } = chrome, gestures: AddGestures | undefined = previewing ? undefined : chrome.add
 
   const status = previewing && desktopHead
@@ -344,7 +344,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
     calendars: <><CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} /><CalendarShowMenu eventsShown={feeds.eventsShown} calendars={feeds.subs.length > 0} /></>,
     prev: mode === 'day' ? t('Previous day') : phoneGrid || mode === 'days' ? t('Previous days') : t('Previous week'),
     next: mode === 'day' ? t('Next day') : phoneGrid || mode === 'days' ? t('Next days') : t('Next week'),
-    onPrev: () => step(-1), onNext: () => step(1), onToday: () => goTo(today),
+    onPrev: () => step(-1), onNext: () => step(1), onToday: () => goTo(settleOn(today, false)),
   })
 
   return (
@@ -356,7 +356,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
         <div ref={scroller} className="ui-scroller add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
-          style={{ touchAction: !agenda ? 'pan-x pan-y' : undefined }} data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'day' ? t('Day calendar') : t('Week calendar')} {...swipeHandlers}>
+          style={!agenda ? { touchAction: 'pan-x pan-y', scrollSnapType: 'x mandatory', scrollPaddingInlineStart: '3rem' } : undefined} data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'day' ? t('Day calendar') : t('Week calendar')}>
           {agenda ? (
             <WeekAgenda days={days} today={today} frames={frames} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} selectedId={selectedId} subMap={feeds.subMap} zone={zone}
               onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} />
@@ -513,8 +513,9 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
       spanRows={spanRowsOn(d.date)} spanHidden={hiddenOn.get(d.date) ?? 0} onExtend={extend} compact={compact} folded={folded ? foldedCount(d) : undefined} />
   )
   // The label is the section's fold (calendar-allday-fold D1): no new row, nothing added to the header.
+  // The gutter stays at the start edge while the days scroll sideways (calendar-scroll-days).
   const gutter = (label: boolean) => (
-    <div className="flex w-12 shrink-0 text-faint">
+    <div className="sticky start-0 z-raised flex w-12 shrink-0 bg-surface text-faint">
       {label && (
         // The whole gutter cell is the control, so a thumb finds it (interface guide: touch targets).
         <Tooltip label={t('All day')}>
@@ -528,7 +529,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
     </div>
   )
   return (
-    <div className="min-w-full" style={{ width: gridWidth(mode, days.length) }}>
+    <div className="min-w-full" style={{ width: gridWidth(mode, days.length / 3, 3) }}>
       {/* Sticky header: day name, capacity, the span band, the all-day strip and the unscheduled lane of each column. */}
       {(spans.length === 0 || folded) && (!compact || folded) ? (
         <div className="sticky top-0 z-sticky flex border-b border-default bg-surface">
@@ -548,7 +549,8 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
           )}
           {compact ? (
             // The all-day strips and lanes scroll inside a capped region, so the hour grid keeps most of the screen.
-            <div className="flex overflow-y-auto overscroll-contain" data-lane-region style={{ maxHeight: LANE_REGION_MAX }}>{gutter(false)}{days.map((d) => header(d, 'body'))}</div>
+            // The gutter sits outside the lanes' own scroller, so it stays put as the days scroll sideways.
+            <div className="flex">{gutter(false)}<div className="flex min-w-0 flex-1 overflow-y-auto overscroll-contain" data-lane-region style={{ maxHeight: LANE_REGION_MAX }}>{days.map((d) => header(d, 'body'))}</div></div>
           ) : <div className="flex">{gutter(false)}{days.map((d) => header(d, 'body'))}</div>}
         </div>
       )}

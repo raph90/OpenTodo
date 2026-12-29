@@ -59,7 +59,9 @@ export interface SpanBandProps {
 export function SpanBand({ days, spans, today, variant, maxLanes, selectedId, hueOf, projectionHue, drags, onSelect, onOpen, stored, columnLines = false, inRow = false, within, className = '' }: SpanBandProps) {
   const preview = useSpanPreview()
   const editable = useSpanEditable()
-  const { pieces, lanes } = useMemo(() => bandLayout(days, withPreview(spans, preview), maxLanes, within), [days, spans, preview, maxLanes, within])
+  const { pieces: laid, lanes } = useMemo(() => bandLayout(days, withPreview(spans, preview), maxLanes, within), [days, spans, preview, maxLanes, within])
+  // Day draws each day's piece of a span with its own position: the days drawn either side, to scroll into, too (calendar-scroll-days).
+  const pieces = useMemo(() => (variant === 'day' ? laid.flatMap((p) => perDay(p, days)) : laid), [laid, variant, days])
   if (lanes === 0) return null
   return (
     <div className={`grid gap-y-0.5 ${className}`} data-span-band={variant} {...(inRow ? { role: 'gridcell', 'aria-colspan': days.length } : {})}
@@ -68,15 +70,24 @@ export function SpanBand({ days, spans, today, variant, maxLanes, selectedId, hu
         <div key={d} aria-hidden data-span-day={d} className={columnLines ? 'border-s border-default' : ''} style={{ gridColumn: i + 1, gridRow: '1 / -1' }} />
       ))}
       {pieces.map((p) => p.item.kind === 'task'
-        ? <SpanBar key={p.item.id} piece={p as SpanPiece<Extract<DaySpan, { kind: 'task' }>>} today={today} variant={variant} selected={selectedId === p.item.id}
+        ? <SpanBar key={`${p.item.id}:${p.first}`} piece={p as SpanPiece<Extract<DaySpan, { kind: 'task' }>>} today={today} variant={variant} selected={selectedId === p.item.id}
             hue={hueOf(p.item.task)} canMove={drags && editable(p.item.task)} canEdit={editable(p.item.task)} dragging={preview?.id === p.item.id}
             onSelect={onSelect} onOpen={onOpen} stored={stored} />
-        : <ProjectedSpan key={p.item.id} piece={p as SpanPiece<Extract<DaySpan, { kind: 'projected' }>>} hue={projectionHue?.(p.item.projection)} variant={variant} />)}
+        : <ProjectedSpan key={`${p.item.id}:${p.first}`} piece={p as SpanPiece<Extract<DaySpan, { kind: 'projected' }>>} hue={projectionHue?.(p.item.projection)} variant={variant} />)}
     </div>
   )
 }
 
 const pieceStyle = (p: SpanPiece<unknown>) => ({ gridColumn: `${p.col + 1} / span ${p.cols}`, gridRow: p.lane + 1 })
+
+/** A piece cut into one piece per day, each continuing into the next but at the span's own ends. */
+function perDay<T extends DaySpan>(p: SpanPiece<T>, days: readonly string[]): SpanPiece<T>[] {
+  if (p.cols <= 1) return [p]
+  return Array.from({ length: p.cols }, (_, i) => {
+    const day = days[p.col + i]
+    return { ...p, col: p.col + i, cols: 1, first: day, last: day, startsBefore: p.startsBefore || i > 0, endsAfter: p.endsAfter || i < p.cols - 1 }
+  })
+}
 
 function SpanBar({ piece, today, variant, selected, hue, canMove, canEdit, dragging, onSelect, onOpen, stored }: {
   piece: SpanPiece<Extract<DaySpan, { kind: 'task' }>>
