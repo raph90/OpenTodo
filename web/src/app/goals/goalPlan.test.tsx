@@ -238,7 +238,8 @@ it('right-clicking a check-in opens its day menu: Failed marks it, Undo opens it
   await click(menuItem('Failed')!)
   await waitFor(async () => !!(await db.tasks.get(record))?.failed, 'failed')
   await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'failed', 'failed mark')
-  const step = topUndo(await db.assistantUndo.toArray())!
+  // The clock stands still here, so planning and Failed share a time: undo Failed's own batch, not whichever sorts first.
+  const step = topUndo((await db.assistantUndo.toArray()).filter((u) => u.label === 'Marked Gym as failed'))!
   await undoBatch(step.id)
   await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'open', 'open again')
   act(() => { q(`[data-plan-item="${record}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
