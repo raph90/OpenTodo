@@ -12,7 +12,7 @@ import { instanceId } from './habitInstances'
 import { instanceReminderId, planTimesReminders } from './habitTimes'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
-import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput, reopenDayExtras } from './habitActions'
+import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput, dayChoiceExtras, reopenDayExtras } from './habitActions'
 import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
@@ -735,4 +735,20 @@ it('reopenDayExtras clears the displayed day\'s instances, not the stored date\'
   const changes = await reopenDayExtras(id, due.date, now + 1)
   const cleared = changes.filter((c) => c.entity === 'habit_instance').map((c) => c.entityId)
   expect(cleared).toEqual([instanceId(id, day, '19:00')])
+})
+
+// PR 193 review: Done on an open planned record moved to another time sets the instances of the day it now stands on.
+it('dayChoiceExtras follows an open record moved across midnight', async () => {
+  vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+  refreshViewerZone()
+  const now = Date.UTC(2026, 9, 14, 12)
+  const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+  const times = ['19:00', '21:00']
+  const id = await habit('Read', 'every day', due.date)
+  await updateTask(id, { due, habit_times: times })
+  const series = (await db.tasks.get(id))!
+  await db.tasks.put({ ...series, id: occurrenceId(id, due.date), series_id: id, occurrence_date: due.date, due: { ...due, time: '12:00' }, habit: false, recurrence: null, completed_at: null })
+  const changes = await dayChoiceExtras(id, due.date, 'done', now)
+  const days = new Set(changes.filter((c) => c.entity === 'habit_instance').map((c) => (c.patch as { date?: string }).date))
+  expect([...days]).toEqual([due.date])
 })

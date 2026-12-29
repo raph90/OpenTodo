@@ -495,7 +495,8 @@ export async function dayChoiceExtras(seriesId: string, date: string, choice: Da
   // tallies on the occurrence key, as setPastDay reads them.
   const piece = pieceFor(series, rows, date)
   const record = rows.find((r) => r.id === occurrenceId(piece.id, date) && !r.deleted_at)
-  const shown = habitViewDate(piece, date, undefined, record?.completed_at ? record.due : piece.due)
+  // A planned record keeps its own due when completed, moved or not (PR 193 review).
+  const shown = habitViewDate(piece, date, undefined, record?.due ?? piece.due)
   const instances = await dayInstanceChanges(series, shown, choice, now)
   if (choice !== 'clear' || habitGoal(series) <= 0) return instances
   const ids = new Set(lineageOf(series, rows).map((p) => p.task.id))
