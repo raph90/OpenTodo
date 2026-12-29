@@ -17,11 +17,11 @@ import { goalDeadlines, type PlanDeadline } from '../../lib/projectDates'
 import { navigate } from '../router'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
 import type { Goal, Task } from '../../lib/types'
-import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover } from '../../ui'
+import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover, ProgressRing } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { DayNoteHost } from '../habits/DayNoteDialog'
-import { checkInItems, checkInLabel, CheckInMarkView, PlanHabitsProvider, PlanStatusWord, useCheckIn } from './planCheckIn'
+import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, PlanHabitsProvider, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 export const PLAN_DAY = 'plan-day:'
 export const PLAN_PANEL_DROP = 'plan-panel'
@@ -90,6 +90,11 @@ function useOpenWeeks(goalId: string, current: string): [(start: string) => bool
 /** The plan's score as the header and the goals list say it. */
 export const planScoreText = (score: number | null) => (score === null ? '' : t('{n}%', { n: score }))
 
+/** A plan's score with its pie (goal-plan-pie): the kept share filled beside the percentage. */
+export function PlanScore({ score, size = 12 }: { score: number; size?: 12 | 14 }) {
+  return <span className="inline-flex items-center gap-1 align-middle tabular-nums" data-plan-pie={score}><ProgressRing value={score / 100} size={size} pie />{planScoreText(score)}</span>
+}
+
 /** How a plan's items are judged today: the away period and which series are habits. */
 export function usePlanContext(tasks: readonly Task[], today: string): PlanContext {
   const prefs = useUserPrefsRow()
@@ -154,7 +159,7 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
     <section className="mb-6" aria-label={t('Plan')} data-goal-plan={goal.id}>
       <h2 className="mb-2 flex items-baseline gap-2 text-meta font-medium text-muted">
         {t('Plan')}
-        {plan.score !== null && <span className="tabular-nums text-strong" data-plan-score>{planScoreText(plan.score)}</span>}
+        {plan.score !== null && <span className="self-center text-strong" data-plan-score><PlanScore score={plan.score} size={14} /></span>}
       </h2>
       {plan.weeks.map((w) => (
         <Fragment key={w.start}>
@@ -200,7 +205,7 @@ function MonthHeader({ month: m, picking }: { month: PlanMonth; picking: Picking
     <h3 className="mt-4 mb-1 flex items-center gap-2 text-body font-semibold text-strong first:mt-0" data-plan-month={m.month}>
       <GroupTick picking={picking} days={days} label={t('Tick the days of {month}', { month: name })} />
       {name}
-      {m.score !== null && <span className="text-meta font-normal tabular-nums text-muted" data-plan-month-score>{t('{kept} of {counted} · {score}', { kept: m.kept, counted: m.counted, score: planScoreText(m.score) })}</span>}
+      {m.score !== null && <span className="text-meta font-normal tabular-nums text-muted" data-plan-month-score>{t('{kept} of {counted} · ', { kept: m.kept, counted: m.counted })}<PlanScore score={m.score} /></span>}
     </h3>
   )
 }
@@ -223,7 +228,8 @@ function WeekGroup({ week, open, onToggle, future, level, picking, children }: {
   const range = formatDateRange(week.start, week.end, { day: 'numeric', month: 'short' })
   const detail = future && week.counted === 0
     ? (planned ? t('{range} · {n} planned', { range, n: planned }) : range)
-    : week.score === null ? range : t('{range} · {kept} of {counted} · {score}', { range, kept: week.kept, counted: week.counted, score: planScoreText(week.score) })
+    : week.score === null ? range
+      : <>{t('{range} · {kept} of {counted} · ', { range, kept: week.kept, counted: week.counted })}<PlanScore score={week.score} /></>
   return (
     <div data-plan-week={week.start}>
       <ListGroupHeader title={t('Week {n}', { n: week.n })} detail={detail} bar level={level} collapsed={!open} onToggle={onToggle} actionsAlwaysVisible
@@ -275,7 +281,10 @@ function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: stri
         className={checkIn ? 'flex h-6 w-6 shrink-0 items-center justify-center' : `flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${done ? 'border-transparent bg-accent text-on-accent' : 'border-strong text-transparent hover:text-faint'}`} data-plan-check>
         {checkIn ? <CheckInMarkView checkIn={checkIn} item={item} /> : <Icon name="check" size="xs" />}
       </button>
-      <span className={`min-w-0 flex-1 truncate text-body ${done ? 'text-muted' : 'text-default'}`}>{task.title}</span>
+      <span className="flex min-w-0 flex-1 flex-col py-1">
+        <span className={`min-w-0 truncate text-body ${done ? 'text-muted' : 'text-default'}`}>{task.title}</span>
+        <CheckInNoteLine note={checkInNote(checkIn, task)} />
+      </span>
       <PlanStatusWord item={item} checkIn={checkIn} />
       <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" open={menu} onOpenChange={setMenu}
         groups={[...(checkIn ? [{ items: checkInItems(checkIn, item, today) }] : []), {

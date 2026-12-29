@@ -16,6 +16,7 @@ import { DayMark } from '../habits/DayMark'
 import { dayMenuItems } from '../habits/DayMenu'
 import { dayNote } from '../habits/dayNoteStore'
 import { habitHue } from '../habits/habitText'
+import { stripMarkdown } from '../../lib/noteSearch'
 
 /** The habits a plan's check-ins belong to, by id: their colour and kind (build or avoid). */
 const PlanHabits = createContext<ReadonlyMap<string, Task>>(new Map())
@@ -77,4 +78,19 @@ export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionI
   }))
   const state = c.mark === 'open' ? 'pending' : c.mark
   return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence }), undefined, isAvoidHabit(c.series))
+}
+
+/**
+ * The check-in's note as plain text, for its row (goal-plan-notes): the day's own note,
+ * not the habit's description an older record copied (habit-notes D1). Null without one.
+ */
+export function checkInNote(c: CheckIn | null, task: Task): string | null {
+  const note = task.description?.trim()
+  if (!c || !note || note === c.series.description?.trim()) return null
+  return stripMarkdown(note) || null
+}
+
+/** The note under the check-in's title, on one line. */
+export function CheckInNoteLine({ note }: { note: string | null }) {
+  return note ? <span className="block min-w-0 truncate text-meta text-muted" data-plan-checkin-note>{note}</span> : null
 }

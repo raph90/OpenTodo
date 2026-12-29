@@ -10,7 +10,7 @@ import { createGoal } from '../../lib/goalActions'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { planOnDays, unplan } from '../../lib/goalPlanActions'
-import { skipToday } from '../../lib/habitActions'
+import { setDayNote, skipToday } from '../../lib/habitActions'
 import { topUndo, undoBatch } from '../../lib/undo'
 import { act } from 'react'
 import { click, render, type, waitFor } from '../../ui/test-utils'
@@ -277,5 +277,28 @@ it('an open check-in on a past day reads "Missed" to a screen reader, with no wo
   await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
   expect(q(`[data-plan-item="${record}"] [data-plan-status-word]`)?.textContent).toBe('Missed')
   expect(q(`[data-plan-item="${record}"] [data-plan-status-word]`)!.className).toContain('sr-only')
+  await page.unmount()
+})
+
+// goal-plan-notes: a check-in's note shows in its row.
+it('a check-in\'s note shows under its title on the plan (goal-plan-notes)', async () => {
+  const { gym, today, id, record } = await plannedGym()
+  await skipToday(gym, { today, failed: true })
+  await setDayNote(record, 'Knee **sore**, rested')
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"] [data-plan-checkin-note]`), 'the note')
+  expect(q(`[data-plan-item="${record}"] [data-plan-checkin-note]`)!.textContent).toBe('Knee sore, rested')
+  await page.unmount()
+})
+
+// goal-plan-pie: the plan's, month's and week's percentages each have a pie beside them.
+it('the plan\'s and each week\'s percentage has a pie beside it (goal-plan-pie)', async () => {
+  const { gym, today, id, record } = await plannedGym()
+  await skipToday(gym, { today })
+  await db.tasks.update(record, { skipped: false })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q('[data-plan-score] [data-plan-pie] [data-progress-pie]'), 'the plan\'s pie')
+  expect(q('[data-plan-score]')!.textContent).toBe('100%')
+  expect(q('[data-plan-week] [data-group-detail] [data-plan-pie] [data-progress-pie]')).not.toBeNull()
   await page.unmount()
 })

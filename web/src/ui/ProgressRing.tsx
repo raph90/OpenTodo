@@ -2,6 +2,7 @@
 // share from 0 to 1, in the colour of its text (the accent by default), on a faint
 // track of the same colour. Decorative: the percentage or count beside it is the value.
 // 14 px beside body text; 12 px among a row's counts, the size of their icons (task-progress D2).
+// As a pie (goal-plan-pie), the share is a filled slice on the same faint disc.
 const R = 5
 const C = 2 * Math.PI * R
 
@@ -11,10 +12,26 @@ export interface ProgressRingProps {
   /** Its size in px: 14 beside body text, 12 among metadata. */
   size?: 12 | 14
   className?: string
+  /** A filled slice in place of the arc: a plan's kept share beside its percentage. */
+  pie?: boolean
 }
 
-export function ProgressRing({ value, size = 14, className = 'text-accent' }: ProgressRingProps) {
+/** The slice of a 14-unit box's disc for a share between 0 and 1, from twelve o'clock clockwise (the svg turns it). */
+function slice(share: number): string {
+  const a = share * 2 * Math.PI
+  const x = 7 + 6 * Math.cos(a)
+  const y = 7 + 6 * Math.sin(a)
+  return `M7 7 L13 7 A6 6 0 ${share > 0.5 ? 1 : 0} 1 ${x.toFixed(3)} ${y.toFixed(3)} Z`
+}
+
+export function ProgressRing({ value, size = 14, className = 'text-accent', pie = false }: ProgressRingProps) {
   const share = Math.min(1, Math.max(0, value))
+  if (pie) return (
+    <svg viewBox="0 0 14 14" width={size} height={size} aria-hidden="true" data-progress-pie className={`shrink-0 -rotate-90 ${className}`}>
+      <circle cx="7" cy="7" r="6" fill="currentColor" opacity="0.25" />
+      {share >= 1 ? <circle cx="7" cy="7" r="6" fill="currentColor" /> : share > 0 && <path d={slice(share)} fill="currentColor" />}
+    </svg>
+  )
   return (
     <svg viewBox="0 0 14 14" width={size} height={size} aria-hidden="true" data-progress-ring className={`shrink-0 -rotate-90 ${className}`}>
       <circle cx="7" cy="7" r={R} fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
