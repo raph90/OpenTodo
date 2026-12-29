@@ -12,7 +12,7 @@ import { instanceId } from './habitInstances'
 import { instanceReminderId, planTimesReminders } from './habitTimes'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
-import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput } from './habitActions'
+import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput, reopenDayExtras } from './habitActions'
 import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
@@ -718,4 +718,21 @@ describe('checking in again (#3177)', () => {
     await checkIn(id, false, { today: TODAY })
     expect(await future(id)).toEqual([])
   })
+})
+
+// PR 192 review: reopening a planned check-in takes back the displayed day's instances, not the occurrence key's.
+it('reopenDayExtras clears the displayed day\'s instances, not the stored date\'s', async () => {
+  vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+  refreshViewerZone()
+  const now = Date.UTC(2026, 9, 14, 12)
+  const day = '2026-10-14'
+  const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+  const times = ['19:00', '21:00']
+  const id = await habit('Read', 'every day', due.date)
+  await updateTask(id, { due, habit_times: times })
+  await mutateMany(planTimesReminders(id, due, times, 0, [], now))
+  for (const today of [day, due.date]) await checkInInstance(id, '19:00', false, { today, now })
+  const changes = await reopenDayExtras(id, due.date, now + 1)
+  const cleared = changes.filter((c) => c.entity === 'habit_instance').map((c) => c.entityId)
+  expect(cleared).toEqual([instanceId(id, day, '19:00')])
 })
