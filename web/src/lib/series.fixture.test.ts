@@ -161,3 +161,15 @@ describe('shared series fixture', () => {
     for (const k of c.expect.record_absent ?? []) expect(Object.keys(recordChanges[0].patch)).not.toContain(k)
   })
 })
+
+// PR 193 review: a planned check-in on a habit that ends that day, with no free day left, is still logged.
+describe('planActOn on an ended series', () => {
+  it('completes the planned record in place', () => {
+    const today = '2026-10-15'
+    const series = { id: 's', title: 'Gym', habit: true, recurrence: 'every day until 2026-10-15', due: { date: today }, labels: [], completed_at: null, deleted_at: null } as unknown as Task
+    const record = { id: occurrenceId('s', today), series_id: 's', occurrence_date: today, due: { date: today }, completed_at: null, deleted_at: null, plan_goal_id: 'goal' } as unknown as Task
+    const plan = planActOn(series, today, { kind: 'complete' }, [series, record], NOW, today)
+    expect(plan?.existed).toBe(true)
+    expect(plan?.changes[0]).toMatchObject({ entityId: record.id, patch: { completed_at: NOW } })
+  })
+})

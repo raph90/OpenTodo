@@ -92,3 +92,21 @@ func TestPlanLogTodayTwiceWithLaterOpenRecords(t *testing.T) {
 		}
 	}
 }
+
+// PR 193 review: a planned check-in is logged even when its series has no free day left
+// (a habit that ends today, moved past its end by the plan).
+func TestPlanLogOnEndedSeries(t *testing.T) {
+	const today = "2026-10-15"
+	tasks := rows("every day until 2026-10-15", today, map[string]string{today: "open"}, nil)
+	tasks[1]["plan_goal_id"] = opsync.JSONOf("goal")
+	ws, err := PlanLog(series, tasks[0], tasks, today, LogDone, "", 1000, today)
+	if err != nil {
+		t.Fatalf("PlanLog: %v", err)
+	}
+	tasks = applyWrites(tasks, ws)
+	for _, r := range tasks {
+		if r.String("id") == opsync.OccurrenceID(series, today) && opsync.IsNull(r["completed_at"]) {
+			t.Errorf("today's planned record is still open: %v", r)
+		}
+	}
+}
