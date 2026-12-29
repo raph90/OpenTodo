@@ -10,4 +10,4 @@
 - [x] 2.1 `app/goals/planCheckIn.tsx`: the check-in's mark, its status word and its menu items (Done, Tiny version, Skipped, Failed, Note…), shared by the goal's plan and the Plan tab
 - [x] 2.2 Goal plan and Plan tab rows: the mark, the words, the menu items, right-click opening the menu, and the day's note host
 - [x] 2.3 Tests: a check-in failed elsewhere shows its mark and "Failed"; right-click, Failed, Undo; Note… opens the day's note
-- [ ] 2.4 Shots at 1280 and 390 px, light and dark; changelog fragment and fork/CHANGES.md row
+- [x] 2.4 Shots at 1280 and 390 px, light and dark; changelog fragment and fork/CHANGES.md row
