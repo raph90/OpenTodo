@@ -685,7 +685,7 @@ it('grouped, the column names stand once above the sections, each heading counts
   expect(columns[0].parentElement!.className).toContain('@min-[30rem]/activities:block')
   expect(sticky.style.top).toBe('0px')
   // Counts are read as items, not "open tasks" (PR 190 follow-up).
-  for (const c of document.querySelectorAll('[data-activity-group] [data-group-count] .sr-only')) expect(c.textContent).toBe('1 item')
+  expect([...document.querySelectorAll('[data-activity-group]')].map((g) => g.querySelector('[data-group-count] .sr-only')?.textContent)).toEqual(['1 item', '1 item'])
   for (const group of document.querySelectorAll<HTMLElement>('[data-activity-group]')) {
     // Each section's table still names its columns for a screen reader, at no height.
     const table = group.querySelector('[data-activities-table]')!
