@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-// Pull to sync on the page (OpenSpec change pull-to-sync, GitHub issue 1342): a pull
-// from the top asks for a sync once, the mark shows while it runs and goes when it
-// settles, a device that cannot sync says so, and nothing reloads.
+// Pull down on the page (OpenSpec changes pull-to-sync, pull-down-search): a pull from the
+// top opens Search with a field focused for the keyboard and asks for a sync once, quietly;
+// a device that cannot sync says so, and nothing reloads.
 import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, waitFor } from '../ui/test-utils'
 import { actionToast, hideActionToast } from './bulk/toastStore'
 import { PULL } from './pullGesture'
+import { pullSearchRequest } from './signals'
 
 const sync = vi.hoisted(() => ({
   calls: 0,
@@ -36,21 +37,25 @@ function pull(row: Element, ys: number[], lift = true) {
 async function mount() {
   const scroller = createRef<HTMLDivElement>()
   const r = await render(<><PullToSync scroller={scroller} /><div ref={scroller} id="content"><div data-row>Buy milk</div></div></>)
-  const state = () => r.container.querySelector('[data-pull-sync]')!.getAttribute('data-pull-sync')
   const mark = r.container.querySelector<HTMLElement>('[data-pull-sync] .rounded-full')!
-  const spoken = () => r.container.querySelector('[role="status"]')!.textContent
-  return { ...r, row: r.container.querySelector('[data-row]')!, state, mark, spoken }
+  return { ...r, row: r.container.querySelector('[data-row]')!, mark }
 }
 
 const reload = vi.fn()
 const originalMatchMedia = window.matchMedia
+let searches = 0
+let unsubscribe = () => {}
 beforeEach(() => {
+  searches = 0
+  unsubscribe = pullSearchRequest.subscribe(() => { pullSearchRequest.take(); searches++ })
   sync.calls = 0
   sync.settle = []
   sync.snapshot = { state: 'idle', error: null }
   vi.stubGlobal('location', { ...window.location, reload })
 })
 afterEach(() => {
+  unsubscribe()
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
   hideActionToast()
   delete window.opentodoShell
   window.matchMedia = originalMatchMedia
@@ -59,7 +64,7 @@ afterEach(() => {
 })
 
 describe('pull to sync', () => {
-  it('syncs once on a pull past the threshold, shows the mark while it runs and hides it when it settles', async () => {
+  it('opens Search on a pull past the threshold, holds the keyboard with a focused field, and syncs once without the mark', async () => {
     const p = await mount()
     pull(p.row, [140, 220], false)
     // The mark follows the finger, damped.
@@ -69,17 +74,18 @@ describe('pull to sync', () => {
     expect(p.mark.hasAttribute('data-armed')).toBe(true)
     expect(sync.calls).toBe(0)
     window.dispatchEvent(touchEvent('touchend', []))
-    await waitFor(() => p.state() === 'syncing', 'the mark shows the sync')
+    expect(searches).toBe(1)
     expect(sync.calls).toBe(1)
-    expect(p.spoken()).toBe('Syncing…')
-    // A second pull while it runs asks for nothing more.
+    // A field took the focus inside the gesture, so the phone raises its keyboard for Search.
+    expect(document.activeElement?.tagName).toBe('INPUT')
+    // The mark goes at once: the sync runs without it.
+    expect(p.mark.style.transform).toBe('translateY(0px)')
+    // A second pull while it runs opens Search again and asks for no second sync.
     pull(p.row, [300])
+    expect(searches).toBe(2)
     expect(sync.calls).toBe(1)
     sync.settle[0]()
-    await waitFor(() => p.state() === 'idle', 'the mark goes')
-    expect(p.mark.style.transform).toBe('translateY(0px)')
-    expect(p.mark.style.opacity).toBe('0')
-    expect(p.spoken()).toBe('')
+    await waitFor(() => sync.settle.length === 1, 'settled')
     expect(actionToast()).toBeNull()
     expect(reload).not.toHaveBeenCalled()
   })
@@ -88,7 +94,7 @@ describe('pull to sync', () => {
     const p = await mount()
     pull(p.row, [140, 180])
     expect(sync.calls).toBe(0)
-    expect(p.state()).toBe('idle')
+    expect(searches).toBe(0)
     expect(p.mark.style.transform).toBe('translateY(0px)')
   })
 
@@ -96,10 +102,9 @@ describe('pull to sync', () => {
     sync.snapshot = { state: 'offline', error: null }
     const p = await mount()
     pull(p.row, [300])
-    await waitFor(() => p.state() === 'syncing', 'the pull was taken')
+    expect(sync.calls).toBe(1)
     sync.settle[0]()
     await waitFor(() => actionToast()?.label === 'Offline', 'the Offline toast')
-    await waitFor(() => p.state() === 'idle', 'the mark goes')
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -120,7 +125,6 @@ describe('pull to sync', () => {
     window.dispatchEvent(touchEvent('touchmove', [{ x: 180, y: 260 }]))
     expect(p.mark.style.transform).toBe(placed)
     expect(placed).not.toBe('translateY(0px)')
-    expect(p.mark.style.getPropertyValue('--pull-turn')).toBe('0deg')
     window.dispatchEvent(touchEvent('touchcancel', []))
     expect(p.mark.style.transform).toBe('translateY(0px)')
   })

@@ -3557,6 +3557,7 @@
     "web/src/app/locations/PlacesView.tsx",
     "web/src/app/noteCommentsView.tsx",
     "web/src/app/notes/TranscribeDialog.tsx",
+    "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/profile/ProfileSection.tsx",
     "web/src/app/routines/DescribeIt.tsx",
     "web/src/app/routines/RoutineAddress.tsx",
@@ -18631,6 +18632,7 @@
     "web/src/app/Shell.tsx",
     "web/src/app/TabBar.tsx",
     "web/src/app/completed/CompletedBar.tsx",
+    "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/palette/modes.ts",
     "web/src/app/routines/pickers.tsx",
     "web/src/phone/components/PhonePageHeader.tsx",
@@ -20889,7 +20891,6 @@
     "web/src/app/DataSettings.tsx"
   ],
   "Syncing…": [
-    "web/src/app/PullToSync.tsx",
     "web/src/app/surfaces/listParts.ts"
   ],
   "System": [

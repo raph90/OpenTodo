@@ -1,7 +1,8 @@
-// The pull-to-sync indicator (OpenSpec change pull-to-sync): a small round mark at
-// the top of the page that follows the pull, turns while the sync runs and goes when
-// it settles. Loaded only on touch devices (Shell). The gesture is pullGesture.ts.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+// Pull down on a touch device (OpenSpec changes pull-to-sync, pull-down-search): a small
+// round mark at the top of the page follows the pull; a release past the pull distance
+// opens Search with its field focused and asks for a sync, which runs without the mark.
+// Loaded only on touch devices (Shell). The gesture is pullGesture.ts.
+import { useEffect, useRef, type RefObject } from 'react'
 import { t } from '../lib/i18n'
 import { takeOverPull } from '../lib/shell'
 import { syncNow, syncSnapshot } from '../lib/sync'
@@ -9,9 +10,7 @@ import { Icon } from '../ui'
 import { showActionToast } from './bulk/toastStore'
 import { noMotion, prefersReducedMotion, tick } from './motion'
 import { PULL, pullFires, watchPull } from './pullGesture'
-
-/** Where the mark rests while the sync runs (its travel, under the release threshold). */
-const REST = 52
+import { pullSearchRequest } from './signals'
 
 /**
  * What a pulled sync says when it could not sync: the sync status's own words
@@ -31,9 +30,24 @@ async function pulledSync(): Promise<void> {
   if (notice) showActionToast(notice)
 }
 
+/**
+ * Focuses a field inside the gesture, so a phone raises its keyboard for Search: a field
+ * focused later, once Search has loaded, would not (iOS). Search's own field takes the focus
+ * from it, and it goes once it loses it.
+ */
+function holdKeyboard(): void {
+  const field = document.createElement('input')
+  field.setAttribute('aria-hidden', 'true')
+  field.tabIndex = -1
+  // 16 px text, or the phone zooms in on focus; out of sight and of the layout.
+  field.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;pointer-events:none'
+  field.addEventListener('blur', () => field.remove(), { once: true })
+  document.body.append(field)
+  field.focus({ preventScroll: true })
+}
+
 export default function PullToSync({ scroller }: { scroller: RefObject<HTMLElement | null> }) {
   const mark = useRef<HTMLDivElement>(null)
-  const [syncing, setSyncing] = useState(false)
 
   useEffect(() => {
     const page = scroller.current
@@ -46,20 +60,18 @@ export default function PullToSync({ scroller }: { scroller: RefObject<HTMLEleme
     window.addEventListener('pageshow', shown)
     let busy = false
     let armed = false
-    let gone = false
     // Written straight to the element: a pull moves it on every touch move.
     const show = (offset: number, dragging: boolean) => {
       // Reduced motion: the mark appears in place instead of following the finger.
       const still = prefersReducedMotion() || noMotion()
-      const y = still ? (offset > 0 ? REST : 0) : offset
+      const y = still ? (offset > 0 ? PULL.threshold : 0) : offset
       el.style.transition = dragging && !still ? 'none' : ''
       el.style.transform = `translateY(${y}px)`
       el.style.opacity = String(Math.min(1, (2 * y) / PULL.threshold))
-      el.style.setProperty('--pull-turn', still ? '0deg' : `${Math.round((offset / PULL.threshold) * 270)}deg`)
       el.toggleAttribute('data-armed', pullFires(offset))
     }
     const stop = watchPull(page, {
-      busy: () => busy,
+      busy: () => false,
       onPull: (offset) => {
         if (pullFires(offset) && !armed) tick()
         armed = pullFires(offset)
@@ -67,20 +79,17 @@ export default function PullToSync({ scroller }: { scroller: RefObject<HTMLEleme
       },
       onEnd: (fire) => {
         armed = false
-        if (!fire) return show(0, false)
+        show(0, false)
+        if (!fire) return
+        holdKeyboard()
+        pullSearchRequest.request('pull')
+        // The sync runs quietly; one at a time.
+        if (busy) return
         busy = true
-        setSyncing(true)
-        show(REST, false)
-        void pulledSync().then(() => {
-          busy = false
-          if (gone) return
-          setSyncing(false)
-          show(0, false)
-        })
+        void pulledSync().then(() => { busy = false })
       },
     })
     return () => {
-      gone = true
       window.removeEventListener('pageshow', shown)
       stop()
     }
@@ -88,15 +97,12 @@ export default function PullToSync({ scroller }: { scroller: RefObject<HTMLEleme
 
   return (
     // No height of its own: the mark hangs over the top of the page and is clipped above it.
-    <div className="pointer-events-none relative z-sticky h-0" data-pull-sync={syncing ? 'syncing' : 'idle'}>
+    <div className="pointer-events-none relative z-sticky h-0" data-pull-sync>
       <div className="absolute inset-x-0 top-0 flex h-28 justify-center overflow-hidden">
         <div ref={mark} className="relative -top-9 flex size-8 items-center justify-center rounded-full border border-default bg-surface text-muted opacity-0 shadow-2 transition-[transform,opacity] duration-(--duration-emphasis) ease-calm data-armed:text-accent">
-          <span className="flex" style={{ rotate: 'var(--pull-turn, 0deg)' }}>
-            <Icon name="loader-circle" className={syncing ? 'animate-spin motion-reduce:animate-none' : undefined} />
-          </span>
+          <Icon name="search" />
         </div>
       </div>
-      <span role="status" className="sr-only">{syncing ? t('Syncing…') : ''}</span>
     </div>
   )
 }

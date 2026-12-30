@@ -1028,9 +1028,11 @@ Below 768 px, on a page whose bar has a menu (the overflow menu or the page's ow
 - **THEN** the header ends with the Help button, and the Inbox menu has no Help item
 
 ### Requirement: Pull down to sync on a touch device
-On a touch device, a finger that pulls the page down from the top of the page's scroller SHALL ask for a sync now, once per pull, when it is released past the pull distance; a shorter pull SHALL do nothing. A mark SHALL follow the pull, SHALL stay while the sync runs and be announced to assistive technology as syncing, and SHALL go when the sync settles. The app SHALL never reload for a pull, and the open page, its scroll position and unsaved input SHALL stay as they were.
+On a touch device, a finger that pulls the page down from the top of the page's scroller SHALL, once per pull, when it is released past the pull distance, open Search and ask for a sync now; a shorter pull SHALL do nothing. A mark SHALL follow the pull and SHALL go on release; the sync SHALL run without a mark.
 
-The pull SHALL start only with one finger, on a page scrolled to its top, with a move that is clearly vertical. It SHALL NOT start from a mouse, a trackpad or a wheel, in the strip at the left edge that belongs to the edge swipe, inside a scroller within the page that has something to scroll (the calendar grid, a board column), on a focused text field, while text is selected, on a handle that takes its own drag, while a drag is lifted, or while a dialog or sheet is open. A move that turns sideways SHALL be left to the row swipes. While another pulled sync runs, a pull SHALL ask for nothing more.
+The pulled Search SHALL show its text field at the top of the screen, focused with the on-screen keyboard up, its results below it, and Cancel at the field's end, with no title row and no mode tabs (the mode prefixes still switch mode). Its matches SHALL be ordered projects first, then the other kinds of item, then commands, each in match order; with nothing typed it SHALL show the Search list as usual. The app SHALL never reload for a pull, and the open page, its scroll position and unsaved input SHALL stay as they were.
+
+The pull SHALL start only with one finger, on a page scrolled to its top, with a move that is clearly vertical. It SHALL NOT start from a mouse, a trackpad or a wheel, in the strip at the left edge that belongs to the edge swipe, inside a scroller within the page that has something to scroll (the calendar grid, a board column), on a focused text field, while text is selected, on a handle that takes its own drag, while a drag is lifted, or while a dialog or sheet is open. A move that turns sideways SHALL be left to the row swipes. While another pulled sync runs, a pull SHALL open Search without asking for another sync.
 
 With reduced motion, the mark SHALL appear in place instead of following the finger and SHALL NOT turn.
 
@@ -1038,11 +1040,20 @@ The pull changes nothing stored. Offline, signed out or with the device locked, 
 
 #### Scenario: Pull on Today
 - **WHEN** a person on a phone pulls Today down from its top past the pull distance and lets go
-- **THEN** one sync runs, the mark shows while it runs and goes when it ends, and Today is still open at its top
+- **THEN** Search opens with its field at the top, focused, and the keyboard up; one sync runs without a mark; and Today is still open at its top behind Search
+
+#### Scenario: Projects first
+- **GIVEN** a project "Home renovation" and tasks whose titles contain "home"
+- **WHEN** the person pulls down and types "home"
+- **THEN** "Home renovation" is the first result, above the tasks, and commands come last
+
+#### Scenario: Cancel
+- **WHEN** the person taps Cancel in the pulled Search
+- **THEN** Search closes and the page is as it was
 
 #### Scenario: A short pull
 - **WHEN** a person pulls the list down a little and lets go
-- **THEN** the mark returns and no sync is asked for
+- **THEN** the mark returns, Search does not open and no sync is asked for
 
 #### Scenario: Offline
 - **WHEN** a person on a phone without a connection pulls the Inbox down and lets go
@@ -1066,7 +1077,7 @@ The pull changes nothing stored. Offline, signed out or with the device locked, 
 
 #### Scenario: Reduced motion
 - **WHEN** a person who asked for reduced motion pulls a list down
-- **THEN** the mark appears in one place without following the finger, and the sync runs on release as usual
+- **THEN** the mark appears in one place without following the finger, and Search opens on release as usual
 
 ### Requirement: A page header follows its own width
 From 768 px, where a page shows its own header, the header SHALL be laid out by the width of the column it sits in, not by the window's. A header narrower than 40 rem on a touch screen, or narrower than 28 rem with a mouse, is a narrow header: a 768 px window with the sidebar open, and a list beside the docked task panel. A narrow header SHALL follow the phone bar's rules in its own row:

@@ -46,12 +46,15 @@ export interface DialogProps {
    * `bottom`: a bottom sheet at every width, sized to its content (at most 80 % of the
    * screen high, 42 rem wide from 640 px), for an editor that belongs to a place on
    * the page, such as a routine card's condition rows (routines-dynamic-data D13).
+   * `search`: the palette's card at every width without its header row: the title is for
+   * assistive technology only and the content brings its own way out (the pulled Search's
+   * Cancel, pull-down-search), below the safe area at the top.
    * `side`: a full-height sheet at the end edge from 640 px up (`size` sets its width), full
    * screen below, above the on-screen keyboard; its body scrolls between the header and
    * `footer`. It opens and closes without motion and leaves the app behind it reachable
    * (the undo toasts), like the contextual Help and the assistant.
    */
-  placement?: 'center' | 'sheet' | 'palette' | 'bottom' | 'side'
+  placement?: 'center' | 'sheet' | 'palette' | 'bottom' | 'side' | 'search'
   /**
    * What Escape does, when it is not closing: a dialog with a second view (the template
    * library's detail) steps back first. The close button and a tap outside still close.
@@ -77,6 +80,7 @@ const HEADER_SIDE = 'flex items-center gap-1 border-b border-default ps-4 pe-1 p
 const CARD = {
   center: 'h-fit min-h-full w-full bg-surface outline-none sm:surface-overlay sm:my-auto sm:min-h-0',
   palette: 'h-fit min-h-full w-full bg-surface outline-none max-sm:flex max-sm:h-full max-sm:flex-col sm:h-fit sm:surface-overlay sm:relative sm:mt-[12vh] sm:mb-auto sm:min-h-0 sm:overflow-hidden sm:max-w-[40rem]',
+  search: 'h-fit min-h-full w-full bg-surface outline-none max-sm:flex max-sm:h-full max-sm:flex-col sm:h-fit sm:surface-overlay sm:relative sm:mt-[12vh] sm:mb-auto sm:min-h-0 sm:overflow-hidden sm:max-w-[40rem]',
   sheet: 'dialog-sheet mt-auto h-fit max-h-[66dvh] w-full overflow-y-auto overscroll-contain rounded-t-card border-t border-default bg-surface shadow-3 outline-none sm:surface-overlay sm:my-auto sm:max-h-none sm:overflow-visible sm:border-t-0',
   bottom: 'dialog-sheet mt-auto h-fit max-h-[80dvh] w-full overflow-y-auto overscroll-contain rounded-t-card border-t border-default bg-surface shadow-3 outline-none sm:max-w-2xl',
   side: 'flex h-full w-full flex-col bg-surface pe-safe max-sm:ps-safe shadow-3 outline-none sm:border-s sm:border-default',
@@ -109,18 +113,18 @@ export function Dialog({ title, onClose, children, footer, trigger, size = 'sm',
     return () => { if (motion === 'dialog') playExit(el, { closing: '.dialog-card', className: 'overlay-scrim-exit' }) }
   }, [motion, side])
   const tree = (
-    <div ref={root} className={`fixed z-overlay flex bg-scrim ${side ? 'inset-x-0 top-0 justify-end' : `inset-0 justify-center overflow-y-auto overscroll-contain px-safe sm:ps-[max(1rem,var(--safe-start))] sm:pe-[max(1rem,var(--safe-end))] sm:pt-4 ${placement === 'bottom' ? '' : 'sm:pb-[max(1rem,var(--safe-bottom))]'}`}`} style={side || placement === 'palette' ? { bottom: 'var(--vv-bottom, 0px)' } : undefined} data-overlay-root {...isolate}
+    <div ref={root} className={`fixed z-overlay flex bg-scrim ${side ? 'inset-x-0 top-0 justify-end' : `inset-0 justify-center overflow-y-auto overscroll-contain px-safe sm:ps-[max(1rem,var(--safe-start))] sm:pe-[max(1rem,var(--safe-end))] sm:pt-4 ${placement === 'bottom' ? '' : 'sm:pb-[max(1rem,var(--safe-bottom))]'}`}`} style={side || placement === 'palette' || placement === 'search' ? { bottom: 'var(--vv-bottom, 0px)' } : undefined} data-overlay-root {...isolate}
       onClick={(e) => { if (dismissable && e.target === e.currentTarget) onClose() }}
       onKeyDown={(e) => { if (panel.current) trapTab(e, panel.current); e.stopPropagation() }}>
       <div ref={panel} role={role} aria-modal="true" aria-labelledby={label ? undefined : titleId} aria-label={label} tabIndex={-1} data-overlay="dialog" data-testid={testId} {...data}
-        data-placement={placement === 'center' ? undefined : placement} className={`${CARD[placement]} ${side ? '' : motion === 'fade' ? 'overlay-fade-in' : 'dialog-card'} ${placement === 'palette' || placement === 'bottom' ? '' : WIDTH[size]}`}>
-        <div className={`${side ? HEADER_SIDE : placement === 'sheet' || placement === 'bottom' ? HEADER_SHEET : placement === 'palette' ? HEADER_PALETTE : HEADER} ${draggable ? 'touch-none' : ''}`} data-sheet-grip={draggable ? '' : undefined}>
+        data-placement={placement === 'center' ? undefined : placement} className={`${CARD[placement]} ${side ? '' : motion === 'fade' ? 'overlay-fade-in' : 'dialog-card'} ${placement === 'palette' || placement === 'search' || placement === 'bottom' ? '' : WIDTH[size]}`}>
+        {placement === 'search' ? <h2 id={titleId} className="sr-only">{title}</h2> : <div className={`${side ? HEADER_SIDE : placement === 'sheet' || placement === 'bottom' ? HEADER_SHEET : placement === 'palette' ? HEADER_PALETTE : HEADER} ${draggable ? 'touch-none' : ''}`} data-sheet-grip={draggable ? '' : undefined}>
           {draggable && <span aria-hidden="true" data-sheet-handle className="absolute left-1/2 top-1 h-1 w-10 -translate-x-1/2 rounded-full bg-faint sm:hidden" />}
           <h2 id={titleId} className={`min-w-0 flex-1 py-2 text-body font-semibold ${placement === 'palette' ? 'sm:sr-only' : side ? 'truncate' : ''}`}>{title}</h2>
           {actions}
           <Button variant="ghost" size="sm" className="touch-target my-1 px-2 text-h3 leading-none" onClick={onClose} aria-label={t('Close')} data-overlay-close><Icon name="x" size="md" /></Button>
-        </div>
-        <div className={`${side ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3' : placement === 'palette' ? 'pb-[var(--safe-bottom)] max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col' : 'p-4 pb-[max(1rem,var(--safe-bottom))]'} ${className}`} data-overlay-body>{children}</div>
+        </div>}
+        <div className={`${side ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3' : placement === 'palette' ? 'pb-[var(--safe-bottom)] max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col' : placement === 'search' ? 'pb-[var(--safe-bottom)] pt-[var(--safe-top)] max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col' : 'p-4 pb-[max(1rem,var(--safe-bottom))]'} ${className}`} data-overlay-body>{children}</div>
         {footer && <div className="border-t border-default px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2">{footer}</div>}
       </div>
     </div>

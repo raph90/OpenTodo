@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import { overlayDepth } from '../../ui'
 import { listState } from '../listActions'
 import { useShortcutScope } from '../shortcuts'
-import { logWinRequest } from '../signals'
+import { logWinRequest, pullSearchRequest } from '../signals'
 
 /** How long the page is left alone before the bar's search index is prepared, in ms. */
 const WARM_AFTER_MS = 2000
@@ -21,10 +21,13 @@ export function useCommandBar() {
   const [loaded, setLoaded] = useState(false)
   const [mode, setMode] = useState<'search' | 'add'>('search')
   const [win, setWin] = useState(false)
-  const show = (m: 'search' | 'add', asWin = false) => { setMode(m); setWin(asWin); setLoaded(true); setOpen(true) }
+  const [pulled, setPulled] = useState(false)
+  const show = (m: 'search' | 'add', asWin = false, asPull = false) => { setMode(m); setWin(asWin); setPulled(asPull); setLoaded(true); setOpen(true) }
   // `q` and the sidebar's Add task (add-task-button D1): the list's own quick add, with its view's defaults, else the bar in Add mode.
   const quickAdd = () => { if (!listState()?.focusQuickAdd(null)) show('add') }
   useEffect(() => logWinRequest.subscribe(() => { logWinRequest.take(); show('add', true) }), [])
+  // A page pulled down (pull-down-search): Search with its field at the top.
+  useEffect(() => pullSearchRequest.subscribe(() => { pullSearchRequest.take(); show('search', false, true) }), [])
   const [warm, setWarm] = useState(false)
   // Once the page has been left alone for a moment (no key or press), so the work
   // never runs in front of an interaction that follows another.
@@ -60,7 +63,7 @@ export function useCommandBar() {
     },
   })
   return {
-    open, loaded, mode, win, openSearch: () => show('search'), quickAdd, close: () => setOpen(false),
+    open, loaded, mode, win, pulled, openSearch: () => show('search'), quickAdd, close: () => setOpen(false),
     /** Prepare the search index now (PaletteWarmer); false again once it is done. */
     warm: warm && !open, warmed: () => setWarm(false),
   }
