@@ -279,7 +279,7 @@ function CommandBar({ palette, user, showShortcuts }: { palette: ReturnType<type
   return (
     <>
       {palette.warm && <PanelBoundary><Suspense fallback={null}><PaletteWarmer user={user} onDone={palette.warmed} /></Suspense></PanelBoundary>}
-      {palette.loaded && palette.open && <PanelBoundary resetKey={palette.open} onError={palette.failed}><Suspense fallback={null}><CommandPalette user={user} initialMode={palette.mode} logWin={palette.win} pulled={palette.pulled} onClose={palette.close} showShortcuts={showShortcuts} /></Suspense></PanelBoundary>}
+      {palette.loaded && palette.open && <PanelBoundary resetKey={palette.request} onError={palette.failed}><Suspense fallback={null}><CommandPalette user={user} initialMode={palette.mode} logWin={palette.win} pulled={palette.pulled} onClose={palette.close} showShortcuts={showShortcuts} /></Suspense></PanelBoundary>}
     </>
   )
 }

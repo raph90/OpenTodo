@@ -23,7 +23,9 @@ export function useCommandBar() {
   const [mode, setMode] = useState<'search' | 'add'>('search')
   const [win, setWin] = useState(false)
   const [pulled, setPulled] = useState(false)
-  const show = (m: 'search' | 'add', asWin = false, asPull = false) => { setMode(m); setWin(asWin); setPulled(asPull); setLoaded(true); setOpen(true) }
+  // Each request counts: a bar that failed to load tries again on the next one (PanelBoundary's resetKey).
+  const [request, setRequest] = useState(0)
+  const show = (m: 'search' | 'add', asWin = false, asPull = false) => { setMode(m); setWin(asWin); setPulled(asPull); setLoaded(true); setOpen(true); setRequest((n) => n + 1) }
   // `q` and the sidebar's Add task (add-task-button D1): the list's own quick add, with its view's defaults, else the bar in Add mode.
   const quickAdd = () => { if (!listState()?.focusQuickAdd(null)) show('add') }
   useEffect(() => logWinRequest.subscribe(() => { logWinRequest.take(); show('add', true) }), [])
@@ -67,7 +69,7 @@ export function useCommandBar() {
     },
   })
   return {
-    open, loaded, mode, win, pulled, openSearch: () => show('search'), quickAdd, close: () => setOpen(false),
+    open, loaded, mode, win, pulled, request, openSearch: () => show('search'), quickAdd, close: () => setOpen(false),
     /** The bar failed to load or render: a pulled Search lets go of its field and what waited. */
     failed: () => { if (pulled) releaseHold() },
     /** Prepare the search index now (PaletteWarmer); false again once it is done. */
