@@ -191,3 +191,37 @@ func TestPlanLogFreedRepetitionReopens(t *testing.T) {
 		}
 	}
 }
+
+// PR 193 review: after "This and following", a planned check-in logged before the split stays
+// on the original series, which has ended; correcting it writes that record, not the new
+// series' record of the day.
+func TestPlanLogCorrectsOriginalAfterSplit(t *testing.T) {
+	const today = "2026-10-15"
+	tasks := rows("every day", "2026-10-16", nil, &split{From: today, Rule: "every day until 2026-10-14", Due: today, Completed: true,
+		Records: map[string]string{today: "failed"}})
+	var orig opsync.Entity
+	for _, r := range tasks {
+		if r.String("id") == opsync.OccurrenceID(root, today) {
+			r["plan_goal_id"] = opsync.JSONOf("goal")
+		}
+		if r.String("id") == root {
+			orig = r
+		}
+	}
+	ws, err := PlanLog(root, orig, tasks, today, LogDone, "", 1000, today)
+	if err != nil {
+		t.Fatalf("Done on the original's check-in: %v", err)
+	}
+	var hit bool
+	for _, w := range ws {
+		if w.ID == opsync.OccurrenceID(root, today) {
+			hit = true
+		}
+		if w.ID == opsync.OccurrenceID(series, today) {
+			t.Errorf("wrote the new series' record: %+v", w)
+		}
+	}
+	if !hit {
+		t.Errorf("the original's check-in was not written: %+v", ws)
+	}
+}

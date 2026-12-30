@@ -1,0 +1,1 @@
+- Goal plans: correcting a planned check-in of a habit after "This and following" (through the API, `ot` or an assistant) changes that check-in, not the new series' day.
