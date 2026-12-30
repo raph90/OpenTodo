@@ -348,3 +348,30 @@ it('Failed on a tracked check-in ends its running timer in the same step', async
   await setPlannedDay(r.id, 'failed', { today, now: 9000 })
   expect((await db.timeEntries.get('te1'))!.ended_at).toBe(9000)
 })
+
+// PR 192 review: Done on a habit's last planned check-in lets repair complete the habit; reopening
+// the check-in restores the habit in the same step, so it can be logged again; a habit ended
+// on its own before the check-in stays ended.
+it('reopening the last planned check-in of a habit that ends today restores the habit, and it logs again', async () => {
+  const last = await createTask({ title: 'Swim', recurrence: 'every day until 2026-10-12', due: { date: today } })
+  await updateTask(last, { habit: true })
+  const r = (await planOnDays('goal', { kind: 'habit', id: last }, [today], opts))!
+  await setPlannedDay(r.id, 'done', { today, now: 1000 })
+  const { planRepair } = await import('./seriesPlan')
+  await mutateMany(planRepair((await db.tasks.get(last))!, await db.tasks.toArray(), today, 1001))
+  expect((await db.tasks.get(last))!.completed_at).not.toBeNull()
+  await setPlannedDay(r.id, 'clear', { today, now: 2000 })
+  expect((await db.tasks.get(last))!.completed_at).toBeNull()
+  await actOnOccurrence(last, today, { kind: 'complete' }, { today })
+  expect((await db.tasks.get(r.id))!.completed_at).not.toBeNull()
+})
+
+it('reopening a planned check-in leaves a habit ended before it ended', async () => {
+  const last = await createTask({ title: 'Swim', recurrence: 'every day until 2026-10-12', due: { date: today } })
+  await updateTask(last, { habit: true })
+  const r = (await planOnDays('goal', { kind: 'habit', id: last }, [today], opts))!
+  await updateTask(last, { completed_at: 500 })
+  await setPlannedDay(r.id, 'done', { today, now: 1000 })
+  await setPlannedDay(r.id, 'clear', { today, now: 2000 })
+  expect((await db.tasks.get(last))!.completed_at).toBe(500)
+})
