@@ -45,7 +45,12 @@ async function seed() {
   return { home, ids }
 }
 
-const blocks = (root: ParentNode) => [...root.querySelectorAll('[data-block]')].map((b) => b.getAttribute('data-block'))
+// The shown week's blocks, not those of the weeks drawn either side to scroll into (calendar-scroll-days).
+const blocks = (root: ParentNode) => {
+  const days = [...root.querySelectorAll<HTMLElement>('[data-drop-day]')].map((e) => e.dataset.dropDay!)
+  const week = new Set(days.slice(days.length / 3, (2 * days.length) / 3))
+  return [...root.querySelectorAll<HTMLElement>('[data-block]')].filter((b) => week.has(b.closest<HTMLElement>('[data-drop-day]')?.dataset.dropDay ?? '')).map((b) => b.getAttribute('data-block'))
+}
 
 describe('a project\'s Calendar layout', () => {
   it('shows this week with only the tasks of the project and its sub-projects, inside the project page', async () => {
