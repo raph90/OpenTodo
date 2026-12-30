@@ -474,3 +474,18 @@ it('Check in after Failed on today\'s planned check-in removes an older entry mo
   await undoBatch(r!.entry!.id, { today })
   expect((await db.tasks.get(movedId))!.deleted_at).toBeFalsy()
 })
+
+// PR 193 review: an Undo that reopens no check-in (a note edit) leaves a habit ended since as it is.
+it('Undo of a note edit on an open planned check-in leaves a habit ended since ended', async () => {
+  const last = await createTask({ title: 'Swim', recurrence: 'every day until 2026-10-12', due: { date: today } })
+  await updateTask(last, { habit: true })
+  await planOnDays('goal', { kind: 'habit', id: last }, [today], opts)
+  const id = occurrenceId(last, today)
+  const { applyBatch } = await import('./undo')
+  const { toProposed } = await import('./bulk')
+  const note = (await applyBatch(await toProposed([{ entity: 'task', entityId: id, patch: { notes: 'Pool at 7' } }]), { source: 'action', label: 'Note' }))!
+  const ended = Date.now() + 5000
+  await updateTask(last, { completed_at: ended })
+  await undoBatch(note.id, { today })
+  expect((await db.tasks.get(last))!.completed_at).toBe(ended)
+})
