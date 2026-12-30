@@ -60,9 +60,9 @@ function tickLabel(task: Task, completed: boolean): string {
 }
 
 /** Apply changes as one step of undo history, labelled for the toast. */
-export async function apply(changes: Change[], label: string): Promise<UndoableResult> {
+export async function apply(changes: Change[], label: string, opts: { tallyLocked?: boolean } = {}): Promise<UndoableResult> {
   await getDeviceId()
-  const entry = await applyBatch(await toProposed(changes, await membershipMap()), { source: 'action', label })
+  const entry = await applyBatch(await toProposed(changes, await membershipMap()), { source: 'action', label, ...(opts.tallyLocked ? { tallyLocked: true } : {}) })
   return { entry, label }
 }
 
@@ -107,7 +107,7 @@ function nextDateToast(task: Task, changes: readonly Change[], label: string, to
   return when ? t('{done}. Next: {when}', { done: label, when }) : undefined
 }
 
-export async function completeUndoable(id: string, completed: boolean, opts: { now?: number; today?: string; tiny?: boolean; extra?: Change[] } = {}): Promise<UndoableResult & { completed?: boolean; toast?: string }> {
+export async function completeUndoable(id: string, completed: boolean, opts: { now?: number; today?: string; tiny?: boolean; extra?: Change[]; tallyLocked?: boolean } = {}): Promise<UndoableResult & { completed?: boolean; toast?: string }> {
   // A plain task needs only its subtree; a series plans its roll over every task
   // (its occurrence records). Reading all 10,000 tasks of a large account for every
   // tick queued the next writes behind it (list-rendering-at-scale).
@@ -125,7 +125,7 @@ export async function completeUndoable(id: string, completed: boolean, opts: { n
     const today = opts.today ?? logicalToday()
     const overdue = isOverdueToday(task, today) ? planOverdueCheckIn(task, await lineageRows(id), false, now, today) : null
     if (overdue) {
-      const result = await apply([...overdue, ...await trackingStops(id, now)], tickLabel(task, completed))
+      const result = await apply([...overdue, ...await trackingStops(id, now)], tickLabel(task, completed), { tallyLocked: opts.tallyLocked })
       return { ...result, completed: !!result.entry }
     }
   }
@@ -141,7 +141,8 @@ export async function completeUndoable(id: string, completed: boolean, opts: { n
   if (opts.extra) changes.push(...opts.extra)
   // Completing ends the person's running entry on the task in the same step (time-tracking "Complete stops tracking").
   if (completed && !task.completed_at) changes.push(...await trackingStops(id, now))
-  const result = await apply(changes, tickLabel(task, completed))
+  // A caller that holds the tally lock (a planned day, PR 192 review) commits under it.
+  const result = await apply(changes, tickLabel(task, completed), { tallyLocked: opts.tallyLocked })
   const done = completed && !task.completed_at && !!result.entry
   const toast = done ? nextDateToast(task, changes, result.label, opts.today ?? logicalToday()) : undefined
   return { ...result, completed: done, ...(toast ? { toast } : {}) }

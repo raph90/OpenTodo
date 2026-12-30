@@ -311,3 +311,31 @@ it('menu Done, then the circle reopens the day with its instances, and checking 
   await completePlanned(r.id, { done: true, today })
   expect((await live()).map((i) => i.outcome)).toEqual(['done', 'done'])
 })
+
+// PR 193 review: a slip is not a serving of the habit's linked activity, through Slipped, Clear and Undo.
+it('Slipped on a planned avoidance check-in logs no serving of its linked activity', async () => {
+  await updateTask(gym, { habit_mode: 'avoid' })
+  const sweets = await createActivity({ title: 'Sweets', serving: 1, unit: '' })
+  await mutateMany([{ entity: 'effect', entityId: 'slip-link', patch: { source_kind: 'habit', source_id: gym, target_kind: 'activity', target_id: sweets, trigger: '', created_at: 1 } }])
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  const total = async () => dayTotals(sweets, await db.habitTallies.toArray()).get(wednesday) ?? 0
+  const slipped = await setPlannedDay(r.id, 'slipped', { today })
+  expect((await db.tasks.get(r.id))!.slipped).toBe(true)
+  expect(await total()).toBe(0)
+  await setPlannedDay(r.id, 'clear', { today })
+  expect(await total()).toBe(0)
+  await undoBatch(slipped!.entry!.id)
+  expect(await total()).toBe(0)
+})
+
+// PR 192 review: Done and Clear at once leave the day whole, never done with its times pending.
+it('Done and Clear on a multi-time check-in at once leave the record and its instances agreeing', async () => {
+  await updateTask(gym, { habit_times: ['09:00', '18:00'] })
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  await setPlannedDay(r.id, 'done', { today })
+  await Promise.all([setPlannedDay(r.id, 'clear', { today }), setPlannedDay(r.id, 'done', { today })])
+  const live = (await db.habitInstances.toArray()).filter((i) => i.date === wednesday && !i.deleted_at)
+  const record = (await db.tasks.get(r.id))!
+  if (record.completed_at) expect(live.map((i) => i.outcome)).toEqual(['done', 'done'])
+  else expect(live).toHaveLength(0)
+})

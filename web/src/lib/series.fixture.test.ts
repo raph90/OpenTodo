@@ -173,3 +173,17 @@ describe('planActOn on an ended series', () => {
     expect(plan?.changes[0]).toMatchObject({ entityId: record.id, patch: { completed_at: NOW } })
   })
 })
+
+// PR 193 review: an undated check-in (checkIn, skipToday) on a habit ending today acts on today's planned record.
+describe('planActOn without a date on an ended series', () => {
+  it('completes and skips today\'s planned record', () => {
+    const today = '2026-10-15'
+    const series = { id: 's', title: 'Gym', habit: true, recurrence: 'every day until 2026-10-15', due: { date: today }, labels: [], completed_at: null, deleted_at: null } as unknown as Task
+    const record = { id: occurrenceId('s', today), series_id: 's', occurrence_date: today, due: { date: today }, completed_at: null, deleted_at: null, plan_goal_id: 'goal' } as unknown as Task
+    for (const action of [{ kind: 'complete' }, { kind: 'skip' }] as OccurrenceAction[]) {
+      const plan = planActOn(series, null, action, [series, record], NOW, today)
+      expect(plan?.recordId).toBe(record.id)
+      expect(plan?.existed).toBe(true)
+    }
+  })
+})

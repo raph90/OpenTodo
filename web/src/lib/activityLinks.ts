@@ -73,7 +73,8 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
   return false
 }
 
-const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped
+// A slip of an avoidance habit is a recorded day, not a serving of its linked activity (PR 193 review).
+const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped && !row.slipped
 
 export type CheckInDays = Map<string, { date: string; ids: string[] }>
 
