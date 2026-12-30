@@ -776,3 +776,25 @@ it('dayChoiceExtras keeps a record moved to another date on its occurrence key',
   expect(cleared.has(instanceId(id, key, '19:00'))).toBe(true)
   expect(cleared.has(instanceId(id, moved, '19:00'))).toBe(false)
 })
+
+// PR 193 review: after "This and following" from a day, a record of that day still owned by the
+// original series is cleared on the day its own series shows it, not the replacement's.
+it('reopenDayExtras resolves a record against its own series after a split', async () => {
+  vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+  refreshViewerZone()
+  const now = Date.UTC(2026, 9, 13, 12)
+  const key = '2026-10-15'
+  const times = ['19:00', '21:00']
+  const due = { date: '2026-10-13', time: '01:00', tz: 'UTC' }
+  const id = await habit('Read', 'every day', due.date)
+  await updateTask(id, { due, habit_times: times })
+  const series = (await db.tasks.get(id))!
+  await db.tasks.put({ ...series, id: occurrenceId(id, key), series_id: id, occurrence_date: key, due: { ...due, date: key }, habit: false, recurrence: null, completed_at: now, plan_goal_id: 'goal' })
+  for (const today of ['2026-10-14', key]) await checkInInstance(id, '19:00', false, { today, now })
+  const { splitFromOccurrence } = await import('./seriesSplitActions')
+  const split = await splitFromOccurrence(id, key, { due: { ...due, date: key, time: '12:00' } }, { now, today: due.date })
+  expect(split).not.toBeNull()
+  expect((await db.tasks.get(occurrenceId(id, key)))?.series_id).toBe(id)
+  const cleared = (await reopenDayExtras(id, key, now + 1)).filter((c) => c.entity === 'habit_instance').map((c) => c.entityId)
+  expect(cleared).toEqual([instanceId(id, '2026-10-14', '19:00')])
+})
