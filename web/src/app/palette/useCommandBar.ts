@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { overlayDepth } from '../../ui'
 import { listState } from '../listActions'
 import { useShortcutScope } from '../shortcuts'
+import { pulledSearchClosed } from '../pullHold'
 import { logWinRequest, pullSearchRequest } from '../signals'
 
 /** How long the page is left alone before the bar's search index is prepared, in ms. */
@@ -28,6 +29,9 @@ export function useCommandBar() {
   useEffect(() => logWinRequest.subscribe(() => { logWinRequest.take(); show('add', true) }), [])
   // A page pulled down (pull-down-search): Search with its field at the top.
   useEffect(() => pullSearchRequest.subscribe(() => { pullSearchRequest.take(); show('search', false, true) }), [])
+  // Closed, or turned into the usual bar: what waited for the pulled Search runs.
+  const pulledOpen = open && pulled
+  useEffect(() => { if (!pulledOpen) pulledSearchClosed() }, [pulledOpen])
   const [warm, setWarm] = useState(false)
   // Once the page has been left alone for a moment (no key or press), so the work
   // never runs in front of an interaction that follows another.

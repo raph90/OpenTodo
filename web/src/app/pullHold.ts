@@ -1,11 +1,34 @@
 // The field a pull focuses inside its gesture (pull-down-search), so a phone raises its
 // keyboard for Search: a field focused later, once Search has loaded, would not (iOS).
 // What is typed into it before Search's own field takes the focus is handed to Search.
+// It also knows whether the pulled Search is open, from the pull until the bar closes,
+// also while the bar is still loading: what would show under it waits (afterSearch).
 import { resettable } from '../lib/moduleState'
 
 let held: HTMLInputElement | null = null
 let text = ''
-resettable('pullHold', () => { held?.remove(); held = null; text = '' })
+let searching = false
+let waiting: (() => void)[] = []
+resettable('pullHold', () => { held?.remove(); held = null; text = ''; searching = false; waiting = [] })
+
+/** A pull asked for Search: it counts as open from now, before the bar has loaded. */
+export function pulledSearchOpened(): void {
+  searching = true
+}
+
+/** The pulled Search closed (useCommandBar): what waited for it runs. */
+export function pulledSearchClosed(): void {
+  searching = false
+  const run = waiting
+  waiting = []
+  for (const fn of run) fn()
+}
+
+/** Runs `fn` now, or once the pulled Search has closed. */
+export function afterSearch(fn: () => void): void {
+  if (searching) waiting.push(fn)
+  else fn()
+}
 
 /** Focuses an out-of-sight field now, inside the gesture; it goes once it loses the focus. */
 export function holdKeyboard(): void {

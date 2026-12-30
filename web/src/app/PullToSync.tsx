@@ -10,7 +10,7 @@ import { Icon } from '../ui'
 import { showActionToast } from './bulk/toastStore'
 import { noMotion, prefersReducedMotion, tick } from './motion'
 import { PULL, pullFires, watchPull } from './pullGesture'
-import { holdKeyboard } from './pullHold'
+import { afterSearch, holdKeyboard, pulledSearchOpened } from './pullHold'
 import { pullSearchRequest } from './signals'
 
 /**
@@ -30,14 +30,6 @@ async function pulledSync(): Promise<void> {
   const notice = pullNotice(syncSnapshot())
   // The pulled Search covers the toasts: the notice waits until it closes (PR 195 review).
   if (notice) afterSearch(() => showActionToast(notice))
-}
-
-/** Runs `fn` now, or once the pulled Search has closed. */
-function afterSearch(fn: () => void): void {
-  const open = () => !!document.querySelector('[data-pulled-search]')
-  if (!open()) return fn()
-  const watch = new MutationObserver(() => { if (!open()) { watch.disconnect(); fn() } })
-  watch.observe(document.body, { childList: true, subtree: true })
 }
 
 export default function PullToSync({ scroller }: { scroller: RefObject<HTMLElement | null> }) {
@@ -76,6 +68,7 @@ export default function PullToSync({ scroller }: { scroller: RefObject<HTMLEleme
         show(0, false)
         if (!fire) return
         holdKeyboard()
+        pulledSearchOpened()
         pullSearchRequest.request('pull')
         // The sync runs quietly; one at a time.
         if (busy) return

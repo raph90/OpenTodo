@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flush as flushPromises, render, waitFor } from '../ui/test-utils'
 import { actionToast, hideActionToast } from './bulk/toastStore'
 import { PULL } from './pullGesture'
+import { pulledSearchClosed } from './pullHold'
 import { pullSearchRequest } from './signals'
 
 const sync = vi.hoisted(() => ({
@@ -104,22 +105,22 @@ describe('pull to sync', () => {
     pull(p.row, [300])
     expect(sync.calls).toBe(1)
     sync.settle[0]()
+    pulledSearchClosed()
     await waitFor(() => actionToast()?.label === 'Offline', 'the Offline toast')
     expect(reload).not.toHaveBeenCalled()
   })
 
-  // PR 195 review: the pulled Search covers the toasts, so the notice waits until it closes.
-  it('holds the Offline notice while the pulled Search is open and shows it once it closes', async () => {
+  // The pulled Search covers the toasts, so the notice waits until it closes, also when
+  // the sync ends while the bar is still loading and nothing of it is on the page yet.
+  it('holds the Offline notice from the pull until the pulled Search closes', async () => {
     sync.snapshot = { state: 'offline', error: null }
     const p = await mount()
-    const search = document.createElement('div')
-    search.setAttribute('data-pulled-search', 'true')
-    document.body.append(search)
     pull(p.row, [300])
     sync.settle[0]()
     await flushPromises()
+    expect(document.querySelector('[data-pulled-search]')).toBeNull()
     expect(actionToast()).toBeNull()
-    search.remove()
+    pulledSearchClosed()
     await waitFor(() => actionToast()?.label === 'Offline', 'the Offline toast after Search closed')
   })
 
