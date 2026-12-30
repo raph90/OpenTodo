@@ -130,6 +130,13 @@ function usePlacement(dates: string[], today: string, prefs: GridPrefs, date: st
   return { placing, setPlacing, startPlacing }
 }
 
+function useCalendarScrollTarget(selectedId: string | null, placing: Placement | null) {
+  useEffect(() => {
+    const id = placing ? 'placement-ghost' : selectedId
+    if (id) document.querySelector(`[data-cal-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [selectedId, placing])
+}
+
 export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; date?: string }) {
   const today = useToday()
   const nowMinutes = useNowMinutes()
@@ -268,10 +275,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   })
 
   // Keep the selection (or the placement ghost) on screen.
-  useEffect(() => {
-    const id = placing ? 'placement-ghost' : selectedId
-    if (id) document.querySelector(`[data-cal-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [selectedId, placing])
+  useCalendarScrollTarget(selectedId, placing)
 
   // A selected task hidden behind a "+N" marker opens that marker's list.
   useEffect(() => {

@@ -400,12 +400,16 @@ func scanFiles(dir string, fences ...string) (map[string][]byte, error) {
 		}
 	}
 	out := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	files := root.FS()
+	err = fs.WalkDir(files, ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(dir, p)
-		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
 			if rel != "." && (strings.HasPrefix(d.Name(), ".") || fenced[rel]) {
 				return filepath.SkipDir
@@ -415,7 +419,7 @@ func scanFiles(dir string, fences ...string) (map[string][]byte, error) {
 		if !d.Type().IsRegular() || !vaultFile(rel) {
 			return nil
 		}
-		b, err := os.ReadFile(p)
+		b, err := fs.ReadFile(files, rel)
 		if err != nil {
 			return err
 		}

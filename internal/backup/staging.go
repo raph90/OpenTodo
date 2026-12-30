@@ -521,20 +521,17 @@ func (s *Service) stageSafetyCopy(name, ownerID string) (StagedRestore, error) {
 	}
 	st, err := stageCopy(dir, srcPath, name, created)
 	if err != nil {
-		os.RemoveAll(dir)
-		return StagedRestore{}, err
+		return StagedRestore{}, errors.Join(err, os.RemoveAll(dir))
 	}
 	c, err := Preview(st)
 	if err != nil {
-		os.RemoveAll(dir)
-		return StagedRestore{}, fmt.Errorf("%w: %v", ErrIntegrity, err)
+		return StagedRestore{}, errors.Join(fmt.Errorf("%w: %v", ErrIntegrity, err), os.RemoveAll(dir))
 	}
 	now := s.now()
 	r := StagedRestore{ID: id, Source: SourceSafetyCopy, Archive: name, Size: fi.Size(), Manifest: &st.Manifest, Counts: &c, Verified: true,
 		CreatedAt: now.UnixMilli(), ExpiresAt: now.Add(stagingTTL).UnixMilli()}
 	if err := s.saveStaged(dir, ownerID, r); err != nil {
-		os.RemoveAll(dir)
-		return StagedRestore{}, err
+		return StagedRestore{}, errors.Join(err, os.RemoveAll(dir))
 	}
 	return r, nil
 }

@@ -158,6 +158,13 @@ function envelopes(v: unknown): string[] {
 }
 
 describe('readableDocument', () => {
+  it('warns about pending People rows missing from the export, with or without encryption', async () => {
+    const doc = { people: [{ id: 'saved' }], circles: [], person_links: [], person_ties: [], person_touches: [] }
+    const pending = async () => new Set(['person:saved', 'person:new', 'circle:new', 'person_link:new', 'person_tie:new', 'person_touch:new'])
+    const read = async () => [{ id: 'new' }, { id: 'saved' }]
+    for (const encrypted of [true, false]) expect((await readableDocument(doc, { encrypted, read, pending })).unsynced).toBe(5)
+  })
+
   it('gives an encrypted account plaintext titles and note bodies from this device', async () => {
     await seedDevice()
     const { doc, missing, unsynced } = await readableDocument(await serverExport(), ENC)

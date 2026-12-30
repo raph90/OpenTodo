@@ -28,6 +28,7 @@ var serverWriters = map[string]string{
 	"internal/httpapi/applyrest.go":     "REST writes: values are the caller's, client-sealed envelopes keep their stamp (D3)",
 	"internal/importer/service.go":      "imports: a v2 value is kept at its stamp only when it wins (WithStampTimestamps, task 2.4); a v1 value written over an own export (overwrite) is the user restoring their export, refused with every v1 write from the writer release (task 5.2)",
 	"internal/issues/run.go":            "issue trackers: plaintext from the tracker",
+	"internal/measures/job.go":          "automatic readings: measure ID, day, computed count and bookkeeping only; no stored content",
 	"internal/perfseed/notes.go":        "performance fixtures: plaintext, test servers only",
 	"internal/perfseed/perfseed.go":     "performance fixtures: plaintext, test servers only",
 	"internal/push/service.go":          "reminder bookkeeping: timestamps of a reminder, no content field",

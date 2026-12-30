@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -513,7 +514,16 @@ func (c *Config) loadOIDC() error {
 		if c.OIDC.ClientSecret != "" {
 			return fmt.Errorf("set only one of OPENTODO_OIDC_CLIENT_SECRET and OPENTODO_OIDC_CLIENT_SECRET_FILE")
 		}
-		raw, err := os.ReadFile(f)
+		dir, name := filepath.Split(f)
+		if dir == "" {
+			dir = "."
+		}
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			return fmt.Errorf("OPENTODO_OIDC_CLIENT_SECRET_FILE: %w", err)
+		}
+		defer root.Close()
+		raw, err := root.ReadFile(name)
 		if err != nil {
 			return fmt.Errorf("OPENTODO_OIDC_CLIENT_SECRET_FILE: %w", err)
 		}
