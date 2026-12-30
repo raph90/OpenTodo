@@ -32,7 +32,7 @@ export function eventLabel(ev: CalendarEvent, sub: CalendarSubscription | undefi
 function EventDetails({ ev, sub, zone, onDone, actions }: { actions?: ReactNode; ev: CalendarEvent; sub?: CalendarSubscription; zone?: string; onDone?: () => void }) {
   return (
     <div className="space-y-1 text-body" data-event-details>
-      <p className="font-medium text-strong">{ev.summary || t('Busy')}</p>
+      <p className="font-medium text-strong max-sm:hidden">{ev.summary || t('Busy')}</p>
       <p className="flex items-center gap-1.5 text-meta text-muted"><Icon name="clock" size="xs" />{eventTimeText(ev, zone)}</p>
       {ev.location && <p className="truncate ps-[18px] text-meta text-muted">{ev.location}</p>}
       {sub && (
@@ -44,6 +44,7 @@ function EventDetails({ ev, sub, zone, onDone, actions }: { actions?: ReactNode;
       {ev.access
         ? <Suspense fallback={null}><EventEditor ev={ev} zone={zone} onDone={onDone} /></Suspense>
         : <p className="text-meta text-faint">{t('From a subscribed calendar. Edit it in its own app.')}</p>}
+      <Suspense fallback={null}><EventPeople ev={ev} onDone={onDone} /></Suspense>
       {ev.link && <Suspense fallback={null}><EventTasks ev={ev} onDone={onDone} /></Suspense>}
       <Suspense fallback={null}><HideEventActions ev={ev} onDone={onDone} />{actions}</Suspense>
     </div>
@@ -58,6 +59,9 @@ const HideEventActions = lazy(() => import('./calendar/HideEvent').then((m) => (
 /** How long a touch holds an event before its popover opens (fork: hide-events), as a habit's long press. */
 const LONG_PRESS_MS = 500
 
+/** The saved people in the event and what is open with them (people-in-meetings D4), loaded when a popover opens. */
+const EventPeople = lazy(() => import('./calendar/EventPeople'))
+
 /** The tasks that follow the event and Add task (event-linked-tasks D4), loaded when a popover opens. */
 const EventTasks = lazy(() => import('./calendar/EventTasks'))
 
@@ -67,7 +71,7 @@ export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, z
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const popover = (
-    <Popover open={open} onClose={close} anchor={ref} label={ev.summary || t('Event')} width="sm:w-72" className="p-3" align="start">
+    <Popover open={open} onClose={close} anchor={ref} label={ev.summary || t('Event')} width="sm:w-80" className="p-3 max-sm:px-4" align="start">
       <EventDetails ev={ev} sub={sub} zone={zone} onDone={close} actions={open && actions?.(close)} />
     </Popover>
   )
@@ -105,9 +109,8 @@ export function EventChip({ ev, sub, zone }: { ev: CalendarEvent; sub?: Calendar
         {...details.trigger}
         data-event-chip={ev.id}
         aria-label={eventLabel(ev, sub, zone)}
-        className={`flex w-full min-w-0 items-center gap-1 px-1.5 py-0.5 text-start text-hint ${ev.free ? 'rounded-chip border border-dashed border-hue-solid text-hue' : 'ui-block ui-block--row ui-block--event'} focus-visible:outline-2 focus-visible:outline-focus`}
+        className={`flex w-full min-w-0 items-center gap-1 px-1.5 py-0.5 text-start text-hint ${ev.free ? 'rounded-chip border border-dashed border-hue-solid text-hue' : 'ui-block--outline'} focus-visible:outline-2 focus-visible:outline-focus`}
       >
-        {!ev.free && <span aria-hidden className="ui-block-dot" />}
         <span className="truncate">{ev.summary || t('Busy')}</span>
       </button>
       {details.popover}

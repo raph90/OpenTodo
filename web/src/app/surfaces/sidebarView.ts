@@ -1,7 +1,7 @@
 // The `sidebar` view (native-tablet-android D2): what the web sidebar lists, as data for the
 // native tablet frame. Worked out from the same inputs the Sidebar component reads, so the two
 // cannot drift; `useSidebarView` gathers them. Pure, so it is tested without React.
-import type { ShellSidebarEntry, ShellSidebarGroup, ShellSidebarView } from '../../generated/bridge'
+import type { ShellSidebarEntry, ShellSidebarGroup, ShellSidebarStatus, ShellSidebarView } from '../../generated/bridge'
 import type { SidebarGroupId } from '../../lib/appearance'
 import type { Favourite } from '../../lib/favourites'
 import { t } from '../../lib/i18n'
@@ -42,6 +42,14 @@ export interface SidebarInput {
   locked: boolean
   /** The account's workspaces and the one the device is in (`all`: All workspaces), for the switcher (#3537). */
   workspaces?: { list: readonly Pick<Workspace, 'id' | 'name' | 'color' | 'default'>[]; current: string; all: boolean }
+  /** The sync line while the sync needs attention (`syncLine`), as the web sidebar shows it above its footer. */
+  sync?: { severity: 'warning' | 'error'; text: string; name: string } | null
+}
+
+/** The sync line for the native sidebar (native-sidebar-sync), within the contract's lengths. */
+function syncStatus(sync: SidebarInput['sync']): { status?: ShellSidebarStatus } {
+  if (!sync || !sync.text) return {}
+  return { status: { severity: sync.severity, text: sync.text.slice(0, 200), a11y: (sync.name || sync.text).slice(0, 1000) } }
 }
 
 /**
@@ -126,7 +134,7 @@ export function sidebarView(i: SidebarInput): ShellSidebarView {
     entry('labels', routePath({ view: 'labels' } as Route), t('All labels'), { icon: 'tag' }),
     entry('settings', routePath({ view: 'settings' } as Route), t('Settings'), { icon: 'settings' }),
   ]
-  if (i.locked) return { destinations, groups: [], menu, locked: true }
+  if (i.locked) return { destinations, groups: [], menu, locked: true, ...syncStatus(i.sync) }
   const groups: ShellSidebarGroup[] = []
   const ws = i.workspaces && workspaceGroup(i.workspaces)
   if (ws) groups.push(ws)
@@ -149,5 +157,5 @@ export function sidebarView(i: SidebarInput): ShellSidebarView {
   const all = [...destinations, ...groups.flatMap((g) => g.entries)]
   const bare = (p: string) => (goalsTabOfSidebarPath(p) === 'goals' ? '/goals' : p)
   const selected = all.find((e) => bare(e.route) === i.route)?.route
-  return { destinations, groups, menu, ...(selected ? { selected } : {}) }
+  return { destinations, groups, menu, ...(selected ? { selected } : {}), ...syncStatus(i.sync) }
 }

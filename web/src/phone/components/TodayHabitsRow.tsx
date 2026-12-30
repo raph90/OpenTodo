@@ -5,19 +5,17 @@
 // count alike; up to three marks in the habits' hues lead the row. Once all are kept the
 // row moves to the end of the list, under Done today (habits-kept-below, #3422).
 import { useMemo } from 'react'
-import { useTaskFeature } from '../../lib/allWorkspaces'
 import { t } from '../../lib/i18n'
 import type { Project, Task } from '../../lib/types'
 import { Icon } from '../../ui'
 import { navigate } from '../../app/router'
-import { DayMark, habitHue, habitsPlace, stripHabits, useHabitOptions, type HabitsPlace } from '../../app/habits/TodayStrip'
+import { DayMark, habitHue, habitsPlace, useStripHabits, useHabitOptions, type HabitsPlace } from '../../app/habits/TodayStrip'
 
 const MARKS = 3
 
 export function TodayHabitsRow({ tasks, projects, today, place = 'top' }: { tasks: readonly Task[]; projects: readonly Project[]; today: string; place?: HabitsPlace }) {
-  const taskOn = useTaskFeature()
   const opts = useHabitOptions()
-  const habits = useMemo(() => stripHabits(tasks, today, opts).filter((h) => taskOn(h.task, 'habits')), [tasks, today, opts, taskOn])
+  const habits = useStripHabits(tasks, today, opts)
   const marks = useMemo(() => {
     const colours = new Map(projects.map((p) => [p.id, p.color]))
     return habits.slice(0, MARKS).map(({ task, state }) => ({

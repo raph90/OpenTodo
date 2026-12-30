@@ -9,6 +9,7 @@ import { db } from '../lib/db'
 import { setFavourite } from '../lib/favourites'
 import { setGoalsOn } from '../lib/goalPrefs'
 import { setHabitsOn } from '../lib/habitPrefs'
+import { setPeopleOn } from '../lib/peoplePrefs'
 import { createNote } from '../lib/noteOps'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import type { User } from '../lib/types'
@@ -41,6 +42,17 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
     expect(ids.indexOf('projects')).toBe(ids.indexOf('anytime') + 1)
     await click(r.container.querySelector<HTMLButtonElement>('[data-sidebar-primary] [data-destination="projects"]')!)
     expect(location.pathname).toBe('/projects')
+    await r.unmount()
+  })
+
+  it('shows People in the same sidebar only when enabled', async () => {
+    const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
+    await waitFor(() => primary(r.container).includes('projects'), 'Projects')
+    expect(primary(r.container)).not.toContain('people')
+    await setPeopleOn(true)
+    await waitFor(() => primary(r.container).includes('people'), 'People')
+    await click(r.container.querySelector<HTMLButtonElement>('[data-destination="people"]')!)
+    expect(location.pathname).toBe('/people')
     await r.unmount()
   })
 

@@ -4,13 +4,16 @@
 // the fold of a task with subtasks, the tick box in selection, the swipes, and the
 // press the screen's own drag and hold read. What a screen does not give its rows
 // (a swipe, a menu, a tick), the phone row does not have there either.
-import { useCallback, useState } from 'react'
+import { useCallback, useContext, useState } from 'react'
 import { useDeadlineDates } from '../../lib/deadlineDates'
+import { useAccountRowLayout } from '../../lib/rowLayout'
+import { notesPreview } from '../../lib/notesPreview'
 import { usePendingDone } from '../../lib/pendingDone'
 import { useDateTimeFormat } from '../../app/DateTimePrefsProvider'
 import { dragFeedback } from '../../app/listDrop'
 import { prefersReducedMotion } from '../../app/motion'
 import { holdForRow } from '../../app/task-list/rowHold'
+import { WaitingOnThem } from '../../lib/waitingOnThem'
 import { useRowSwipe } from '../../app/task-list/RowSwipe'
 import type { TaskRowProps } from '../../app/task-list/rowDraw'
 import { useToday, useViewerZone } from '../../app/useViews'
@@ -21,7 +24,7 @@ import { openTaskFromList } from '../transition'
 import { TaskDateSheet } from './TaskDateSheet'
 
 export function PhoneTaskRow({ task, selected = false, contextual, depth = 0, inSlot = false, project, showProject = true, progress, labels, omitLabel, hidden, workspace, implied, hasChildren, collapsed, readOnly = false, swipe = false, selectMode = false, ticked = false, dragging = false, held = false,
-  dropIndicator, dropDepth, dropNote, dropKey, inline, treeItem, motion, logbook = false, onToggle, onTick, onToggleCollapse, onPointerDown, onRowMenu, onHoldSelect, onContextMenu, onGripClick }: TaskRowProps) {
+  dropIndicator, dropDepth, dropNote, dropKey, inline, treeItem, motion, logbook = false, layout, onToggle, onTick, onToggleCollapse, onPointerDown, onRowMenu, onHoldSelect, onContextMenu, onGripClick }: TaskRowProps) {
   const today = useToday()
   const zone = useViewerZone()
   const dateTime = useDateTimeFormat().resolved
@@ -35,7 +38,13 @@ export function PhoneTaskRow({ task, selected = false, contextual, depth = 0, in
   // (a completion draws only its own row; found by the phone profile of the time benchmark).
   const checked = usePendingDone(task) || departing
   const planGoals = usePlanGoalNames(task)
-  const row = { ...rowOf(task, implied, { today, zone, dateTime, project: showProject ? project : undefined, progress, labels, omitLabel, hidden, workspace, deadlineDates, planGoals }), done: checked }
+  // A Detailed list shows the notes' start under the title, as the desktop and native rows do (#3523).
+  const accountLayout = useAccountRowLayout()
+  const detailed = (layout ?? accountLayout) === 'detailed'
+  const notes = detailed && !hidden?.includes('notes') && !task._e2ee?.raw?.description ? notesPreview(task.description) : ''
+  const theirs = useContext(WaitingOnThem)
+  const base = rowOf(task, implied, { today, zone, dateTime, project: showProject ? project : undefined, progress, labels, omitLabel, hidden, workspace, deadlineDates, planGoals, waitingOnThem: !!theirs })
+  const row = { ...base, title: theirs && !task._e2ee?.raw?.title ? theirs(base.title) : base.title, done: checked, ...(notes ? { notes } : {}) }
   const feedback = dragFeedback(prefersReducedMotion())
   const drag = departing ? undefined : onPointerDown
   return (

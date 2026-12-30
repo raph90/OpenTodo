@@ -63,6 +63,8 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
     private var loaded = false
     /** An Add task from outside the app (the launcher shortcut, the tile) waiting for the web app (#3596). */
     private var addPending = false
+    /** The list a widget's + named (#3644), where the sheet opens instead of the screen on top. */
+    private var addRoute: String? = null
     /** The web app sent its first `chrome`; the cold start's placeholder chrome is not it (#3643). */
     private var chromeSeen = false
     private val stack = NavStack<Bitmap>(PICTURES)
@@ -315,7 +317,7 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
         }
         addLayer.setContent { ProvideKit(b.theme) { QuickAddSheet(quickAdd) } }
         todayLayer.setContent {
-            ProvideKit(b.theme) { current?.let { s -> key(s) { ListScreen(s, TAB_BAR_ROOM_DP.dp) } } }
+            ProvideKit(b.theme) { current?.let { s -> key(s) { ListScreen(s, TAB_BAR_ROOM_DP.dp, search = headerSearch()) } } }
         }
         bar.setContent {
             ProvideKit(b.theme) {
@@ -344,6 +346,7 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
         val changed = now != hosted || tabletNow != tablet
         hosted = now
         tablet = tabletNow
+        ui.tablet = tabletNow
         layout()
         if (!now) { settle(); endColdStart() }
         // Hosted now: a picture of the screen as it is, for the cold start and the first push.
@@ -399,7 +402,7 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
             if (s?.view != null) {
                 coldList = s
                 current = s
-                todayLayer.setContent { ProvideKit(coldTheme) { current?.let { c -> key(c) { ListScreen(c, TAB_BAR_ROOM_DP.dp) } } } }
+                todayLayer.setContent { ProvideKit(coldTheme) { current?.let { c -> key(c) { ListScreen(c, TAB_BAR_ROOM_DP.dp, search = headerSearch()) } } } }
                 todayLayer.visibility = View.VISIBLE
                 chrome = ShellChrome(shown = true, minimised = false, add = true)
                 last?.let { ui.inbox = it.inbox; ui.today = it.today; ui.tabs = it.tabs ?: FrameUi.DEFAULT_TABS; ui.bar = it.bar }
@@ -510,6 +513,9 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
         ui.add = chrome.add
     }
 
+    /** Search in a phone list's header (#3793): not on a tablet, whose rail has it, nor for a web app whose bar still ends with Search. */
+    private fun headerSearch(): (() -> Unit)? = if (!ui.tablet && ui.projects) ({ tab(ShellTab.SEARCH, hold = false) }) else null
+
     private fun tab(t: ShellTab, hold: Boolean) {
         capture(force = true)
         channel()?.intent("tab", ShellTabPress(tab = t, hold = if (hold) true else null).toJson()) {}
@@ -540,10 +546,11 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
      * cold start the sheet waits for the web app to be ready; a web app without the native sheet
      * then opens its own.
      */
-    fun addFromOutside(cold: Boolean): Boolean {
+    fun addFromOutside(cold: Boolean, route: String? = null): Boolean {
         if (!prefs.nativeScreens) return false
         if (!cold && !(loaded && hosted && channel() != null)) return false
         addPending = true
+        addRoute = route
         if (!cold) addFromOutsideNow()
         return true
     }
@@ -555,7 +562,9 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
         val decision = addOutside(hosted, chromeSeen, chrome.addTask)
         if (decision == AddOutside.WAIT) return
         addPending = false
-        if (decision == AddOutside.NATIVE) openQuickAdd(stack.top?.route ?: "/") else intent("open-quick-add")
+        val route = addRoute
+        addRoute = null
+        if (decision == AddOutside.NATIVE) openQuickAdd(route ?: stack.top?.route ?: "/") else intent("open-quick-add")
     }
 
     private fun openQuickAdd(route: String, section: String? = null) {
@@ -734,7 +743,8 @@ class Frame(private val activity: Activity, private val root: FrameLayout, priva
         layout()
     }
 
-    private fun closeDrawer() {
+    fun closeDrawer() {
+        if (!drawerOpen) return
         drawerOpen = false
         layout()
     }

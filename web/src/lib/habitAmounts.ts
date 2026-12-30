@@ -44,7 +44,8 @@ export interface AmountPlan {
 /**
  * The writes of an amount change on `date` from `device`: its own tally (never
  * below zero), and the check-in when the sum reaches the goal, or clearing it
- * when the sum falls below. Null for a habit without an amount or a future day.
+ * when the sum falls below; clearing today's makes the series due today again, as
+ * taking back a check-in does (planUncheck). Null for a habit without an amount or a future day.
  */
 export function planAmount(series: Task, tasks: readonly Task[], tallies: readonly HabitTally[], date: string, how: AmountChange,
   device: string, now: number, today: string): AmountPlan | null {

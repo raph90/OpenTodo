@@ -31,6 +31,8 @@ import { habitTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { HabitTile, tileTitle } from './HabitTile'
 import { openHabitForm } from './habitFormStore'
+import { moveItems } from '../menus/objectMenu'
+import type { HabitMove } from './useHabitsModel'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
 export type CheckState = 'kept' | 'due' | 'later'
@@ -105,6 +107,29 @@ function instanceItems(series: Task, state: CheckState): ActionItem[] {
   ]
 }
 
+/** Where a habit stands in its part of the day as shown, and how to move it (habit-own-order D3). */
+export interface HabitPlace { part: readonly string[]; move: HabitMove }
+
+/** Move up and Move down within the part, left out at its ends; `keys` names Alt+↑ and Alt+↓. */
+export function habitMoveItems(id: string, place: HabitPlace | undefined, keys = true): ActionItem[] {
+  if (!place) return []
+  const i = place.part.indexOf(id)
+  if (i < 0) return []
+  return moveItems((d) => place.move(place.part, id, i + d), { first: i === 0, last: i === place.part.length - 1 }, { keys })
+}
+
+/** Alt+Up and Alt+Down on a focused habit row: one place within its part, the focus kept. True when the key was taken. */
+export function habitMoveKey(e: KeyboardEvent<HTMLElement>, id: string, place: HabitPlace | undefined): boolean {
+  if (!place || !e.altKey || e.shiftKey || e.metaKey || e.ctrlKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false
+  e.preventDefault()
+  const to = place.part.indexOf(id) + (e.key === 'ArrowUp' ? -1 : 1)
+  if (to < 0 || to >= place.part.length) return true
+  void place.move(place.part, id, to).then(() => requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(`li[data-habit-row="${CSS.escape(id)}"]`)?.focus()
+  }))
+  return true
+}
+
 /** The habit's full actions, shared by the board and Today's cards. */
 export function habitActionItems(series: Task, state: CheckState, today: string, instances = false): ActionItem[] {
   return [
@@ -138,7 +163,7 @@ export function checkInName(series: Task, state: CheckState, today: string): str
 }
 
 /** The check button; a habit made of instances (`instances`), due today, checks in the day's next one, the tiny version on a long press (habit-times D6). */
-export function CheckButton({ series, state, today, compact = false, instances = false }: { series: Task; state: CheckState; today: string; compact?: boolean; instances?: boolean }) {
+export function CheckButton({ series, state, today, compact = false, instances = false, moves = [] }: { series: Task; state: CheckState; today: string; compact?: boolean; instances?: boolean; moves?: ActionItem[] }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const long = useRef(false)
   const title = series.title || t('Untitled')
@@ -166,10 +191,10 @@ export function CheckButton({ series, state, today, compact = false, instances =
         <Icon name={avoid && !kept ? 'x' : 'check'} size="sm" className={kept || avoid ? '' : 'opacity-0'} />
       </button>
       {/* The menu's slot keeps its width on a kept row, so buttons and measures line up (habits-polish D2). */}
-      {!compact && <span className="flex w-7 justify-center">{items.length > 0 && (
+      {!compact && <span className="flex w-7 justify-center">{items.length + moves.length > 0 && (
         <ActionMenu label={t('More ways to check in {title}', { title })} align="end" width="sm:w-56"
           trigger={<Icon name="chevron-down" size="xs" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-1 text-faint opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
-          groups={[{ items }]} />
+          groups={[{ items }, { items: moves }].filter((g) => g.items.length > 0)} />
       )}</span>}
     </span>
   )
@@ -181,7 +206,7 @@ export function threadDaysOf(series: Task, rows: readonly Task[], today: string,
   return instances ? withShares(days, series, instances.timesOf(series), instances.records) : days
 }
 
-export function HabitRow({ series, rows, stats, hue, today, opts, instances }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions; instances?: InstancesView }) {
+export function HabitRow({ series, rows, stats, hue, today, opts, instances, place }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions; instances?: InstancesView; place?: HabitPlace }) {
   const state = checkStateOf(series, rows, today, opts)
   const measure = measureText(stats, series.habit_unit)
   const title = series.title || t('Untitled')
@@ -194,6 +219,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
     onPick={(date, c) => act(pickDay(series.id, date, c))} onNote={(day) => openDayNote(series.id, day)} />
   const onKey = (e: KeyboardEvent<HTMLLIElement>) => {
     if (e.target !== e.currentTarget) return
+    if (habitMoveKey(e, series.id, place)) return
     if (e.key === 'Enter') { e.preventDefault(); openHabit(series.id); return }
     if (e.key !== ' ') return
     e.preventDefault()
@@ -214,7 +240,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
         <span className={`text-end text-meta tabular-nums ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{measure}</span>
         <TrendChange trend={habitTrends(series, rows, today, opts).week} span="week" />
       </span>
-      <CheckButton series={series} state={state} today={today} instances={multi} />
+      <CheckButton series={series} state={state} today={today} instances={multi} moves={habitMoveItems(series.id, place)} />
       <span className="col-start-2 col-end-[-1] sm:hidden">{thread}</span>
       <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="col-start-2 col-end-[-1] pb-1" />
     </li>

@@ -1,7 +1,7 @@
 // Package notelinks reads the internal links of a note's Markdown (OpenSpec
 // change note-links, design D1, D5): link text whose address is
-// `?note=<id>`, `?task=<id>` or `?project=<id>`, outside code spans and fenced
-// blocks. It is the Go twin of web/src/lib/noteLinkGrammar.ts, pinned by the
+// `?note=<id>`, `?task=<id>`, `?project=<id>` or `?person=<id>` (people-in-notes),
+// outside code spans and fenced blocks. It is the Go twin of web/src/lib/noteLinkGrammar.ts, pinned by the
 // shared vectors in testdata/links.vectors.json. Standard library only.
 package notelinks
 
@@ -20,9 +20,11 @@ const (
 	KindStat     = "stat"
 	KindMeasure  = "measure"
 	KindActivity = "activity"
+	// KindPerson is only ever a target: a person holds no note (people-in-notes D1).
+	KindPerson = "person"
 )
 
-var kinds = []string{KindNote, KindTask, KindProject, KindGoal, KindStat, KindMeasure, KindActivity}
+var kinds = []string{KindNote, KindTask, KindProject, KindGoal, KindStat, KindMeasure, KindActivity, KindPerson}
 
 // Link is one internal link: its target and its text as stored.
 type Link struct {

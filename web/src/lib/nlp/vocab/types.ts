@@ -61,6 +61,13 @@ export interface Vocabulary {
    */
   nowWords: string[]
   /**
+   * Spoken attribute words (OpenSpec change quick-add-spoken-tokens): "project Home" reads
+   * as `#Home` and "label urgent" as `@urgent`, only when the name is an existing project
+   * or label and the phrase ends the title, so dictation apps that cannot type # or @ work.
+   */
+  projectWords: string[]
+  labelWords: string[]
+  /**
    * Day parts (OpenSpec change day-parts, D5), only while the account uses them:
    * "this morning" and "this afternoon" make a task due today with that part, and a
    * part word directly after a date phrase ("tomorrow morning") gives that date the
@@ -143,6 +150,8 @@ export interface Vocabulary {
   weekOnWords: string[]
   /** Latvian-style ordinal intervals: "katru 2. nedēļu" means every 2 weeks. */
   dottedIntervalCounts?: boolean
+  /** Allow a day-part suffix after a clock-cued dotted time, e.g. kl. 9.30 om aftenen. */
+  dottedClockMeridiem?: boolean
   /** A weekday may directly follow a week interval, without an "on" word. */
   bareWeekdaysAfterWeeks?: boolean
   /** Languages that write recurring days of the month as bare cardinals ("chaque 15", "todo dia 15"). */

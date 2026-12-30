@@ -6,7 +6,7 @@ import { useTaskDraft } from './taskDraft'
 // one segment at a time. The Add menu offers what is not set, grouped by facet.
 // Every editor writes exactly the operation its chip wrote (usePropertiesModel).
 import { useFeature } from '../../lib/features'
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { lazy } from '../../lib/lazy'
 import { facetsOf, type FacetId, type FacetPart, type WhenSegmentId } from '../../lib/facets'
 import { removeLabel } from '../../lib/labels'
@@ -26,6 +26,7 @@ import { RotationLine } from './RotationLine'
 import { EffectsLine } from './EffectsLine'
 import { useTaskEffects } from './useTaskEffects'
 import { EventLine } from './EventLine'
+import { WithLine } from './WithLine'
 import { addNextBlock, TimeBlocksLine } from './TimeBlocksLine'
 import { hasTimeBlocks } from '../../lib/timeBlocks'
 import { canAddBlock } from '../../lib/timeBlockEdits'
@@ -54,7 +55,14 @@ import { useTaskTracked } from '../../lib/timeEntries'
 import { trackedOver, trackedText } from '../../lib/time'
 import { showTaskDialog } from './taskDialogs'
 import { useDetailScope } from './detailScope'
-import { taskPeople } from '../../lib/people'
+import { CustomiseFieldsItem } from './CustomiseFields'
+import { alwaysParts, type FieldLayout, offeredPart, rankOfPart, sortParts, useTaskFields } from '../../lib/taskFields'
+import { taskPeople, waitingOn } from '../../lib/people'
+import type { Origin } from '../../lib/types'
+import { openNoteOrigin } from '../noteOrigin'
+
+/** The note a `note` origin names, which opens in the app (note-tasks D2). */
+const noteOriginId = (origin: Origin | null | undefined) => (origin?.kind === 'note' && origin.id ? origin.id : undefined)
 
 export const PRIORITIES: { p: Priority; cls: string }[] = [
   // Priority colours come from the p1–p4 tokens (borders, 3:1); the labels use the
@@ -119,13 +127,14 @@ export function useFacetParts(props: PropertiesProps, m: PropertiesModel, reveal
     originText: origin ? originText(origin) : null,
     // An origin the device will not open (a shell without Obsidian links) copies its link instead (obsidian-origin).
     originTitle: origin ? (originLink(origin) ? originTip(origin) : origin.url ? t('Copy link') : origin.title) ?? null : null,
-    originLinked: !!origin?.url,
+    // A note of this app opens in the app (note-tasks D2), like the row's note icon.
+    originLinked: !!origin?.url || !!noteOriginId(origin),
     locationText: shownLocation ? locationLabel(shownLocation) || t('Location') : null,
     labels: m.labels,
     reminders: m.reminders,
     blockerTitles: m.blockers.map((b) => b.title),
     blocks: m.blocks.length,
-    assigneeName: taskPeople(task).length ? m.assigneeName : null,
+    assigneeName: taskPeople(task).length || waitingOn(task) ? m.assigneeName : null,
     trackedText: tracking && tracked !== undefined ? trackedText(tracked, null) : null,
     trackedOver: tracking && trackedOver(tracked, task.estimate_minutes),
     requestStatus: request ? requestStatusName(request) : null,
@@ -156,6 +165,8 @@ export function usePartEditor(m: PropertiesModel, task: Task) {
     // open (obsidian-origin); removing it is in the header menu.
     if (id === 'origin') {
       const origin = originOf(task)
+      const noteId = noteOriginId(origin)
+      if (noteId) { void openNoteOrigin(noteId); return }
       if (origin?.url) { if (originLink(origin)) openOrigin(origin); else act(copyText(origin.url)) }
       return
     }
@@ -177,32 +188,42 @@ export function Facets(props: PropertiesProps) {
   const m = usePropertiesModel(props)
   const ed = m.editing
   const pe = usePartEditor(m, task)
+  // The person's layout (task-fields D4): Always fields that apply are parts (the
+  // faint placeholder while unset), in their order, the lines by their first field.
+  const layout = useTaskFields()
+  const applies = useApplies(props, m)
   const revealed = useMemo(() => {
     const ids = new Set<string>()
     for (const id of OPTIONAL) if (ed.visible(id as Optional)) ids.add(id)
+    if (layout.chosen && !readOnly) for (const id of alwaysParts(layout)) if (OPTIONAL.has(id) && applies(id)) ids.add(id)
     return ids
-  }, [ed])
+  }, [ed, layout, readOnly, applies])
   const { facets, origin, shownLocation } = useFacetParts(props, m, revealed)
   // An import's origin without a link sits at the panel's foot (import-origin-quiet D1).
   const where = originAtFoot(origin) ? facets.where.filter((p) => p.id !== 'origin') : facets.where
   const line = (facet: FacetId, icon: IconName, name: string, parts: FacetPart[]) => (
-    <FacetLine facet={facet} icon={icon} name={name} parts={parts} readOnly={readOnly} open={pe.open}
+    <FacetLine key={facet} facet={facet} icon={icon} name={name} parts={layout.chosen ? sortParts(layout, parts, (p) => p.id) : parts} readOnly={readOnly} open={pe.open}
       onPart={(part) => pe.activate(part.id)} partRef={pe.partRef} />
   )
+  const lines: { id: FacetId; node: ReactNode; parts: FacetPart[] }[] = [
+    { id: 'where', parts: where, node: line('where', 'folder', t('Where'), where) },
+    { id: 'when', parts: facets.when, node: <Fragment key="when">{line('when', 'calendar-days', t('When'), facets.when)}<EventLine task={task} readOnly={readOnly} /></Fragment> },
+    { id: 'how', parts: facets.how, node: line('how', 'flag', t('How'), facets.how) },
+    ...(facets.labels.length > 0 ? [{ id: 'labels' as const, parts: facets.labels, node: line('labels', 'tag', t('Labels'), facets.labels) }] : []),
+    ...(facets.who.length > 0 ? [{ id: 'who' as const, parts: facets.who, node: line('who', 'users', t('Who'), facets.who) }] : []),
+  ]
+  const first = (parts: FacetPart[]) => Math.min(...parts.map((p) => rankOfPart(layout, p.id)).filter((r) => r >= 0), Infinity)
+  const placed = layout.chosen ? lines.map((l, i) => ({ l, i, r: first(l.parts) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.l) : lines
 
   return (
     <section ref={m.section} aria-label={t('Properties')} className="space-y-0.5" data-facets>
-      {line('where', 'folder', t('Where'), where)}
-      {line('when', 'calendar-days', t('When'), facets.when)}
-      <EventLine task={task} readOnly={readOnly} />
-      {line('how', 'flag', t('How'), facets.how)}
-      {facets.labels.length > 0 && line('labels', 'tag', t('Labels'), facets.labels)}
-      {facets.who.length > 0 && line('who', 'users', t('Who'), facets.who)}
+      {placed.map((l) => l.node)}
       <EffectsLine task={task} readOnly={readOnly || !!props.effectsLocked} />
       <RotationLine task={task} userId={userId} />
+      <WithLine task={task} readOnly={readOnly} />
       <TimeBlocksLine task={task} readOnly={readOnly} />
       <LocationPreview shown={shownLocation} />
-      {!readOnly && <AddMenu task={task} userId={userId} m={m} effectsLocked={!!props.effectsLocked} />}
+      {!readOnly && <AddMenu task={task} userId={userId} m={m} layout={layout} effectsLocked={!!props.effectsLocked} />}
       {!readOnly && pe.open && (
         <PartEditor id={pe.open} props={props} m={m} anchor={pe.anchor} segment={pe.segment} onSegment={pe.setSegment} onClose={pe.close} />
       )}
@@ -323,7 +344,7 @@ export function PartEditor({ id, props, m, anchor, segment, onSegment, onClose }
 }
 
 /** The Add menu (task-panel-facets D5): what is not set, grouped by facet, then Attach. */
-function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: string; m: PropertiesModel; effectsLocked: boolean }) {
+function AddMenu({ task, userId, m, layout, effectsLocked }: { layout: FieldLayout; task: Task; userId?: string; m: PropertiesModel; effectsLocked: boolean }) {
   const draftTask = useTaskDraft()
   const scope = useDetailScope()
   const { solo, offerSection, editing: ed } = m
@@ -356,11 +377,12 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
     ] },
     { title: t('Who'), offers: [
       { id: 'assignee', label: solo ? t('Show in Assigned to me') : t('Assignee'), icon: 'user-check', shortcut: solo ? undefined : keysOf('list.assign'), when: !!userId, run: solo && userId ? () => draftTask ? draftTask.patch({ assignee_id: userId }) : act(assigneeWithUndo(task.id, userId)) : undefined },
+      { id: 'assignee', label: t('Waiting on someone'), icon: 'user-round', when: !!userId && solo && !draftTask },
       { id: 'blocked-by', when: !draftTask, label: t('Blocked by'), icon: 'lock', shortcut: keysOf('list.blocked-by') },
     ] },
     { title: t('Effects'), offers: (effectsLocked ? [] : fx.offers).map((o) => ({ ...o, id: o.id as 'activity' | 'stat', run: fx.open })) },
   ]
-  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && (o.id === 'time-block' || !(OPTIONAL.has(o.id) && ed.visible(o.id as Optional)))) })).filter((g) => g.offers.length > 0)
+  const shown = groups.map((g) => ({ ...g, offers: g.offers.filter((o) => (o.when ?? true) && (o.id === 'time-block' || o.id === 'activity' || o.id === 'stat' || (!ed.visible(o.id) && !revealedByLayout(layout, o.id) && offeredPart(layout, o.id)))) })).filter((g) => g.offers.length > 0)
   return (
     <div className="ps-7" data-add-property>
       <Menu kind="menu" label={t('Add a property')} title={t('Add')} width="sm:w-64" align="start"
@@ -368,7 +390,7 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
         triggerClassName="inline-flex min-h-8 items-center rounded-control px-1 text-muted pointer-coarse:min-h-11 hover:bg-sunken hover:text-default dark:hover:bg-raised">
         {shown.map((g) => (
           <MenuGroup key={g.title} label={g.title}>
-            {g.offers.map((o) => <MenuItem key={o.id} label={o.label} icon={o.icon} shortcut={o.shortcut} onSelect={() => (o.run ? o.run() : ed.reveal(o.id as Optional))} />)}
+            {g.offers.map((o) => <MenuItem key={`${o.id}:${o.label}`} label={o.label} icon={o.icon} shortcut={o.shortcut} onSelect={() => (o.run ? o.run() : ed.reveal(o.id as Optional))} />)}
           </MenuGroup>
         ))}
         {!draftTask && <>
@@ -376,7 +398,29 @@ function AddMenu({ task, userId, m, effectsLocked }: { task: Task; userId?: stri
         <MenuItem label={t('Choose files…')} icon="paperclip" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(task.id, 'files', scope)} />
         <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(task.id, 'link', scope)} />
         </>}
+        <MenuSeparator />
+        <CustomiseFieldsItem />
       </Menu>
     </div>
   )
+}
+
+/** Whether an Always field applies to this task here (task-fields D4): the same conditions Add has. */
+function useApplies(props: PropertiesProps, m: PropertiesModel): (id: string) => boolean {
+  const energyOn = energyLevelsOn(useUserPrefsRow())
+  const locationsOn = useFeature('locations')
+  const { userId } = props
+  const { offerSection } = m
+  return useCallback((id: string) => {
+    if (id === 'energy') return energyOn
+    if (id === 'location') return locationsOn
+    if (id === 'section') return offerSection
+    if (id === 'assignee') return !!userId
+    return true
+  }, [energyOn, locationsOn, offerSection, userId])
+}
+
+/** An Always field is already a part: Add does not offer it. */
+function revealedByLayout(layout: FieldLayout, id: string): boolean {
+  return layout.chosen && alwaysParts(layout).has(id)
 }

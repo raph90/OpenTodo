@@ -70,6 +70,8 @@ const (
 	// deleted from OpenTodo (calendar-event-edits D4), never its title.
 	CalendarEventChangedName      Name = "calendar_event.changed"
 	CalendarConnectionDeletedName Name = "calendar_connection.deleted"
+	// ContactsReadName: an address book was read for import (people-address-book D2).
+	ContactsReadName Name = "contacts.read"
 	// OAuth clients for the MCP endpoint (mcp-oauth): the client id and scope
 	// only, never its secret, a code or a refresh token.
 	MCPOAuthClientCreatedName Name = "mcp_oauth.client_created"
@@ -178,6 +180,10 @@ const (
 	AgentDisabledName    Name = "agent.disabled"
 	AgentReactivatedName Name = "agent.reactivated"
 	AgentDeletedName     Name = "agent.deleted"
+	// Agent access to all projects of a workspace (agent-project-access): the
+	// owner's switch, and a project leaving an agent out. Ids only.
+	AgentWorkspaceAccessName Name = "agent.workspace_access"
+	AgentLeftOutName         Name = "agent.left_out"
 )
 
 // Names lists the whole catalogue in a stable order (used by the API docs, the
@@ -193,7 +199,7 @@ var Names = []Name{
 	EmailInboxCreatedName, EmailInboxRotatedName, EmailInboxUpdatedName,
 	IssueConnectionCreatedName, IssueConnectionUpdatedName, IssueConnectionDeletedName,
 	AgentConnectionCreatedName, AgentConnectionUpdatedName, AgentConnectionDeletedName, AgentDelegationClosedName,
-	CalendarConnectionCreatedName, CalendarConnectionUpdatedName, CalendarConnectionDeletedName, CalendarEventChangedName,
+	CalendarConnectionCreatedName, CalendarConnectionUpdatedName, CalendarConnectionDeletedName, CalendarEventChangedName, ContactsReadName,
 	MCPOAuthClientCreatedName, MCPOAuthClientDeletedName, MCPOAuthGrantedName, MCPOAuthRevokedName, MCPOAuthRefreshReusedName, MCPOAuthDisconnectedName,
 	NotificationChannelCreatedName, NotificationChannelUpdatedName, NotificationChannelDeletedName,
 	InvitationCreatedName, InvitationAcceptedName, InvitationRevokedName,
@@ -223,6 +229,7 @@ var Names = []Name{
 	WorkspaceInviteCreatedName, WorkspaceInviteAcceptedName, WorkspaceInviteRevokedName,
 	MemberInvitationCreatedName, MemberInvitationAcceptedName, MemberInvitationDeclinedName, MemberInvitationCancelledName,
 	AgentCreatedName, AgentRenamedName, AgentDisabledName, AgentReactivatedName, AgentDeletedName,
+	AgentWorkspaceAccessName, AgentLeftOutName,
 }
 
 // PersonalNames are the events a user sees about themselves in
@@ -238,7 +245,7 @@ var PersonalNames = []Name{
 	EmailInboxCreatedName, EmailInboxRotatedName, EmailInboxUpdatedName,
 	IssueConnectionCreatedName, IssueConnectionUpdatedName, IssueConnectionDeletedName,
 	AgentConnectionCreatedName, AgentConnectionUpdatedName, AgentConnectionDeletedName, AgentDelegationClosedName,
-	CalendarConnectionCreatedName, CalendarConnectionUpdatedName, CalendarConnectionDeletedName, CalendarEventChangedName,
+	CalendarConnectionCreatedName, CalendarConnectionUpdatedName, CalendarConnectionDeletedName, CalendarEventChangedName, ContactsReadName,
 	NotificationChannelCreatedName, NotificationChannelUpdatedName, NotificationChannelDeletedName,
 	MCPOAuthDisconnectedName,
 	IdentityLinkedName, IdentityUnlinkedName,
@@ -595,6 +602,12 @@ func CalendarEventChanged(userID, connID, provider, action, tokenID string) Even
 	return ev(CalendarEventChangedName, Success, userID, "", "connection_id", connID, "provider", provider, "event_action", action)
 }
 
+// ContactsRead records an address book read for import: how many contacts and
+// the connection, "" for typed credentials; never a name or an address.
+func ContactsRead(userID, connID string, contacts int) Event {
+	return ev(ContactsReadName, Success, userID, "", "connection_id", connID, "count", strconv.Itoa(contacts))
+}
+
 // CalendarConnectionDeleted records a deleted calendar connection (its secret removed).
 func CalendarConnectionDeleted(userID, connID, provider string) Event {
 	return ev(CalendarConnectionDeletedName, Success, userID, "", "connection_id", connID, "provider", provider)
@@ -706,6 +719,18 @@ func InvitationRevoked(ownerID, invitationID string) Event {
 // changing (agent-planning-fields): from and to are allowed or kept_away.
 func ProjectAgentAccess(actorID, projectID, from, to string) Event {
 	return ev(ProjectAgentAccessName, Success, actorID, "", "access_project_id", projectID, "from", from, "to", to)
+}
+
+// AgentWorkspaceAccess records an agent account's "Access all projects in this
+// workspace" switch changing (agent-project-access): from and to are on or off.
+func AgentWorkspaceAccess(ownerID, agentID, workspaceID, from, to string) Event {
+	return ev(AgentWorkspaceAccessName, Success, ownerID, agentID, "workspace", workspaceID, "from", from, "to", to)
+}
+
+// AgentLeftOut records a project leaving an agent out of workspace access, or
+// letting it back in (agent-project-access): to is left_out or allowed.
+func AgentLeftOut(actorID, agentID, projectID, to string) Event {
+	return ev(AgentLeftOutName, Success, actorID, agentID, "access_project_id", projectID, "to", to)
 }
 
 // ---- roles and settings ----

@@ -59,7 +59,7 @@ describe('the order helpers (sidebar-reorder D1, D3)', () => {
 
   it('an order stored before Projects and Notes could move keeps them where they sat, the spaces after Projects', () => {
     const stored = 'calendar,inbox,today,upcoming,anytime,views'
-    expect(orderDestinations(DEFAULT_DESTINATION_ORDER, stored).slice(0, 13)).toEqual(['calendar', 'inbox', 'today', 'upcoming', 'anytime', 'projects', 'habits', 'activities', 'goal-stats', 'goals', 'measures', 'views', 'notes'])
+    expect(orderDestinations(DEFAULT_DESTINATION_ORDER, stored).slice(0, 14)).toEqual(['calendar', 'inbox', 'today', 'upcoming', 'anytime', 'projects', 'habits', 'activities', 'goal-stats', 'goals', 'measures', 'people', 'views', 'notes'])
   })
 
   it('a view moves as shown when two share a position (ties by creation, then id)', async () => {

@@ -3,9 +3,10 @@
 // facts, a mark per day to tick, its streak and its menu, in the groups of the part of
 // the day. Today's mark checks in as the check button does; an earlier day's mark sets
 // or clears that day; every write is the one the rows and the habit's page make.
-import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { dayKey, editableDay, habitGoal, habitStats, habitTarget, isAvoidHabit, measureUnit, shownState, type DayCell, type HabitOptions } from '../../lib/habits'
 import { hasInstances } from '../../lib/habitTimes'
+import { beginDrag } from '../../lib/dnd'
 import { noteDatesOf } from '../../lib/habitNotes'
 import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
@@ -17,15 +18,25 @@ import { CheckInNote } from './CheckInNote'
 import { DayMark } from './DayMark'
 import { dayMenuItems } from './DayMenu'
 import { openDayNote } from './dayNoteStore'
-import { openHabitForm } from './habitFormStore'
-import { checkInItems, checkStateOf, onCheck, openHabit, threadDaysOf, type CheckState } from './HabitRow'
+import { habitActionItems, habitMoveItems, habitMoveKey, type HabitPlace, checkInItems, checkStateOf, onCheck, openHabit, threadDaysOf, type CheckState } from './HabitRow'
 import { cardMeasureText, threadDayLabel } from './habitText'
 import { checkInInstanceWithUndo, checkInWithUndo, pickDay } from './habitUndo'
-import { GROUP_TITLE, type HabitGroup, type InstancesView } from './useHabitsModel'
+import { GROUP_TITLE, type HabitGroup, type HabitMove, type InstancesView } from './useHabitsModel'
 import { DoneToday } from './DoneToday'
 import { HabitTile, tileTitle } from './HabitTile'
 import { habitTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
+
+/** Where a dragged row would land: before or after a row of the same part. */
+type RowDrop = { id: string; zone: 'before' | 'after' } | null
+
+/** The index in `part` a row dropped before or after `drop.id` takes once lifted out of its place. */
+export function dropIndex(part: readonly string[], id: string, drop: NonNullable<RowDrop>): number {
+  const from = part.indexOf(id)
+  let to = part.indexOf(drop.id) + (drop.zone === 'after' ? 1 : 0)
+  if (from < to) to -= 1
+  return to
+}
 
 /** A card's columns (fork: habits-cards): the icon tile, the habit, its menu (shown on hover), six earlier days, today's ring at the end. */
 // Compact when the board is narrower than 44 rem (a tablet with the sidebar open), full from there (a container query).
@@ -105,7 +116,10 @@ function Day({ series, cell, today, check, goal, unit, note, instances }: { seri
   )
 }
 
-function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task; rows: readonly Task[]; today: string; opts?: HabitOptions; hue: HueName; instances?: InstancesView }) {
+function BoardRow({ series, rows, today, opts, hue, instances, group, place, drop, onDrag }: {
+  series: Task; rows: readonly Task[]; today: string; opts?: HabitOptions; hue: HueName; instances?: InstancesView
+  group?: HabitGroup; place?: HabitPlace; drop?: RowDrop; onDrag?: (e: ReactPointerEvent, series: Task) => void
+}) {
   const title = series.title || t('Untitled')
   const days = useMemo(() => threadDaysOf(series, rows, today, opts, instances), [series, rows, today, opts, instances])
   const stats = useMemo(() => habitStats(series, rows, today, opts), [series, rows, today, opts])
@@ -117,14 +131,12 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   const facts = [series.habit_anchor, cardMeasureText(stats, series.habit_unit)].filter(Boolean).join(' · ')
   const trend = habitTrends(series, rows, today, opts).week
   const streak = stats?.current ?? 0
-  const items = [
-    ...checkInItems(series, check, today, { instances: multi }),
-    { kind: 'action' as const, id: 'open', label: t('Open'), icon: 'panel-right' as const, onSelect: () => openHabit(series.id) },
-    { kind: 'action' as const, id: 'edit', label: t('Edit…'), icon: 'pencil' as const, onSelect: () => openHabitForm({ taskId: series.id }) },
-  ]
+  const items = habitActionItems(series, check, today, multi)
+  const moves = habitMoveItems(series.id, place)
   // Space checks in (Shift for the tiny version) and Enter opens the habit, as on the rows (habits-home D9).
   const onKey = (e: KeyboardEvent<HTMLLIElement>) => {
     if (e.target !== e.currentTarget) return
+    if (habitMoveKey(e, series.id, place)) return
     if (e.key === 'Enter') { e.preventDefault(); openHabit(series.id); return }
     if (e.key !== ' ') return
     e.preventDefault()
@@ -135,8 +147,10 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
     act(check === 'kept' || !e.shiftKey ? onCheck(series, check, today) : checkInWithUndo(series.id, true))
   }
   return (
-    <li tabIndex={0} onKeyDown={onKey} data-hue={hue} data-habit-row={series.id} data-board-row={series.id}
-      className="group surface-card rounded-card px-3 py-2 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+    <li tabIndex={0} onKeyDown={onKey} data-hue={hue} data-habit-row={series.id} data-board-row={series.id} data-drag-id="habit-row"
+      data-drop-target={onDrag ? `habit:${group}:${series.id}` : undefined} onPointerDown={onDrag ? (e) => onDrag(e, series) : undefined}
+      className="group relative surface-card rounded-card px-3 py-2 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+      {drop?.id === series.id && <span aria-hidden="true" data-habit-drop={drop.zone} className={`pointer-events-none absolute inset-x-1 h-0.5 rounded-control bg-accent ${drop.zone === 'before' ? '-top-px' : '-bottom-px'}`} />}
       <div className={COLS}>
         <HabitTile series={series} />
         <Tooltip label={title}>
@@ -152,7 +166,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
           </span>
         </button>
         </Tooltip>
-        <ActionMenu label={t('More ways to check in {title}', { title })} align="end" width="sm:w-56" groups={[{ items }]}
+        <ActionMenu label={t('More ways to check in {title}', { title })} align="end" width="sm:w-56" groups={[{ items }, { items: moves }].filter((g) => g.items.length > 0)}
           trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-1 text-faint opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100" />
         {days.map((c) => <Day key={c.date} series={series} cell={c} today={today} check={check} goal={goal} unit={series.habit_unit} note={notes.has(dayKey(c) ?? '')} instances={multi} />)}
       </div>
@@ -161,7 +175,7 @@ function BoardRow({ series, rows, today, opts, hue, instances }: { series: Task;
   )
 }
 
-export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done = [], settled = [] }: {
+export function HabitBoard({ groups, rowsOf, hue, today, opts, move, instances, done = [], settled = [] }: {
   groups: readonly { g: HabitGroup; items: readonly Task[] }[]
   rowsOf: (t: Task) => readonly Task[]
   hue: (t: Task) => HueName
@@ -173,7 +187,31 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done =
   done?: readonly Task[]
   /** Habits skipped or failed today, folded after them (today-habit-deck D7). */
   settled?: readonly Task[]
+  move?: HabitMove
 }) {
+  const [drop, setDrop] = useState<RowDrop>(null)
+  // A mouse or pen drag within the row's own part (D3); touch keeps its hold for the menu.
+  const drag = (g: HabitGroup, part: readonly string[]) => (e: ReactPointerEvent, series: Task) => {
+    if (!move || e.pointerType === 'touch' || (e.target as Element).closest('[data-board-cell], [aria-haspopup], input')) return
+    let current: RowDrop = null
+    const prefix = `habit:${g}:`
+    beginDrag(e, {
+      label: series.title || t('Untitled'),
+      onMove: (target, _x, y) => {
+        const id = target?.startsWith(prefix) ? target.slice(prefix.length) : null
+        const row = id && id !== series.id ? document.querySelector(`[data-board-row="${CSS.escape(id)}"]`) : null
+        const box = row?.getBoundingClientRect()
+        const next: RowDrop = id && box ? { id, zone: y - box.top < box.height / 2 ? 'before' : 'after' } : null
+        if (next?.id !== current?.id || next?.zone !== current?.zone) { current = next; setDrop(next) }
+      },
+      onDrop: () => {
+        if (!current) return
+        const to = dropIndex(part, series.id, current)
+        if (to !== part.indexOf(series.id)) void move(part, series.id, to)
+      },
+      onEnd: () => { current = null; setDrop(null) },
+    })
+  }
   const days = useMemo(() => {
     const d = new Date(`${today}T00:00:00Z`)
     return Array.from({ length: 7 }, (_, i) => new Date(d.getTime() - (6 - i) * 86_400_000).toISOString().slice(0, 10))
@@ -186,7 +224,11 @@ export function HabitBoard({ groups, rowsOf, hue, today, opts, instances, done =
           {/* A plain heading over the cards: a band would compete with them (fork: habits-cards). */}
           <h3 className="px-1 pb-1.5 pt-2 text-meta font-medium text-muted">{GROUP_TITLE[g]()}</h3>
           <ul className="space-y-2">
-            {items.map((x) => <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} />)}
+            {items.map((x, _i, all) => {
+              const part = all.map((y) => y.id)
+              return <BoardRow key={x.id} series={x} rows={rowsOf(x)} today={today} opts={opts} hue={hue(x)} instances={instances} group={g}
+                place={move ? { part, move } : undefined} drop={drop} onDrag={move ? drag(g, part) : undefined} />
+            })}
           </ul>
         </section>
       ))}

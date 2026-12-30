@@ -11,20 +11,21 @@ order: 17
 
 <picture><source srcset="images/project-list-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/project-list-light.webp" alt="The Home renovation project with its tasks grouped under the sections Planning and In progress."></picture>
 
-Projects keep related tasks together and can sit inside other projects.
+Projects group related tasks and can nest.
 
 ## Organise with projects
 
 To create a project, use **+** next to **Projects**. Enter a name, optionally a colour and icon with **Appearance**, then **Create**. Pick a parent for a sub-project. [Quick add](quick-add.md) inside a project puts tasks there. See [workspaces](workspaces.md).
 
-The **Project** menu at the top right of a project lets you:
+The **Project** menu (top right) lets you:
 
 - **Rename** it,
 - choose its colour and icon with **Appearance…** (**No icon** keeps the dot),
 - **Pin to sidebar**, which adds it to **Favourites** (see below),
-- **Move to…** another project, or back to the top level; <kbd>m</kbd> opens the menu straight at this step.
+- **Move to…** another project, or back to the top level (<kbd>m</kbd>),
 - choose a **Flow…** ([flows](project-flows.md)), **Review every…** or **Put in maintenance** ([intervals](review-intervals.md)),
 - make it a [reusable list](reusable-lists.md) with **Reusable list…**,
+- **Collapse all subtasks** and **Expand all subtasks**,
 - **Archive…** it: it and its sub-projects leave the sidebar, every task kept,
 - **Delete project…**, which moves it to the Trash.
 
@@ -58,7 +59,7 @@ Sub-projects work like folders: "Work" can hold "Q4 launch", whose page links ba
 
 **Duplicate…** in a project's menu makes a copy with the same sections, sub-projects and open tasks. Choose a parent and, optionally, a **Start on** day to shift every due date so the earliest lands on it. Completed tasks, comments, reminders and assignees aren't copied; the copy is yours.
 
-To duplicate one task with its open subtasks, select it and press <kbd>Shift</kbd>+<kbd>D</kbd>, or choose **Duplicate** in its row's or panel's **⋯** menu. The copy appears below it, selected. To reuse a project later, save it as a [template](import-export.md#templates).
+To duplicate one task with its open subtasks, select it and press <kbd>Shift</kbd>+<kbd>D</kbd>, or choose **Duplicate** in its row's or panel's **⋯** menu. The copy, links included, appears below it, selected. To reuse a project, save it as a [template](import-export.md#templates).
 
 ## When a project is done
 

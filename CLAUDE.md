@@ -4,6 +4,8 @@ OpenSpec workflow for Claude Code: `/opsx:propose "<idea>"` plans a change, `/op
 
 UI work: the `ui` skill (`.claude/skills/ui`) and the `ui-reviewer` agent.
 
+GitHub issues: the `report-bug` and `suggest-feature` skills (`.claude/skills/`).
+
 This fork's own rules, on top of AGENTS.md:
 
 @fork/AGENTS.md

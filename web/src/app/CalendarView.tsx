@@ -8,15 +8,15 @@ import { Button, DESKTOP_HEADER_QUERY, Icon, MenuItem, PageBody, Tooltip, useMed
 import { CalendarLoading } from './calendar/calendarLoading'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
-import { calendarTasks, DEFAULT_BLOCK_MINUTES, formatTime as toHHMM, PHONE_WEEK_DAYS, placementStart, type GridPrefs } from '../lib/calendar'
+import { calendarTasks, dayLoad, DEFAULT_BLOCK_MINUTES, formatTime as toHHMM, PHONE_WEEK_DAYS, placementStart, type GridPrefs } from '../lib/calendar'
 import { fitInFrame, frameTarget, framesByDate, useFrames, type PlacedFrame } from '../lib/frames'
-import { clampSlotMinutes, slotAt, slotKey, slotName, type SlotView } from '../lib/slots'
+import { clampSlotMinutes, slotAt, slotCapacity, slotKey, slotName, type SlotView } from '../lib/slots'
 import { calendarDays, calendarOrder, type DayData } from '../lib/calendarDays'
 import { useOnline } from '../lib/online'
 import { CalendarsToggle } from './calendar/CalendarsToggle'
 import { CalendarShowMenu } from './calendar/CalendarShowMenu'
 import { useCalendarShow } from './calendar/useCalendarShow'
-import { dueFromView, formatDate, formatShort, viewedTask } from '../lib/dates'
+import { dueFromView, formatDate, formatShort, isWeekendDate, viewedTask } from '../lib/dates'
 import { formatMinutes } from '../lib/duration'
 import { getTask, readGridPrefs, useCalendarShowCompleted, useGridPrefs, useLiveProjects } from '../lib/liveData'
 import { saveGridPrefs } from '../lib/localData'
@@ -37,7 +37,7 @@ import { NO_TASKS } from '../lib/liveTasks'
 import { useCalendarLiveTasks } from '../lib/allWorkspaces'
 import { t } from '../lib/i18n'
 import { act } from './actionError'
-import { DayColumn, DayHeader, HourGutter } from './calendar/DayColumn'
+import { DayColumn, DayHeader, dayLoadProjections, HourGutter } from './calendar/DayColumn'
 import { formatTime, type Placement, type Preview } from './calendar/grid'
 import { GridScaleContext } from './calendar/gridScale'
 import { useGridZoom } from './calendar/useGridZoom'
@@ -359,7 +359,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
           style={!agenda ? { touchAction: 'pan-x pan-y', scrollSnapType: 'x mandatory', scrollPaddingInlineStart: '3rem' } : undefined} data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'day' ? t('Day calendar') : t('Week calendar')}>
           {agenda ? (
             <WeekAgenda days={days} today={today} frames={frames} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} selectedId={selectedId} subMap={feeds.subMap} zone={zone}
-              onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} />
+              onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} dayLength={prefs.dayLength}
+              loadOf={(d) => dayLoad(shown, d.date, prefs.dayLength, meetings?.get(d.date)?.minutes ?? 0, slotCapacity([...d.slots.values()]), dayLoadProjections(d))} />
           ) : (
             <GridScaleContext value={zoom.scale}><CalendarGrid mode={mode} days={days} today={today} nowMinutes={nowMinutes} prefs={prefs} shown={own.shown} meetings={meetings} frames={frames} taskMap={taskMap} rawMap={rawMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} hidden={hidden} gestures={gestures} dragSlot={dragSlot}
               subMap={feeds.subMap} zone={zone} selectedId={selectedId} expanded={expanded} setExpanded={setExpanded} drag={drag} dragTask={dragTask}
@@ -510,10 +511,12 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
       laneTarget={drag?.target?.type === 'lane' && drag.target.date === d.date} onSelect={onSelect} onOpen={onOpen}
       onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move' })} hueOf={hueOf} projectionHue={projectionHue}
       deadlines={deadlines.get(d.date)} hidden={hidden.get(d.date) ?? 0} gestures={gestures}
-      spanRows={spanRowsOn(d.date)} spanHidden={hiddenOn.get(d.date) ?? 0} onExtend={extend} compact={compact} folded={folded ? foldedCount(d) : undefined} />
+      spanRows={spanRowsOn(d.date)} spanHidden={hiddenOn.get(d.date) ?? 0} onExtend={extend} compact={compact} dropping={!!drag} folded={folded ? foldedCount(d) : undefined} />
   )
   // The label is the section's fold (calendar-allday-fold D1): no new row, nothing added to the header.
   // The gutter stays at the start edge while the days scroll sideways (calendar-scroll-days).
+  // The all-day row is drawn only while some day of the range uses it, or as the drop target of a drag (calm-calendar D2).
+  const rowShown = !!drag || spans.length > 0 || days.some((d) => d.lane.length + d.laneProjected.length + d.allDay.length + (deadlines.get(d.date)?.length ?? 0) > 0)
   const gutter = (label: boolean) => (
     <div className="sticky start-0 z-raised flex w-12 shrink-0 bg-surface text-faint">
       {label && (
@@ -533,12 +536,12 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
       {/* Sticky header: day name, capacity, the span band, the all-day strip and the unscheduled lane of each column. */}
       {(spans.length === 0 || folded) && (!compact || folded) ? (
         <div className="sticky top-0 z-sticky flex border-b border-default bg-surface">
-          {gutter(true)}
+          {gutter(rowShown)}
           {days.map((d) => header(d, 'all'))}
         </div>
       ) : (
         <div className="sticky top-0 z-sticky border-b border-default bg-surface" data-span-header={spans.length > 0 ? '' : undefined}>
-          <div className="flex">{gutter(true)}{days.map((d) => header(d, 'head'))}</div>
+          <div className="flex">{gutter(rowShown)}{days.map((d) => header(d, 'head'))}</div>
           {spans.length > 0 && (
             <div className="flex">
               {gutter(false)}
@@ -559,7 +562,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
       <div className="isolate flex" data-calendar-grid>
         <HourGutter />
         {days.map((d) => (
-          <DayColumn key={d.date} day={d} prefs={prefs} isToday={d.date === today} isPast={d.date < today} nowMinutes={nowMinutes} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} gestures={gestures}
+          <DayColumn key={d.date} day={d} prefs={prefs} isToday={d.date === today} isPast={d.date < today} isWeekend={mode === 'week' && isWeekendDate(d.date)} canComplete={editable} nowMinutes={nowMinutes} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} gestures={gestures}
             subMap={subMap} zone={zone} selectedId={selectedId} draggingId={drag?.taskId ?? null} slotDrop={drag?.target?.type === 'into-slot' ? drag.target.slotId : null} expanded={expanded} setExpanded={setExpanded}
             preview={previewFor(d)} replan={replanFor?.(d.date)} frames={frames.get(d.date)} onTapTime={onTapTime} onSelect={onSelect} onOpen={onOpen} onDragStart={onDragStart}
             eventCommands={eventCommands} />

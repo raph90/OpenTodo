@@ -3,8 +3,8 @@
 // task can be in several Next groups, so rows are keyed by group and task.
 import { openBlockers } from '../dependencies'
 import { t } from '../i18n'
-import { taskPeople } from '../people'
 import { memberName } from '../sharing'
+import { taskPeople, waitingOn } from '../people'
 import type { Label, Membership, Task } from '../types'
 import { contextsOf, MethodRules, nextActions, waitingTasks, type MethodInput } from './rules'
 
@@ -43,8 +43,16 @@ export function waitingGroups(input: MethodInput): MethodGroup[] {
   const byId = new Map(input.tasks.map((x) => [x.id, x]))
   const people = new Map<string, Task[]>()
   const blocked: Task[] = []
+  // People outside the app join the members, one group per name whatever its case (people-outside-the-app D3).
+  const outside = new Map<string, { name: string; tasks: Task[] }>()
   for (const task of waitingTasks(input)) {
-    if (rules.delegated(task)) {
+    const name = taskPeople(task).length ? null : waitingOn(task)
+    if (name) {
+      const key = name.toLocaleLowerCase()
+      const group = outside.get(key) ?? { name, tasks: [] }
+      group.tasks.push(task)
+      outside.set(key, group)
+    } else if (rules.delegated(task)) {
       // The first of its people: a task with only co-assignees groups by the first of them.
       const who = taskPeople(task)[0]
       const list = people.get(who) ?? []
@@ -53,9 +61,12 @@ export function waitingGroups(input: MethodInput): MethodGroup[] {
     } else blocked.push(task)
   }
   const nameOf = (id: string) => memberName(id, memberships) ?? t('Someone else')
-  const out: MethodGroup[] = [...people.entries()]
-    .sort(([a], [b]) => nameOf(a).localeCompare(nameOf(b)))
-    .map(([id, tasks]) => ({ key: `person:${id}`, heading: nameOf(id), tasks }))
+  const named: MethodGroup[] = [
+    ...[...people.entries()].map(([id, tasks]) => ({ key: `person:${id}`, heading: nameOf(id), tasks })),
+    // The row's own chip says how long each has waited.
+    ...[...outside.entries()].map(([key, g]) => ({ key: `outside:${key}`, heading: g.name, tasks: g.tasks })),
+  ]
+  const out: MethodGroup[] = named.sort((a, b) => a.heading.localeCompare(b.heading))
   if (blocked.length) {
     const notes = new Map<string, string>()
     for (const task of blocked) {

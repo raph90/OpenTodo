@@ -15,6 +15,8 @@ import { Suspense, useMemo, useRef, type CSSProperties } from 'react'
 import { datesClash, roadmapEditor, roadmapRows } from '../lib/projectDates'
 import { navigate } from './router'
 import type { TimelineGroup } from './TimelineView'
+import { TodayPeopleSlot } from './people/TodayPeopleSlot'
+import { GoalTrackerStrip } from './goals/GoalTrackers'
 import { lazy, preloadable } from '../lib/lazy'
 import { ProjectCalendarLayout } from './task-list/listExtras'
 import { t } from '../lib/i18n'
@@ -48,6 +50,8 @@ import { TodayAgenda } from './calendar/TodayAgenda'
 import { UpcomingEventsNote } from './calendar/UpcomingAgenda'
 import { RoutinesInboxSlot } from './routines/InboxSlot'
 import { isReusable } from '../lib/reusable'
+// The project's notes under its tasks (project-notes-together D2): a chunk of its own, with the notes table.
+const ProjectNotesGroup = lazy(() => import('./ProjectNotesGroup'))
 
 
 
@@ -148,7 +152,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
               )}
             </div>
           )}
-          {agenda.toggle && <TodayAgenda cal={agenda.cal} today={today} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}{route.view === 'today' && <TodayPins today={today} tasks={m.allTasks} />}
+          {agenda.toggle && <TodayAgenda cal={agenda.cal} today={today} zone={m.zone} />}{m.todayHabits && <TodayStrip tasks={m.allTasks} projects={m.projects} today={today} />}{route.view === 'today' && <><TodayPins today={today} tasks={m.allTasks} /><GoalTrackerStrip today={today} scope="today" /><TodayPeopleSlot today={today} /></>}
 
           <SelectionBar ids={ticked} onClear={selection.clear} menuOpen={actions.forTicked} row={{ ...s.menuItems, expandedId }}
             onMenuOpenChange={actions.onOpenChange} startPicker={actions.picker} onDone={selectMode ? () => setSelectMode(false) : undefined} />
@@ -179,7 +183,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
           ) : (
             <>{route.view === 'completed' && <Suspense fallback={null}><CompletedProjectChips tasks={m.allTasks} projects={m.projects} value={m.completedDisplay} /></Suspense>}
             <GroupedList groups={groups} view={route.view} project={currentProject} fieldColumns={m.fieldColumns} projectFieldDefs={m.projectFieldDefs} siblingPos={(m.treeView || m.nested) && !board ? m.siblingPos : undefined} reveal={selectedId} todayDropTarget={ownOrder?.todayDrop?.canEdit} activeTodayDrop={drag.dropGroup}
-              contextualDrag={!!drag.draggingId && contextIds.has(drag.draggingId)}
+              contextualDrag={!!drag.draggingId && contextIds.has(drag.draggingId)} dragging={!!drag.draggingId}
               editable={m.sectionsEditable} canEdit={(id) => canEditTasks(roleOf(id, m.memberMap))} renderRow={renderRow} addingTo={addingTo} setAddingTo={ui.setAddingTo} onToggleSection={toggleSection}
               doneBySection={m.showCompleted ? NO_DONE : m.doneBySection} revealed={revealed}
               completed={m.showCompleted ? { tasks: m.completedTasks, rows: m.completedTree, open: m.completedOpen, onToggle: () => m.toggleCollapsed(m.completedKey) } : undefined} toggleCollapsed={m.toggleCollapsed} collapsedGroups={collapsedGroups} projects={m.projects} labels={m.labels}
@@ -194,6 +198,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
           {route.view === 'today' && <><CloseDayRow /><TodayPlanSlot /></>}{route.view === 'inbox' && <RoutinesInboxSlot />}
           {m.logbook && <LogbookMore total={m.logbook.total} limit={m.logbookLimit} onMore={() => m.setLogbookLimit((n) => n + LOGBOOK_PAGE)} />}
           {route.view === 'project' && !board && !timeline && m.projectEditable && <div className="mb-4"><AddSection projectId={route.id} layout="list" /></div>}
+          {route.view === 'project' && currentProject && !board && !timeline && <Suspense fallback={null}><ProjectNotesGroup project={currentProject} /></Suspense>}
           {route.view === 'inbox' && <div className="mb-4"><AddSection projectId={INBOX_HOME} layout="list" /></div>}
         </div>
       {ui.prompt && <CompleteParentPrompt parent={ui.prompt} onAccept={acceptPrompt} onDismiss={() => setPrompt(null)} />}

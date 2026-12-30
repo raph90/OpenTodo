@@ -4,7 +4,7 @@
 // calendar's details popover (D6). The per-device "Calendars" toggle of the grid does
 // not apply here; disabled subscriptions and calendars hidden in the workspace never show
 // (D4, calendars-per-workspace).
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { Suspense, useEffect, useMemo, type ReactNode } from 'react'
 import { allDayEvents, eventBlocks, formatTime as toHHMM, type EventBlock } from '../../lib/calendar'
 import { cachedWindow, covers, eventsStatus, refreshEvents, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
 import { formatTime as formatWallTime } from '../../lib/dates'
@@ -14,6 +14,7 @@ import { lazy } from '../../lib/lazy'
 import { useCachedEventsWindow, useVisibleCalendarEvents } from '../../lib/liveData'
 import { useUserPrefsRow } from '../../lib/localData'
 import { useOnline } from '../../lib/online'
+import { usePeopleEnabled } from '../../lib/peoplePrefs'
 import type { CalendarEvent, CalendarSubscription } from '../../lib/types'
 import { todayEventsShown } from '../../lib/userPrefs'
 import { hueFor } from '../../ui'
@@ -52,6 +53,9 @@ export interface TodayCalendar {
   status: ReturnType<typeof eventsStatus> | null
   fetchedAt?: number
 }
+
+/** The faces of the saved people in an event (people-briefing D2), loaded while People is on. */
+const EventFaces = lazy(() => import('../people/EventFaces'))
 
 /**
  * Today's events of enabled subscriptions. While `active` (Today is open) it asks for a fresh
@@ -122,6 +126,7 @@ export function AgendaEvent({ ev, sub, zone, className, data, children, extra, t
  */
 export function TimedEvent({ b, sub, zone, past, today }: { today?: string; b: EventBlock; sub?: CalendarSubscription; zone?: string; past: boolean }) {
   const ev = b.event
+  const faces = usePeopleEnabled() && !!today
   return (
     <AgendaEvent ev={ev} sub={sub} zone={zone} today={today} data={{ 'data-agenda-event': ev.id, 'data-free': ev.free || undefined, 'data-past': past || undefined }}
       className={`flex w-full items-center gap-2 px-2 py-1 text-meta ${shape(ev.free, past)}`}
@@ -130,6 +135,7 @@ export function TimedEvent({ b, sub, zone, past, today }: { today?: string; b: E
       <span className="shrink-0 whitespace-nowrap tabular-nums">{formatWallTime(toHHMM(b.start))}–{formatWallTime(toHHMM(b.end))}</span>
       <span className="min-w-0 truncate font-medium">{ev.summary || t('Busy')}</span>
       {ev.location && <span className="min-w-0 flex-1 truncate text-hint">{ev.location}</span>}
+      {faces && <Suspense fallback={null}><EventFaces ev={ev} /></Suspense>}
     </AgendaEvent>
   )
 }

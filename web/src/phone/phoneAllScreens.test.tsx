@@ -192,7 +192,7 @@ it.each(['today', 'inbox'] as const)('selects the swiped native %s task before t
   const first = await createTask({ title: 'Release notes', due })
   const second = await createTask({ title: 'Deploy release', due })
   navigate({ view })
-  requestSelect(view, first)
+  requestSelect(view, [first])
   const screen = await render(<Shell user={user} onLogout={() => {}} />)
   try {
     const count = () => document.querySelector('[data-selection-bar]')?.textContent
