@@ -24,6 +24,15 @@ export function pulledSearchClosed(): void {
   for (const fn of run) fn()
 }
 
+/** Search could not be shown (its code failed to load): the field and what waited let go. */
+export function releaseHold(): void {
+  const field = held
+  held = null
+  text = ''
+  field?.remove()
+  pulledSearchClosed()
+}
+
 /** Runs `fn` now, or once the pulled Search has closed. */
 export function afterSearch(fn: () => void): void {
   if (searching) waiting.push(fn)

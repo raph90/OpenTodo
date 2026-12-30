@@ -7,6 +7,8 @@ interface Props {
   children: ReactNode
   /** A new value (the route, the open task) clears a shown error and renders the children again. */
   resetKey?: unknown
+  /** Told when the part fails, so what waits for it can let go (the pulled Search). */
+  onError?: () => void
 }
 interface State { error: Error | null }
 
@@ -30,6 +32,7 @@ export class PanelBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('OpenTodo: a part of the app failed to render', error, info.componentStack)
+    this.props.onError?.()
     if (!isChunkLoadError(error)) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       this.attempts = 0

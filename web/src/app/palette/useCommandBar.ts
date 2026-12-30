@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import { overlayDepth } from '../../ui'
 import { listState } from '../listActions'
 import { useShortcutScope } from '../shortcuts'
-import { pulledSearchClosed } from '../pullHold'
+import { pulledSearchClosed, releaseHold } from '../pullHold'
 import { logWinRequest, pullSearchRequest } from '../signals'
 
 /** How long the page is left alone before the bar's search index is prepared, in ms. */
@@ -68,6 +68,8 @@ export function useCommandBar() {
   })
   return {
     open, loaded, mode, win, pulled, openSearch: () => show('search'), quickAdd, close: () => setOpen(false),
+    /** The bar failed to load or render: a pulled Search lets go of its field and what waited. */
+    failed: () => { if (pulled) releaseHold() },
     /** Prepare the search index now (PaletteWarmer); false again once it is done. */
     warm: warm && !open, warmed: () => setWarm(false),
   }
