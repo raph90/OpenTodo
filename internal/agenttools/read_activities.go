@@ -167,7 +167,7 @@ func (r *Registry) listActivities(ctx context.Context, userID string, a args) (m
 	groups := []map[string]any{}
 	for _, section := range sections {
 		if activitySection(section) {
-			groups = append(groups, map[string]any{"id": section.String("id"), "untrusted_text": map[string]any{"name": habits.Display(section, "name")}})
+			groups = append(groups, map[string]any{"id": section.String("id"), "kind": "tracker_section", "untrusted_text": map[string]any{"name": habits.Display(section, "name")}})
 		}
 	}
 	out := map[string]any{"activities": list, "sections": groups, "today": today, "timezone": loc.String(), "server_time": r.serverTime()}

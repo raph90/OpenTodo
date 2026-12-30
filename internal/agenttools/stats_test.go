@@ -64,7 +64,9 @@ func TestConfigureRollingStats(t *testing.T) {
 	if got := read(); got["level"] != 50.0 {
 		t.Fatal(got)
 	}
+	f.task("u1", "avoid", "Avoid", map[string]any{"habit": true, "habit_mode": "avoid", "recurrence": "every day"})
 	for _, bad := range []map[string]any{
+		{"id": rate, "confirmation_habit_id": "avoid"},
 		{"id": composite, "members": []map[string]any{{"id": composite, "weight": 1}}},
 		{"id": rate, "zero": 60}, {"id": rate, "confirmation_habit_id": "missing"}, {"id": rate, "window_days": -1},
 	} {
@@ -73,6 +75,17 @@ func TestConfigureRollingStats(t *testing.T) {
 		}
 	}
 	if got := read(); got["level"] != 50.0 {
+		t.Fatal(got)
+	}
+	duplicate := map[string]any{"source_kind": "stat", "target_kind": "stat", "source_id": rate, "target_id": composite, "weight": 2}
+	f.put("u1", "effect", "duplicate", duplicate)
+	call("update_stat", map[string]any{"id": composite, "members": []map[string]any{{"id": rate, "weight": 3}}})
+	if got := read()["members"].([]map[string]any); len(got) != 1 || got[0]["weight"] != 3.0 {
+		t.Fatal(got)
+	}
+	f.put("u1", "effect", "another", duplicate)
+	call("update_stat", map[string]any{"id": composite, "members": []map[string]any{}})
+	if got := read(); got["level"] != nil {
 		t.Fatal(got)
 	}
 }

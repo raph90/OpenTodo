@@ -1,7 +1,7 @@
 // One calculation per live stat. Keep all dates until the period and member weights are known.
 import { addDaysISO } from './dateParts'
 import { dayTotals, isOpenActivity } from './activities'
-import { habitDays, isOpenHabit } from './habits'
+import { habitDays, isAvoidHabit, isOpenHabit } from './habits'
 import { habitNumberSeries, parseHabitRef } from './habitNumbers'
 import { breakdown, compositeLevels, membersOf, type Breakdown } from './statComposite'
 import { rangeBreakdown } from './statPeriod'
@@ -18,6 +18,7 @@ export interface StatView {
   breakdown?: Breakdown
   /** A composite's member links that count in its levels: a synced cycle drops the edge back. */
   members?: Effect[]
+  hasRollingMember?: boolean
 }
 
 export function byStatScore(a: StatView, b: StatView): number {
@@ -29,7 +30,7 @@ export function byStatScore(a: StatView, b: StatView): number {
 function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, today: string, weeks: number): StatView {
   if (stat.activity_id) {
     const activity = data.tasks.find((t) => t.id === stat.activity_id && isOpenActivity(t))
-    const habit = data.tasks.find((t) => t.id === stat.confirmation_habit_id && isOpenHabit(t))
+    const habit = data.tasks.find((t) => t.id === stat.confirmation_habit_id && isOpenHabit(t) && !isAvoidHabit(t))
     const start = stat.created_at ? data.dayOf(stat.created_at) : today
     const history = addDaysISO(today, -84)
     const from = addDaysISO(start < history ? start : history, 1 - Math.min(3640, stat.window_days ?? 14))
@@ -68,10 +69,11 @@ function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatV
   const level = levels.at(-1)?.date === today ? levels.at(-1)!.level : null
   const before = addDaysISO(today, -7 * weeks)
   // The change runs from the reading before the window, or the composite's first one.
-  const start = levels.find((l) => l.date === before) ?? levels[0]
+  const start = levels.find((l) => l.date >= before)
   const change = level === null ? 0 : level - (start?.level ?? 0)
   const spark = levels.filter((l) => l.date > before).map((l) => l.level)
   const view: StatView = { stat, levels, parts: new Map(), effects: links, members: members.map((m) => m.link),
+    hasRollingMember: members.some(({ view }) => view.stat.activity_id || view.hasRollingMember),
     summary: { level, change, band: level === null ? null : bandOf(level, stat), spark, drift: 0, moved: [] } }
   // What moved it after that starting reading, member by member, as a stat's page reads a period:
   // points already in the starting reading are left out, later ones kept (stat-no-other).

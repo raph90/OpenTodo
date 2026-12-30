@@ -164,8 +164,8 @@ func (d *statData) activitySettings(cur opsync.Entity, a args, p map[string]json
 	}
 	if id := next.String("confirmation_habit_id"); id != "" {
 		h := snap.task(id)
-		if h == nil || !snap.visible(h, false) || !habits.IsHabit(h) || !opsync.IsNull(h["completed_at"]) {
-			return argErr("confirmation_habit_id: choose an open habit")
+		if h == nil || !snap.visible(h, false) || !habits.IsHabit(h) || habits.IsAvoid(h) || !opsync.IsNull(h["completed_at"]) {
+			return argErr("confirmation_habit_id: choose an open habit that requires check-ins")
 		}
 	}
 	return nil
@@ -176,7 +176,7 @@ func (d *statData) replaceMembers(id string, a args) (ChangeSet, error) {
 	if json.Unmarshal(a["members"], &items) != nil || items == nil || len(items) > PerCall {
 		return nil, argErr("members: expected a bounded array")
 	}
-	existing := map[string]opsync.Entity{}
+	existing := map[string][]opsync.Entity{}
 	parents := map[string][]string{}
 	for _, e := range d.effects {
 		if e.Deleted() || e.String("source_kind") != "stat" || e.String("target_kind") != "stat" {
@@ -184,7 +184,7 @@ func (d *statData) replaceMembers(id string, a args) (ChangeSet, error) {
 		}
 		src, target := e.String("source_id"), e.String("target_id")
 		if target == id {
-			existing[src] = e
+			existing[src] = append(existing[src], e)
 		}
 		parents[src] = append(parents[src], target)
 	}
@@ -215,22 +215,26 @@ func (d *statData) replaceMembers(id string, a args) (ChangeSet, error) {
 		if json.Unmarshal(m["weight"], &w) != nil || w <= 0 {
 			return nil, argErr("members: expected a positive weight")
 		}
-		e := existing[src]
-		delete(existing, src)
+		links := existing[src]
 		p := map[string]json.RawMessage{}
-		if e == nil {
+		if len(links) == 0 {
 			p["source_kind"], p["target_kind"], p["source_id"], p["target_id"] = raw("stat"), raw("stat"), raw(src), raw(id)
 			p["weight"], p["position"], p["created_at"], p["deleted_at"] = raw(w), raw(now+int64(i)), raw(now), nullRaw
 			cs = append(cs, Change{Entity: "effect", EntityID: ids.New(), Create: true, Patch: p})
-		} else if e.Number("weight") != w {
+			continue
+		}
+		e := links[0]
+		existing[src] = links[1:]
+		if e.Number("weight") != w {
 			p["weight"] = raw(w)
 			cs = append(cs, Change{Entity: "effect", EntityID: e.String("id"), Patch: p, Base: base(e, p)})
 		}
 	}
 	for _, src := range slices.Sorted(maps.Keys(existing)) {
-		e := existing[src]
-		p := map[string]json.RawMessage{"deleted_at": raw(now)}
-		cs = append(cs, Change{Entity: "effect", EntityID: e.String("id"), Patch: p, Base: base(e, p)})
+		for _, e := range existing[src] {
+			p := map[string]json.RawMessage{"deleted_at": raw(now)}
+			cs = append(cs, Change{Entity: "effect", EntityID: e.String("id"), Patch: p, Base: base(e, p)})
+		}
 	}
 	return cs, nil
 }

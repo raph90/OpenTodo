@@ -21,6 +21,7 @@ func TestRollingActivity(t *testing.T) {
 		Amounts       []float64
 		Confirmed     []bool
 		Value, Level  *float64
+		WeeklyChange  *float64
 	}
 	if err := json.Unmarshal(raw, &vectors); err != nil {
 		t.Fatal(err)
@@ -44,6 +45,9 @@ func TestRollingActivity(t *testing.T) {
 			}
 			s := opsync.Entity{"window_days": opsync.JSONOf(v.Days), "rate_period": opsync.JSONOf(v.Period), "zero": opsync.JSONOf(v.Zero), "hundred": opsync.JSONOf(v.Hundred)}
 			days, count := RollingLevels(s, amounts, confirmed, "2026-01-01", today)
+			if v.WeeklyChange != nil && MeasuredSummary(s, days, 1, today).Change != *v.WeeklyChange {
+				t.Fatal("unexpected change after gap")
+			}
 			if count != v.Count {
 				t.Fatal(count)
 			}

@@ -1,6 +1,6 @@
 import { isListedActivity } from '../../lib/activities'
 import { HABIT_NUMBER_WEEKS, habitNumberMeasure, habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
-import { isOpenHabit } from '../../lib/habits'
+import { isAvoidHabit, isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
 import { parseMeasure, shownAs } from '../../lib/measures'
 import type { Stat } from '../../lib/types'
@@ -38,7 +38,7 @@ export function measuredInput(d: Draft, sources?: EffectSources) {
   if (d.id.startsWith('activity:')) {
     const days = Number(d.days)
     if (!Number.isInteger(days) || days < 1 || days > 3640 || zero === hundred) return null
-    if (d.habit && !sources?.tasks.some((h) => h.id === d.habit && isOpenHabit(h))) return null
+    if (d.habit && !sources?.tasks.some((h) => h.id === d.habit && isOpenHabit(h) && !isAvoidHabit(h))) return null
     return { measure_id: null, activity_id: d.id.slice(9), zero, hundred, floor: null, window_days: days, rate_period: d.period, confirmation_habit_id: d.habit || null }
   }
   return { measure_id: d.id, activity_id: null, confirmation_habit_id: null, zero, hundred, floor, read: d.read, fade: d.fade }
@@ -71,7 +71,7 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
       </div>
       <Field label={t('Confirm days with')}><Select value={d.habit} onChange={(e) => set({ ...d, habit: e.target.value })}>
         <option value="">{t('No habit')}</option>
-        {sources?.tasks.filter(isOpenHabit).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
+        {sources?.tasks.filter((h) => isOpenHabit(h) && !isAvoidHabit(h)).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
       </Select></Field>
     </>}
     {m && !m.latest && <Field label={t('Read')}>

@@ -123,7 +123,7 @@ func (d *statData) activityRate(s opsync.Entity, id string, weeks int, v *statRe
 	var confirmed map[string]bool
 	if hid != "" {
 		h := snap.task(hid)
-		if h == nil || !snap.visible(h, true) || !habits.IsHabit(h) || !opsync.IsNull(h["completed_at"]) {
+		if h == nil || !snap.visible(h, true) || !habits.IsHabit(h) || habits.IsAvoid(h) || !opsync.IsNull(h["completed_at"]) {
 			return
 		}
 		v.extra["confirmation_habit_id"] = hid
@@ -169,7 +169,9 @@ func (d *statData) composite(s opsync.Entity, weeks int, v *statResult) {
 		if c := d.evaluate(child, weeks); c != nil && len(c.levels) > 0 {
 			members = append(members, stats.Member{Weight: w, Levels: c.levels})
 			children = append(children, c)
-			available += w
+			if c.levels[len(c.levels)-1].Date == d.today {
+				available += w
+			}
 		}
 	}
 	v.extra["members"] = rows
@@ -178,12 +180,19 @@ func (d *statData) composite(s opsync.Entity, weeks int, v *statResult) {
 		return
 	}
 	v.sum = stats.Summarize(s, v.levels, nil, weeks, d.today)
-	if len(v.sum.Spark) == len(v.levels) {
-		v.sum.Change = v.sum.Level - v.levels[0].Level
+	before := habits.AddDays(d.today, -7*weeks)
+	for _, l := range v.levels {
+		if l.Date >= before {
+			v.sum.Change = v.sum.Level - l.Level
+			break
+		}
 	}
 	var parts []stats.Contribution
 	var drift float64
 	for i, c := range children {
+		if c.levels[len(c.levels)-1].Date != d.today {
+			continue
+		}
 		scale := members[i].Weight / available
 		if c.sum.Change != 0 {
 			scale *= (min(100, c.sum.Level) - min(100, c.sum.Level-c.sum.Change)) / c.sum.Change

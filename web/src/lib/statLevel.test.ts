@@ -43,6 +43,7 @@ it.each(rolling)('$name', (v) => {
   const confirmed = v.confirmed && new Set(dates.filter((_, i) => v.confirmed?.[i]))
   const result = rollingLevels({ window_days: v.days, rate_period: v.period, zero: v.zero, hundred: v.hundred }, amounts, confirmed, dates[0], dates.at(-1)!)
   expect(result.count).toBe(v.count)
+  if (v.weeklyChange !== undefined) expect(measuredSummary(OP_DEFAULTS.stat, result.days, 1, dates.at(-1)!).change).toBe(v.weeklyChange)
   const last = result.days.find((d) => d.date === dates.at(-1))
   expect(last?.value ?? null).toBe(v.value)
   expect(last?.level ?? null).toBe(v.level)

@@ -161,6 +161,14 @@ describe('the page period (stat-page-periods)', () => {
   const of = (kind: 'effort' | 'measured', ls: typeof levels, baseline = 50) =>
     ({ stat: { id: kind, kind, baseline } as Stat, levels: ls, parts: new Map(), effects: [] } as unknown as StatView)
   const none = new Map<string, StatView>()
+  it('does not carry expired activity scores into a gap or across the start of a period', () => {
+    const rate = of('measured', [{ date: '2026-01-01', level: 50 }, { date: '2026-01-20', level: 100 }])
+    rate.stat.activity_id = 'veg'
+    const range = { start: '2026-01-14', end: '2026-01-20' }
+    expect(periodChange(rate, none, range, '2026-01-19')).toBeNull()
+    expect(periodChange(rate, none, range, range.end)).toBe(0)
+    expect(rangeBreakdown(rate, none, new Map(), range, range.end).parts).toEqual([])
+  })
   it('a member\'s change is its level at the end against where it stood before the period', () => {
     expect(periodChange(of('measured', levels), none, { start: '2026-12-15', end: '2026-12-15' }, '2026-12-17')).toBe(-3)
     expect(periodChange(of('measured', levels), none, { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBe(6)

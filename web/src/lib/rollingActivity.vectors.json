@@ -1,4 +1,5 @@
 [
+  {"name":"one week after a gap","days":1,"period":"day","zero":0,"hundred":2,"amounts":[1,0,0,0,0,0,0,0,2],"confirmed":[true,false,false,false,false,false,false,false,true],"count":1,"value":2,"level":100,"weeklyChange":0},
   {"name":"partial day excluded, confirmed zero included","days":3,"period":"week","zero":7,"hundred":0,"amounts":[1,9,0],"confirmed":[true,false,true],"count":2,"value":3.5,"level":50},
   {"name":"only confirmed zero","days":2,"period":"day","zero":2,"hundred":0,"amounts":[1,0],"confirmed":[false,true],"count":1,"value":0,"level":100},
   {"name":"last confirmation expired","days":2,"period":"day","zero":0,"hundred":2,"amounts":[2,1,1],"confirmed":[true,false,false],"count":0,"value":null,"level":null},

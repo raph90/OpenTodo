@@ -207,12 +207,18 @@ func MeasuredSummary(s opsync.Entity, days []MeasuredDay, weeks int, today strin
 		return sum
 	}
 	start := habits.AddDays(today, 1-7*weeks)
+	before := habits.AddDays(start, -1)
 	prior := days[0].Level.Level
 	for i, x := range days {
 		level := x.Level.Level
 		if x.Date < start {
-			prior = level
 			continue
+		}
+		if len(sum.Spark) == 0 {
+			prior = level
+			if i > 0 && days[i-1].Date == before {
+				prior = days[i-1].Level.Level
+			}
 		}
 		sum.Level = level
 		sum.Spark = append(sum.Spark, level)
