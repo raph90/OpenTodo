@@ -72,6 +72,9 @@ export const deferFocus = channel()
 /** "Log a win" (today-closed-list D6): the command bar opens in Add with "Log as done" on. */
 export const logWinRequest = channel()
 
+/** A page pulled down on a touch device (pull-down-search): the command bar opens its pulled Search. */
+export const pullSearchRequest = channel()
+
 /** `b` on a selected row: the detail panel opens its Blocked by picker (task-dependencies). */
 export const blockedByFocus = channel()
 

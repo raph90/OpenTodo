@@ -1,0 +1,1 @@
+- On a phone, pulling a page down opens Search with its field at the top and the keyboard up, projects listed first, and Cancel to close it; the sync the pull used to start still runs, quietly.

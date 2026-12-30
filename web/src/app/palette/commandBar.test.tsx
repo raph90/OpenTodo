@@ -12,8 +12,10 @@ import type { User } from '../../lib/types'
 import { key, render, type, waitFor } from '../../ui/test-utils'
 import { hideBulkToast } from '../bulk/toastStore'
 import { UndoToast } from '../bulk/UndoToast'
+import { afterSearch, pulledSearchOpened } from '../pullHold'
 import { navigate } from '../router'
 import { Shell } from '../Shell'
+import { pullSearchRequest } from '../signals'
 import CommandPalette from './CommandPalette'
 import { prefixSwitch } from './modes'
 
@@ -253,5 +255,23 @@ describe('Shift+Q opens the bar in Add mode from any screen (#2133)', () => {
     await waitFor(() => mode() === 'add')
     expect(document.activeElement).toBe(q('[data-bar-add] textarea'))
     await r.unmount()
+  })
+})
+
+describe('pulled Search (pull-down-search)', () => {
+  it('counts as open from the pull, while the bar loads, until it closes: what waited then runs', async () => {
+    navigate({ view: 'today' })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    mounted.push(r)
+    await waitFor(() => !!document.querySelector('main h1'), 'the page')
+    const shown = vi.fn()
+    pulledSearchOpened()
+    pullSearchRequest.request('pull')
+    afterSearch(shown)
+    await waitFor(() => !!q('[data-pulled-search]'), 'the pulled Search')
+    expect(shown).not.toHaveBeenCalled()
+    await act(async () => { q<HTMLButtonElement>('[data-pulled-cancel]')!.click() })
+    await waitFor(() => !q('[data-pulled-search]'), 'Search closed')
+    expect(shown).toHaveBeenCalledTimes(1)
   })
 })

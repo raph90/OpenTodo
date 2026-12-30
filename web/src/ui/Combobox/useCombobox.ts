@@ -56,6 +56,11 @@ export interface ComboboxConfig<T> {
   multiple?: boolean
   /** Ranking context for pick history on this device ("label", "assignee:<project>"…). */
   rankContext?: string
+  /**
+   * With text typed, results are listed by this rank first (lower first), each rank in its own
+   * match order: the pulled Search lists projects, then other items, then commands (pull-down-search).
+   */
+  getRank?: (item: T) => number
   onPick: (item: T) => unknown
   /** Offered as the last option when the query matches no option exactly. */
   onCreate?: (query: string) => unknown
@@ -220,7 +225,9 @@ export function useCombobox<T>(cfg: ComboboxConfig<T>) {
       narrowed.current = { items, q: pq.q, compact: pq.compact.length, hits: matches.map((x) => x.i) }
       type Hit = (typeof matches)[number]
       const demoted = (h: Hit) => (cfg.getDemoted?.(h.item) ? 1 : 0)
-      const order = (a: Hit, b: Hit) => demoted(a) - demoted(b) || b.m.tier - a.m.tier || a.m.gaps - b.m.gaps
+      // A rank keeps its matches within the limit too (a project far down the match order still shows).
+      const ranked = (h: Hit) => cfg.getRank?.(h.item) ?? 0
+      const order = (a: Hit, b: Hit) => ranked(a) - ranked(b) || demoted(a) - demoted(b) || b.m.tier - a.m.tier || a.m.gaps - b.m.gaps
         || (scores.get(cfg.getKey(b.item)) ?? 0) - (scores.get(cfg.getKey(a.item)) ?? 0) || a.i - b.i
       out = sortedHead(matches, cfg.limit, order).map((x) => toOption(x.item, x.m))
     }
@@ -234,12 +241,16 @@ export function useCombobox<T>(cfg: ComboboxConfig<T>) {
       out = [...out, ...cfg.suffix.map((i) => toOption(i, full, 0))]
     }
     out = byGroup(out)
+    if (q && cfg.getRank) {
+      const rank = (o: ComboOption<T>) => (o.kind === 'item' ? cfg.getRank!(o.item) : Infinity)
+      out = out.map((o, i) => ({ o, i })).sort((a, b) => rank(a.o) - rank(b.o) || a.i - b.i).map((x) => x.o)
+    }
     if (q && cfg.onCreate && !out.some((o) => o.kind === 'item' && o.m.tier === 3)) {
       out = [...out, { kind: 'create', key: `create:${q}`, query: q }]
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cfg is a fresh object every render; the fields the options depend on are listed one by one
-  }, [items, prepared, query, scores, cfg.pinned, cfg.prefix, cfg.suffix])
+  }, [items, prepared, query, scores, cfg.pinned, cfg.prefix, cfg.suffix, cfg.getRank === undefined])
   const more = cfg.limit !== undefined ? Math.max(0, allOptions.length - cfg.limit) : 0
   const options = more ? allOptions.slice(0, cfg.limit) : allOptions
 

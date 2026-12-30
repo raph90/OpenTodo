@@ -16,6 +16,9 @@ const noop = () => {}
 /** Search, the default: what applies here, recent picks, the footer naming the keys and the prefixes. */
 export const Search: StoryObj = { render: () => <CommandPalette user={storyUser} onClose={noop} showShortcuts={noop} /> }
 
+/** Opened by pulling a page down on a phone (pull-down-search): the field at the top with Cancel, no mode tabs. */
+export const PulledSearch: StoryObj = { render: () => <CommandPalette user={storyUser} onClose={noop} showShortcuts={noop} pulled /> }
+
 /** Add: the quick-add palette, its field rows (values, hints, the tokens) and its footer. */
 export const AddWithChips: StoryObj = {
   name: 'Add with chips',
