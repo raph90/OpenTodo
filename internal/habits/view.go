@@ -330,13 +330,15 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 			return nil, ErrNotADay
 		}
 	}
-	piece := PieceFor(id, row, tasks, date)
+	// The series' own record of the day first: after "This and following" a check-in logged
+	// before the split stays on it, whichever piece the day now belongs to (PR 193 review).
+	piece := id
 	rid := opsync.OccurrenceID(piece, date)
-	var existing opsync.Entity
-	for _, t := range tasks {
-		if t.String("id") == rid && !t.Deleted() {
-			existing = t
-		}
+	existing := liveTask(tasks, rid)
+	if existing == nil {
+		piece = PieceFor(id, row, tasks, date)
+		rid = opsync.OccurrenceID(piece, date)
+		existing = liveTask(tasks, rid)
 	}
 	ended := !IsOpen(row)
 	if state == LogClear {
@@ -372,6 +374,17 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	rec := opsync.HabitRecordFields(src, piece, date, now)
 	maps.Copy(rec, patch)
 	return []Write{{ID: rid, Create: true, Patch: rec}}, nil
+}
+
+// liveTask is the task id among tasks, nil when it is missing or deleted.
+func liveTask(tasks []opsync.Entity, id string) opsync.Entity {
+	var out opsync.Entity
+	for _, t := range tasks {
+		if t.String("id") == id && !t.Deleted() {
+			out = t
+		}
+	}
+	return out
 }
 
 // reopenFreed adds the habit's reopening to ws when it ended (repair, no free day left)
