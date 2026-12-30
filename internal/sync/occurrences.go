@@ -345,6 +345,27 @@ func (s seriesRow) actionable(date, current string, tasks []Entity, today string
 	return len(dates) == 1, err
 }
 
+// openPlanned reports whether the series has an open check-in on a goal's plan on date.
+func openPlanned(id string, tasks []Entity, date string) bool {
+	for _, r := range RecordsOf(id, tasks) {
+		if r.ID == OccurrenceID(id, date) && IsNull(r.Task["completed_at"]) && StringOf(r.Task["plan_goal_id"]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// plannedAhead reports whether the series id has an open check-in on a goal's
+// plan dated today or later.
+func plannedAhead(id string, tasks []Entity, today string) bool {
+	for _, r := range RecordsOf(id, tasks) {
+		if r.Date >= today && IsNull(r.Task["completed_at"]) && StringOf(r.Task["plan_goal_id"]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // PlanActOn plans acting on the occurrence of date (the current one when date
 // is "") of the series id, whose stored row is row: complete, skip, move or edit
 // it alone (web planActOn). On the current occurrence the series also moves to
@@ -360,21 +381,25 @@ func PlanActOn(id string, row Entity, date string, action OccurrenceAction, task
 	if err != nil {
 		return ActPlan{}, err
 	}
-	if !ok {
-		return ActPlan{}, ErrNotAnOccurrence
-	}
 	if date == "" {
-		date = current
-	}
-	// An open check-in on a goal's plan is its own day, even where it moved the
-	// series past it (fork change goal-plans D2; web: seriesPlan.planActOn).
-	planned := false
-	for _, r := range RecordsOf(id, tasks) {
-		if r.ID == OccurrenceID(id, date) && IsNull(r.Task["completed_at"]) && StringOf(r.Task["plan_goal_id"]) != "" {
-			planned = true
+		if !ok {
+			// No free day left: an undated complete or skip means today's open planned check-in (PR 193 review).
+			if (action.Kind != "complete" && action.Kind != "skip") || !openPlanned(id, tasks, today) {
+				return ActPlan{}, ErrNotAnOccurrence
+			}
+			date = today
+		} else {
+			date = current
 		}
 	}
-	if ok, err := s.actionable(date, current, tasks, today); !planned && (err != nil || !ok) {
+	// An open check-in on a goal's plan is its own day, even where it moved the
+	// series past it (fork change goal-plans D2; web: seriesPlan.planActOn), and
+	// even where the series has no free day left (PR 193 review).
+	planned := openPlanned(id, tasks, date)
+	if !ok && !planned {
+		return ActPlan{}, ErrNotAnOccurrence
+	}
+	if fine, err := s.actionable(date, current, tasks, today); !planned && (err != nil || !fine) {
 		if err == nil {
 			err = ErrNotAnOccurrence
 		}
@@ -456,16 +481,23 @@ func PlanRepair(id string, row Entity, tasks []Entity, today string, now int64) 
 	if b.End != "" && (s.rule.Until() == "" || s.rule.Until() > b.End) {
 		out["recurrence"] = JSONOf(s.rule.WithUntil(b.End).Canonical())
 	}
+	// An open planned check-in from today on keeps the series open, so it can still be
+	// logged; repair completes the series once it is answered (PR 192 review).
+	held := plannedAhead(id, tasks, today)
 	switch {
 	case b.End != "" && due.Date > b.End:
-		out["completed_at"] = JSONOf(now)
+		if !held {
+			out["completed_at"] = JSONOf(now)
+		}
 	case b.Except[due.Date]:
 		next, ok, err := s.current(tasks, today)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
-			out["completed_at"] = JSONOf(now)
+			if !held {
+				out["completed_at"] = JSONOf(now)
+			}
 			break
 		}
 		maps.Copy(out, movedDates(row, due.Date, next))
