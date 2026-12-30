@@ -2,7 +2,7 @@ import { useTaskDraft } from './task-detail/taskDraft'
 import { Button, Checkbox, ErrorText, Icon } from '../ui'
 import { keysOf } from '../lib/shortcuts'
 import { Tooltip } from '../ui'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
 import { useSeriesRecords } from '../lib/localData'
 import { formatShort, logicalToday, weekday } from '../lib/dates'
@@ -64,6 +64,7 @@ const detachDoes = () => t('Edit this occurrence alone and move the series on')
 
 export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: string) => void }) {
   const [draft, setDraft] = useState(task.recurrence ?? '')
+  const edit = useRef(0)
   // Choices first (repeat-rule-pickers); typing when asked, or for a rule the choices cannot show.
   const [typing, setTyping] = useState(() => !!task.recurrence && pickOf(task.recurrence, task.due?.date ?? logicalToday()) === null)
   const [error, setError] = useState<string | null>(null)
@@ -106,7 +107,9 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
       draftTask.patch({ recurrence: parsed?.canonical ?? null })
       return
     }
+    const revision = edit.current
     const res = await recurrenceUndoable(task.id, read ?? draft)
+    if (revision !== edit.current) return
     if (!res.ok) setError(res.error)
     else {
       setError(null)
@@ -129,6 +132,10 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
   const choose = async (rule: string) => {
     setNotice(null)
     setDraft(rule)
+    if (draftTask) {
+      setError(null)
+      return draftTask.patch({ recurrence: rule })
+    }
     const res = await recurrenceUndoable(task.id, rule)
     if (!res.ok) setError(res.error)
     else setError(null)
@@ -150,7 +157,7 @@ export function RecurrenceField({ task, onOpen }: { task: Task; onOpen?: (id: st
           value={draft}
           maxLength={200}
           aria-invalid={!!error}
-          onChange={(e) => { setDraft(e.target.value); setError(null) }}
+          onChange={(e) => { edit.current++; setDraft(e.target.value); setError(null) }}
           onBlur={() => { if (draft !== (task.recurrence ?? '')) void commit() }}
           onKeyDown={(e) => {
             if (composing(e)) return

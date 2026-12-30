@@ -8,7 +8,7 @@ import { db } from '../../lib/db'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import type { User } from '../../lib/types'
 import { createView } from '../../lib/views'
-import { flush, render, waitFor } from '../../ui/test-utils'
+import { render, waitFor } from '../../ui/test-utils'
 import { resetPanel } from '../panel'
 import { navigate } from '../router'
 import { Shell } from '../Shell'
@@ -40,8 +40,11 @@ async function holdStill(row: HTMLElement) {
   // Release opens the menu and starts a Dexie live query. Restoring timers after that
   // would discard the pending read along with the hold timer.
   vi.useRealTimers()
-  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: 30, clientY: 30 })) })
-  await flush(10)
+  await act(async () => {
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: 30, clientY: 30 }))
+    // The browser sends the hold's click before the next tap. The row swallows it.
+    row.click()
+  })
 }
 
 describe('a phone\'s hold on a view\'s row (hold-to-select)', () => {

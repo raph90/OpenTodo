@@ -33,7 +33,7 @@ async function openWith(status: () => Promise<Response>, opts: {
 } = {}) {
   vi.resetModules()
   const startSync = vi.fn()
-  const startRelay = vi.fn()
+  const startRelay = vi.fn(() => vi.fn())
   vi.doMock('../lib/relay', async (orig) => ({ ...(await orig<typeof import('../lib/relay')>()), startRelay }))
   vi.doMock('../lib/sync', async (orig) => ({ ...(await orig<typeof import('../lib/sync')>()), startSync, stopSync: vi.fn() }))
   history.pushState(null, '', opts.path ?? '/inbox')

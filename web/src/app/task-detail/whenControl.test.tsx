@@ -18,6 +18,7 @@ import { logicalToday } from '../../lib/dates'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { setupTaskDetailTests } from './taskDetail.testkit'
 import { WhenControl } from './WhenControl'
+import { TaskDraftContext } from './taskDraft'
 
 setupTaskDetailTests()
 
@@ -271,6 +272,23 @@ describe('WhenControl', () => {
     await again.unmount()
   })
 
+  it('keeps custom repeat choices in the template draft without writing to the task', async () => {
+    const id = await createTask({ title: 'Pay rent', due: { date: '2026-10-15' } })
+    const task = (await db.tasks.get(id))!
+    const patch = vi.fn()
+    const from = await mark()
+    const r = await render(<TaskDraftContext.Provider value={{ task, patch, effects: [], reminders: [],
+      destination: vi.fn(), openEffects: vi.fn(), activity: vi.fn(), points: vi.fn(), reminder: vi.fn() }}>
+      <WhenControl task={task} focus="repeat" onDone={vi.fn()} />
+    </TaskDraftContext.Provider>)
+    await click(r.container.querySelector('[data-preset="custom"]')!)
+    await click(r.container.querySelector('[data-word="How often"]')!)
+    await click([...r.container.querySelectorAll('button')].find((b) => b.textContent === 'Months')!)
+    expect(patch).toHaveBeenCalledWith({ recurrence: 'every 15th' })
+    expect(await queuedFields(id, from)).toEqual({})
+    await r.unmount()
+  })
+
   it('the rule field reads the interface language as quick add does, and stores the English rule (repeat-field-language)', async () => {
     await applyLanguagePreference('nl', ['nl'])
     try {
@@ -300,6 +318,7 @@ describe('WhenControl', () => {
       // live task to arrive (the words above render from it in the same pass) before typing, or a late
       // reset wipes the typed words or the refusal below.
       await waitFor(() => seg('repeat').querySelector('[data-rule-words]')?.textContent === ruleWords('every 3 days after completion'), 'the live task shows the second rule')
+      await waitFor(() => input.value === 'every 3 days after completion', 'the field shows the second stored rule')
       // Words that are no rule in any active language keep the previous rule.
       await type(input, 'elke blursdag')
       await key(input, 'Enter')
