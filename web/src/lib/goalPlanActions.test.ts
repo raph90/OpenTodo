@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 import { createActivity } from './activityActions'
 import { dayTotals } from './activities'
-import { db, useDatabase } from './db'
+import { db, setMeta, useDatabase } from './db'
 import { completePlanned, movePlanned, planOnDays, setPlannedDay, unplan } from './goalPlanActions'
 import { planGoals } from './goalPlan'
 import { recordsByDate } from './habits'
@@ -338,4 +338,13 @@ it('Done and Clear on a multi-time check-in at once leave the record and its ins
   const record = (await db.tasks.get(r.id))!
   if (record.completed_at) expect(live.map((i) => i.outcome)).toEqual(['done', 'done'])
   else expect(live).toHaveLength(0)
+})
+
+// PR 193 review: Failed, Skipped or Slipped on an open check-in stop its running timer, as Done does.
+it('Failed on a tracked check-in ends its running timer in the same step', async () => {
+  await setMeta('userId', 'me')
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  await mutateMany([{ entity: 'time_entry', entityId: 'te1', patch: { task_id: r.id, user_id: 'me', started_at: 500, ended_at: null, created_at: 500 } }])
+  await setPlannedDay(r.id, 'failed', { today, now: 9000 })
+  expect((await db.timeEntries.get('te1'))!.ended_at).toBe(9000)
 })

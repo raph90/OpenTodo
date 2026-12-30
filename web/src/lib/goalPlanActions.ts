@@ -8,7 +8,7 @@ import { db } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
 import { habitRule, scheduled } from './habits'
-import { getDeviceId, planTask, type Change } from './ops'
+import { getDeviceId, planTask, trackingStops, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
@@ -189,7 +189,9 @@ async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?:
       : choice === 'skipped' ? t('Skipped {title}', { title: task.title })
         : choice === 'slipped' ? t('Marked {title} as slipped', { title: task.title })
           : t('Completed {title}', { title: task.title })
-  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra], label, true), label }
+  // Closing an open record ends the person's running timer on it, as a tick does (PR 193 review).
+  const stops = task.completed_at ? [] : await trackingStops(taskId, now)
+  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra, ...stops], label, true), label }
 }
 
 /**
