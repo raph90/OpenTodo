@@ -23,6 +23,7 @@ import type { ProposedChange } from './assistantTypes'
 import type { Entity, Project } from './types'
 import { occurrenceId, uuid } from './ids'
 import { hlcSeed } from './hlc'
+import { logicalToday } from './dates'
 
 export const UNDO_KEEP = 20
 
@@ -367,6 +368,8 @@ export interface UndoResult {
 
 /** How an undo or redo picks its batch. */
 export interface StepOptions {
+  /** The day a reopened planned check-in is checked against (tests); the logical today by default. */
+  today?: string
   /**
    * Keyboard and palette steps (#1488): `id` is the stack's top as the caller last read it
    * from a live query, which lags a fast second press. When an earlier step already reversed
@@ -834,6 +837,12 @@ export function undoBatch(id: string, opts: StepOptions = {}): Promise<UndoResul
     }
     if (!entry || entry.undone_at) return { restored: 0, skipped: [] }
     const r = await reverse(entry, { inverse: entry.inverse, clocks: entry.clocks })
+    // A planned check-in this reopened may have used up its habit, which repair then completed
+    // after the batch: the habit reopens too (PR 193 review). Redo completes the check-in again,
+    // and repair the habit.
+    const { revivals } = await import('./planRevive')
+    const revive = await revivals(entry.inverse.flatMap((i) => i.entity === 'task' ? [i.entityId] : []), entry.created_at, opts.today ?? logicalToday())
+    if (revive.length) await mutateMany(revive)
     await db.assistantUndo.update(entry.id, { undone_at: Date.now(), redo: r.back })
     return { restored: r.restored, skipped: r.skipped, ...named(entry) }
   })
