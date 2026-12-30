@@ -16,7 +16,7 @@ import { nextFree } from './occurrences'
 import { actOnOccurrenceUndoable, type OccurrenceResult } from './occurrenceActions'
 import { getDeviceId, planTask, type Change } from './ops'
 import { canonicalOf, compatibleRule, firstOccurrence, parseRule } from './recurrence'
-import { recordFields, seriesBudget } from './recurring'
+import { isRecordOf, recordDate, recordFields, seriesBudget } from './recurring'
 import { copyReminders } from './seriesPlan'
 import { endedRule } from './seriesSplit'
 import type { Due, HabitInstance, Reminder, Task } from './types'
@@ -364,6 +364,13 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   const extra = opts.extra ?? []
   // Even off schedule, a check-in answers only today. A second tap must not rewrite it (#3177).
   if (series && !habitTarget(series) && (day?.state === 'done' || day?.state === 'tiny')) return null
+  // Today's planned check-in already logged Failed, Skipped or Slipped: Check in turns that day
+  // Done, as the plan's day menu does, also on a habit with no free day left (PR 193 review).
+  const planned = rows.find((r) => !r.deleted_at && r.plan_goal_id && r.completed_at && !!r.series_id && isRecordOf(r.series_id, r) && recordDate(r) === today)
+  if (planned) {
+    const r = await (await import('./goalPlanActions')).setPlannedDay(planned.id, tiny ? 'tiny' : 'done', { now: opts.now, today: localToday })
+    return r ? { entry: r.entry, label: r.label, recordId: planned.id } : null
+  }
   // Extra check-ins leave the next scheduled day alone. Target habits also log today when overdue.
   if (series && isOpenHabit(series) && series.due && (series.due.date > today || (habitTarget(series) && series.due.date < today))) {
     const changes = planPastDay(series, rows, today, tiny ? 'tiny' : 'done', now, today)
@@ -493,8 +500,11 @@ export async function dayChoiceExtras(seriesId: string, date: string, choice: Da
   const rows = await lineageRows(seriesId)
   // Instances live on the day shown, the occurrence key's day in the viewer's zone (PR 192 review);
   // tallies on the occurrence key, as setPastDay reads them.
-  const piece = pieceFor(series, rows, date)
-  const record = rows.find((r) => r.id === occurrenceId(piece.id, date) && !r.deleted_at)
+  // A record of the series itself belongs to it even where a later piece covers the day (after
+  // "This and following"): its day and instances follow its own series (PR 193 review).
+  const own = rows.find((r) => r.id === occurrenceId(series.id, date) && !r.deleted_at)
+  const piece = own ? series : pieceFor(series, rows, date)
+  const record = own ?? rows.find((r) => r.id === occurrenceId(piece.id, date) && !r.deleted_at)
   // A planned record keeps its own due when completed, moved or not (PR 193 review).
   // The day is the occurrence key's, as the habit's days show it (recordsByDate, habitDays), with
   // the record's own time and zone; a record moved to another date stays on its key (PR 193 review).

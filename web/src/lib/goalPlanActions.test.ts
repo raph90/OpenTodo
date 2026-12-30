@@ -375,3 +375,35 @@ it('reopening a planned check-in leaves a habit ended before it ended', async ()
   await setPlannedDay(r.id, 'clear', { today, now: 2000 })
   expect((await db.tasks.get(last))!.completed_at).toBe(500)
 })
+
+// PR 193 review: Failed on today's planned check-in, then Check in on Habits, checks in today,
+// not a later planned day.
+it('Check in after Failed on today\'s planned check-in turns today Done and leaves tomorrow open', async () => {
+  const daily = await createTask({ title: 'Walk', recurrence: 'every day', due: { date: today } })
+  await updateTask(daily, { habit: true })
+  const tomorrow = '2026-10-13'
+  const r = (await planOnDays('goal', { kind: 'habit', id: daily }, [today, tomorrow], opts))!
+  const todayId = occurrenceId(daily, today)
+  await setPlannedDay(todayId, 'failed', { today, now: 1000 })
+  const { checkIn } = await import('./habitActions')
+  const done = await checkIn(daily, false, { today, now: 2000 })
+  expect(done?.recordId).toBe(todayId)
+  const rec = (await db.tasks.get(todayId))!
+  expect([!!rec.completed_at, !!rec.skipped, !!rec.failed]).toEqual([true, false, false])
+  expect((await db.tasks.get(occurrenceId(daily, tomorrow)))!.completed_at).toBeNull()
+  void r
+})
+
+it('Check in after Failed on the last planned check-in of a habit repair completed turns today Done', async () => {
+  const last = await createTask({ title: 'Swim', recurrence: 'every day until 2026-10-12', due: { date: today } })
+  await updateTask(last, { habit: true })
+  await planOnDays('goal', { kind: 'habit', id: last }, [today], opts)
+  const todayId = occurrenceId(last, today)
+  await setPlannedDay(todayId, 'failed', { today, now: 1000 })
+  const { planRepair } = await import('./seriesPlan')
+  await mutateMany(planRepair((await db.tasks.get(last))!, await db.tasks.toArray(), today, 1001))
+  const { checkIn } = await import('./habitActions')
+  expect((await checkIn(last, false, { today, now: 2000 }))?.recordId).toBe(todayId)
+  const rec = (await db.tasks.get(todayId))!
+  expect([!!rec.completed_at, !!rec.skipped, !!rec.failed]).toEqual([true, false, false])
+})

@@ -4,7 +4,7 @@
 // on Today, the Calendar and Habits.
 import { applyBatch } from './undo'
 import { planReopen, toProposed } from './bulk'
-import { db } from './db'
+import { db, type AssistantUndo } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
 import { habitRule, isGraduated, scheduled } from './habits'
@@ -27,7 +27,7 @@ export interface PlanResult {
   label: string
 }
 
-async function commit(changes: Change[], label: string, tallyLocked = false): Promise<{ id: string } | null> {
+async function commit(changes: Change[], label: string, tallyLocked = false): Promise<AssistantUndo | null> {
   await getDeviceId()
   return applyBatch(await toProposed(changes), { source: 'action', label, ...(tallyLocked ? { tallyLocked: true } : {}) })
 }
