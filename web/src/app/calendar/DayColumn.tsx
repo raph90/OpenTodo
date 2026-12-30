@@ -67,7 +67,8 @@ export function addHandlers(gestures: AddGestures | undefined, at: (e: React.Mou
 export function HourGutter() {
   const pxm = useGridScale()
   return (
-    <div data-hour-gutter className="relative w-12 shrink-0" style={{ height: gridHeight(pxm) }} aria-hidden>
+    // Sticky at the start edge while the days scroll sideways, above the columns' now line (calendar-scroll-days).
+    <div data-hour-gutter className="sticky start-0 z-overlay w-12 shrink-0 bg-surface" style={{ height: gridHeight(pxm) }} aria-hidden>
       {Array.from({ length: 24 }, (_, h) => (
         <div key={h} className="absolute inset-e-1 -translate-y-1/2 text-hint tabular-nums text-faint" data-hour-label style={{ top: h * 60 * pxm }}>
           {h === 0 ? '' : formatHour(h)}
@@ -338,7 +339,7 @@ export function DayColumn({ day, prefs, isToday, isPast = false, nowMinutes, tas
         const at = tapTarget(e.target, e.currentTarget, () => slotOf(e, e.currentTarget), preview?.id === 'placement-ghost' ? preview.start : null)
         if (at !== null) onTapTime(day.date, at)
       } : undefined}
-      className="relative min-w-0 flex-1 border-s border-default"
+      className="relative min-w-0 flex-1 snap-start border-s border-default"
       style={{
         height: gridHeight(pxm),
       }}

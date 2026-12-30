@@ -1,0 +1,1 @@
+- Day, Week and Days calendars scroll sideways through days and settle on whole days; the title and the arrows follow the first day in view, and the hours stay put. On a phone the three-day grid scrolls the same way instead of jumping by a swipe.
