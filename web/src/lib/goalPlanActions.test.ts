@@ -423,3 +423,33 @@ it('Undo of Failed on the last planned check-in reopens the habit repair complet
   expect((await db.tasks.get(todayId))!.completed_at).toBeNull()
   expect((await db.tasks.get(last))!.completed_at).toBeNull()
 })
+
+// PR 192 review: Done on the last planned check-in of an `every day for 1 time` habit lets repair
+// complete it; changing that day to Skipped or Failed frees the repetition, so the habit reopens.
+it('Skipped or Failed after Done on the only repetition reopens the habit repair completed', async () => {
+  for (const choice of ['skipped', 'failed'] as const) {
+    const once = await createTask({ title: `Once ${choice}`, recurrence: 'every day for 1 time', due: { date: today } })
+    await updateTask(once, { habit: true })
+    await planOnDays('goal', { kind: 'habit', id: once }, [today], opts)
+    const id = occurrenceId(once, today)
+    await setPlannedDay(id, 'done', { today, now: 1000 })
+    const { planRepair } = await import('./seriesPlan')
+    await mutateMany(planRepair((await db.tasks.get(once))!, await db.tasks.toArray(), today, 1001))
+    expect((await db.tasks.get(once))!.completed_at).not.toBeNull()
+    await setPlannedDay(id, choice, { today, now: 2000 })
+    expect((await db.tasks.get(once))!.completed_at).toBeNull()
+  }
+})
+
+// PR 192 review: Undo of Done on a habit's last planned check-in reopens the habit repair completed.
+it('Undo of Done on the last planned check-in reopens the habit repair completed', async () => {
+  const last = await createTask({ title: 'Swim', recurrence: 'every day until 2026-10-12', due: { date: today } })
+  await updateTask(last, { habit: true })
+  await planOnDays('goal', { kind: 'habit', id: last }, [today], opts)
+  const done = (await setPlannedDay(occurrenceId(last, today), 'done', { today, now: Date.now() }))!
+  const { planRepair } = await import('./seriesPlan')
+  await mutateMany(planRepair((await db.tasks.get(last))!, await db.tasks.toArray(), today, Date.now() + 1000))
+  expect((await db.tasks.get(last))!.completed_at).not.toBeNull()
+  await undoBatch(done.entry!.id, { today })
+  expect((await db.tasks.get(last))!.completed_at).toBeNull()
+})
