@@ -10,6 +10,7 @@ import { Icon } from '../ui'
 import { showActionToast } from './bulk/toastStore'
 import { noMotion, prefersReducedMotion, tick } from './motion'
 import { PULL, pullFires, watchPull } from './pullGesture'
+import { holdKeyboard } from './pullHold'
 import { pullSearchRequest } from './signals'
 
 /**
@@ -27,23 +28,16 @@ export function pullNotice(s: { state: string; error: string | null }): string |
 async function pulledSync(): Promise<void> {
   await syncNow().catch(() => undefined)
   const notice = pullNotice(syncSnapshot())
-  if (notice) showActionToast(notice)
+  // The pulled Search covers the toasts: the notice waits until it closes (PR 195 review).
+  if (notice) afterSearch(() => showActionToast(notice))
 }
 
-/**
- * Focuses a field inside the gesture, so a phone raises its keyboard for Search: a field
- * focused later, once Search has loaded, would not (iOS). Search's own field takes the focus
- * from it, and it goes once it loses it.
- */
-function holdKeyboard(): void {
-  const field = document.createElement('input')
-  field.setAttribute('aria-hidden', 'true')
-  field.tabIndex = -1
-  // 16 px text, or the phone zooms in on focus; out of sight and of the layout.
-  field.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;pointer-events:none'
-  field.addEventListener('blur', () => field.remove(), { once: true })
-  document.body.append(field)
-  field.focus({ preventScroll: true })
+/** Runs `fn` now, or once the pulled Search has closed. */
+function afterSearch(fn: () => void): void {
+  const open = () => !!document.querySelector('[data-pulled-search]')
+  if (!open()) return fn()
+  const watch = new MutationObserver(() => { if (!open()) { watch.disconnect(); fn() } })
+  watch.observe(document.body, { childList: true, subtree: true })
 }
 
 export default function PullToSync({ scroller }: { scroller: RefObject<HTMLElement | null> }) {

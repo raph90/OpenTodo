@@ -4,7 +4,7 @@
 // a device that cannot sync says so, and nothing reloads.
 import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, waitFor } from '../ui/test-utils'
+import { flush as flushPromises, render, waitFor } from '../ui/test-utils'
 import { actionToast, hideActionToast } from './bulk/toastStore'
 import { PULL } from './pullGesture'
 import { pullSearchRequest } from './signals'
@@ -106,6 +106,21 @@ describe('pull to sync', () => {
     sync.settle[0]()
     await waitFor(() => actionToast()?.label === 'Offline', 'the Offline toast')
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  // PR 195 review: the pulled Search covers the toasts, so the notice waits until it closes.
+  it('holds the Offline notice while the pulled Search is open and shows it once it closes', async () => {
+    sync.snapshot = { state: 'offline', error: null }
+    const p = await mount()
+    const search = document.createElement('div')
+    search.setAttribute('data-pulled-search', 'true')
+    document.body.append(search)
+    pull(p.row, [300])
+    sync.settle[0]()
+    await flushPromises()
+    expect(actionToast()).toBeNull()
+    search.remove()
+    await waitFor(() => actionToast()?.label === 'Offline', 'the Offline toast after Search closed')
   })
 
   it('names why a sync could not run', () => {

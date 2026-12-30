@@ -16,6 +16,7 @@ import { registerListState, type ListState } from '../listActions'
 import { navigate, parseRoute, routePath } from '../router'
 import { Shell } from '../Shell'
 import CommandPalette from './CommandPalette'
+import { holdKeyboard } from '../pullHold'
 import { filterEntries, hasFilterTerm } from './filterEntries'
 import { buildEntries, makeTaskEntry } from './index'
 import { commands, type PaletteContext } from './registry'
@@ -253,6 +254,24 @@ describe('the box (2.2, 2.3, 5.2)', () => {
     // A command that matches ("Search Help for “home”") comes after every task.
     await waitFor(() => options().some((o) => o.includes('Search Help')), 'the Help command')
     expect(options().findIndex((o) => o.includes('Search Help'))).toBeGreaterThan(Math.max(at('Call home'), at('Home insurance renewal')))
+    ;(document.querySelector('[data-pulled-cancel]') as HTMLButtonElement).click()
+    expect(onClose).toHaveBeenCalled()
+    await r.unmount()
+  })
+
+  // PR 195 review: letters typed while the pulled Search loads went to the field the pull focused.
+  it('the pulled Search starts with what was typed into the field the pull focused', async () => {
+    holdKeyboard()
+    ;(document.activeElement as HTMLInputElement).value = 'reno'
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} pulled />)
+    await waitFor(() => field()?.value === 'reno', 'the typed text handed over')
+    await r.unmount()
+  })
+
+  it('the pulled Search keeps Cancel in Ask', async () => {
+    const onClose = vi.fn()
+    const r = await render(<CommandPalette user={user} onClose={onClose} showShortcuts={() => {}} initialMode="ask" pulled />)
+    await waitFor(() => !!document.querySelector('[data-pulled-cancel]'), 'Cancel in Ask')
     ;(document.querySelector('[data-pulled-cancel]') as HTMLButtonElement).click()
     expect(onClose).toHaveBeenCalled()
     await r.unmount()

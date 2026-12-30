@@ -27,6 +27,7 @@ import { NO_TASKS, useLiveTasks } from '../../lib/liveTasks'
 import type { User } from '../../lib/types'
 import { Button, ComboboxField, ComboboxList, ComboboxPanel, Dialog, Confirmation } from '../../ui'
 import { useCombobox } from '../../ui'
+import { takeHeldText } from '../pullHold'
 import { CatalogueIcon, Icon } from '../../ui'
 import { currentFilter, listState } from '../listActions'
 import { NamePrompt } from '../NamePrompt'
@@ -200,6 +201,12 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
     onClose: () => { if (keepOpen.current) keepOpen.current = false; else onClose() },
   })
   useResetOnChange([state.query], () => setTyped(state.query))
+  // Letters typed while the pulled Search loaded went to the field the pull focused (PR 195 review).
+  useEffect(() => {
+    if (!pulled) return
+    const held = takeHeldText()
+    if (held) field.setQuery(held)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on opening
   // The results for the text typed so far are on screen (performance-10k D4): once per typed
   // text, so the notes and filter results the debounced query adds later are outside the number.
   useEffect(() => { if (state.query.trim()) perfMark(SEARCH_RESULTS) }, [state.query])
@@ -262,6 +269,7 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
           onAddAndOpen={async (input) => { await addFromBar(input, route, user?.id, true); onClose() }}
           win={logWin ? { onLog: (input, open) => logWinFromBar(input, route, open).then(() => { if (open) onClose() }) } : undefined}
           escape={{ label: closesFromAdd ? t('Close') : t('Back'), run: escape }} />}
+        {bar === 'ask' && pulled && <div className="flex justify-end"><Button variant="ghost" size="sm" className="touch-target me-1" onClick={onClose} data-pulled-cancel>{t('Cancel')}</Button></div>}
         {bar === 'ask' && <AskPanel onSent={onClose} />}
         {(bar === 'search' || bar === 'commands') && <>
           <div className="flex items-center">
