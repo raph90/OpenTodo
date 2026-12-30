@@ -16,7 +16,7 @@ import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, 
 import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
-import { editableDay, habitDays, habitsChoice, habitsEnabled, habitStats, isGraduated, keptDays, monthGrid } from './habits'
+import { editableDay, habitDays, habitsChoice, habitsEnabled, habitStats, isGraduated, keptDays, monthGrid, recordsByDate } from './habits'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { occurrencesInRange } from './occurrences'
@@ -753,17 +753,26 @@ it('dayChoiceExtras follows an open record moved across midnight', async () => {
   expect([...days]).toEqual([due.date])
 })
 
-// PR 192 review: Done on a planned record moved to another date in Calendar sets the instances of the day it now stands on.
-it('dayChoiceExtras follows an open record moved to another date', async () => {
+// PR 193 review: a date-only check-in moved to another date in Calendar still stands on its
+// occurrence key in the habit's days, so a whole-day choice acts on that day's instances only.
+it('dayChoiceExtras keeps a record moved to another date on its occurrence key', async () => {
   const now = Date.UTC(2026, 9, 14, 12)
   const key = '2026-10-14'
   const moved = '2026-10-15'
   const times = ['19:00', '21:00']
   const id = await habit('Read', 'every day', key)
   await updateTask(id, { due: { date: key }, habit_times: times })
+  for (const today of [key, moved]) await checkInInstance(id, '19:00', false, { today, now })
   const series = (await db.tasks.get(id))!
   await db.tasks.put({ ...series, id: occurrenceId(id, key), series_id: id, occurrence_date: key, due: { date: moved }, habit: false, recurrence: null, completed_at: null })
-  const changes = await dayChoiceExtras(id, key, 'done', now)
-  const days = new Set(changes.filter((c) => c.entity === 'habit_instance').map((c) => (c.patch as { date?: string }).date))
-  expect([...days]).toEqual([moved])
+  // The habit's days show the record on its key.
+  const rows = await db.tasks.toArray()
+  expect(recordsByDate(id, rows).get(key)).toBe('open')
+  const days = async (choice: 'done' | 'clear') => new Set((await dayChoiceExtras(id, key, choice, now + 1))
+    .filter((c) => c.entity === 'habit_instance').map((c) => c.entityId))
+  const done = await days('done')
+  expect([...done].every((x) => times.some((tm) => x === instanceId(id, key, tm)))).toBe(true)
+  const cleared = await days('clear')
+  expect(cleared.has(instanceId(id, key, '19:00'))).toBe(true)
+  expect(cleared.has(instanceId(id, moved, '19:00'))).toBe(false)
 })
