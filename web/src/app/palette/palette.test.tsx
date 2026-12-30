@@ -268,6 +268,21 @@ describe('the box (2.2, 2.3, 5.2)', () => {
     await r.unmount()
   })
 
+  // PR 195 review: the selected task's chip would squeeze the field and Cancel on a narrow phone.
+  it('the pulled Search leaves out the selected task\'s chip', async () => {
+    const t = task({ id: 'sel', title: 'A task with a rather long title that fills the chip' })
+    await db.tasks.put(t)
+    const off = registerListState(listFor(t))
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} pulled />)
+    await waitFor(() => !!field(), 'the field')
+    expect(document.querySelector('[data-palette-context]')).toBeNull()
+    await r.unmount()
+    const usual = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} />)
+    await waitFor(() => !!document.querySelector('[data-palette-context]'), 'the chip in the usual Search')
+    await usual.unmount()
+    off()
+  })
+
   it('the pulled Search keeps Cancel in Ask', async () => {
     const onClose = vi.fn()
     const r = await render(<CommandPalette user={user} onClose={onClose} showShortcuts={() => {}} initialMode="ask" pulled />)

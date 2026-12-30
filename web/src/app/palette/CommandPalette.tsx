@@ -255,7 +255,8 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
   const closesFromAdd = initialMode === 'add'
   const escape = () => (bar === 'search' || (bar === 'add' && closesFromAdd) ? onClose() : toMode('search'))
   // The selected task, named at the field's end: what the task commands act on.
-  const context = task ? (
+  // Not in the pulled Search: on a narrow phone the chip and Cancel would squeeze the field (PR 195 review).
+  const context = task && !pulled ? (
     <span className="inline-flex max-w-[14rem] shrink-0 items-center gap-1 truncate rounded-full border border-default px-2 py-0.5 text-meta text-muted" data-palette-context>
       <Icon name="check" size="xs" className="shrink-0" /><span className="truncate">{task.title || t('Untitled')}</span>
     </span>
