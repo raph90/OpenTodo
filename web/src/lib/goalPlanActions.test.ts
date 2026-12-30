@@ -407,3 +407,19 @@ it('Check in after Failed on the last planned check-in of a habit repair complet
   const rec = (await db.tasks.get(todayId))!
   expect([!!rec.completed_at, !!rec.skipped, !!rec.failed]).toEqual([true, false, false])
 })
+
+// PR 193 review: Failed on a habit's last planned check-in lets repair complete the habit; Undo of
+// the Failed reopens the check-in and the habit with it.
+it('Undo of Failed on the last planned check-in reopens the habit repair completed', async () => {
+  const last = await createTask({ title: 'Swim', recurrence: 'every day until 2026-10-12', due: { date: today } })
+  await updateTask(last, { habit: true })
+  await planOnDays('goal', { kind: 'habit', id: last }, [today], opts)
+  const todayId = occurrenceId(last, today)
+  const failed = (await setPlannedDay(todayId, 'failed', { today, now: 1000 }))!
+  const { planRepair } = await import('./seriesPlan')
+  await mutateMany(planRepair((await db.tasks.get(last))!, await db.tasks.toArray(), today, Date.now() + 1000))
+  expect((await db.tasks.get(last))!.completed_at).not.toBeNull()
+  await undoBatch(failed.entry!.id, { today })
+  expect((await db.tasks.get(todayId))!.completed_at).toBeNull()
+  expect((await db.tasks.get(last))!.completed_at).toBeNull()
+})
