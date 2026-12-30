@@ -142,6 +142,12 @@ func (snap *snapshot) loggableHabitOf(id, date string) (opsync.Entity, error) {
 }
 
 func (r *Registry) getHabit(ctx context.Context, userID string, a args) (map[string]any, error) {
+	return r.habitAnswer(ctx, userID, a, nil)
+}
+
+// habitAnswer is get_habit's answer; with logged (the day a log wrote, "" for today) it also
+// answers for a habit that ended once that day's planned check-in was logged, as the log accepts.
+func (r *Registry) habitAnswer(ctx context.Context, userID string, a args, logged *string) (map[string]any, error) {
 	if err := a.only("", "id", "from", "to", "timezone"); err != nil {
 		return nil, err
 	}
@@ -174,7 +180,15 @@ func (r *Registry) getHabit(ctx context.Context, userID string, a args) (map[str
 	if err != nil {
 		return nil, err
 	}
-	t, err := snap.habitOf(id)
+	lookup := snap.habitOf
+	if logged != nil {
+		day := *logged
+		if day == "" {
+			day = today
+		}
+		lookup = func(id string) (opsync.Entity, error) { return snap.loggableHabitOf(id, day) }
+	}
+	t, err := lookup(id)
 	if err != nil {
 		return nil, err
 	}
@@ -187,6 +201,19 @@ func (r *Registry) getHabit(ctx context.Context, userID string, a args) (map[str
 		"days":  habits.DaysView(id, t, snap.tasks, from, to, today, habitText, opts),
 		"from":  from, "to": to, "today": today, "timezone": loc.String(), "server_time": r.serverTime(),
 	}, nil
+}
+
+// LoggedHabitRoute answers a habit after a log of date ("" for today) wrote it: get_habit's
+// shape, also for a habit that ended once that day's planned check-in was logged.
+func (r *Registry) LoggedHabitRoute(ctx context.Context, userID, id, date string, a json.RawMessage) (map[string]any, error) {
+	args, err := parseArgs(a)
+	if err != nil {
+		return nil, err
+	}
+	direct := *r
+	direct.exclusions = nil
+	args["id"] = raw(id)
+	return direct.habitAnswer(ctx, userID, args, &date)
 }
 
 // HabitsRoute serves the habits route (habits-assistant D3) with the shapes of

@@ -2,9 +2,12 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
 // OpenSpec change habits-assistant, habits "Habits route".
@@ -229,5 +232,33 @@ func TestHabitsRouteValues(t *testing.T) {
 	e.mustStatus(resp, 200, out)
 	if d := day("2026-10-11"); d["state"] != "done" || d["value"] != nil {
 		t.Fatalf("re-created = %v", d)
+	}
+}
+
+// PR 193 review: a habit that ended once its planned check-in was logged Failed (repair
+// completes it) takes Done for that day through the route, and the route answers with it.
+func TestHabitsRouteCorrectsPlannedAfterEnd(t *testing.T) {
+	e, _ := habitEnv(t)
+	rec := opsync.OccurrenceID("swim", "2026-10-12")
+	var ops []map[string]any
+	for i, f := range []struct {
+		id, field string
+		value     any
+	}{
+		{"swim", "title", "Swim"}, {"swim", "habit", true}, {"swim", "recurrence", "every day until 2026-10-12"},
+		{"swim", "due", map[string]any{"date": "2026-10-13"}}, {"swim", "completed_at", 10},
+		{rec, "title", "Swim"}, {rec, "series_id", "swim"}, {rec, "occurrence_date", "2026-10-12"}, {rec, "due", map[string]any{"date": "2026-10-12"}},
+		{rec, "completed_at", 5}, {rec, "skipped", true}, {rec, "failed", true}, {rec, "plan_goal_id", "goal-1"},
+	} {
+		ops = append(ops, rop("s"+strconv.Itoa(i), "task", f.id, f.field, f.value, 1))
+	}
+	e.syncOps("devA", ops...)
+	resp, out := e.do("POST", "/api/v1/habits/swim/log", map[string]any{"state": "done", "date": "2026-10-12"})
+	e.mustStatus(resp, 200, out)
+	if h, _ := out["habit"].(map[string]any); h == nil {
+		t.Fatalf("answer = %v", out)
+	}
+	if v := e.taskField(rec, "skipped"); v != false {
+		t.Fatalf("the check-in is still skipped: %v", v)
 	}
 }

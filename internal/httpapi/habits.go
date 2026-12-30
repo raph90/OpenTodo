@@ -63,6 +63,20 @@ func (s *Server) writeHabit(w http.ResponseWriter, r *http.Request, status int) 
 	writeJSON(w, status, out)
 }
 
+// writeLoggedHabit answers the habit a log just wrote: also one that ended once the logged
+// day's planned check-in was logged, which the log accepts (PR 193 review).
+func (s *Server) writeLoggedHabit(w http.ResponseWriter, r *http.Request, body map[string]json.RawMessage) {
+	var date string
+	_ = json.Unmarshal(body["date"], &date)
+	args := habitQuery(r, map[string]string{"from": "from", "to": "to", "timezone": "timezone"})
+	out, err := s.agentTools.LoggedHabitRoute(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), date, args)
+	if err != nil {
+		s.writeAgentError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (s *Server) handleLogHabit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	uid := userFrom(ctx).ID
@@ -116,7 +130,7 @@ func (s *Server) handleLogHabit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.writeHabit(w, r, http.StatusOK)
+	s.writeLoggedHabit(w, r, body)
 }
 
 // agentLogHabitCalls is an agent token's log: log_habit with the body.

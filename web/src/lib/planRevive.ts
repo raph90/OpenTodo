@@ -35,7 +35,7 @@ export async function revivals(forward: readonly { entity: string; entityId: str
     if (!record || record.deleted_at || !isOccurrenceRecord(record)) continue
     const series = c.patch.completed_at != null && !record.completed_at
       ? await usedUpBy(record, since, today)
-      : c.patch.skipped === false && record.skipped ? await freedBy({ ...record, ...c.patch } as Task, record, today) : null
+      : c.patch.skipped === false && record.skipped ? await freedBy({ ...record, ...c.patch } as Task, record, today, since) : null
     if (series) out.set(series, { entity: 'task', entityId: series, patch: { completed_at: null } })
   }
   return [...out.values()]
@@ -44,11 +44,13 @@ export async function revivals(forward: readonly { entity: string; entityId: str
 /**
  * The series repair completed after the done check-in `record` that `patched` (the record turned
  * Skipped or Failed) frees: a skip does not use a `for N times` repetition, so a day is free again.
+ * `since`: the series must have ended at or after it too (an Undo passes its batch's time).
  */
-export async function freedBy(record: Task, patched: Task, today: string): Promise<string | null> {
+export async function freedBy(record: Task, patched: Task, today: string, since = record.completed_at ?? 0): Promise<string | null> {
   if (!record.series_id || !record.completed_at || record.skipped || !patched.skipped) return null
   const series = await db.tasks.get(record.series_id)
-  if (!series?.completed_at || series.deleted_at || series.completed_at < record.completed_at || isGraduated(series)) return null
+  // Ended by repair after the Done (or, for an Undo, after the undone batch); not by hand before.
+  if (!series?.completed_at || series.deleted_at || series.completed_at < Math.max(record.completed_at, since) || isGraduated(series)) return null
   const open = { ...series, completed_at: null }
   const rule = seriesRule(open)
   const rows = (await db.tasks.toArray()).map((t) => (t.id === record.id ? patched : t))

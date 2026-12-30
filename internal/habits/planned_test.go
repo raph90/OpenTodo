@@ -141,11 +141,53 @@ func TestPlanLogCorrectsAfterRepairEnds(t *testing.T) {
 			t.Errorf("today's record is still skipped: %v", r)
 		}
 	}
+	// PR 193 review: a second correction still applies; the record keeps its first completion.
+	for _, state := range []string{LogFailed, LogDone, LogClear} {
+		ws, err = PlanLog(series, tasks[0], tasks, today, state, "", 1003, today)
+		if err != nil {
+			t.Fatalf("%s after Done: %v", state, err)
+		}
+		tasks = applyWrites(tasks, ws)
+	}
 
 	ended := rows("every day", today, map[string]string{"2026-10-14": "done"}, nil)
 	ended[1]["plan_goal_id"] = opsync.JSONOf("goal")
 	ended[0]["completed_at"] = opsync.JSONOf(int64(1))
 	if _, err := PlanLog(series, ended[0], ended, "2026-10-14", LogFailed, "", 1002, today); err != ErrNotAHabit {
 		t.Errorf("a habit ended before its check-in was logged: got %v, want ErrNotAHabit", err)
+	}
+}
+
+// PR 193 review: on an `every day for 1 time` habit, Done then repair ends it; Skipped,
+// Failed or Clear on that check-in frees the repetition, so the same writes reopen it.
+func TestPlanLogFreedRepetitionReopens(t *testing.T) {
+	const today = "2026-10-15"
+	for _, state := range []string{LogSkipped, LogFailed, LogClear} {
+		tasks := rows("every day for 1 time", today, map[string]string{today: "open"}, nil)
+		tasks[1]["plan_goal_id"] = opsync.JSONOf("goal")
+		ws, err := PlanLog(series, tasks[0], tasks, today, LogDone, "", 1000, today)
+		if err != nil {
+			t.Fatalf("Done: %v", err)
+		}
+		tasks = applyWrites(tasks, ws)
+		fix, err := opsync.PlanRepair(series, tasks[0], tasks, today, 1001)
+		if err != nil {
+			t.Fatalf("PlanRepair: %v", err)
+		}
+		maps.Copy(tasks[0], fix)
+		if opsync.IsNull(tasks[0]["completed_at"]) {
+			t.Fatalf("repair left the series open: %v", tasks[0])
+		}
+		ws, err = PlanLog(series, tasks[0], tasks, today, state, "", 1002, today)
+		if err != nil {
+			t.Fatalf("%s after repair: %v", state, err)
+		}
+		tasks = applyWrites(tasks, ws)
+		if !opsync.IsNull(tasks[0]["completed_at"]) {
+			t.Errorf("%s: the habit stays ended though its repetition is free: %v", state, tasks[0])
+		}
+		if fix, _ := opsync.PlanRepair(series, tasks[0], tasks, today, 1003); fix != nil && !opsync.IsNull(fix["completed_at"]) && fix["completed_at"] != nil {
+			t.Errorf("%s: repair ends the reopened habit again: %v", state, fix)
+		}
 	}
 }

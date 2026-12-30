@@ -338,18 +338,28 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 			existing = t
 		}
 	}
+	ended := !IsOpen(row)
 	if state == LogClear {
 		if existing == nil {
 			return nil, nil
 		}
-		return []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}, nil
+		return reopenFreed(id, row, tasks, ended, []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}, now, today), nil
 	}
 	patch := map[string]json.RawMessage{"completed_at": opsync.JSONOf(now), "skipped": opsync.JSONOf(state == LogSkipped || state == LogFailed), "failed": opsync.JSONOf(state == LogFailed), "slipped": opsync.JSONOf(state == LogSlipped), "tiny": opsync.JSONOf(state == LogTiny)}
+	// A check-in of an ended habit keeps its first completion, which EndedAfterPlanned
+	// compares with the habit's end, so it can be corrected again (PR 193 review).
+	if ended && existing != nil && !opsync.IsNull(existing["completed_at"]) {
+		delete(patch, "completed_at")
+	}
 	if note != "" {
 		patch["description"] = opsync.JSONOf(note)
 	}
 	if existing != nil {
-		return []Write{{ID: rid, Patch: patch}}, nil
+		ws := []Write{{ID: rid, Patch: patch}}
+		if state == LogSkipped || state == LogFailed {
+			ws = reopenFreed(id, row, tasks, ended, ws, now, today)
+		}
+		return ws, nil
 	}
 	src := row
 	if piece != id {
@@ -362,6 +372,41 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	rec := opsync.HabitRecordFields(src, piece, date, now)
 	maps.Copy(rec, patch)
 	return []Write{{ID: rid, Create: true, Patch: rec}}, nil
+}
+
+// reopenFreed adds the habit's reopening to ws when it ended (repair, no free day left)
+// and the correction in ws frees a day again: a skip or a cleared day does not use a
+// `for N times` repetition (PR 193 review). Repair's own move comes with it.
+func reopenFreed(id string, row opsync.Entity, tasks []opsync.Entity, ended bool, ws []Write, now int64, today string) []Write {
+	if !ended {
+		return ws
+	}
+	open := maps.Clone(row)
+	open["completed_at"] = json.RawMessage("null")
+	after := make([]opsync.Entity, 0, len(tasks))
+	for _, t := range tasks {
+		if t.String("id") == id {
+			after = append(after, open)
+			continue
+		}
+		for _, w := range ws {
+			if w.ID == t.String("id") {
+				t = maps.Clone(t)
+				maps.Copy(t, w.Patch)
+			}
+		}
+		after = append(after, t)
+	}
+	fix, err := opsync.PlanRepair(id, open, after, today, now)
+	if err != nil {
+		return ws
+	}
+	if _, ends := fix["completed_at"]; ends {
+		return ws
+	}
+	patch := map[string]json.RawMessage{"completed_at": json.RawMessage("null")}
+	maps.Copy(patch, fix)
+	return append(ws, Write{ID: id, Patch: patch})
 }
 
 // EndedAfterPlanned reports a habit that ended once that day's planned check-in was
