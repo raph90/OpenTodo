@@ -32,6 +32,13 @@ func TestZonedActivityConfirmation(t *testing.T) {
 	if got := read(); got != 0.0 {
 		t.Fatal(got)
 	}
+	f.task("u1", "old", "Confirm", map[string]any{"habit": true, "recurrence": "every day", "due": due, "completed_at": 1})
+	next := opsync.PieceID("old", "2026-10-14")
+	f.task("u1", next, "Confirm", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]string{"date": "2026-10-14"}, "split_from": map[string]string{"series": "old", "date": "2026-10-14"}})
+	f.mustCall(agent("u1"), "update_stat", map[string]any{"id": "rate", "confirmation_habit_id": next})
+	if got := read(); got != 0.0 {
+		t.Fatalf("terminal check-in on original series: %v", got)
+	}
 }
 
 func TestStatWritePermissions(t *testing.T) {

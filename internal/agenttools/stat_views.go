@@ -153,6 +153,14 @@ func (d *statData) confirmedDays(id string, h opsync.Entity, from string) map[st
 		if habits.Goal(piece.Row) > 0 {
 			continue
 		}
+		// A completed piece can supply its final check-in without an occurrence row.
+		if piece.ID != id && !opsync.IsNull(piece.Row["completed_at"]) {
+			if due := zoned.DecodeDue(piece.Row["due"]); due != nil && (piece.End == "" || due.Date <= piece.End) {
+				if _, recorded := dues[due.Date]; !recorded {
+					dues[due.Date] = due
+				}
+			}
+		}
 		for _, t := range d.data.Tasks {
 			if t.Deleted() || !opsync.IsRecordOf(piece.ID, t) {
 				continue
