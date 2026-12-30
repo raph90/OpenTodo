@@ -32,3 +32,17 @@ export async function revivals(ids: Iterable<string>, since: number, today: stri
   }
   return [...out.values()]
 }
+
+/**
+ * The series repair completed after the done check-in `record` that `patched` (the record turned
+ * Skipped or Failed) frees: a skip does not use a `for N times` repetition, so a day is free again.
+ */
+export async function freedBy(record: Task, patched: Task, today: string): Promise<string | null> {
+  if (!record.series_id || !record.completed_at || record.skipped || !patched.skipped) return null
+  const series = await db.tasks.get(record.series_id)
+  if (!series?.completed_at || series.deleted_at || series.completed_at < record.completed_at || isGraduated(series)) return null
+  const open = { ...series, completed_at: null }
+  const rule = seriesRule(open)
+  const rows = (await db.tasks.toArray()).map((t) => (t.id === record.id ? patched : t))
+  return rule && currentOccurrence(open, rule, rows, today) !== null ? series.id : null
+}

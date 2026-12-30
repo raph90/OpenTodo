@@ -10,7 +10,7 @@ import { nameId, occurrenceId } from './ids'
 import { habitRule, scheduled } from './habits'
 import { getDeviceId, planTask, trackingStops, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
-import { usedUpBy } from './planRevive'
+import { freedBy, usedUpBy } from './planRevive'
 import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
 import { withTallyLock } from './tallyLock'
@@ -192,7 +192,10 @@ async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?:
           : t('Completed {title}', { title: task.title })
   // Closing an open record ends the person's running timer on it, as a tick does (PR 193 review).
   const stops = task.completed_at ? [] : await trackingStops(taskId, now)
-  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra, ...stops], label, true), label }
+  // Done turned Skipped or Failed frees a repetition repair may have used up: the habit reopens (PR 192 review).
+  const freed = await freedBy(task, { ...task, ...patch }, opts.today ?? logicalToday())
+  const revive: Change[] = freed ? [{ entity: 'task', entityId: freed, patch: { completed_at: null } }] : []
+  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra, ...stops, ...revive], label, true), label }
 }
 
 /**
