@@ -7,9 +7,9 @@ import { planReopen, toProposed } from './bulk'
 import { db } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
-import { habitRule, scheduled } from './habits'
+import { habitRule, isGraduated, scheduled } from './habits'
 import { getDeviceId, planTask, trackingStops, type Change } from './ops'
-import { occurrenceFields, isOccurrenceRecord } from './recurring'
+import { currentOccurrence, occurrenceFields, isOccurrenceRecord, seriesRule } from './recurring'
 import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
 import { withTallyLock } from './tallyLock'
@@ -179,7 +179,7 @@ async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?:
   const now = opts.now ?? Date.now()
   const kept = !!task.completed_at && !task.skipped
   const tiny = choice === 'tiny'
-  if (choice === 'clear') return reopenPlannedNow(task, kept && !task.slipped, now)
+  if (choice === 'clear') return reopenPlannedNow(task, kept && !task.slipped, now, opts.today ?? logicalToday())
   // A habit with several times a day: the day's instances follow the whole-day choice, as on Habits.
   const date = task.occurrence_date ?? task.due?.date
   const extra = task.series_id && date ? await (await import('./habitActions')).dayChoiceExtras(task.series_id, date, choice, now) : []
@@ -200,7 +200,7 @@ async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?:
  * and an amount habit's tallies taken back as Clear on Habits does, in one undoable batch;
  * the caller holds the tally lock (PR 192 review).
  */
-async function reopenPlannedNow(task: Task, ticked: boolean, now: number) {
+async function reopenPlannedNow(task: Task, ticked: boolean, now: number, today: string) {
   const { applyChanges, reopenDayExtras } = await import('./habitActions')
   const reset = { completed_at: null, skipped: false, failed: false, tiny: false, slipped: false }
   const own = ticked ? planReopen([task]) : [{ entity: 'task' as const, entityId: task.id, patch: {} }]
@@ -209,9 +209,25 @@ async function reopenPlannedNow(task: Task, ticked: boolean, now: number) {
   else own.push({ entity: 'task', entityId: task.id, patch: reset })
   const date = task.occurrence_date ?? task.due?.date
   const extras = task.series_id && date ? await reopenDayExtras(task.series_id, date, now) : []
+  const revived = date ? await exhaustedBy(task, date, today) : null
+  if (revived) extras.push({ entity: 'task', entityId: revived, patch: { completed_at: null } })
   const label = t('Reopened {title}', { title: task.title })
   const r = await applyChanges([...own, ...extras], label, { tallyLocked: true })
   return { entry: r?.entry ?? null, label }
+}
+
+/**
+ * The habit a done planned check-in of `date` (today or later) used up: repair completed it,
+ * at or after the check-in, because no free day was left. Reopening the check-in reopens it
+ * too; a habit ended on its own, graduated, or with days left is not (PR 192 review).
+ */
+async function exhaustedBy(task: Task, date: string, today: string): Promise<string | null> {
+  if (!task.series_id || !task.completed_at || date < today) return null
+  const series = await db.tasks.get(task.series_id)
+  if (!series?.completed_at || series.deleted_at || series.completed_at < task.completed_at || isGraduated(series)) return null
+  const open = { ...series, completed_at: null }
+  const rule = seriesRule(open)
+  return rule && currentOccurrence(open, rule, await db.tasks.toArray(), today) === null ? series.id : null
 }
 
 /** The id of the task → activity link a planned activity's task is made with. */
